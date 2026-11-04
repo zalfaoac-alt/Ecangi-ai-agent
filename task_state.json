@@ -1,1 +1,8 @@
-{}
+{
+  "local:demo-001": {
+    "status": "generated_pending_review",
+    "digest": "062c377f812ee30a0d64de7487cd6372852b2956f1c4d1bd4f69dc2da2bc5c1d",
+    "updated_at": "2026-11-04T22:53:08+00:00",
+    "output_dir": "generated/local_demo-001-2b4255af/062c377f812e"
+  }
+}
