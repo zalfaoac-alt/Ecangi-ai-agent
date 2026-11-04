@@ -6,3 +6,7 @@
 2026-11-04 22:40:26,889 UTC | INFO | PROBE_START | model=openai/gpt-oss-120b
 2026-11-04 22:40:27,349 UTC | INFO | GROQ_API_OK | model=openai/gpt-oss-120b | response_id=chatcmpl-912ddfb4-3132-4f70-aec7-7e204cf4acea
 2026-11-04 22:40:27,349 UTC | INFO | PROBE_SUCCESS | Groq real API response validated
+2026-11-04 22:48:49,199 UTC | INFO | RUN_START | mode=probe
+2026-11-04 22:48:49,199 UTC | INFO | PROBE_START | model=openai/gpt-oss-120b
+2026-11-04 22:48:49,746 UTC | INFO | GROQ_API_OK | model=openai/gpt-oss-120b | response_id=chatcmpl-7679eb63-21ff-4d6f-9132-f1f8db0b947f
+2026-11-04 22:48:49,746 UTC | INFO | PROBE_SUCCESS | Groq real API response validated
