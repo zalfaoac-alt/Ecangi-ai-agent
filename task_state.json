@@ -4,5 +4,12 @@
     "digest": "062c377f812ee30a0d64de7487cd6372852b2956f1c4d1bd4f69dc2da2bc5c1d",
     "updated_at": "2026-11-04T22:53:08+00:00",
     "output_dir": "generated/local_demo-001-2b4255af/062c377f812e"
+  },
+  "issue:zalfaoac-alt/Ecangi-ai-agent#1": {
+    "status": "generated_pending_review",
+    "digest": "ed7df0172c69419cda6fc9b475a2583f329adb7b1e3691e2407b5bf043a4fea1",
+    "updated_at": "2026-11-04T23:18:32+00:00",
+    "output_dir": "generated/issue_zalfaoac-alt_Ecangi-ai-agent_1-62e4fa44/ed7df0172c69",
+    "attempts": 1
   }
 }

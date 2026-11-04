@@ -1,0 +1,23 @@
+{
+  "task": {
+    "key": "issue:zalfaoac-alt/Ecangi-ai-agent#1",
+    "title": "ECANGI V0.3 smoke test — GitHub Issues intake",
+    "source": "github-issue",
+    "issue_url": "https://github.com/zalfaoac-alt/Ecangi-ai-agent/issues/1"
+  },
+  "digest": "ed7df0172c69419cda6fc9b475a2583f329adb7b1e3691e2407b5bf043a4fea1",
+  "generated_at": "2026-11-04T23:18:32+00:00",
+  "model": "openai/gpt-oss-120b",
+  "status": "generated_pending_review",
+  "summary": "Prepared a draft Arabic checklist (five steps) for receiving, validating, and tracking a new GitHub Issue for ECANGI AI AGENT, including a \"Verification limits\" section that clarifies the draft nature of the document.",
+  "review_notes": [
+    "Ensure the Arabic wording is clear and professional for the target audience.",
+    "Confirm that exactly five checklist items are present; no extra steps should be added.",
+    "Verify that the \"Verification limits\" section clearly distinguishes the draft nature of the document.",
+    "Check that the file path uses a safe relative location (generated/).",
+    "Add any project‑specific terminology if needed after stakeholder review."
+  ],
+  "files": [
+    "generated/issue_smoke_test.md"
+  ]
+}
