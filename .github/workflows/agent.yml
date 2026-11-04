@@ -1,17 +1,33 @@
-
-name: ECANGI AI AGENT Core V0.2
+name: ECANGI AI AGENT Core V0.3
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "Select probe or run"
+        description: "Probe Groq or process tasks"
         required: true
         type: choice
-        default: probe
+        default: run
         options:
-          - probe
           - run
+          - probe
+      source:
+        description: "Where to read tasks"
+        required: true
+        type: choice
+        default: issues
+        options:
+          - issues
+          - all
+          - local
+  schedule:
+    - cron: '23 */2 * * *'
+  issues:
+    types:
+      - opened
+      - labeled
+      - edited
+      - reopened
 
 permissions:
   contents: write
@@ -24,48 +40,48 @@ concurrency:
 jobs:
   agent:
     name: ECANGI AI Agent Execution
+    if: >-
+      ${{ github.event_name != 'issues' ||
+          contains(github.event.issue.labels.*.name, 'ai-agent') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: true
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: '3.11'
 
       - name: Install dependencies
-        run: |
-          python -m pip install -r requirements.txt
+        run: python -m pip install -r requirements.txt
 
       - name: Run offline tests
-        run: |
-          python -m unittest discover -s . -p 'test_agent_core.py' -v
+        run: python -m unittest discover -s . -p 'test_agent_core.py' -v
 
       - name: Probe Groq or execute tasks
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          AGENT_MODE: ${{ inputs.mode }}
+          AGENT_MODE: ${{ inputs.mode || 'run' }}
+          AGENT_SOURCE: ${{ inputs.source || 'issues' }}
           AGENT_ISSUE_LABEL: ai-agent
-          AGENT_MAX_TASKS: "3"
-
+          AGENT_TRUSTED_ISSUE_AUTHORS: zalfaoac-alt
+          AGENT_MAX_TASKS: '2'
+          AGENT_MAX_ATTEMPTS: '3'
         run: |
           set -euo pipefail
-
-          if [ "$AGENT_MODE" = "probe" ]; then
-            echo "Starting Groq API connectivity test"
+          if [ "$AGENT_MODE" = 'probe' ]; then
             python agent_core.py --probe
-
-          elif [ "$AGENT_MODE" = "run" ]; then
-            echo "Starting ECANGI AI Agent tasks"
-            python agent_core.py --source all
-
+          elif [ "$AGENT_MODE" = 'run' ]; then
+            python agent_core.py --source "$AGENT_SOURCE"
           else
-            echo "ERROR: Invalid execution mode"
+            echo 'Invalid AGENT_MODE'
             exit 2
           fi
 
@@ -73,25 +89,18 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-
           touch execution_log.txt
-
           if [ ! -f task_state.json ]; then
             printf '{}\n' > task_state.json
           fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- execution_log.txt task_state.json
-
           if [ -d generated ]; then
             git add -A -- generated
           fi
-
           if ! git diff --cached --quiet; then
-            git commit -m "chore: save ECANGI agent execution results"
-
+            git commit -m 'chore(agent): persist ECANGI execution'
             git fetch origin main
             git rebase origin/main
             git push origin HEAD:main
@@ -108,4 +117,3 @@ jobs:
             generated/
           if-no-files-found: warn
           retention-days: 7
-          
