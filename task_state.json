@@ -11,5 +11,12 @@
     "updated_at": "2026-11-04T23:18:32+00:00",
     "output_dir": "generated/issue_zalfaoac-alt_Ecangi-ai-agent_1-62e4fa44/ed7df0172c69",
     "attempts": 1
+  },
+  "issue:zalfaoac-alt/Ecangi-ai-agent#2": {
+    "status": "generated_pending_review",
+    "digest": "963e3f3809dcdfc95d69b26175a50a2330c293dfc0f2ecbd3278417662cd067f",
+    "updated_at": "2026-11-05T14:35:33+00:00",
+    "output_dir": "generated/issue_zalfaoac-alt_Ecangi-ai-agent_2-8bccd01e/963e3f3809dc",
+    "attempts": 1
   }
 }
