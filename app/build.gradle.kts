@@ -7,7 +7,7 @@ android {
     namespace = "org.ecangi.agent"
     compileSdk = 35
     defaultConfig {
-        applicationId = "org.ecangi.agent"
+        applicationId = "org.ignacio.aiagent"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
