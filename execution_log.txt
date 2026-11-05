@@ -36,3 +36,6 @@
 2026-11-05 14:35:32,572 UTC | INFO | TASK_START | issue:zalfaoac-alt/Ecangi-ai-agent#2
 2026-11-05 14:35:33,184 UTC | INFO | GROQ_API_OK | model=openai/gpt-oss-120b | response_id=chatcmpl-09d54afe-9b49-48d7-b517-dbfd75966de9
 2026-11-05 14:35:33,185 UTC | INFO | TASK_GENERATED | issue:zalfaoac-alt/Ecangi-ai-agent#2 | generated/issue_zalfaoac-alt_Ecangi-ai-agent_2-8bccd01e/963e3f3809dc
+2026-11-05 16:35:02,540 UTC | INFO | RUN_START | mode=tasks | source=issues
+2026-11-05 16:35:03,056 UTC | INFO | ISSUES_ELIGIBLE=2
+2026-11-05 16:35:03,058 UTC | INFO | TASKS_FOUND=2 | TASKS_PENDING=0 | TASKS_SKIPPED=2 | TASKS_DEFERRED=0
