@@ -9,7 +9,6 @@ import retrofit2.http.Body
 import retrofit2.http.Header
 import retrofit2.http.Headers
 import retrofit2.http.POST
-import java.time.Instant
 
 interface GroqService {
     @Headers("Content-Type: application/json")
@@ -41,50 +40,47 @@ class GroqTransport {
 
 data class AgentResult(val answer: String, val steps: List<String>)
 
-interface LocalAgentTool {
-    val name: String
-    fun run(input: String): String
-}
-class ClockTool : LocalAgentTool {
-    override val name = "clock"
-    override fun run(input: String): String = Instant.now().toString()
-}
-class AgentToolRegistry(tools: List<LocalAgentTool> = listOf(ClockTool())) {
-    private val available = tools.associateBy { it.name }
-    fun names(): Set<String> = available.keys
-    fun invoke(name: String, input: String): String =
-        requireNotNull(available[name]) { "Unknown local tool: $name" }.run(input)
-}
-
-
 class AgentRuntime(
     private val transport: GroqTransport = GroqTransport(),
-    private val tools: AgentToolRegistry = AgentToolRegistry()
+    private val tools: AgentToolRegistry
 ) {
-    // Planning with conversational context and explicitly registered local tools.
     fun execute(key: String, goal: String, history: List<ChatLine> = emptyList()): AgentResult {
-        require(goal.isNotBlank())
-        val context = history.takeLast(20).joinToString("\n") { "${it.role}: ${it.content}" }
-        val planPrompt = JSONArray()
-            .put(turn("system", "You are Ignacio AI agent. Return a JSON object with a steps array of strings. " +
-                "Create a detailed, prioritized, actionable plan appropriate to the user goal. " +
-                "Do not claim to have executed external actions."))
-            .put(turn("user", "Conversation context:\n$context\nCurrent goal: $goal"))
-        val planText = transport.ask(key, planPrompt)
-        val steps = try {
-            val raw = planText.substringAfter("{").substringBeforeLast("}")
-            val arr = JSONObject("{$raw}").getJSONArray("steps")
-            (0 until arr.length()).map { arr.getString(it) }
-        } catch (_: Exception) {
-            listOf("Analyze the goal and provide an evidence-aware response")
+        require(key.isNotBlank() && goal.isNotBlank())
+        val context = history.takeLast(20).joinToString("\n") { "${it.role}: ${it.content.take(2000)}" }
+        val planning = JSONArray()
+            .put(turn("system", "You are Ignacio AI agent. Return ONLY JSON {\"steps\":[\"step 1\",\"step 2\"]}. Plan actionable subtasks, with no false execution claims."))
+            .put(turn("user", "Conversation:\n$context\nGoal: $goal"))
+        val planText = transport.ask(key, planning)
+        val steps = runCatching {
+            val json = parseObject(planText)
+            val arr = json.getJSONArray("steps")
+            (0 until minOf(arr.length(), 12)).map { arr.getString(it).take(500) }
+        }.getOrDefault(listOf(goal))
+        val observations = mutableListOf<String>()
+        for ((index, step) in steps.withIndex()) {
+            val decision = JSONArray()
+                .put(turn("system", "Choose ONE local tool for the current step, or none. Return ONLY JSON {\"tool\":\"clock|notes|none\",\"input\":\"JSON string for notes, otherwise empty\"}. Never invent tools. Notes save changes local data; only use when user explicitly asks to save information. Available:\n${tools.descriptions()}"))
+                .put(turn("user", "Goal: $goal\nStep: $step\nPrior results:\n${observations.joinToString("\n").take(6000)}"))
+            val action = runCatching { parseObject(transport.ask(key, decision)) }.getOrNull()
+            val name = action?.optString("tool", "none") ?: "none"
+            val result = if (name == "none") "No local tool needed" else {
+                val input = action?.optString("input", "") ?: ""
+                val outcome = tools.invoke(ToolCall(name, input))
+                "Tool ${outcome.name} success=${outcome.success}: ${outcome.output.take(2000)}"
+            }
+            observations.add("${index + 1}. $step => $result")
         }
-        val toolResult = "Available tools: ${tools.names().joinToString()}. Clock result: ${tools.invoke("clock", "")}."
-        val turns = JSONArray()
-            .put(turn("system", "You are Ignacio AI agent. Execute the user's request by reasoning over the " +
-                "provided plan and local tool result. Do not claim that outside systems were accessed. " +
-                "Ask for authorization before consequential external actions. Distinguish completed from proposed steps."))
-            .put(turn("user", "Conversation context:\n$context\nCurrent goal: $goal\nPlan:\n${steps.joinToString("\n")}\nTool result: $toolResult"))
-        return AgentResult(transport.ask(key, turns), steps)
+        val response = JSONArray()
+            .put(turn("system", "You are Ignacio AI agent. Answer based only on actual observations. Separate completed actions from proposed actions. Never imply external access or task execution without evidence."))
+            .put(turn("user", "Goal: $goal\nConversation:\n$context\nExecution log:\n${observations.joinToString("\n").take(12000)}"))
+        return AgentResult(transport.ask(key, response), observations)
+    }
+
+    private fun parseObject(text: String): JSONObject {
+        val start = text.indexOf('{')
+        val end = text.lastIndexOf('}')
+        require(start >= 0 && end > start) { "Expected JSON response from model" }
+        return JSONObject(text.substring(start, end + 1))
     }
 
     private fun turn(role: String, content: String): JSONObject =
