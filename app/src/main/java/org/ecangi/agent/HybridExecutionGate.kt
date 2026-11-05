@@ -35,6 +35,7 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
             }
             "task_query" -> {
                 require(keys.all { it == "limit" }) { "PLAN_VALIDATION_FAILED: task_query arguments" }
+                if ("limit" in keys) require(args.get("limit") is Int && args.getInt("limit") in 1..30) { "PLAN_VALIDATION_FAILED: task_query limit" }
                 ToolCall("task_query", args.toString())
             }
             "arithmetic" -> {
@@ -50,7 +51,29 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
             else -> throw IllegalArgumentException("PLAN_VALIDATION_FAILED: unsupported tool")
         }
         val outcome = registry.invoke(call)
-        if (outcome.success) verified.getOrPut(name) { mutableListOf() }.add(outcome.output)
+        if (!outcome.success) return outcome
+        if (name == "notes_save") {
+            val receipt = runCatching {
+                val saved = JSONObject(outcome.output)
+                require(saved.optBoolean("saved") && saved.optString("id").isNotBlank()) { "Invalid save receipt" }
+                val id = saved.getString("id")
+                val expected = args.getString("text")
+                val read = registry.invoke(ToolCall("notes", JSONObject().put("action", "read").toString()))
+                check(read.success) { "Read-after-write failed" }
+                val notes = org.json.JSONArray(read.output)
+                val matches = (0 until notes.length()).count { index ->
+                    val note = notes.getJSONObject(index)
+                    note.optString("id") == id && note.optString("text") == expected
+                }
+                check(matches == 1) { "Persisted note does not match receipt" }
+                "Saved and verified note id=" + id
+            }
+            if (receipt.isFailure) return ToolOutcome(name, "NOTE_VERIFICATION_FAILED: " + receipt.exceptionOrNull()?.message, false)
+            val checked = ToolOutcome(name, receipt.getOrThrow(), true)
+            verified.getOrPut(name) { mutableListOf() }.add(checked.output)
+            return checked
+        }
+        verified.getOrPut(name) { mutableListOf() }.add(outcome.output)
         return outcome
     }
 }
