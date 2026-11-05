@@ -44,58 +44,8 @@ class AgentRuntime(
     private val transport: GroqTransport = GroqTransport(),
     private val tools: AgentToolRegistry
 ) {
-    fun execute(key: String, goal: String, history: List<ChatLine> = emptyList()): AgentResult {
-        require(key.isNotBlank() && goal.isNotBlank())
-        val context = history.takeLast(20).joinToString("\n") { "${it.role}: ${it.content.take(2000)}" }
-        val instructions = """
-            You are a structured task planner, not the executor.
-            Output ONLY valid JSON with this exact schema:
-            {"steps":[{"id":1,"action":"CLOCK_READ","arguments":{}},
-                      {"id":2,"action":"NOTE_SAVE","arguments":{"text":"exact user-requested text"}},
-                      {"id":3,"action":"NOTE_READ","arguments":{}},
-                      {"id":4,"action":"RESPOND","arguments":{}}]}
-            Allowed actions: CLOCK_READ, NOTE_SAVE, NOTE_READ, RESPOND.
-            Use only actions needed for the user request, in dependency order.
-            For saving notes, preserve the requested note text exactly, without normalization.
-            Do not claim any tool was executed. Do not invent other action types.
-            For requests unsupported by local tools, use RESPOND only and explain limitations.
-            Maximum 12 steps.
-        """.trimIndent()
-        val planResponse = transport.ask(key, JSONArray()
-            .put(turn("system", instructions))
-            .put(turn("user", "Conversation:\n$context\nCurrent request:\n$goal")))
-        val steps = try {
-            parsePlan(planResponse)
-        } catch (e: Exception) {
-            val detail = "PLAN_VALIDATION_FAILED: ${e.javaClass.simpleName}: ${e.message}"
-            return AgentResult(detail, listOf(detail))
-        }
-        val dispatcher = DeterministicDispatcher(tools)
-        val records = mutableListOf<StepRecord>()
-        for (step in steps) {
-            val record = dispatcher.execute(step)
-            records.add(record)
-            if (record.status == StepStatus.FAILED) {
-                for (pending in steps.drop(records.size)) {
-                    records.add(StepRecord(pending.id, pending.action, StepStatus.SKIPPED,
-                        "Blocked by failed step ${record.id}"))
-                }
-                break
-            }
-        }
-        val log = records.map {
-            "Step ${it.id} action=${it.action} status=${it.status} detail=${it.detail}"
-        }
-        if (records.any { it.status == StepStatus.FAILED }) {
-            return AgentResult("Execution stopped on mandatory tool failure. See verified step log.", log)
-        }
-        val answer = runCatching {
-            transport.ask(key, JSONArray()
-                .put(turn("system", "Report only actual execution log results. Never claim unobserved actions. Local tools are limited to clock and notes."))
-                .put(turn("user", "Original request:\n$goal\nVerified execution log:\n${log.joinToString("\n").take(14000)}")))
-        }.getOrElse { "Execution completed; final response generation failed: ${it.message}" }
-        return AgentResult(answer, log)
-    }
+    fun execute(key: String, goal: String, history: List<ChatLine> = emptyList()): AgentResult =
+        AgentReasoningLoop(transport, tools).run(key, goal, history)
 
     private fun parsePlan(raw: String): List<ExecutionStep> {
         val start = raw.indexOf('{')
