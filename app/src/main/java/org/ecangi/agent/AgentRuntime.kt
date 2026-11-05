@@ -59,16 +59,40 @@ class AgentRuntime(
         val observations = mutableListOf<String>()
         for ((index, step) in steps.withIndex()) {
             val decision = JSONArray()
-                .put(turn("system", "Choose ONE local tool for the current step, or none. Return ONLY JSON {\"tool\":\"clock|notes|none\",\"input\":\"JSON string for notes, otherwise empty\"}. Never invent tools. Notes save changes local data; only use when user explicitly asks to save information. Available:\n${tools.descriptions()}"))
-                .put(turn("user", "Goal: $goal\nStep: $step\nPrior results:\n${observations.joinToString("\n").take(6000)}"))
-            val action = runCatching { parseObject(transport.ask(key, decision)) }.getOrNull()
+                .put(turn("system", "You select an actual local tool call for ONE step. Return ONLY JSON {\"tool\":\"clock|notes|none\",\"input\":\"...\"}. For notes use input as a JSON STRING such as {\"action\":\"save\",\"text\":\"exact note\"} or {\"action\":\"read\"}. If the step requires saving or reading a note, you MUST choose notes, not none. Never claim an operation succeeded without an observed tool result. Available:\\n${tools.descriptions()}"))
+                .put(turn("user", "Original user request:\\n$goal\\nCurrent step: $step\\nPrevious execution:\\n${observations.joinToString("\\n").take(6000)}"))
+            var action = runCatching { parseObject(transport.ask(key, decision)) }.getOrNull()
+            val noteStep = Regex("(?i)\\\\b(note|notes|memo|record|ملاحظ|مذكرة)\\\\b").containsMatchIn(step)
+            val writeStep = Regex("(?i)(save|write|create|store|حفظ|سجل|اكتب|أنشئ)").containsMatchIn(step)
+            val readStep = Regex("(?i)(read|retrieve|list|verify|اقرأ|استرجع|تحقق)").containsMatchIn(step)
+            if (noteStep && (writeStep || readStep) && (action == null || action.optString("tool") == "none")) {
+                val retry = JSONArray()
+                    .put(turn("system", "A local notes operation is mandatory. Return ONLY JSON {\"tool\":\"notes\",\"input\":\"{\\\"action\\\":\\\"save\\\",\\\"text\\\":\\\"...\\\"}\"} for saving, or {\"tool\":\"notes\",\"input\":\"{\\\"action\\\":\\\"read\\\"}\"} for reading. Do not return none."))
+                    .put(turn("user", "Original request: $goal\\nStep: $step"))
+                action = runCatching { parseObject(transport.ask(key, retry)) }.getOrNull()
+            }
             val name = action?.optString("tool", "none") ?: "none"
-            val result = if (name == "none") "No local tool needed" else {
-                val input = action?.optString("input", "") ?: ""
+            val input = action?.optString("input", "") ?: ""
+            val result = if (name == "none") {
+                if (noteStep && (writeStep || readStep)) "FAILED: mandatory notes tool was not invoked"
+                else "No local tool needed"
+            } else {
                 val outcome = tools.invoke(ToolCall(name, input))
-                "Tool ${outcome.name} success=${outcome.success}: ${outcome.output.take(2000)}"
+                if (outcome.success && name == "notes" && runCatching { JSONObject(input).optString("action") }.getOrDefault("") == "save") {
+                    val expected = runCatching { JSONObject(input).getString("text") }.getOrDefault("")
+                    val verified = tools.invoke(ToolCall("notes", JSONObject().put("action", "read").toString()))
+                    val found = verified.success && runCatching {
+                        val arr = JSONArray(verified.output)
+                        (0 until arr.length()).any { arr.getJSONObject(it).optString("text") == expected }
+                    }.getOrDefault(false)
+                    "Tool notes save success=true; read-back verified=$found; ${outcome.output.take(500)}"
+                } else "Tool ${outcome.name} success=${outcome.success}: ${outcome.output.take(2000)}"
             }
             observations.add("${index + 1}. $step => $result")
+            if (result.startsWith("FAILED:") || result.contains("success=false") || result.contains("read-back verified=false")) {
+                observations.add("Execution stopped: required operation failed; later dependent steps were not executed.")
+                break
+            }
         }
         val response = JSONArray()
             .put(turn("system", "You are Ignacio AI agent. Answer based only on actual observations. Separate completed actions from proposed actions. Never imply external access or task execution without evidence."))
