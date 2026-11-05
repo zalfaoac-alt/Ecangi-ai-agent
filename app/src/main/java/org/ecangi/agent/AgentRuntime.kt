@@ -62,7 +62,7 @@ class AgentRuntime(
                 .put(turn("system", "You select an actual local tool call for ONE step. Return ONLY JSON {\"tool\":\"clock|notes|none\",\"input\":\"...\"}. For notes use input as a JSON STRING such as {\"action\":\"save\",\"text\":\"exact note\"} or {\"action\":\"read\"}. If the step requires saving or reading a note, you MUST choose notes, not none. Never claim an operation succeeded without an observed tool result. Available:\\n${tools.descriptions()}"))
                 .put(turn("user", "Original user request:\\n$goal\\nCurrent step: $step\\nPrevious execution:\\n${observations.joinToString("\\n").take(6000)}"))
             var action = runCatching { parseObject(transport.ask(key, decision)) }.getOrNull()
-            val noteStep = Regex("(?i)\\\\b(note|notes|memo|record|ملاحظ|مذكرة)\\\\b").containsMatchIn(step)
+            val noteStep = Regex("(?i)(note|notes|memo|record|ملاحظ|مذكرة)").containsMatchIn(step)
             val writeStep = Regex("(?i)(save|write|create|store|حفظ|سجل|اكتب|أنشئ)").containsMatchIn(step)
             val readStep = Regex("(?i)(read|retrieve|list|verify|اقرأ|استرجع|تحقق)").containsMatchIn(step)
             if (noteStep && (writeStep || readStep) && (action == null || action.optString("tool") == "none")) {
