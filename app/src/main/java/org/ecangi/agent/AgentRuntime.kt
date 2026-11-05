@@ -27,7 +27,7 @@ class GroqTransport {
         // GPT-OSS may emit native tool calls even without tool declarations.
         // Use a JSON-capable text model to keep all execution in the local allowlisted registry.
         val request = JSONObject()
-            .put("model", "llama-3.3-70b-versatile")
+            .put("model", "openai/gpt-oss-120b")
             .put("temperature", 0.1)
             .put("tool_choice", "none")
             .put("response_format", JSONObject().put("type", "json_object"))
