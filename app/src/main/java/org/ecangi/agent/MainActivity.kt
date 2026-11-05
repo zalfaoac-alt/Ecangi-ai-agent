@@ -95,7 +95,11 @@ class MainActivity : ComponentActivity() {
                 }
 
                 fun submitMessage() {
-                    if (busy || input.isBlank()) return\n                    if (apiKey.isBlank()) {\n                        error = "Enter your Groq API key to run this message."\n                        return\n                    }
+                    if (busy || input.isBlank()) return
+                    if (apiKey.isBlank()) {
+                        error = "Enter your Groq API key to run this message."
+                        return
+                    }
                     val prompt = input.trim()
                     val key = apiKey.trim()
                     runCatching {
@@ -124,6 +128,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Scaffold(
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     topBar = {
                         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -152,8 +157,9 @@ class MainActivity : ComponentActivity() {
                                 value = input,
                                 onValueChange = { input = it },
                                 label = { Text("Message") },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp, max = 120.dp),
-                                maxLines = 4,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp, max = 112.dp),
+                                minLines = 1,
+                                maxLines = 3,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                                 keyboardActions = KeyboardActions(onSend = { submitMessage() })
                             )
