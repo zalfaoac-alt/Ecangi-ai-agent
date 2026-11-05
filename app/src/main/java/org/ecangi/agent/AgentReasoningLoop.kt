@@ -26,34 +26,48 @@ class AgentReasoningLoop(
             authority for consequential decisions. Do not repeat a tool call with identical inputs.
             Stop after sufficient evidence; explain unsupported requests.
         """.trimIndent()))
-        history.takeLast(8).forEach {
+        history.dropLast(if (history.lastOrNull()?.role == "user" && history.lastOrNull()?.content == goal) 1 else 0).takeLast(8).forEach {
             turns.put(message(if (it.role == "assistant") "assistant" else "user", it.content.take(1200)))
         }
         turns.put(message("user", goal))
         val used = mutableSetOf<String>()
+        val verifiedTools = mutableSetOf<String>()
         for (iteration in 1..6) {
             val raw = try { transport.ask(key, turns) }
-                catch (e: Exception) { return AgentResult("Reasoning request failed: ${e.message}", log + "status=FAILED transport") }
+                catch (e: Exception) { return AgentResult("Reasoning request failed: ${e.message}", log + "status=FAILED transport", false) }
             val decision = try {
                 val start = raw.indexOf('{')
                 val end = raw.lastIndexOf('}')
                 require(start >= 0 && end > start)
                 JSONObject(raw.substring(start, end + 1))
             } catch (e: Exception) {
-                return AgentResult("Could not validate agent decision.", log + "status=FAILED invalid decision")
+                return AgentResult("Could not validate agent decision.", log + "status=FAILED invalid decision", false)
             }
             if (decision.optString("type") == "final") {
                 val answer = decision.optString("answer").trim()
-                if (answer.isNotEmpty()) return AgentResult(answer, log)
-                return AgentResult("No valid final answer generated.", log + "status=FAILED empty answer")
+                if (answer.isNotEmpty()) {
+                    val claims = listOf(
+                        "clock" to Regex("(?i)\\b(utc|timestamp|current time)\\b|الوقت الحالي|التوقيت"),
+                        "arithmetic" to Regex("(?i)\\b(calculat(?:ed|ion)|computed|multiplied|divided)\\b|حسبت|حساب"),
+                        "notes_save" to Regex("(?i)\\b(saved|stored|recorded)\\b|حفظت|سجلت"),
+                        "notes_read" to Regex("(?i)\\b(read notes|retrieved notes)\\b|قرأت الملاحظات"),
+                        "task_query" to Regex("(?i)\\b(checked tasks|queried tasks)\\b|فحصت المهام")
+                    )
+                    val unsupported = claims.filter { (tool, pattern) -> pattern.containsMatchIn(answer) && tool !in verifiedTools }
+                    if (unsupported.isNotEmpty()) return AgentResult(
+                        "Cannot verify claimed tool actions: ${unsupported.joinToString { it.first }}",
+                        log + "status=FAILED unverified tool claim", false)
+                    return AgentResult(answer, log)
+                }
+                return AgentResult("No valid final answer generated.", log + "status=FAILED empty answer", false)
             }
             if (decision.optString("type") != "tool") {
-                return AgentResult("Unsupported agent decision.", log + "status=FAILED invalid type")
+                return AgentResult("Unsupported agent decision.", log + "status=FAILED invalid type", false)
             }
             val name = decision.optString("tool")
             val args = decision.optJSONObject("arguments") ?: JSONObject()
             val signature = name + ":" + args.toString()
-            if (!used.add(signature)) return AgentResult("Stopped repeated tool invocation.", log + "status=FAILED repeated tool")
+            if (!used.add(signature)) return AgentResult("Stopped repeated tool invocation.", log + "status=FAILED repeated tool", false)
             val outcome = when (name) {
                 "clock" -> if (args.length() == 0) registry.invoke(ToolCall("clock", "")) else invalid(name)
                 "notes_read" -> if (args.length() == 0) registry.invoke(ToolCall("notes", JSONObject().put("action", "read").toString())) else invalid(name)
@@ -70,11 +84,12 @@ class AgentReasoningLoop(
                 else -> invalid(name)
             }
             log.add("Step $iteration action=$name status=${if (outcome.success) "SUCCEEDED" else "FAILED"} detail=${outcome.output.take(1000)}")
-            if (!outcome.success) return AgentResult("Tool execution failed: ${outcome.output}", log)
+            if (!outcome.success) return AgentResult("Tool execution failed: ${outcome.output}", log, false)
+            verifiedTools.add(name)
             turns.put(message("assistant", decision.toString()))
             turns.put(message("user", "Verified tool observation for $name: ${outcome.output.take(6000)}. Choose next tool or final answer."))
         }
-        return AgentResult("Reasoning stopped at the six-step safety limit. Review execution log.", log + "status=FAILED iteration limit")
+        return AgentResult("Reasoning stopped at the six-step safety limit. Review execution log.", log + "status=FAILED iteration limit", false)
     }
 
     private fun invalid(name: String) = ToolOutcome(name, "Tool not permitted or invalid arguments", false)
