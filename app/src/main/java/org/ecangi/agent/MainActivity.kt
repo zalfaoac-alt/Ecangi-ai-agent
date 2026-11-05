@@ -58,9 +58,9 @@ class MainActivity : ComponentActivity() {
                                 busy = true
                                 val snapshot = messages.toList()
                                 Thread {
-                                    val result = runCatching { requestGroq(key, snapshot) }
+                                    val result = runCatching { AgentRuntime().execute(key, prompt) }
                                     runOnUiThread {
-                                        result.onSuccess { messages.add(ChatLine("assistant", it)) }
+                                        result.onSuccess { messages.add(ChatLine("assistant", "Plan:\\n" + it.steps.joinToString("\\n") + "\\n\\n" + it.answer)) }
                                         result.onFailure { error = it.message ?: "Connection failed" }
                                         busy = false
                                     }
@@ -74,28 +74,3 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun requestGroq(apiKey: String, messages: List<ChatLine>): String {
-    val connection = URL("https://api.groq.com/openai/v1/chat/completions")
-        .openConnection() as HttpURLConnection
-    try {
-        connection.requestMethod = "POST"
-        connection.connectTimeout = 15000
-        connection.readTimeout = 60000
-        connection.doOutput = true
-        connection.setRequestProperty("Authorization", "Bearer $apiKey")
-        connection.setRequestProperty("Content-Type", "application/json")
-        val turns = JSONArray()
-        messages.forEach { turns.put(JSONObject().put("role", it.role).put("content", it.content)) }
-        val payload = JSONObject().put("model", "llama-3.3-70b-versatile")
-            .put("messages", turns).toString()
-        connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-        val status = connection.responseCode
-        val body = (if (status in 200..299) connection.inputStream else connection.errorStream)
-            ?.bufferedReader()?.use { it.readText() } ?: ""
-        if (status !in 200..299) throw IllegalStateException("Groq HTTP $status: ${body.take(300)}")
-        return JSONObject(body).getJSONArray("choices").getJSONObject(0)
-            .getJSONObject("message").getString("content")
-    } finally {
-        connection.disconnect()
-    }
-}
