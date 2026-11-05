@@ -25,11 +25,14 @@ class GroqTransport {
 
     fun ask(key: String, turns: JSONArray): String {
         val request = JSONObject()
-            .put("model", "llama-3.3-70b-versatile")
+            .put("model", "openai/gpt-oss-20b")
             .put("temperature", 0.2)
             .put("messages", turns)
         val response = service.complete("Bearer $key", request.toString()).execute()
-        if (!response.isSuccessful) throw IllegalStateException("Groq HTTP ${response.code()}")
+        if (!response.isSuccessful) {
+            val details = response.errorBody()?.string()?.take(1200).orEmpty()
+            throw IllegalStateException("Groq HTTP ${response.code()}: $details")
+        }
         val json = JSONObject(response.body() ?: error("Empty Groq response"))
         return json.getJSONArray("choices").getJSONObject(0)
             .getJSONObject("message").getString("content")
