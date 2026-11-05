@@ -72,6 +72,42 @@ class HybridExecutionGateTest {
         rejects { gate.execute(decision("arithmetic", "{\"operation\":\"divide\",\"a\":\"bad\",\"b\":2}")) }
         assertEquals(0, tool.calls)
     }
+    @Test fun noteSaveRequiresReadAfterWrite() {
+        val notes = object : LocalAgentTool {
+            override val name = "notes"
+            override val description = "test notes"
+            override fun run(input: String): String {
+                val args = JSONObject(input)
+                return if (args.getString("action") == "save")
+                    JSONObject().put("saved", true).put("id", "note-1").toString()
+                else "[{\\"id\\":\\"note-1\\",\\"text\\":\\"exact\\"}]"
+            }
+        }
+        val gate = HybridExecutionGate(AgentToolRegistry(listOf(notes)), "save this note")
+        assertTrue(gate.execute(decision("notes_save", "{\\"text\\":\\"exact\\"}")).success)
+        assertEquals(1, gate.verified["notes_save"]?.size)
+    }
+    @Test fun mismatchedNoteCannotBeVerified() {
+        val notes = object : LocalAgentTool {
+            override val name = "notes"
+            override val description = "test notes"
+            override fun run(input: String): String {
+                return if (JSONObject(input).getString("action") == "save")
+                    JSONObject().put("saved", true).put("id", "note-1").toString()
+                else "[]"
+            }
+        }
+        val gate = HybridExecutionGate(AgentToolRegistry(listOf(notes)), "save this note")
+        assertFalse(gate.execute(decision("notes_save", "{\\"text\\":\\"exact\\"}")).success)
+        assertTrue(gate.verified.isEmpty())
+    }
+    @Test fun invalidTaskLimitRejected() {
+        val tool = FakeTool("task_query")
+        val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "tasks")
+        rejects { gate.execute(decision("task_query", "{\\"limit\\":100}")) }
+        rejects { gate.execute(decision("task_query", "{\\"limit\\":\\"10\\"}")) }
+        assertEquals(0, tool.calls)
+    }
     @Test fun finalClaimsRequireVerifiedExecution() {
         assertFalse(ResponseToolConsistency.validate("I saved your note", emptyMap()))
         assertTrue(ResponseToolConsistency.validate("I saved your note", mapOf("notes_save" to listOf("verified"))))
