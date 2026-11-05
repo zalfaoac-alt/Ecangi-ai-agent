@@ -50,21 +50,13 @@ class AgentReasoningLoop(
             if (decision.optString("type") == "final") {
                 val answer = decision.optString("answer").trim()
                 if (answer.isNotEmpty()) {
-                    val claims = listOf(
-                        "clock" to Regex("(?i)\\b(utc|timestamp|current time)\\b|الوقت الحالي|التوقيت"),
-                        "arithmetic" to Regex("(?i)\\b(calculat(?:ed|ion)|computed|multiplied|divided)\\b|حسبت|حساب"),
-                        "notes_save" to Regex("(?i)\\b(saved|stored|recorded)\\b|حفظت|سجلت"),
-                        "notes_read" to Regex("(?i)\\b(read notes|retrieved notes)\\b|قرأت الملاحظات"),
-                        "task_query" to Regex("(?i)\\b(checked tasks|queried tasks)\\b|فحصت المهام")
-                    )
-                    val unsupported = claims.filter { (tool, pattern) -> pattern.containsMatchIn(answer) && tool !in verifiedTools }
                     val missingRequired = requiredTools - verifiedTools
                     if (missingRequired.isNotEmpty()) return AgentResult(
                         "Required tools were not executed: ${missingRequired.joinToString()}",
                         log + "status=FAILED required tool missing", false)
-                    if (unsupported.isNotEmpty()) return AgentResult(
-                        "Cannot verify claimed tool actions: ${unsupported.joinToString { it.first }}",
-                        log + "status=FAILED unverified tool claim", false)
+                    if (!ResponseToolConsistency.validate(answer, gate.verified)) return AgentResult(
+                        "Final response rejected: unsupported execution claim",
+                        log + "status=FAILED response-tool consistency", false)
                     return AgentResult(answer, log)
                 }
                 return AgentResult("No valid final answer generated.", log + "status=FAILED empty answer", false)
