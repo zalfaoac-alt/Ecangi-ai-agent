@@ -61,6 +61,8 @@ jobs:
           else
             echo "::warning::Signing secrets unavailable; using temporary Android debug signing. Updating an installed app may fail due to signature mismatch."
           fi
+      - name: Run mandatory hybrid execution unit tests
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
       - name: Build Android APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
       - name: Verify and rename APK
