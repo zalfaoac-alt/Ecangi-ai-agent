@@ -29,5 +29,6 @@ class ChatHistoryStore(context: Context) {
         val temp = File(file.parentFile, file.name + ".tmp")
         temp.writeText(data.toString(), Charsets.UTF_8)
         check(temp.renameTo(file)) { "Failed to persist chat history" }
+        UnifiedStateMachine.requireVerifiedWrite(data.toString(), JSONArray(file.readText(Charsets.UTF_8)).toString(), "chat history")
     }
 }
