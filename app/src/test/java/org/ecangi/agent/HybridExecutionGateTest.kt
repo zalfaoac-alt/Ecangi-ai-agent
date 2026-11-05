@@ -80,11 +80,11 @@ class HybridExecutionGateTest {
                 val args = JSONObject(input)
                 return if (args.getString("action") == "save")
                     JSONObject().put("saved", true).put("id", "note-1").toString()
-                else "[{\\"id\\":\\"note-1\\",\\"text\\":\\"exact\\"}]"
+                else "[{\"id\":\"note-1\",\"text\":\"exact\"}]"
             }
         }
         val gate = HybridExecutionGate(AgentToolRegistry(listOf(notes)), "save this note")
-        assertTrue(gate.execute(decision("notes_save", "{\\"text\\":\\"exact\\"}")).success)
+        assertTrue(gate.execute(decision("notes_save", "{\"text\":\"exact\"}")).success)
         assertEquals(1, gate.verified["notes_save"]?.size)
     }
     @Test fun mismatchedNoteCannotBeVerified() {
@@ -98,14 +98,14 @@ class HybridExecutionGateTest {
             }
         }
         val gate = HybridExecutionGate(AgentToolRegistry(listOf(notes)), "save this note")
-        assertFalse(gate.execute(decision("notes_save", "{\\"text\\":\\"exact\\"}")).success)
+        assertFalse(gate.execute(decision("notes_save", "{\"text\":\"exact\"}")).success)
         assertTrue(gate.verified.isEmpty())
     }
     @Test fun invalidTaskLimitRejected() {
         val tool = FakeTool("task_query")
         val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "tasks")
-        rejects { gate.execute(decision("task_query", "{\\"limit\\":100}")) }
-        rejects { gate.execute(decision("task_query", "{\\"limit\\":\\"10\\"}")) }
+        rejects { gate.execute(decision("task_query", "{\"limit\":100}")) }
+        rejects { gate.execute(decision("task_query", "{\"limit\":\"10\"}")) }
         assertEquals(0, tool.calls)
     }
     @Test fun finalClaimsRequireVerifiedExecution() {
