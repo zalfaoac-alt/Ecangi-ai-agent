@@ -35,6 +35,7 @@ class PersistentTaskEngine(context: Context) {
             .put("createdAt", now).put("updatedAt", now).put("error", JSONObject.NULL)
         tasks.put(task)
         writeArray(tasksFile, tasks)
+        check(readArray(tasksFile).let { saved -> (0 until saved.length()).any { saved.getJSONObject(it).similar(task) } }) { "READ_AFTER_WRITE_FAILED: enqueue" }
         appendEvent(id, "QUEUED", "Task persisted before execution")
         toTask(task)
     }
@@ -58,6 +59,7 @@ class PersistentTaskEngine(context: Context) {
         for (i in 0 until tasks.length()) {
             val task = tasks.getJSONObject(i)
             if (task.getString("state") == TaskState.RUNNING.name) {
+                UnifiedStateMachine.requireTransition(TaskState.RUNNING, TaskState.QUEUED)
                 task.put("state", TaskState.QUEUED.name)
                 task.put("updatedAt", Instant.now().toString())
                 count++
@@ -101,9 +103,12 @@ class PersistentTaskEngine(context: Context) {
             val task = tasks.getJSONObject(index)
             val current = TaskState.valueOf(task.getString("state"))
             require(current in allowed) { "Invalid task transition: $current -> $next" }
+            UnifiedStateMachine.requireTransition(current, next)
             task.put("state", next.name).put("updatedAt", Instant.now().toString())
                 .put("error", error ?: JSONObject.NULL)
             writeArray(tasksFile, tasks)
+            val persisted = readArray(tasksFile)
+            check((0 until persisted.length()).any { persisted.getJSONObject(it).similar(task) }) { "READ_AFTER_WRITE_FAILED: task transition" }
             appendEvent(id, next.name, error ?: "State transition persisted")
             toTask(task)
         }
@@ -130,6 +135,7 @@ class PersistentTaskEngine(context: Context) {
         val temp = File(directory, file.name + ".tmp")
         temp.writeText(value.toString(), Charsets.UTF_8)
         check(temp.renameTo(file)) { "Failed to persist ${file.name}" }
+        UnifiedStateMachine.requireVerifiedWrite(value.toString(), readArray(file).toString(), file.name)
     }
 
     private fun toTask(json: JSONObject) = PersistentTask(
