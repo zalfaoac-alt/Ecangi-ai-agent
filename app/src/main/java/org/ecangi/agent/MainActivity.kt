@@ -10,10 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import org.json.JSONArray
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 data class ChatLine(val role: String, val content: String)
 
@@ -60,7 +56,7 @@ class MainActivity : ComponentActivity() {
                                 Thread {
                                     val result = runCatching { AgentRuntime().execute(key, prompt) }
                                     runOnUiThread {
-                                        result.onSuccess { messages.add(ChatLine("assistant", "Plan:\\n" + it.steps.joinToString("\\n") + "\\n\\n" + it.answer)) }
+                                        result.onSuccess { messages.add(ChatLine("assistant", "Plan:\n" + it.steps.joinToString("\n") + "\n\n" + it.answer)) }
                                         result.onFailure { error = it.message ?: "Connection failed" }
                                         busy = false
                                     }
