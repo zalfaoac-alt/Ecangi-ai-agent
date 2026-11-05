@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
                                 busy = true
                                 val snapshot = messages.toList()
                                 Thread {
-                                    val result = runCatching { AgentRuntime().execute(key, prompt, snapshot) }
+                                    val result = runCatching { AgentRuntime(tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext)))).execute(key, prompt, snapshot) }
                                     runOnUiThread {
                                         result.onSuccess { messages.add(ChatLine("assistant", "Plan:\n" + it.steps.joinToString("\n") + "\n\n" + it.answer)) }
                                         result.onFailure { error = it.message ?: "Connection failed" }
