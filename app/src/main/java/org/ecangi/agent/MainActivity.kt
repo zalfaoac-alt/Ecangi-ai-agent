@@ -69,7 +69,7 @@ class MainActivity : ComponentActivity() {
                         val result = runCatching {
                             taskEngine.start(task.id)
                             val outcome = AgentRuntime(
-                                tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext)))
+                                tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext), TaskQueryTool(applicationContext), ArithmeticTool()))
                             ).execute(key, task.request, snapshot)
                             taskEngine.finish(task.id, outcome)
                             outcome
