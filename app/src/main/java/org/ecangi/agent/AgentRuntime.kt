@@ -32,7 +32,19 @@ class GroqTransport {
             .put("tool_choice", "none")
             .put("response_format", JSONObject().put("type", "json_object"))
             .put("messages", turns)
-        val response = service.complete("Bearer $key", request.toString()).execute()
+        var response = service.complete("Bearer $key", request.toString()).execute()
+        if (!response.isSuccessful && response.code() == 400) {
+            val details = response.errorBody()?.string()?.take(1200).orEmpty()
+            if (details.contains("json_validate_failed")) {
+                // Some supported models occasionally emit non-JSON text under JSON mode.
+                // Retry once without provider-enforced formatting; the local reasoning
+                // loop still parses and validates decisions before executing any tool.
+                request.remove("response_format")
+                response = service.complete("Bearer $key", request.toString()).execute()
+            } else {
+                throw IllegalStateException("Groq HTTP ${response.code()}: $details")
+            }
+        }
         if (!response.isSuccessful) {
             val details = response.errorBody()?.string()?.take(1200).orEmpty()
             throw IllegalStateException("Groq HTTP ${response.code()}: $details")
