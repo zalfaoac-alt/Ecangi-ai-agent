@@ -82,7 +82,7 @@ class PersistentTaskEngine(context: Context) {
         // Persist the execution log before marking a task complete.
         result.steps.forEach { appendEvent(id, "EXECUTION", it.take(12000)) }
         val failed = !result.succeeded || result.steps.any {
-            it.contains("status=FAILED") || it.contains("PLAN_VALIDATION_FAILED")
+            it.contains("status=FAILED") || it.contains("status=PLAN_VALIDATION_FAILED") || it.contains("PLAN_VALIDATION_FAILED") || it.contains("status=FAILED tool")
         }
         transition(id, setOf(TaskState.RUNNING), if (failed) TaskState.FAILED else TaskState.COMPLETED,
             if (failed) result.answer.take(2000) else null)
