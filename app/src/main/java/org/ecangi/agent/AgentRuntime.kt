@@ -7,10 +7,12 @@ import retrofit2.Retrofit
 import retrofit2.converter.scalars.ScalarsConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.Header
+import retrofit2.http.Headers
 import retrofit2.http.POST
 import java.time.Instant
 
 interface GroqService {
+    @Headers("Content-Type: application/json")
     @POST("openai/v1/chat/completions")
     fun complete(@Header("Authorization") authorization: String, @Body body: String): Call<String>
 }
@@ -41,7 +43,7 @@ class AgentRuntime(private val transport: GroqTransport = GroqTransport()) {
     fun execute(key: String, goal: String): AgentResult {
         require(goal.isNotBlank())
         val planPrompt = JSONArray()
-            .put(turn("system", "You are Ignacio AI agent. Produce ONLY JSON: {\\\"steps\\\":[\\\"...\\\"]}. " +
+            .put(turn("system", "You are Ignacio AI agent. Return a JSON object with a steps array of strings. " +
                 "Create 1 to 4 concise, safe, actionable reasoning steps for the user goal. " +
                 "Do not claim to have executed external actions."))
             .put(turn("user", goal))
