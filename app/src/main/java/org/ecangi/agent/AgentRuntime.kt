@@ -23,9 +23,14 @@ class GroqTransport {
         .build().create(GroqService::class.java)
 
     fun ask(key: String, turns: JSONArray): String {
+        // This loop uses JSON decisions, not Groq's native function-calling protocol.
+        // GPT-OSS may emit native tool calls even without tool declarations.
+        // Use a JSON-capable text model to keep all execution in the local allowlisted registry.
         val request = JSONObject()
-            .put("model", "openai/gpt-oss-20b")
-            .put("temperature", 0.2)
+            .put("model", "llama-3.3-70b-versatile")
+            .put("temperature", 0.1)
+            .put("tool_choice", "none")
+            .put("response_format", JSONObject().put("type", "json_object"))
             .put("messages", turns)
         val response = service.complete("Bearer $key", request.toString()).execute()
         if (!response.isSuccessful) {
