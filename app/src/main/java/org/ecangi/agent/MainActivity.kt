@@ -10,6 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -85,9 +87,9 @@ class MainActivity : ComponentActivity() {
                                 Text("${if (line.role == "user") "You" else "Ignacio"}: ${line.content}", modifier = Modifier.padding(vertical = 8.dp))
                             }
                         }
-                        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+                        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, maxLines = 2)
                         OutlinedTextField(value = input, onValueChange = { input = it },
-                            label = { Text("Message") }, modifier = Modifier.fillMaxWidth())
+                            label = { Text("Message") }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp, max = 150.dp), maxLines = 5)
                         TextButton(
                             enabled = !busy,
                             onClick = {
@@ -105,18 +107,6 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         ) { Text("🎤 Microphone · Voice input") }
-                        Text("Persistent tasks", style = MaterialTheme.typography.titleMedium)
-                        tasks.takeLast(5).reversed().forEach { task ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${task.state}: ${task.request.take(35)}", modifier = Modifier.weight(1f))
-                                if (task.state == TaskState.QUEUED) {
-                                    TextButton(enabled = !busy && apiKey.isNotBlank(),
-                                        onClick = { executeTask(task, apiKey.trim(), messages.toList()) }) {
-                                        Text("Run")
-                                    }
-                                }
-                            }
-                        }
                         Button(
                             enabled = !busy && input.isNotBlank() && apiKey.isNotBlank(),
                             onClick = {
@@ -131,6 +121,21 @@ class MainActivity : ComponentActivity() {
                                 }.onFailure { error = it.message ?: "Could not queue task" }
                             }
                         ) { Text(if (busy) "Running..." else "Queue and run") }
+                        Column(Modifier.weight(0.45f, fill = false).verticalScroll(rememberScrollState())) {
+                        Text("Persistent tasks", style = MaterialTheme.typography.titleMedium)
+                        tasks.takeLast(5).reversed().forEach { task ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${task.state}: ${task.request.take(35)}", modifier = Modifier.weight(1f))
+                                if (task.state == TaskState.QUEUED) {
+                                    TextButton(enabled = !busy && apiKey.isNotBlank(),
+                                        onClick = { executeTask(task, apiKey.trim(), messages.toList()) }) {
+                                        Text("Run")
+                                    }
+                                }
+                            }
+                        }
+                        }
+
                     }
                 }
             }
