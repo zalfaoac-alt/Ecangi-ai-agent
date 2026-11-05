@@ -43,6 +43,7 @@ class LocalNotesTool(private val context: Context) : LocalAgentTool {
                 val temp = File(context.filesDir, "ignacio-agent-notes.tmp")
                 temp.writeText(notes.toString(), Charsets.UTF_8)
                 check(temp.renameTo(file)) { "Unable to atomically replace notes file" }
+                UnifiedStateMachine.requireVerifiedWrite(notes.toString(), readNotes().toString(), "notes")
                 JSONObject().put("id", id).put("saved", true).toString()
             }
             "read" -> readNotes().toString()
