@@ -30,8 +30,8 @@ class AgentReasoningLoop(
             turns.put(message(if (it.role == "assistant") "assistant" else "user", it.content.take(1200)))
         }
         turns.put(message("user", goal))
-        val used = mutableSetOf<String>()
-        val verifiedTools = mutableSetOf<String>()
+        val gate = HybridExecutionGate(registry, goal)
+        val verifiedTools = gate.verified.keys
         val requiredTools = buildSet {
             if (Regex("(?i)\\b(calculate|compute|multiply|divide)\\b|احسب|اضرب|اقسم").containsMatchIn(goal)) add("arithmetic")
             if (Regex("(?i)\\b(current utc|utc time|current time|timestamp)\\b|الوقت الحالي|التوقيت الحالي").containsMatchIn(goal)) add("clock")
@@ -73,34 +73,21 @@ class AgentReasoningLoop(
                 return AgentResult("Unsupported agent decision.", log + "status=FAILED invalid type", false)
             }
             val name = decision.optString("tool")
-            val args = decision.optJSONObject("arguments") ?: JSONObject()
-            val signature = name + ":" + args.toString()
-            if (!used.add(signature)) return AgentResult("Stopped repeated tool invocation.", log + "status=FAILED repeated tool", false)
-            val outcome = when (name) {
-                "clock" -> if (args.length() == 0) registry.invoke(ToolCall("clock", "")) else invalid(name)
-                "notes_read" -> if (args.length() == 0) registry.invoke(ToolCall("notes", JSONObject().put("action", "read").toString())) else invalid(name)
-                "notes_save" -> {
-                    val explicit = Regex("(?i)\\b(save|store|remember|record)\\b|احفظ|خزّن|سجّل|دون").containsMatchIn(goal)
-                    val note = args.optString("text")
-                    if (!explicit || note.isBlank() || note.length > 4000) invalid(name)
-                    else registry.invoke(ToolCall("notes", JSONObject().put("action", "save").put("text", note).toString()))
-                }
-                "task_query" -> if (args.keys().asSequence().all { it == "limit" }) registry.invoke(ToolCall("task_query", args.toString())) else invalid(name)
-                "arithmetic" -> if (listOf("operation", "a", "b").all { args.has(it) } &&
-                    args.keys().asSequence().all { it in setOf("operation", "a", "b") })
-                    registry.invoke(ToolCall("arithmetic", args.toString())) else invalid(name)
-                else -> invalid(name)
+            val outcome = try {
+                gate.execute(decision)
+            } catch (e: Exception) {
+                return AgentResult("Plan validation failed: ${e.message}",
+                    log + "status=PLAN_VALIDATION_FAILED", false)
             }
             log.add("Step $iteration action=$name status=${if (outcome.success) "SUCCEEDED" else "FAILED"} detail=${outcome.output.take(1000)}")
-            if (!outcome.success) return AgentResult("Tool execution failed: ${outcome.output}", log, false)
-            verifiedTools.add(name)
+            if (!outcome.success) return AgentResult("Tool execution failed: ${outcome.output}",
+                log + "status=FAILED tool execution", false)
             turns.put(message("assistant", decision.toString()))
             turns.put(message("user", "Verified tool observation for $name: ${outcome.output.take(6000)}. Choose next tool or final answer."))
         }
         return AgentResult("Reasoning stopped at the six-step safety limit. Review execution log.", log + "status=FAILED iteration limit", false)
     }
 
-    private fun invalid(name: String) = ToolOutcome(name, "Tool not permitted or invalid arguments", false)
     private fun message(role: String, content: String) =
         JSONObject().put("role", role).put("content", content)
 }
