@@ -1,0 +1,81 @@
+package org.ecangi.agent
+
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class HybridExecutionGateTest {
+    private class FakeTool(override val name: String, private val fail: Boolean = false) : LocalAgentTool {
+        override val description = "test"
+        var calls = 0
+        override fun run(input: String): String {
+            calls++
+            if (fail) error("simulated failure")
+            return "verified"
+        }
+    }
+    private fun decision(name: String, args: String = "{}") =
+        JSONObject().put("type", "tool").put("tool", name).put("arguments", JSONObject(args))
+    private fun rejects(block: () -> Unit) {
+        try { block(); fail("Expected validation rejection") } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test fun successfulClockRecorded() {
+        val tool = FakeTool("clock")
+        val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "What time?")
+        assertTrue(gate.execute(decision("clock")).success)
+        assertEquals(1, tool.calls)
+        assertEquals(listOf("verified"), gate.verified["clock"])
+    }
+    @Test fun unknownToolCannotExecute() {
+        val tool = FakeTool("clock")
+        val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "hello")
+        rejects { gate.execute(decision("shell")) }
+        assertEquals(0, tool.calls)
+        assertTrue(gate.verified.isEmpty())
+    }
+    @Test fun invalidArgumentsCannotExecute() {
+        val tool = FakeTool("clock")
+        val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "hello")
+        rejects { gate.execute(decision("clock", "{\"extra\":true}")) }
+        assertEquals(0, tool.calls)
+    }
+    @Test fun missingOrMalformedArgumentsCannotExecute() {
+        val tool = FakeTool("clock")
+        val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "hello")
+        rejects { gate.execute(JSONObject().put("type","tool").put("tool","clock")) }
+        rejects { gate.execute(JSONObject().put("type","tool").put("tool","clock").put("arguments","oops")) }
+        assertEquals(0, tool.calls)
+    }
+    @Test fun repeatedActionRejected() {
+        val tool = FakeTool("clock")
+        val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "hello")
+        assertTrue(gate.execute(decision("clock")).success)
+        rejects { gate.execute(decision("clock")) }
+        assertEquals(1, tool.calls)
+    }
+    @Test fun failedToolIsNotVerified() {
+        val tool = FakeTool("clock", true)
+        val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "hello")
+        assertFalse(gate.execute(decision("clock")).success)
+        assertTrue(gate.verified.isEmpty())
+    }
+    @Test fun unauthorizedNoteSaveRejected() {
+        val tool = FakeTool("notes")
+        val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "hello")
+        rejects { gate.execute(decision("notes_save", "{\"text\":\"secret\"}")) }
+        assertEquals(0, tool.calls)
+    }
+    @Test fun corruptArithmeticRejected() {
+        val tool = FakeTool("arithmetic")
+        val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "calculate")
+        rejects { gate.execute(decision("arithmetic", "{\"operation\":\"divide\",\"a\":\"bad\",\"b\":2}")) }
+        assertEquals(0, tool.calls)
+    }
+    @Test fun finalClaimsRequireVerifiedExecution() {
+        assertFalse(ResponseToolConsistency.validate("I saved your note", emptyMap()))
+        assertTrue(ResponseToolConsistency.validate("I saved your note", mapOf("notes_save" to listOf("verified"))))
+        assertFalse(ResponseToolConsistency.validate("I emailed the report", mapOf("notes_save" to listOf("verified"))))
+        assertTrue(ResponseToolConsistency.validate("Here is a general explanation.", emptyMap()))
+    }
+}
