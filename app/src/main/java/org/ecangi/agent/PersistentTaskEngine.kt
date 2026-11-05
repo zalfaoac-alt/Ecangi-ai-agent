@@ -35,7 +35,7 @@ class PersistentTaskEngine(context: Context) {
             .put("createdAt", now).put("updatedAt", now).put("error", JSONObject.NULL)
         tasks.put(task)
         writeArray(tasksFile, tasks)
-        check(readArray(tasksFile).let { saved -> (0 until saved.length()).any { saved.getJSONObject(it).similar(task) } }) { "READ_AFTER_WRITE_FAILED: enqueue" }
+        check(readArray(tasksFile).let { saved -> (0 until saved.length()).any { listOf("id", "request", "state", "createdAt", "updatedAt", "error").all { key -> saved.getJSONObject(it).has(key) && saved.getJSONObject(it).opt(key) == task.opt(key) } } }) { "READ_AFTER_WRITE_FAILED: enqueue" }
         appendEvent(id, "QUEUED", "Task persisted before execution")
         toTask(task)
     }
@@ -108,7 +108,7 @@ class PersistentTaskEngine(context: Context) {
                 .put("error", error ?: JSONObject.NULL)
             writeArray(tasksFile, tasks)
             val persisted = readArray(tasksFile)
-            check((0 until persisted.length()).any { persisted.getJSONObject(it).similar(task) }) { "READ_AFTER_WRITE_FAILED: task transition" }
+            check((0 until persisted.length()).any { listOf("id", "request", "state", "createdAt", "updatedAt", "error").all { key -> persisted.getJSONObject(it).has(key) && persisted.getJSONObject(it).opt(key) == task.opt(key) } }) { "READ_AFTER_WRITE_FAILED: task transition" }
             appendEvent(id, next.name, error ?: "State transition persisted")
             toTask(task)
         }
