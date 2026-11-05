@@ -45,7 +45,11 @@ class GroqKeyStore(context: Context) {
         val tmp = File(file.parentFile, file.name + ".tmp")
         tmp.writeText(Base64.encodeToString(data, Base64.NO_WRAP))
         check(tmp.renameTo(file))
+        UnifiedStateMachine.requireVerifiedWrite(value, read(), "encrypted Groq key")
     }
 
-    @Synchronized fun clear() { check(!file.exists() || file.delete()) }
+    @Synchronized fun clear() {
+        check(!file.exists() || file.delete())
+        check(read().isEmpty()) { "READ_AFTER_WRITE_FAILED: key removal" }
+    }
 }
