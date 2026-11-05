@@ -10,6 +10,7 @@ import retrofit2.http.Header
 import retrofit2.http.Headers
 import retrofit2.http.POST
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
 
 interface GroqService {
     @Headers("Content-Type: application/json")
@@ -38,24 +39,43 @@ class GroqTransport {
 
 data class AgentResult(val answer: String, val steps: List<String>)
 
-class AgentRuntime(private val transport: GroqTransport = GroqTransport()) {
+interface LocalAgentTool {
+    val name: String
+    fun run(input: String): String
+}
+class ClockTool : LocalAgentTool {
+    override val name = "clock"
+    override fun run(input: String): String = Instant.now().toString()
+}
+class AgentToolRegistry(tools: List<LocalAgentTool> = listOf(ClockTool())) {
+    private val available = tools.associateBy { it.name }
+    fun names(): Set<String> = available.keys
+    fun invoke(name: String, input: String): String =
+        requireNotNull(available[name]) { "Unknown local tool: $name" }.run(input)
+}
+
+
+class AgentRuntime(
+    private val transport: GroqTransport = GroqTransport(),
+    private val tools: AgentToolRegistry = AgentToolRegistry()
+) {
     // Bounded planning and tool use. No shell, arbitrary network, or destructive actions.
     fun execute(key: String, goal: String): AgentResult {
         require(goal.isNotBlank())
         val planPrompt = JSONArray()
             .put(turn("system", "You are Ignacio AI agent. Return a JSON object with a steps array of strings. " +
-                "Create 1 to 4 concise, safe, actionable reasoning steps for the user goal. " +
+                "Create a detailed, prioritized, actionable plan appropriate to the user goal. " +
                 "Do not claim to have executed external actions."))
             .put(turn("user", goal))
         val planText = transport.ask(key, planPrompt)
         val steps = try {
             val raw = planText.substringAfter("{").substringBeforeLast("}")
             val arr = JSONObject("{$raw}").getJSONArray("steps")
-            (0 until minOf(arr.length(), 4)).map { arr.getString(it).take(500) }
+            (0 until arr.length()).map { arr.getString(it) }
         } catch (_: Exception) {
             listOf("Analyze the goal and provide an evidence-aware response")
         }
-        val toolResult = "Local UTC time: ${Instant.now()}. Available local tool: clock only."
+        val toolResult = "Available tools: ${tools.names().joinToString()}. Clock result: ${tools.invoke("clock", "")}."
         val turns = JSONArray()
             .put(turn("system", "You are Ignacio AI agent. Execute the user's request by reasoning over the " +
                 "provided plan and local tool result. Do not claim that outside systems were accessed. " +
