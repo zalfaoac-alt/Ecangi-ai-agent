@@ -10,7 +10,6 @@ import retrofit2.http.Header
 import retrofit2.http.Headers
 import retrofit2.http.POST
 import java.time.Instant
-import java.util.concurrent.atomic.AtomicBoolean
 
 interface GroqService {
     @Headers("Content-Type: application/json")
@@ -59,14 +58,15 @@ class AgentRuntime(
     private val transport: GroqTransport = GroqTransport(),
     private val tools: AgentToolRegistry = AgentToolRegistry()
 ) {
-    // Bounded planning and tool use. No shell, arbitrary network, or destructive actions.
-    fun execute(key: String, goal: String): AgentResult {
+    // Planning with conversational context and explicitly registered local tools.
+    fun execute(key: String, goal: String, history: List<ChatLine> = emptyList()): AgentResult {
         require(goal.isNotBlank())
+        val context = history.takeLast(20).joinToString("\n") { "${it.role}: ${it.content}" }
         val planPrompt = JSONArray()
             .put(turn("system", "You are Ignacio AI agent. Return a JSON object with a steps array of strings. " +
                 "Create a detailed, prioritized, actionable plan appropriate to the user goal. " +
                 "Do not claim to have executed external actions."))
-            .put(turn("user", goal))
+            .put(turn("user", "Conversation context:\n$context\nCurrent goal: $goal"))
         val planText = transport.ask(key, planPrompt)
         val steps = try {
             val raw = planText.substringAfter("{").substringBeforeLast("}")
@@ -80,7 +80,7 @@ class AgentRuntime(
             .put(turn("system", "You are Ignacio AI agent. Execute the user's request by reasoning over the " +
                 "provided plan and local tool result. Do not claim that outside systems were accessed. " +
                 "Ask for authorization before consequential external actions. Distinguish completed from proposed steps."))
-            .put(turn("user", "Goal: $goal\nPlan:\n${steps.joinToString("\n")}\nTool result: $toolResult"))
+            .put(turn("user", "Conversation context:\n$context\nCurrent goal: $goal\nPlan:\n${steps.joinToString("\n")}\nTool result: $toolResult"))
         return AgentResult(transport.ask(key, turns), steps)
     }
 
