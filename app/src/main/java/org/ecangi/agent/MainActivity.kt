@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -16,6 +17,8 @@ data class ChatLine(val role: String, val content: String)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val taskEngine = PersistentTaskEngine(applicationContext)
+        taskEngine.recoverInterrupted()
         setContent {
             MaterialTheme {
                 var apiKey by remember { mutableStateOf("") }
@@ -23,6 +26,30 @@ class MainActivity : ComponentActivity() {
                 var busy by remember { mutableStateOf(false) }
                 var error by remember { mutableStateOf("") }
                 val messages = remember { mutableStateListOf<ChatLine>() }
+                val tasks = remember { mutableStateListOf<PersistentTask>().also { it.addAll(taskEngine.list()) } }
+                fun refreshTasks() { tasks.clear(); tasks.addAll(taskEngine.list()) }
+                fun executeTask(task: PersistentTask, key: String, snapshot: List<ChatLine>) {
+                    busy = true
+                    error = ""
+                    Thread {
+                        val result = runCatching {
+                            taskEngine.start(task.id)
+                            val outcome = AgentRuntime(tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext))))
+                                .execute(key, task.request, snapshot)
+                            taskEngine.finish(task.id, outcome)
+                            outcome
+                        }
+                        if (result.isFailure) {
+                            runCatching { taskEngine.fail(task.id, result.exceptionOrNull()?.message ?: "Execution failed") }
+                        }
+                        runOnUiThread {
+                            result.onSuccess { messages.add(ChatLine("assistant", "Task ${task.id.take(8)}:\\n" + it.steps.joinToString("\\n") + "\\n\\n" + it.answer)) }
+                            result.onFailure { error = it.message ?: "Execution failed" }
+                            refreshTasks()
+                            busy = false
+                        }
+                    }.start()
+                }
                 Scaffold { insets ->
                     Column(Modifier.fillMaxSize().padding(insets).padding(16.dp)) {
                         Text("Ignacio AI agent", style = MaterialTheme.typography.headlineSmall)
@@ -43,26 +70,32 @@ class MainActivity : ComponentActivity() {
                         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                         OutlinedTextField(value = input, onValueChange = { input = it },
                             label = { Text("Message") }, modifier = Modifier.fillMaxWidth())
+                        Text("Persistent tasks", style = MaterialTheme.typography.titleMedium)
+                        tasks.takeLast(5).reversed().forEach { task ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${task.state}: ${task.request.take(35)}", modifier = Modifier.weight(1f))
+                                if (task.state == TaskState.QUEUED) {
+                                    TextButton(enabled = !busy && apiKey.isNotBlank(),
+                                        onClick = { executeTask(task, apiKey.trim(), messages.toList()) }) {
+                                        Text("Run")
+                                    }
+                                }
+                            }
+                        }
                         Button(
                             enabled = !busy && input.isNotBlank() && apiKey.isNotBlank(),
                             onClick = {
                                 val prompt = input.trim()
                                 val key = apiKey.trim()
-                                messages.add(ChatLine("user", prompt))
-                                input = ""
-                                error = ""
-                                busy = true
-                                val snapshot = messages.toList()
-                                Thread {
-                                    val result = runCatching { AgentRuntime(tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext)))).execute(key, prompt, snapshot) }
-                                    runOnUiThread {
-                                        result.onSuccess { messages.add(ChatLine("assistant", "Plan:\n" + it.steps.joinToString("\n") + "\n\n" + it.answer)) }
-                                        result.onFailure { error = it.message ?: "Connection failed" }
-                                        busy = false
-                                    }
-                                }.start()
+                                val created = runCatching { taskEngine.enqueue(prompt) }
+                                created.onSuccess { task ->
+                                    messages.add(ChatLine("user", prompt))
+                                    input = ""
+                                    refreshTasks()
+                                    executeTask(task, key, messages.toList())
+                                }.onFailure { error = it.message ?: "Could not queue task" }
                             }
-                        ) { Text(if (busy) "Sending..." else "Send") }
+                        ) { Text(if (busy) "Running..." else "Queue and run") }
                     }
                 }
             }
