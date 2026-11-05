@@ -32,6 +32,10 @@ class AgentReasoningLoop(
         turns.put(message("user", goal))
         val used = mutableSetOf<String>()
         val verifiedTools = mutableSetOf<String>()
+        val requiredTools = buildSet {
+            if (Regex("(?i)\\b(calculate|compute|multiply|divide)\\b|احسب|اضرب|اقسم").containsMatchIn(goal)) add("arithmetic")
+            if (Regex("(?i)\\b(current utc|utc time|current time|timestamp)\\b|الوقت الحالي|التوقيت الحالي").containsMatchIn(goal)) add("clock")
+        }
         for (iteration in 1..6) {
             val raw = try { transport.ask(key, turns) }
                 catch (e: Exception) { return AgentResult("Reasoning request failed: ${e.message}", log + "status=FAILED transport", false) }
@@ -54,6 +58,10 @@ class AgentReasoningLoop(
                         "task_query" to Regex("(?i)\\b(checked tasks|queried tasks)\\b|فحصت المهام")
                     )
                     val unsupported = claims.filter { (tool, pattern) -> pattern.containsMatchIn(answer) && tool !in verifiedTools }
+                    val missingRequired = requiredTools - verifiedTools
+                    if (missingRequired.isNotEmpty()) return AgentResult(
+                        "Required tools were not executed: ${missingRequired.joinToString()}",
+                        log + "status=FAILED required tool missing", false)
                     if (unsupported.isNotEmpty()) return AgentResult(
                         "Cannot verify claimed tool actions: ${unsupported.joinToString { it.first }}",
                         log + "status=FAILED unverified tool claim", false)
