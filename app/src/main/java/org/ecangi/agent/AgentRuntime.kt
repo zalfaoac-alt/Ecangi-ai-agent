@@ -43,7 +43,7 @@ class GroqTransport {
     }
 }
 
-data class AgentResult(val answer: String, val steps: List<String>)
+data class AgentResult(val answer: String, val steps: List<String>, val succeeded: Boolean = true)
 
 class AgentRuntime(
     private val transport: GroqTransport = GroqTransport(),
