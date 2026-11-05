@@ -1,12 +1,17 @@
 package org.ecangi.agent
 
 import android.os.Bundle
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -25,6 +30,19 @@ class MainActivity : ComponentActivity() {
                 var input by remember { mutableStateOf("") }
                 var busy by remember { mutableStateOf(false) }
                 var error by remember { mutableStateOf("") }
+                val speechLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.StartActivityForResult()
+                ) { result ->
+                    if (result.resultCode == Activity.RESULT_OK) {
+                        val recognized = result.data
+                            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                            ?.firstOrNull()
+                        if (!recognized.isNullOrBlank()) input = recognized
+                        else error = "Speech recognition returned no text"
+                    } else {
+                        error = "Speech recognition cancelled or unavailable"
+                    }
+                }
                 val messages = remember { mutableStateListOf<ChatLine>() }
                 val tasks = remember { mutableStateListOf<PersistentTask>().also { it.addAll(taskEngine.list()) } }
                 fun refreshTasks() { tasks.clear(); tasks.addAll(taskEngine.list()) }
@@ -70,6 +88,23 @@ class MainActivity : ComponentActivity() {
                         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                         OutlinedTextField(value = input, onValueChange = { input = it },
                             label = { Text("Message") }, modifier = Modifier.fillMaxWidth())
+                        TextButton(
+                            enabled = !busy,
+                            onClick = {
+                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your message")
+                                }
+                                try {
+                                    speechLauncher.launch(intent)
+                                } catch (e: ActivityNotFoundException) {
+                                    error = "No speech recognition app is installed"
+                                } catch (e: Exception) {
+                                    error = "Voice input unavailable: ${e.message}"
+                                }
+                            }
+                        ) { Text("🎤 Microphone · Voice input") }
                         Text("Persistent tasks", style = MaterialTheme.typography.titleMedium)
                         tasks.takeLast(5).reversed().forEach { task ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
