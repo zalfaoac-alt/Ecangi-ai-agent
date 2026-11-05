@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 fun submitMessage() {
-                    if (busy || input.isBlank() || apiKey.isBlank()) return
+                    if (busy || input.isBlank()) return\n                    if (apiKey.isBlank()) {\n                        error = "Enter your Groq API key to run this message."\n                        return\n                    }
                     val prompt = input.trim()
                     val key = apiKey.trim()
                     runCatching {
@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
 
                 Scaffold(
                     topBar = {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge)
                                 TextButton(onClick = { showTasks = !showTasks }) {
@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     bottomBar = {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
                             if (error.isNotBlank()) {
                                 Text(error, color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodySmall, maxLines = 3)
@@ -173,7 +173,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }) { Text("🎤 Voice") }
                                 Button(
-                                    enabled = !busy && input.isNotBlank() && apiKey.isNotBlank(),
+                                    enabled = !busy && input.isNotBlank(),
                                     onClick = { submitMessage() }
                                 ) { Text(if (busy) "Running..." else "Send") }
                             }
