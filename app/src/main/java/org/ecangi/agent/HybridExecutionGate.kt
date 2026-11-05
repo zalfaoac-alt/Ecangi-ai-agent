@@ -1,0 +1,56 @@
+package org.ecangi.agent
+
+import org.json.JSONObject
+
+/** The model may propose an action; only this deterministic boundary may execute it. */
+class HybridExecutionGate(private val registry: AgentToolRegistry, private val goal: String) {
+    private val signatures = mutableSetOf<String>()
+    val verified = linkedMapOf<String, MutableList<String>>()
+
+    fun execute(decision: JSONObject): ToolOutcome {
+        require(decision.optString("type") == "tool") { "PLAN_VALIDATION_FAILED: not a tool decision" }
+        val name = decision.getString("tool")
+        val args = decision.optJSONObject("arguments")
+            ?: throw IllegalArgumentException("PLAN_VALIDATION_FAILED: arguments must be an object")
+        val signature = name + ":" + args.toString()
+        require(signatures.add(signature)) { "PLAN_VALIDATION_FAILED: repeated tool request" }
+        val keys = args.keys().asSequence().toSet()
+        val call = when (name) {
+            "clock" -> {
+                require(keys.isEmpty()) { "PLAN_VALIDATION_FAILED: clock arguments" }
+                ToolCall("clock", "")
+            }
+            "notes_read" -> {
+                require(keys.isEmpty()) { "PLAN_VALIDATION_FAILED: notes_read arguments" }
+                ToolCall("notes", JSONObject().put("action", "read").toString())
+            }
+            "notes_save" -> {
+                require(Regex("(?i)\\b(save|store|remember|record)\\b|احفظ|خزّن|سجّل|دوّن").containsMatchIn(goal)) {
+                    "PLAN_VALIDATION_FAILED: note save not authorized"
+                }
+                require(keys == setOf("text")) { "PLAN_VALIDATION_FAILED: notes_save arguments" }
+                val note = args.getString("text")
+                require(note.isNotBlank() && note.length <= 4000) { "PLAN_VALIDATION_FAILED: note text" }
+                ToolCall("notes", JSONObject().put("action", "save").put("text", note).toString())
+            }
+            "task_query" -> {
+                require(keys.all { it == "limit" }) { "PLAN_VALIDATION_FAILED: task_query arguments" }
+                ToolCall("task_query", args.toString())
+            }
+            "arithmetic" -> {
+                require(keys == setOf("operation", "a", "b")) { "PLAN_VALIDATION_FAILED: arithmetic arguments" }
+                require(args.getString("operation") in setOf("add", "subtract", "multiply", "divide")) {
+                    "PLAN_VALIDATION_FAILED: arithmetic operation"
+                }
+                require(args.get("a") is Number && args.get("b") is Number) {
+                    "PLAN_VALIDATION_FAILED: numeric arguments"
+                }
+                ToolCall("arithmetic", args.toString())
+            }
+            else -> throw IllegalArgumentException("PLAN_VALIDATION_FAILED: unsupported tool")
+        }
+        val outcome = registry.invoke(call)
+        if (outcome.success) verified.getOrPut(name) { mutableListOf() }.add(outcome.output)
+        return outcome
+    }
+}
