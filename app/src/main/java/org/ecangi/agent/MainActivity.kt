@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
                     }.onSuccess { task ->
                         input = ""
                         refreshTasks()
-                        executeTask(task, key, messages.toList())
+                        executeTask(task, key, messages.dropLast(1))
                     }.onFailure { error = "Could not save message: ${it.message}" }
                 }
 
