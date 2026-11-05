@@ -15,7 +15,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 var message by remember { mutableStateOf("") }
-                Scaffold(topBar = { Text("ECANGI My Agent", modifier = Modifier.padding(20.dp)) }) { padding ->
+                Scaffold(topBar = { Text("Ignacio AI agent", modifier = Modifier.padding(20.dp)) }) { padding ->
                     Column(Modifier.padding(padding).padding(20.dp)) {
                         Text("Native Android foundation", style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.height(12.dp))
