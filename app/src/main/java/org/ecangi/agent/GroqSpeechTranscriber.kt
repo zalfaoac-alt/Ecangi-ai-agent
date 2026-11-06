@@ -6,10 +6,11 @@ import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
+import java.util.concurrent.CancellationException
 
 /** Groq Whisper transcription of PCM16 mono 16kHz, split into bounded WAV uploads. */
 class GroqSpeechTranscriber {
-    fun transcribe(pcm: File, apiKey: String, language: String): String {
+    fun transcribe(pcm: File, apiKey: String, language: String, isCancelled: () -> Boolean = { false }): String {
         require(apiKey.isNotBlank()) { "Groq API key is required for transcription" }
         val code = when {
             language.startsWith("ar") -> "ar"
@@ -22,8 +23,10 @@ class GroqSpeechTranscriber {
         pcm.inputStream().buffered().use { source ->
             val buffer = ByteArray(chunkSize)
             while (true) {
+                if (isCancelled()) throw CancellationException("Voice session cancelled")
                 var size = 0
                 while (size < buffer.size) {
+                    if (isCancelled()) throw CancellationException("Voice session cancelled")
                     val n = source.read(buffer, size, buffer.size - size)
                     if (n < 0) break
                     size += n
@@ -35,7 +38,7 @@ class GroqSpeechTranscriber {
                 try {
                     conn.requestMethod = "POST"
                     conn.connectTimeout = 20_000
-                    conn.readTimeout = 120_000
+                    conn.readTimeout = 30_000
                     conn.doOutput = true
                     conn.setRequestProperty("Authorization", "Bearer $apiKey")
                     conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
@@ -51,11 +54,13 @@ class GroqSpeechTranscriber {
                         out.write(buffer, 0, size)
                         out.write("\r\n--$boundary--\r\n".toByteArray())
                     }
+                    if (isCancelled()) throw CancellationException("Voice session cancelled")
                     val status = conn.responseCode
                     val body = (if (status in 200..299) conn.inputStream else conn.errorStream)
                         ?.bufferedReader()?.use { it.readText() }.orEmpty()
                     if (status !in 200..299) throw IllegalStateException("Transcription HTTP $status: ${body.take(200)}")
                     val text = JSONObject(body).optString("text").trim()
+                    if (isCancelled()) throw CancellationException("Voice session cancelled")
                     if (text.isNotEmpty()) results.add(text)
                 } finally {
                     conn.disconnect()
