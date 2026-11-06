@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
                     busy = true
                     val taskChatId = currentChatId
                     error = ""
-                    Thread {
+                    AgentTaskWorkers.execute {
                         val result = runCatching {
                             taskEngine.start(task.id)
                             val memory = LocalMemoryRepository(applicationContext)
@@ -133,7 +133,10 @@ class MainActivity : ComponentActivity() {
                             taskEngine.finish(task.id, outcome)
                             val displayed = "Task ${task.id.take(8)}:\n" +
                                 outcome.steps.joinToString("\n") + "\n\n" + outcome.answer
-                            memory.syncConversation(taskChatId, existingLines + ChatLine("assistant", displayed))
+                            // JSON is authoritative; Room is rebuilt from JSON if mirroring fails.
+                            chatStore.append(taskChatId, ChatLine("assistant", displayed))
+                            runCatching { memory.syncConversation(taskChatId, chatStore.read(taskChatId)) }
+                                .onFailure { android.util.Log.w("IgnacioMemory", "Room mirror deferred", it) }
                             outcome
                         }
                         if (result.isFailure) {
@@ -142,18 +145,21 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         runOnUiThread {
-                            result.onSuccess { outcome ->
-                                runCatching {
-                                    saveAndShow(ChatLine("assistant",
-                                        "Task ${task.id.take(8)}:\n" +
-                                        outcome.steps.joinToString("\n") + "\n\n" + outcome.answer))
-                                }.onFailure { error = "Chat save failed: ${it.message}" }
+                            if (!isDestroyed && !isFinishing) {
+                                result.onSuccess {
+                                    if (currentChatId == taskChatId) {
+                                        messages.clear()
+                                        messages.addAll(chatStore.read(taskChatId))
+                                    }
+                                    conversations.clear()
+                                    conversations.addAll(chatStore.list())
+                                }
+                                result.onFailure { error = it.message ?: "Execution failed" }
+                                refreshTasks()
+                                busy = false
                             }
-                            result.onFailure { error = it.message ?: "Execution failed" }
-                            refreshTasks()
-                            busy = false
                         }
-                    }.start()
+                    }
                 }
 
                 fun submitMessage() {
