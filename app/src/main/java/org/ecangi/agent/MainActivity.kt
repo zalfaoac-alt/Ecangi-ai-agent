@@ -35,12 +35,12 @@ data class ChatLine(val role: String, val content: String)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val taskEngine = PersistentTaskEngine(applicationContext)
-        val chatStore = ConversationStore(applicationContext)
+        val taskEngine = AgentProcessState.tasks(applicationContext)
+        val chatStore = AgentProcessState.chats(applicationContext)
         val documentLibrary = DocumentLibrary(applicationContext)
         val groqKeyStore = GroqKeyStore(applicationContext)
         val searchKeyStore = GroqKeyStore(applicationContext, "tavily-key.enc", "ignacio-tavily-key-v1")
-        lifecycleScope.launch(Dispatchers.IO) { runCatching { taskEngine.recoverInterrupted() } }
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { AgentProcessState.recoverOnce(taskEngine) } }
         val startupKeyResult = runCatching { groqKeyStore.read() }
         val startupKey = startupKeyResult.getOrDefault("")
         // Import all existing JSON conversations to Room off the UI thread.
