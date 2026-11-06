@@ -3,6 +3,8 @@ package org.ecangi.agent
 import org.json.JSONArray
 import org.json.JSONObject
 import retrofit2.Call
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import retrofit2.Retrofit
 import retrofit2.converter.scalars.ScalarsConverterFactory
 import retrofit2.http.Body
@@ -18,6 +20,7 @@ interface GroqService {
 
 class GroqTransport {
     private val service = Retrofit.Builder()
+        .client(OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).callTimeout(45, TimeUnit.SECONDS).build())
         .baseUrl("https://api.groq.com/")
         .addConverterFactory(ScalarsConverterFactory.create())
         .build().create(GroqService::class.java)
