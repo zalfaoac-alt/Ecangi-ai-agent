@@ -14,11 +14,13 @@ class AndroidSpeechProvider(
     private val context: Context,
     private val onText: (String) -> Unit,
     private val onError: (String) -> Unit
-) {
+) : VoiceProvider {
     private var recognizer: SpeechRecognizer? = null
     private val mutableState = MutableStateFlow(VoiceState.IDLE)
-    val state: StateFlow<VoiceState> = mutableState
-    fun start(locale: String) {
+    override val state: StateFlow<VoiceState> = mutableState
+    private val mutableLevel = MutableStateFlow(0f)
+    override val level: StateFlow<Float> = mutableLevel
+    override fun start(locale: String) {
         if (mutableState.value != VoiceState.IDLE) return
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             onError("Android speech recognition service is not installed"); return
@@ -52,13 +54,13 @@ class AndroidSpeechProvider(
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true))
     }
-    fun stop() {
+    override fun stop() {
         if (mutableState.value == VoiceState.LISTENING) {
             mutableState.value = VoiceState.PROCESSING
             recognizer?.stopListening()
         }
     }
-    fun dispose() {
+    override fun dispose() {
         recognizer?.destroy()
         recognizer = null
         mutableState.value = VoiceState.IDLE
