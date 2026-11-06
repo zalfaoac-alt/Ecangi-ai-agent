@@ -175,15 +175,16 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val voice = remember {
-                    ContinuousVoiceRecognizer(applicationContext,
+                    ManualVoiceController(applicationContext,
+                        readKey = { groqKeyStore.read() },
                         onText = { segment ->
                             input = (input.trimEnd() + " " + segment.trim()).trim()
                         },
-                        onFailure = { error = it })
+                        onError = { error = it })
                 }
                 val voiceState by voice.state.collectAsState()
                 val listening = voiceState != VoiceState.IDLE
-                DisposableEffect(voice) { onDispose { voice.stop() } }
+                DisposableEffect(voice) { onDispose { voice.dispose() } }
                 val microphonePermission = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
                 ) { granted ->
@@ -276,10 +277,10 @@ class MainActivity : ComponentActivity() {
                                 minLines = 1,
                                 maxLines = 3,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                keyboardActions = KeyboardActions(onSend = { if (listening) voice.stop(); submitMessage() })
+                                keyboardActions = KeyboardActions(onSend = { if (listening) voice.stop() else if (voiceState == VoiceState.IDLE) submitMessage() })
                             )
                             if (listening) {
-                                Text(if (voiceState == VoiceState.PROCESSING) "● Processing speech — recording remains active" else "● Listening — tap Stop to finish",
+                                Text(if (voiceState == VoiceState.PROCESSING) "● Transcribing — please wait" else "● Recording — tap Stop to transcribe",
                                     color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.labelMedium)
                             }
@@ -311,16 +312,17 @@ class MainActivity : ComponentActivity() {
                                 TextButton(modifier = Modifier.weight(1f), enabled = true, onClick = {
                                     keyboardController?.hide()
                                     error = ""
-                                    if (listening) voice.stop()
+                                    if (voiceState == VoiceState.LISTENING) voice.stop()
+                                    else if (voiceState == VoiceState.PROCESSING) Unit
                                     else if (ContextCompat.checkSelfPermission(
                                             this@MainActivity, Manifest.permission.RECORD_AUDIO
                                         ) == PackageManager.PERMISSION_GRANTED) voice.start(voiceLocale)
                                     else microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
-                                }) { Text(if (listening) "■ Stop" else "🎤 Voice") }
+                                }) { Text(when (voiceState) { VoiceState.LISTENING -> "■ Stop"; VoiceState.PROCESSING -> "… Wait"; VoiceState.IDLE -> "🎤 Voice" }) }
                                 Button(
                                     modifier = Modifier.weight(0.8f),
-                                    enabled = !busy && input.isNotBlank(),
-                                    onClick = { if (listening) voice.stop(); submitMessage() }
+                                    enabled = !busy && voiceState == VoiceState.IDLE && input.isNotBlank(),
+                                    onClick = { submitMessage() }
                                 ) { Text(if (busy) "Running..." else "Send") }
                             }
                         }
