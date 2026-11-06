@@ -301,6 +301,9 @@ class MainActivity : ComponentActivity() {
                                             RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                                         putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLocale)
                                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, voiceLocale)
+                                        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 15000L)
+                                        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 15000L)
+                                        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 10000L)
                                         putExtra(RecognizerIntent.EXTRA_PROMPT, when {
                                             voiceLocale.startsWith("ar") -> "تحدث بالعربية"
                                             voiceLocale.startsWith("fr") -> "Parlez en français"
