@@ -50,6 +50,8 @@ class MainActivity : ComponentActivity() {
                 var folderInput by remember { mutableStateOf("General") }
                 val conversations = remember { mutableStateListOf<Conversation>() }
                 val documents = remember { mutableStateListOf<StoredDocument>() }
+                val folders = remember { mutableStateListOf<String>() }
+                var selectedFolder by remember { mutableStateOf("General") }
                 val messages = remember { mutableStateListOf<ChatLine>() }
                 val tasks = remember { mutableStateListOf<PersistentTask>() }
                 val chatListState = rememberLazyListState()
@@ -65,6 +67,7 @@ class MainActivity : ComponentActivity() {
                         if (conversations.isEmpty()) conversations.add(first)
                         messages.addAll(chatStore.read(first.id))
                         documents.addAll(documentLibrary.list())
+                        folders.addAll(documentLibrary.folders())
                     }.onFailure { error = "Could not read saved data: ${it.message}" }
                     tasks.addAll(taskEngine.list())
                 }
@@ -149,6 +152,8 @@ class MainActivity : ComponentActivity() {
                             documentLibrary.import(uri, folderInput, name)
                             documents.clear()
                             documents.addAll(documentLibrary.list())
+                            folders.clear()
+                            folders.addAll(documentLibrary.folders())
                         }.onFailure { error = "File import failed: ${it.message}" }
                     }
                 }
@@ -303,12 +308,59 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     } else if (showDocuments) {
-                        Column(Modifier.fillMaxSize().padding(insets).padding(16.dp)) {
-                            Text("My files", style = MaterialTheme.typography.titleLarge)
-                            OutlinedTextField(value = folderInput, onValueChange = { folderInput = it }, label = { Text("Folder") })
-                            Button(onClick = { filePicker.launch(arrayOf("*/*")) }) { Text("Import file") }
-                            TextButton(onClick = { showDocuments = false; showConversations = true }) { Text("Back to chats") }
-                            documents.forEach { doc -> Text("${doc.folder} / ${doc.name} (${doc.size} bytes)") }
+                        LazyColumn(Modifier.fillMaxSize().padding(insets).padding(16.dp)) {
+                            item {
+                                Text("My files", style = MaterialTheme.typography.titleLarge)
+                                OutlinedTextField(
+                                    value = folderInput,
+                                    onValueChange = { folderInput = it },
+                                    label = { Text("Folder name") },
+                                    singleLine = true
+                                )
+                                Row {
+                                    Button(onClick = {
+                                        runCatching {
+                                            documentLibrary.createFolder(folderInput)
+                                            selectedFolder = folderInput.trim()
+                                            folders.clear()
+                                            folders.addAll(documentLibrary.folders())
+                                        }.onFailure { error = "Folder error: ${it.message}" }
+                                    }) { Text("Create folder") }
+                                    Spacer(Modifier.width(8.dp))
+                                    Button(onClick = { filePicker.launch(arrayOf("*/*")) }) { Text("Import file") }
+                                }
+                                TextButton(onClick = { showDocuments = false; showConversations = true }) {
+                                    Text("Back to chats")
+                                }
+                                Text("Folders", style = MaterialTheme.typography.titleMedium)
+                            }
+                            items(folders.toList()) { folder ->
+                                TextButton(onClick = { selectedFolder = folder; folderInput = folder }) {
+                                    Text(if (selectedFolder == folder) "✓ $folder" else folder)
+                                }
+                            }
+                            item { Text("Files in $selectedFolder", style = MaterialTheme.typography.titleMedium) }
+                            items(documents.filter { it.folder == selectedFolder }, key = { it.id }) { doc ->
+                                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                                    Text(doc.name)
+                                    Text("${doc.size} bytes", style = MaterialTheme.typography.labelSmall)
+                                    var expanded by remember { mutableStateOf(false) }
+                                    TextButton(onClick = { expanded = !expanded }) { Text("Move to folder") }
+                                    if (expanded) {
+                                        folders.filter { it != doc.folder }.forEach { destination ->
+                                            TextButton(onClick = {
+                                                runCatching {
+                                                    documentLibrary.move(doc.id, destination)
+                                                    documents.clear()
+                                                    documents.addAll(documentLibrary.list())
+                                                }.onFailure { error = "Move failed: ${it.message}" }
+                                                expanded = false
+                                            }) { Text(destination) }
+                                        }
+                                    }
+                                    HorizontalDivider()
+                                }
+                            }
                         }
                     } else if (showSettings) {
                         Column(Modifier.fillMaxSize().padding(insets).padding(20.dp)) {
