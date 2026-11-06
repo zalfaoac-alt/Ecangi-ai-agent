@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
         val chatStore = ConversationStore(applicationContext)
         val documentLibrary = DocumentLibrary(applicationContext)
         val groqKeyStore = GroqKeyStore(applicationContext)
+        val searchKeyStore = GroqKeyStore(applicationContext, "tavily-key.enc", "ignacio-tavily-key-v1")
         taskEngine.recoverInterrupted()
         val startupKeyResult = runCatching { groqKeyStore.read() }
         val startupKey = startupKeyResult.getOrDefault("")
@@ -43,6 +44,8 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 var apiKey by remember { mutableStateOf(startupKey) }
                 var keyDraft by remember { mutableStateOf("") }
+                var searchKeyDraft by remember { mutableStateOf("") }
+                var searchKeyStatus by remember { mutableStateOf("") }
                 var voiceLocale by remember { mutableStateOf("ar-LB") }
                 val keyboardController = LocalSoftwareKeyboardController.current
                 var keyStatus by remember { mutableStateOf("") }
@@ -103,7 +106,7 @@ class MainActivity : ComponentActivity() {
                         val result = runCatching {
                             taskEngine.start(task.id)
                             val outcome = AgentRuntime(
-                                tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext), TaskQueryTool(applicationContext), ArithmeticTool()))
+                                tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext), TaskQueryTool(applicationContext), ArithmeticTool(), WebSearchTool { searchKeyStore.read() }))
                             ).execute(key, task.request, snapshot)
                             taskEngine.finish(task.id, outcome)
                             outcome
@@ -267,6 +270,32 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                                 if (keyStatus.isNotBlank()) Text(keyStatus, style = MaterialTheme.typography.labelSmall)
+                                Text("Web Search (optional Tavily key)", style = MaterialTheme.typography.titleSmall)
+                                OutlinedTextField(
+                                    value = searchKeyDraft,
+                                    onValueChange = { searchKeyDraft = it },
+                                    label = { Text("Tavily API key") },
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row {
+                                    TextButton(onClick = {
+                                        runCatching {
+                                            searchKeyStore.save(searchKeyDraft.trim())
+                                            check(searchKeyStore.read() == searchKeyDraft.trim())
+                                        }.onSuccess {
+                                            searchKeyDraft = ""
+                                            searchKeyStatus = "Search key saved securely"
+                                        }.onFailure { searchKeyStatus = "Search key error: ${it.message}" }
+                                    }, enabled = searchKeyDraft.isNotBlank()) { Text("Save search key") }
+                                    TextButton(onClick = {
+                                        runCatching { searchKeyStore.clear() }
+                                            .onSuccess { searchKeyDraft = ""; searchKeyStatus = "Search key removed" }
+                                            .onFailure { searchKeyStatus = "Key removal failed: ${it.message}" }
+                                    }) { Text("Remove") }
+                                }
+                                if (searchKeyStatus.isNotBlank()) Text(searchKeyStatus, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     },
