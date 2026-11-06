@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
                     if (section == "notes") {
                         drawerScope.launch {
                             notesText = withContext(Dispatchers.IO) {
-                                runCatching { LocalNotesTool(applicationContext).run("{\\\"action\\\":\\\"read\\\"}") }
+                                runCatching { LocalNotesTool(applicationContext).run("""{"action":"read"}""") }
                                     .getOrDefault("[]")
                             }
                         }
