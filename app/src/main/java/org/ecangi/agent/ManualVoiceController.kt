@@ -3,6 +3,7 @@ package org.ecangi.agent
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -22,29 +23,36 @@ class ManualVoiceController(
     private val mutableLevel = MutableStateFlow(0f)
     val level: StateFlow<Float> = mutableLevel
     private var language = "ar-LB"
-    private var cancelled = false
+    private val generation = AtomicLong(0)
+    @Volatile private var cancelled = false
+    @Volatile private var transcriptionWorker: Thread? = null
     private val capture = ContinuousAudioCapture(context,
-        onLevel = { mutableLevel.value = it },
+        onLevel = { if (!cancelled) mutableLevel.value = it },
         onComplete = { file, size ->
             if (cancelled) { file.delete(); mutable.value = VoiceState.IDLE }
             else if (size == 0L) { file.delete(); mutable.value = VoiceState.IDLE; onError("No microphone audio captured") }
             else {
                 mutable.value = VoiceState.PROCESSING
                 val selectedLanguage = language
+                val session = generation.get()
                 Thread({
                     try {
-                        val result = GroqSpeechTranscriber().transcribe(file, readKey(), selectedLanguage)
+                        val result = GroqSpeechTranscriber().transcribe(file, readKey(), selectedLanguage) { cancelled || generation.get() != session || Thread.currentThread().isInterrupted }
                         main.post {
-                            if (!cancelled && result.isNotBlank()) onText(result)
-                            mutable.value = VoiceState.IDLE
+                            if (!cancelled && generation.get() == session) {
+                                if (result.isNotBlank()) onText(result)
+                                mutable.value = VoiceState.IDLE
+                            }
                         }
                     } catch (e: Exception) {
                         main.post {
-                            mutable.value = VoiceState.IDLE
-                            if (!cancelled) onError(e.message ?: "Speech transcription failed")
+                            if (!cancelled && generation.get() == session) {
+                                mutable.value = VoiceState.IDLE
+                                onError(e.message ?: "Speech transcription failed")
+                            }
                         }
                     } finally { file.delete() }
-                }, "IgnacioTranscription").start()
+                }, "IgnacioTranscription").also { transcriptionWorker = it; it.start() }
             }
         },
         onError = { message -> mutable.value = VoiceState.IDLE; onError(message) }
@@ -54,6 +62,7 @@ class ManualVoiceController(
         if (mutable.value != VoiceState.IDLE) return
         if (readKey().isBlank()) { onError("Save your Groq API key before voice transcription"); return }
         cancelled = false
+        generation.incrementAndGet()
         mutableLevel.value = 0f
         language = locale
         if (capture.start()) mutable.value = VoiceState.LISTENING
@@ -69,6 +78,8 @@ class ManualVoiceController(
 
     fun dispose() {
         cancelled = true
+        generation.incrementAndGet()
+        transcriptionWorker?.interrupt()
         capture.stop()
     }
 }
