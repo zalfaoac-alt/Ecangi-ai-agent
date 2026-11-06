@@ -17,7 +17,7 @@ interface TavilyService {
     fun search(@Body body: String): Call<String>
 }
 
-class WebSearchTool(private val readKey: () -> String) : LocalAgentTool {
+class WebSearchTool(private val readKey: () -> String, private val onResearch: (String, String) -> Unit = { _, _ -> }) : LocalAgentTool {
     override val name = "web_search"
     override val description = "Search the public web with Tavily; returns short results with URLs."
     private val service = Retrofit.Builder()
@@ -50,6 +50,8 @@ class WebSearchTool(private val readKey: () -> String) : LocalAgentTool {
                 .put("url", item.optString("url").take(500))
                 .put("snippet", item.optString("content").take(1200)))
         }
-        return safe.toString()
+        val verifiedResult = safe.toString()
+        onResearch(query, verifiedResult)
+        return verifiedResult
     }
 }
