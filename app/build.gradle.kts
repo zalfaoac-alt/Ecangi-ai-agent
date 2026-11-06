@@ -11,8 +11,8 @@ android {
         applicationId = "org.ignacio.aiagent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.4.2-field-fixes"
+        versionCode = 8
+        versionName = "1.4.3-audit-hotfix"
     }
     signingConfigs {
         create("stable") {
