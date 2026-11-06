@@ -105,10 +105,25 @@ class MainActivity : ComponentActivity() {
                     Thread {
                         val result = runCatching {
                             taskEngine.start(task.id)
+                            val memory = LocalMemoryRepository(applicationContext)
+                            val existingLines = chatStore.read(taskChatId)
+                            memory.syncConversation(taskChatId, existingLines)
+                            val recalled = memory.context(taskChatId, task.request)
+                            val priorResearch = memory.recentResearchContext(taskChatId)
                             val outcome = AgentRuntime(
-                                tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext), TaskQueryTool(applicationContext), ArithmeticTool(), WebSearchTool { searchKeyStore.read() }))
-                            ).execute(key, task.request, snapshot)
+                                tools = AgentToolRegistry(listOf(
+                                    ClockTool(), LocalNotesTool(applicationContext),
+                                    TaskQueryTool(applicationContext), ArithmeticTool(),
+                                    WebSearchTool(readKey = { searchKeyStore.read() },
+                                        onResearch = { query, results ->
+                                            memory.recordResearch(taskChatId, query, results)
+                                        })
+                                ))
+                            ).execute(key, task.request, recalled, priorResearch)
                             taskEngine.finish(task.id, outcome)
+                            val displayed = "Task ${task.id.take(8)}:\n" +
+                                outcome.steps.joinToString("\n") + "\n\n" + outcome.answer
+                            memory.syncConversation(taskChatId, existingLines + ChatLine("assistant", displayed))
                             outcome
                         }
                         if (result.isFailure) {
