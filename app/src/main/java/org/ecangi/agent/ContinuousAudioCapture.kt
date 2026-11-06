@@ -69,6 +69,7 @@ class ContinuousAudioCapture(
             val output = File(context.cacheDir, "voice-capture-${System.nanoTime()}.pcm")
             var total = 0L
             var lastLevelUpdate = 0L
+            var succeeded = false
             try {
                 FileOutputStream(output).use { stream ->
                     record.startRecording()
@@ -100,7 +101,7 @@ class ContinuousAudioCapture(
                         }
                     }
                 }
-                main.post { onComplete(output, total) }
+                succeeded = true
             } catch (e: Exception) {
                 output.delete()
                 main.post { onError(e.message ?: "Audio capture failed") }
@@ -110,6 +111,11 @@ class ContinuousAudioCapture(
                 record.release()
                 if (recorder === record) recorder = null
                 worker = null
+                if (output.exists() && !succeeded) {
+                    output.delete()
+                } else if (output.exists()) {
+                    main.post { onComplete(output, total) }
+                }
             }
         }, "IgnacioAudioCapture").also { it.start() }
         return true
