@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
                 var busy by remember { mutableStateOf(false) }
                 var error by remember { mutableStateOf("") }
                 var showTasks by remember { mutableStateOf(false) }
+                var showSettings by remember { mutableStateOf(false) }
                 val messages = remember { mutableStateListOf<ChatLine>() }
                 val tasks = remember { mutableStateListOf<PersistentTask>() }
                 val chatListState = rememberLazyListState()
@@ -137,23 +138,26 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     topBar = {
-                        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 4.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                TextButton(onClick = { showSettings = !showSettings; showTasks = false }) {
+                                    Text(if (showSettings) "Back" else "☰")
+                                }
                                 Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge)
-                                TextButton(onClick = { showTasks = !showTasks }) {
+                                TextButton(onClick = { showTasks = !showTasks; showSettings = false }) {
                                     Text(if (showTasks) "Chat" else "Tasks")
                                 }
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            if (showSettings) {
+                                Text("Settings", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    if (keyLoaded) "Groq key saved securely on this device"
-                                    else "Groq key not configured",
-                                    style = MaterialTheme.typography.labelMedium
+                                    if (keyLoaded) "Groq API key saved securely on this device"
+                                    else "Groq API key not configured",
+                                    style = MaterialTheme.typography.bodySmall
                                 )
                                 TextButton(onClick = { showKeyEditor = !showKeyEditor }) {
-                                    Text(if (showKeyEditor) "Close" else if (keyLoaded) "Change key" else "Set up key")
+                                    Text(if (showKeyEditor) "Close key settings" else if (keyLoaded) "Change Groq key" else "Set up Groq key")
                                 }
-                            }
                             if (showKeyEditor) {
                                 OutlinedTextField(
                                     value = apiKey,
@@ -186,7 +190,8 @@ class MainActivity : ComponentActivity() {
                                     }) { Text("Remove key") }
                                 }
                             }
-                            if (keyStatus.isNotBlank()) Text(keyStatus, style = MaterialTheme.typography.labelSmall)
+                                if (keyStatus.isNotBlank()) Text(keyStatus, style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     },
                     bottomBar = {
@@ -231,7 +236,12 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 ) { insets ->
-                    if (showTasks) {
+                    if (showSettings) {
+                        Column(Modifier.fillMaxSize().padding(insets).padding(20.dp)) {
+                            Text("Preferences and account settings", style = MaterialTheme.typography.bodyLarge)
+                            Text("Your Groq key stays encrypted on this device. Changes are optional.", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    } else if (showTasks) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize().padding(insets).padding(horizontal = 16.dp),
                             contentPadding = PaddingValues(bottom = 12.dp)
@@ -257,13 +267,17 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize().padding(insets).padding(horizontal = 16.dp),
                             contentPadding = PaddingValues(vertical = 8.dp)
                         ) {
+                            if (messages.isEmpty()) item { Text("How can I help you?", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 48.dp, bottom = 16.dp)) }
                             items(messages.toList()) { line ->
                                 Text(
                                     if (line.role == "user") "You" else "Ignacio",
                                     color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.labelMedium
                                 )
-                                Text(line.content, modifier = Modifier.padding(bottom = 16.dp))
+                                Surface(tonalElevation = if (line.role == "user") 2.dp else 0.dp, shape = MaterialTheme.shapes.large) {
+                                    Text(line.content, modifier = Modifier.padding(12.dp))
+                                }
+                                Spacer(Modifier.height(12.dp))
                             }
                         }
                     }
