@@ -136,6 +136,23 @@ class MainActivity : ComponentActivity() {
                     }.onFailure { error = "Could not save message: ${it.message}" }
                 }
 
+                val filePicker = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument()
+                ) { uri ->
+                    if (uri != null) {
+                        runCatching {
+                            val name = android.provider.OpenableColumns.DISPLAY_NAME.let { column ->
+                                contentResolver.query(uri, arrayOf(column), null, null, null)?.use { cursor ->
+                                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                                }
+                            } ?: "Imported document"
+                            documentLibrary.import(uri, folderInput, name)
+                            documents.clear()
+                            documents.addAll(documentLibrary.list())
+                        }.onFailure { error = "File import failed: ${it.message}" }
+                    }
+                }
+
                 val speechLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.StartActivityForResult()
                 ) { result ->
@@ -289,7 +306,7 @@ class MainActivity : ComponentActivity() {
                         Column(Modifier.fillMaxSize().padding(insets).padding(16.dp)) {
                             Text("My files", style = MaterialTheme.typography.titleLarge)
                             OutlinedTextField(value = folderInput, onValueChange = { folderInput = it }, label = { Text("Folder") })
-                            Text("Select Import file to copy a document into this folder.")
+                            Button(onClick = { filePicker.launch(arrayOf("*/*")) }) { Text("Import file") }
                             TextButton(onClick = { showDocuments = false; showConversations = true }) { Text("Back to chats") }
                             documents.forEach { doc -> Text("${doc.folder} / ${doc.name} (${doc.size} bytes)") }
                         }
