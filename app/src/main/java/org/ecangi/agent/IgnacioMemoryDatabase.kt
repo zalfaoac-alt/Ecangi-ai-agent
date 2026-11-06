@@ -37,7 +37,7 @@ data class ResearchResultEntity(
 
 @Dao
 interface MemoryMessageDao {
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insertAll(messages: List<MemoryMessageEntity>): List<Long>
 
     @Query("SELECT * FROM memory_messages WHERE conversationId = :conversationId ORDER BY position ASC")
