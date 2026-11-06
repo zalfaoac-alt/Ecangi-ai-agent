@@ -59,7 +59,8 @@ jobs:
             echo "IGNACIO_KEY_PASSWORD=$IGNACIO_KEY_PASSWORD" >> "$GITHUB_ENV"
             echo "Stable signing configured."
           else
-            echo "::warning::Signing secrets unavailable; using temporary Android debug signing. Updating an installed app may fail due to signature mismatch."
+            echo "::error::Stable signing secrets are missing. Refusing to produce an APK with a different signing identity."
+            exit 1
           fi
       - name: Run mandatory hybrid execution unit tests
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
