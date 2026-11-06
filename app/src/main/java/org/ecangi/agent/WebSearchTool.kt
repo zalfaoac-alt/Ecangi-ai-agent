@@ -2,6 +2,8 @@ package org.ecangi.agent
 
 import org.json.JSONArray
 import org.json.JSONObject
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import retrofit2.Retrofit
 import retrofit2.converter.scalars.ScalarsConverterFactory
 import retrofit2.http.Body
@@ -21,6 +23,7 @@ class WebSearchTool(private val readKey: () -> String, private val onResearch: (
     override val name = "web_search"
     override val description = "Search the public web with Tavily; returns short results with URLs."
     private val service = Retrofit.Builder()
+        .client(OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).callTimeout(45, TimeUnit.SECONDS).build())
         .baseUrl("https://api.tavily.com/")
         .addConverterFactory(ScalarsConverterFactory.create())
         .build().create(TavilyService::class.java)
