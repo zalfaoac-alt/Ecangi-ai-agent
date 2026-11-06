@@ -183,6 +183,7 @@ class MainActivity : ComponentActivity() {
                         onError = { error = it })
                 }
                 val voiceState by voice.state.collectAsState()
+                val microphoneLevel by voice.level.collectAsState()
                 val listening = voiceState != VoiceState.IDLE
                 DisposableEffect(voice) { onDispose { voice.dispose() } }
                 val microphonePermission = rememberLauncherForActivityResult(
@@ -191,6 +192,12 @@ class MainActivity : ComponentActivity() {
                     if (granted) voice.start(voiceLocale)
                     else error = "Microphone permission denied"
                 }
+
+                VoiceRecordingDialog(
+                    state = voiceState,
+                    level = microphoneLevel,
+                    onStop = { voice.stop() }
+                )
 
                 Scaffold(
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
