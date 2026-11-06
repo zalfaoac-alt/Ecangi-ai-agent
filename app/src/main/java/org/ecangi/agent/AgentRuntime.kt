@@ -22,36 +22,21 @@ class GroqTransport {
         .addConverterFactory(ScalarsConverterFactory.create())
         .build().create(GroqService::class.java)
 
-    fun ask(key: String, turns: JSONArray): String {
-        // This loop uses JSON decisions, not Groq's native function-calling protocol.
-        // GPT-OSS may emit native tool calls even without tool declarations.
-        // Use a JSON-capable text model to keep all execution in the local allowlisted registry.
+    /** Returns the full assistant message, including native tool_calls when present. */
+    fun ask(key: String, turns: JSONArray, toolDefinitions: JSONArray): JSONObject {
         val request = JSONObject()
             .put("model", "openai/gpt-oss-120b")
             .put("temperature", 0.1)
-            .put("tool_choice", "none")
-            .put("response_format", JSONObject().put("type", "json_object"))
             .put("messages", turns)
-        var response = service.complete("Bearer $key", request.toString()).execute()
-        if (!response.isSuccessful && response.code() == 400) {
-            val details = response.errorBody()?.string()?.take(1200).orEmpty()
-            if (details.contains("json_validate_failed")) {
-                // Some supported models occasionally emit non-JSON text under JSON mode.
-                // Retry once without provider-enforced formatting; the local reasoning
-                // loop still parses and validates decisions before executing any tool.
-                request.remove("response_format")
-                response = service.complete("Bearer $key", request.toString()).execute()
-            } else {
-                throw IllegalStateException("Groq HTTP ${response.code()}: $details")
-            }
-        }
+            .put("tools", toolDefinitions)
+            .put("tool_choice", "auto")
+        val response = service.complete("Bearer $key", request.toString()).execute()
         if (!response.isSuccessful) {
             val details = response.errorBody()?.string()?.take(1200).orEmpty()
             throw IllegalStateException("Groq HTTP ${response.code()}: $details")
         }
         val json = JSONObject(response.body() ?: error("Empty Groq response"))
-        return json.getJSONArray("choices").getJSONObject(0)
-            .getJSONObject("message").getString("content")
+        return json.getJSONArray("choices").getJSONObject(0).getJSONObject("message")
     }
 }
 
