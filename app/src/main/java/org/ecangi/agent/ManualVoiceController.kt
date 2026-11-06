@@ -16,12 +16,12 @@ class ManualVoiceController(
     private val readKey: () -> String,
     private val onText: (String) -> Unit,
     private val onError: (String) -> Unit
-) {
+) : VoiceProvider {
     private val main = Handler(Looper.getMainLooper())
     private val mutable = MutableStateFlow(VoiceState.IDLE)
-    val state: StateFlow<VoiceState> = mutable
+    override val state: StateFlow<VoiceState> = mutable
     private val mutableLevel = MutableStateFlow(0f)
-    val level: StateFlow<Float> = mutableLevel
+    override val level: StateFlow<Float> = mutableLevel
     private var language = "ar-LB"
     private val generation = AtomicLong(0)
     @Volatile private var cancelled = false
@@ -58,7 +58,7 @@ class ManualVoiceController(
         onError = { message -> mutable.value = VoiceState.IDLE; onError(message) }
     )
 
-    fun start(locale: String) {
+    override fun start(locale: String) {
         if (mutable.value != VoiceState.IDLE) return
         if (readKey().isBlank()) { onError("Save your Groq API key before voice transcription"); return }
         cancelled = false
@@ -68,7 +68,7 @@ class ManualVoiceController(
         if (capture.start()) mutable.value = VoiceState.LISTENING
     }
 
-    fun stop() {
+    override fun stop() {
         if (mutable.value == VoiceState.LISTENING) {
             mutable.value = VoiceState.PROCESSING
             mutableLevel.value = 0f
@@ -76,7 +76,7 @@ class ManualVoiceController(
         }
     }
 
-    fun dispose() {
+    override fun dispose() {
         cancelled = true
         generation.incrementAndGet()
         transcriptionWorker?.interrupt()
