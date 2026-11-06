@@ -3,7 +3,7 @@ package org.ecangi.agent
 import org.json.JSONObject
 
 /** The model may propose an action; only this deterministic boundary may execute it. */
-class HybridExecutionGate(private val registry: AgentToolRegistry, private val goal: String, private val noteSaveApproved: Boolean = false) {
+class HybridExecutionGate(private val registry: AgentToolRegistry, private val goal: String, private val noteSaveApproved: Boolean = false, private val reminderApproved: Boolean = false) {
     private val signatures = mutableSetOf<String>()
     val verified = linkedMapOf<String, MutableList<String>>()
 
@@ -44,7 +44,7 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                 val text = args.getString("text").trim()
                 val minutes = args.getInt("delay_minutes")
                 require(text.length in 1..200 && minutes in 1..10080) { "PLAN_VALIDATION_FAILED: reminder limits" }
-                require(Regex("(?iu)ذكرني|تذكير|remind|reminder|alarm").containsMatchIn(goal)) {
+                require(reminderApproved || Regex("(?iu)ذكرني|تذكير|remind|reminder|alarm").containsMatchIn(goal)) {
                     "PLAN_VALIDATION_FAILED: reminder not authorized"
                 }
                 ToolCall("schedule_reminder", JSONObject().put("text", text).put("delay_minutes", minutes).toString())
