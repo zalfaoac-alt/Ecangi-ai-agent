@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 /** Native Groq tool-call loop. Model proposals are always validated by HybridExecutionGate. */
 class AgentReasoningLoop(
-    private val transport: GroqTransport,
+    private val transport: LLMProvider,
     private val registry: AgentToolRegistry
 ) {
     fun run(key: String, goal: String, history: List<ChatLine>, researchContext: String = ""): AgentResult {
@@ -62,7 +62,7 @@ class AgentReasoningLoop(
                 calls++
                 log.add("Tool $calls name=$name status=${if (outcome.success) "SUCCEEDED" else "FAILED"}")
                 if (!outcome.success) return AgentResult("Tool failed ($name): ${outcome.output}", log + "status=FAILED tool", false)
-                turns.put(JSONObject().put("role", "tool").put("tool_call_id", id)
+                turns.put(JSONObject().put("role", "tool").put("name", name).put("tool_call_id", id)
                     .put("content", outcome.output.take(8000)))
             }
         }
