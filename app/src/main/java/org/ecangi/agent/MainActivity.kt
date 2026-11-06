@@ -28,7 +28,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val taskEngine = PersistentTaskEngine(applicationContext)
-        val chatStore = ChatHistoryStore(applicationContext)
+        val chatStore = ConversationStore(applicationContext)
+        val documentLibrary = DocumentLibrary(applicationContext)
         val groqKeyStore = GroqKeyStore(applicationContext)
         taskEngine.recoverInterrupted()
 
@@ -43,6 +44,12 @@ class MainActivity : ComponentActivity() {
                 var error by remember { mutableStateOf("") }
                 var showTasks by remember { mutableStateOf(false) }
                 var showSettings by remember { mutableStateOf(false) }
+                var showConversations by remember { mutableStateOf(false) }
+                var showDocuments by remember { mutableStateOf(false) }
+                var currentChatId by remember { mutableStateOf("") }
+                var folderInput by remember { mutableStateOf("General") }
+                val conversations = remember { mutableStateListOf<Conversation>() }
+                val documents = remember { mutableStateListOf<StoredDocument>() }
                 val messages = remember { mutableStateListOf<ChatLine>() }
                 val tasks = remember { mutableStateListOf<PersistentTask>() }
                 val chatListState = rememberLazyListState()
@@ -51,9 +58,14 @@ class MainActivity : ComponentActivity() {
                     runCatching { groqKeyStore.read() }
                         .onSuccess { apiKey = it; keyLoaded = it.isNotBlank(); if (it.isNotBlank()) keyStatus = "Groq connected · key saved on device" else showKeyEditor = true }
                         .onFailure { error = "Saved Groq key unavailable: ${it.message}" }
-                    runCatching { chatStore.read() }
-                        .onSuccess { messages.addAll(it) }
-                        .onFailure { error = "Could not read saved chat: ${it.message}" }
+                    runCatching {
+                        conversations.addAll(chatStore.list())
+                        val first = conversations.firstOrNull() ?: chatStore.create()
+                        currentChatId = first.id
+                        if (conversations.isEmpty()) conversations.add(first)
+                        messages.addAll(chatStore.read(first.id))
+                        documents.addAll(documentLibrary.list())
+                    }.onFailure { error = "Could not read saved data: ${it.message}" }
                     tasks.addAll(taskEngine.list())
                 }
                 LaunchedEffect(messages.size) {
@@ -66,12 +78,15 @@ class MainActivity : ComponentActivity() {
                 }
 
                 fun saveAndShow(line: ChatLine) {
-                    chatStore.append(line)
+                    chatStore.append(currentChatId, line)
+                    conversations.clear()
+                    conversations.addAll(chatStore.list())
                     messages.add(line)
                 }
 
                 fun executeTask(task: PersistentTask, key: String, snapshot: List<ChatLine>) {
                     busy = true
+                    val taskChatId = currentChatId
                     error = ""
                     Thread {
                         val result = runCatching {
@@ -140,13 +155,19 @@ class MainActivity : ComponentActivity() {
                     topBar = {
                         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 4.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                TextButton(onClick = { showSettings = !showSettings; showTasks = false }) {
-                                    Text(if (showSettings) "Back" else "☰")
-                                }
+                                TextButton(onClick = {
+                                    showConversations = !showConversations
+                                    showSettings = false
+                                    showTasks = false
+                                    showDocuments = false
+                                }) { Text(if (showConversations) "Back" else "☰") }
                                 Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge)
-                                TextButton(onClick = { showTasks = !showTasks; showSettings = false }) {
-                                    Text(if (showTasks) "Chat" else "Tasks")
-                                }
+                                TextButton(onClick = {
+                                    showTasks = !showTasks
+                                    showSettings = false
+                                    showConversations = false
+                                    showDocuments = false
+                                }) { Text(if (showTasks) "Chat" else "Tasks") }
                             }
                             if (showSettings) {
                                 Text("Settings", style = MaterialTheme.typography.titleMedium)
@@ -236,7 +257,43 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 ) { insets ->
-                    if (showSettings) {
+                    if (showConversations) {
+                        LazyColumn(Modifier.fillMaxSize().padding(insets).padding(16.dp)) {
+                            item {
+                                Button(onClick = {
+                                    val newChat = chatStore.create()
+                                    currentChatId = newChat.id
+                                    messages.clear()
+                                    conversations.clear()
+                                    conversations.addAll(chatStore.list())
+                                    showConversations = false
+                                }, enabled = !busy) { Text("+ New chat") }
+                                TextButton(onClick = {
+                                    showConversations = false
+                                    showDocuments = true
+                                    documents.clear()
+                                    documents.addAll(documentLibrary.list())
+                                }) { Text("My files") }
+                                TextButton(onClick = { showConversations = false; showSettings = true }) { Text("Settings") }
+                            }
+                            items(conversations.toList(), key = { it.id }) { chat ->
+                                TextButton(onClick = {
+                                    currentChatId = chat.id
+                                    messages.clear()
+                                    messages.addAll(chatStore.read(chat.id))
+                                    showConversations = false
+                                }, enabled = !busy) { Text(chat.title) }
+                            }
+                        }
+                    } else if (showDocuments) {
+                        Column(Modifier.fillMaxSize().padding(insets).padding(16.dp)) {
+                            Text("My files", style = MaterialTheme.typography.titleLarge)
+                            OutlinedTextField(value = folderInput, onValueChange = { folderInput = it }, label = { Text("Folder") })
+                            Text("Select Import file to copy a document into this folder.")
+                            TextButton(onClick = { showDocuments = false; showConversations = true }) { Text("Back to chats") }
+                            documents.forEach { doc -> Text("${doc.folder} / ${doc.name} (${doc.size} bytes)") }
+                        }
+                    } else if (showSettings) {
                         Column(Modifier.fillMaxSize().padding(insets).padding(20.dp)) {
                             Text("Preferences and account settings", style = MaterialTheme.typography.bodyLarge)
                             Text("Your Groq key stays encrypted on this device. Changes are optional.", style = MaterialTheme.typography.bodyMedium)
