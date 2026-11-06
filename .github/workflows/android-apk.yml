@@ -52,11 +52,15 @@ jobs:
           if [ -n "${IGNACIO_KEYSTORE_BASE64:-}" ] && [ -n "${IGNACIO_KEYSTORE_PASSWORD:-}" ] && [ -n "${IGNACIO_KEY_ALIAS:-}" ] && [ -n "${IGNACIO_KEY_PASSWORD:-}" ]; then
             printf '%s' "$IGNACIO_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/ignacio-stable.jks"
             chmod 600 "$RUNNER_TEMP/ignacio-stable.jks"
-            if ! keytool -list -keystore "$RUNNER_TEMP/ignacio-stable.jks" -storepass "$IGNACIO_KEYSTORE_PASSWORD" -alias "$IGNACIO_KEY_ALIAS" >/dev/null 2>&1; then
-              echo "::error::Keystore validation failed: verify the store password, alias, and keystore content. No APK was signed."
+            if ! keytool -list -keystore "$RUNNER_TEMP/ignacio-stable.jks" -storepass "$IGNACIO_KEYSTORE_PASSWORD" >/dev/null 2>&1; then
+              echo "::error::SIGNING_STORE_INVALID: keystore file cannot be opened with the configured store password (or file is corrupted)."
               exit 1
             fi
-            echo "Keystore decoded and store password/alias verified."
+            if ! keytool -list -keystore "$RUNNER_TEMP/ignacio-stable.jks" -storepass "$IGNACIO_KEYSTORE_PASSWORD" -alias "$IGNACIO_KEY_ALIAS" >/dev/null 2>&1; then
+              echo "::error::SIGNING_ALIAS_INVALID: store password works but configured alias is absent."
+              exit 1
+            fi
+            echo "Keystore decoded; store password and alias verified."
             echo "IGNACIO_KEYSTORE_PATH=$RUNNER_TEMP/ignacio-stable.jks" >> "$GITHUB_ENV"
             echo "IGNACIO_KEYSTORE_PASSWORD=$IGNACIO_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
             echo "IGNACIO_KEY_ALIAS=$IGNACIO_KEY_ALIAS" >> "$GITHUB_ENV"
