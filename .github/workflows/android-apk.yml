@@ -52,6 +52,13 @@ jobs:
           if [ -n "${IGNACIO_KEYSTORE_BASE64:-}" ] && [ -n "${IGNACIO_KEYSTORE_PASSWORD:-}" ] && [ -n "${IGNACIO_KEY_ALIAS:-}" ] && [ -n "${IGNACIO_KEY_PASSWORD:-}" ]; then
             printf '%s' "$IGNACIO_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/ignacio-stable.jks"
             chmod 600 "$RUNNER_TEMP/ignacio-stable.jks"
+            EXPECTED_KEYSTORE_SHA256="456568f25fb0f8eb5f71cd4427a9d37c45838086e0fde4cf5838fa093ad8eddb"
+            ACTUAL_KEYSTORE_SHA256="$(sha256sum "$RUNNER_TEMP/ignacio-stable.jks" | cut -d ' ' -f1)"
+            if [ "$ACTUAL_KEYSTORE_SHA256" != "$EXPECTED_KEYSTORE_SHA256" ]; then
+              echo "::error::SIGNING_FILE_MISMATCH: decoded keystore differs from the locally verified original (SHA-256 mismatch)."
+              exit 1
+            fi
+            echo "Verified keystore identity matches original SHA-256."
             if ! keytool -list -keystore "$RUNNER_TEMP/ignacio-stable.jks" -storepass "$IGNACIO_KEYSTORE_PASSWORD" >/dev/null 2>&1; then
               echo "::error::SIGNING_STORE_INVALID: keystore file cannot be opened with the configured store password (or file is corrupted)."
               exit 1
