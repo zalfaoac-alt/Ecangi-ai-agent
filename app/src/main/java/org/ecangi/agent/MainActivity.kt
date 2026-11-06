@@ -18,6 +18,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.CoroutineScope
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -57,7 +63,7 @@ class MainActivity : ComponentActivity() {
         }.start()
 
         setContent {
-            MaterialTheme {
+            IgnacioTheme {
                 var apiKey by remember { mutableStateOf(startupKey) }
                 var keyDraft by remember { mutableStateOf("") }
                 var searchKeyDraft by remember { mutableStateOf("") }
@@ -85,6 +91,27 @@ class MainActivity : ComponentActivity() {
                 var selectedFolder by remember { mutableStateOf("General") }
                 val tasks = remember { mutableStateListOf<PersistentTask>() }
                 val chatListState = rememberLazyListState()
+                val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+                val drawerScope = rememberCoroutineScope()
+                var showNotes by remember { mutableStateOf(false) }
+                var notesText by remember { mutableStateOf("") }
+                fun closeDrawer() { drawerScope.launch { drawerState.close() } }
+                fun openSection(section: String) {
+                    showConversations = section == "history"
+                    showTasks = section == "tasks"
+                    showSettings = section == "settings"
+                    showNotes = section == "notes"
+                    showDocuments = false
+                    if (section == "notes") {
+                        drawerScope.launch {
+                            notesText = withContext(Dispatchers.IO) {
+                                runCatching { LocalNotesTool(applicationContext).run("{\\\"action\\\":\\\"read\\\"}") }
+                                    .getOrDefault("[]")
+                            }
+                        }
+                    }
+                    closeDrawer()
+                }
 
                 LaunchedEffect(Unit) {
                     startupKeyResult.exceptionOrNull()?.let { error = "Saved Groq key unavailable: ${it.message}" }
@@ -276,23 +303,42 @@ class MainActivity : ComponentActivity() {
                     onStop = { voice.stop() }
                 )
 
+                ModalNavigationDrawer(
+                    drawerState = drawerState,
+                    drawerContent = {
+                        ModalDrawerSheet {
+                            Text("Ignacio", style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(20.dp))
+                            HorizontalDivider()
+                            NavigationDrawerItem(label = { Text("＋ محادثة جديدة") }, selected = false, onClick = {
+                                if (!busy) {
+                                    drawerScope.launch {
+                                        val newChat = withContext(Dispatchers.IO) { chatStore.create() }
+                                        val updated = withContext(Dispatchers.IO) { chatStore.list() }
+                                        chatViewModel.showConversation(newChat.id, emptyList(), updated)
+                                        openSection("chat")
+                                    }
+                                }
+                            })
+                            NavigationDrawerItem(label = { Text("المهام") }, selected = showTasks, onClick = { openSection("tasks") })
+                            NavigationDrawerItem(label = { Text("الملاحظات") }, selected = showNotes, onClick = { openSection("notes") })
+                            NavigationDrawerItem(label = { Text("الذاكرة / السجل") }, selected = showConversations, onClick = { openSection("history") })
+                            NavigationDrawerItem(label = { Text("الإعدادات") }, selected = showSettings, onClick = { openSection("settings") })
+                        }
+                    }
+                ) {
                 Scaffold(
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     topBar = {
                         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 4.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 TextButton(onClick = {
-                                    showConversations = !showConversations
-                                    showSettings = false
-                                    showTasks = false
-                                    showDocuments = false
+                                    drawerScope.launch { drawerState.open() }
                                 }) { Text(if (showConversations) "Back" else "☰") }
                                 Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge)
                                 TextButton(onClick = {
-                                    showTasks = !showTasks
-                                    showSettings = false
-                                    showConversations = false
-                                    showDocuments = false
+                                    openSection(if (showTasks) "chat" else "tasks")
                                 }) { Text(if (showTasks) "Chat" else "Tasks") }
                             }
                             if (showSettings) {
@@ -516,6 +562,14 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    } else if (showNotes) {
+                        LazyColumn(Modifier.fillMaxSize().padding(insets).padding(16.dp)) {
+                            item {
+                                Text("الملاحظات المحفوظة", style = MaterialTheme.typography.titleLarge)
+                                Spacer(Modifier.height(12.dp))
+                                Text(notesText, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
                     } else if (showSettings) {
                         Column(Modifier.fillMaxSize().padding(insets).padding(20.dp)) {
                             Text("Preferences and account settings", style = MaterialTheme.typography.bodyLarge)
@@ -562,6 +616,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                } // ModalNavigationDrawer
             }
         }
     }
