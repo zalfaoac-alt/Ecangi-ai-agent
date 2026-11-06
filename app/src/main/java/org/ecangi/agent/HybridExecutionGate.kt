@@ -39,6 +39,16 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                 require(note.isNotBlank() && note.length <= 4000) { "PLAN_VALIDATION_FAILED: note text" }
                 ToolCall("notes", JSONObject().put("action", "save").put("text", note).toString())
             }
+            "schedule_reminder" -> {
+                require(keys == setOf("text", "delay_minutes")) { "PLAN_VALIDATION_FAILED: reminder arguments" }
+                val text = args.getString("text").trim()
+                val minutes = args.getInt("delay_minutes")
+                require(text.length in 1..200 && minutes in 1..10080) { "PLAN_VALIDATION_FAILED: reminder limits" }
+                require(Regex("(?iu)ذكرني|تذكير|remind|reminder|alarm").containsMatchIn(goal)) {
+                    "PLAN_VALIDATION_FAILED: reminder not authorized"
+                }
+                ToolCall("schedule_reminder", JSONObject().put("text", text).put("delay_minutes", minutes).toString())
+            }
             "task_query" -> {
                 require(keys.all { it == "limit" }) { "PLAN_VALIDATION_FAILED: task_query arguments" }
                 if ("limit" in keys) require(args.get("limit") is Int && args.getInt("limit") in 1..30) { "PLAN_VALIDATION_FAILED: task_query limit" }
@@ -58,6 +68,10 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
         }
         val outcome = registry.invoke(call)
         if (!outcome.success) return outcome
+        if (name == "schedule_reminder") {
+            val receipt = runCatching { JSONObject(outcome.output) }
+            if (receipt.isFailure || receipt.getOrNull()?.optBoolean("scheduled") != true) return ToolOutcome(name, "REMINDER_VERIFICATION_FAILED", false)
+        }
         if (name == "notes_save") {
             val receipt = runCatching {
                 val saved = JSONObject(outcome.output)
