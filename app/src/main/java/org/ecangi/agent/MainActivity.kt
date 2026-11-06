@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.activity.viewModels
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 data class ChatLine(val role: String, val content: String)
 
 class MainActivity : ComponentActivity() {
+    private val chatViewModel: IgnacioViewModel by viewModels()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val taskEngine = AgentProcessState.tasks(applicationContext)
@@ -66,20 +68,21 @@ class MainActivity : ComponentActivity() {
                 var showKeyEditor by remember { mutableStateOf(false) }
                 var keyLoaded by remember { mutableStateOf(startupKey.isNotBlank()) }
                 var keyCheckComplete by remember { mutableStateOf(true) }
-                var input by remember { mutableStateOf("") }
-                var busy by remember { mutableStateOf(false) }
+                val chatState by chatViewModel.chat.collectAsState()
+                val input = chatState.input
+                val busy = chatState.busy
+                val currentChatId = chatState.currentChatId
+                val conversations = chatState.conversations
+                val messages = chatState.messages
                 var error by remember { mutableStateOf("") }
                 var showTasks by remember { mutableStateOf(false) }
                 var showSettings by remember { mutableStateOf(false) }
                 var showConversations by remember { mutableStateOf(false) }
                 var showDocuments by remember { mutableStateOf(false) }
-                var currentChatId by remember { mutableStateOf("") }
                 var folderInput by remember { mutableStateOf("General") }
-                val conversations = remember { mutableStateListOf<Conversation>() }
                 val documents = remember { mutableStateListOf<StoredDocument>() }
                 val folders = remember { mutableStateListOf<String>() }
                 var selectedFolder by remember { mutableStateOf("General") }
-                val messages = remember { mutableStateListOf<ChatLine>() }
                 val tasks = remember { mutableStateListOf<PersistentTask>() }
                 val chatListState = rememberLazyListState()
 
@@ -98,10 +101,11 @@ class MainActivity : ComponentActivity() {
                         }
                     }.onSuccess { loaded ->
                         @Suppress("UNCHECKED_CAST")
-                        conversations.addAll(loaded[0] as List<Conversation>)
-                        currentChatId = (loaded[1] as Conversation).id
+                        val loadedConversations = loaded[0] as List<Conversation>
+                        val selected = loaded[1] as Conversation
                         @Suppress("UNCHECKED_CAST")
-                        messages.addAll(loaded[2] as List<ChatLine>)
+                        val loadedMessages = loaded[2] as List<ChatLine>
+                        chatViewModel.initialize(loadedConversations, selected, loadedMessages)
                         @Suppress("UNCHECKED_CAST")
                         documents.addAll(loaded[3] as List<StoredDocument>)
                         @Suppress("UNCHECKED_CAST")
@@ -121,14 +125,13 @@ class MainActivity : ComponentActivity() {
 
                 fun saveAndShow(line: ChatLine) {
                     chatStore.append(currentChatId, line)
-                    conversations.clear()
-                    conversations.addAll(chatStore.list())
-                    messages.add(line)
+                    chatViewModel.setConversations(chatStore.list())
+                    chatViewModel.appendMessage(line)
                 }
 
                 fun executeTask(task: PersistentTask, key: String, snapshot: List<ChatLine>) {
-                    busy = true
-                    val taskChatId = currentChatId
+                    chatViewModel.setBusy(true)
+                    val taskChatId = chatViewModel.chat.value.currentChatId
                     error = ""
                     AgentTaskWorkers.execute {
                         val result = runCatching {
@@ -166,16 +169,12 @@ class MainActivity : ComponentActivity() {
                         runOnUiThread {
                             if (!isDestroyed && !isFinishing) {
                                 result.onSuccess {
-                                    if (currentChatId == taskChatId) {
-                                        messages.clear()
-                                        messages.addAll(chatStore.read(taskChatId))
-                                    }
-                                    conversations.clear()
-                                    conversations.addAll(chatStore.list())
+                                    chatViewModel.refreshMessagesIfCurrent(taskChatId, chatStore.read(taskChatId))
+                                    chatViewModel.setConversations(chatStore.list())
                                 }
                                 result.onFailure { error = "عذراً، تعذّر إكمال العملية. يرجى المحاولة مجدداً." }
                                 refreshTasks()
-                                busy = false
+                                chatViewModel.setBusy(false)
                             }
                         }
                     }
@@ -197,8 +196,8 @@ class MainActivity : ComponentActivity() {
                     }
                     val prompt = input.trim()
                     val key = apiKey.trim()
-                    busy = true
-                    val chatId = currentChatId
+                    chatViewModel.setBusy(true)
+                    val chatId = chatViewModel.chat.value.currentChatId
                     lifecycleScope.launch {
                         val saved = runCatching {
                             withContext(Dispatchers.IO) {
@@ -208,16 +207,15 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         saved.onSuccess { (task, updatedChats, updatedTasks) ->
-                            input = ""
-                            conversations.clear()
-                            conversations.addAll(updatedChats)
-                            if (currentChatId == chatId) messages.add(ChatLine("user", prompt))
+                            chatViewModel.setInput("")
+                            chatViewModel.setConversations(updatedChats)
+                            if (chatViewModel.chat.value.currentChatId == chatId) chatViewModel.appendMessage(ChatLine("user", prompt))
                             tasks.clear()
                             tasks.addAll(updatedTasks)
                             executeTask(task, key, emptyList())
                         }.onFailure {
                             error = "Could not save message: ${it.message}"
-                            busy = false
+                            chatViewModel.setBusy(false)
                         }
                     }
                 }
@@ -257,7 +255,7 @@ class MainActivity : ComponentActivity() {
                     ManualVoiceController(applicationContext,
                         readKey = { groqKeyStore.read() },
                         onText = { segment ->
-                            input = (input.trimEnd() + " " + segment.trim()).trim()
+                            chatViewModel.appendInput(segment)
                         },
                         onError = { error = it })
                 }
@@ -383,7 +381,7 @@ class MainActivity : ComponentActivity() {
                             }
                             OutlinedTextField(
                                 value = input,
-                                onValueChange = { input = it },
+                                onValueChange = { chatViewModel.setInput(it) },
                                 label = { Text("Message") },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp, max = 112.dp),
                                 minLines = 1,
@@ -445,10 +443,7 @@ class MainActivity : ComponentActivity() {
                             item {
                                 Button(onClick = {
                                     val newChat = chatStore.create()
-                                    currentChatId = newChat.id
-                                    messages.clear()
-                                    conversations.clear()
-                                    conversations.addAll(chatStore.list())
+                                    chatViewModel.showConversation(newChat.id, emptyList(), chatStore.list())
                                     showConversations = false
                                 }, enabled = !busy) { Text("+ New chat") }
                                 TextButton(onClick = {
@@ -461,9 +456,7 @@ class MainActivity : ComponentActivity() {
                             }
                             items(conversations.toList(), key = { it.id }) { chat ->
                                 TextButton(onClick = {
-                                    currentChatId = chat.id
-                                    messages.clear()
-                                    messages.addAll(chatStore.read(chat.id))
+                                    chatViewModel.showConversation(chat.id, chatStore.read(chat.id))
                                     showConversations = false
                                 }, enabled = !busy) { Text(chat.title) }
                             }
@@ -562,7 +555,7 @@ class MainActivity : ComponentActivity() {
                                     style = MaterialTheme.typography.labelMedium
                                 )
                                 Surface(tonalElevation = if (line.role == "user") 2.dp else 0.dp, shape = MaterialTheme.shapes.large) {
-                                    Text(line.content, modifier = Modifier.padding(12.dp))
+                                    ChatMessageText(line.content, modifier = Modifier.padding(12.dp))
                                 }
                                 Spacer(Modifier.height(12.dp))
                             }
