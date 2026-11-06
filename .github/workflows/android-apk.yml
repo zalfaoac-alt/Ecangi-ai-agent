@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - native-android-rebuild-v1
+      - feature/native-tools-web-search-v1
   workflow_dispatch:
 
 permissions:
