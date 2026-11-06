@@ -9,6 +9,10 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,7 +40,7 @@ class MainActivity : ComponentActivity() {
         val documentLibrary = DocumentLibrary(applicationContext)
         val groqKeyStore = GroqKeyStore(applicationContext)
         val searchKeyStore = GroqKeyStore(applicationContext, "tavily-key.enc", "ignacio-tavily-key-v1")
-        taskEngine.recoverInterrupted()
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { taskEngine.recoverInterrupted() } }
         val startupKeyResult = runCatching { groqKeyStore.read() }
         val startupKey = startupKeyResult.getOrDefault("")
         // Import all existing JSON conversations to Room off the UI thread.
@@ -82,15 +86,29 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     startupKeyResult.exceptionOrNull()?.let { error = "Saved Groq key unavailable: ${it.message}" }
                     runCatching {
-                        conversations.addAll(chatStore.list())
-                        val first = conversations.firstOrNull() ?: chatStore.create()
-                        currentChatId = first.id
-                        if (conversations.isEmpty()) conversations.add(first)
-                        messages.addAll(chatStore.read(first.id))
-                        documents.addAll(documentLibrary.list())
-                        folders.addAll(documentLibrary.folders())
+                        withContext(Dispatchers.IO) {
+                            val existing = chatStore.list()
+                            val first = existing.firstOrNull() ?: chatStore.create()
+                            val all = if (existing.isEmpty()) listOf(first) else existing
+                            val lines = chatStore.read(first.id)
+                            val docs = documentLibrary.list()
+                            val dirs = documentLibrary.folders()
+                            val savedTasks = taskEngine.list()
+                            listOf(all, first, lines, docs, dirs, savedTasks)
+                        }
+                    }.onSuccess { loaded ->
+                        @Suppress("UNCHECKED_CAST")
+                        conversations.addAll(loaded[0] as List<Conversation>)
+                        currentChatId = (loaded[1] as Conversation).id
+                        @Suppress("UNCHECKED_CAST")
+                        messages.addAll(loaded[2] as List<ChatLine>)
+                        @Suppress("UNCHECKED_CAST")
+                        documents.addAll(loaded[3] as List<StoredDocument>)
+                        @Suppress("UNCHECKED_CAST")
+                        folders.addAll(loaded[4] as List<String>)
+                        @Suppress("UNCHECKED_CAST")
+                        tasks.addAll(loaded[5] as List<PersistentTask>)
                     }.onFailure { error = "Could not read saved data: ${it.message}" }
-                    tasks.addAll(taskEngine.list())
                 }
                 LaunchedEffect(messages.size) {
                     if (messages.isNotEmpty()) chatListState.animateScrollToItem(messages.lastIndex)
