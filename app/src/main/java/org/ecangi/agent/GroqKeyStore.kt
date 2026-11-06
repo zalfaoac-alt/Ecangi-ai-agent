@@ -11,9 +11,9 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-class GroqKeyStore(context: Context) {
-    private val file = File(context.noBackupFilesDir, "groq-key.enc")
-    private val alias = "ignacio-groq-key-v1"
+class GroqKeyStore(context: Context, fileName: String = "groq-key.enc", keyAlias: String = "ignacio-groq-key-v1") {
+    private val file = File(context.noBackupFilesDir, fileName)
+    private val alias = keyAlias
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
