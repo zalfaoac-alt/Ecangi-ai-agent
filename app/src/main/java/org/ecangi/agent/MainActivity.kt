@@ -428,7 +428,7 @@ class MainActivity : ComponentActivity() {
                                 Row {
                                     listOf("ANDROID", "GROQ_WHISPER").forEach { option ->
                                         FilterChip(selected = selectedSpeech == option, onClick = {
-                                            if (voiceState == VoiceState.IDLE) {
+                                            if (selectedSpeech != option) {
                                                 selectedSpeech = option
                                                 providerPreferences.edit().putString("speech", option).apply()
                                             }
@@ -639,7 +639,7 @@ class MainActivity : ComponentActivity() {
                                     Text("${task.state}: ${task.request.take(100)}",
                                         modifier = Modifier.weight(1f).padding(vertical = 8.dp))
                                     if (task.state == TaskState.QUEUED) {
-                                        TextButton(enabled = !busy && apiKey.isNotBlank(),
+                                        TextButton(enabled = !busy && (if (selectedLLM == "GEMINI") geminiKeyStore.read().isNotBlank() else apiKey.isNotBlank()),
                                             onClick = { executeTask(task, apiKey.trim(), messages.toList()) }) {
                                             Text("Run")
                                         }
