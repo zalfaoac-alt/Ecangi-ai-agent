@@ -16,6 +16,12 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
         require(signatures.add(signature)) { "PLAN_VALIDATION_FAILED: repeated tool request" }
         val keys = args.keys().asSequence().toSet()
         val call = when (name) {
+            "web_search" -> {
+                require(keys == setOf("query")) { "PLAN_VALIDATION_FAILED: web search arguments" }
+                val query = args.getString("query").trim()
+                require(query.length in 2..300) { "PLAN_VALIDATION_FAILED: web search query" }
+                ToolCall("web_search", JSONObject().put("query", query).toString())
+            }
             "clock" -> {
                 require(keys.isEmpty()) { "PLAN_VALIDATION_FAILED: clock arguments" }
                 ToolCall("clock", "")
