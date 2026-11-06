@@ -28,7 +28,7 @@ class AgentReasoningLoop(
             }
         turns.put(message("user", goal))
         val noteApproved = ConversationalApproval.allowsNoteSave(goal, history)
-        val gate = HybridExecutionGate(registry, goal, noteApproved)
+        val gate = HybridExecutionGate(registry, goal, noteApproved, ConversationalApproval.allowsReminder(goal, history))
         val required = buildSet {
             if (Regex("(?i)\\b(calculate|compute|multiply|divide)\\b|احسب|اضرب|اقسم").containsMatchIn(goal)) add("arithmetic")
             if (Regex("(?i)\\b(current utc|utc time|current time|timestamp)\\b|الوقت الحالي|التوقيت الحالي").containsMatchIn(goal)) add("clock")
