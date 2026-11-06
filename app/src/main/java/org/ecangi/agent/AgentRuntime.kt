@@ -20,7 +20,7 @@ interface GroqService {
 
 class GroqTransport {
     private val service = Retrofit.Builder()
-        .client(OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).callTimeout(45, TimeUnit.SECONDS).build())
+        .client(OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).callTimeout(90, TimeUnit.SECONDS).build())
         .baseUrl("https://api.groq.com/")
         .addConverterFactory(ScalarsConverterFactory.create())
         .build().create(GroqService::class.java)
