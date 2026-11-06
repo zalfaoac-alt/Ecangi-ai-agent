@@ -276,9 +276,14 @@ class MainActivity : ComponentActivity() {
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                                 keyboardActions = KeyboardActions(onSend = { submitMessage() })
                             )
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            if (listening) {
+                                Text("● Listening — tap Stop voice to finish",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelMedium)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 var languageMenu by remember { mutableStateOf(false) }
-                                Box {
+                                Box(Modifier.weight(1f)) {
                                     TextButton(onClick = { languageMenu = true }) {
                                         Text(when (voiceLocale) {
                                             "ar-LB" -> "العربية (لبنان)"
@@ -301,7 +306,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
-                                TextButton(enabled = !busy, onClick = {
+                                TextButton(modifier = Modifier.weight(1f), enabled = !busy || listening, onClick = {
                                     if (listening) voice.stop()
                                     else if (ContextCompat.checkSelfPermission(
                                             this@MainActivity, Manifest.permission.RECORD_AUDIO
@@ -309,6 +314,7 @@ class MainActivity : ComponentActivity() {
                                     else microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
                                 }) { Text(if (listening) "Stop voice" else "🎤 Voice") }
                                 Button(
+                                    modifier = Modifier.weight(0.8f),
                                     enabled = !busy && input.isNotBlank(),
                                     onClick = { if (listening) voice.stop(); submitMessage() }
                                 ) { Text(if (busy) "Running..." else "Send") }
