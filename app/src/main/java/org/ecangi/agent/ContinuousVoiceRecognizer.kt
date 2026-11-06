@@ -26,13 +26,14 @@ class ContinuousVoiceRecognizer(
     private var retryCount = 0
     private var generation = 0
     private val restart = Runnable { if (active) startSession() }
+    private var endWatchdog: Runnable? = null
 
     fun start(language: String) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             handler.post { start(language) }
             return
         }
-        stop()
+        if (active) return
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             onFailure("Speech recognition service is unavailable")
             return
@@ -47,17 +48,27 @@ class ContinuousVoiceRecognizer(
     private fun startSession() {
         if (!active) return
         handler.removeCallbacks(restart)
+        endWatchdog?.let { handler.removeCallbacks(it) }
+        endWatchdog = null
         recognizer?.destroy()
         recognizer = null
         val session = ++generation
-        val service = SpeechRecognizer.createSpeechRecognizer(context)
+        val service = try { SpeechRecognizer.createSpeechRecognizer(context) }
+            catch (e: Exception) { fail(e.message ?: "Cannot initialize speech service"); return }
         recognizer = service
         service.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { if (active && session == generation) retryCount = 0 }
             override fun onBeginningOfSpeech() { retryCount = 0 }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { /* Await results or error before restarting. */ }
+            override fun onEndOfSpeech() {
+                val watchdog = Runnable {
+                    if (active && session == generation) scheduleRestart(250L)
+                }
+                endWatchdog?.let { handler.removeCallbacks(it) }
+                endWatchdog = watchdog
+                handler.postDelayed(watchdog, 4500L)
+            }
             override fun onPartialResults(partialResults: Bundle?) {
                 // Partial hypotheses are not appended: only finalized results avoid duplicate text.
             }
@@ -98,6 +109,8 @@ class ContinuousVoiceRecognizer(
     private fun scheduleRestart(delay: Long) {
         if (!active) return
         handler.removeCallbacks(restart)
+        endWatchdog?.let { handler.removeCallbacks(it) }
+        endWatchdog = null
         handler.postDelayed(restart, delay)
     }
 
@@ -114,6 +127,8 @@ class ContinuousVoiceRecognizer(
         active = false
         generation++
         handler.removeCallbacks(restart)
+        endWatchdog?.let { handler.removeCallbacks(it) }
+        endWatchdog = null
         recognizer?.cancel()
         recognizer?.destroy()
         recognizer = null
