@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class ContinuousAudioCapture(
     private val context: Context,
     private val onComplete: (File, Long) -> Unit,
+    private val onLevel: (Float) -> Unit = {},
     private val onError: (String) -> Unit
 ) {
     private val main = Handler(Looper.getMainLooper())
@@ -67,6 +68,7 @@ class ContinuousAudioCapture(
         worker = Thread({
             val output = File(context.cacheDir, "voice-capture-${System.nanoTime()}.pcm")
             var total = 0L
+            var lastLevelUpdate = 0L
             try {
                 FileOutputStream(output).use { stream ->
                     record.startRecording()
@@ -76,6 +78,21 @@ class ContinuousAudioCapture(
                         if (count > 0) {
                             stream.write(buffer, 0, count)
                             total += count
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            if (now - lastLevelUpdate >= 80L) {
+                                lastLevelUpdate = now
+                                var sum = 0.0
+                                val samples = count / 2
+                                for (i in 0 until samples) {
+                                    val lo = buffer[2 * i].toInt() and 0xff
+                                    val hi = buffer[2 * i + 1].toInt()
+                                    val sample = ((hi shl 8) or lo).toShort().toInt() / 32768.0
+                                    sum += sample * sample
+                                }
+                                val rms = if (samples > 0) kotlin.math.sqrt(sum / samples) else 0.0
+                                val level = (rms * 6.0).coerceIn(0.0, 1.0).toFloat()
+                                main.post { onLevel(level) }
+                            }
                         } else if (count == 0) {
                             Thread.sleep(15)
                         } else if (count < 0) {
