@@ -18,7 +18,7 @@ interface GroqService {
     fun complete(@Header("Authorization") authorization: String, @Body body: String): Call<String>
 }
 
-class GroqTransport {
+class GroqTransport : LLMProvider {
     private val service = Retrofit.Builder()
         .client(OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).callTimeout(90, TimeUnit.SECONDS).build())
         .baseUrl("https://api.groq.com/")
@@ -26,7 +26,7 @@ class GroqTransport {
         .build().create(GroqService::class.java)
 
     /** Returns the full assistant message, including native tool_calls when present. */
-    fun ask(key: String, turns: JSONArray, toolDefinitions: JSONArray): JSONObject {
+    override fun ask(key: String, turns: JSONArray, toolDefinitions: JSONArray): JSONObject {
         val request = JSONObject()
             .put("model", "openai/gpt-oss-120b")
             .put("temperature", 0.1)
@@ -46,7 +46,7 @@ class GroqTransport {
 data class AgentResult(val answer: String, val steps: List<String>, val succeeded: Boolean = true)
 
 class AgentRuntime(
-    private val transport: GroqTransport = GroqTransport(),
+    private val transport: LLMProvider = GroqTransport(),
     private val tools: AgentToolRegistry
 ) {
     fun execute(key: String, goal: String, history: List<ChatLine> = emptyList(), researchContext: String = ""): AgentResult =
