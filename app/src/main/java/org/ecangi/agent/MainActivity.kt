@@ -5,6 +5,9 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -40,6 +43,7 @@ class MainActivity : ComponentActivity() {
                 var apiKey by remember { mutableStateOf(startupKey) }
                 var keyDraft by remember { mutableStateOf("") }
                 var voiceLocale by remember { mutableStateOf("ar-LB") }
+                var listening by remember { mutableStateOf(false) }
                 var keyStatus by remember { mutableStateOf("") }
                 var showKeyEditor by remember { mutableStateOf(false) }
                 var keyLoaded by remember { mutableStateOf(startupKey.isNotBlank()) }
@@ -169,18 +173,20 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val speechLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.StartActivityForResult()
-                ) { result ->
-                    if (result.resultCode == Activity.RESULT_OK) {
-                        val recognized = result.data
-                            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                            ?.firstOrNull()
-                        if (!recognized.isNullOrBlank()) input = recognized
-                        else error = "Speech recognition returned no text"
-                    } else {
-                        error = "Speech recognition cancelled or unavailable"
-                    }
+                val voice = remember {
+                    ContinuousVoiceRecognizer(applicationContext,
+                        onText = { segment ->
+                            input = (input.trimEnd() + " " + segment.trim()).trim()
+                        },
+                        onState = { listening = it },
+                        onFailure = { error = it })
+                }
+                DisposableEffect(voice) { onDispose { voice.stop() } }
+                val microphonePermission = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    if (granted) voice.start(voiceLocale)
+                    else error = "Microphone permission denied"
                 }
 
                 Scaffold(
@@ -296,31 +302,15 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                                 TextButton(enabled = !busy, onClick = {
-                                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                                            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLocale)
-                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, voiceLocale)
-                                        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 15000L)
-                                        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 15000L)
-                                        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 10000L)
-                                        putExtra(RecognizerIntent.EXTRA_PROMPT, when {
-                                            voiceLocale.startsWith("ar") -> "تحدث بالعربية"
-                                            voiceLocale.startsWith("fr") -> "Parlez en français"
-                                            else -> "Speak in English"
-                                        })
-                                    }
-                                    try {
-                                        speechLauncher.launch(intent)
-                                    } catch (e: ActivityNotFoundException) {
-                                        error = "No speech recognition app is installed"
-                                    } catch (e: Exception) {
-                                        error = "Voice input unavailable: ${e.message}"
-                                    }
-                                }) { Text("🎤 Voice") }
+                                    if (listening) voice.stop()
+                                    else if (ContextCompat.checkSelfPermission(
+                                            this@MainActivity, Manifest.permission.RECORD_AUDIO
+                                        ) == PackageManager.PERMISSION_GRANTED) voice.start(voiceLocale)
+                                    else microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                                }) { Text(if (listening) "Stop voice" else "🎤 Voice") }
                                 Button(
                                     enabled = !busy && input.isNotBlank(),
-                                    onClick = { submitMessage() }
+                                    onClick = { if (listening) voice.stop(); submitMessage() }
                                 ) { Text(if (busy) "Running..." else "Send") }
                             }
                         }
