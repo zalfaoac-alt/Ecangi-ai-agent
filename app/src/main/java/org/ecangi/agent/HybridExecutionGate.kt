@@ -3,7 +3,7 @@ package org.ecangi.agent
 import org.json.JSONObject
 
 /** The model may propose an action; only this deterministic boundary may execute it. */
-class HybridExecutionGate(private val registry: AgentToolRegistry, private val goal: String) {
+class HybridExecutionGate(private val registry: AgentToolRegistry, private val goal: String, private val noteSaveApproved: Boolean = false) {
     private val signatures = mutableSetOf<String>()
     val verified = linkedMapOf<String, MutableList<String>>()
 
@@ -31,7 +31,7 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                 ToolCall("notes", JSONObject().put("action", "read").toString())
             }
             "notes_save" -> {
-                require(Regex("(?i)\\b(save|store|remember|record)\\b|احفظ|خزّن|سجّل|دوّن").containsMatchIn(goal)) {
+                require(noteSaveApproved || Regex("(?i)\\b(save|store|remember|record)\\b|احفظ|خزّن|سجّل|دوّن").containsMatchIn(goal)) {
                     "PLAN_VALIDATION_FAILED: note save not authorized"
                 }
                 require(keys == setOf("text")) { "PLAN_VALIDATION_FAILED: notes_save arguments" }
