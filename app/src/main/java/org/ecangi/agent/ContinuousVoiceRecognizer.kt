@@ -24,7 +24,7 @@ class ContinuousVoiceRecognizer(
     private var active = false
     private var locale = "ar-LB"
     private var retryCount = 0
-    private var lastPartial = ""
+    private var generation = 0
     private val restart = Runnable { if (active) startSession() }
 
     fun start(language: String) {
@@ -49,26 +49,27 @@ class ContinuousVoiceRecognizer(
         handler.removeCallbacks(restart)
         recognizer?.destroy()
         recognizer = null
-        lastPartial = ""
+        val session = ++generation
         val service = SpeechRecognizer.createSpeechRecognizer(context)
         recognizer = service
         service.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onReadyForSpeech(params: Bundle?) { if (active && session == generation) retryCount = 0 }
             override fun onBeginningOfSpeech() { retryCount = 0 }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { /* Await results or error before restarting. */ }
             override fun onPartialResults(partialResults: Bundle?) {
-                lastPartial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                // Partial hypotheses are not appended: only finalized results avoid duplicate text.
             }
             override fun onResults(results: Bundle?) {
                 val finalText = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                if (!active || session != generation) return
                 if (finalText.isNotBlank()) onText(finalText)
                 retryCount = 0
                 scheduleRestart(250L)
             }
             override fun onError(error: Int) {
-                if (!active) return
+                if (!active || session != generation) return
                 when (error) {
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> fail("Microphone permission denied")
                     SpeechRecognizer.ERROR_CLIENT -> scheduleRestart(600L)
@@ -111,6 +112,7 @@ class ContinuousVoiceRecognizer(
             return
         }
         active = false
+        generation++
         handler.removeCallbacks(restart)
         recognizer?.cancel()
         recognizer?.destroy()
