@@ -11,8 +11,8 @@ android {
         applicationId = "org.ignacio.aiagent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.4.4-compose-viewmodel"
+        versionCode = 10
+        versionName = "1.5.0-ui-architecture"
     }
     signingConfigs {
         create("stable") {
