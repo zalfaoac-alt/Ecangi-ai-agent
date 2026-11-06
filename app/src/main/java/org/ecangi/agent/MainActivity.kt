@@ -39,6 +39,16 @@ class MainActivity : ComponentActivity() {
         taskEngine.recoverInterrupted()
         val startupKeyResult = runCatching { groqKeyStore.read() }
         val startupKey = startupKeyResult.getOrDefault("")
+        // Import all existing JSON conversations to Room off the UI thread.
+        // JSON files remain untouched for rollback and older app compatibility.
+        Thread {
+            runCatching {
+                val memory = LocalMemoryRepository(applicationContext)
+                chatStore.list().forEach { chat ->
+                    memory.syncConversation(chat.id, chatStore.read(chat.id))
+                }
+            }.onFailure { android.util.Log.e("IgnacioMemory", "Background import failed", it) }
+        }.start()
 
         setContent {
             MaterialTheme {
