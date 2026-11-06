@@ -38,7 +38,7 @@ class GroqSpeechTranscriber {
                 try {
                     conn.requestMethod = "POST"
                     conn.connectTimeout = 20_000
-                    conn.readTimeout = 30_000
+                    conn.readTimeout = 120_000
                     conn.doOutput = true
                     conn.setRequestProperty("Authorization", "Bearer $apiKey")
                     conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
