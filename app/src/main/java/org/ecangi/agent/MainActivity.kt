@@ -36,6 +36,8 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 var apiKey by remember { mutableStateOf("") }
                 var keyStatus by remember { mutableStateOf("") }
+                var showKeyEditor by remember { mutableStateOf(false) }
+                var keyLoaded by remember { mutableStateOf(false) }
                 var input by remember { mutableStateOf("") }
                 var busy by remember { mutableStateOf(false) }
                 var error by remember { mutableStateOf("") }
@@ -46,7 +48,7 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(Unit) {
                     runCatching { groqKeyStore.read() }
-                        .onSuccess { apiKey = it; if (it.isNotBlank()) keyStatus = "Saved key loaded" }
+                        .onSuccess { apiKey = it; keyLoaded = it.isNotBlank(); if (it.isNotBlank()) keyStatus = "Groq connected · key saved on device" else showKeyEditor = true }
                         .onFailure { error = "Saved Groq key unavailable: ${it.message}" }
                     runCatching { chatStore.read() }
                         .onSuccess { messages.addAll(it) }
@@ -142,25 +144,47 @@ class MainActivity : ComponentActivity() {
                                     Text(if (showTasks) "Chat" else "Tasks")
                                 }
                             }
-                            OutlinedTextField(
-                                value = apiKey,
-                                onValueChange = { apiKey = it },
-                                label = { Text("Groq API key (encrypted on device)") },
-                                visualTransformation = PasswordVisualTransformation(),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                TextButton(onClick = {
-                                    runCatching { groqKeyStore.save(apiKey.trim()) }
-                                        .onSuccess { keyStatus = "Key saved securely"; error = "" }
-                                        .onFailure { error = "Key save failed: ${it.message}" }
-                                }, enabled = apiKey.isNotBlank()) { Text("Save key") }
-                                TextButton(onClick = {
-                                    runCatching { groqKeyStore.clear() }
-                                        .onSuccess { apiKey = ""; keyStatus = "Saved key removed"; error = "" }
-                                        .onFailure { error = "Key removal failed: ${it.message}" }
-                                }) { Text("Remove key") }
+                                Text(
+                                    if (keyLoaded) "Groq key saved securely on this device"
+                                    else "Groq key not configured",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                TextButton(onClick = { showKeyEditor = !showKeyEditor }) {
+                                    Text(if (showKeyEditor) "Close" else if (keyLoaded) "Change key" else "Set up key")
+                                }
+                            }
+                            if (showKeyEditor) {
+                                OutlinedTextField(
+                                    value = apiKey,
+                                    onValueChange = { apiKey = it },
+                                    label = { Text("Groq API key") },
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    TextButton(onClick = {
+                                        runCatching { groqKeyStore.save(apiKey.trim()) }
+                                            .onSuccess {
+                                                keyLoaded = true
+                                                showKeyEditor = false
+                                                keyStatus = "Groq key saved securely"
+                                                error = ""
+                                            }
+                                            .onFailure { error = "Key save failed: ${it.message}" }
+                                    }, enabled = apiKey.isNotBlank()) { Text("Save key") }
+                                    TextButton(onClick = {
+                                        runCatching { groqKeyStore.clear() }
+                                            .onSuccess {
+                                                apiKey = ""
+                                                keyLoaded = false
+                                                keyStatus = "Saved key removed"
+                                                error = ""
+                                            }
+                                            .onFailure { error = "Key removal failed: ${it.message}" }
+                                    }) { Text("Remove key") }
+                                }
                             }
                             if (keyStatus.isNotBlank()) Text(keyStatus, style = MaterialTheme.typography.labelSmall)
                         }
