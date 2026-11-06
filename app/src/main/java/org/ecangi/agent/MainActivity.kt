@@ -271,10 +271,12 @@ class MainActivity : ComponentActivity() {
                                     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                                             RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-LB")
-                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-LB")
+                                        // Recognizer service chooses the language; no forced Arabic locale.
+                                        val supported = arrayListOf("ar-LB", "ar-SA", "ar", "en-US", "en-GB", "fr-FR", "fr")
+                                        putStringArrayListExtra(RecognizerIntent.EXTRA_SUPPORTED_LANGUAGES, supported)
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "auto")
                                         putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
-                                        putExtra(RecognizerIntent.EXTRA_PROMPT, "تحدث بالعربية اللبنانية")
+                                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak in Arabic, English or French")
                                     }
                                     try {
                                         speechLauncher.launch(intent)
