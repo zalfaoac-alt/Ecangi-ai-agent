@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
 }
 android {
     namespace = "org.ecangi.agent"
@@ -10,8 +11,8 @@ android {
         applicationId = "org.ignacio.aiagent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0-native-tools-search"
+        versionCode = 5
+        versionName = "1.4.0-room-memory"
     }
     signingConfigs {
         create("stable") {
@@ -45,6 +46,9 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-scalars:2.11.0")
+    implementation("androidx.room:room-runtime:2.6.1")
+    implementation("androidx.room:room-ktx:2.6.1")
+    ksp("androidx.room:room-compiler:2.6.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
