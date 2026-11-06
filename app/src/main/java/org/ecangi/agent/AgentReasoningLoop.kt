@@ -27,7 +27,8 @@ class AgentReasoningLoop(
                 turns.put(message(if (it.role == "assistant") "assistant" else "user", it.content.take(1200)))
             }
         turns.put(message("user", goal))
-        val gate = HybridExecutionGate(registry, goal)
+        val noteApproved = ConversationalApproval.allowsNoteSave(goal, history)
+        val gate = HybridExecutionGate(registry, goal, noteApproved)
         val required = buildSet {
             if (Regex("(?i)\\b(calculate|compute|multiply|divide)\\b|احسب|اضرب|اقسم").containsMatchIn(goal)) add("arithmetic")
             if (Regex("(?i)\\b(current utc|utc time|current time|timestamp)\\b|الوقت الحالي|التوقيت الحالي").containsMatchIn(goal)) add("clock")
@@ -82,6 +83,10 @@ class AgentReasoningLoop(
                 .put("a", JSONObject().put("type", "number"))
                 .put("b", JSONObject().put("type", "number")))
             .put("required", JSONArray(listOf("operation", "a", "b")))))
+        put(tool("schedule_reminder", "Schedule an Android local reminder after 1 to 10080 minutes; timing is inexact", JSONObject().put("type", "object")
+            .put("properties", JSONObject().put("text", JSONObject().put("type", "string"))
+                .put("delay_minutes", JSONObject().put("type", "integer").put("minimum", 1).put("maximum", 10080)))
+            .put("required", JSONArray(listOf("text", "delay_minutes")))))
         put(tool("web_search", "Search public web for current facts, return URLs and snippets", schema(
             "query", "string", "Short search query", true)))
     }
