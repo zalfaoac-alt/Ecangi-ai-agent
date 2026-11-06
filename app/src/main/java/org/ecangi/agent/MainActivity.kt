@@ -32,14 +32,16 @@ class MainActivity : ComponentActivity() {
         val documentLibrary = DocumentLibrary(applicationContext)
         val groqKeyStore = GroqKeyStore(applicationContext)
         taskEngine.recoverInterrupted()
+        val startupKeyResult = runCatching { groqKeyStore.read() }
+        val startupKey = startupKeyResult.getOrDefault("")
 
         setContent {
             MaterialTheme {
-                var apiKey by remember { mutableStateOf("") }
+                var apiKey by remember { mutableStateOf(startupKey) }
                 var keyStatus by remember { mutableStateOf("") }
                 var showKeyEditor by remember { mutableStateOf(false) }
-                var keyLoaded by remember { mutableStateOf(false) }
-                var keyCheckComplete by remember { mutableStateOf(false) }
+                var keyLoaded by remember { mutableStateOf(startupKey.isNotBlank()) }
+                var keyCheckComplete by remember { mutableStateOf(true) }
                 var input by remember { mutableStateOf("") }
                 var busy by remember { mutableStateOf(false) }
                 var error by remember { mutableStateOf("") }
@@ -58,19 +60,7 @@ class MainActivity : ComponentActivity() {
                 val chatListState = rememberLazyListState()
 
                 LaunchedEffect(Unit) {
-                    runCatching { groqKeyStore.read() }
-                        .onSuccess { saved ->
-                            apiKey = saved
-                            keyLoaded = saved.isNotBlank()
-                            keyStatus = if (keyLoaded) "Groq key stored securely" else ""
-                            showKeyEditor = false
-                        }
-                        .onFailure {
-                            keyLoaded = false
-                            showKeyEditor = false
-                            error = "Could not unlock saved Groq key: ${it.message}"
-                        }
-                    keyCheckComplete = true
+                    startupKeyResult.exceptionOrNull()?.let { error = "Saved Groq key unavailable: ${it.message}" }
                     runCatching {
                         conversations.addAll(chatStore.list())
                         val first = conversations.firstOrNull() ?: chatStore.create()
@@ -134,8 +124,16 @@ class MainActivity : ComponentActivity() {
                 fun submitMessage() {
                     if (busy || input.isBlank() || !keyCheckComplete) return
                     if (apiKey.isBlank()) {
-                        error = "Groq key is missing. Open Settings → Set up Groq key."
-                        return
+                        val retry = runCatching { groqKeyStore.read() }
+                        val restored = retry.getOrDefault("")
+                        if (restored.isNotBlank()) {
+                            apiKey = restored
+                            keyLoaded = true
+                            error = ""
+                        } else {
+                            error = if (retry.isFailure) "Saved Groq key unavailable: ${retry.exceptionOrNull()?.message}" else "Groq key not saved on this installation. Open Settings to configure it."
+                            return
+                        }
                     }
                     val prompt = input.trim()
                     val key = apiKey.trim()
