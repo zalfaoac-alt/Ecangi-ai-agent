@@ -13,6 +13,7 @@ data class StoredDocument(val id: String, val name: String, val folder: String, 
 class DocumentLibrary(private val context: Context) {
     private val root = File(context.filesDir, "ignacio-documents").apply { mkdirs() }
     private val catalog = File(root, "catalog.json")
+    private val folderCatalog = File(root, "folders.json")
     private fun entries() = if (catalog.exists()) JSONArray(catalog.readText()) else JSONArray()
     private fun persist(data: JSONArray) {
         val tmp = File(root, "catalog.tmp")
@@ -24,9 +25,21 @@ class DocumentLibrary(private val context: Context) {
         require(value.length <= 64 && !value.contains('/') && !value.contains('\\') && value != "." && value != "..")
         return value
     }
+    @Synchronized fun createFolder(name: String) {
+        val safe = folderName(name)
+        val data = if (folderCatalog.exists()) JSONArray(folderCatalog.readText()) else JSONArray()
+        if ((0 until data.length()).any { data.getString(it) == safe }) return
+        data.put(safe)
+        val temp = File(root, "folders.tmp")
+        temp.writeText(data.toString())
+        check(temp.renameTo(folderCatalog)) { "Folder save failed" }
+    }
     @Synchronized fun folders(): List<String> {
         val data = entries()
-        return (listOf("General") + (0 until data.length()).map { data.getJSONObject(it).getString("folder") }).distinct().sorted()
+        val saved = if (folderCatalog.exists()) JSONArray(folderCatalog.readText()) else JSONArray()
+        return (listOf("General") +
+            (0 until saved.length()).map { saved.getString(it) } +
+            (0 until data.length()).map { data.getJSONObject(it).getString("folder") }).distinct().sorted()
     }
     @Synchronized fun list(folder: String? = null): List<StoredDocument> {
         val data = entries()
@@ -36,6 +49,7 @@ class DocumentLibrary(private val context: Context) {
     }
     @Synchronized fun import(uri: Uri, folder: String, displayName: String): StoredDocument {
         val safeFolder = folderName(folder)
+        createFolder(safeFolder)
         val id = UUID.randomUUID().toString()
         val dest = File(root, id)
         val tmp = File(root, "$id.tmp")
@@ -58,6 +72,7 @@ class DocumentLibrary(private val context: Context) {
     }
     @Synchronized fun move(id: String, folder: String) {
         val safeFolder = folderName(folder)
+        createFolder(safeFolder)
         val data = entries()
         var found = false
         for (i in 0 until data.length()) {
