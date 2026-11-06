@@ -48,6 +48,8 @@ class MainActivity : ComponentActivity() {
         val documentLibrary = DocumentLibrary(applicationContext)
         val groqKeyStore = GroqKeyStore(applicationContext)
         val searchKeyStore = GroqKeyStore(applicationContext, "tavily-key.enc", "ignacio-tavily-key-v1")
+        val geminiKeyStore = GroqKeyStore(applicationContext, "gemini-key.enc", "ignacio-gemini-key-v1")
+        val providerPreferences = getSharedPreferences("ignacio-providers-v1", MODE_PRIVATE)
         lifecycleScope.launch(Dispatchers.IO) { runCatching { AgentProcessState.recoverOnce(taskEngine) } }
         val startupKeyResult = runCatching { groqKeyStore.read() }
         val startupKey = startupKeyResult.getOrDefault("")
@@ -65,6 +67,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             IgnacioTheme {
                 var apiKey by remember { mutableStateOf(startupKey) }
+                var selectedLLM by remember { mutableStateOf(providerPreferences.getString("llm", "GROQ") ?: "GROQ") }
+                var selectedSpeech by remember { mutableStateOf(providerPreferences.getString("speech", "ANDROID") ?: "ANDROID") }
+                var geminiKeyDraft by remember { mutableStateOf("") }
+                var geminiKeyStatus by remember { mutableStateOf("") }
                 var keyDraft by remember { mutableStateOf("") }
                 var searchKeyDraft by remember { mutableStateOf("") }
                 var searchKeyStatus by remember { mutableStateOf("") }
@@ -169,6 +175,7 @@ class MainActivity : ComponentActivity() {
                             val recalled = memory.context(taskChatId, task.request)
                             val priorResearch = memory.recentResearchContext(taskChatId)
                             val outcome = AgentRuntime(
+                                transport = if (selectedLLM == "GEMINI") GeminiProvider() else GroqTransport(),
                                 tools = AgentToolRegistry(listOf(
                                     ClockTool(), LocalNotesTool(applicationContext),
                                     TaskQueryTool(applicationContext), ArithmeticTool(), NotificationTool(applicationContext),
@@ -177,7 +184,7 @@ class MainActivity : ComponentActivity() {
                                             memory.recordResearch(taskChatId, query, results)
                                         })
                                 ))
-                            ).execute(key, task.request, recalled, priorResearch)
+                            ).execute(if (selectedLLM == "GEMINI") geminiKeyStore.read() else key, task.request, recalled, priorResearch)
                             taskEngine.finish(task.id, outcome)
                             val displayed = if (outcome.succeeded) outcome.answer
                                 else "عذراً، لم أتمكن من تنفيذ طلبك. يرجى المحاولة مجدداً."
@@ -209,7 +216,11 @@ class MainActivity : ComponentActivity() {
 
                 fun submitMessage() {
                     if (busy || input.isBlank() || !keyCheckComplete) return
-                    if (apiKey.isBlank()) {
+                    if (selectedLLM == "GEMINI" && geminiKeyStore.read().isBlank()) {
+                        error = "Gemini key not saved. Open Settings to configure it."
+                        return
+                    }
+                    if (selectedLLM == "GROQ" && apiKey.isBlank()) {
                         val retry = runCatching { groqKeyStore.read() }
                         val restored = retry.getOrDefault("")
                         if (restored.isNotBlank()) {
@@ -278,8 +289,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val voice = remember {
-                    ManualVoiceController(applicationContext,
+                val voice: VoiceProvider = remember(selectedSpeech) {
+                    if (selectedSpeech == "ANDROID") AndroidSpeechProvider(applicationContext,
+                        onText = { segment -> chatViewModel.appendInput(segment) },
+                        onError = { error = it })
+                    else ManualVoiceController(applicationContext,
                         readKey = { groqKeyStore.read() },
                         onText = { segment ->
                             chatViewModel.appendInput(segment)
@@ -390,6 +404,37 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                                 if (keyStatus.isNotBlank()) Text(keyStatus, style = MaterialTheme.typography.labelSmall)
+                                Text("AI Provider", style = MaterialTheme.typography.titleSmall)
+                                Row {
+                                    listOf("GROQ", "GEMINI").forEach { option ->
+                                        FilterChip(selected = selectedLLM == option, onClick = {
+                                            selectedLLM = option
+                                            providerPreferences.edit().putString("llm", option).apply()
+                                        }, label = { Text(option) }, modifier = Modifier.padding(end = 8.dp))
+                                    }
+                                }
+                                OutlinedTextField(value = geminiKeyDraft, onValueChange = { geminiKeyDraft = it },
+                                    label = { Text("Gemini API key (optional)") },
+                                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                                TextButton(onClick = {
+                                    runCatching {
+                                        geminiKeyStore.save(geminiKeyDraft.trim())
+                                        check(geminiKeyStore.read() == geminiKeyDraft.trim())
+                                    }.onSuccess { geminiKeyDraft = ""; geminiKeyStatus = "Gemini key saved securely" }
+                                     .onFailure { geminiKeyStatus = "Gemini key could not be saved" }
+                                }, enabled = geminiKeyDraft.isNotBlank()) { Text("Save Gemini key") }
+                                if (geminiKeyStatus.isNotBlank()) Text(geminiKeyStatus)
+                                Text("Voice recognition", style = MaterialTheme.typography.titleSmall)
+                                Row {
+                                    listOf("ANDROID", "GROQ_WHISPER").forEach { option ->
+                                        FilterChip(selected = selectedSpeech == option, onClick = {
+                                            if (voiceState == VoiceState.IDLE) {
+                                                selectedSpeech = option
+                                                providerPreferences.edit().putString("speech", option).apply()
+                                            }
+                                        }, label = { Text(if (option == "ANDROID") "Android" else "Groq Whisper") }, modifier = Modifier.padding(end = 8.dp))
+                                    }
+                                }
                                 Text("Web Search (optional Tavily key)", style = MaterialTheme.typography.titleSmall)
                                 OutlinedTextField(
                                     value = searchKeyDraft,
