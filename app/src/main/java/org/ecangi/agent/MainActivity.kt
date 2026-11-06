@@ -488,9 +488,14 @@ class MainActivity : ComponentActivity() {
                         LazyColumn(Modifier.fillMaxSize().padding(insets).padding(16.dp)) {
                             item {
                                 Button(onClick = {
-                                    val newChat = chatStore.create()
-                                    chatViewModel.showConversation(newChat.id, emptyList(), chatStore.list())
-                                    showConversations = false
+                                    drawerScope.launch {
+                                        val (newChat, allChats) = withContext(Dispatchers.IO) {
+                                            val created = chatStore.create()
+                                            created to chatStore.list()
+                                        }
+                                        chatViewModel.showConversation(newChat.id, emptyList(), allChats)
+                                        openSection("chat")
+                                    }
                                 }, enabled = !busy) { Text("+ New chat") }
                                 TextButton(onClick = {
                                     showConversations = false
@@ -502,8 +507,11 @@ class MainActivity : ComponentActivity() {
                             }
                             items(conversations.toList(), key = { it.id }) { chat ->
                                 TextButton(onClick = {
-                                    chatViewModel.showConversation(chat.id, chatStore.read(chat.id))
-                                    showConversations = false
+                                    drawerScope.launch {
+                                        val lines = withContext(Dispatchers.IO) { chatStore.read(chat.id) }
+                                        chatViewModel.showConversation(chat.id, lines)
+                                        openSection("chat")
+                                    }
                                 }, enabled = !busy) { Text(chat.title) }
                             }
                         }
