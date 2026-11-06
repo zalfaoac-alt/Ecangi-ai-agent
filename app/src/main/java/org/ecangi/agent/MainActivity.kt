@@ -44,7 +44,6 @@ class MainActivity : ComponentActivity() {
                 var apiKey by remember { mutableStateOf(startupKey) }
                 var keyDraft by remember { mutableStateOf("") }
                 var voiceLocale by remember { mutableStateOf("ar-LB") }
-                var listening by remember { mutableStateOf(false) }
                 val keyboardController = LocalSoftwareKeyboardController.current
                 var keyStatus by remember { mutableStateOf("") }
                 var showKeyEditor by remember { mutableStateOf(false) }
@@ -180,9 +179,10 @@ class MainActivity : ComponentActivity() {
                         onText = { segment ->
                             input = (input.trimEnd() + " " + segment.trim()).trim()
                         },
-                        onState = { listening = it },
                         onFailure = { error = it })
                 }
+                val voiceState by voice.state.collectAsState()
+                val listening = voiceState != VoiceState.IDLE
                 DisposableEffect(voice) { onDispose { voice.stop() } }
                 val microphonePermission = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
@@ -276,10 +276,10 @@ class MainActivity : ComponentActivity() {
                                 minLines = 1,
                                 maxLines = 3,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                keyboardActions = KeyboardActions(onSend = { submitMessage() })
+                                keyboardActions = KeyboardActions(onSend = { if (listening) voice.stop(); submitMessage() })
                             )
                             if (listening) {
-                                Text("● Listening — tap Stop voice to finish",
+                                Text(if (voiceState == VoiceState.PROCESSING) "● Processing speech — recording remains active" else "● Listening — tap Stop to finish",
                                     color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.labelMedium)
                             }
