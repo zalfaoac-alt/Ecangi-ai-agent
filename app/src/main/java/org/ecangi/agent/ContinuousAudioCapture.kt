@@ -25,6 +25,7 @@ class ContinuousAudioCapture(
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val capturing = AtomicBoolean(false)
+    private val stopRequested = AtomicBoolean(false)
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var worker: Thread? = null
 
@@ -35,6 +36,7 @@ class ContinuousAudioCapture(
             return false
         }
         if (!capturing.compareAndSet(false, true)) return false
+        stopRequested.set(false)
         val sampleRate = 16000
         val minimum = AudioRecord.getMinBufferSize(
             sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
@@ -69,11 +71,13 @@ class ContinuousAudioCapture(
                 FileOutputStream(output).use { stream ->
                     record.startRecording()
                     val buffer = ByteArray(maxOf(minimum, 4096))
-                    while (capturing.get()) {
-                        val count = record.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
+                    while (!stopRequested.get()) {
+                        val count = record.read(buffer, 0, buffer.size, AudioRecord.READ_NON_BLOCKING)
                         if (count > 0) {
                             stream.write(buffer, 0, count)
                             total += count
+                        } else if (count == 0) {
+                            Thread.sleep(15)
                         } else if (count < 0) {
                             throw IllegalStateException("AudioRecord read failed: $count")
                         }
@@ -95,7 +99,7 @@ class ContinuousAudioCapture(
     }
 
     fun stop() {
-        capturing.set(false)
+        stopRequested.set(true)
         // Do not release from the UI thread while read() is active.
         // The capture thread owns stop/release and final output.
     }
