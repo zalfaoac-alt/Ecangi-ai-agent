@@ -38,6 +38,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 var apiKey by remember { mutableStateOf(startupKey) }
+                var keyDraft by remember { mutableStateOf("") }
+                var voiceLocale by remember { mutableStateOf("ar-LB") }
                 var keyStatus by remember { mutableStateOf("") }
                 var showKeyEditor by remember { mutableStateOf(false) }
                 var keyLoaded by remember { mutableStateOf(startupKey.isNotBlank()) }
@@ -207,14 +209,14 @@ class MainActivity : ComponentActivity() {
                                     else "Groq API key not configured",
                                     style = MaterialTheme.typography.bodySmall
                                 )
-                                TextButton(onClick = { showKeyEditor = !showKeyEditor }) {
+                                TextButton(onClick = { keyDraft = ""; showKeyEditor = !showKeyEditor }) {
                                     Text(if (showKeyEditor) "Close key settings" else if (keyLoaded) "Change Groq key" else "Set up Groq key")
                                 }
                             if (showKeyEditor) {
                                 OutlinedTextField(
-                                    value = apiKey,
-                                    onValueChange = { apiKey = it },
-                                    label = { Text("Groq API key") },
+                                    value = keyDraft,
+                                    onValueChange = { keyDraft = it },
+                                    label = { Text("New Groq API key") },
                                     visualTransformation = PasswordVisualTransformation(),
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
@@ -222,22 +224,24 @@ class MainActivity : ComponentActivity() {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     TextButton(onClick = {
                                         runCatching {
-                                            groqKeyStore.save(apiKey.trim())
+                                            groqKeyStore.save(keyDraft.trim())
                                             groqKeyStore.read()
                                         }
                                             .onSuccess { verified ->
                                                 apiKey = verified
+                                                keyDraft = ""
                                                 keyLoaded = verified.isNotBlank()
                                                 showKeyEditor = false
                                                 keyStatus = "Groq key saved securely"
                                                 error = ""
                                             }
                                             .onFailure { error = "Key save failed: ${it.message}" }
-                                    }, enabled = apiKey.isNotBlank()) { Text("Save key") }
+                                    }, enabled = keyDraft.isNotBlank()) { Text("Save key") }
                                     TextButton(onClick = {
                                         runCatching { groqKeyStore.clear() }
                                             .onSuccess {
                                                 apiKey = ""
+                                                keyDraft = ""
                                                 keyLoaded = false
                                                 keyStatus = "Saved key removed"
                                                 error = ""
@@ -267,16 +271,41 @@ class MainActivity : ComponentActivity() {
                                 keyboardActions = KeyboardActions(onSend = { submitMessage() })
                             )
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                var languageMenu by remember { mutableStateOf(false) }
+                                Box {
+                                    TextButton(onClick = { languageMenu = true }) {
+                                        Text(when (voiceLocale) {
+                                            "ar-LB" -> "العربية (لبنان)"
+                                            "ar-SA" -> "العربية (فصحى)"
+                                            "fr-FR" -> "Français"
+                                            else -> "English"
+                                        })
+                                    }
+                                    DropdownMenu(expanded = languageMenu, onDismissRequest = { languageMenu = false }) {
+                                        listOf(
+                                            "ar-LB" to "العربية (لبنان)",
+                                            "ar-SA" to "العربية (فصحى)",
+                                            "en-US" to "English",
+                                            "fr-FR" to "Français"
+                                        ).forEach { (locale, label) ->
+                                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                                                voiceLocale = locale
+                                                languageMenu = false
+                                            })
+                                        }
+                                    }
+                                }
                                 TextButton(enabled = !busy, onClick = {
                                     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                                             RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                        // Recognizer service chooses the language; no forced Arabic locale.
-                                        val supported = arrayListOf("ar-LB", "ar-SA", "ar", "en-US", "en-GB", "fr-FR", "fr")
-                                        putStringArrayListExtra(RecognizerIntent.EXTRA_SUPPORTED_LANGUAGES, supported)
-                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "auto")
-                                        putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
-                                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak in Arabic, English or French")
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLocale)
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, voiceLocale)
+                                        putExtra(RecognizerIntent.EXTRA_PROMPT, when {
+                                            voiceLocale.startsWith("ar") -> "تحدث بالعربية"
+                                            voiceLocale.startsWith("fr") -> "Parlez en français"
+                                            else -> "Speak in English"
+                                        })
                                     }
                                     try {
                                         speechLauncher.launch(intent)
