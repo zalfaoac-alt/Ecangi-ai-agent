@@ -47,7 +47,7 @@ class AgentReasoningLoop(
                 // A malformed model decision must never execute a tool. Ask the model
                 // once to reformulate as a valid final JSON object, preserving safety.
                 turns.put(message("assistant", raw.take(1500)))
-                turns.put(message("user", "Your previous reply was not a valid JSON decision. Reply with ONLY one JSON object: {\\\"type\\\":\\\"final\\\",\\\"answer\\\":\\\"...\\\"}. Answer the user's question in their language. Do not claim to have executed tools."))
+                turns.put(message("user", """Your previous reply was not a valid JSON decision. Reply with ONLY one JSON object: {"type":"final","answer":"..."}. Answer the user in their language. Do not claim to have executed tools."""))
                 val repaired = runCatching { parseDecision(transport.ask(key, turns)) }.getOrNull()
                 if (repaired == null || repaired.optString("type") != "final") {
                     return AgentResult("Could not validate agent decision.", log + "status=FAILED invalid decision", false)
