@@ -25,6 +25,8 @@ class AgentReasoningLoop(
             Never claim actions without successful tool observations. Never claim independent
             authority for consequential decisions. Do not repeat a tool call with identical inputs.
             Stop after sufficient evidence; explain unsupported requests.
+            Respond in the same language as the user. For Lebanese Arabic, use natural Lebanese Arabic, not formal English.
+            For ordinary questions that require no local tools, use type=final with a helpful answer.
         """.trimIndent()))
         history.dropLast(if (history.lastOrNull()?.role == "user" && history.lastOrNull()?.content == goal) 1 else 0).takeLast(8).forEach {
             turns.put(message(if (it.role == "assistant") "assistant" else "user", it.content.take(1200)))
@@ -40,12 +42,17 @@ class AgentReasoningLoop(
             val raw = try { transport.ask(key, turns) }
                 catch (e: Exception) { return AgentResult("Reasoning request failed: ${e.message}", log + "status=FAILED transport", false) }
             val decision = try {
-                val start = raw.indexOf('{')
-                val end = raw.lastIndexOf('}')
-                require(start >= 0 && end > start)
-                JSONObject(raw.substring(start, end + 1))
+                parseDecision(raw)
             } catch (e: Exception) {
-                return AgentResult("Could not validate agent decision.", log + "status=FAILED invalid decision", false)
+                // A malformed model decision must never execute a tool. Ask the model
+                // once to reformulate as a valid final JSON object, preserving safety.
+                turns.put(message("assistant", raw.take(1500)))
+                turns.put(message("user", "Your previous reply was not a valid JSON decision. Reply with ONLY one JSON object: {\\\"type\\\":\\\"final\\\",\\\"answer\\\":\\\"...\\\"}. Answer the user's question in their language. Do not claim to have executed tools."))
+                val repaired = runCatching { parseDecision(transport.ask(key, turns)) }.getOrNull()
+                if (repaired == null || repaired.optString("type") != "final") {
+                    return AgentResult("Could not validate agent decision.", log + "status=FAILED invalid decision", false)
+                }
+                repaired
             }
             if (decision.optString("type") == "final") {
                 val answer = decision.optString("answer").trim()
@@ -78,6 +85,13 @@ class AgentReasoningLoop(
             turns.put(message("user", "Verified tool observation for $name: ${outcome.output.take(6000)}. Choose next tool or final answer."))
         }
         return AgentResult("Reasoning stopped at the six-step safety limit. Review execution log.", log + "status=FAILED iteration limit", false)
+    }
+
+    private fun parseDecision(raw: String): JSONObject {
+        val start = raw.indexOf('{')
+        val end = raw.lastIndexOf('}')
+        require(start >= 0 && end > start) { "Missing JSON decision" }
+        return JSONObject(raw.substring(start, end + 1))
     }
 
     private fun message(role: String, content: String) =
