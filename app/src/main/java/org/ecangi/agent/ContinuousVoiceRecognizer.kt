@@ -28,6 +28,10 @@ class ContinuousVoiceRecognizer(
     private val restart = Runnable { if (active) startSession() }
 
     fun start(language: String) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            handler.post { start(language) }
+            return
+        }
         stop()
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             onFailure("Speech recognition service is unavailable")
@@ -102,6 +106,10 @@ class ContinuousVoiceRecognizer(
     }
 
     fun stop() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            handler.post { stop() }
+            return
+        }
         active = false
         handler.removeCallbacks(restart)
         recognizer?.cancel()
