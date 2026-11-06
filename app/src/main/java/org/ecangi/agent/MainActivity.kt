@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
                             val outcome = AgentRuntime(
                                 tools = AgentToolRegistry(listOf(
                                     ClockTool(), LocalNotesTool(applicationContext),
-                                    TaskQueryTool(applicationContext), ArithmeticTool(),
+                                    TaskQueryTool(applicationContext), ArithmeticTool(), NotificationTool(applicationContext),
                                     WebSearchTool(readKey = { searchKeyStore.read() },
                                         onResearch = { query, results ->
                                             memory.recordResearch(taskChatId, query, results)
@@ -149,8 +149,9 @@ class MainActivity : ComponentActivity() {
                                 ))
                             ).execute(key, task.request, recalled, priorResearch)
                             taskEngine.finish(task.id, outcome)
-                            val displayed = "Task ${task.id.take(8)}:\n" +
-                                outcome.steps.joinToString("\n") + "\n\n" + outcome.answer
+                            val displayed = if (outcome.succeeded) outcome.answer
+                                else "عذراً، لم أتمكن من تنفيذ طلبك. يرجى المحاولة مجدداً."
+                            android.util.Log.i("IgnacioTask", "Task ${task.id.take(8)} status=${if (outcome.succeeded) "COMPLETED" else "FAILED"}; steps=${outcome.steps.joinToString(" | ")}")
                             // JSON is authoritative; Room is rebuilt from JSON if mirroring fails.
                             chatStore.append(taskChatId, ChatLine("assistant", displayed))
                             runCatching { memory.syncConversation(taskChatId, chatStore.read(taskChatId)) }
@@ -172,7 +173,7 @@ class MainActivity : ComponentActivity() {
                                     conversations.clear()
                                     conversations.addAll(chatStore.list())
                                 }
-                                result.onFailure { error = it.message ?: "Execution failed" }
+                                result.onFailure { error = "عذراً، تعذّر إكمال العملية. يرجى المحاولة مجدداً." }
                                 refreshTasks()
                                 busy = false
                             }
@@ -218,6 +219,18 @@ class MainActivity : ComponentActivity() {
                             error = "Could not save message: ${it.message}"
                             busy = false
                         }
+                    }
+                }
+
+                val notificationPermission = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    if (!granted) error = "لإرسال التذكيرات، اسمح بإشعارات Ignacio من إعدادات الهاتف."
+                }
+                LaunchedEffect(Unit) {
+                    if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }
 
