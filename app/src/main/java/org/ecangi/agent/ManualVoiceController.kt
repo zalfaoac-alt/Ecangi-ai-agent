@@ -19,9 +19,12 @@ class ManualVoiceController(
     private val main = Handler(Looper.getMainLooper())
     private val mutable = MutableStateFlow(VoiceState.IDLE)
     val state: StateFlow<VoiceState> = mutable
+    private val mutableLevel = MutableStateFlow(0f)
+    val level: StateFlow<Float> = mutableLevel
     private var language = "ar-LB"
     private var cancelled = false
     private val capture = ContinuousAudioCapture(context,
+        onLevel = { mutableLevel.value = it },
         onComplete = { file, size ->
             if (cancelled) { file.delete(); mutable.value = VoiceState.IDLE }
             else if (size == 0L) { file.delete(); mutable.value = VoiceState.IDLE; onError("No microphone audio captured") }
@@ -51,6 +54,7 @@ class ManualVoiceController(
         if (mutable.value != VoiceState.IDLE) return
         if (readKey().isBlank()) { onError("Save your Groq API key before voice transcription"); return }
         cancelled = false
+        mutableLevel.value = 0f
         language = locale
         if (capture.start()) mutable.value = VoiceState.LISTENING
     }
@@ -58,6 +62,7 @@ class ManualVoiceController(
     fun stop() {
         if (mutable.value == VoiceState.LISTENING) {
             mutable.value = VoiceState.PROCESSING
+            mutableLevel.value = 0f
             capture.stop()
         }
     }
