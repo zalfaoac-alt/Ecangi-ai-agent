@@ -196,15 +196,29 @@ class MainActivity : ComponentActivity() {
                     }
                     val prompt = input.trim()
                     val key = apiKey.trim()
-                    runCatching {
-                        val task = taskEngine.enqueue(prompt)
-                        saveAndShow(ChatLine("user", prompt))
-                        task
-                    }.onSuccess { task ->
-                        input = ""
-                        refreshTasks()
-                        executeTask(task, key, messages.dropLast(1))
-                    }.onFailure { error = "Could not save message: ${it.message}" }
+                    busy = true
+                    val chatId = currentChatId
+                    lifecycleScope.launch {
+                        val saved = runCatching {
+                            withContext(Dispatchers.IO) {
+                                val task = taskEngine.enqueue(prompt)
+                                chatStore.append(chatId, ChatLine("user", prompt))
+                                Triple(task, chatStore.list(), taskEngine.list())
+                            }
+                        }
+                        saved.onSuccess { (task, updatedChats, updatedTasks) ->
+                            input = ""
+                            conversations.clear()
+                            conversations.addAll(updatedChats)
+                            if (currentChatId == chatId) messages.add(ChatLine("user", prompt))
+                            tasks.clear()
+                            tasks.addAll(updatedTasks)
+                            executeTask(task, key, emptyList())
+                        }.onFailure {
+                            error = "Could not save message: ${it.message}"
+                            busy = false
+                        }
+                    }
                 }
 
                 val filePicker = rememberLauncherForActivityResult(
