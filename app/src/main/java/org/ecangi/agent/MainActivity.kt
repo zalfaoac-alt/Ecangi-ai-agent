@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -44,6 +45,7 @@ class MainActivity : ComponentActivity() {
                 var keyDraft by remember { mutableStateOf("") }
                 var voiceLocale by remember { mutableStateOf("ar-LB") }
                 var listening by remember { mutableStateOf(false) }
+                val keyboardController = LocalSoftwareKeyboardController.current
                 var keyStatus by remember { mutableStateOf("") }
                 var showKeyEditor by remember { mutableStateOf(false) }
                 var keyLoaded by remember { mutableStateOf(startupKey.isNotBlank()) }
@@ -306,13 +308,15 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
-                                TextButton(modifier = Modifier.weight(1f), enabled = !busy || listening, onClick = {
+                                TextButton(modifier = Modifier.weight(1f), enabled = true, onClick = {
+                                    keyboardController?.hide()
+                                    error = ""
                                     if (listening) voice.stop()
                                     else if (ContextCompat.checkSelfPermission(
                                             this@MainActivity, Manifest.permission.RECORD_AUDIO
                                         ) == PackageManager.PERMISSION_GRANTED) voice.start(voiceLocale)
                                     else microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
-                                }) { Text(if (listening) "Stop voice" else "🎤 Voice") }
+                                }) { Text(if (listening) "■ Stop" else "🎤 Voice") }
                                 Button(
                                     modifier = Modifier.weight(0.8f),
                                     enabled = !busy && input.isNotBlank(),
