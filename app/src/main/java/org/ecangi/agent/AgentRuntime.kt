@@ -59,7 +59,7 @@ class GroqTransport : ChatTransport {
     }
 }
 
-data class AgentResult(val answer: String, val steps: List<String>, val succeeded: Boolean = true)
+data class AgentResult(val answer: String, val steps: List<String>, val succeeded: Boolean = true, val transportError: java.io.IOException? = null)
 
 class AgentRuntime(
     private val transport: ChatTransport = GroqTransport(),
