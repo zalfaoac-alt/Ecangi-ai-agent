@@ -24,6 +24,10 @@ class SendSMSTool(private val context: Context) : SovereignLocalTool {
         if (!SovereignApprovalGate.await(name, destination, body)) {
             error("APPROVAL_REJECTED: no message sent")
         }
+        val token = SovereignPolicyEnforcer.recordApproved(name, destination, body)
+        check(SovereignPolicyEnforcer.consume(token, name, destination, body)) {
+            "SOVEREIGN_DENIED: approval record missing"
+        }
         // Sending is intentionally single-shot. No automatic retry after process death.
         @Suppress("DEPRECATION")
         val manager = SmsManager.getDefault()

@@ -1,0 +1,47 @@
+package org.ecangi.agent
+
+import org.json.JSONObject
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Fail-closed, single-use, exact-action authorization.
+ * No arbitrary tool can authorize itself. Approval records are process-local and expire.
+ */
+object SovereignPolicyEnforcer {
+    private data class Grant(val tool: String, val destination: String, val content: String,
+                             val expiresAt: Long)
+    private val grants = ConcurrentHashMap<String, Grant>()
+    private val restricted = setOf("send_sms", "send_email", "place_call", "external_contact")
+    private val forbidden = setOf("banking", "payment", "financial_account", "transfer_money", "sign_legal")
+    fun requiresApproval(tool: String): Boolean = tool in restricted
+    fun checkAllowed(tool: String) {
+        require(tool !in forbidden) { "SOVEREIGN_DENIED: prohibited action" }
+        require(tool !in restricted) { "SOVEREIGN_DENIED: approval required" }
+    }
+    /** Called only after the user approves the exact request in SovereignApprovalGate. */
+    internal fun recordApproved(tool: String, destination: String, content: String): String {
+        require(tool in restricted) { "Not an approvable action" }
+        require(destination.isNotBlank() && content.isNotBlank())
+        val token = UUID.randomUUID().toString()
+        grants[token] = Grant(tool, destination, content, System.currentTimeMillis() + 60000)
+        return token
+    }
+    /** Atomic single-use consumption prevents replay and rejects modified arguments. */
+    fun consume(token: String, tool: String, destination: String, content: String): Boolean {
+        val grant = grants.remove(token) ?: return false
+        return grant.tool == tool && grant.destination == destination &&
+            grant.content == content && System.currentTimeMillis() <= grant.expiresAt
+    }
+    fun clear() = grants.clear()
+    fun validateInvocation(tool: String, input: String) {
+        if (tool in forbidden) error("SOVEREIGN_DENIED: prohibited")
+        if (tool in restricted) {
+            val args = JSONObject(input)
+            val token = args.optString("_sovereignApprovalToken")
+            val destination = args.optString("destination")
+            val content = args.optString("message")
+            check(consume(token, tool, destination, content)) { "SOVEREIGN_DENIED: invalid approval" }
+        }
+    }
+}

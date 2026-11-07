@@ -59,7 +59,7 @@ class AgentToolRegistry(tools: List<LocalAgentTool>) {
     fun descriptions(): String = available.values.joinToString("\n") { "${it.name}: ${it.description}" }
     fun invoke(call: ToolCall): ToolOutcome {
         val tool = available[call.name] ?: return ToolOutcome(call.name, "Unknown tool", false)
-        return runCatching { tool.run(call.input) }.fold(
+        return runCatching { SovereignPolicyEnforcer.validateInvocation(call.name, call.input); tool.run(call.input) }.fold(
             { ToolOutcome(call.name, it, true) },
             { ToolOutcome(call.name, "${it.javaClass.simpleName}: ${it.message}", false) }
         )
