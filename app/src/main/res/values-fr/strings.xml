@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings">Paramètres</string>
+    <string name="language">Langue de l’application</string>
+    <string name="tasks">Tâches</string>
+    <string name="chat">Discussion</string>
+    <string name="message">Message</string>
+    <string name="send">Envoyer</string>
+    <string name="voice">Voix</string>
+    <string name="ai_provider">Fournisseur IA</string>
+    <string name="voice_recognition">Reconnaissance vocale</string>
+    <string name="web_search">Recherche Web (clé Tavily facultative)</string>
+    <string name="new_chat">Nouvelle discussion</string>
+    <string name="notes">Notes</string>
+    <string name="history">Historique</string>
+    <string name="my_files">Mes fichiers</string>
+    <string name="help">Comment puis-je vous aider ?</string>
+    <string name="running">Exécution...</string>
+    <string name="recording">Enregistrement — appuyez sur Arrêter</string>
+</resources>
