@@ -31,6 +31,8 @@ class ContinuousVoiceRecognizer(
     private val voiceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val partialState = MutableStateFlow("")
     val partial: StateFlow<String> = partialState
+    private val volumeState = MutableStateFlow(0f)
+    val volume: StateFlow<Float> = volumeState
     private val mutableState = MutableStateFlow(VoiceState.IDLE)
     val state: StateFlow<VoiceState> = mutableState
     private var recognizer: SpeechRecognizer? = null
@@ -84,7 +86,7 @@ class ContinuousVoiceRecognizer(
             override fun onBeginningOfSpeech() {
                 if (current()) failures = 0
             }
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onRmsChanged(rmsdB: Float) { if (current()) volumeState.value = rmsdB.coerceIn(0f, 12f) / 12f }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {
                 if (!current()) return
@@ -136,6 +138,9 @@ class ContinuousVoiceRecognizer(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 0L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 0L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 0L)
         }
         try { service.startListening(request) }
         catch (e: Exception) { abort(e.message ?: "Speech recognition start failed") }
@@ -163,6 +168,7 @@ class ContinuousVoiceRecognizer(
         recognizer?.destroy()
         recognizer = null
         partialState.value = ""
+        volumeState.value = 0f
         mutableState.value = VoiceState.IDLE
     }
 }
