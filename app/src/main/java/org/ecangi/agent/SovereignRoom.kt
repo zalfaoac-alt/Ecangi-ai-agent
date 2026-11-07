@@ -47,7 +47,10 @@ data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: Str
     MigrationMarkerEntity::class], version = 1, exportSchema = false)
 abstract class SovereignDatabase : RoomDatabase() {
     abstract fun dao(): SovereignDao
-    companion object {\n        suspend fun getContextTransaction(dao: SovereignDao, block: suspend () -> Unit) {\n            instance?.withTransaction { block() } ?: error("Room not initialized")\n        }
+    companion object {
+        suspend fun getContextTransaction(dao: SovereignDao, block: suspend () -> Unit) {
+            instance?.withTransaction { block() } ?: error("Room not initialized")
+        }
         @Volatile private var instance: SovereignDatabase? = null
         fun get(context: Context): SovereignDatabase =
             instance ?: synchronized(this) {
@@ -72,7 +75,10 @@ class JsonToRoomImporter(private val context: Context, private val db: Sovereign
     suspend fun importExisting(): Int = withContext(Dispatchers.IO) {
         val tasksFile = File(context.filesDir, "ignacio-tasks-v1.json")
         val eventsFile = File(context.filesDir, "ignacio-task-events-v1.json")
-        if (!tasksFile.exists()) {\n            check(!eventsFile.exists() || eventsFile.length() == 0L) { "Orphaned legacy events" }\n            return@withContext 0\n        }
+        if (!tasksFile.exists()) {
+            check(!eventsFile.exists() || eventsFile.length() == 0L) { "Orphaned legacy events" }
+            return@withContext 0
+        }
         val tasksBytes = tasksFile.readBytes()
         val eventsBytes = if (eventsFile.exists()) eventsFile.readBytes() else ByteArray(0)
         val digest = java.security.MessageDigest.getInstance("SHA-256")
@@ -96,8 +102,10 @@ class JsonToRoomImporter(private val context: Context, private val db: Sovereign
             ordinals[id] = next
             TaskEventEntity(id, next, j.getString("type"), j.getString("at"), j.getString("detail"))
         }
-        require(eventRows.all { row -> taskRows.any { it.id == row.taskId } }) { "Orphan event" }\n        db.withTransaction {
-            check(db.dao().totalTasks() == 0 || db.dao().marker(source) != null) { "Room already contains tasks without migration marker" }\n            db.dao().upsertTasks(taskRows)
+        require(eventRows.all { row -> taskRows.any { it.id == row.taskId } }) { "Orphan event" }
+        db.withTransaction {
+            check(db.dao().totalTasks() == 0 || db.dao().marker(source) != null) { "Room already contains tasks without migration marker" }
+            db.dao().upsertTasks(taskRows)
             db.dao().upsertEvents(eventRows)
             check(taskRows.isEmpty() || db.dao().countTasks(taskRows.map { it.id }) == taskRows.size)
             for ((id, count) in ordinals) check(db.dao().eventCount(id) == count)
