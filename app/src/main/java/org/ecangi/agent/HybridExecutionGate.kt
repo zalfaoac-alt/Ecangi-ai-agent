@@ -7,7 +7,7 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
     private val signatures = mutableSetOf<String>()
     val verified = linkedMapOf<String, MutableList<String>>()
 
-    fun execute(decision: JSONObject): ToolOutcome {
+    suspend fun execute(decision: JSONObject): ToolOutcome {
         require(decision.optString("type") == "tool") { "PLAN_VALIDATION_FAILED: not a tool decision" }
         val name = decision.getString("tool")
         val args = decision.optJSONObject("arguments")
