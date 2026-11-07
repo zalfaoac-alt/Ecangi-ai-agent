@@ -22,6 +22,6 @@ class MakeCallTool(private val context: Context) : SovereignLocalTool {
         }
         val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$destination")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
-        "Dialer opened after approval; no phone call initiated automatically"
+        return "Dialer opened after approval; no phone call initiated automatically"
     }
 }
