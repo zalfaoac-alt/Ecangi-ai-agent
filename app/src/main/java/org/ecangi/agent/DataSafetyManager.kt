@@ -6,14 +6,27 @@ import java.security.MessageDigest
 
 /** Immutable per-content local recovery copies before JSON import. */
 object DataSafetyManager {
-    private val legacyNames = listOf("ignacio-tasks-v1.json", "ignacio-task-events-v1.json")
+    private val legacyNames = listOf("ignacio-tasks-v1.json", "ignacio-task-events-v1.json", "ignacio-agent-notes.json", "ignacio-chat-history-v1.json")
     @Synchronized fun protect(context: Context) {
         val root = File(context.filesDir, "migration-backups").apply {
             check(exists() || mkdirs()) { "Cannot create migration backup directory" }
         }
+        val chatDir = File(context.filesDir, "conversations-v2")
+        if (chatDir.exists()) {
+            check(chatDir.isDirectory) { "Conversation storage invalid" }
+            val chatFiles = chatDir.listFiles() ?: error("Cannot enumerate conversations")
+            chatFiles.filter { it.isFile && it.extension == "json" }.forEach { file ->
+                copyVerified(file, root, "conversations-v2-")
+            }
+        }
         legacyNames.forEach { name ->
             val original = File(context.filesDir, name)
             if (!original.exists()) return@forEach
+            copyVerified(original, root, "")
+        }
+    }
+    private fun copyVerified(original: File, root: File, prefix: String) {
+            val name = prefix + original.name
             val hash = sha256(original)
             val target = File(root, "$name.$hash.bak")
             if (!target.exists()) {
@@ -26,7 +39,6 @@ object DataSafetyManager {
                 check(temp.renameTo(target)) { "Cannot finalize backup: $name" }
             }
             check(sha256(target) == hash) { "Backup verification failed: $name" }
-        }
     }
     private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
