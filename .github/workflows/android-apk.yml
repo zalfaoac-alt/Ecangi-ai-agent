@@ -92,7 +92,7 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           "$AAPT" dump badging "$APK" | tee apk-badging.txt
           grep -q "name='org.ignacio.aiagent'" apk-badging.txt
-          grep -q "versionCode='5'" apk-badging.txt
+          grep -q "versionCode='10'" apk-badging.txt
           unzip -t "$APK" | tail -n 2
       - name: Verify and rename APK
         run: |
