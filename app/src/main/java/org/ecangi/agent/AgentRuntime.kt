@@ -68,32 +68,4 @@ class AgentRuntime(
     suspend fun execute(key: String, goal: String, history: List<ChatLine> = emptyList()): AgentResult =
         AgentReasoningLoop(transport, tools).run(key, goal, history)
 
-    private fun parsePlan(raw: String): List<ExecutionStep> {
-        val start = raw.indexOf('{')
-        val end = raw.lastIndexOf('}')
-        require(start >= 0 && end > start) { "Model did not return a JSON object" }
-        val json = JSONObject(raw.substring(start, end + 1))
-        val arr = json.getJSONArray("steps")
-        require(arr.length() in 1..12) { "Step count must be between 1 and 12" }
-        val result = mutableListOf<ExecutionStep>()
-        for (i in 0 until arr.length()) {
-            val item = arr.getJSONObject(i)
-            val id = item.getInt("id")
-            require(id == i + 1) { "Step ids must be consecutive starting at 1" }
-            val action = StepAction.valueOf(item.getString("action"))
-            val args = item.getJSONObject("arguments")
-            when (action) {
-                StepAction.NOTE_SAVE -> {
-                    val text = args.getString("text")
-                    require(text.isNotBlank() && text.length <= 4000) { "Invalid NOTE_SAVE text" }
-                }
-                else -> require(args.length() == 0) { "Unexpected arguments for $action" }
-            }
-            result.add(ExecutionStep(id, action, args))
-        }
-        return result
-    }
-
-    private fun turn(role: String, content: String): JSONObject =
-        JSONObject().put("role", role).put("content", content)
 }
