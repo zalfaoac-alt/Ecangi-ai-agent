@@ -47,10 +47,11 @@ data class AgentResult(val answer: String, val steps: List<String>, val succeede
 
 class AgentRuntime(
     private val transport: LLMProvider = GroqTransport(),
-    private val tools: AgentToolRegistry
+    private val tools: AgentToolRegistry,
+    private val onCheckpoint: ((Int, String) -> Unit)? = null
 ) {
     fun execute(key: String, goal: String, history: List<ChatLine> = emptyList(), researchContext: String = ""): AgentResult =
-        AgentReasoningLoop(transport, tools).run(key, goal, history, researchContext)
+        AgentReasoningLoop(transport, tools, onCheckpoint).run(key, goal, history, researchContext)
 
     private fun parsePlan(raw: String): List<ExecutionStep> {
         val start = raw.indexOf('{')
