@@ -9,7 +9,7 @@ import java.math.MathContext
 class TaskQueryTool(private val context: Context) : LocalAgentTool {
     override val name = "task_query"
     override val description = "Read local task states; input JSON {limit:1..30}. Never changes tasks."
-    override fun run(input: String): String {
+    override suspend fun run(input: String): String {
         val args = JSONObject(input)
         val limit = args.optInt("limit", 10).coerceIn(1, 30)
         val tasks = PersistentTaskEngine(context).list().takeLast(limit)
@@ -23,7 +23,7 @@ class TaskQueryTool(private val context: Context) : LocalAgentTool {
 class ArithmeticTool : LocalAgentTool {
     override val name = "arithmetic"
     override val description = "Calculate decimal arithmetic; JSON {operation:add|subtract|multiply|divide,a:number,b:number}."
-    override fun run(input: String): String {
+    override suspend fun run(input: String): String {
         val args = JSONObject(input)
         val a = BigDecimal(args.get("a").toString())
         val b = BigDecimal(args.get("b").toString())
