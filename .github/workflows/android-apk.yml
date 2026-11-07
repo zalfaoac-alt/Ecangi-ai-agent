@@ -81,6 +81,19 @@ jobs:
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
       - name: Build Android APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - name: Verify APK package, signature and installability metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$AAPT" dump badging "$APK" | tee apk-badging.txt
+          grep -q "name='org.ignacio.aiagent'" apk-badging.txt
+          grep -q "versionCode='5'" apk-badging.txt
+          unzip -t "$APK" | tail -n 2
       - name: Verify and rename APK
         run: |
           set -euo pipefail
