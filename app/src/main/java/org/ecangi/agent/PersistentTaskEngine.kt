@@ -69,9 +69,9 @@ class PersistentTaskEngine(private val context: Context) {
         val running = dao.runningTasks()
         SovereignDatabase.getContextTransaction(dao) {
             running.forEach {
-                UnifiedStateMachine.requireTransition(TaskState.RUNNING, TaskState.QUEUED)
-                dao.updateTask(it.copy(state = TaskState.QUEUED.name, updatedAt = Instant.now().toString()))
-                dao.appendEvent(it.id, "RECOVERED", "Interrupted task queued for explicit retry")
+                UnifiedStateMachine.requireTransition(TaskState.RUNNING, TaskState.FAILED)
+                dao.updateTask(it.copy(state = TaskState.FAILED.name, updatedAt = Instant.now().toString(), error = "INTERRUPTED_REQUIRES_EXPLICIT_REVIEW"))
+                dao.appendEvent(it.id, "INTERRUPTED", "Execution interrupted; external effects uncertain; explicit review required")
             }
         }
         running.size
