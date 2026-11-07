@@ -103,26 +103,40 @@ class AgentReasoningLoop(
         return AgentResult("Reasoning stopped at the six-step safety limit. Review execution log.", log + "status=FAILED iteration limit", false)
     }
 
+    private data class AgentDecision(
+        val type: String,
+        val tool: String? = null,
+        val arguments: com.google.gson.JsonObject? = null,
+        val answer: String? = null
+    )
+
     private fun parseDecision(raw: String): JSONObject {
         val parsed = com.google.gson.JsonParser.parseString(raw)
         require(parsed.isJsonObject) { "Decision must be one JSON object" }
         val obj = parsed.asJsonObject
-        val type = obj.get("type")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
-        when (type) {
+        val decision = com.google.gson.Gson().fromJson(obj, AgentDecision::class.java)
+            ?: error("Null agent decision")
+        when (decision.type) {
             "final" -> {
-                require(obj.keySet() == setOf("type", "answer"))
-                require(obj.get("answer")?.isJsonPrimitive == true && obj.get("answer").asJsonPrimitive.isString)
-                require(obj.get("answer").asString.isNotBlank())
+                require(obj.keySet() == setOf("type", "answer")) { "Unexpected final fields" }
+                require(obj.get("type")?.isStringPrimitive() == true)
+                require(obj.get("answer")?.isStringPrimitive() == true)
+                require(!decision.answer.isNullOrBlank()) { "Empty answer" }
             }
             "tool" -> {
-                require(obj.keySet() == setOf("type", "tool", "arguments"))
-                require(obj.get("tool")?.isJsonPrimitive == true && obj.get("tool").asJsonPrimitive.isString)
-                require(obj.get("arguments")?.isJsonObject == true)
+                require(obj.keySet() == setOf("type", "tool", "arguments")) { "Unexpected tool fields" }
+                require(obj.get("type")?.isStringPrimitive() == true)
+                require(obj.get("tool")?.isStringPrimitive() == true)
+                require(decision.tool in setOf("clock", "notes_read", "notes_save",
+                    "task_query", "arithmetic", "send_sms", "make_call")) { "Unknown tool" }
+                require(decision.arguments != null) { "Missing arguments" }
             }
             else -> error("Unsupported decision type")
         }
         return JSONObject(obj.toString())
     }
+    private fun com.google.gson.JsonElement.isStringPrimitive() =
+        isJsonPrimitive && asJsonPrimitive.isString
 
     private fun message(role: String, content: String) =
         JSONObject().put("role", role).put("content", content)
