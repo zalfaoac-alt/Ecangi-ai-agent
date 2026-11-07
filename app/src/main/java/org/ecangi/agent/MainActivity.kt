@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
                     val preferences = getSharedPreferences("ignacio-phone-permissions-v181", MODE_PRIVATE)
                     if (!preferences.getBoolean("requested", false)) {
                         preferences.edit().putBoolean("requested", true).apply()
-                        val missing = arrayOf(Manifest.permission.SEND_SMS, Manifest.permission.CALL_PHONE, Manifest.permission.READ_SMS)
+                        val missing = arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.SEND_SMS, Manifest.permission.CALL_PHONE, Manifest.permission.READ_SMS)
                             .filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
                         if (missing.isNotEmpty()) phonePermissionLauncher.launch(missing.toTypedArray())
                     }
