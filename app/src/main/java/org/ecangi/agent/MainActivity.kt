@@ -22,6 +22,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.*
 import androidx.compose.ui.Alignment
@@ -331,6 +336,7 @@ class MainActivity : ComponentActivity() {
                     onStop = { voice.stop() }
                 )
 
+                CompositionLocalProvider(LocalLayoutDirection provides (if (uiLanguage == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr)) {
                 ModalNavigationDrawer(
                     drawerState = drawerState,
                     drawerContent = {
@@ -361,15 +367,15 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.background(Brush.verticalGradient(listOf(Color(0xFFF1F6FF), Color(0xFFEFE6FF), Color(0xFFFFF7D9)))),
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     topBar = {
-                        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                        Column(Modifier.fillMaxWidth().statusBarsPadding().heightIn(max = if (showSettings) 480.dp else 90.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)) {
                             Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF155DFC), Color(0xFF7C3AED))), shape = MaterialTheme.shapes.large).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = {
                                     drawerScope.launch { drawerState.open() }
                                 }) { Text(if (showConversations) "Back" else "☰", color = Color.White) }
-                                Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                                Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 TextButton(onClick = {
                                     openSection(if (showTasks) "chat" else "tasks")
-                                }) { Text(if (showTasks) stringResource(R.string.chat) else stringResource(R.string.tasks), color = Color(0xFFFFE36D)) }
+                                }) { Text(if (showTasks) stringResource(R.string.chat) else stringResource(R.string.tasks), color = Color(0xFFFFE36D), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             }
                             if (showSettings) {
                                 Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleMedium)
@@ -490,11 +496,12 @@ class MainActivity : ComponentActivity() {
                                     }) { Text("Remove") }
                                 }
                                 if (searchKeyStatus.isNotBlank()) Text(searchKeyStatus, style = MaterialTheme.typography.labelSmall)
+                                Spacer(Modifier.height(80.dp))
                             }
                         }
                     },
                     bottomBar = {
-                        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        if (!showSettings) Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
                             if (error.isNotBlank()) {
                                 Text(error, color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodySmall, maxLines = 3)
@@ -700,6 +707,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 } // ModalNavigationDrawer
+                } // Locale direction
             }
         }
     }
