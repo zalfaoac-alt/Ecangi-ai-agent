@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 /** Bounded reasoning loop: model proposes, local allowlist validates, tools execute, model observes. */
 class AgentReasoningLoop(
-    private val transport: GroqTransport,
+    private val transport: LLMProvider,
     private val registry: AgentToolRegistry
 ) {
     fun run(key: String, goal: String, history: List<ChatLine>): AgentResult {
