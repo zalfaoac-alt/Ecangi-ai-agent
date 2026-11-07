@@ -2,6 +2,7 @@ package org.ecangi.agent
 
 import android.content.Context
 import androidx.room.*
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -28,11 +29,11 @@ data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: Str
 @Dao interface SovereignDao {
     @Query("SELECT * FROM memories ORDER BY createdAt") suspend fun allMemories(): List<MemoryEntity>
     @Query("SELECT * FROM task_events ORDER BY taskId, ordinal") suspend fun allTaskEvents(): List<TaskEventEntity>
-    @Query("SELECT * FROM conversations ORDER BY updatedAt DESC") suspend fun allConversations(): List<ConversationEntity>
+    @Query("SELECT * FROM conversations ORDER BY updatedAt DESC") fun allConversations(): Flow<List<ConversationEntity>>
     @Query("SELECT * FROM conversations WHERE id = :id") suspend fun conversation(id: String): ConversationEntity?
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertConversation(item: ConversationEntity)
     @Update suspend fun updateConversation(item: ConversationEntity)
-    @Query("SELECT * FROM chat_lines WHERE conversationId = :id ORDER BY ordinal") suspend fun chatLines(id: String): List<ChatLineEntity>
+    @Query("SELECT * FROM chat_lines WHERE conversationId = :id ORDER BY ordinal") fun chatLines(id: String): Flow<List<ChatLineEntity>>
     @Query("SELECT COUNT(*) FROM chat_lines WHERE conversationId = :id") suspend fun chatCount(id: String): Int
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertChatLine(item: ChatLineEntity)
     @Query("SELECT * FROM notes ORDER BY createdAt") suspend fun allNotes(): List<NoteEntity>
@@ -60,7 +61,7 @@ data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: Str
     suspend fun appendEvent(id: String, type: String, detail: String) {
         insertEvent(TaskEventEntity(id, maxOrdinal(id) + 1, type, java.time.Instant.now().toString(), detail))
     }
-    @Query("SELECT * FROM task_states ORDER BY createdAt") suspend fun allTasks(): List<TaskStateEntity>
+    @Query("SELECT * FROM task_states ORDER BY createdAt") fun allTasks(): Flow<List<TaskStateEntity>>
 }
 @Database(entities = [MemoryEntity::class, TaskStateEntity::class, TaskEventEntity::class,
     MigrationMarkerEntity::class, ConversationEntity::class, ChatLineEntity::class, NoteEntity::class], version = 2, exportSchema = false)
