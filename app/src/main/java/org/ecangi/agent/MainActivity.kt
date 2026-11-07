@@ -97,6 +97,16 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             IgnacioTheme {
+                val approvalPrompt by AgentApprovalCoordinator.pending.collectAsState()
+                if (approvalPrompt != null) {
+                    AlertDialog(
+                        onDismissRequest = { AgentApprovalCoordinator.respond(false) },
+                        title = { Text("Agent requests permission") },
+                        text = { Text("Tool: ${approvalPrompt!!.tool}\nDetails: ${approvalPrompt!!.arguments}") },
+                        confirmButton = { TextButton(onClick = { AgentApprovalCoordinator.respond(true) }) { Text("Approve") } },
+                        dismissButton = { TextButton(onClick = { AgentApprovalCoordinator.respond(false) }) { Text("Deny") } }
+                    )
+                }
                 var apiKey by remember { mutableStateOf(startupKey) }
                 var selectedLLM by remember { mutableStateOf(providerPreferences.getString("llm", "GROQ") ?: "GROQ") }
                 var selectedSpeech by remember { mutableStateOf(providerPreferences.getString("speech", "ANDROID") ?: "ANDROID") }
@@ -210,12 +220,16 @@ class MainActivity : ComponentActivity() {
                                 transport = if (selectedLLM == "GEMINI") GeminiProvider() else GroqTransport(),
                                 tools = AgentToolRegistry(listOf(
                                     ClockTool(), LocalNotesTool(applicationContext),
+                                    ContactsReadAdapter(applicationContext), DeviceStatusAdapter(applicationContext),
+                                    SovereignToolAdapter(ReadSMSLogTool(applicationContext)),
+                                    SovereignToolAdapter(SendSMSTool(applicationContext)),
+                                    SovereignToolAdapter(MakeCallTool(applicationContext)),
                                     TaskQueryTool(applicationContext), ArithmeticTool(), NotificationTool(applicationContext),
                                     WebSearchTool(readKey = { searchKeyStore.read() },
                                         onResearch = { query, results ->
                                             memory.recordResearch(taskChatId, query, results)
                                         })
-                                ))
+                                ), approval = AgentApprovalCoordinator::request)
                             ).execute(if (selectedLLM == "GEMINI") geminiKeyStore.read() else key, task.request, recalled, priorResearch)
                             taskEngine.finish(task.id, outcome)
                             val displayed = if (outcome.succeeded) outcome.answer
