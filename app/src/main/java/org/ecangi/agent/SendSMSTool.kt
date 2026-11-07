@@ -33,6 +33,6 @@ class SendSMSTool(private val context: Context) : SovereignLocalTool {
         val parts = manager.divideMessage(body)
         if (parts.size == 1) manager.sendTextMessage(destination, null, body, null, null)
         else manager.sendMultipartTextMessage(destination, null, parts, null, null)
-        "SMS submission requested after explicit approval; carrier delivery not verified"
+        return "SMS submission requested after explicit approval; carrier delivery not verified"
     }
 }
