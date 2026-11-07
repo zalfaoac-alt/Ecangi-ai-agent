@@ -17,6 +17,7 @@ data class ToolOutcome(val name: String, val output: String, val success: Boolea
 interface LocalAgentTool {
     val name: String
     val description: String
+    val riskLevel: ToolRiskLevel get() = ToolRiskLevel.SAFE
     fun run(input: String): String
 }
 
@@ -54,11 +55,14 @@ class LocalNotesTool(private val context: Context) : LocalAgentTool {
         if (file.exists()) JSONArray(file.readText(Charsets.UTF_8)) else JSONArray()
 }
 
-class AgentToolRegistry(tools: List<LocalAgentTool>) {
+class AgentToolRegistry(tools: List<LocalAgentTool>, private val approval: ((String, String) -> Boolean)? = null) {
     private val available = tools.associateBy { it.name }
     fun descriptions(): String = available.values.joinToString("\n") { "${it.name}: ${it.description}" }
     fun invoke(call: ToolCall): ToolOutcome {
         val tool = available[call.name] ?: return ToolOutcome(call.name, "Unknown tool", false)
+        if (tool.riskLevel == ToolRiskLevel.HIGH_RISK && approval?.invoke(tool.name, call.input) != true) {
+            return ToolOutcome(call.name, "DENIED: explicit user approval was not granted", false)
+        }
         return runCatching { tool.run(call.input) }.fold(
             { ToolOutcome(call.name, it, true) },
             { ToolOutcome(call.name, "${it.javaClass.simpleName}: ${it.message}", false) }
