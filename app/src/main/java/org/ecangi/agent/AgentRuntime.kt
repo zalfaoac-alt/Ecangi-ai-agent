@@ -16,13 +16,17 @@ interface GroqService {
     fun complete(@Header("Authorization") authorization: String, @Body body: String): Call<String>
 }
 
-class GroqTransport {
+interface LLMProvider {
+    fun ask(key: String, turns: JSONArray): String
+}
+
+class GroqTransport : LLMProvider {
     private val service = Retrofit.Builder()
         .baseUrl("https://api.groq.com/")
         .addConverterFactory(ScalarsConverterFactory.create())
         .build().create(GroqService::class.java)
 
-    fun ask(key: String, turns: JSONArray): String {
+    override fun ask(key: String, turns: JSONArray): String {
         // This loop uses JSON decisions, not Groq's native function-calling protocol.
         // GPT-OSS may emit native tool calls even without tool declarations.
         // Use a JSON-capable text model to keep all execution in the local allowlisted registry.
@@ -58,7 +62,7 @@ class GroqTransport {
 data class AgentResult(val answer: String, val steps: List<String>, val succeeded: Boolean = true)
 
 class AgentRuntime(
-    private val transport: GroqTransport = GroqTransport(),
+    private val transport: LLMProvider = GroqTransport(),
     private val tools: AgentToolRegistry
 ) {
     fun execute(key: String, goal: String, history: List<ChatLine> = emptyList()): AgentResult =
