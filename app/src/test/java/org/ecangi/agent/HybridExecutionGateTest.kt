@@ -15,7 +15,7 @@ class HybridExecutionGateTest {
         }
     }
     private fun decision(name: String, args: String = "{}") =
-        JSONObject().put("type", "tool").put("tool", name).put("arguments", JSONObject(args))
+        AgentDecision.parse(JSONObject().put("type", "tool").put("tool", name).put("arguments", JSONObject(args)).toString())
     private suspend fun rejects(block: suspend () -> Unit) {
         try { block(); fail("Expected validation rejection") } catch (_: IllegalArgumentException) { }
     }
@@ -43,8 +43,8 @@ class HybridExecutionGateTest {
     @Test fun missingOrMalformedArgumentsCannotExecute() = kotlinx.coroutines.runBlocking {
         val tool = FakeTool("clock")
         val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "hello")
-        rejects { gate.execute(JSONObject().put("type","tool").put("tool","clock")) }
-        rejects { gate.execute(JSONObject().put("type","tool").put("tool","clock").put("arguments","oops")) }
+        rejects { AgentDecision.parse(JSONObject().put("type","tool").put("tool","clock").toString()) }
+        rejects { AgentDecision.parse(JSONObject().put("type","tool").put("tool","clock").put("arguments","oops").toString()) }
         assertEquals(0, tool.calls)
     }
     @Test fun repeatedActionRejected() = kotlinx.coroutines.runBlocking {
