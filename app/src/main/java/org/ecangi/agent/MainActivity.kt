@@ -1,5 +1,7 @@
 package org.ecangi.agent
 
+import android.content.Intent
+import androidx.lifecycle.viewmodel.compose.viewModel
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -41,6 +43,9 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
+                val approvalViewModel: MainViewModel = viewModel()
+                val approvalRequest by approvalViewModel.approvalRequest.collectAsState()
+                ApprovalDialog(approvalRequest) { id, approved -> approvalViewModel.respond(id, approved) }
                 var apiKey by remember { mutableStateOf(startupKey) }
                 var keyDraft by remember { mutableStateOf("") }
                 var voiceLocale by remember { mutableStateOf("ar-LB") }
@@ -97,35 +102,15 @@ class MainActivity : ComponentActivity() {
 
                 fun executeTask(task: PersistentTask, key: String, snapshot: List<ChatLine>) {
                     busy = true
-                    val taskChatId = currentChatId
-                    error = ""
-                    Thread {
-                        val result = runCatching {
-                            taskEngine.start(task.id)
-                            val outcome = AgentRuntime(
-                                tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext), TaskQueryTool(applicationContext), ArithmeticTool()))
-                            ).execute(key, task.request, snapshot)
-                            taskEngine.finish(task.id, outcome)
-                            outcome
-                        }
-                        if (result.isFailure) {
-                            runCatching {
-                                taskEngine.fail(task.id, result.exceptionOrNull()?.message ?: "Execution failed")
-                            }
-                        }
-                        runOnUiThread {
-                            result.onSuccess { outcome ->
-                                runCatching {
-                                    saveAndShow(ChatLine("assistant",
-                                        "Task ${task.id.take(8)}:\n" +
-                                        outcome.steps.joinToString("\n") + "\n\n" + outcome.answer))
-                                }.onFailure { error = "Chat save failed: ${it.message}" }
-                            }
-                            result.onFailure { error = it.message ?: "Execution failed" }
-                            refreshTasks()
-                            busy = false
-                        }
-                    }.start()
+                    val intent = Intent(this@MainActivity, AgentForegroundService::class.java).apply {
+                        action = AgentForegroundService.ACTION_RUN
+                        putExtra(AgentForegroundService.EXTRA_TASK_ID, task.id)
+                        putExtra(AgentForegroundService.EXTRA_CHAT_ID, currentChatId)
+                    }
+                    runCatching { ContextCompat.startForegroundService(this@MainActivity, intent) }
+                        .onFailure { error = "Could not start service: ${it.message}"; busy = false }
+                    refreshTasks()
+                    busy = false
                 }
 
                 fun submitMessage() {
