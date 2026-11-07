@@ -4,83 +4,78 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class ChatUiState(
-    val page: String = "Chat",
     val message: String = "",
     val currentChatId: String = "",
     val lines: List<ChatLine> = emptyList(),
     val conversations: List<Conversation> = emptyList(),
-    val tasks: List<PersistentTask> = emptyList(),
     val status: String = "",
     val busy: Boolean = false
 )
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val chat = RoomChatRepository(app)
-    private val engine = PersistentTaskEngine(app)
-    private val mutable = MutableStateFlow(ChatUiState())
-    val state: StateFlow<ChatUiState> = mutable
+    private val messageFlow = MutableStateFlow("")
+    private val chatIdFlow = MutableStateFlow("")
+    private val statusFlow = MutableStateFlow("")
+    private val busyFlow = MutableStateFlow(false)
 
-    init { viewModelScope.launch { initialize() } }
+    private val conversationsFlow = chat.list()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private val linesFlow = chatIdFlow.flatMapLatest { id ->
+        if (id.isBlank()) flowOf(emptyList()) else chat.read(id)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private suspend fun initialize() {
+    val state: StateFlow<ChatUiState> = combine(
+        messageFlow, chatIdFlow, linesFlow, conversationsFlow, statusFlow, busyFlow
+    ) { values ->
+        ChatUiState(
+            message = values[0] as String,
+            currentChatId = values[1] as String,
+            lines = values[2] as List<ChatLine>,
+            conversations = values[3] as List<Conversation>,
+            status = values[4] as String,
+            busy = values[5] as Boolean
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ChatUiState())
+
+    init { viewModelScope.launch {
         try {
-            withContext(Dispatchers.IO) { SovereignMigration.ensure(getApplication()) }
-            refreshChats()
-            val first = mutable.value.conversations.firstOrNull()
+            withContext(Dispatchers.IO) { SovereignMigration.ensure(app) }
+            val first = chat.list().first().firstOrNull()
                 ?: withContext(Dispatchers.IO) { chat.create() }
-            refreshChats()
-            loadChat(first.id)
-            refreshTasks()
+            chatIdFlow.value = first.id
         } catch (e: Exception) { status("Room initialization failed: ${e.message}") }
-    }
+    } }
 
-    fun page(value: String) { mutable.value = mutable.value.copy(page = value) }
-    fun message(value: String) { mutable.value = mutable.value.copy(message = value) }
-    fun status(value: String) { mutable.value = mutable.value.copy(status = value) }
-
-    suspend fun refreshChats() {
-        val items = withContext(Dispatchers.IO) { chat.list() }
-        mutable.value = mutable.value.copy(conversations = items)
-    }
-    suspend fun refreshTasks() {
-        val items = withContext(Dispatchers.IO) { engine.list() }
-        mutable.value = mutable.value.copy(tasks = items)
-    }
-    suspend fun loadChat(id: String) {
-        val items = withContext(Dispatchers.IO) { chat.read(id) }
-        mutable.value = mutable.value.copy(currentChatId = id, lines = items)
-    }
+    fun message(value: String) { messageFlow.value = value }
+    fun status(value: String) { statusFlow.value = value }
+    suspend fun loadChat(id: String) { chatIdFlow.value = id }
     suspend fun newChat() {
         val item = withContext(Dispatchers.IO) { chat.create() }
-        refreshChats()
-        loadChat(item.id)
-        page("Chat")
+        chatIdFlow.value = item.id
     }
+
     suspend fun submit(onTask: (PersistentTask, String) -> Unit, key: String) {
-        val before = mutable.value
-        if (before.busy || before.message.isBlank()) return
+        val request = messageFlow.value.trim()
+        val id = chatIdFlow.value
+        if (busyFlow.value || request.isBlank() || id.isBlank()) return
         if (key.isBlank()) { status("Configure your provider API key in Settings."); return }
-        mutable.value = before.copy(busy = true)
+        busyFlow.value = true
         try {
-            val request = before.message.trim()
             val task = withContext(Dispatchers.IO) {
-                val created = engine.enqueue(request)
-                chat.append(before.currentChatId, ChatLine("user", request))
+                val created = PersistentTaskEngine(getApplication()).enqueue(request)
+                chat.append(id, ChatLine("user", request))
                 created
             }
-            mutable.value = mutable.value.copy(message = "")
-            refreshChats()
-            loadChat(before.currentChatId)
-            refreshTasks()
-            onTask(task, before.currentChatId)
+            messageFlow.value = ""
+            onTask(task, id)
             status("Task queued. Open Tasks to review progress.")
         } catch (e: Exception) { status("Could not save task: ${e.message}") }
-        finally { mutable.value = mutable.value.copy(busy = false) }
+        finally { busyFlow.value = false }
     }
 }
