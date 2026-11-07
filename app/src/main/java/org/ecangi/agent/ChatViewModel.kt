@@ -11,7 +11,6 @@ import kotlinx.coroutines.withContext
 
 data class ChatUiState(
     val message: String = "",
-    val displayMessage: String = "",
     val currentChatId: String = "",
     val lines: List<ChatLine> = emptyList(),
     val conversations: List<Conversation> = emptyList(),
@@ -24,6 +23,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
     private val messageFlow = MutableStateFlow("")
     private val chatIdFlow = savedStateHandle.getStateFlow("chatId", "")
     private val partialVoiceFlow = MutableStateFlow("")
+    val partialVoice: StateFlow<String> = partialVoiceFlow
     private val statusFlow = MutableStateFlow("")
     private val busyFlow = MutableStateFlow(false)
 
@@ -34,11 +34,10 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val state: StateFlow<ChatUiState> = combine(
-        messageFlow, chatIdFlow, linesFlow, conversationsFlow, statusFlow, busyFlow, partialVoiceFlow
+        messageFlow, chatIdFlow, linesFlow, conversationsFlow, statusFlow, busyFlow
     ) { values ->
         ChatUiState(
             message = values[0] as String,
-            displayMessage = if ((values[6] as String).isBlank()) values[0] as String else ((values[0] as String).trimEnd() + " " + (values[6] as String)).trim(),
             currentChatId = values[1] as String,
             lines = values[2] as List<ChatLine>,
             conversations = values[3] as List<Conversation>,
