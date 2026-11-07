@@ -37,7 +37,7 @@ class SovereignPolicyEnforcerTest {
     }
     @Test fun unprotectedCallRejectedBeforeExecution() {
         val outcome = AgentToolRegistry(listOf(UnprotectedCall()))
-            .invoke(ToolCall("make_call", "{\\"destination\\":\\"+123456789\\"}"))
+            .invoke(ToolCall("make_call", "{}"))
         assertFalse(outcome.success)
         assertTrue(outcome.output.contains("SOVEREIGN_DENIED"))
     }
