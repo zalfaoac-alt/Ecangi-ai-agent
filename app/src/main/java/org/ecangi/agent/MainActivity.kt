@@ -90,8 +90,6 @@ class MainActivity : ComponentActivity() {
                         onFailure = { vm.status(it) })
                 }
                 val voiceState by voice.state.collectAsStateWithLifecycle()
-                val partialVoice by voice.partial.collectAsStateWithLifecycle()
-                LaunchedEffect(partialVoice) { vm.partialVoice(partialVoice) }
                 DisposableEffect(voice, page) {
                     if (page != "Chat") voice.stop()
                     onDispose { voice.stop() }
@@ -163,15 +161,7 @@ class MainActivity : ComponentActivity() {
                                     if (ui.status.isNotBlank()) Text(ui.status,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.primary)
-                                    OutlinedTextField(
-                                        value = ui.displayMessage,
-                                        onValueChange = { vm.message(it) },
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp, max = 130.dp),
-                                        label = { Text("Message") },
-                                        maxLines = 4, shape = RoundedCornerShape(18.dp),
-                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                        keyboardActions = KeyboardActions(onSend = { submit() })
-                                    )
+                                    VoiceMessageField(vm, ui.message, voice, onSubmit = { submit() })
                                     Row(Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween) {
                                         TextButton(onClick = { go("Settings") }) {
@@ -277,4 +267,27 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+@Composable
+private fun VoiceMessageField(
+    vm: ChatViewModel,
+    message: String,
+    voice: ContinuousVoiceRecognizer,
+    onSubmit: () -> Unit
+) {
+    val recognizerPartial by voice.partial.collectAsStateWithLifecycle()
+    LaunchedEffect(recognizerPartial) { vm.partialVoice(recognizerPartial) }
+    val partial by vm.partialVoice.collectAsStateWithLifecycle()
+    val display = if (partial.isBlank()) message else (message.trimEnd() + " " + partial).trim()
+    OutlinedTextField(
+        value = display,
+        onValueChange = { vm.message(it) },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp, max = 130.dp),
+        label = { Text("Message") },
+        maxLines = 4,
+        shape = RoundedCornerShape(18.dp),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+        keyboardActions = KeyboardActions(onSend = { onSubmit() })
+    )
 }
