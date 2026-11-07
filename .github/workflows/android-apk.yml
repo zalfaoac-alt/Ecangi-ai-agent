@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android:
@@ -86,7 +86,7 @@ jobs:
           set -euo pipefail
           test -s app/build/outputs/apk/debug/app-debug.apk
           cp app/build/outputs/apk/debug/app-debug.apk Ignacio-AI-agent.apk
-          sha256sum Ignacio-AI-agent.apk
+          sha256sum Ignacio-AI-agent.apk | tee Ignacio-AI-agent.apk.sha256
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
@@ -94,3 +94,23 @@ jobs:
           path: Ignacio-AI-agent.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Create immutable release tag for this commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "RELEASE_TAG=ignacio-android-${GITHUB_SHA}" >> "$GITHUB_ENV"
+      - name: Publish APK and checksum as GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
+          name: Ignacio AI agent ${{ github.sha }}
+          body: |
+            Automated build from commit ${{ github.sha }} on native-android-rebuild-v1.
+            Unit tests and APK assembly passed. Field testing remains required.
+          files: |
+            Ignacio-AI-agent.apk
+            Ignacio-AI-agent.apk.sha256
+          fail_on_unmatched_files: true
+          make_latest: true
