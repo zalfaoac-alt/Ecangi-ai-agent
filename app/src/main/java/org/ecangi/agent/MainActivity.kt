@@ -27,6 +27,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -41,13 +42,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             IgnacioTheme {
                 val vm: ChatViewModel = viewModel()
-                val ui by vm.state.collectAsState()
+                val ui by vm.state.collectAsStateWithLifecycle()
                 val settingsVm: SettingsViewModel = viewModel()
-                val settings by settingsVm.state.collectAsState()
+                val settings by settingsVm.state.collectAsStateWithLifecycle()
                 val tasksVm: TasksViewModel = viewModel()
-                val tasks by tasksVm.tasks.collectAsState()
+                val tasks by tasksVm.tasks.collectAsStateWithLifecycle()
                 val approvals: MainViewModel = viewModel()
-                val pendingApproval by approvals.approvalRequest.collectAsState()
+                val pendingApproval by approvals.approvalRequest.collectAsStateWithLifecycle()
                 ApprovalDialog(pendingApproval) { id, approved -> approvals.respond(id, approved) }
 
                 val nav = rememberNavController()
@@ -84,12 +85,13 @@ class MainActivity : ComponentActivity() {
                 val voice = remember {
                     ContinuousVoiceRecognizer(applicationContext,
                         onText = { segment ->
-                            vm.message((vm.state.value.message.trimEnd() + " " + segment.trim()).trim())
+                            vm.finalVoice(segment)
                         },
                         onFailure = { vm.status(it) })
                 }
-                val voiceState by voice.state.collectAsState()
-                val partialVoice by voice.partial.collectAsState()
+                val voiceState by voice.state.collectAsStateWithLifecycle()
+                val partialVoice by voice.partial.collectAsStateWithLifecycle()
+                LaunchedEffect(partialVoice) { vm.partialVoice(partialVoice) }
                 DisposableEffect(voice, page) {
                     if (page != "Chat") voice.stop()
                     onDispose { voice.stop() }
@@ -162,8 +164,7 @@ class MainActivity : ComponentActivity() {
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.primary)
                                     OutlinedTextField(
-                                        value = if (partialVoice.isNotBlank())
-                                            (ui.message.trimEnd() + " " + partialVoice).trim() else ui.message,
+                                        value = ui.displayMessage,
                                         onValueChange = { vm.message(it) },
                                         modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp, max = 130.dp),
                                         label = { Text("Message") },
