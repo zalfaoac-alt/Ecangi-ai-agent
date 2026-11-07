@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
                         onFailure = { vm.status(it) })
                 }
                 val voiceState by voice.state.collectAsStateWithLifecycle()
+                val voiceVolume by voice.volume.collectAsStateWithLifecycle()
                 DisposableEffect(voice, page) {
                     if (page != "Chat") voice.stop()
                     onDispose { voice.stop() }
@@ -162,6 +163,7 @@ class MainActivity : ComponentActivity() {
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.primary)
                                     VoiceMessageField(vm, ui.message, voice, onSubmit = { submit() })
+                                    if (voiceState != VoiceState.IDLE) LinearProgressIndicator(progress = { voiceVolume }, modifier = Modifier.fillMaxWidth())
                                     Row(Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween) {
                                         TextButton(onClick = { go("Settings") }) {
