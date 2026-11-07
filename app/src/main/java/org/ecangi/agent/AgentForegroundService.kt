@@ -17,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
+import androidx.room.withTransaction
 
 /** Runs one persisted task independently of Activity lifecycle. */
 class AgentForegroundService : Service() {
@@ -33,7 +34,7 @@ class AgentForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action != ACTION_RUN || active?.isActive == true) return START_REDELIVER_INTENT
         val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return START_REDELIVER_INTENT
-        val chatId = intent.getStringExtra(EXTRA_CHAT_ID).orEmpty()
+        // Conversation identity is read from persisted task.
         val launch = PendingIntent.getActivity(this, 0,
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -48,6 +49,7 @@ class AgentForegroundService : Service() {
             try {
                 SovereignMigration.ensure(applicationContext)
                 val task = engine.list().first().firstOrNull { it.id == taskId } ?: return@launch
+                val chatId = task.chatId
                 if (task.state == TaskState.RUNNING) {
                     engine.recoverInterrupted(taskId)
                     return@launch
@@ -76,10 +78,11 @@ class AgentForegroundService : Service() {
                             .execute(groqKey, task.request, history)
                     } else primary
                 } else primary
-                engine.finish(taskId, result)
-                if (chatId.isNotBlank()) ConversationStore(applicationContext).append(chatId,
-                    ChatLine("assistant", "Task ${task.id.take(8)}:\n" +
-                        result.steps.joinToString("\n") + "\n\n" + result.answer))
+                SovereignDatabase.get(applicationContext).withTransaction {
+                    engine.finish(taskId, result)
+                    if (chatId.isNotBlank()) RoomChatRepository(applicationContext).append(chatId,
+                        ChatLine("assistant", result.answer))
+                }
             } catch (e: Exception) {
                 runCatching { engine.fail(taskId, e.message ?: "Service execution failed") }
             } finally { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId) }
