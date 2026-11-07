@@ -5,6 +5,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,25 +47,16 @@ class MainActivity : ComponentActivity() {
 
         withContext(Dispatchers.Main) {
         setContent {
-            MaterialTheme(
-                colorScheme = lightColorScheme(
-                    primary = Color(0xFF2458A5),
-                    secondary = Color(0xFF527DB9),
-                    background = Color(0xFFF5F8FF),
-                    surface = Color(0xFFF7FAFF)
-                ),
-                shapes = Shapes(medium = RoundedCornerShape(16.dp),
-                    large = RoundedCornerShape(22.dp))
-            ) {
+            IgnacioTheme {
                 val approvals: MainViewModel = viewModel()
                 val pendingApproval by approvals.approvalRequest.collectAsState()
                 ApprovalDialog(pendingApproval) { id, approved -> approvals.respond(id, approved) }
 
-                var page by remember { mutableStateOf("Chat") }
+                var page by rememberSaveable { mutableStateOf("Chat") }
                 var provider by remember { mutableStateOf(providerSettings.selected()) }
-                var locale by remember { mutableStateOf("en-US") }
-                var message by remember { mutableStateOf("") }
-                var currentChatId by remember { mutableStateOf("") }
+                var locale by rememberSaveable { mutableStateOf("en-US") }
+                var message by rememberSaveable { mutableStateOf("") }
+                var currentChatId by rememberSaveable { mutableStateOf("") }
                 var status by remember { mutableStateOf("") }
                 var busy by remember { mutableStateOf(false) }
                 val conversations = remember { mutableStateListOf<Conversation>() }
@@ -141,6 +136,8 @@ class MainActivity : ComponentActivity() {
                         onFailure = { status = it })
                 }
                 val voiceState by voice.state.collectAsState()
+                val partialVoice by voice.partial.collectAsState()
+                BackHandler(enabled = page != "Chat") { page = "Chat" }
                 DisposableEffect(voice) { onDispose { voice.stop() } }
                 val micPermission = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
@@ -211,7 +208,8 @@ class MainActivity : ComponentActivity() {
                                             color = MaterialTheme.colorScheme.primary)
                                     }
                                     OutlinedTextField(
-                                        value = message, onValueChange = { message = it },
+                                        value = if (partialVoice.isNotBlank()) (message.trimEnd() + " " + partialVoice).trim() else message,
+                                        onValueChange = { message = it },
                                         modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp, max = 130.dp),
                                         label = { Text("Message") },
                                         maxLines = 4,
@@ -296,7 +294,9 @@ class MainActivity : ComponentActivity() {
                             }
                             else -> LazyColumn(
                                 state = scroll,
-                                modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+                                modifier = Modifier.fillMaxSize().padding(padding)
+                                    .background(Brush.linearGradient(listOf(IgnacioBlue.copy(alpha = 0.14f), IgnacioPurple.copy(alpha = 0.16f), IgnacioLightBlue.copy(alpha = 0.34f))))
+                                    .padding(horizontal = 16.dp),
                                 contentPadding = PaddingValues(vertical = 14.dp)
                             ) {
                                 if (lines.isEmpty()) item {
@@ -309,10 +309,10 @@ class MainActivity : ComponentActivity() {
                                         color = MaterialTheme.colorScheme.primary,
                                         style = MaterialTheme.typography.labelMedium)
                                     Surface(
-                                        shape = RoundedCornerShape(18.dp),
-                                        tonalElevation = if (line.role == "user") 3.dp else 0.dp
+                                        shape = RoundedCornerShape(24.dp),
+                                        color = if (line.role == "user") IgnacioUserBubble else IgnacioAgentBubble
                                     ) {
-                                        Text(line.content, modifier = Modifier.padding(14.dp))
+                                        Text(line.content, color = androidx.compose.ui.graphics.Color.White, modifier = Modifier.padding(14.dp))
                                     }
                                     Spacer(Modifier.height(12.dp))
                                 }
