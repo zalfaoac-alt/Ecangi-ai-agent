@@ -13,7 +13,7 @@ data class MemoryEntity(@PrimaryKey val id: String, val kind: String, val conten
                         val sourceId: String?, val createdAt: Long)
 @Entity(tableName = "task_states")
 data class TaskStateEntity(@PrimaryKey val id: String, val request: String, val state: String,
-                           val createdAt: String, val updatedAt: String, val error: String?, val chatId: String = "")
+                           val createdAt: String, val updatedAt: String, val error: String?, @ColumnInfo(defaultValue = "''") val chatId: String = "")
 @Entity(tableName = "task_events", primaryKeys = ["taskId", "ordinal"])
 data class TaskEventEntity(val taskId: String, val ordinal: Int, val type: String,
                            val at: String, val detail: String)
