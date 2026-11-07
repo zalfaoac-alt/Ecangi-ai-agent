@@ -51,7 +51,7 @@ class AgentForegroundService : Service() {
                 val key = GroqKeyStore(applicationContext).read()
                 check(key.isNotBlank()) { "Groq key unavailable" }
                 val tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext),
-                    TaskQueryTool(applicationContext), ArithmeticTool(), SendSMSTool(applicationContext)))
+                    TaskQueryTool(applicationContext), ArithmeticTool(), SendSMSTool(applicationContext), MakeCallTool(applicationContext)))
                 val result = AgentRuntime(tools = tools).execute(key, task.request)
                 engine.finish(taskId, result)
                 if (chatId.isNotBlank()) ConversationStore(applicationContext).append(chatId,
