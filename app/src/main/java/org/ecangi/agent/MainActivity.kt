@@ -25,18 +25,23 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.lifecycle.lifecycleScope
 
 data class ChatLine(val role: String, val content: String)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch(Dispatchers.IO) {
         val chatRepo = RoomChatRepository(applicationContext)
         val taskEngine = PersistentTaskEngine(applicationContext)
         val providerSettings = ProviderSettings(applicationContext)
         val backupTool = DataExportImportTool(applicationContext)
         taskEngine.recoverInterrupted()
 
+        withContext(Dispatchers.Main) {
         setContent {
             MaterialTheme(
                 colorScheme = lightColorScheme(
@@ -316,6 +321,8 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+        }
         }
     }
 }
