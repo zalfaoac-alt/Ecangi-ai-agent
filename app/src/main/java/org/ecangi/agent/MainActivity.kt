@@ -4,6 +4,9 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
+import android.content.res.Configuration
+import java.util.Locale
+import androidx.compose.ui.res.stringResource
 import android.speech.RecognizerIntent
 import android.Manifest
 import android.content.pm.PackageManager
@@ -41,6 +44,12 @@ data class ChatLine(val role: String, val content: String)
 
 class MainActivity : ComponentActivity() {
     private val chatViewModel: IgnacioViewModel by viewModels()
+    override fun attachBaseContext(newBase: android.content.Context) {
+        val language = newBase.getSharedPreferences("ignacio-ui-language", MODE_PRIVATE).getString("language", "en") ?: "en"
+        val config = Configuration(newBase.resources.configuration)
+        config.setLocale(Locale.forLanguageTag(language))
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val taskEngine = AgentProcessState.tasks(applicationContext)
@@ -75,6 +84,7 @@ class MainActivity : ComponentActivity() {
                 var searchKeyDraft by remember { mutableStateOf("") }
                 var searchKeyStatus by remember { mutableStateOf("") }
                 var voiceLocale by remember { mutableStateOf("ar-LB") }
+                var uiLanguage by remember { mutableStateOf(getSharedPreferences("ignacio-ui-language", MODE_PRIVATE).getString("language", "en") ?: "en") }
                 val keyboardController = LocalSoftwareKeyboardController.current
                 var keyStatus by remember { mutableStateOf("") }
                 var showKeyEditor by remember { mutableStateOf(false) }
@@ -353,10 +363,22 @@ class MainActivity : ComponentActivity() {
                                 Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge)
                                 TextButton(onClick = {
                                     openSection(if (showTasks) "chat" else "tasks")
-                                }) { Text(if (showTasks) "Chat" else "Tasks") }
+                                }) { Text(if (showTasks) stringResource(R.string.chat) else stringResource(R.string.tasks)) }
                             }
                             if (showSettings) {
-                                Text("Settings", style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.language), style = MaterialTheme.typography.titleSmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("en" to "English", "ar" to "العربية", "fr" to "Français").forEach { (code, name) ->
+                                        FilterChip(selected = uiLanguage == code, onClick = {
+                                            if (uiLanguage != code) {
+                                                getSharedPreferences("ignacio-ui-language", MODE_PRIVATE).edit().putString("language", code).apply()
+                                                uiLanguage = code
+                                                recreate()
+                                            }
+                                        }, label = { Text(name) })
+                                    }
+                                }
                                 Text(
                                     if (keyLoaded) "Groq API key saved securely on this device"
                                     else "Groq API key not configured",
@@ -404,7 +426,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                                 if (keyStatus.isNotBlank()) Text(keyStatus, style = MaterialTheme.typography.labelSmall)
-                                Text("AI Provider", style = MaterialTheme.typography.titleSmall)
+                                Text(stringResource(R.string.ai_provider), style = MaterialTheme.typography.titleSmall)
                                 Row {
                                     listOf("GROQ", "GEMINI").forEach { option ->
                                         FilterChip(selected = selectedLLM == option, onClick = {
@@ -424,7 +446,7 @@ class MainActivity : ComponentActivity() {
                                      .onFailure { geminiKeyStatus = "Gemini key could not be saved" }
                                 }, enabled = geminiKeyDraft.isNotBlank()) { Text("Save Gemini key") }
                                 if (geminiKeyStatus.isNotBlank()) Text(geminiKeyStatus)
-                                Text("Voice recognition", style = MaterialTheme.typography.titleSmall)
+                                Text(stringResource(R.string.voice_recognition), style = MaterialTheme.typography.titleSmall)
                                 Row {
                                     listOf("ANDROID", "GROQ_WHISPER").forEach { option ->
                                         FilterChip(selected = selectedSpeech == option, onClick = {
@@ -435,7 +457,7 @@ class MainActivity : ComponentActivity() {
                                         }, label = { Text(if (option == "ANDROID") "Android" else "Groq Whisper") }, modifier = Modifier.padding(end = 8.dp))
                                     }
                                 }
-                                Text("Web Search (optional Tavily key)", style = MaterialTheme.typography.titleSmall)
+                                Text(stringResource(R.string.web_search), style = MaterialTheme.typography.titleSmall)
                                 OutlinedTextField(
                                     value = searchKeyDraft,
                                     onValueChange = { searchKeyDraft = it },
@@ -473,7 +495,7 @@ class MainActivity : ComponentActivity() {
                             OutlinedTextField(
                                 value = input,
                                 onValueChange = { chatViewModel.setInput(it) },
-                                label = { Text("Message") },
+                                label = { Text(stringResource(R.string.message)) },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp, max = 112.dp),
                                 minLines = 1,
                                 maxLines = 3,
@@ -524,7 +546,7 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.weight(0.8f),
                                     enabled = !busy && voiceState == VoiceState.IDLE && input.isNotBlank(),
                                     onClick = { submitMessage() }
-                                ) { Text(if (busy) "Running..." else "Send") }
+                                ) { Text(if (busy) stringResource(R.string.running) else stringResource(R.string.send)) }
                             }
                         }
                     }
@@ -547,8 +569,8 @@ class MainActivity : ComponentActivity() {
                                     showDocuments = true
                                     documents.clear()
                                     documents.addAll(documentLibrary.list())
-                                }) { Text("My files") }
-                                TextButton(onClick = { showConversations = false; showSettings = true }) { Text("Settings") }
+                                }) { Text(stringResource(R.string.my_files)) }
+                                TextButton(onClick = { showConversations = false; showSettings = true }) { Text(stringResource(R.string.settings)) }
                             }
                             items(conversations.toList(), key = { it.id }) { chat ->
                                 TextButton(onClick = {
@@ -633,7 +655,7 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize().padding(insets).padding(horizontal = 16.dp),
                             contentPadding = PaddingValues(bottom = 12.dp)
                         ) {
-                            item { Text("Persistent tasks", style = MaterialTheme.typography.titleMedium) }
+                            item { Text(stringResource(R.string.tasks), style = MaterialTheme.typography.titleMedium) }
                             items(tasks.toList().reversed(), key = { it.id }) { task ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("${task.state}: ${task.request.take(100)}",
@@ -654,7 +676,7 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize().padding(insets).padding(horizontal = 16.dp),
                             contentPadding = PaddingValues(vertical = 8.dp)
                         ) {
-                            if (messages.isEmpty()) item { Text("How can I help you?", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 48.dp, bottom = 16.dp)) }
+                            if (messages.isEmpty()) item { Text(stringResource(R.string.help), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 48.dp, bottom = 16.dp)) }
                             items(messages.toList()) { line ->
                                 Text(
                                     if (line.role == "user") "You" else "Ignacio",
