@@ -18,7 +18,7 @@ interface GeminiService {
 }
 
 /** Gemini API provider; no claims about free quota or guaranteed availability. */
-class GeminiProvider : LLMProvider {
+class GeminiProvider : ChatTransport {
     private val service = Retrofit.Builder()
         .baseUrl("https://generativelanguage.googleapis.com/")
         .addConverterFactory(ScalarsConverterFactory.create())
@@ -59,5 +59,5 @@ class ProviderSettings(context: Context) {
         check(prefs.edit().putString("selected", provider).commit())
     }
     fun key(context: Context): String = GroqKeyStore(context, selected()).read()
-    fun transport(): LLMProvider = if (selected() == "gemini") GeminiProvider() else GroqTransport()
+    fun transport(): ChatTransport = if (selected() == "gemini") GeminiProvider() else GroqTransport()
 }
