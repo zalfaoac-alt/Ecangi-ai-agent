@@ -1,6 +1,8 @@
 package org.ecangi.agent
 
 import android.content.Context
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -30,7 +32,7 @@ class PersistentTaskEngine(context: Context) {
         check(dao.task(task.id) == task) { "READ_AFTER_WRITE_FAILED: enqueue" }
         task.toTask()
     }
-    suspend fun list(): List<PersistentTask> = withContext(Dispatchers.IO) { dao.allTasks().map { it.toTask() } }
+    fun list(): Flow<List<PersistentTask>> = dao.allTasks().map { rows -> rows.map { it.toTask() } }
     suspend fun recordEvent(id: String, type: String, detail: String) = withContext(Dispatchers.IO) {
         SovereignDatabase.getContextTransaction(dao) {
             check(dao.task(id)?.state == TaskState.RUNNING.name)
