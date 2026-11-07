@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
                 } }
                 var apiKey by remember { mutableStateOf(startupKey) }
                 var keyDraft by remember { mutableStateOf("") }
-                var voiceLocale by remember { mutableStateOf("ar-LB") }
+                var voiceLocale by remember { mutableStateOf("en-US") }
                 val keyboardController = LocalSoftwareKeyboardController.current
                 var keyStatus by remember { mutableStateOf("") }
                 var showKeyEditor by remember { mutableStateOf(false) }
@@ -172,30 +172,23 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // Android speech recognition is independent of Groq and requires no API key.
                 val voice = remember {
-                    ManualVoiceController(applicationContext,
-                        readKey = { groqKeyStore.read() },
+                    ContinuousVoiceRecognizer(applicationContext,
                         onText = { segment ->
                             input = (input.trimEnd() + " " + segment.trim()).trim()
                         },
-                        onError = { error = it })
+                        onFailure = { message -> error = message })
                 }
                 val voiceState by voice.state.collectAsState()
-                val microphoneLevel by voice.level.collectAsState()
                 val listening = voiceState != VoiceState.IDLE
-                DisposableEffect(voice) { onDispose { voice.dispose() } }
+                DisposableEffect(voice) { onDispose { voice.stop() } }
                 val microphonePermission = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
                 ) { granted ->
                     if (granted) voice.start(voiceLocale)
                     else error = "Microphone permission denied"
                 }
-
-                VoiceRecordingDialog(
-                    state = voiceState,
-                    level = microphoneLevel,
-                    onStop = { voice.stop() }
-                )
 
                 Scaffold(
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -208,7 +201,7 @@ class MainActivity : ComponentActivity() {
                                     showTasks = false
                                     showDocuments = false
                                 }) { Text(if (showConversations) "Back" else "☰") }
-                                Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge)
+                                Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge, color = androidx.compose.ui.graphics.Color(0xFF1955B8))
                                 TextButton(onClick = {
                                     showTasks = !showTasks
                                     showSettings = false
@@ -282,10 +275,10 @@ class MainActivity : ComponentActivity() {
                                 minLines = 1,
                                 maxLines = 3,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                keyboardActions = KeyboardActions(onSend = { if (listening) voice.stop() else if (voiceState == VoiceState.IDLE) submitMessage() })
+                                keyboardActions = KeyboardActions(onSend = { if (voiceState == VoiceState.IDLE) submitMessage() })
                             )
                             if (listening) {
-                                Text(if (voiceState == VoiceState.PROCESSING) "● Transcribing — please wait" else "● Recording — tap Stop to transcribe",
+                                Text(if (voiceState == VoiceState.PROCESSING) "● Recognizing speech" else "● Listening — tap Stop when finished",
                                     color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.labelMedium)
                             }
@@ -427,7 +420,7 @@ class MainActivity : ComponentActivity() {
                             }
                             Text("Export is unencrypted JSON. Save it privately in Downloads or another safe location.")
                             if (backupStatus.isNotBlank()) Text(backupStatus)
-                            Text("Your Groq key stays encrypted on this device. Changes are optional.", style = MaterialTheme.typography.bodyMedium)
+                            Text("Voice dictation uses Android speech recognition without a Groq key. AI chat and autonomous tasks still require a configured provider.", style = MaterialTheme.typography.bodyMedium)
                         }
                     } else if (showTasks) {
                         LazyColumn(
