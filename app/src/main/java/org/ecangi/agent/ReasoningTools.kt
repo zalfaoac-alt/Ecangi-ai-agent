@@ -2,6 +2,7 @@ package org.ecangi.agent
 
 import android.content.Context
 import org.json.JSONObject
+import kotlinx.coroutines.flow.first
 import java.math.BigDecimal
 import java.math.MathContext
 
@@ -12,7 +13,7 @@ class TaskQueryTool(private val context: Context) : LocalAgentTool {
     override suspend fun run(input: String): String {
         val args = JSONObject(input)
         val limit = args.optInt("limit", 10).coerceIn(1, 30)
-        val tasks = PersistentTaskEngine(context).list().takeLast(limit)
+        val tasks = PersistentTaskEngine(context).list().first().takeLast(limit)
         return org.json.JSONArray().apply {
             tasks.forEach { put(JSONObject().put("id", it.id).put("state", it.state.name)
                 .put("request", it.request.take(300)).put("updatedAt", it.updatedAt)) }
