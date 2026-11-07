@@ -1,0 +1,73 @@
+name: Build Ignacio AI
+
+on:
+  push:
+    branches:
+      - feature/native-tools-web-search-v1
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ignacio-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK 35
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: false
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Verify and name APK
+        run: |
+          set -euo pipefail
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          mkdir -p release
+          cp app/build/outputs/apk/debug/app-debug.apk release/Ignacio-AI-v2.0.0-debug.apk
+          sha256sum release/Ignacio-AI-v2.0.0-debug.apk | tee release/SHA256SUMS.txt
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ignacio-AI-v2.0.0-${{ github.run_number }}
+          path: |
+            release/Ignacio-AI-v2.0.0-debug.apk
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0.0-build.${{ github.run_number }}
+          name: Ignacio AI v2.0.0 - Build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          generate_release_notes: false
+          body: Automated debug APK for personal testing. Build SHA ${{ github.sha }}. Not production-signed or device-verified.
+          files: |
+            release/Ignacio-AI-v2.0.0-debug.apk
+            release/SHA256SUMS.txt
+          fail_on_unmatched_files: true
