@@ -21,6 +21,8 @@ data class TaskEventEntity(val taskId: String, val ordinal: Int, val type: Strin
 data class ConversationEntity(@PrimaryKey val id: String, val title: String, val updatedAt: Long)
 @Entity(tableName = "chat_lines", primaryKeys = ["conversationId", "ordinal"])
 data class ChatLineEntity(val conversationId: String, val ordinal: Int, val role: String, val content: String)
+@Entity(tableName = "executed_actions")
+data class ExecutedActionEntity(@PrimaryKey val fingerprint: String, val taskId: String, val tool: String, val status: String, val createdAt: Long)
 @Entity(tableName = "notes")
 data class NoteEntity(@PrimaryKey val id: String, val createdAt: String, val text: String)
 @Entity(tableName = "migration_markers")
@@ -36,6 +38,8 @@ data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: Str
     @Query("SELECT * FROM chat_lines WHERE conversationId = :id ORDER BY ordinal") fun chatLines(id: String): Flow<List<ChatLineEntity>>
     @Query("SELECT COUNT(*) FROM chat_lines WHERE conversationId = :id") suspend fun chatCount(id: String): Int
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertChatLine(item: ChatLineEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun reserveAction(action: ExecutedActionEntity): Long
+    @Query("SELECT * FROM executed_actions WHERE fingerprint = :fingerprint") suspend fun executedAction(fingerprint: String): ExecutedActionEntity?
     @Query("SELECT * FROM notes ORDER BY createdAt") suspend fun allNotes(): List<NoteEntity>
     @Query("SELECT COUNT(*) FROM notes") suspend fun noteCount(): Int
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertNote(item: NoteEntity)
@@ -64,7 +68,7 @@ data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: Str
     @Query("SELECT * FROM task_states ORDER BY createdAt") fun allTasks(): Flow<List<TaskStateEntity>>
 }
 @Database(entities = [MemoryEntity::class, TaskStateEntity::class, TaskEventEntity::class,
-    MigrationMarkerEntity::class, ConversationEntity::class, ChatLineEntity::class, NoteEntity::class], version = 2, exportSchema = false)
+    MigrationMarkerEntity::class, ConversationEntity::class, ChatLineEntity::class, NoteEntity::class, ExecutedActionEntity::class], version = 3, exportSchema = false)
 abstract class SovereignDatabase : RoomDatabase() {
     abstract fun dao(): SovereignDao
     companion object {
@@ -80,6 +84,10 @@ abstract class SovereignDatabase : RoomDatabase() {
                             db.execSQL("CREATE TABLE IF NOT EXISTS conversations (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
                             db.execSQL("CREATE TABLE IF NOT EXISTS chat_lines (conversationId TEXT NOT NULL, ordinal INTEGER NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY(conversationId, ordinal))")
                             db.execSQL("CREATE TABLE IF NOT EXISTS notes (id TEXT NOT NULL PRIMARY KEY, createdAt TEXT NOT NULL, text TEXT NOT NULL)")
+                        }
+                    }, object : androidx.room.migration.Migration(2, 3) {
+                        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            db.execSQL("CREATE TABLE IF NOT EXISTS executed_actions (fingerprint TEXT NOT NULL PRIMARY KEY, taskId TEXT NOT NULL, tool TEXT NOT NULL, status TEXT NOT NULL, createdAt INTEGER NOT NULL)")
                         }
                     }).build().also { instance = it }
             }
