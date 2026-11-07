@@ -53,7 +53,24 @@ class AgentForegroundService : Service() {
                 check(key.isNotBlank()) { "Selected AI provider key unavailable" }
                 val tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext),
                     TaskQueryTool(applicationContext), ArithmeticTool(), SendSMSTool(applicationContext), MakeCallTool(applicationContext)))
-                val result = AgentRuntime(transport = provider.transport(), tools = tools).execute(key, task.request)
+                // TODO(v2.1.4): introduce token-budgeted context summaries and persistent deduplication receipts.
+                val history = if (chatId.isNotBlank()) RoomChatRepository(applicationContext).read(chatId)
+                    .takeLast(8) else emptyList()
+                val selected = provider.selected()
+                val primary = AgentRuntime(transport = provider.transport(), tools = tools)
+                    .execute(key, task.request, history)
+                // Fail over only before any tool action: never repeat external effects after uncertainty.
+                val initialTransportFailure = !primary.succeeded &&
+                    primary.steps.size == 1 && primary.steps[0] == "status=FAILED transport"
+                val result = if (selected == "gemini" && initialTransportFailure &&
+                    Regex("(?i)timeout|timed out|connect|network|socket|unreachable|http 502|http 503|http 504")
+                        .containsMatchIn(primary.answer)) {
+                    val groqKey = GroqKeyStore(applicationContext, "groq").read()
+                    if (groqKey.isNotBlank()) {
+                        AgentRuntime(transport = GroqTransport(), tools = tools)
+                            .execute(groqKey, task.request, history)
+                    } else primary
+                } else primary
                 engine.finish(taskId, result)
                 if (chatId.isNotBlank()) ConversationStore(applicationContext).append(chatId,
                     ChatLine("assistant", "Task ${task.id.take(8)}:\n" +
