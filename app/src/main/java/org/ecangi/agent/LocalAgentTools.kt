@@ -17,13 +17,13 @@ data class ToolOutcome(val name: String, val output: String, val success: Boolea
 interface LocalAgentTool {
     val name: String
     val description: String
-    fun run(input: String): String
+    suspend fun run(input: String): String
 }
 
 class ClockTool : LocalAgentTool {
     override val name = "clock"
     override val description = "Read current UTC date and time"
-    override fun run(input: String): String = Instant.now().toString()
+    override suspend fun run(input: String): String = Instant.now().toString()
 }
 
 class LocalNotesTool(context: Context) : LocalAgentTool {
@@ -31,7 +31,7 @@ class LocalNotesTool(context: Context) : LocalAgentTool {
     override val description = "Save and read notes in Room"
     private val dao: SovereignDao
     init { SovereignMigration.ensure(context); dao = SovereignDatabase.get(context).dao() }
-    override fun run(input: String): String = kotlinx.coroutines.runBlocking {
+    override suspend fun run(input: String): String {
         val args = JSONObject(input)
         when (args.getString("action")) {
             "save" -> {
@@ -54,7 +54,7 @@ class LocalNotesTool(context: Context) : LocalAgentTool {
 class AgentToolRegistry(tools: List<LocalAgentTool>) {
     private val available = tools.associateBy { it.name }
     fun descriptions(): String = available.values.joinToString("\n") { "${it.name}: ${it.description}" }
-    fun invoke(call: ToolCall): ToolOutcome {
+    suspend fun invoke(call: ToolCall): ToolOutcome {
         val tool = available[call.name] ?: return ToolOutcome(call.name, "Unknown tool", false)
         return runCatching { SovereignPolicyEnforcer.checkRegisteredTool(tool); tool.run(call.input) }.fold(
             { ToolOutcome(call.name, it, true) },
@@ -64,7 +64,7 @@ class AgentToolRegistry(tools: List<LocalAgentTool>) {
 }
 
 class DeterministicDispatcher(private val tools: AgentToolRegistry) {
-    fun execute(step: ExecutionStep): StepRecord {
+    suspend fun execute(step: ExecutionStep): StepRecord {
         return try {
             val detail = when (step.action) {
                 StepAction.CLOCK_READ -> requireSuccess(tools.invoke(ToolCall("clock", "")))
