@@ -4,6 +4,8 @@ on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
     - uses: actions/checkout@v4
 
@@ -24,8 +26,22 @@ jobs:
       with:
         gradle-version: '8.10.2'
 
-    - name: Build with Gradle
-      run: gradle assembleDebug --no-daemon
+    - name: Generate and commit missing Gradle Wrapper
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ ! -f gradlew ] || [ ! -f gradle/wrapper/gradle-wrapper.jar ] || [ ! -f gradle/wrapper/gradle-wrapper.properties ]; then
+          gradle wrapper --gradle-version 8.10.2 --distribution-type bin
+          chmod +x gradlew
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradlew gradlew.bat gradle/wrapper/gradle-wrapper.jar gradle/wrapper/gradle-wrapper.properties
+          git commit -m "Add Gradle 8.10.2 wrapper files" || true
+          git push origin HEAD:feature/native-tools-web-search-v1
+        fi
+
+    - name: Build with Gradle Wrapper
+      run: ./gradlew assembleDebug --no-daemon
 
     - name: Upload APK
       uses: actions/upload-artifact@v4
