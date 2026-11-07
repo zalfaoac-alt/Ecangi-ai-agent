@@ -26,6 +26,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -353,6 +357,8 @@ class MainActivity : ComponentActivity() {
                     }
                 ) {
                 Scaffold(
+                    containerColor = Color.Transparent,
+                    modifier = Modifier.background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f), MaterialTheme.colorScheme.background))),
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     topBar = {
                         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 4.dp)) {
@@ -683,7 +689,7 @@ class MainActivity : ComponentActivity() {
                                     color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.labelMedium
                                 )
-                                Surface(tonalElevation = if (line.role == "user") 2.dp else 0.dp, shape = MaterialTheme.shapes.large) {
+                                Surface(color = if (line.role == "user") MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.68f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.78f), tonalElevation = 1.dp, shape = MaterialTheme.shapes.large) {
                                     ChatMessageText(line.content, modifier = Modifier.padding(12.dp))
                                 }
                                 Spacer(Modifier.height(12.dp))
