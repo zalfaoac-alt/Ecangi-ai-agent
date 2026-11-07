@@ -75,8 +75,17 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
             val guard = actionGuard ?: return ToolOutcome(name, "SOVEREIGN_DENIED: missing durable action guard", false)
             val destination = args.get("destination").asString
             val content = if (name == "send_sms") args.get("message").asString else ""
+            val approvalContent = if (name == "send_sms") content else "Open dialer for this number"
+            if (!SovereignApprovalGate.await(name, destination, approvalContent))
+                return ToolOutcome(name, "APPROVAL_REJECTED: no external action", false)
             if (!guard.reserve(name, destination, content))
                 return ToolOutcome(name, "SKIPPED_ALREADY_EXECUTED", false)
+            val token = SovereignPolicyEnforcer.recordApproved(name, destination, approvalContent)
+            val authorizedCall = ToolCall(name, JSONObject(call.input).put("_sovereignApprovalToken", token).toString())
+            val authorizedOutcome = registry.invoke(authorizedCall)
+            if (!authorizedOutcome.success) return authorizedOutcome
+            verified.getOrPut(name) { mutableListOf() }.add(authorizedOutcome.output)
+            return authorizedOutcome
         }
         val outcome = registry.invoke(call)
         if (!outcome.success) return outcome
