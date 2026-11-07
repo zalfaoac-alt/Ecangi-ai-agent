@@ -8,7 +8,7 @@ class AgentReasoningLoop(
     private val transport: ChatTransport,
     private val registry: AgentToolRegistry
 ) {
-    fun run(key: String, goal: String, history: List<ChatLine>): AgentResult {
+    suspend fun run(key: String, goal: String, history: List<ChatLine>): AgentResult {
         require(key.isNotBlank() && goal.isNotBlank())
         val log = mutableListOf<String>()
         val turns = JSONArray()
@@ -103,10 +103,24 @@ class AgentReasoningLoop(
     }
 
     private fun parseDecision(raw: String): JSONObject {
-        val start = raw.indexOf('{')
-        val end = raw.lastIndexOf('}')
-        require(start >= 0 && end > start) { "Missing JSON decision" }
-        return JSONObject(raw.substring(start, end + 1))
+        val parsed = com.google.gson.JsonParser.parseString(raw)
+        require(parsed.isJsonObject) { "Decision must be one JSON object" }
+        val obj = parsed.asJsonObject
+        val type = obj.get("type")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+        when (type) {
+            "final" -> {
+                require(obj.keySet() == setOf("type", "answer"))
+                require(obj.get("answer")?.isJsonPrimitive == true && obj.get("answer").asJsonPrimitive.isString)
+                require(obj.get("answer").asString.isNotBlank())
+            }
+            "tool" -> {
+                require(obj.keySet() == setOf("type", "tool", "arguments"))
+                require(obj.get("tool")?.isJsonPrimitive == true && obj.get("tool").asJsonPrimitive.isString)
+                require(obj.get("arguments")?.isJsonObject == true)
+            }
+            else -> error("Unsupported decision type")
+        }
+        return JSONObject(obj.toString())
     }
 
     private fun message(role: String, content: String) =
