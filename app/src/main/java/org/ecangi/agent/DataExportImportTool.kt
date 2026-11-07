@@ -3,6 +3,7 @@ package org.ecangi.agent
 import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -25,7 +26,7 @@ class DataExportImportTool(private val context: Context) {
         val dao = db.dao()
         val payload = JSONObject().put("format", "ignacio-room-backup-v1")
         val tasks = JSONArray()
-        dao.allTasks().forEach { t ->
+        dao.allTasks().first().forEach { t ->
             tasks.put(JSONObject().put("id", t.id).put("request", t.request).put("state", t.state)
                 .put("createdAt", t.createdAt).put("updatedAt", t.updatedAt).put("error", t.error))
         }
@@ -37,9 +38,9 @@ class DataExportImportTool(private val context: Context) {
         }
         payload.put("events", events)
         val chats = JSONArray()
-        dao.allConversations().forEach { c ->
+        dao.allConversations().first().forEach { c ->
             val lines = JSONArray()
-            dao.chatLines(c.id).forEach { l ->
+            dao.chatLines(c.id).first().forEach { l ->
                 lines.put(JSONObject().put("role", l.role).put("content", l.content))
             }
             chats.put(JSONObject().put("id", c.id).put("title", c.title)
@@ -111,7 +112,7 @@ class DataExportImportTool(private val context: Context) {
         db.withTransaction {
             val dao = db.dao()
             // Fail closed: never silently merge, overwrite, or erase existing user data.
-            check(dao.totalTasks() == 0 && dao.allConversations().isEmpty() &&
+            check(dao.totalTasks() == 0 && dao.allConversations().first().isEmpty() &&
                 dao.noteCount() == 0 && dao.allMemories().isEmpty() &&
                 dao.allTaskEvents().isEmpty()) { "Import requires an empty database; existing data preserved" }
             taskRows.forEach { dao.insertTask(it) }
@@ -124,7 +125,7 @@ class DataExportImportTool(private val context: Context) {
             memoryRows.forEach { dao.upsertMemory(it) }
             check(dao.totalTasks() == taskRows.size)
             check(dao.allTaskEvents().size == eventRows.size)
-            check(dao.allConversations().size == chatRows.size)
+            check(dao.allConversations().first().size == chatRows.size)
             check(dao.noteCount() == noteRows.size)
             check(dao.allMemories().size == memoryRows.size)
         }
