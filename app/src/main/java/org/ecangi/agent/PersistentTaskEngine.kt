@@ -1,7 +1,8 @@
 package org.ecangi.agent
 
 import android.content.Context
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.util.UUID
 
@@ -13,12 +14,11 @@ data class PersistentTask(val id: String, val request: String, val state: TaskSt
 class PersistentTaskEngine(context: Context) {
     private val dao: SovereignDao
     init {
-        SovereignMigration.ensure(context.applicationContext)
         dao = SovereignDatabase.get(context).dao()
     }
     private fun TaskStateEntity.toTask() = PersistentTask(id, request, TaskState.valueOf(state),
         createdAt, updatedAt, error)
-    @Synchronized fun enqueue(request: String): PersistentTask = runBlocking {
+    suspend fun enqueue(request: String): PersistentTask = withContext(Dispatchers.IO) {
         require(request.isNotBlank() && request.length <= 8000)
         val now = Instant.now().toString()
         val task = TaskStateEntity(UUID.randomUUID().toString(), request, TaskState.QUEUED.name, now, now, null)
@@ -30,20 +30,20 @@ class PersistentTaskEngine(context: Context) {
         check(dao.task(task.id) == task) { "READ_AFTER_WRITE_FAILED: enqueue" }
         task.toTask()
     }
-    @Synchronized fun list(): List<PersistentTask> = runBlocking { dao.allTasks().map { it.toTask() } }
-    @Synchronized fun recordEvent(id: String, type: String, detail: String) = runBlocking {
+    suspend fun list(): List<PersistentTask> = withContext(Dispatchers.IO) { dao.allTasks().map { it.toTask() } }
+    suspend fun recordEvent(id: String, type: String, detail: String) = withContext(Dispatchers.IO) {
         SovereignDatabase.getContextTransaction(dao) {
             check(dao.task(id)?.state == TaskState.RUNNING.name)
             dao.appendEvent(id, type, detail.take(2000))
         }
     }
-    @Synchronized fun events(taskId: String): List<String> = runBlocking {
+    suspend fun events(taskId: String): List<String> = withContext(Dispatchers.IO) {
         dao.eventsFor(taskId).map {
             org.json.JSONObject().put("taskId", it.taskId).put("type", it.type)
                 .put("at", it.at).put("detail", it.detail).toString()
         }
     }
-    @Synchronized fun recoverInterrupted(): Int = runBlocking {
+    suspend fun recoverInterrupted(): Int = withContext(Dispatchers.IO) {
         val running = dao.runningTasks()
         SovereignDatabase.getContextTransaction(dao) {
             running.forEach {
@@ -54,8 +54,8 @@ class PersistentTaskEngine(context: Context) {
         }
         running.size
     }
-    @Synchronized fun start(id: String): PersistentTask = transition(id, setOf(TaskState.QUEUED), TaskState.RUNNING, null)
-    @Synchronized fun finish(id: String, result: AgentResult): PersistentTask = runBlocking {
+    suspend fun start(id: String): PersistentTask = transition(id, setOf(TaskState.QUEUED), TaskState.RUNNING, null)
+    suspend fun finish(id: String, result: AgentResult): PersistentTask = withContext(Dispatchers.IO) {
         val failed = !result.succeeded || result.steps.any {
             it.contains("status=FAILED") || it.contains("PLAN_VALIDATION_FAILED")
         }
@@ -71,9 +71,9 @@ class PersistentTaskEngine(context: Context) {
         }
         (dao.task(id) ?: error("Task disappeared")).toTask()
     }
-    @Synchronized fun fail(id: String, message: String): PersistentTask =
+    suspend fun fail(id: String, message: String): PersistentTask =
         transition(id, setOf(TaskState.RUNNING), TaskState.FAILED, message.take(2000))
-    private fun transition(id: String, allowed: Set<TaskState>, next: TaskState, error: String?): PersistentTask = runBlocking {
+    private suspend fun transition(id: String, allowed: Set<TaskState>, next: TaskState, error: String?): PersistentTask = withContext(Dispatchers.IO) {
         SovereignDatabase.getContextTransaction(dao) {
             val task = dao.task(id) ?: error("Unknown task id: $id")
             val current = TaskState.valueOf(task.state)
