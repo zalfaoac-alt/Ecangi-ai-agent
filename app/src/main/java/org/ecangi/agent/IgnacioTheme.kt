@@ -11,23 +11,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val BlueLight = lightColorScheme(
-    primary = Color(0xFF6554C0),
+    primary = Color(0xFF155DFC),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD6E7FF),
+    primaryContainer = Color(0xFFBCEBFF),
     onPrimaryContainer = Color(0xFF0B2949),
-    secondary = Color(0xFF496781),
-    background = Color(0xFFF0F1FB),
+    secondary = Color(0xFF00A86B),
+    background = Color(0xFFF4F3FF),
     surface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFE6EFF9),
+    surfaceVariant = Color(0xFFEDE3FF),
     onBackground = Color(0xFF192A3D),
     onSurface = Color(0xFF192A3D)
 )
 private val BlueDark = darkColorScheme(
-    primary = Color(0xFFB7A6FF),
+    primary = Color(0xFF6EA8FF),
     onPrimary = Color(0xFF07365F),
-    primaryContainer = Color(0xFF174A77),
+    primaryContainer = Color(0xFF48358F),
     onPrimaryContainer = Color(0xFFD7E8FF),
-    secondary = Color(0xFFB1CCE6),
+    secondary = Color(0xFF43E6A2),
     background = Color(0xFF0D1330),
     surface = Color(0xFF1B2145),
     surfaceVariant = Color(0xFF27394E),
@@ -35,7 +35,7 @@ private val BlueDark = darkColorScheme(
     onSurface = Color(0xFFE2ECF8)
 )
 private val Rounded = Shapes(
-    small = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(16.dp),
     medium = RoundedCornerShape(22.dp),
     large = RoundedCornerShape(28.dp)
 )
