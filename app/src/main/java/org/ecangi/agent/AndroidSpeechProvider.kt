@@ -60,7 +60,11 @@ class AndroidSpeechProvider(
                     candidateIndex++
                     mainHandler.post { startCandidate() }
                 } else {
-                    onError(if (languageUnavailable) "محرك الصوت على هذا الهاتف لا يتعرف على اللغة المطلوبة. يمكنك اختيار Groq Whisper من الإعدادات." else "Android speech recognition error: $error")
+                    onError(when {
+                        error == SpeechRecognizer.ERROR_NO_MATCH -> "No speech recognized. Please speak clearly and check the selected voice language in settings. / لم أفهم ما قلته، يرجى التحدث بوضوح أو التأكد من لغة الصوت."
+                        languageUnavailable -> "The selected speech language is unavailable. Choose another voice language or Groq Whisper in Settings."
+                        else -> "Speech recognition failed (code $error). Please retry."
+                    })
                     dispose()
                 }
             }
