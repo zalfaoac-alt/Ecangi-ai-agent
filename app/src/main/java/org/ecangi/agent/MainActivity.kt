@@ -30,8 +30,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -333,7 +331,6 @@ class MainActivity : ComponentActivity() {
                     onStop = { voice.stop() }
                 )
 
-                val drawerScrim by animateFloatAsState(targetValue = if (drawerState.isOpen) 1f else 0f, label = "drawer")
                 ModalNavigationDrawer(
                     drawerState = drawerState,
                     drawerContent = {
@@ -365,14 +362,14 @@ class MainActivity : ComponentActivity() {
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     topBar = {
                         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF155DFC), Color(0xFF7C3AED))), shape = MaterialTheme.shapes.large).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = {
                                     drawerScope.launch { drawerState.open() }
-                                }) { Text(if (showConversations) "Back" else "☰") }
-                                Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101A40))
+                                }) { Text(if (showConversations) "Back" else "☰", color = Color.White) }
+                                Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge, color = Color.White)
                                 TextButton(onClick = {
                                     openSection(if (showTasks) "chat" else "tasks")
-                                }) { Text(if (showTasks) stringResource(R.string.chat) else stringResource(R.string.tasks)) }
+                                }) { Text(if (showTasks) stringResource(R.string.chat) else stringResource(R.string.tasks), color = Color(0xFFFFE36D)) }
                             }
                             if (showSettings) {
                                 Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleMedium)
