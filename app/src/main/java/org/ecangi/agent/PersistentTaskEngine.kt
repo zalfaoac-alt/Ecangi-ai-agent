@@ -31,6 +31,12 @@ class PersistentTaskEngine(context: Context) {
         task.toTask()
     }
     @Synchronized fun list(): List<PersistentTask> = runBlocking { dao.allTasks().map { it.toTask() } }
+    @Synchronized fun recordEvent(id: String, type: String, detail: String) = runBlocking {
+        SovereignDatabase.getContextTransaction(dao) {
+            check(dao.task(id)?.state == TaskState.RUNNING.name)
+            dao.appendEvent(id, type, detail.take(2000))
+        }
+    }
     @Synchronized fun events(taskId: String): List<String> = runBlocking {
         dao.eventsFor(taskId).map {
             org.json.JSONObject().put("taskId", it.taskId).put("type", it.type)
