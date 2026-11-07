@@ -1,6 +1,7 @@
 package org.ecangi.agent
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -24,7 +25,7 @@ object SovereignApprovalGate {
             val request = ApprovalRequest(UUID.randomUUID().toString(), tool, destination, content)
             decision = waiter
             pending.value = request
-            try { waiter.await() } finally {
+            try { withTimeoutOrNull(60_000L) { waiter.await() } ?: false } finally {
                 pending.value = null
                 decision = null
             }
