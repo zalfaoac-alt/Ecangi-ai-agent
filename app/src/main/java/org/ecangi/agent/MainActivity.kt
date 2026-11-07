@@ -14,6 +14,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.rememberDrawerState
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -36,13 +44,14 @@ class MainActivity : ComponentActivity() {
         val taskEngine = PersistentTaskEngine(applicationContext)
         val chatStore = ConversationStore(applicationContext)
         val documentLibrary = DocumentLibrary(applicationContext)
+        val providerSettings = ProviderSettings(applicationContext)
         val groqKeyStore = GroqKeyStore(applicationContext)
         taskEngine.recoverInterrupted()
         val startupKeyResult = runCatching { groqKeyStore.read() }
         val startupKey = startupKeyResult.getOrDefault("")
 
         setContent {
-            MaterialTheme {
+            MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF2458A5), secondary = Color(0xFF4D77B4), surface = Color(0xFFF7FAFF), background = Color(0xFFF5F8FF)), shapes = Shapes(medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(22.dp))) {
                 val approvalViewModel: MainViewModel = viewModel()
                 val approvalRequest by approvalViewModel.approvalRequest.collectAsState()
                 ApprovalDialog(approvalRequest) { id, approved -> approvalViewModel.respond(id, approved) }
@@ -59,13 +68,14 @@ class MainActivity : ComponentActivity() {
                     runCatching { backupTool.import(uri) }.onSuccess { backupStatus = it }
                         .onFailure { backupStatus = "Import failed: ${it.message}" }
                 } }
-                var apiKey by remember { mutableStateOf(startupKey) }
+                var selectedProvider by remember { mutableStateOf(providerSettings.selected()) }
+                var apiKey by remember { mutableStateOf(runCatching { GroqKeyStore(applicationContext, selectedProvider).read() }.getOrDefault("")) }
                 var keyDraft by remember { mutableStateOf("") }
                 var voiceLocale by remember { mutableStateOf("en-US") }
                 val keyboardController = LocalSoftwareKeyboardController.current
                 var keyStatus by remember { mutableStateOf("") }
                 var showKeyEditor by remember { mutableStateOf(false) }
-                var keyLoaded by remember { mutableStateOf(startupKey.isNotBlank()) }
+                var keyLoaded by remember { mutableStateOf(apiKey.isNotBlank()) }
                 var keyCheckComplete by remember { mutableStateOf(true) }
                 var input by remember { mutableStateOf("") }
                 var busy by remember { mutableStateOf(false) }
@@ -85,7 +95,7 @@ class MainActivity : ComponentActivity() {
                 val chatListState = rememberLazyListState()
 
                 LaunchedEffect(Unit) {
-                    startupKeyResult.exceptionOrNull()?.let { error = "Saved Groq key unavailable: ${it.message}" }
+                    // Provider credentials are optional until an AI task is submitted.
                     runCatching {
                         conversations.addAll(chatStore.list())
                         val first = conversations.firstOrNull() ?: chatStore.create()
@@ -129,14 +139,14 @@ class MainActivity : ComponentActivity() {
                 fun submitMessage() {
                     if (busy || input.isBlank() || !keyCheckComplete) return
                     if (apiKey.isBlank()) {
-                        val retry = runCatching { groqKeyStore.read() }
+                        val retry = runCatching { GroqKeyStore(applicationContext, selectedProvider).read() }
                         val restored = retry.getOrDefault("")
                         if (restored.isNotBlank()) {
                             apiKey = restored
                             keyLoaded = true
                             error = ""
                         } else {
-                            error = if (retry.isFailure) "Saved Groq key unavailable: ${retry.exceptionOrNull()?.message}" else "Groq key not saved on this installation. Open Settings to configure it."
+                            error = if (retry.isFailure) "Saved provider key unavailable: ${retry.exceptionOrNull()?.message}" else "Configure the selected AI provider in Settings."
                             return
                         }
                     }
@@ -190,17 +200,39 @@ class MainActivity : ComponentActivity() {
                     else error = "Microphone permission denied"
                 }
 
+                val drawerState = rememberDrawerState(DrawerValue.Closed)
+                val drawerScope = rememberCoroutineScope()
+                ModalNavigationDrawer(
+                    drawerState = drawerState,
+                    drawerContent = {
+                        ModalDrawerSheet {
+                            Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(20.dp))
+                            listOf("Chats", "Tasks", "My files", "Settings").forEach { destination ->
+                                NavigationDrawerItem(
+                                    label = { Text(destination) },
+                                    selected = (destination == "Chats" && !showSettings && !showTasks && !showDocuments) ||
+                                        (destination == "Tasks" && showTasks) ||
+                                        (destination == "My files" && showDocuments) ||
+                                        (destination == "Settings" && showSettings),
+                                    onClick = {
+                                        showSettings = destination == "Settings"
+                                        showTasks = destination == "Tasks"
+                                        showDocuments = destination == "My files"
+                                        showConversations = destination == "Chats"
+                                        drawerScope.launch { drawerState.close() }
+                                    },
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                )
+                            }
+                        }
+                    }
+                ) {
                 Scaffold(
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     topBar = {
                         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 4.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                TextButton(onClick = {
-                                    showConversations = !showConversations
-                                    showSettings = false
-                                    showTasks = false
-                                    showDocuments = false
-                                }) { Text(if (showConversations) "Back" else "☰") }
+                                TextButton(onClick = { drawerScope.launch { drawerState.open() } }) { Text("☰") }
                                 Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge, color = androidx.compose.ui.graphics.Color(0xFF1955B8))
                                 TextButton(onClick = {
                                     showTasks = !showTasks
@@ -212,18 +244,18 @@ class MainActivity : ComponentActivity() {
                             if (showSettings) {
                                 Text("Settings", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    if (keyLoaded) "Groq API key saved securely on this device"
-                                    else "Groq API key not configured",
+                                    if (keyLoaded) "$selectedProvider API key saved securely on this device"
+                                    else "$selectedProvider API key not configured",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 TextButton(onClick = { keyDraft = ""; showKeyEditor = !showKeyEditor }) {
-                                    Text(if (showKeyEditor) "Close key settings" else if (keyLoaded) "Change Groq key" else "Set up Groq key")
+                                    Text(if (showKeyEditor) "Close key settings" else if (keyLoaded) "Change $selectedProvider key" else "Set up $selectedProvider key")
                                 }
                             if (showKeyEditor) {
                                 OutlinedTextField(
                                     value = keyDraft,
                                     onValueChange = { keyDraft = it },
-                                    label = { Text("New Groq API key") },
+                                    label = { Text("New $selectedProvider API key") },
                                     visualTransformation = PasswordVisualTransformation(),
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
@@ -231,21 +263,21 @@ class MainActivity : ComponentActivity() {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     TextButton(onClick = {
                                         runCatching {
-                                            groqKeyStore.save(keyDraft.trim())
-                                            groqKeyStore.read()
+                                            GroqKeyStore(applicationContext, selectedProvider).save(keyDraft.trim())
+                                            GroqKeyStore(applicationContext, selectedProvider).read()
                                         }
                                             .onSuccess { verified ->
                                                 apiKey = verified
                                                 keyDraft = ""
                                                 keyLoaded = verified.isNotBlank()
                                                 showKeyEditor = false
-                                                keyStatus = "Groq key saved securely"
+                                                keyStatus = "$selectedProvider key saved securely"
                                                 error = ""
                                             }
                                             .onFailure { error = "Key save failed: ${it.message}" }
                                     }, enabled = keyDraft.isNotBlank()) { Text("Save key") }
                                     TextButton(onClick = {
-                                        runCatching { groqKeyStore.clear() }
+                                        runCatching { GroqKeyStore(applicationContext, selectedProvider).clear() }
                                             .onSuccess {
                                                 apiKey = ""
                                                 keyDraft = ""
@@ -411,7 +443,38 @@ class MainActivity : ComponentActivity() {
                         }
                     } else if (showSettings) {
                         Column(Modifier.fillMaxSize().padding(insets).padding(20.dp)) {
-                            Text("Preferences and account settings", style = MaterialTheme.typography.bodyLarge)
+                            Text("Settings", style = MaterialTheme.typography.headlineSmall)
+                            Text("AI provider", style = MaterialTheme.typography.titleMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("gemini", "groq").forEach { provider ->
+                                    FilterChip(
+                                        selected = selectedProvider == provider,
+                                        onClick = {
+                                            providerSettings.select(provider)
+                                            selectedProvider = provider
+                                            apiKey = runCatching { GroqKeyStore(applicationContext, provider).read() }.getOrDefault("")
+                                            keyLoaded = apiKey.isNotBlank()
+                                            error = ""
+                                        },
+                                        label = { Text(if (provider == "gemini") "Gemini" else "Groq") }
+                                    )
+                                }
+                            }
+                            Text("Selected: $selectedProvider. AI tasks require an API key for that provider.")
+                            OutlinedTextField(value = keyDraft, onValueChange = { keyDraft = it },
+                                label = { Text("$selectedProvider API key") },
+                                visualTransformation = PasswordVisualTransformation(),
+                                modifier = Modifier.fillMaxWidth())
+                            Button(onClick = {
+                                runCatching {
+                                    GroqKeyStore(applicationContext, selectedProvider).save(keyDraft.trim())
+                                    apiKey = GroqKeyStore(applicationContext, selectedProvider).read()
+                                    keyLoaded = apiKey.isNotBlank()
+                                    keyDraft = ""
+                                    keyStatus = "Provider key saved"
+                                }.onFailure { error = "Key save failed: ${it.message}" }
+                            }, enabled = keyDraft.isNotBlank()) { Text("Save provider key") }
+                            Text("Voice provider: Android Speech (no Groq key required)")
                             Button(onClick = { exportLauncher.launch("Ignacio-AI-backup.json") }) {
                                 Text("Export Data")
                             }
@@ -462,6 +525,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
                 }
             }
         }
