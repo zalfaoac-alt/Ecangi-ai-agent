@@ -1,6 +1,7 @@
 package org.ecangi.agent
 
 import android.content.Context
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
@@ -13,7 +14,7 @@ data class PersistentTask(val id: String, val request: String, val state: TaskSt
     val createdAt: String, val updatedAt: String, val error: String? = null)
 
 /** Room-only facade. Initialization must succeed before any task operation. */
-class PersistentTaskEngine(context: Context) {
+class PersistentTaskEngine(private val context: Context) {
     private val dao: SovereignDao
     init {
         dao = SovereignDatabase.get(context).dao()
@@ -31,6 +32,25 @@ class PersistentTaskEngine(context: Context) {
         }
         check(dao.task(task.id) == task) { "READ_AFTER_WRITE_FAILED: enqueue" }
         task.toTask()
+    }
+    suspend fun enqueueWithMessage(chatId: String, request: String): PersistentTask = withContext(Dispatchers.IO) {
+        require(request.isNotBlank() && request.length <= 8000)
+        val db = SovereignDatabase.get(context)
+        val now = Instant.now().toString()
+        val entity = TaskStateEntity(UUID.randomUUID().toString(), request, TaskState.QUEUED.name, now, now, null)
+        db.withTransaction {
+            check(dao.totalTasks() < 500) { "Task storage limit reached" }
+            val conversation = dao.conversation(chatId) ?: error("Missing chat")
+            dao.insertTask(entity)
+            dao.appendEvent(entity.id, "QUEUED", "Task persisted with chat message")
+            dao.insertChatLine(ChatLineEntity(chatId, dao.chatCount(chatId) + 1, "user", request))
+            dao.updateConversation(conversation.copy(
+                updatedAt = System.currentTimeMillis(),
+                title = if (conversation.title == "New chat") request.take(60) else conversation.title
+            ))
+        }
+        check(dao.task(entity.id) == entity) { "READ_AFTER_WRITE_FAILED: enqueue" }
+        entity.toTask()
     }
     fun list(): Flow<List<PersistentTask>> = dao.allTasks().map { rows -> rows.map { it.toTask() } }
     suspend fun recordEvent(id: String, type: String, detail: String) = withContext(Dispatchers.IO) {
