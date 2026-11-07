@@ -22,6 +22,32 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                 require(query.length in 2..300) { "PLAN_VALIDATION_FAILED: web search query" }
                 ToolCall("web_search", JSONObject().put("query", query).toString())
             }
+            "contacts_search" -> {
+                require(keys == setOf("name"))
+                val value = args.getString("name").trim()
+                require(value.length in 2..100)
+                ToolCall(name, JSONObject().put("name", value).toString())
+            }
+            "device_status" -> {
+                require(keys.isEmpty())
+                ToolCall(name, "{}")
+            }
+            "read_sms_log" -> {
+                require(keys.all { it == "limit" })
+                val limit = args.optInt("limit", 10)
+                require(limit in 1..30)
+                ToolCall(name, JSONObject().put("limit", limit).toString())
+            }
+            "send_sms" -> {
+                require(keys == setOf("number", "message"))
+                require(args.getString("number").length in 3..30 && args.getString("message").length in 1..1600)
+                ToolCall(name, args.toString())
+            }
+            "make_call" -> {
+                require(keys == setOf("number"))
+                require(args.getString("number").length in 3..30)
+                ToolCall(name, args.toString())
+            }
             "clock" -> {
                 require(keys.isEmpty()) { "PLAN_VALIDATION_FAILED: clock arguments" }
                 ToolCall("clock", "")
