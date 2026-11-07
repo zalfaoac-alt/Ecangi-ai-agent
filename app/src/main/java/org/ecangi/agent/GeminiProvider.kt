@@ -8,9 +8,11 @@ import retrofit2.Call
 import retrofit2.converter.scalars.ScalarsConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.Header
+import retrofit2.http.Headers
 import retrofit2.http.POST
 
 interface GeminiService {
+    @Headers("Content-Type: application/json")
     @POST("v1beta/models/gemini-2.5-flash:generateContent")
     fun generate(@Header("x-goog-api-key") key: String, @Body body: String): Call<String>
 }
