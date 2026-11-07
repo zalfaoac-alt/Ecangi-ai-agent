@@ -76,7 +76,7 @@ class HybridExecutionGateTest {
         val notes = object : LocalAgentTool {
             override val name = "notes"
             override val description = "test notes"
-            override fun run(input: String): String {
+            override suspend fun run(input: String): String {
                 val args = JSONObject(input)
                 return if (args.getString("action") == "save")
                     JSONObject().put("saved", true).put("id", "note-1").toString()
@@ -91,7 +91,7 @@ class HybridExecutionGateTest {
         val notes = object : LocalAgentTool {
             override val name = "notes"
             override val description = "test notes"
-            override fun run(input: String): String {
+            override suspend fun run(input: String): String {
                 return if (JSONObject(input).getString("action") == "save")
                     JSONObject().put("saved", true).put("id", "note-1").toString()
                 else "[]"
