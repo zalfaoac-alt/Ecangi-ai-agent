@@ -112,13 +112,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "RELEASE_TAG=ignacio-android-${GITHUB_SHA}" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=v2.2.2" >> "$GITHUB_ENV"
       - name: Publish APK and checksum as GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           target_commitish: ${{ github.sha }}
-          name: Ignacio AI agent ${{ github.sha }}
+          name: Ignacio AI agent v2.2.2
           body: |
             Automated build from commit ${{ github.sha }} on native-android-rebuild-v1.
             Unit tests and APK assembly passed. Field testing remains required.
