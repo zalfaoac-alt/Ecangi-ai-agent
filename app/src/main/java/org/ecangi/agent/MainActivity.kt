@@ -4,7 +4,6 @@ import android.content.Intent
 import androidx.lifecycle.viewmodel.compose.viewModel
 import android.app.Activity
 import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.Manifest
