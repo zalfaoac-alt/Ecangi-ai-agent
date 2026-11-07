@@ -1,6 +1,7 @@
 package org.ecangi.agent
 import android.content.Context
 import androidx.room.withTransaction
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -11,7 +12,7 @@ class ConversationStore(context: Context) {
     init { db = SovereignDatabase.get(context) }
     private val dao get() = db.dao()
     suspend fun list(): List<Conversation> = withContext(Dispatchers.IO) {
-        dao.allConversations().map { Conversation(it.id, it.title, it.updatedAt) }
+        dao.allConversations().first().map { Conversation(it.id, it.title, it.updatedAt) }
     }
     suspend fun create(title: String = "New chat"): Conversation = withContext(Dispatchers.IO) {
         val item = ConversationEntity(UUID.randomUUID().toString(), title.take(80), System.currentTimeMillis())
@@ -19,7 +20,7 @@ class ConversationStore(context: Context) {
         Conversation(item.id, item.title, item.updatedAt)
     }
     suspend fun read(id: String): List<ChatLine> = withContext(Dispatchers.IO) {
-        dao.chatLines(id).map { ChatLine(it.role, it.content) }
+        dao.chatLines(id).first().map { ChatLine(it.role, it.content) }
     }
     suspend fun append(id: String, line: ChatLine) {
         require(line.role == "user" || line.role == "assistant")
