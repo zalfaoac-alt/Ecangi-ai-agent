@@ -336,48 +336,7 @@ class MainActivity : ComponentActivity() {
                     onStop = { voice.stop() }
                 )
 
-                CompositionLocalProvider(LocalLayoutDirection provides (if (uiLanguage == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr)) {
-                ModalNavigationDrawer(
-                    drawerState = drawerState,
-                    drawerContent = {
-                        ModalDrawerSheet(drawerContainerColor = Color(0xFF1B1753), drawerContentColor = Color.White) {
-                            Text("Ignacio", style = MaterialTheme.typography.headlineSmall,
-                                color = Color(0xFFFACC15),
-                                modifier = Modifier.padding(20.dp))
-                            HorizontalDivider()
-                            NavigationDrawerItem(label = { Text("＋ محادثة جديدة") }, selected = false, onClick = {
-                                if (!busy) {
-                                    drawerScope.launch {
-                                        val newChat = withContext(Dispatchers.IO) { chatStore.create() }
-                                        val updated = withContext(Dispatchers.IO) { chatStore.list() }
-                                        chatViewModel.showConversation(newChat.id, emptyList(), updated)
-                                        openSection("chat")
-                                    }
-                                }
-                            })
-                            NavigationDrawerItem(label = { Text("المهام") }, selected = showTasks, onClick = { openSection("tasks") })
-                            NavigationDrawerItem(label = { Text("الملاحظات") }, selected = showNotes, onClick = { openSection("notes") })
-                            NavigationDrawerItem(label = { Text("الذاكرة / السجل") }, selected = showConversations, onClick = { openSection("history") })
-                            NavigationDrawerItem(label = { Text("الإعدادات") }, selected = showSettings, onClick = { openSection("settings") })
-                        }
-                    }
-                ) {
-                Scaffold(
-                    containerColor = Color.Transparent,
-                    modifier = Modifier.background(Brush.verticalGradient(listOf(Color(0xFFF1F6FF), Color(0xFFEFE6FF), Color(0xFFFFF7D9)))),
-                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                    topBar = {
-                        Column(Modifier.fillMaxWidth().statusBarsPadding().heightIn(max = if (showSettings) 480.dp else 90.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)) {
-                            Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF155DFC), Color(0xFF7C3AED))), shape = MaterialTheme.shapes.large).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = {
-                                    drawerScope.launch { drawerState.open() }
-                                }) { Text(if (showConversations) "Back" else "☰", color = Color.White) }
-                                Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                TextButton(onClick = {
-                                    openSection(if (showTasks) "chat" else "tasks")
-                                }) { Text(if (showTasks) stringResource(R.string.chat) else stringResource(R.string.tasks), color = Color(0xFFFFE36D), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            }
-                            if (showSettings) {
+                val settingsPanel: @Composable () -> Unit = {
                                 Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleMedium)
                                 Text(stringResource(R.string.language), style = MaterialTheme.typography.titleSmall)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -497,6 +456,51 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (searchKeyStatus.isNotBlank()) Text(searchKeyStatus, style = MaterialTheme.typography.labelSmall)
                                 Spacer(Modifier.height(80.dp))
+
+                }
+                CompositionLocalProvider(LocalLayoutDirection provides (if (uiLanguage == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr)) {
+                if (showSettings) {
+                    IgnacioSettingsScreen(onBack = { openSection("chat") }, content = settingsPanel)
+                } else {
+                ModalNavigationDrawer(
+                    drawerState = drawerState,
+                    drawerContent = {
+                        ModalDrawerSheet(drawerContainerColor = Color(0xFF1B1753), drawerContentColor = Color.White) {
+                            Text("Ignacio", style = MaterialTheme.typography.headlineSmall,
+                                color = Color(0xFFFACC15),
+                                modifier = Modifier.padding(20.dp))
+                            HorizontalDivider()
+                            NavigationDrawerItem(label = { Text("＋ محادثة جديدة") }, selected = false, onClick = {
+                                if (!busy) {
+                                    drawerScope.launch {
+                                        val newChat = withContext(Dispatchers.IO) { chatStore.create() }
+                                        val updated = withContext(Dispatchers.IO) { chatStore.list() }
+                                        chatViewModel.showConversation(newChat.id, emptyList(), updated)
+                                        openSection("chat")
+                                    }
+                                }
+                            })
+                            NavigationDrawerItem(label = { Text("المهام") }, selected = showTasks, onClick = { openSection("tasks") })
+                            NavigationDrawerItem(label = { Text("الملاحظات") }, selected = showNotes, onClick = { openSection("notes") })
+                            NavigationDrawerItem(label = { Text("الذاكرة / السجل") }, selected = showConversations, onClick = { openSection("history") })
+                            NavigationDrawerItem(label = { Text("الإعدادات") }, selected = showSettings, onClick = { openSection("settings") })
+                        }
+                    }
+                ) {
+                Scaffold(
+                    containerColor = Color.Transparent,
+                    modifier = Modifier.background(Brush.verticalGradient(listOf(Color(0xFFF1F6FF), Color(0xFFEFE6FF), Color(0xFFFFF7D9)))),
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    topBar = {
+                        Column(Modifier.fillMaxWidth().statusBarsPadding().heightIn(max = if (showSettings) 480.dp else 90.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)) {
+                            Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF155DFC), Color(0xFF7C3AED))), shape = MaterialTheme.shapes.large).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = {
+                                    drawerScope.launch { drawerState.open() }
+                                }) { Text(if (showConversations) "Back" else "☰", color = Color.White) }
+                                Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                TextButton(onClick = {
+                                    openSection(if (showTasks) "chat" else "tasks")
+                                }) { Text(if (showTasks) stringResource(R.string.chat) else stringResource(R.string.tasks), color = Color(0xFFFFE36D), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             }
                         }
                     },
@@ -660,11 +664,6 @@ class MainActivity : ComponentActivity() {
                                 Text(notesText, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
-                    } else if (showSettings) {
-                        Column(Modifier.fillMaxSize().padding(insets).padding(20.dp)) {
-                            Text("Preferences and account settings", style = MaterialTheme.typography.bodyLarge)
-                            Text("Your Groq key stays encrypted on this device. Changes are optional.", style = MaterialTheme.typography.bodyMedium)
-                        }
                     } else if (showTasks) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize().padding(insets).padding(horizontal = 16.dp),
@@ -707,8 +706,26 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 } // ModalNavigationDrawer
+                } // settings vs main
                 } // Locale direction
             }
+        }
+    }
+}
+
+@Composable
+private fun IgnacioSettingsScreen(onBack: () -> Unit, content: @Composable () -> Unit) {
+    Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
+        topBar = {
+            Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF155DFC), Color(0xFF7C3AED)))).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("‹", color = Color.White, style = MaterialTheme.typography.headlineSmall) }
+                Text(stringResource(R.string.settings), color = Color.White, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    ) { innerPadding ->
+        Column(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 80.dp)) {
+            content()
         }
     }
 }
