@@ -21,6 +21,7 @@ class AndroidSpeechProvider(
     private val mainHandler = Handler(Looper.getMainLooper())
     private var localeCandidates = emptyList<String>()
     private var candidateIndex = 0
+    private var stopRequested = false
     private val mutableState = MutableStateFlow(VoiceState.IDLE)
     override val state: StateFlow<VoiceState> = mutableState
     private val mutableLevel = MutableStateFlow(0f)
@@ -33,6 +34,7 @@ class AndroidSpeechProvider(
         if (mutableState.value != VoiceState.IDLE) return
         localeCandidates = if (locale.startsWith("ar", ignoreCase = true)) listOf(locale, "ar", "ar-SA").distinct() else listOf(locale)
         candidateIndex = 0
+        stopRequested = false
         startCandidate()
     }
     private fun startCandidate() {
@@ -52,7 +54,7 @@ class AndroidSpeechProvider(
                 mutableState.value = VoiceState.IDLE
                 val languageUnavailable = error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
                     error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
-                if (languageUnavailable && candidateIndex + 1 < localeCandidates.size) {
+                if (!stopRequested && languageUnavailable && candidateIndex + 1 < localeCandidates.size) {
                     speech.destroy()
                     recognizer = null
                     candidateIndex++
@@ -77,10 +79,15 @@ class AndroidSpeechProvider(
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeCandidates[candidateIndex])
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, localeCandidates[candidateIndex])
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 60000L)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 60000L)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 60000L)
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false))
     }
     override fun stop() {
+        if (Looper.myLooper() != Looper.getMainLooper()) { mainHandler.post { stop() }; return }
         if (mutableState.value == VoiceState.LISTENING) {
+            stopRequested = true
             mutableState.value = VoiceState.PROCESSING
             recognizer?.stopListening()
         }
