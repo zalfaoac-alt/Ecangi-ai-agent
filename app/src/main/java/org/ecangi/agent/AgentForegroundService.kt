@@ -32,7 +32,7 @@ class AgentForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action != ACTION_RUN || active?.isActive == true) return START_REDELIVER_INTENT
-        val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return START_NOT_STICKY
+        val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return START_REDELIVER_INTENT
         val chatId = intent.getStringExtra(EXTRA_CHAT_ID).orEmpty()
         val launch = PendingIntent.getActivity(this, 0,
             Intent(this, MainActivity::class.java),
@@ -79,7 +79,7 @@ class AgentForegroundService : Service() {
                 runCatching { engine.fail(taskId, e.message ?: "Service execution failed") }
             } finally { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId) }
         }
-        return START_NOT_STICKY
+        return START_REDELIVER_INTENT
     }
 
     override fun onDestroy() {
