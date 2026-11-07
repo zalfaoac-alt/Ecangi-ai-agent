@@ -32,6 +32,7 @@ data class ChatLine(val role: String, val content: String)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val backupTool = DataExportImportTool(applicationContext)
         val taskEngine = PersistentTaskEngine(applicationContext)
         val chatStore = ConversationStore(applicationContext)
         val documentLibrary = DocumentLibrary(applicationContext)
@@ -45,6 +46,19 @@ class MainActivity : ComponentActivity() {
                 val approvalViewModel: MainViewModel = viewModel()
                 val approvalRequest by approvalViewModel.approvalRequest.collectAsState()
                 ApprovalDialog(approvalRequest) { id, approved -> approvalViewModel.respond(id, approved) }
+                var backupStatus by remember { mutableStateOf("") }
+                val exportLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.CreateDocument("application/json")
+                ) { uri -> if (uri != null) {
+                    runCatching { backupTool.export(uri) }.onSuccess { backupStatus = it }
+                        .onFailure { backupStatus = "Export failed: ${it.message}" }
+                } }
+                val importLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument()
+                ) { uri -> if (uri != null) {
+                    runCatching { backupTool.import(uri) }.onSuccess { backupStatus = it }
+                        .onFailure { backupStatus = "Import failed: ${it.message}" }
+                } }
                 var apiKey by remember { mutableStateOf(startupKey) }
                 var keyDraft by remember { mutableStateOf("") }
                 var voiceLocale by remember { mutableStateOf("ar-LB") }
@@ -405,6 +419,14 @@ class MainActivity : ComponentActivity() {
                     } else if (showSettings) {
                         Column(Modifier.fillMaxSize().padding(insets).padding(20.dp)) {
                             Text("Preferences and account settings", style = MaterialTheme.typography.bodyLarge)
+                            Button(onClick = { exportLauncher.launch("Ignacio-AI-backup.json") }) {
+                                Text("Export Data")
+                            }
+                            Button(onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) }) {
+                                Text("Import Data")
+                            }
+                            Text("Export is unencrypted JSON. Save it privately in Downloads or another safe location.")
+                            if (backupStatus.isNotBlank()) Text(backupStatus)
                             Text("Your Groq key stays encrypted on this device. Changes are optional.", style = MaterialTheme.typography.bodyMedium)
                         }
                     } else if (showTasks) {
