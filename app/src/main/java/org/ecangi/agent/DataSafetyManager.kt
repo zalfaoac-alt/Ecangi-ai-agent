@@ -8,7 +8,8 @@ import java.security.MessageDigest
 object DataSafetyManager {
     private val legacyNames = listOf("ignacio-tasks-v1.json", "ignacio-task-events-v1.json", "ignacio-agent-notes.json", "ignacio-chat-history-v1.json")
     @Synchronized fun protect(context: Context) {
-        val root = File(context.filesDir, "migration-backups").apply {
+        val external = context.getExternalFilesDir(null) ?: error("External backup directory unavailable")
+        val root = File(external, "migration-backups").apply {
             check(exists() || mkdirs()) { "Cannot create migration backup directory" }
         }
         val chatDir = File(context.filesDir, "conversations-v2")

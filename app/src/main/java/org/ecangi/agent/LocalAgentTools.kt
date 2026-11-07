@@ -26,32 +26,29 @@ class ClockTool : LocalAgentTool {
     override fun run(input: String): String = Instant.now().toString()
 }
 
-class LocalNotesTool(private val context: Context) : LocalAgentTool {
+class LocalNotesTool(context: Context) : LocalAgentTool {
     override val name = "notes"
-    override val description = "Save or read notes in private app storage"
-    private val file: File get() = File(context.filesDir, "ignacio-agent-notes.json")
-    override fun run(input: String): String {
+    override val description = "Save and read notes in Room"
+    private val dao: SovereignDao
+    init { SovereignMigration.ensure(context); dao = SovereignDatabase.get(context).dao() }
+    override fun run(input: String): String = kotlinx.coroutines.runBlocking {
         val args = JSONObject(input)
-        return when (args.getString("action")) {
+        when (args.getString("action")) {
             "save" -> {
-                val text = args.getString("text")
-                require(text.isNotBlank() && text.length <= 4000) { "Note must be 1-4000 characters" }
-                val notes = readNotes()
-                require(notes.length() < 200) { "Notes capacity reached" }
+                val value = args.getString("text")
+                require(value.isNotBlank() && value.length <= 4000)
+                check(dao.noteCount() < 200)
                 val id = java.util.UUID.randomUUID().toString()
-                notes.put(JSONObject().put("id", id).put("createdAt", Instant.now().toString()).put("text", text))
-                val temp = File(context.filesDir, "ignacio-agent-notes.tmp")
-                temp.writeText(notes.toString(), Charsets.UTF_8)
-                check(temp.renameTo(file)) { "Unable to atomically replace notes file" }
-                UnifiedStateMachine.requireVerifiedWrite(notes.toString(), readNotes().toString(), "notes")
+                dao.insertNote(NoteEntity(id, Instant.now().toString(), value))
+                check(dao.allNotes().any { it.id == id && it.text == value })
                 JSONObject().put("id", id).put("saved", true).toString()
             }
-            "read" -> readNotes().toString()
-            else -> error("Unsupported notes action: ${args.getString("action")}")
+            "read" -> JSONArray().also { result ->
+                dao.allNotes().forEach { result.put(JSONObject().put("id", it.id).put("createdAt", it.createdAt).put("text", it.text)) }
+            }.toString()
+            else -> error("Unsupported notes action")
         }
     }
-    private fun readNotes(): JSONArray =
-        if (file.exists()) JSONArray(file.readText(Charsets.UTF_8)) else JSONArray()
 }
 
 class AgentToolRegistry(tools: List<LocalAgentTool>) {

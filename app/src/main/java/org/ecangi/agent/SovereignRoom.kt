@@ -16,10 +16,27 @@ data class TaskStateEntity(@PrimaryKey val id: String, val request: String, val 
 @Entity(tableName = "task_events", primaryKeys = ["taskId", "ordinal"])
 data class TaskEventEntity(val taskId: String, val ordinal: Int, val type: String,
                            val at: String, val detail: String)
+@Entity(tableName = "conversations")
+data class ConversationEntity(@PrimaryKey val id: String, val title: String, val updatedAt: Long)
+@Entity(tableName = "chat_lines", primaryKeys = ["conversationId", "ordinal"])
+data class ChatLineEntity(val conversationId: String, val ordinal: Int, val role: String, val content: String)
+@Entity(tableName = "notes")
+data class NoteEntity(@PrimaryKey val id: String, val createdAt: String, val text: String)
 @Entity(tableName = "migration_markers")
 data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: String)
 
 @Dao interface SovereignDao {
+    @Query("SELECT * FROM conversations ORDER BY updatedAt DESC") suspend fun allConversations(): List<ConversationEntity>
+    @Query("SELECT * FROM conversations WHERE id = :id") suspend fun conversation(id: String): ConversationEntity?
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertConversation(item: ConversationEntity)
+    @Update suspend fun updateConversation(item: ConversationEntity)
+    @Query("SELECT * FROM chat_lines WHERE conversationId = :id ORDER BY ordinal") suspend fun chatLines(id: String): List<ChatLineEntity>
+    @Query("SELECT COUNT(*) FROM chat_lines WHERE conversationId = :id") suspend fun chatCount(id: String): Int
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertChatLine(item: ChatLineEntity)
+    @Query("SELECT * FROM notes ORDER BY createdAt") suspend fun allNotes(): List<NoteEntity>
+    @Query("SELECT COUNT(*) FROM notes") suspend fun noteCount(): Int
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertNote(item: NoteEntity)
+
     @Upsert suspend fun upsertMemory(entity: MemoryEntity)
     @Query("SELECT * FROM memories WHERE id = :id") suspend fun memory(id: String): MemoryEntity?
     @Query("SELECT * FROM memories WHERE content LIKE '%' || :query || '%' ORDER BY createdAt DESC LIMIT :limit")
@@ -44,7 +61,7 @@ data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: Str
     @Query("SELECT * FROM task_states ORDER BY createdAt") suspend fun allTasks(): List<TaskStateEntity>
 }
 @Database(entities = [MemoryEntity::class, TaskStateEntity::class, TaskEventEntity::class,
-    MigrationMarkerEntity::class], version = 1, exportSchema = false)
+    MigrationMarkerEntity::class, ConversationEntity::class, ChatLineEntity::class, NoteEntity::class], version = 2, exportSchema = false)
 abstract class SovereignDatabase : RoomDatabase() {
     abstract fun dao(): SovereignDao
     companion object {
@@ -55,7 +72,13 @@ abstract class SovereignDatabase : RoomDatabase() {
         fun get(context: Context): SovereignDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(context.applicationContext, SovereignDatabase::class.java,
-                    "ignacio-sovereign-v1.db").build().also { instance = it }
+                    "ignacio-sovereign-v1.db").addMigrations(object : androidx.room.migration.Migration(1, 2) {
+                        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            db.execSQL("CREATE TABLE IF NOT EXISTS conversations (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
+                            db.execSQL("CREATE TABLE IF NOT EXISTS chat_lines (conversationId TEXT NOT NULL, ordinal INTEGER NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY(conversationId, ordinal))")
+                            db.execSQL("CREATE TABLE IF NOT EXISTS notes (id TEXT NOT NULL PRIMARY KEY, createdAt TEXT NOT NULL, text TEXT NOT NULL)")
+                        }
+                    }).build().also { instance = it }
             }
     }
 }
