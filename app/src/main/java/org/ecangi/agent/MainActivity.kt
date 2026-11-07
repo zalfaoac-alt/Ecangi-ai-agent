@@ -97,6 +97,18 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             IgnacioTheme {
+                val phonePermissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestMultiplePermissions()
+                ) { /* Denied permissions leave corresponding tools unavailable. */ }
+                LaunchedEffect(Unit) {
+                    val preferences = getSharedPreferences("ignacio-phone-permissions-v181", MODE_PRIVATE)
+                    if (!preferences.getBoolean("requested", false)) {
+                        preferences.edit().putBoolean("requested", true).apply()
+                        val missing = arrayOf(Manifest.permission.SEND_SMS, Manifest.permission.CALL_PHONE, Manifest.permission.READ_SMS)
+                            .filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
+                        if (missing.isNotEmpty()) phonePermissionLauncher.launch(missing.toTypedArray())
+                    }
+                }
                 val approvalPrompt by AgentApprovalCoordinator.pending.collectAsState()
                 if (approvalPrompt != null) {
                     AlertDialog(
