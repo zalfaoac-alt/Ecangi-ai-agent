@@ -49,7 +49,7 @@ class AgentForegroundService : Service() {
                 SovereignMigration.ensure(applicationContext)
                 val task = engine.list().first().firstOrNull { it.id == taskId } ?: return@launch
                 if (task.state == TaskState.RUNNING) {
-                    engine.recoverInterrupted()
+                    engine.recoverInterrupted(taskId)
                     return@launch
                 }
                 if (task.state != TaskState.QUEUED) return@launch
