@@ -2,6 +2,8 @@ package org.ecangi.agent
 
 import android.content.Context
 import androidx.room.withTransaction
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -12,18 +14,14 @@ class RoomChatRepository(context: Context) {
     init { db = SovereignDatabase.get(context) }
     private val dao get() = db.dao()
 
-    suspend fun list(): List<Conversation> = withContext(Dispatchers.IO) {
-        dao.allConversations().map { Conversation(it.id, it.title, it.updatedAt) }
-    }
+    fun list(): Flow<List<Conversation>> = dao.allConversations().map { rows -> rows.map { Conversation(it.id, it.title, it.updatedAt) } }
     suspend fun create(title: String = "New chat"): Conversation = withContext(Dispatchers.IO) {
         val entity = ConversationEntity(UUID.randomUUID().toString(),
             title.take(80), System.currentTimeMillis())
         dao.insertConversation(entity)
         Conversation(entity.id, entity.title, entity.updatedAt)
     }
-    suspend fun read(id: String): List<ChatLine> = withContext(Dispatchers.IO) {
-        dao.chatLines(id).map { ChatLine(it.role, it.content) }
-    }
+    fun read(id: String): Flow<List<ChatLine>> = dao.chatLines(id).map { rows -> rows.map { ChatLine(it.role, it.content) } }
     suspend fun append(id: String, line: ChatLine) = withContext(Dispatchers.IO) {
         require(line.role == "user" || line.role == "assistant")
         db.withTransaction {
