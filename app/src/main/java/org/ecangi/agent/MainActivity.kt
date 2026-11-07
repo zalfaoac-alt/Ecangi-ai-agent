@@ -68,6 +68,9 @@ class MainActivity : ComponentActivity() {
         val searchKeyStore = GroqKeyStore(applicationContext, "tavily-key.enc", "ignacio-tavily-key-v1")
         val geminiKeyStore = GroqKeyStore(applicationContext, "gemini-key.enc", "ignacio-gemini-key-v1")
         val providerPreferences = getSharedPreferences("ignacio-providers-v1", MODE_PRIVATE)
+        // E1: request once; a denial never blocks normal app use.
+        val permissionPrefs = getSharedPreferences("ignacio-e1-permissions", MODE_PRIVATE)
+
         lifecycleScope.launch(Dispatchers.IO) { runCatching { AgentProcessState.recoverOnce(taskEngine) } }
         val startupKeyResult = runCatching { groqKeyStore.read() }
         val startupKey = startupKeyResult.getOrDefault("")
@@ -81,6 +84,16 @@ class MainActivity : ComponentActivity() {
                 }
             }.onFailure { android.util.Log.e("IgnacioMemory", "Background import failed", it) }
         }.start()
+
+        // Ask for sensitive permissions only once. Both are optional; tools still verify access.
+        if (!permissionPrefs.getBoolean("asked", false)) {
+            permissionPrefs.edit().putBoolean("asked", true).apply()
+            val missing = arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG)
+                .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+            if (missing.isNotEmpty()) {
+                androidx.core.app.ActivityCompat.requestPermissions(this, missing.toTypedArray(), 1800)
+            }
+        }
 
         setContent {
             IgnacioTheme {
