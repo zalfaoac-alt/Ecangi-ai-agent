@@ -298,7 +298,11 @@ class MainActivity : ComponentActivity() {
                             if (chatViewModel.chat.value.currentChatId == chatId) chatViewModel.appendMessage(ChatLine("user", prompt))
                             tasks.clear()
                             tasks.addAll(updatedTasks)
-                            executeTask(task, key, emptyList())
+                            val serviceIntent = Intent(this@MainActivity, AgentForegroundService::class.java)
+                                .putExtra(AgentForegroundService.EXTRA_TASK_ID, task.id)
+                                .putExtra(AgentForegroundService.EXTRA_CONVERSATION_ID, chatId)
+                            ContextCompat.startForegroundService(this@MainActivity, serviceIntent)
+                            chatViewModel.setBusy(false)
                         }.onFailure {
                             error = "Could not save message: ${it.message}"
                             chatViewModel.setBusy(false)
@@ -306,6 +310,19 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                LaunchedEffect(Unit) {
+                    AgentTaskDatabase.get(applicationContext).tasks().observeAll().collect { records ->
+                        withContext(Dispatchers.Main) {
+                            if (records.isNotEmpty()) {
+                                refreshTasks()
+                                val current = chatViewModel.chat.value.currentChatId
+                                if (current.isNotBlank()) {
+                                    chatViewModel.refreshMessagesIfCurrent(current, chatStore.read(current))
+                                }
+                            }
+                        }
+                    }
+                }
                 val notificationPermission = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
                 ) { granted ->
