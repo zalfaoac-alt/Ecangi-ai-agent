@@ -30,13 +30,24 @@ data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: Str
     @Query("SELECT * FROM migration_markers WHERE source = :source") suspend fun marker(source: String): MigrationMarkerEntity?
     @Query("SELECT COUNT(*) FROM task_states WHERE id IN (:ids)") suspend fun countTasks(ids: List<String>): Int
     @Query("SELECT COUNT(*) FROM task_events WHERE taskId = :id") suspend fun eventCount(id: String): Int
+    @Query("SELECT * FROM task_states WHERE id = :id") suspend fun task(id: String): TaskStateEntity?
+    @Query("SELECT COUNT(*) FROM task_states") suspend fun totalTasks(): Int
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertTask(task: TaskStateEntity)
+    @Update suspend fun updateTask(task: TaskStateEntity)
+    @Query("SELECT * FROM task_states WHERE state = 'RUNNING'") suspend fun runningTasks(): List<TaskStateEntity>
+    @Query("SELECT * FROM task_events WHERE taskId = :id ORDER BY ordinal") suspend fun eventsFor(id: String): List<TaskEventEntity>
+    @Query("SELECT COALESCE(MAX(ordinal), 0) FROM task_events WHERE taskId = :id") suspend fun maxOrdinal(id: String): Int
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertEvent(event: TaskEventEntity)
+    suspend fun appendEvent(id: String, type: String, detail: String) {
+        insertEvent(TaskEventEntity(id, maxOrdinal(id) + 1, type, java.time.Instant.now().toString(), detail))
+    }
     @Query("SELECT * FROM task_states ORDER BY createdAt") suspend fun allTasks(): List<TaskStateEntity>
 }
 @Database(entities = [MemoryEntity::class, TaskStateEntity::class, TaskEventEntity::class,
     MigrationMarkerEntity::class], version = 1, exportSchema = false)
 abstract class SovereignDatabase : RoomDatabase() {
     abstract fun dao(): SovereignDao
-    companion object {
+    companion object {\n        suspend fun getContextTransaction(dao: SovereignDao, block: suspend () -> Unit) {\n            instance?.withTransaction { block() } ?: error("Room not initialized")\n        }
         @Volatile private var instance: SovereignDatabase? = null
         fun get(context: Context): SovereignDatabase =
             instance ?: synchronized(this) {
@@ -61,7 +72,7 @@ class JsonToRoomImporter(private val context: Context, private val db: Sovereign
     suspend fun importExisting(): Int = withContext(Dispatchers.IO) {
         val tasksFile = File(context.filesDir, "ignacio-tasks-v1.json")
         val eventsFile = File(context.filesDir, "ignacio-task-events-v1.json")
-        if (!tasksFile.exists()) return@withContext 0
+        if (!tasksFile.exists()) {\n            check(!eventsFile.exists() || eventsFile.length() == 0L) { "Orphaned legacy events" }\n            return@withContext 0\n        }
         val tasksBytes = tasksFile.readBytes()
         val eventsBytes = if (eventsFile.exists()) eventsFile.readBytes() else ByteArray(0)
         val digest = java.security.MessageDigest.getInstance("SHA-256")
@@ -85,11 +96,11 @@ class JsonToRoomImporter(private val context: Context, private val db: Sovereign
             ordinals[id] = next
             TaskEventEntity(id, next, j.getString("type"), j.getString("at"), j.getString("detail"))
         }
-        db.withTransaction {
-            db.dao().upsertTasks(taskRows)
+        require(eventRows.all { row -> taskRows.any { it.id == row.taskId } }) { "Orphan event" }\n        db.withTransaction {
+            check(db.dao().totalTasks() == 0 || db.dao().marker(source) != null) { "Room already contains tasks without migration marker" }\n            db.dao().upsertTasks(taskRows)
             db.dao().upsertEvents(eventRows)
             check(taskRows.isEmpty() || db.dao().countTasks(taskRows.map { it.id }) == taskRows.size)
-            for ((id, count) in ordinals) check(db.dao().eventCount(id) >= count)
+            for ((id, count) in ordinals) check(db.dao().eventCount(id) == count)
             db.dao().mark(MigrationMarkerEntity(source, hash))
         }
         // Never delete the original JSON files.

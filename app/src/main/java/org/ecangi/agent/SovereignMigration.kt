@@ -1,0 +1,23 @@
+package org.ecangi.agent
+
+import android.content.Context
+import kotlinx.coroutines.runBlocking
+
+/** Process-wide barrier: no task operations until verified import completes. */
+object SovereignMigration {
+    @Volatile private var ready = false
+    @Synchronized fun ensure(context: Context) {
+        if (ready) return
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences("ignacio-sovereign", Context.MODE_PRIVATE)
+        val db = SovereignDatabase.get(app)
+        // Even if prefs is true, the DB marker is checked by the importer.
+        runBlocking {
+            JsonToRoomImporter(app, db).importExisting()
+        }
+        check(prefs.edit().putBoolean("is_json_migrated", true).commit()) {
+            "Unable to persist migration completion"
+        }
+        ready = true
+    }
+}

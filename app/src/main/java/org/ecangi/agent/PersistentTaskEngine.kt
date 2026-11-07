@@ -1,149 +1,81 @@
 package org.ecangi.agent
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.File
+import kotlinx.coroutines.runBlocking
 import java.time.Instant
 import java.util.UUID
 
 enum class TaskState { QUEUED, RUNNING, COMPLETED, FAILED }
+data class PersistentTask(val id: String, val request: String, val state: TaskState,
+    val createdAt: String, val updatedAt: String, val error: String? = null)
 
-data class PersistentTask(
-    val id: String,
-    val request: String,
-    val state: TaskState,
-    val createdAt: String,
-    val updatedAt: String,
-    val error: String? = null
-)
-
+/** Room-only facade. Initialization must succeed before any task operation. */
 class PersistentTaskEngine(context: Context) {
-    private val directory = context.filesDir
-    private val tasksFile = File(directory, "ignacio-tasks-v1.json")
-    private val eventsFile = File(directory, "ignacio-task-events-v1.json")
-    private val lock = Any()
-
-    fun enqueue(request: String): PersistentTask = synchronized(lock) {
-        require(request.isNotBlank() && request.length <= 8000) { "Task request must be 1-8000 characters" }
-        val tasks = readArray(tasksFile)
-        require(tasks.length() < 500) { "Task storage limit reached" }
+    private val dao: SovereignDao
+    init {
+        SovereignMigration.ensure(context.applicationContext)
+        dao = SovereignDatabase.get(context).dao()
+    }
+    private fun TaskStateEntity.toTask() = PersistentTask(id, request, TaskState.valueOf(state),
+        createdAt, updatedAt, error)
+    @Synchronized fun enqueue(request: String): PersistentTask = runBlocking {
+        require(request.isNotBlank() && request.length <= 8000)
         val now = Instant.now().toString()
-        val id = UUID.randomUUID().toString()
-        val task = JSONObject()
-            .put("id", id).put("request", request).put("state", TaskState.QUEUED.name)
-            .put("createdAt", now).put("updatedAt", now).put("error", JSONObject.NULL)
-        tasks.put(task)
-        writeArray(tasksFile, tasks)
-        check(readArray(tasksFile).let { saved -> (0 until saved.length()).any { listOf("id", "request", "state", "createdAt", "updatedAt", "error").all { key -> saved.getJSONObject(it).has(key) && saved.getJSONObject(it).opt(key) == task.opt(key) } } }) { "READ_AFTER_WRITE_FAILED: enqueue" }
-        appendEvent(id, "QUEUED", "Task persisted before execution")
-        toTask(task)
+        val task = TaskStateEntity(UUID.randomUUID().toString(), request, TaskState.QUEUED.name, now, now, null)
+        SovereignDatabase.getContextTransaction(dao) {
+            check(dao.totalTasks() < 500) { "Task storage limit reached" }
+            dao.insertTask(task)
+            dao.appendEvent(task.id, "QUEUED", "Task persisted before execution")
+        }
+        check(dao.task(task.id) == task) { "READ_AFTER_WRITE_FAILED: enqueue" }
+        task.toTask()
     }
-
-    fun list(): List<PersistentTask> = synchronized(lock) {
-        val array = readArray(tasksFile)
-        (0 until array.length()).map { toTask(array.getJSONObject(it)) }
+    @Synchronized fun list(): List<PersistentTask> = runBlocking { dao.allTasks().map { it.toTask() } }
+    @Synchronized fun events(taskId: String): List<String> = runBlocking {
+        dao.eventsFor(taskId).map {
+            org.json.JSONObject().put("taskId", it.taskId).put("type", it.type)
+                .put("at", it.at).put("detail", it.detail).toString()
+        }
     }
-
-    fun events(taskId: String): List<String> = synchronized(lock) {
-        val array = readArray(eventsFile)
-        (0 until array.length()).map { array.getJSONObject(it) }
-            .filter { it.getString("taskId") == taskId }
-            .map { it.toString() }
-    }
-
-    // Interrupted RUNNING tasks are re-queued; never falsely marked completed.
-    fun recoverInterrupted(): Int = synchronized(lock) {
-        val tasks = readArray(tasksFile)
-        var count = 0
-        for (i in 0 until tasks.length()) {
-            val task = tasks.getJSONObject(i)
-            if (task.getString("state") == TaskState.RUNNING.name) {
+    @Synchronized fun recoverInterrupted(): Int = runBlocking {
+        val running = dao.runningTasks()
+        SovereignDatabase.getContextTransaction(dao) {
+            running.forEach {
                 UnifiedStateMachine.requireTransition(TaskState.RUNNING, TaskState.QUEUED)
-                task.put("state", TaskState.QUEUED.name)
-                task.put("updatedAt", Instant.now().toString())
-                count++
+                dao.updateTask(it.copy(state = TaskState.QUEUED.name, updatedAt = Instant.now().toString()))
+                dao.appendEvent(it.id, "RECOVERED", "Interrupted task queued for explicit retry")
             }
         }
-        if (count > 0) {
-            writeArray(tasksFile, tasks)
-            for (i in 0 until tasks.length()) {
-                val task = tasks.getJSONObject(i)
-                if (task.getString("state") == TaskState.QUEUED.name &&
-                    !hasEvent(task.getString("id"), "RECOVERED")) {
-                    appendEvent(task.getString("id"), "RECOVERED", "Interrupted task queued for explicit retry")
-                }
-            }
-        }
-        count
+        running.size
     }
-
-    fun start(id: String): PersistentTask = transition(id, setOf(TaskState.QUEUED), TaskState.RUNNING, null)
-
-    fun finish(id: String, result: AgentResult): PersistentTask = synchronized(lock) {
-        // Persist the execution log before marking a task complete.
-        result.steps.forEach { appendEvent(id, "EXECUTION", it.take(12000)) }
+    @Synchronized fun start(id: String): PersistentTask = transition(id, setOf(TaskState.QUEUED), TaskState.RUNNING, null)
+    @Synchronized fun finish(id: String, result: AgentResult): PersistentTask = runBlocking {
         val failed = !result.succeeded || result.steps.any {
-            it.contains("status=FAILED") || it.contains("status=PLAN_VALIDATION_FAILED") || it.contains("PLAN_VALIDATION_FAILED") || it.contains("status=FAILED tool")
+            it.contains("status=FAILED") || it.contains("PLAN_VALIDATION_FAILED")
         }
-        transition(id, setOf(TaskState.RUNNING), if (failed) TaskState.FAILED else TaskState.COMPLETED,
-            if (failed) result.answer.take(2000) else null)
+        val next = if (failed) TaskState.FAILED else TaskState.COMPLETED
+        SovereignDatabase.getContextTransaction(dao) {
+            val current = dao.task(id) ?: error("Unknown task id: $id")
+            check(current.state == TaskState.RUNNING.name)
+            result.steps.forEach { dao.appendEvent(id, "EXECUTION", it.take(12000)) }
+            UnifiedStateMachine.requireTransition(TaskState.RUNNING, next)
+            dao.updateTask(current.copy(state = next.name, updatedAt = Instant.now().toString(),
+                error = if (failed) result.answer.take(2000) else null))
+            dao.appendEvent(id, next.name, if (failed) result.answer.take(2000) else "State transition persisted")
+        }
+        (dao.task(id) ?: error("Task disappeared")).toTask()
     }
-
-    fun fail(id: String, message: String): PersistentTask = transition(
-        id, setOf(TaskState.RUNNING), TaskState.FAILED, message.take(2000)
-    )
-
-    private fun transition(id: String, allowed: Set<TaskState>, next: TaskState, error: String?): PersistentTask =
-        synchronized(lock) {
-            val tasks = readArray(tasksFile)
-            val index = (0 until tasks.length()).firstOrNull {
-                tasks.getJSONObject(it).getString("id") == id
-            } ?: error("Unknown task id: $id")
-            val task = tasks.getJSONObject(index)
-            val current = TaskState.valueOf(task.getString("state"))
-            require(current in allowed) { "Invalid task transition: $current -> $next" }
+    @Synchronized fun fail(id: String, message: String): PersistentTask =
+        transition(id, setOf(TaskState.RUNNING), TaskState.FAILED, message.take(2000))
+    private fun transition(id: String, allowed: Set<TaskState>, next: TaskState, error: String?): PersistentTask = runBlocking {
+        SovereignDatabase.getContextTransaction(dao) {
+            val task = dao.task(id) ?: error("Unknown task id: $id")
+            val current = TaskState.valueOf(task.state)
+            require(current in allowed) { "Invalid transition $current -> $next" }
             UnifiedStateMachine.requireTransition(current, next)
-            task.put("state", next.name).put("updatedAt", Instant.now().toString())
-                .put("error", error ?: JSONObject.NULL)
-            writeArray(tasksFile, tasks)
-            val persisted = readArray(tasksFile)
-            check((0 until persisted.length()).any { listOf("id", "request", "state", "createdAt", "updatedAt", "error").all { key -> persisted.getJSONObject(it).has(key) && persisted.getJSONObject(it).opt(key) == task.opt(key) } }) { "READ_AFTER_WRITE_FAILED: task transition" }
-            appendEvent(id, next.name, error ?: "State transition persisted")
-            toTask(task)
+            dao.updateTask(task.copy(state = next.name, updatedAt = Instant.now().toString(), error = error))
+            dao.appendEvent(id, next.name, error ?: "State transition persisted")
         }
-
-    private fun hasEvent(id: String, type: String): Boolean {
-        val events = readArray(eventsFile)
-        return (0 until events.length()).any {
-            val event = events.getJSONObject(it)
-            event.getString("taskId") == id && event.getString("type") == type
-        }
+        (dao.task(id) ?: error("Task disappeared")).toTask()
     }
-
-    private fun appendEvent(id: String, type: String, detail: String) {
-        val events = readArray(eventsFile)
-        events.put(JSONObject().put("taskId", id).put("type", type)
-            .put("at", Instant.now().toString()).put("detail", detail))
-        writeArray(eventsFile, events)
-    }
-
-    private fun readArray(file: File): JSONArray =
-        if (file.exists()) JSONArray(file.readText(Charsets.UTF_8)) else JSONArray()
-
-    private fun writeArray(file: File, value: JSONArray) {
-        val temp = File(directory, file.name + ".tmp")
-        temp.writeText(value.toString(), Charsets.UTF_8)
-        check(temp.renameTo(file)) { "Failed to persist ${file.name}" }
-        UnifiedStateMachine.requireVerifiedWrite(value.toString(), readArray(file).toString(), file.name)
-    }
-
-    private fun toTask(json: JSONObject) = PersistentTask(
-        id = json.getString("id"),
-        request = json.getString("request"),
-        state = TaskState.valueOf(json.getString("state")),
-        createdAt = json.getString("createdAt"),
-        updatedAt = json.getString("updatedAt"),
-        error = json.optString("error").takeIf { it.isNotEmpty() && it != "null" }
-    )
 }

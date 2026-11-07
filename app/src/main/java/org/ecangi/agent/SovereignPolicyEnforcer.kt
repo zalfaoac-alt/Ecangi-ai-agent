@@ -15,6 +15,16 @@ object SovereignPolicyEnforcer {
     private val restricted = setOf("send_sms", "send_email", "place_call", "external_contact")
     private val forbidden = setOf("banking", "payment", "financial_account", "transfer_money", "sign_legal")
     fun requiresApproval(tool: String): Boolean = tool in restricted
+    fun checkRegisteredTool(tool: LocalAgentTool) {
+        if (tool.name in forbidden) error("SOVEREIGN_DENIED: prohibited")
+        if (tool.name in restricted) {
+            check(tool is SovereignLocalTool && tool.riskLevel == RiskLevel.HIGH_RISK) {
+                "SOVEREIGN_DENIED: high-risk tool not protected"
+            }
+        } else if (tool is SovereignLocalTool && tool.riskLevel == RiskLevel.HIGH_RISK) {
+            error("SOVEREIGN_DENIED: unclassified high-risk tool")
+        }
+    }
     fun checkAllowed(tool: String) {
         require(tool !in forbidden) { "SOVEREIGN_DENIED: prohibited action" }
         require(tool !in restricted) { "SOVEREIGN_DENIED: approval required" }

@@ -11,8 +11,8 @@ android {
         applicationId = "org.ignacio.aiagent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0-tasks-voice"
+        versionCode = 4
+        versionName = "2.1.0"
     }
     signingConfigs {
         create("stable") {
