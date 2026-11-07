@@ -1,4 +1,4 @@
-name: Ignacio Android APK v1.8.0
+name: Ignacio Android APK v1.8.1
 on:
   push:
     branches:
@@ -27,6 +27,6 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Ignacio-AI-agent-v1.8.0-debug
+          name: Ignacio-AI-agent-v1.8.1-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
