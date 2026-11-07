@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.telephony.SmsManager
 import androidx.core.content.ContextCompat
-import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 
 /** No SMS is sent without a per-message, in-session approval and Android permission. */
@@ -13,7 +12,7 @@ class SendSMSTool(private val context: Context) : SovereignLocalTool {
     override val name = "send_sms"
     override val description = "Send SMS only after explicit approval of recipient and complete message"
     override val riskLevel = RiskLevel.HIGH_RISK
-    override fun run(input: String): String = runBlocking {
+    override suspend fun run(input: String): String {
         val args = JSONObject(input)
         val destination = args.getString("destination").trim()
         val body = args.getString("message")
