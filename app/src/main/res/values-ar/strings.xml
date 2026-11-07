@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings">الإعدادات</string>
+    <string name="language">لغة التطبيق</string>
+    <string name="tasks">المهام</string>
+    <string name="chat">المحادثة</string>
+    <string name="message">الرسالة</string>
+    <string name="send">إرسال</string>
+    <string name="voice">الصوت</string>
+    <string name="ai_provider">مزود الذكاء الاصطناعي</string>
+    <string name="voice_recognition">التعرف الصوتي</string>
+    <string name="web_search">البحث عبر الإنترنت (مفتاح Tavily اختياري)</string>
+    <string name="new_chat">محادثة جديدة</string>
+    <string name="notes">الملاحظات</string>
+    <string name="history">السجل</string>
+    <string name="my_files">ملفاتي</string>
+    <string name="help">كيف يمكنني مساعدتك؟</string>
+    <string name="running">جارٍ التنفيذ...</string>
+    <string name="recording">جارٍ التسجيل — اضغط إيقاف للتفريغ</string>
+</resources>
