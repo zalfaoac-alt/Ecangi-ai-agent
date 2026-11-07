@@ -51,7 +51,7 @@ class ContinuousVoiceRecognizer(
         if (enabled) return@launch
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             onFailure("Speech recognition service is unavailable")
-            return@main
+            return@launch
         }
         enabled = true
         locale = language
@@ -112,7 +112,7 @@ class ContinuousVoiceRecognizer(
                 scheduleNext(200L)
             }
             override fun onError(error: Int) {
-                Log.e("IgnacioVoice", "Error: $error")
+                Log.e("VOICE_DEBUG", "Error: $error")
                 partialState.value = ""
                 if (!current()) return
                 clearWatchdog()
