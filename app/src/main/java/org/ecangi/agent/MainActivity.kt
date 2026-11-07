@@ -90,7 +90,10 @@ class MainActivity : ComponentActivity() {
                 }
                 val voiceState by voice.state.collectAsState()
                 val partialVoice by voice.partial.collectAsState()
-                DisposableEffect(voice) { onDispose { voice.stop() } }
+                DisposableEffect(voice, page) {
+                    if (page != "Chat") voice.stop()
+                    onDispose { voice.stop() }
+                }
                 val micPermission = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
                 ) { allowed ->
