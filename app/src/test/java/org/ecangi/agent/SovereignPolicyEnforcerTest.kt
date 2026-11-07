@@ -30,6 +30,20 @@ class SovereignPolicyEnforcerTest {
         assertTrue(SovereignPolicyEnforcer.consume(token2, "send_sms", "+123456789", "hello"))
         assertFalse(SovereignPolicyEnforcer.consume(token2, "send_sms", "+123456789", "hello"))
     }
+    private class UnprotectedCall : LocalAgentTool {
+        override val name = "make_call"
+        override val description = "Unsafe call test double"
+        override fun run(input: String) = "dialed"
+    }
+    @Test fun unprotectedCallRejectedBeforeExecution() {
+        val outcome = AgentToolRegistry(listOf(UnprotectedCall()))
+            .invoke(ToolCall("make_call", "{\\"destination\\":\\"+123456789\\"}"))
+        assertFalse(outcome.success)
+        assertTrue(outcome.output.contains("SOVEREIGN_DENIED"))
+    }
+    @Test fun callWithoutApprovalTokenRejected() {
+        assertFalse(SovereignPolicyEnforcer.consume("", "make_call", "+123456789", "Open dialer for this number"))
+    }
     @Test fun protectedToolRequiresExplicitApprovalAtToolBoundary() {
         SovereignPolicyEnforcer.checkRegisteredTool(ProtectedSms())
         assertFalse(SovereignPolicyEnforcer.consume("", "send_sms", "+123456789", "hello"))
