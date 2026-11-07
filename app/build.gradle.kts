@@ -11,8 +11,8 @@ android {
         applicationId = "org.ignacio.aiagent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "2.1.5"
+        versionCode = 14
+        versionName = "2.2.0"
     }
     signingConfigs {
         create("stable") {
@@ -42,6 +42,7 @@ android {
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
