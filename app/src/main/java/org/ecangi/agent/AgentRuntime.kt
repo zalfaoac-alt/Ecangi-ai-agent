@@ -65,7 +65,7 @@ class AgentRuntime(
     private val transport: ChatTransport = GroqTransport(),
     private val tools: AgentToolRegistry
 ) {
-    fun execute(key: String, goal: String, history: List<ChatLine> = emptyList()): AgentResult =
+    suspend fun execute(key: String, goal: String, history: List<ChatLine> = emptyList()): AgentResult =
         AgentReasoningLoop(transport, tools).run(key, goal, history)
 
     private fun parsePlan(raw: String): List<ExecutionStep> {
