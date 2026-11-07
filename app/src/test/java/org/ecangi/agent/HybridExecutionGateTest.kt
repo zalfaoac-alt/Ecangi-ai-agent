@@ -20,59 +20,59 @@ class HybridExecutionGateTest {
         try { block(); fail("Expected validation rejection") } catch (_: IllegalArgumentException) { }
     }
 
-    @Test fun successfulClockRecorded() = kotlinx.coroutines.runBlocking {
+    @Test fun successfulClockRecorded() = kotlinx.coroutines.test.runTest {
         val tool = FakeTool("clock")
         val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "What time?")
         assertTrue(gate.execute(decision("clock")).success)
         assertEquals(1, tool.calls)
         assertEquals(listOf("verified"), gate.verified["clock"])
     }
-    @Test fun unknownToolCannotExecute() = kotlinx.coroutines.runBlocking {
+    @Test fun unknownToolCannotExecute() = kotlinx.coroutines.test.runTest {
         val tool = FakeTool("clock")
         val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "hello")
         rejects { gate.execute(decision("shell")) }
         assertEquals(0, tool.calls)
         assertTrue(gate.verified.isEmpty())
     }
-    @Test fun invalidArgumentsCannotExecute() = kotlinx.coroutines.runBlocking {
+    @Test fun invalidArgumentsCannotExecute() = kotlinx.coroutines.test.runTest {
         val tool = FakeTool("clock")
         val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "hello")
         rejects { gate.execute(decision("clock", "{\"extra\":true}")) }
         assertEquals(0, tool.calls)
     }
-    @Test fun missingOrMalformedArgumentsCannotExecute() = kotlinx.coroutines.runBlocking {
+    @Test fun missingOrMalformedArgumentsCannotExecute() = kotlinx.coroutines.test.runTest {
         val tool = FakeTool("clock")
         val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "hello")
         rejects { AgentDecision.parse(JSONObject().put("type","tool").put("tool","clock").toString()) }
         rejects { AgentDecision.parse(JSONObject().put("type","tool").put("tool","clock").put("arguments","oops").toString()) }
         assertEquals(0, tool.calls)
     }
-    @Test fun repeatedActionRejected() = kotlinx.coroutines.runBlocking {
+    @Test fun repeatedActionRejected() = kotlinx.coroutines.test.runTest {
         val tool = FakeTool("clock")
         val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "hello")
         assertTrue(gate.execute(decision("clock")).success)
         rejects { gate.execute(decision("clock")) }
         assertEquals(1, tool.calls)
     }
-    @Test fun failedToolIsNotVerified() = kotlinx.coroutines.runBlocking {
+    @Test fun failedToolIsNotVerified() = kotlinx.coroutines.test.runTest {
         val tool = FakeTool("clock", true)
         val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "hello")
         assertFalse(gate.execute(decision("clock")).success)
         assertTrue(gate.verified.isEmpty())
     }
-    @Test fun unauthorizedNoteSaveRejected() = kotlinx.coroutines.runBlocking {
+    @Test fun unauthorizedNoteSaveRejected() = kotlinx.coroutines.test.runTest {
         val tool = FakeTool("notes")
         val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "hello")
         rejects { gate.execute(decision("notes_save", "{\"text\":\"secret\"}")) }
         assertEquals(0, tool.calls)
     }
-    @Test fun corruptArithmeticRejected() = kotlinx.coroutines.runBlocking {
+    @Test fun corruptArithmeticRejected() = kotlinx.coroutines.test.runTest {
         val tool = FakeTool("arithmetic")
         val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "calculate")
         rejects { gate.execute(decision("arithmetic", "{\"operation\":\"divide\",\"a\":\"bad\",\"b\":2}")) }
         assertEquals(0, tool.calls)
     }
-    @Test fun noteSaveRequiresReadAfterWrite() = kotlinx.coroutines.runBlocking {
+    @Test fun noteSaveRequiresReadAfterWrite() = kotlinx.coroutines.test.runTest {
         val notes = object : LocalAgentTool {
             override val name = "notes"
             override val description = "test notes"
@@ -87,7 +87,7 @@ class HybridExecutionGateTest {
         assertTrue(gate.execute(decision("notes_save", "{\"text\":\"exact\"}")).success)
         assertEquals(1, gate.verified["notes_save"]?.size)
     }
-    @Test fun mismatchedNoteCannotBeVerified() = kotlinx.coroutines.runBlocking {
+    @Test fun mismatchedNoteCannotBeVerified() = kotlinx.coroutines.test.runTest {
         val notes = object : LocalAgentTool {
             override val name = "notes"
             override val description = "test notes"
@@ -101,14 +101,14 @@ class HybridExecutionGateTest {
         assertFalse(gate.execute(decision("notes_save", "{\"text\":\"exact\"}")).success)
         assertTrue(gate.verified.isEmpty())
     }
-    @Test fun invalidTaskLimitRejected() = kotlinx.coroutines.runBlocking {
+    @Test fun invalidTaskLimitRejected() = kotlinx.coroutines.test.runTest {
         val tool = FakeTool("task_query")
         val gate = HybridExecutionGate(AgentToolRegistry(listOf(tool)), "tasks")
         rejects { gate.execute(decision("task_query", "{\"limit\":100}")) }
         rejects { gate.execute(decision("task_query", "{\"limit\":\"10\"}")) }
         assertEquals(0, tool.calls)
     }
-    @Test fun finalClaimsRequireVerifiedExecution() = kotlinx.coroutines.runBlocking {
+    @Test fun finalClaimsRequireVerifiedExecution() = kotlinx.coroutines.test.runTest {
         assertFalse(ResponseToolConsistency.validate("I saved your note", emptyMap()))
         assertTrue(ResponseToolConsistency.validate("I saved your note", mapOf("notes_save" to listOf("verified"))))
         assertFalse(ResponseToolConsistency.validate("I emailed the report", mapOf("notes_save" to listOf("verified"))))
