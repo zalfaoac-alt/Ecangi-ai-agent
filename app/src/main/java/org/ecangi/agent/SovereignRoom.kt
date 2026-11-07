@@ -26,6 +26,8 @@ data class NoteEntity(@PrimaryKey val id: String, val createdAt: String, val tex
 data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: String)
 
 @Dao interface SovereignDao {
+    @Query("SELECT * FROM memories ORDER BY createdAt") suspend fun allMemories(): List<MemoryEntity>
+    @Query("SELECT * FROM task_events ORDER BY taskId, ordinal") suspend fun allTaskEvents(): List<TaskEventEntity>
     @Query("SELECT * FROM conversations ORDER BY updatedAt DESC") suspend fun allConversations(): List<ConversationEntity>
     @Query("SELECT * FROM conversations WHERE id = :id") suspend fun conversation(id: String): ConversationEntity?
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertConversation(item: ConversationEntity)
