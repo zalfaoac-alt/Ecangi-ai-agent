@@ -1,6 +1,7 @@
 package org.ecangi.agent
 import android.content.Context
 import androidx.room.withTransaction
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -49,7 +50,7 @@ class LegacyContentImporter(private val context: Context, private val db: Sovere
         db.withTransaction {
             val dao = db.dao()
             if (dao.marker("content-json-v1") == null) {
-                check(dao.allConversations().isEmpty() && dao.noteCount() == 0)
+                check(dao.allConversations().first().isEmpty() && dao.noteCount() == 0)
                 chats.forEach { (chat, lines) ->
                     dao.insertConversation(chat)
                     lines.forEach { dao.insertChatLine(it) }
@@ -57,7 +58,7 @@ class LegacyContentImporter(private val context: Context, private val db: Sovere
                 }
                 noteRows.forEach { dao.insertNote(it) }
                 check(dao.noteCount() == noteRows.size)
-                check(dao.allConversations().size == chats.size)
+                check(dao.allConversations().first().size == chats.size)
                 dao.mark(MigrationMarkerEntity("content-json-v1", "imported"))
             }
         }
