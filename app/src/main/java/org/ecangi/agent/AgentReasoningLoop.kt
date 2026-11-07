@@ -6,7 +6,8 @@ import org.json.JSONObject
 /** Native Groq tool-call loop. Model proposals are always validated by HybridExecutionGate. */
 class AgentReasoningLoop(
     private val transport: LLMProvider,
-    private val registry: AgentToolRegistry
+    private val registry: AgentToolRegistry,
+    private val onCheckpoint: ((Int, String) -> Unit)? = null
 ) {
     fun run(key: String, goal: String, history: List<ChatLine>, researchContext: String = ""): AgentResult {
         require(key.isNotBlank() && goal.isNotBlank())
@@ -65,6 +66,7 @@ class AgentReasoningLoop(
                     catch (e: Exception) { return AgentResult("Tool rejected: ${e.message}", log + "status=FAILED gate", false) }
                 calls++
                 log.add("Tool $calls name=$name status=${if (outcome.success) "SUCCEEDED" else "FAILED"}")
+                onCheckpoint?.invoke(calls, log.joinToString("\\n"))
                 if (!outcome.success && outcome.output.startsWith("DENIED:")) {
                     turns.put(JSONObject().put("role", "tool").put("name", name).put("tool_call_id", id)
                         .put("content", "USER_DENIED_ACTION: " + outcome.output))
