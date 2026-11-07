@@ -48,11 +48,12 @@ class AgentForegroundService : Service() {
                 val task = engine.list().firstOrNull { it.id == taskId } ?: return@launch
                 if (task.state != TaskState.QUEUED) return@launch
                 engine.start(taskId)
-                val key = GroqKeyStore(applicationContext).read()
-                check(key.isNotBlank()) { "Groq key unavailable" }
+                val provider = ProviderSettings(applicationContext)
+                val key = provider.key(applicationContext)
+                check(key.isNotBlank()) { "Selected AI provider key unavailable" }
                 val tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext),
                     TaskQueryTool(applicationContext), ArithmeticTool(), SendSMSTool(applicationContext), MakeCallTool(applicationContext)))
-                val result = AgentRuntime(tools = tools).execute(key, task.request)
+                val result = AgentRuntime(transport = provider.transport(), tools = tools).execute(key, task.request)
                 engine.finish(taskId, result)
                 if (chatId.isNotBlank()) ConversationStore(applicationContext).append(chatId,
                     ChatLine("assistant", "Task ${task.id.take(8)}:\n" +
