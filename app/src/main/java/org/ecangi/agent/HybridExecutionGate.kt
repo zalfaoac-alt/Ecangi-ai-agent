@@ -3,18 +3,18 @@ package org.ecangi.agent
 import org.json.JSONObject
 
 /** The model may propose an action; only this deterministic boundary may execute it. */
-class HybridExecutionGate(private val registry: AgentToolRegistry, private val goal: String) {
+class HybridExecutionGate(private val registry: AgentToolRegistry, private val goal: String, private val actionGuard: HighRiskActionGuard? = null) {
     private val signatures = mutableSetOf<String>()
     val verified = linkedMapOf<String, MutableList<String>>()
 
-    suspend fun execute(decision: JSONObject): ToolOutcome {
-        require(decision.optString("type") == "tool") { "PLAN_VALIDATION_FAILED: not a tool decision" }
-        val name = decision.getString("tool")
-        val args = decision.optJSONObject("arguments")
+    suspend fun execute(decision: AgentDecision): ToolOutcome {
+        require(decision.type == "tool") { "PLAN_VALIDATION_FAILED: not a tool decision" }
+        val name = requireNotNull(decision.tool)
+        val args = decision.arguments
             ?: throw IllegalArgumentException("PLAN_VALIDATION_FAILED: arguments must be an object")
         val signature = name + ":" + args.toString()
         require(signatures.add(signature)) { "PLAN_VALIDATION_FAILED: repeated tool request" }
-        val keys = args.keys().asSequence().toSet()
+        val keys = args.keySet()
         val call = when (name) {
             "clock" -> {
                 require(keys.isEmpty()) { "PLAN_VALIDATION_FAILED: clock arguments" }
@@ -29,13 +29,13 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                     "PLAN_VALIDATION_FAILED: note save not authorized"
                 }
                 require(keys == setOf("text")) { "PLAN_VALIDATION_FAILED: notes_save arguments" }
-                val note = args.getString("text")
+                val note = args.get("text").asString
                 require(note.isNotBlank() && note.length <= 4000) { "PLAN_VALIDATION_FAILED: note text" }
                 ToolCall("notes", JSONObject().put("action", "save").put("text", note).toString())
             }
             "task_query" -> {
                 require(keys.all { it == "limit" }) { "PLAN_VALIDATION_FAILED: task_query arguments" }
-                if ("limit" in keys) require(args.get("limit") is Int && args.getInt("limit") in 1..30) { "PLAN_VALIDATION_FAILED: task_query limit" }
+                if ("limit" in keys) require(args.get("limit").isJsonPrimitive && args.get("limit").asJsonPrimitive.isNumber && args.get("limit").asInt in 1..30) { "PLAN_VALIDATION_FAILED: task_query limit" }
                 ToolCall("task_query", args.toString())
             }
             "send_sms" -> {
@@ -43,8 +43,8 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                     "SOVEREIGN_DENIED: explicit SMS request required"
                 }
                 require(keys == setOf("destination", "message")) { "PLAN_VALIDATION_FAILED: SMS arguments" }
-                val destination = args.getString("destination")
-                val body = args.getString("message")
+                val destination = args.get("destination").asString
+                val body = args.get("message").asString
                 require(destination.matches(Regex("^\\+[1-9][0-9]{6,14}$"))) { "Invalid SMS recipient" }
                 require(body.isNotBlank() && body.length <= 1000) { "Invalid SMS body" }
                 ToolCall("send_sms", args.toString())
@@ -54,22 +54,29 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                     "SOVEREIGN_DENIED: explicit call request required"
                 }
                 require(keys == setOf("destination")) { "PLAN_VALIDATION_FAILED: call arguments" }
-                require(args.getString("destination").matches(Regex("^\\+[1-9][0-9]{6,14}$"))) {
+                require(args.get("destination").asString.matches(Regex("^\\+[1-9][0-9]{6,14}$"))) {
                     "Invalid call destination"
                 }
                 ToolCall("make_call", args.toString())
             }
             "arithmetic" -> {
                 require(keys == setOf("operation", "a", "b")) { "PLAN_VALIDATION_FAILED: arithmetic arguments" }
-                require(args.getString("operation") in setOf("add", "subtract", "multiply", "divide")) {
+                require(args.get("operation").asString in setOf("add", "subtract", "multiply", "divide")) {
                     "PLAN_VALIDATION_FAILED: arithmetic operation"
                 }
-                require(args.get("a") is Number && args.get("b") is Number) {
+                require(args.get("a").isJsonPrimitive && args.get("a").asJsonPrimitive.isNumber && args.get("b").isJsonPrimitive && args.get("b").asJsonPrimitive.isNumber) {
                     "PLAN_VALIDATION_FAILED: numeric arguments"
                 }
                 ToolCall("arithmetic", args.toString())
             }
             else -> throw IllegalArgumentException("PLAN_VALIDATION_FAILED: unsupported tool")
+        }
+        if (name == "send_sms" || name == "make_call") {
+            val guard = actionGuard ?: return ToolOutcome(name, "SOVEREIGN_DENIED: missing durable action guard", false)
+            val destination = args.get("destination").asString
+            val content = if (name == "send_sms") args.get("message").asString else ""
+            if (!guard.reserve(name, destination, content))
+                return ToolOutcome(name, "SKIPPED_ALREADY_EXECUTED", false)
         }
         val outcome = registry.invoke(call)
         if (!outcome.success) return outcome
@@ -78,7 +85,7 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                 val saved = JSONObject(outcome.output)
                 require(saved.optBoolean("saved") && saved.optString("id").isNotBlank()) { "Invalid save receipt" }
                 val id = saved.getString("id")
-                val expected = args.getString("text")
+                val expected = args.get("text").asString
                 val read = registry.invoke(ToolCall("notes", JSONObject().put("action", "read").toString()))
                 check(read.success) { "Read-after-write failed" }
                 val notes = org.json.JSONArray(read.output)
