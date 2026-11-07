@@ -33,7 +33,7 @@ class LocalNotesTool(context: Context) : LocalAgentTool {
     init { SovereignMigration.ensure(context); dao = SovereignDatabase.get(context).dao() }
     override suspend fun run(input: String): String {
         val args = JSONObject(input)
-        when (args.getString("action")) {
+        return when (args.getString("action")) {
             "save" -> {
                 val value = args.getString("text")
                 require(value.isNotBlank() && value.length <= 4000)
