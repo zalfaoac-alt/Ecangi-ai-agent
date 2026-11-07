@@ -42,6 +42,10 @@ class MainActivity : ComponentActivity() {
             IgnacioTheme {
                 val vm: ChatViewModel = viewModel()
                 val ui by vm.state.collectAsState()
+                val settingsVm: SettingsViewModel = viewModel()
+                val settings by settingsVm.state.collectAsState()
+                val tasksVm: TasksViewModel = viewModel()
+                val tasks by tasksVm.tasks.collectAsState()
                 val approvals: MainViewModel = viewModel()
                 val pendingApproval by approvals.approvalRequest.collectAsState()
                 ApprovalDialog(pendingApproval) { id, approved -> approvals.respond(id, approved) }
@@ -53,8 +57,8 @@ class MainActivity : ComponentActivity() {
                 val drawer = rememberDrawerState(DrawerValue.Closed)
                 val keyboard = LocalSoftwareKeyboardController.current
                 val scroll = rememberLazyListState()
-                var locale by rememberSaveable { mutableStateOf("en-US") }
-                var provider by remember { mutableStateOf(ProviderSettings(applicationContext).selected()) }
+                val locale = settings.language
+                val provider = settings.provider
                 var backupStatus by remember { mutableStateOf("") }
                 fun go(target: String) {
                     if (page != target) nav.navigate(target) {
@@ -62,7 +66,6 @@ class MainActivity : ComponentActivity() {
                         popUpTo("Chat") { saveState = true }
                         restoreState = true
                     }
-                    vm.page(target)
                 }
                 fun startTask(task: PersistentTask, chatId: String) {
                     runCatching {
@@ -110,7 +113,7 @@ class MainActivity : ComponentActivity() {
                         runCatching { backupTool.import(uri) }
                             .onSuccess {
                                 backupStatus = it
-                                scope.launch { vm.refreshChats(); vm.refreshTasks() }
+                                Unit
                             }.onFailure { backupStatus = "Import failed: ${it.message}" }
                     }
                 }
@@ -129,7 +132,6 @@ class MainActivity : ComponentActivity() {
                                     selected = page == target,
                                     onClick = {
                                         go(target)
-                                        if (target == "Tasks") scope.launch { vm.refreshTasks() }
                                         scope.launch { drawer.close() }
                                     },
                                     modifier = Modifier.padding(horizontal = 12.dp)
@@ -145,7 +147,7 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick = { scope.launch { drawer.open() } }) { Text("☰") }
                                 Text("Ignacio AI agent", color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.titleLarge)
-                                TextButton(onClick = { go("Tasks"); scope.launch { vm.refreshTasks() } }) {
+                                TextButton(onClick = { go("Tasks") }) {
                                     Text("Tasks")
                                 }
                             }
@@ -193,22 +195,18 @@ class MainActivity : ComponentActivity() {
                                 SettingsScreen(
                                     provider = provider,
                                     onProviderSelected = {
-                                        ProviderSettings(applicationContext).select(it)
-                                        provider = it
+                                        settingsVm.selectProvider(it)
                                         vm.status("")
                                     },
                                     language = locale,
-                                    onLanguageSelected = { locale = it },
+                                    onLanguageSelected = { settingsVm.selectLanguage(it) },
                                     onSaveKey = { key ->
-                                        runCatching {
-                                            GroqKeyStore(applicationContext, provider).save(key)
-                                            check(GroqKeyStore(applicationContext, provider).read() == key)
-                                            backupStatus = "$provider key saved"
-                                        }.onFailure { backupStatus = "Key save failed: ${it.message}" }
+                                        runCatching { settingsVm.saveKey(key) }
+                                            .onFailure { settingsVm.status("Key save failed: ${it.message}") }
                                     },
                                     onExport = { export.launch("Ignacio-AI-backup.json") },
                                     onImport = { import.launch(arrayOf("application/json", "*/*")) },
-                                    status = backupStatus
+                                    status = if (backupStatus.isNotBlank()) backupStatus else settings.status
                                 )
                             }
                             composable("Conversations") {
@@ -228,13 +226,12 @@ class MainActivity : ComponentActivity() {
                             composable("Tasks") {
                                 LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
                                     item { Text("Persistent tasks", style = MaterialTheme.typography.titleLarge) }
-                                    items(ui.tasks.asReversed(), key = { it.id }) { task ->
+                                    items(tasks.asReversed(), key = { it.id }) { task ->
                                         Column {
                                             Text("${task.state}: ${task.request.take(120)}")
                                             if (task.state == TaskState.QUEUED) {
                                                 TextButton(onClick = {
                                                     startTask(task, ui.currentChatId)
-                                                    scope.launch { vm.refreshTasks() }
                                                 }) { Text("Run") }
                                             }
                                             HorizontalDivider()
