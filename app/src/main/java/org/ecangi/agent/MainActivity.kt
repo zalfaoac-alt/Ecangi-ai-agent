@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -331,12 +333,13 @@ class MainActivity : ComponentActivity() {
                     onStop = { voice.stop() }
                 )
 
+                val drawerScrim by animateFloatAsState(targetValue = if (drawerState.isOpen) 1f else 0f, label = "drawer")
                 ModalNavigationDrawer(
                     drawerState = drawerState,
                     drawerContent = {
-                        ModalDrawerSheet {
+                        ModalDrawerSheet(drawerContainerColor = Color(0xFF1B1753), drawerContentColor = Color.White) {
                             Text("Ignacio", style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = Color(0xFFFACC15),
                                 modifier = Modifier.padding(20.dp))
                             HorizontalDivider()
                             NavigationDrawerItem(label = { Text("＋ محادثة جديدة") }, selected = false, onClick = {
@@ -358,7 +361,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                 Scaffold(
                     containerColor = Color.Transparent,
-                    modifier = Modifier.background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f), MaterialTheme.colorScheme.background))),
+                    modifier = Modifier.background(Brush.verticalGradient(listOf(Color(0xFFF1F6FF), Color(0xFFEFE6FF), Color(0xFFFFF7D9)))),
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     topBar = {
                         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 4.dp)) {
@@ -366,7 +369,7 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick = {
                                     drawerScope.launch { drawerState.open() }
                                 }) { Text(if (showConversations) "Back" else "☰") }
-                                Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge)
+                                Text("Ignacio AI agent", style = MaterialTheme.typography.titleLarge, color = Color(0xFF101A40))
                                 TextButton(onClick = {
                                     openSection(if (showTasks) "chat" else "tasks")
                                 }) { Text(if (showTasks) stringResource(R.string.chat) else stringResource(R.string.tasks)) }
@@ -691,7 +694,7 @@ class MainActivity : ComponentActivity() {
                                     color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.labelMedium
                                 )
-                                Surface(color = if (line.role == "user") MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.68f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.78f), tonalElevation = 1.dp, shape = MaterialTheme.shapes.large) {
+                                Surface(color = if (line.role == "user") Color(0xFFD8E7FF) else Color.White.copy(alpha = 0.88f), tonalElevation = 3.dp, shadowElevation = 3.dp, shape = MaterialTheme.shapes.large) {
                                     ChatMessageText(line.content, modifier = Modifier.padding(12.dp))
                                 }
                                 Spacer(Modifier.height(12.dp))
