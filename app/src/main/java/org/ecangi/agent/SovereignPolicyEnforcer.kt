@@ -12,7 +12,7 @@ object SovereignPolicyEnforcer {
     private data class Grant(val tool: String, val destination: String, val content: String,
                              val expiresAt: Long)
     private val grants = ConcurrentHashMap<String, Grant>()
-    private val restricted = setOf("send_sms", "send_email", "place_call", "external_contact")
+    private val restricted = setOf("send_sms", "send_email", "place_call", "make_call", "external_contact")
     private val forbidden = setOf("banking", "payment", "financial_account", "transfer_money", "sign_legal")
     fun requiresApproval(tool: String): Boolean = tool in restricted
     fun checkRegisteredTool(tool: LocalAgentTool) {
