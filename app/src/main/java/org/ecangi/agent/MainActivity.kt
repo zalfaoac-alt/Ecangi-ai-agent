@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
                 var keyDraft by remember { mutableStateOf("") }
                 var searchKeyDraft by remember { mutableStateOf("") }
                 var searchKeyStatus by remember { mutableStateOf("") }
-                var voiceLocale by remember { mutableStateOf("ar-LB") }
+                var voiceLocale by remember { mutableStateOf("en-US") }
                 var uiLanguage by remember { mutableStateOf(getSharedPreferences("ignacio-ui-language", MODE_PRIVATE).getString("language", "en") ?: "en") }
                 val keyboardController = LocalSoftwareKeyboardController.current
                 var keyStatus by remember { mutableStateOf("") }
@@ -375,11 +375,12 @@ class MainActivity : ComponentActivity() {
                                 Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleMedium)
                                 Text(stringResource(R.string.language), style = MaterialTheme.typography.titleSmall)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf("en" to "English", "ar" to "العربية", "fr" to "Français").forEach { (code, name) ->
+                                    listOf("en" to "English", "fr" to "Français", "ar" to "العربية").forEach { (code, name) ->
                                         FilterChip(selected = uiLanguage == code, onClick = {
                                             if (uiLanguage != code) {
                                                 getSharedPreferences("ignacio-ui-language", MODE_PRIVATE).edit().putString("language", code).apply()
                                                 uiLanguage = code
+                                                voiceLocale = when (code) { "ar" -> "ar-LB"; "fr" -> "fr-FR"; else -> "en-US" }
                                                 recreate()
                                             }
                                         }, label = { Text(name) })
@@ -538,7 +539,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
-                                TextButton(modifier = Modifier.weight(1f), enabled = true, onClick = {
+                                Button(modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (listening) Color(0xFFE53935) else Color(0xFF00A86B)), enabled = true, onClick = {
                                     keyboardController?.hide()
                                     error = ""
                                     if (voiceState == VoiceState.LISTENING) voice.stop()
@@ -549,6 +550,7 @@ class MainActivity : ComponentActivity() {
                                     else microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
                                 }) { Text(when (voiceState) { VoiceState.LISTENING -> "■ Stop"; VoiceState.PROCESSING -> "… Wait"; VoiceState.IDLE -> "🎤 Voice" }) }
                                 Button(
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF155DFC)),
                                     modifier = Modifier.weight(0.8f),
                                     enabled = !busy && voiceState == VoiceState.IDLE && input.isNotBlank(),
                                     onClick = { submitMessage() }
