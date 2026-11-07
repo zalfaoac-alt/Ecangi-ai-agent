@@ -109,3 +109,25 @@ class ReadSMSLogTool(private val context: Context) : SovereignLocalTool {
         return JSONObject().put("messages", messages).toString()
     }
 }
+
+/** Adapter for the existing deterministic registry. */
+class SovereignToolAdapter(private val delegate: SovereignLocalTool) : LocalAgentTool {
+    override val name: String get() = delegate.toolName
+    override val description: String get() = "Device tool: " + delegate.toolName
+    override val riskLevel: ToolRiskLevel get() = delegate.riskLevel
+    override fun run(input: String): String = delegate.execute(JSONObject(input))
+}
+
+class ContactsReadAdapter(private val context: Context) : LocalAgentTool {
+    override val name = "contacts_search"
+    override val description = "Search device contacts by name (permission required)"
+    override val riskLevel = ToolRiskLevel.SAFE
+    override fun run(input: String): String = ContactsTool(context).search(JSONObject(input).getString("name"))
+}
+
+class DeviceStatusAdapter(private val context: Context) : LocalAgentTool {
+    override val name = "device_status"
+    override val description = "Read battery, screen and connectivity state"
+    override val riskLevel = ToolRiskLevel.SAFE
+    override fun run(input: String): String = DeviceStatusTool(context).read()
+}
