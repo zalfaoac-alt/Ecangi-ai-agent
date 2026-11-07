@@ -65,16 +65,24 @@ class PersistentTaskEngine(private val context: Context) {
                 .put("at", it.at).put("detail", it.detail).toString()
         }
     }
-    suspend fun recoverInterrupted(): Int = withContext(Dispatchers.IO) {
-        val running = dao.runningTasks()
+    suspend fun recoverInterrupted(taskId: String): Int = withContext(Dispatchers.IO) {
+        require(taskId.isNotBlank()) { "Missing task id for interrupted recovery" }
+        var recovered = 0
         SovereignDatabase.getContextTransaction(dao) {
-            running.forEach {
+            val task = dao.task(taskId)
+            if (task?.state == TaskState.RUNNING.name) {
                 UnifiedStateMachine.requireTransition(TaskState.RUNNING, TaskState.FAILED)
-                dao.updateTask(it.copy(state = TaskState.FAILED.name, updatedAt = Instant.now().toString(), error = "INTERRUPTED_REQUIRES_EXPLICIT_REVIEW"))
-                dao.appendEvent(it.id, "INTERRUPTED", "Execution interrupted; external effects uncertain; explicit review required")
+                dao.updateTask(task.copy(
+                    state = TaskState.FAILED.name,
+                    updatedAt = Instant.now().toString(),
+                    error = "INTERRUPTED_REQUIRES_EXPLICIT_REVIEW"
+                ))
+                dao.appendEvent(taskId, "INTERRUPTED",
+                    "Execution interrupted; external effects uncertain; explicit review required")
+                recovered = 1
             }
         }
-        running.size
+        recovered
     }
     suspend fun start(id: String): PersistentTask = transition(id, setOf(TaskState.QUEUED), TaskState.RUNNING, null)
     suspend fun finish(id: String, result: AgentResult): PersistentTask = withContext(Dispatchers.IO) {
