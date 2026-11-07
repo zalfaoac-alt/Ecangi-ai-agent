@@ -2,6 +2,7 @@ package org.ecangi.agent
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
@@ -10,6 +11,7 @@ import kotlinx.coroutines.withContext
 
 data class ChatUiState(
     val message: String = "",
+    val displayMessage: String = "",
     val currentChatId: String = "",
     val lines: List<ChatLine> = emptyList(),
     val conversations: List<Conversation> = emptyList(),
@@ -17,10 +19,11 @@ data class ChatUiState(
     val busy: Boolean = false
 )
 
-class ChatViewModel(app: Application) : AndroidViewModel(app) {
+class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHandle) : AndroidViewModel(app) {
     private val chat = RoomChatRepository(app)
     private val messageFlow = MutableStateFlow("")
-    private val chatIdFlow = MutableStateFlow("")
+    private val chatIdFlow = savedStateHandle.getStateFlow("chatId", "")
+    private val partialVoiceFlow = MutableStateFlow("")
     private val statusFlow = MutableStateFlow("")
     private val busyFlow = MutableStateFlow(false)
 
@@ -31,10 +34,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val state: StateFlow<ChatUiState> = combine(
-        messageFlow, chatIdFlow, linesFlow, conversationsFlow, statusFlow, busyFlow
+        messageFlow, chatIdFlow, linesFlow, conversationsFlow, statusFlow, busyFlow, partialVoiceFlow
     ) { values ->
         ChatUiState(
             message = values[0] as String,
+            displayMessage = if ((values[6] as String).isBlank()) values[0] as String else ((values[0] as String).trimEnd() + " " + (values[6] as String)).trim(),
             currentChatId = values[1] as String,
             lines = values[2] as List<ChatLine>,
             conversations = values[3] as List<Conversation>,
@@ -48,16 +52,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { SovereignMigration.ensure(app) }
             val first = chat.list().first().firstOrNull()
                 ?: withContext(Dispatchers.IO) { chat.create() }
-            chatIdFlow.value = first.id
+            if (chatIdFlow.value.isBlank()) savedStateHandle["chatId"] = first.id
         } catch (e: Exception) { status("Room initialization failed: ${e.message}") }
     } }
 
     fun message(value: String) { messageFlow.value = value }
+    fun partialVoice(value: String) { partialVoiceFlow.value = value }
+    fun finalVoice(value: String) { partialVoiceFlow.value = ""; messageFlow.value = (messageFlow.value.trimEnd() + " " + value.trim()).trim() }
     fun status(value: String) { statusFlow.value = value }
-    suspend fun loadChat(id: String) { chatIdFlow.value = id }
+    suspend fun loadChat(id: String) { savedStateHandle["chatId"] = id }
     suspend fun newChat() {
         val item = withContext(Dispatchers.IO) { chat.create() }
-        chatIdFlow.value = item.id
+        savedStateHandle["chatId"] = item.id
     }
 
     suspend fun submit(onTask: (PersistentTask, String) -> Unit, key: String) {
@@ -68,8 +74,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         busyFlow.value = true
         try {
             val task = withContext(Dispatchers.IO) {
-                val created = PersistentTaskEngine(getApplication()).enqueue(request)
-                chat.append(id, ChatLine("user", request))
+                val created = PersistentTaskEngine(getApplication()).enqueueWithMessage(id, request)
                 created
             }
             messageFlow.value = ""
