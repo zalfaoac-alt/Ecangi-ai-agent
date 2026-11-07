@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings">Settings</string>
+    <string name="language">App language</string>
+    <string name="tasks">Tasks</string>
+    <string name="chat">Chat</string>
+    <string name="message">Message</string>
+    <string name="send">Send</string>
+    <string name="voice">Voice</string>
+    <string name="ai_provider">AI Provider</string>
+    <string name="voice_recognition">Voice recognition</string>
+    <string name="web_search">Web Search (optional Tavily key)</string>
+    <string name="new_chat">New chat</string>
+    <string name="notes">Notes</string>
+    <string name="history">History</string>
+    <string name="my_files">My files</string>
+    <string name="help">How can I help you?</string>
+    <string name="running">Running...</string>
+    <string name="recording">Recording — tap Stop to transcribe</string>
+</resources>
