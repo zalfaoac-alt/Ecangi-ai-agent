@@ -30,7 +30,7 @@ class LocalNotesTool(context: Context) : LocalAgentTool {
     override val name = "notes"
     override val description = "Save and read notes in Room"
     private val dao: SovereignDao
-    init { SovereignMigration.ensure(context); dao = SovereignDatabase.get(context).dao() }
+    init { dao = SovereignDatabase.get(context).dao() }
     override suspend fun run(input: String): String {
         val args = JSONObject(input)
         return when (args.getString("action")) {
