@@ -65,6 +65,11 @@ class AgentReasoningLoop(
                     catch (e: Exception) { return AgentResult("Tool rejected: ${e.message}", log + "status=FAILED gate", false) }
                 calls++
                 log.add("Tool $calls name=$name status=${if (outcome.success) "SUCCEEDED" else "FAILED"}")
+                if (!outcome.success && outcome.output.startsWith("DENIED:")) {
+                    turns.put(JSONObject().put("role", "tool").put("name", name).put("tool_call_id", id)
+                        .put("content", "USER_DENIED_ACTION: " + outcome.output))
+                    continue
+                }
                 if (!outcome.success) return AgentResult("Tool failed ($name): ${outcome.output}", log + "status=FAILED tool", false)
                 turns.put(JSONObject().put("role", "tool").put("name", name).put("tool_call_id", id)
                     .put("content", outcome.output.take(8000)))
