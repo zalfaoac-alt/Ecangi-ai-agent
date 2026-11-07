@@ -8,6 +8,11 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -23,6 +28,9 @@ class ContinuousVoiceRecognizer(
     private val onFailure: (String) -> Unit
 ) {
     private val handler = Handler(Looper.getMainLooper())
+    private val voiceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val partialState = MutableStateFlow("")
+    val partial: StateFlow<String> = partialState
     private val mutableState = MutableStateFlow(VoiceState.IDLE)
     val state: StateFlow<VoiceState> = mutableState
     private var recognizer: SpeechRecognizer? = null
@@ -38,8 +46,9 @@ class ContinuousVoiceRecognizer(
         else handler.post(action)
     }
 
-    fun start(language: String) = main {
-        if (enabled) return@main
+    fun start(language: String) { voiceScope.launch {
+        partialState.value = ""
+        if (enabled) return@launch
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             onFailure("Speech recognition service is unavailable")
             return@main
@@ -49,7 +58,7 @@ class ContinuousVoiceRecognizer(
         failures = 0
         mutableState.value = VoiceState.LISTENING
         openSession()
-    }
+    } }
 
     private fun clearWatchdog() {
         watchdog?.let { handler.removeCallbacks(it) }
@@ -87,17 +96,24 @@ class ContinuousVoiceRecognizer(
                 watchdog = pending
                 handler.postDelayed(pending, 4500L)
             }
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                if (!current()) return
+                partialState.value = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull().orEmpty().trim()
+            }
             override fun onResults(results: Bundle?) {
                 if (!current()) return
                 clearWatchdog()
                 val segment = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull().orEmpty().trim()
+                partialState.value = ""
                 if (segment.isNotEmpty()) onText(segment)
                 failures = 0
                 scheduleNext(200L)
             }
             override fun onError(error: Int) {
+                Log.e("IgnacioVoice", "Error: $error")
+                partialState.value = ""
                 if (!current()) return
                 clearWatchdog()
                 if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
@@ -146,6 +162,7 @@ class ContinuousVoiceRecognizer(
         recognizer?.cancel()
         recognizer?.destroy()
         recognizer = null
+        partialState.value = ""
         mutableState.value = VoiceState.IDLE
     }
 }
