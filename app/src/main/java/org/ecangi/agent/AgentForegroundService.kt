@@ -30,7 +30,7 @@ class AgentForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action != ACTION_RUN || active?.isActive == true) return START_NOT_STICKY
+        if (intent?.action != ACTION_RUN || active?.isActive == true) return START_REDELIVER_INTENT
         val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return START_NOT_STICKY
         val chatId = intent.getStringExtra(EXTRA_CHAT_ID).orEmpty()
         val launch = PendingIntent.getActivity(this, 0,
@@ -45,6 +45,7 @@ class AgentForegroundService : Service() {
         else startForeground(101, notification)
         active = scope.launch {
             try {
+                SovereignMigration.ensure(applicationContext)
                 val task = engine.list().firstOrNull { it.id == taskId } ?: return@launch
                 if (task.state != TaskState.QUEUED) return@launch
                 engine.start(taskId)
