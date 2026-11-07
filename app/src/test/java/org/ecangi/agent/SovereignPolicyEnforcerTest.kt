@@ -13,7 +13,7 @@ class SovereignPolicyEnforcerTest {
         override val name = "send_sms"
         override val description = "High-risk test double"
         override val riskLevel = RiskLevel.HIGH_RISK
-        override fun run(input: String) = "sent"
+        override suspend fun run(input: String) = "sent"
     }
     @Test fun unprotectedSmsRejectedBeforeExecution() = kotlinx.coroutines.runBlocking {
         val outcome = AgentToolRegistry(listOf(UnprotectedSms()))
@@ -33,7 +33,7 @@ class SovereignPolicyEnforcerTest {
     private class UnprotectedCall : LocalAgentTool {
         override val name = "make_call"
         override val description = "Unsafe call test double"
-        override fun run(input: String) = "dialed"
+        override suspend fun run(input: String) = "dialed"
     }
     @Test fun unprotectedCallRejectedBeforeExecution() = kotlinx.coroutines.runBlocking {
         val outcome = AgentToolRegistry(listOf(UnprotectedCall()))
