@@ -37,7 +37,7 @@ class PersistentTaskEngine(private val context: Context) {
         require(request.isNotBlank() && request.length <= 8000)
         val db = SovereignDatabase.get(context)
         val now = Instant.now().toString()
-        val entity = TaskStateEntity(UUID.randomUUID().toString(), request, TaskState.QUEUED.name, now, now, null)
+        val entity = TaskStateEntity(UUID.randomUUID().toString(), request, TaskState.QUEUED.name, now, now, null, chatId)
         db.withTransaction {
             check(dao.totalTasks() < 500) { "Task storage limit reached" }
             val conversation = dao.conversation(chatId) ?: error("Missing chat")
