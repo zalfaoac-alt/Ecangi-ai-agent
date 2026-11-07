@@ -5,13 +5,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Brush
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,164 +18,119 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import androidx.lifecycle.lifecycleScope
 
 data class ChatLine(val role: String, val content: String)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        lifecycleScope.launch(Dispatchers.IO) {
-        val chatRepo = RoomChatRepository(applicationContext)
-        val taskEngine = PersistentTaskEngine(applicationContext)
-        val providerSettings = ProviderSettings(applicationContext)
-        val backupTool = DataExportImportTool(applicationContext)
-        taskEngine.recoverInterrupted()
-
-        withContext(Dispatchers.Main) {
         setContent {
             IgnacioTheme {
+                val vm: ChatViewModel = viewModel()
+                val ui by vm.state.collectAsState()
                 val approvals: MainViewModel = viewModel()
                 val pendingApproval by approvals.approvalRequest.collectAsState()
                 ApprovalDialog(pendingApproval) { id, approved -> approvals.respond(id, approved) }
 
-                var page by rememberSaveable { mutableStateOf("Chat") }
-                var provider by remember { mutableStateOf(providerSettings.selected()) }
-                var locale by rememberSaveable { mutableStateOf("en-US") }
-                var message by rememberSaveable { mutableStateOf("") }
-                var currentChatId by rememberSaveable { mutableStateOf("") }
-                var status by remember { mutableStateOf("") }
-                var busy by remember { mutableStateOf(false) }
-                val conversations = remember { mutableStateListOf<Conversation>() }
-                val lines = remember { mutableStateListOf<ChatLine>() }
-                val tasks = remember { mutableStateListOf<PersistentTask>() }
-                val scroll = rememberLazyListState()
-                val drawer = rememberDrawerState(DrawerValue.Closed)
+                val nav = rememberNavController()
+                val backEntry by nav.currentBackStackEntryAsState()
+                val page = backEntry?.destination?.route ?: "Chat"
                 val scope = rememberCoroutineScope()
+                val drawer = rememberDrawerState(DrawerValue.Closed)
                 val keyboard = LocalSoftwareKeyboardController.current
-
-                fun refreshTasks() {
-                    tasks.clear()
-                    tasks.addAll(taskEngine.list())
+                val scroll = rememberLazyListState()
+                var locale by rememberSaveable { mutableStateOf("en-US") }
+                var provider by remember { mutableStateOf(ProviderSettings(applicationContext).selected()) }
+                var backupStatus by remember { mutableStateOf("") }
+                fun go(target: String) {
+                    if (page != target) nav.navigate(target) {
+                        launchSingleTop = true
+                        popUpTo("Chat") { saveState = true }
+                        restoreState = true
+                    }
+                    vm.page(target)
                 }
-                fun loadChat(id: String) {
-                    currentChatId = id
-                    lines.clear()
-                    lines.addAll(chatRepo.read(id))
-                }
-                fun refreshChats() {
-                    conversations.clear()
-                    conversations.addAll(chatRepo.list())
-                }
-                fun startTask(task: PersistentTask) {
+                fun startTask(task: PersistentTask, chatId: String) {
                     runCatching {
-                        ContextCompat.startForegroundService(
-                            this@MainActivity,
+                        ContextCompat.startForegroundService(this@MainActivity,
                             Intent(this@MainActivity, AgentForegroundService::class.java).apply {
                                 action = AgentForegroundService.ACTION_RUN
                                 putExtra(AgentForegroundService.EXTRA_TASK_ID, task.id)
-                                putExtra(AgentForegroundService.EXTRA_CHAT_ID, currentChatId)
-                            }
-                        )
-                    }.onFailure { status = "Could not start task: ${it.message}" }
-                    refreshTasks()
+                                putExtra(AgentForegroundService.EXTRA_CHAT_ID, chatId)
+                            })
+                    }.onFailure { vm.status("Could not start task: ${it.message}") }
                 }
                 fun submit() {
-                    if (message.isBlank() || busy) return
-                    val key = runCatching { providerSettings.key(applicationContext) }
-                        .getOrDefault("")
-                    if (key.isBlank()) {
-                        status = "Configure your $provider API key in Settings."
-                        return
-                    }
-                    busy = true
-                    runCatching {
-                        val request = message.trim()
-                        val task = taskEngine.enqueue(request)
-                        chatRepo.append(currentChatId, ChatLine("user", request))
-                        lines.add(ChatLine("user", request))
-                        message = ""
-                        refreshChats()
-                        refreshTasks()
-                        startTask(task)
-                        status = "Task queued. Open Tasks to review progress."
-                    }.onFailure { status = "Could not save task: ${it.message}" }
-                    busy = false
-                }
-
-                LaunchedEffect(Unit) {
-                    runCatching {
-                        refreshChats()
-                        val first = conversations.firstOrNull() ?: chatRepo.create()
-                        refreshChats()
-                        loadChat(first.id)
-                        refreshTasks()
-                    }.onFailure { status = "Room initialization failed: ${it.message}" }
-                }
-                LaunchedEffect(lines.size) {
-                    if (lines.isNotEmpty()) scroll.animateScrollToItem(lines.lastIndex)
+                    val key = ProviderSettings(applicationContext).key(applicationContext)
+                    scope.launch { vm.submit(::startTask, key) }
                 }
                 val voice = remember {
                     ContinuousVoiceRecognizer(applicationContext,
                         onText = { segment ->
-                            message = (message.trimEnd() + " " + segment.trim()).trim()
+                            vm.message((vm.state.value.message.trimEnd() + " " + segment.trim()).trim())
                         },
-                        onFailure = { status = it })
+                        onFailure = { vm.status(it) })
                 }
                 val voiceState by voice.state.collectAsState()
                 val partialVoice by voice.partial.collectAsState()
-                BackHandler(enabled = page != "Chat") { page = "Chat" }
                 DisposableEffect(voice) { onDispose { voice.stop() } }
                 val micPermission = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
                 ) { allowed ->
-                    if (allowed) voice.start(locale) else status = "Microphone permission denied"
+                    if (allowed) voice.start(locale) else vm.status("Microphone permission denied")
                 }
-                var backupStatus by remember { mutableStateOf("") }
+                val backupTool = remember { DataExportImportTool(applicationContext) }
                 val export = rememberLauncherForActivityResult(
                     ActivityResultContracts.CreateDocument("application/json")
                 ) { uri ->
-                    if (uri != null) runCatching { backupTool.export(uri) }
-                        .onSuccess { backupStatus = it }
-                        .onFailure { backupStatus = "Export failed: ${it.message}" }
+                    if (uri != null) scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { backupTool.export(uri) }
+                            .onSuccess { backupStatus = it }
+                            .onFailure { backupStatus = "Export failed: ${it.message}" }
+                    }
                 }
                 val import = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocument()
                 ) { uri ->
-                    if (uri != null) runCatching { backupTool.import(uri) }
-                        .onSuccess {
-                            backupStatus = it
-                            refreshChats()
-                            refreshTasks()
-                            conversations.firstOrNull()?.let { c -> loadChat(c.id) }
-                        }.onFailure { backupStatus = "Import failed: ${it.message}" }
+                    if (uri != null) scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { backupTool.import(uri) }
+                            .onSuccess {
+                                backupStatus = it
+                                scope.launch { vm.refreshChats(); vm.refreshTasks() }
+                            }.onFailure { backupStatus = "Import failed: ${it.message}" }
+                    }
                 }
-
+                LaunchedEffect(ui.lines.size) {
+                    if (ui.lines.isNotEmpty()) scroll.animateScrollToItem(ui.lines.lastIndex)
+                }
                 ModalNavigationDrawer(
                     drawerState = drawer,
                     drawerContent = {
                         ModalDrawerSheet {
-                            Text("Ignacio AI agent",
-                                modifier = Modifier.padding(20.dp),
+                            Text("Ignacio AI agent", Modifier.padding(20.dp),
                                 style = MaterialTheme.typography.titleLarge)
                             listOf("Chat", "Conversations", "Tasks", "Settings").forEach { target ->
                                 NavigationDrawerItem(
                                     label = { Text(target) },
                                     selected = page == target,
                                     onClick = {
-                                        page = target
-                                        if (target == "Tasks") refreshTasks()
-                                        drawer.let { scope.launch { it.close() } }
+                                        go(target)
+                                        if (target == "Tasks") scope.launch { vm.refreshTasks() }
+                                        scope.launch { drawer.close() }
                                     },
                                     modifier = Modifier.padding(horizontal = 12.dp)
                                 )
@@ -190,12 +142,10 @@ class MainActivity : ComponentActivity() {
                         topBar = {
                             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween) {
-                                TextButton(onClick = { scope.launch { drawer.open() } }) {
-                                    Text("☰")
-                                }
+                                TextButton(onClick = { scope.launch { drawer.open() } }) { Text("☰") }
                                 Text("Ignacio AI agent", color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.titleLarge)
-                                TextButton(onClick = { page = "Tasks"; refreshTasks() }) {
+                                TextButton(onClick = { go("Tasks"); scope.launch { vm.refreshTasks() } }) {
                                     Text("Tasks")
                                 }
                             }
@@ -203,23 +153,22 @@ class MainActivity : ComponentActivity() {
                         bottomBar = {
                             if (page == "Chat") {
                                 Column(Modifier.navigationBarsPadding().imePadding().padding(12.dp)) {
-                                    if (status.isNotBlank()) {
-                                        Text(status, style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.primary)
-                                    }
+                                    if (ui.status.isNotBlank()) Text(ui.status,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary)
                                     OutlinedTextField(
-                                        value = if (partialVoice.isNotBlank()) (message.trimEnd() + " " + partialVoice).trim() else message,
-                                        onValueChange = { message = it },
+                                        value = if (partialVoice.isNotBlank())
+                                            (ui.message.trimEnd() + " " + partialVoice).trim() else ui.message,
+                                        onValueChange = { vm.message(it) },
                                         modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp, max = 130.dp),
                                         label = { Text("Message") },
-                                        maxLines = 4,
-                                        shape = RoundedCornerShape(18.dp),
+                                        maxLines = 4, shape = RoundedCornerShape(18.dp),
                                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                                         keyboardActions = KeyboardActions(onSend = { submit() })
                                     )
                                     Row(Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween) {
-                                        TextButton(onClick = { page = "Settings" }) {
+                                        TextButton(onClick = { go("Settings") }) {
                                             Text(locale.substringBefore("-").uppercase())
                                         }
                                         TextButton(onClick = {
@@ -229,27 +178,24 @@ class MainActivity : ComponentActivity() {
                                                     this@MainActivity, Manifest.permission.RECORD_AUDIO
                                                 ) == PackageManager.PERMISSION_GRANTED) voice.start(locale)
                                             else micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                                        }) {
-                                            Text(if (voiceState == VoiceState.IDLE) "🎤 Voice" else "■ Stop")
-                                        }
+                                        }) { Text(if (voiceState == VoiceState.IDLE) "🎤 Voice" else "■ Stop") }
                                         Button(onClick = { submit() },
-                                            enabled = message.isNotBlank() && !busy &&
-                                                voiceState == VoiceState.IDLE) {
-                                            Text("Send")
-                                        }
+                                            enabled = ui.message.isNotBlank() && !ui.busy &&
+                                                voiceState == VoiceState.IDLE) { Text("Send") }
                                     }
                                 }
                             }
                         }
                     ) { padding ->
-                        when (page) {
-                            "Settings" -> Box(Modifier.fillMaxSize().padding(padding)) {
+                        NavHost(navController = nav, startDestination = "Chat",
+                            modifier = Modifier.fillMaxSize().padding(padding)) {
+                            composable("Settings") {
                                 SettingsScreen(
                                     provider = provider,
-                                    onProviderSelected = { choice ->
-                                        providerSettings.select(choice)
-                                        provider = choice
-                                        status = ""
+                                    onProviderSelected = {
+                                        ProviderSettings(applicationContext).select(it)
+                                        provider = it
+                                        vm.status("")
                                     },
                                     language = locale,
                                     onLanguageSelected = { locale = it },
@@ -265,64 +211,69 @@ class MainActivity : ComponentActivity() {
                                     status = backupStatus
                                 )
                             }
-                            "Conversations" -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
-                                item {
-                                    Button(onClick = {
-                                        val newChat = chatRepo.create()
-                                        refreshChats()
-                                        loadChat(newChat.id)
-                                        page = "Chat"
-                                    }) { Text("+ New conversation") }
-                                }
-                                items(conversations.toList(), key = { it.id }) { chat ->
-                                    TextButton(onClick = { loadChat(chat.id); page = "Chat" }) {
-                                        Text(chat.title)
-                                    }
-                                }
-                            }
-                            "Tasks" -> LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
-                                item { Text("Persistent tasks", style = MaterialTheme.typography.titleLarge) }
-                                items(tasks.toList().reversed(), key = { it.id }) { task ->
-                                    Column {
-                                        Text("${task.state}: ${task.request.take(120)}")
-                                        if (task.state == TaskState.QUEUED) {
-                                            TextButton(onClick = { startTask(task) }) { Text("Run") }
+                            composable("Conversations") {
+                                LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
+                                    item {
+                                        Button(onClick = { scope.launch { vm.newChat(); go("Chat") } }) {
+                                            Text("+ New conversation")
                                         }
-                                        HorizontalDivider()
+                                    }
+                                    items(ui.conversations, key = { it.id }) { chat ->
+                                        TextButton(onClick = {
+                                            scope.launch { vm.loadChat(chat.id); go("Chat") }
+                                        }) { Text(chat.title) }
                                     }
                                 }
                             }
-                            else -> LazyColumn(
-                                state = scroll,
-                                modifier = Modifier.fillMaxSize().padding(padding)
-                                    .background(Brush.linearGradient(listOf(IgnacioBlue.copy(alpha = 0.14f), IgnacioPurple.copy(alpha = 0.16f), IgnacioLightBlue.copy(alpha = 0.34f))))
-                                    .padding(horizontal = 16.dp),
-                                contentPadding = PaddingValues(vertical = 14.dp)
-                            ) {
-                                if (lines.isEmpty()) item {
-                                    Text("How can I help you?",
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        modifier = Modifier.padding(top = 48.dp))
-                                }
-                                items(lines.toList()) { line ->
-                                    Text(if (line.role == "user") "You" else "Ignacio",
-                                        color = MaterialTheme.colorScheme.primary,
-                                        style = MaterialTheme.typography.labelMedium)
-                                    Surface(
-                                        shape = RoundedCornerShape(24.dp),
-                                        color = if (line.role == "user") IgnacioUserBubble else IgnacioAgentBubble
-                                    ) {
-                                        Text(line.content, color = androidx.compose.ui.graphics.Color.White, modifier = Modifier.padding(14.dp))
+                            composable("Tasks") {
+                                LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
+                                    item { Text("Persistent tasks", style = MaterialTheme.typography.titleLarge) }
+                                    items(ui.tasks.asReversed(), key = { it.id }) { task ->
+                                        Column {
+                                            Text("${task.state}: ${task.request.take(120)}")
+                                            if (task.state == TaskState.QUEUED) {
+                                                TextButton(onClick = {
+                                                    startTask(task, ui.currentChatId)
+                                                    scope.launch { vm.refreshTasks() }
+                                                }) { Text("Run") }
+                                            }
+                                            HorizontalDivider()
+                                        }
                                     }
-                                    Spacer(Modifier.height(12.dp))
+                                }
+                            }
+                            composable("Chat") {
+                                LazyColumn(state = scroll,
+                                    modifier = Modifier.fillMaxSize()
+                                        .background(Brush.linearGradient(listOf(
+                                            IgnacioBlue.copy(alpha = 0.14f),
+                                            IgnacioPurple.copy(alpha = 0.16f),
+                                            IgnacioLightBlue.copy(alpha = 0.34f))))
+                                        .padding(horizontal = 16.dp),
+                                    contentPadding = PaddingValues(vertical = 14.dp)) {
+                                    if (ui.lines.isEmpty()) item {
+                                        Text("How can I help you?",
+                                            style = MaterialTheme.typography.headlineMedium,
+                                            modifier = Modifier.padding(top = 48.dp))
+                                    }
+                                    items(ui.lines) { line ->
+                                        Text(if (line.role == "user") "You" else "Ignacio",
+                                            color = MaterialTheme.colorScheme.primary,
+                                            style = MaterialTheme.typography.labelMedium)
+                                        Surface(shape = RoundedCornerShape(24.dp),
+                                            color = if (line.role == "user")
+                                                IgnacioUserBubble else IgnacioAgentBubble) {
+                                            Text(line.content, color = Color.White,
+                                                modifier = Modifier.padding(14.dp))
+                                        }
+                                        Spacer(Modifier.height(12.dp))
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-        }
-        }
         }
     }
 }
