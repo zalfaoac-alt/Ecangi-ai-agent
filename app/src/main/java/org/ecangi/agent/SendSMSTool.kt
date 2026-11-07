@@ -20,10 +20,7 @@ class SendSMSTool(private val context: Context) : SovereignLocalTool {
         require(body.isNotBlank() && body.length <= 1000) { "Invalid message length" }
         check(ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) ==
             PackageManager.PERMISSION_GRANTED) { "SEND_SMS permission not granted; no message sent" }
-        if (!SovereignApprovalGate.await(name, destination, body)) {
-            error("APPROVAL_REJECTED: no message sent")
-        }
-        val token = SovereignPolicyEnforcer.recordApproved(name, destination, body)
+        val token = args.optString("_sovereignApprovalToken")
         check(SovereignPolicyEnforcer.consume(token, name, destination, body)) {
             "SOVEREIGN_DENIED: approval record missing"
         }
