@@ -16,11 +16,11 @@ interface GroqService {
     fun complete(@Header("Authorization") authorization: String, @Body body: String): Call<String>
 }
 
-interface LLMProvider {
+interface ChatTransport {
     fun ask(key: String, turns: JSONArray): String
 }
 
-class GroqTransport : LLMProvider {
+class GroqTransport : ChatTransport {
     private val service = Retrofit.Builder()
         .baseUrl("https://api.groq.com/")
         .addConverterFactory(ScalarsConverterFactory.create())
@@ -62,7 +62,7 @@ class GroqTransport : LLMProvider {
 data class AgentResult(val answer: String, val steps: List<String>, val succeeded: Boolean = true)
 
 class AgentRuntime(
-    private val transport: LLMProvider = GroqTransport(),
+    private val transport: ChatTransport = GroqTransport(),
     private val tools: AgentToolRegistry
 ) {
     fun execute(key: String, goal: String, history: List<ChatLine> = emptyList()): AgentResult =
