@@ -22,7 +22,10 @@ fun SettingsScreen(
     onImport: () -> Unit,
     status: String
 ) {
-    var keyDraft by rememberSaveable(provider) { mutableStateOf("") }
+    var geminiDraft by rememberSaveable { mutableStateOf("") }
+    var groqDraft by rememberSaveable { mutableStateOf("") }
+    val keyDraft = if (provider == "gemini") geminiDraft else groqDraft
+    fun updateDraft(value: String) { if (provider == "gemini") geminiDraft = value else groqDraft }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -40,7 +43,7 @@ fun SettingsScreen(
         }
         Text("Provider API key", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
-            value = keyDraft, onValueChange = { keyDraft = it },
+            value = keyDraft, onValueChange = { updateDraft(it) },
             label = { Text("${provider.replaceFirstChar { it.uppercase() }} API key") },
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
@@ -49,7 +52,7 @@ fun SettingsScreen(
         )
         Button(enabled = keyDraft.isNotBlank(), onClick = {
             onSaveKey(keyDraft.trim())
-            keyDraft = ""
+            updateDraft("")
         }) { Text("Save key") }
         Text("Speech recognition", style = MaterialTheme.typography.titleMedium)
         Text("Android Speech — no Groq key required for dictation")
