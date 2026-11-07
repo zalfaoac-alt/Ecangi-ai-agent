@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
                 var keyDraft by remember { mutableStateOf("") }
                 var searchKeyDraft by remember { mutableStateOf("") }
                 var searchKeyStatus by remember { mutableStateOf("") }
-                var voiceLocale by remember { mutableStateOf("en-US") }
+                var voiceLocale by remember { mutableStateOf(providerPreferences.getString("voice_locale", "en-US") ?: "en-US") }
                 var uiLanguage by remember { mutableStateOf(getSharedPreferences("ignacio-ui-language", MODE_PRIVATE).getString("language", "en") ?: "en") }
                 val keyboardController = LocalSoftwareKeyboardController.current
                 var keyStatus by remember { mutableStateOf("") }
@@ -345,7 +345,6 @@ class MainActivity : ComponentActivity() {
                                             if (uiLanguage != code) {
                                                 getSharedPreferences("ignacio-ui-language", MODE_PRIVATE).edit().putString("language", code).apply()
                                                 uiLanguage = code
-                                                voiceLocale = when (code) { "ar" -> "ar-LB"; "fr" -> "fr-FR"; else -> "en-US" }
                                                 recreate()
                                             }
                                         }, label = { Text(name) })
@@ -465,12 +464,12 @@ class MainActivity : ComponentActivity() {
                 ModalNavigationDrawer(
                     drawerState = drawerState,
                     drawerContent = {
-                        ModalDrawerSheet(drawerContainerColor = Color(0xFF1B1753), drawerContentColor = Color.White) {
+                        ModalDrawerSheet(drawerContainerColor = Color(0xFFF8FAFF), drawerContentColor = Color(0xFF10213B)) {
                             Text("Ignacio", style = MaterialTheme.typography.headlineSmall,
-                                color = Color(0xFFFACC15),
+                                color = Color(0xFF155DFC),
                                 modifier = Modifier.padding(20.dp))
                             HorizontalDivider()
-                            NavigationDrawerItem(label = { Text("＋ محادثة جديدة") }, selected = false, onClick = {
+                            NavigationDrawerItem(label = { Text(stringResource(R.string.new_chat), color = Color(0xFF10213B)) }, selected = false, onClick = {
                                 if (!busy) {
                                     drawerScope.launch {
                                         val newChat = withContext(Dispatchers.IO) { chatStore.create() }
@@ -480,10 +479,10 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             })
-                            NavigationDrawerItem(label = { Text("المهام") }, selected = showTasks, onClick = { openSection("tasks") })
-                            NavigationDrawerItem(label = { Text("الملاحظات") }, selected = showNotes, onClick = { openSection("notes") })
-                            NavigationDrawerItem(label = { Text("الذاكرة / السجل") }, selected = showConversations, onClick = { openSection("history") })
-                            NavigationDrawerItem(label = { Text("الإعدادات") }, selected = showSettings, onClick = { openSection("settings") })
+                            NavigationDrawerItem(label = { Text(stringResource(R.string.tasks), color = Color(0xFF10213B)) }, selected = showTasks, onClick = { openSection("tasks") })
+                            NavigationDrawerItem(label = { Text(stringResource(R.string.notes), color = Color(0xFF10213B)) }, selected = showNotes, onClick = { openSection("notes") })
+                            NavigationDrawerItem(label = { Text(stringResource(R.string.history), color = Color(0xFF10213B)) }, selected = showConversations, onClick = { openSection("history") })
+                            NavigationDrawerItem(label = { Text(stringResource(R.string.settings), color = Color(0xFF10213B)) }, selected = showSettings, onClick = { openSection("settings") })
                         }
                     }
                 ) {
@@ -545,6 +544,7 @@ class MainActivity : ComponentActivity() {
                                         ).forEach { (locale, label) ->
                                             DropdownMenuItem(text = { Text(label) }, onClick = {
                                                 voiceLocale = locale
+                                                providerPreferences.edit().putString("voice_locale", locale).apply()
                                                 languageMenu = false
                                             })
                                         }
