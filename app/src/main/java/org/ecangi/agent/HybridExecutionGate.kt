@@ -38,6 +38,27 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                 if ("limit" in keys) require(args.get("limit") is Int && args.getInt("limit") in 1..30) { "PLAN_VALIDATION_FAILED: task_query limit" }
                 ToolCall("task_query", args.toString())
             }
+            "send_sms" -> {
+                require(Regex("(?i)\\b(send|text|sms)\\b|أرسل|ابعث|رسالة نصية").containsMatchIn(goal)) {
+                    "SOVEREIGN_DENIED: explicit SMS request required"
+                }
+                require(keys == setOf("destination", "message")) { "PLAN_VALIDATION_FAILED: SMS arguments" }
+                val destination = args.getString("destination")
+                val body = args.getString("message")
+                require(destination.matches(Regex("^\\+[1-9][0-9]{6,14}$"))) { "Invalid SMS recipient" }
+                require(body.isNotBlank() && body.length <= 1000) { "Invalid SMS body" }
+                ToolCall("send_sms", args.toString())
+            }
+            "make_call" -> {
+                require(Regex("(?i)\\b(call|dial|phone)\\b|اتصل|اتصال|دق").containsMatchIn(goal)) {
+                    "SOVEREIGN_DENIED: explicit call request required"
+                }
+                require(keys == setOf("destination")) { "PLAN_VALIDATION_FAILED: call arguments" }
+                require(args.getString("destination").matches(Regex("^\\+[1-9][0-9]{6,14}$"))) {
+                    "Invalid call destination"
+                }
+                ToolCall("make_call", args.toString())
+            }
             "arithmetic" -> {
                 require(keys == setOf("operation", "a", "b")) { "PLAN_VALIDATION_FAILED: arithmetic arguments" }
                 require(args.getString("operation") in setOf("add", "subtract", "multiply", "divide")) {
