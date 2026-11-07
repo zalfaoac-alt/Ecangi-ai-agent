@@ -11,12 +11,10 @@ class MakeCallTool(private val context: Context) : SovereignLocalTool {
     override val description = "Open dialer for an approved number; user must still tap Call"
     override val riskLevel = RiskLevel.HIGH_RISK
     override suspend fun run(input: String): String {
-        val destination = JSONObject(input).getString("destination").trim()
+        val args = JSONObject(input)
+        val destination = args.getString("destination").trim()
         require(destination.matches(Regex("^\\+[1-9][0-9]{6,14}$"))) { "Invalid E.164 destination" }
-        check(SovereignApprovalGate.await(name, destination, "Open dialer for this number")) {
-            "APPROVAL_REJECTED: dialer not opened"
-        }
-        val token = SovereignPolicyEnforcer.recordApproved(name, destination, "Open dialer for this number")
+        val token = args.optString("_sovereignApprovalToken")
         check(SovereignPolicyEnforcer.consume(token, name, destination, "Open dialer for this number")) {
             "SOVEREIGN_DENIED: approval missing"
         }
