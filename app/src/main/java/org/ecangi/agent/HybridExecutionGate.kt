@@ -76,6 +76,7 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
             val destination = args.get("destination").asString
             val content = if (name == "send_sms") args.get("message").asString else ""
             val approvalContent = if (name == "send_sms") content else "Open dialer for this number"
+            require(destination == args.get("destination").asString && (name != "send_sms" || content == args.get("message").asString)) { "SOVEREIGN_DENIED: approval arguments changed" }
             if (!SovereignApprovalGate.await(name, destination, approvalContent))
                 return ToolOutcome(name, "APPROVAL_REJECTED: no external action", false)
             if (!guard.reserve(name, destination, content))
