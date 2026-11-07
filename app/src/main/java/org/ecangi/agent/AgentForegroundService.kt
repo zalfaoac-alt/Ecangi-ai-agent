@@ -60,13 +60,11 @@ class AgentForegroundService : Service() {
                 val primary = AgentRuntime(transport = provider.transport(), tools = tools)
                     .execute(key, task.request, history)
                 // Fail over only before any tool action: never repeat external effects after uncertainty.
-                val initialTransportFailure = !primary.succeeded &&
-                    primary.steps.size == 1 && primary.steps[0] == "status=FAILED transport"
-                val result = if (selected == "gemini" && initialTransportFailure &&
-                    Regex("(?i)timeout|timed out|connect|network|socket|unreachable|http 502|http 503|http 504")
-                        .containsMatchIn(primary.answer)) {
+                val result = if (selected == "gemini" && primary.transportError is java.io.IOException &&
+                    primary.steps.size == 1 && primary.steps[0] == "status=FAILED transport") {
                     val groqKey = GroqKeyStore(applicationContext, "groq").read()
                     if (groqKey.isNotBlank()) {
+                        engine.recordEvent(taskId, "PROVIDER_FALLBACK", "Gemini network failure; attempting Groq")
                         AgentRuntime(transport = GroqTransport(), tools = tools)
                             .execute(groqKey, task.request, history)
                     } else primary
