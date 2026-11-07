@@ -19,6 +19,8 @@ class AndroidSpeechProvider(
 ) : VoiceProvider {
     private var recognizer: SpeechRecognizer? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var localeCandidates = emptyList<String>()
+    private var candidateIndex = 0
     private val mutableState = MutableStateFlow(VoiceState.IDLE)
     override val state: StateFlow<VoiceState> = mutableState
     private val mutableLevel = MutableStateFlow(0f)
@@ -29,9 +31,15 @@ class AndroidSpeechProvider(
             return
         }
         if (mutableState.value != VoiceState.IDLE) return
+        localeCandidates = if (locale.startsWith("ar", ignoreCase = true)) listOf(locale, "ar", "ar-SA").distinct() else listOf(locale)
+        candidateIndex = 0
+        startCandidate()
+    }
+    private fun startCandidate() {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             onError("Android speech recognition service is not installed"); return
         }
+        recognizer?.destroy()
         val speech = SpeechRecognizer.createSpeechRecognizer(context)
         recognizer = speech
         speech.setRecognitionListener(object : RecognitionListener {
@@ -44,8 +52,15 @@ class AndroidSpeechProvider(
                 mutableState.value = VoiceState.IDLE
                 val languageUnavailable = error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
                     error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
-                onError(if (languageUnavailable) "محرك الصوت المحلي لا يدعم العربية أو لم يتم تنزيل لغتها على هذا الهاتف. يرجى التبديل إلى Groq Whisper من الإعدادات." else "Android speech recognition error: $error")
-                dispose()
+                if (languageUnavailable && candidateIndex + 1 < localeCandidates.size) {
+                    speech.destroy()
+                    recognizer = null
+                    candidateIndex++
+                    mainHandler.post { startCandidate() }
+                } else {
+                    onError(if (languageUnavailable) "محرك الصوت على هذا الهاتف لا يتعرف على اللغة المطلوبة. يمكنك اختيار Groq Whisper من الإعدادات." else "Android speech recognition error: $error")
+                    dispose()
+                }
             }
             override fun onResults(results: Bundle?) {
                 val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
@@ -59,10 +74,10 @@ class AndroidSpeechProvider(
         mutableState.value = VoiceState.LISTENING
         speech.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, locale)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeCandidates[candidateIndex])
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, localeCandidates[candidateIndex])
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true))
+            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false))
     }
     override fun stop() {
         if (mutableState.value == VoiceState.LISTENING) {
