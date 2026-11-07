@@ -10,6 +10,7 @@ object SovereignMigration {
         if (ready) return
         val app = context.applicationContext
         val prefs = app.getSharedPreferences("ignacio-sovereign", Context.MODE_PRIVATE)
+        DataSafetyManager.protect(app)
         val db = SovereignDatabase.get(app)
         // Even if prefs is true, the DB marker is checked by the importer.
         runBlocking {
