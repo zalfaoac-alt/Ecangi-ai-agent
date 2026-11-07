@@ -16,6 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 /** Runs one persisted task independently of Activity lifecycle. */
 class AgentForegroundService : Service() {
@@ -46,7 +47,7 @@ class AgentForegroundService : Service() {
         active = scope.launch {
             try {
                 SovereignMigration.ensure(applicationContext)
-                val task = engine.list().firstOrNull { it.id == taskId } ?: return@launch
+                val task = engine.list().first().firstOrNull { it.id == taskId } ?: return@launch
                 if (task.state != TaskState.QUEUED) return@launch
                 engine.start(taskId)
                 val provider = ProviderSettings(applicationContext)
@@ -55,7 +56,7 @@ class AgentForegroundService : Service() {
                 val tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext),
                     TaskQueryTool(applicationContext), ArithmeticTool(), SendSMSTool(applicationContext), MakeCallTool(applicationContext)))
                 // TODO(v2.1.4): introduce token-budgeted context summaries and persistent deduplication receipts.
-                val history = if (chatId.isNotBlank()) RoomChatRepository(applicationContext).read(chatId)
+                val history = if (chatId.isNotBlank()) RoomChatRepository(applicationContext).read(chatId).first()
                     .takeLast(8) else emptyList()
                 val selected = provider.selected()
                 val primary = AgentRuntime(transport = provider.transport(), tools = tools)
