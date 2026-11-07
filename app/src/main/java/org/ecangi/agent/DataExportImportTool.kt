@@ -3,7 +3,8 @@ package org.ecangi.agent
 import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -19,7 +20,7 @@ class DataExportImportTool(private val context: Context) {
     private fun digest(data: ByteArray): String = MessageDigest.getInstance("SHA-256")
         .digest(data).joinToString("") { "%02x".format(it) }
 
-    fun export(uri: Uri): String = runBlocking {
+    suspend fun export(uri: Uri): String = withContext(Dispatchers.IO) {
         SovereignMigration.ensure(context)
         val dao = db.dao()
         val payload = JSONObject().put("format", "ignacio-room-backup-v1")
@@ -68,7 +69,7 @@ class DataExportImportTool(private val context: Context) {
         "Export verified SHA-256: $hash"
     }
 
-    fun import(uri: Uri): String = runBlocking {
+    suspend fun import(uri: Uri): String = withContext(Dispatchers.IO) {
         SovereignMigration.ensure(context)
         val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
             stream.readNBytes(50_000_001)
