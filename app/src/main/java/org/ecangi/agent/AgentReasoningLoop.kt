@@ -85,7 +85,7 @@ class AgentReasoningLoop(
                 }
                 return AgentResult("No valid final answer generated.", log + "status=FAILED empty answer", false)
             }
-            if (decision.optString("type") != "tool") {
+            if (decision.type != "tool") {
                 return AgentResult("Unsupported agent decision.", log + "status=FAILED invalid type", false)
             }
             val name = decision.tool.orEmpty()
