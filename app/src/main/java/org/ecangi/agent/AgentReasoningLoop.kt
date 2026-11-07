@@ -74,6 +74,11 @@ class AgentReasoningLoop(
     }
 
     private fun definitions(): JSONArray = JSONArray().apply {
+        put(tool("contacts_search", "Search local contacts by name, read-only", schema("name", "string", "Contact name", true)))
+        put(tool("device_status", "Read phone battery percentage, screen and network state", JSONObject().put("type", "object").put("properties", JSONObject())))
+        put(tool("read_sms_log", "Read recent SMS messages, read-only; requires permission", JSONObject().put("type", "object").put("properties", JSONObject().put("limit", JSONObject().put("type", "integer").put("minimum", 1).put("maximum", 30)))))
+        put(tool("send_sms", "Send an SMS ONLY after an explicit in-app human approval dialog", JSONObject().put("type", "object").put("properties", JSONObject().put("number", JSONObject().put("type", "string")).put("message", JSONObject().put("type", "string"))).put("required", JSONArray(listOf("number", "message")))))
+        put(tool("make_call", "Place a phone call ONLY after an explicit in-app human approval dialog", schema("number", "string", "Phone number", true)))
         put(tool("clock", "Read current UTC time", JSONObject().put("type", "object").put("properties", JSONObject())))
         put(tool("notes_read", "Read local notes", JSONObject().put("type", "object").put("properties", JSONObject())))
         put(tool("notes_save", "Save a local note only when user explicitly requests it", schema(
