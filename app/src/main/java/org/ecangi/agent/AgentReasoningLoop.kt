@@ -6,7 +6,8 @@ import org.json.JSONObject
 /** Bounded reasoning loop: model proposes, local allowlist validates, tools execute, model observes. */
 class AgentReasoningLoop(
     private val transport: ChatTransport,
-    private val registry: AgentToolRegistry
+    private val registry: AgentToolRegistry,
+    private val actionGuard: HighRiskActionGuard? = null
 ) {
     suspend fun run(key: String, goal: String, history: List<ChatLine>): AgentResult {
         require(key.isNotBlank() && goal.isNotBlank())
@@ -47,7 +48,7 @@ class AgentReasoningLoop(
             turns.put(message(if (it.role == "assistant") "assistant" else "user", it.content.take(1200)))
         }
         turns.put(message("user", goal))
-        val gate = HybridExecutionGate(registry, goal)
+        val gate = HybridExecutionGate(registry, goal, actionGuard)
         val verifiedTools = gate.verified.keys
         val requiredTools = buildSet {
             if (Regex("(?i)\\b(calculate|compute|multiply|divide)\\b|احسب|اضرب|اقسم").containsMatchIn(goal)) add("arithmetic")
@@ -65,13 +66,13 @@ class AgentReasoningLoop(
                 turns.put(message("assistant", raw.take(1500)))
                 turns.put(message("user", """Your previous reply was not a valid JSON decision. Reply with ONLY one JSON object: {"type":"final","answer":"..."}. Answer the user in their language. Do not claim to have executed tools."""))
                 val repaired = runCatching { parseDecision(transport.ask(key, turns)) }.getOrNull()
-                if (repaired == null || repaired.optString("type") != "final") {
+                if (repaired == null || repaired.type != "final") {
                     return AgentResult("Could not validate agent decision.", log + "status=FAILED invalid decision", false)
                 }
                 repaired
             }
-            if (decision.optString("type") == "final") {
-                val answer = decision.optString("answer").trim()
+            if (decision.type == "final") {
+                val answer = decision.answer.orEmpty().trim()
                 if (answer.isNotEmpty()) {
                     val missingRequired = requiredTools - verifiedTools
                     if (missingRequired.isNotEmpty()) return AgentResult(
@@ -87,7 +88,7 @@ class AgentReasoningLoop(
             if (decision.optString("type") != "tool") {
                 return AgentResult("Unsupported agent decision.", log + "status=FAILED invalid type", false)
             }
-            val name = decision.optString("tool")
+            val name = decision.tool.orEmpty()
             val outcome = try {
                 gate.execute(decision)
             } catch (e: Exception) {
@@ -97,46 +98,13 @@ class AgentReasoningLoop(
             log.add("Step $iteration action=$name status=${if (outcome.success) "SUCCEEDED" else "FAILED"} detail=${outcome.output.take(1000)}")
             if (!outcome.success) return AgentResult("Tool execution failed: ${outcome.output}",
                 log + "status=FAILED tool execution", false)
-            turns.put(message("assistant", decision.toString()))
+            turns.put(message("assistant", com.google.gson.Gson().toJson(decision)))
             turns.put(message("user", "Verified tool observation for $name: ${outcome.output.take(6000)}. Choose next tool or final answer."))
         }
         return AgentResult("Reasoning stopped at the six-step safety limit. Review execution log.", log + "status=FAILED iteration limit", false)
     }
 
-    private data class AgentDecision(
-        val type: String,
-        val tool: String? = null,
-        val arguments: com.google.gson.JsonObject? = null,
-        val answer: String? = null
-    )
-
-    private fun parseDecision(raw: String): JSONObject {
-        val parsed = com.google.gson.JsonParser.parseString(raw)
-        require(parsed.isJsonObject) { "Decision must be one JSON object" }
-        val obj = parsed.asJsonObject
-        val decision = com.google.gson.Gson().fromJson(obj, AgentDecision::class.java)
-            ?: error("Null agent decision")
-        when (decision.type) {
-            "final" -> {
-                require(obj.keySet() == setOf("type", "answer")) { "Unexpected final fields" }
-                require(obj.get("type")?.isStringPrimitive() == true)
-                require(obj.get("answer")?.isStringPrimitive() == true)
-                require(!decision.answer.isNullOrBlank()) { "Empty answer" }
-            }
-            "tool" -> {
-                require(obj.keySet() == setOf("type", "tool", "arguments")) { "Unexpected tool fields" }
-                require(obj.get("type")?.isStringPrimitive() == true)
-                require(obj.get("tool")?.isStringPrimitive() == true)
-                require(decision.tool in setOf("clock", "notes_read", "notes_save",
-                    "task_query", "arithmetic", "send_sms", "make_call")) { "Unknown tool" }
-                require(decision.arguments != null) { "Missing arguments" }
-            }
-            else -> error("Unsupported decision type")
-        }
-        return JSONObject(obj.toString())
-    }
-    private fun com.google.gson.JsonElement.isStringPrimitive() =
-        isJsonPrimitive && asJsonPrimitive.isString
+    private fun parseDecision(raw: String): AgentDecision = AgentDecision.parse(raw)
 
     private fun message(role: String, content: String) =
         JSONObject().put("role", role).put("content", content)
