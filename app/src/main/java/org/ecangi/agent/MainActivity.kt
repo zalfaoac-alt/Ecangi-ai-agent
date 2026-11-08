@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
                         },
                         bottomBar = {
                             if (page == "Chat") {
-                                Column(Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                                Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 4.dp)) {
                                     if (ui.status.isNotBlank()) Text(ui.status,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.primary)
