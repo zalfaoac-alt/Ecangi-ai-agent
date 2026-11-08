@@ -5,7 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-data class SettingsUiState(val provider: String = "gemini", val language: String = "en-US", val status: String = "", val keySaved: Boolean = false)
+data class SettingsUiState(val provider: String = "groq", val language: String = "en-US", val status: String = "", val keySaved: Boolean = false)
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = ProviderSettings(app)
