@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class ChatUiState(
     val message: String = "",
@@ -83,14 +85,44 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
         if (key.isBlank()) { status("Configure your provider API key in Settings."); return }
         busyFlow.value = true
         try {
-            val task = withContext(Dispatchers.IO) {
-                val created = PersistentTaskEngine(getApplication()).enqueueWithMessage(id, request)
-                created
+            val history = withContext(Dispatchers.IO) { chat.read(id).first() }
+            val turns = JSONArray().put(JSONObject().put("role", "system").put("content", """
+                You are Ignacio AI Agent, the user's personal AI assistant.
+                You are powered by the configured provider, using Groq API when Groq is selected.
+                Do not identify as ChatGPT or OpenAI; never invent a developer organization.
+                Reply ONLY in JSON: {"type":"final","answer":"..."} for ordinary chat,
+                or {"type":"tool","tool":"clock|notes_read|notes_save|task_query|arithmetic|send_sms|make_call","arguments":{}} only when a local tool is required.
+                Greetings and ordinary questions MUST be type=final.
+                External contact and consequential actions require sovereign approval.
+                Reply in the user's language. Never claim unexecuted actions.
+            """.trimIndent()))
+            history.takeLast(8).forEach { line ->
+                turns.put(JSONObject().put("role", line.role).put("content", line.content))
             }
-            messageFlow.value = ""
-            onTask(task, id)
-            status("Task queued. Open Tasks to review progress.")
-        } catch (e: Exception) { status("Could not save task: ${e.message}") }
-        finally { busyFlow.value = false }
+            turns.put(JSONObject().put("role", "user").put("content", request))
+            val raw = withContext(Dispatchers.IO) {
+                ProviderSettings(getApplication()).transport().ask(key, turns)
+            }
+            val clean = raw.trim().removePrefix("```json").removePrefix("```")
+                .removeSuffix("```").trim()
+            val decision = AgentDecision.parse(clean)
+            if (decision.type == "final") {
+                withContext(Dispatchers.IO) {
+                    chat.append(id, ChatLine("user", request))
+                    chat.append(id, ChatLine("assistant", decision.answer.orEmpty()))
+                }
+                messageFlow.value = ""
+                status("")
+            } else {
+                val task = withContext(Dispatchers.IO) {
+                    PersistentTaskEngine(getApplication()).enqueueWithMessage(id, request)
+                }
+                messageFlow.value = ""
+                onTask(task, id)
+                status("Task queued. Open Tasks to review progress.")
+            }
+        } catch (e: Exception) {
+            status("Message processing failed: ${e.message}")
+        } finally { busyFlow.value = false }
     }
 }
