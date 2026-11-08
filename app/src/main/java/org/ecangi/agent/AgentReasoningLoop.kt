@@ -56,6 +56,7 @@ class AgentReasoningLoop(
         }
         for (iteration in 1..6) {
             val raw = try { transport.ask(key, turns) }
+                catch (e: GroqHttpException) { throw e }
                 catch (e: java.io.IOException) { return AgentResult("Network request failed", log + "status=FAILED transport", false, e) }
                 catch (e: Exception) { return AgentResult("Reasoning request failed: ${e.message}", log + "status=FAILED transport", false) }
             val decision = try {
