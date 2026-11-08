@@ -2,6 +2,13 @@ package org.ecangi.agent
 
 import android.content.Intent
 import android.os.Bundle
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.res.stringResource
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -41,10 +48,22 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            val languageVm: SettingsViewModel = viewModel()
+            val languageState by languageVm.state.collectAsStateWithLifecycle()
+            val baseContext = LocalContext.current
+            val localizedContext = remember(baseContext, languageState.language) {
+                val configuration = Configuration(baseContext.resources.configuration)
+                configuration.setLocale(Locale.forLanguageTag(languageState.language))
+                baseContext.createConfigurationContext(configuration)
+            }
+            CompositionLocalProvider(
+                LocalContext provides localizedContext,
+                LocalLayoutDirection provides if (languageState.language.startsWith("ar")) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
             IgnacioTheme {
                 val vm: ChatViewModel = viewModel()
                 val ui by vm.state.collectAsStateWithLifecycle()
-                val settingsVm: SettingsViewModel = viewModel()
+                val settingsVm = languageVm
                 val settings by settingsVm.state.collectAsStateWithLifecycle()
                 val tasksVm: TasksViewModel = viewModel()
                 val tasks by tasksVm.tasks.collectAsStateWithLifecycle()
@@ -76,7 +95,7 @@ class MainActivity : ComponentActivity() {
                                 putExtra(AgentForegroundService.EXTRA_TASK_ID, task.id)
                                 putExtra(AgentForegroundService.EXTRA_CHAT_ID, chatId)
                             })
-                    }.onFailure { vm.status("Could not start task: ${it.message}") }
+                    }.onFailure { vm.status(getString(R.string.error_start_task, it.message ?: "")) }
                 }
                 fun submit() {
                     val key = ProviderSettings(applicationContext).key(applicationContext)
@@ -89,7 +108,7 @@ class MainActivity : ComponentActivity() {
                     if (uri != null) scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                         runCatching { backupTool.export(uri) }
                             .onSuccess { backupStatus = it }
-                            .onFailure { backupStatus = "Export failed: ${it.message}" }
+                            .onFailure { backupStatus = getString(R.string.error_export, it.message ?: "") }
                     }
                 }
                 val import = rememberLauncherForActivityResult(
@@ -100,7 +119,7 @@ class MainActivity : ComponentActivity() {
                             .onSuccess {
                                 backupStatus = it
                                 Unit
-                            }.onFailure { backupStatus = "Import failed: ${it.message}" }
+                            }.onFailure { backupStatus = getString(R.string.error_import, it.message ?: "") }
                     }
                 }
                 LaunchedEffect(ui.lines.size) {
@@ -110,11 +129,11 @@ class MainActivity : ComponentActivity() {
                     drawerState = drawer,
                     drawerContent = {
                         ModalDrawerSheet {
-                            Text("Ignacio AI agent", Modifier.padding(20.dp),
+                            Text(stringResource(R.string.app_name), Modifier.padding(20.dp),
                                 style = MaterialTheme.typography.titleLarge)
                             listOf("Chat", "Conversations", "Tasks", "Settings").forEach { target ->
                                 NavigationDrawerItem(
-                                    label = { Text(target) },
+                                    label = { Text(when(target) { "Chat" -> stringResource(R.string.chat); "Conversations" -> stringResource(R.string.conversations); "Tasks" -> stringResource(R.string.tasks); else -> stringResource(R.string.settings) }) },
                                     selected = page == target,
                                     onClick = {
                                         go(target)
@@ -131,12 +150,12 @@ class MainActivity : ComponentActivity() {
                             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween) {
                                 TextButton(onClick = { scope.launch { drawer.open() } }) { Text("☰") }
-                                Text("Ignacio AI agent", color = MaterialTheme.colorScheme.primary,
+                                Text(stringResource(R.string.app_name), color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.titleLarge)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { go("Tasks") }) { Text("Tasks") }
+                                    TextButton(onClick = { go("Tasks") }) { Text(stringResource(R.string.tasks)) }
                                     IconButton(onClick = { go("Settings") }) {
-                                        Icon(Icons.Default.Settings, contentDescription = "Settings")
+                                        Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.settings))
                                     }
                                 }
                             }
@@ -157,7 +176,7 @@ Row(
         value = ui.message,
         onValueChange = { vm.message(it) },
         modifier = Modifier.weight(1f),
-        placeholder = { Text("Message") },
+        placeholder = { Text(stringResource(R.string.message)) },
         maxLines = 4,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
         keyboardActions = KeyboardActions(onSend = { submit() })
@@ -168,7 +187,7 @@ Row(
         enabled = !ui.isLoading && !ui.busy,
         modifier = Modifier.height(56.dp)
     ) {
-        Text("Send")
+        Text(stringResource(R.string.send))
     }
 }
                                 }
@@ -188,7 +207,7 @@ Row(
                                     onLanguageSelected = { settingsVm.selectLanguage(it) },
                                     onSaveKey = { key ->
                                         runCatching { settingsVm.saveKey(key) }
-                                            .getOrElse { settingsVm.status("Key save failed: ${it.message}"); false }
+                                            .getOrElse { settingsVm.status(getString(R.string.error_key, it.message ?: "")); false }
                                     },
                                     onExport = { export.launch("Ignacio-AI-backup.json") },
                                     onImport = { import.launch(arrayOf("application/json", "*/*")) },
@@ -200,7 +219,7 @@ Row(
                                 LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
                                     item {
                                         Button(onClick = { scope.launch { vm.newChat(); go("Chat") } }) {
-                                            Text("+ New conversation")
+                                            Text(stringResource(R.string.new_conversation))
                                         }
                                     }
                                     items(ui.conversations, key = { it.id }) { chat ->
@@ -212,15 +231,15 @@ Row(
                             }
                             composable("Tasks") {
                                 LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
-                                    item { Text("Persistent tasks", style = MaterialTheme.typography.titleLarge) }
-                                    if (tasks.isEmpty()) item { Text(if (locale.startsWith("ar")) "لا توجد مهام حالياً" else "No tasks currently") }
+                                    item { Text(stringResource(R.string.persistent_tasks), style = MaterialTheme.typography.titleLarge) }
+                                    if (tasks.isEmpty()) item { Text(stringResource(R.string.no_tasks)) }
                                     items(tasks.asReversed(), key = { it.id }) { task ->
                                         Column {
-                                            Text("${task.state}: ${task.request.take(120)}")
+                                            Text(stringResource(R.string.task_state, task.state.toString(), task.request.take(120)))
                                             if (task.state == TaskState.QUEUED) {
                                                 TextButton(onClick = {
                                                     startTask(task, ui.currentChatId)
-                                                }) { Text("Run") }
+                                                }) { Text(stringResource(R.string.run)) }
                                             }
                                             HorizontalDivider()
                                         }
@@ -240,7 +259,7 @@ Row(
                                         .padding(horizontal = 16.dp),
                                     contentPadding = PaddingValues(vertical = 14.dp)) {
                                     if (ui.lines.isEmpty()) item {
-                                        Text("How can I help you?",
+                                        Text(stringResource(R.string.welcome),
                                             style = MaterialTheme.typography.headlineMedium,
                                             modifier = Modifier.padding(top = 48.dp))
                                     }
@@ -249,11 +268,11 @@ Row(
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                             CircularProgressIndicator(modifier = Modifier.size(18.dp),
                                                 strokeWidth = 2.dp)
-                                            Text("جاري التفكير...", style = MaterialTheme.typography.bodyMedium)
+                                            Text(stringResource(R.string.thinking), style = MaterialTheme.typography.bodyMedium)
                                         }
                                     }
                                     items(ui.lines) { line ->
-                                        Text(if (line.role == "user") "You" else "Ignacio",
+                                        Text(if (line.role == "user") stringResource(R.string.you) else stringResource(R.string.agent),
                                             color = MaterialTheme.colorScheme.primary,
                                             style = MaterialTheme.typography.labelMedium)
                                         Surface(shape = RoundedCornerShape(24.dp),
@@ -271,6 +290,7 @@ Row(
                         }
                     }
                 }
+            }
             }
         }
     }
