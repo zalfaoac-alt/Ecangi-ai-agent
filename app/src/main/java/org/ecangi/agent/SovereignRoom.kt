@@ -65,6 +65,7 @@ data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: Str
     suspend fun appendEvent(id: String, type: String, detail: String) {
         insertEvent(TaskEventEntity(id, maxOrdinal(id) + 1, type, java.time.Instant.now().toString(), detail))
     }
+    @Query("SELECT * FROM task_states WHERE chatId = '' ORDER BY createdAt") suspend fun tasksWithoutChat(): List<TaskStateEntity>
     @Query("SELECT * FROM task_states ORDER BY createdAt") fun allTasks(): Flow<List<TaskStateEntity>>
 }
 @Database(entities = [MemoryEntity::class, TaskStateEntity::class, TaskEventEntity::class,
