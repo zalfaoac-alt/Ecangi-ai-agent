@@ -27,6 +27,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
     val partialVoice: StateFlow<String> = partialVoiceFlow
     private val statusFlow = MutableStateFlow("")
     private val busyFlow = MutableStateFlow(false)
+    val isLoading = MutableStateFlow(false)
 
     private val conversationsFlow = chat.list()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -35,8 +36,15 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val pendingTasks = PersistentTaskEngine(app).list()
+    init {
+        viewModelScope.launch {
+            combine(chatIdFlow, pendingTasks) { id, tasks ->
+                tasks.any { it.chatId == id && (it.state == TaskState.QUEUED || it.state == TaskState.RUNNING) }
+            }.collect { active -> isLoading.value = active }
+        }
+    }
     val state: StateFlow<ChatUiState> = combine(
-        messageFlow, chatIdFlow, linesFlow, conversationsFlow, statusFlow, busyFlow, pendingTasks
+        messageFlow, chatIdFlow, linesFlow, conversationsFlow, statusFlow, busyFlow, isLoading
     ) { values ->
         ChatUiState(
             message = values[0] as String,
@@ -45,8 +53,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
             conversations = values[3] as List<Conversation>,
             status = values[4] as String,
             busy = values[5] as Boolean,
-            isLoading = (values[5] as Boolean) || (values[6] as List<*>).filterIsInstance<PersistentTask>()
-                .any { it.chatId == values[1] && (it.state == TaskState.QUEUED || it.state == TaskState.RUNNING) }
+            isLoading = (values[5] as Boolean) || (values[6] as Boolean)
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ChatUiState())
 
@@ -72,7 +79,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
     suspend fun submit(onTask: (PersistentTask, String) -> Unit, key: String) {
         val request = messageFlow.value.trim()
         val id = chatIdFlow.value
-        if (busyFlow.value || request.isBlank() || id.isBlank()) return
+        if (busyFlow.value || isLoading.value || request.isBlank() || id.isBlank()) return
         if (key.isBlank()) { status("Configure your provider API key in Settings."); return }
         busyFlow.value = true
         try {
