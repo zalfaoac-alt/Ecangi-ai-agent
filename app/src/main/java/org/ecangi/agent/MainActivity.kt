@@ -260,7 +260,8 @@ Row(
                                                 IgnacioUserBubble else IgnacioAgentBubble) {
                                             val cleanContent = if (line.role == "assistant") line.content.replace(Regex("^Task [a-fA-F0-9]+:\\s*"), "") else line.content
                                             Text(cleanContent, color = Color.White,
-                                                modifier = Modifier.padding(14.dp))
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                                style = MaterialTheme.typography.bodyMedium)
                                         }
                                         Spacer(Modifier.height(12.dp))
                                     }
