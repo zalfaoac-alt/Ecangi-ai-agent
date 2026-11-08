@@ -11,7 +11,7 @@ import java.util.UUID
 
 enum class TaskState { QUEUED, RUNNING, COMPLETED, FAILED }
 data class PersistentTask(val id: String, val request: String, val state: TaskState,
-    val createdAt: String, val updatedAt: String, val error: String? = null)
+    val createdAt: String, val updatedAt: String, val error: String? = null, val chatId: String = "")
 
 /** Room-only facade. Initialization must succeed before any task operation. */
 class PersistentTaskEngine(private val context: Context) {
@@ -20,7 +20,7 @@ class PersistentTaskEngine(private val context: Context) {
         dao = SovereignDatabase.get(context).dao()
     }
     private fun TaskStateEntity.toTask() = PersistentTask(id, request, TaskState.valueOf(state),
-        createdAt, updatedAt, error)
+        createdAt, updatedAt, error, chatId)
     suspend fun enqueue(request: String): PersistentTask = withContext(Dispatchers.IO) {
         require(request.isNotBlank() && request.length <= 8000)
         val now = Instant.now().toString()
