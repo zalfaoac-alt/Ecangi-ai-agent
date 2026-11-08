@@ -43,8 +43,8 @@ fun SettingsScreen(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        Text("AI provider: Groq", style = MaterialTheme.typography.titleMedium)
+        Text(if (language.startsWith("ar")) "الإعدادات" else "Settings", style = MaterialTheme.typography.headlineMedium)
+        Text(if (language.startsWith("ar")) "مزود الذكاء الاصطناعي: Groq" else "AI provider: Groq", style = MaterialTheme.typography.titleMedium)
         Text("Provider API key", style = MaterialTheme.typography.titleMedium)
         Text(if (keySaved) "Saved key available (local preferences)" else "No saved key for selected provider", style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(
