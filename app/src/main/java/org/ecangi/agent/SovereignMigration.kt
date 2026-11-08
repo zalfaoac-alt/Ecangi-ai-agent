@@ -22,6 +22,7 @@ object SovereignMigration {
             db.withTransaction {
                 JsonToRoomImporter(app, db).importExisting()
                 LegacyContentImporter(app, db).importExisting()
+                LegacyTaskConversationBackfill.run(db)
             }
         }
         check(prefs.edit().putBoolean("is_json_migrated", true).commit()) {
