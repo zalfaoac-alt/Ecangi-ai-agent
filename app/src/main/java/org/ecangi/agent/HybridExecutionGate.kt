@@ -60,7 +60,7 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                 ToolCall("make_call", args.toString())
             }
             "save_memory" -> {
-                require(Regex("(?i)\\\\b(remember|save|store)\\\\b|احفظ|تذكر").containsMatchIn(goal)) {
+                require(Regex("(?i)\\b(remember|save|store)\\b|احفظ|تذكر").containsMatchIn(goal)) {
                     "PLAN_VALIDATION_FAILED: memory save requires explicit request"
                 }
                 require(keys == setOf("key", "value"))
