@@ -1,6 +1,7 @@
 package org.ecangi.agent
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -107,13 +108,15 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 .removeSuffix("```").trim()
             val decision = AgentDecision.parse(clean)
             if (decision.type == "final") {
+                Log.d("IgnacioRouting", "Chat Mode Activated")
                 withContext(Dispatchers.IO) {
                     chat.append(id, ChatLine("user", request))
                     chat.append(id, ChatLine("assistant", decision.answer.orEmpty()))
                 }
                 messageFlow.value = ""
                 status("")
-            } else {
+            } else if (decision.type == "tool") {
+                Log.d("IgnacioRouting", "Task Mode Activated")
                 val task = withContext(Dispatchers.IO) {
                     PersistentTaskEngine(getApplication()).enqueueWithMessage(id, request)
                 }
