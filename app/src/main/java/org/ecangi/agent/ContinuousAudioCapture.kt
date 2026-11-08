@@ -14,8 +14,7 @@ import java.io.FileOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Isolated PCM capture prototype. NOT wired to the production voice button:
- * AudioRecord captures audio but does not provide speech-to-text.
+ * Exclusive microphone capture for manual voice input.
  * Output is private app-cache PCM (16 kHz, mono, signed 16-bit little-endian).
  */
 class ContinuousAudioCapture(
@@ -100,7 +99,7 @@ class ContinuousAudioCapture(
                         }
                     }
                 }
-                main.post { onComplete(output, total) }
+                // Release the microphone before transcription callbacks can start a new session.
             } catch (e: Exception) {
                 output.delete()
                 main.post { onError(e.message ?: "Audio capture failed") }
@@ -110,6 +109,7 @@ class ContinuousAudioCapture(
                 record.release()
                 if (recorder === record) recorder = null
                 worker = null
+                if (total > 0L && output.exists()) main.post { onComplete(output, total) }
             }
         }, "IgnacioAudioCapture").also { it.start() }
         return true
