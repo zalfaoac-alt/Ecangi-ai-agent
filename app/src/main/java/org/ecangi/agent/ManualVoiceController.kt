@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -22,6 +23,12 @@ class ManualVoiceController(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val capture = ContinuousAudioCapture(context.applicationContext)
+    private val androidSpeech = ContinuousVoiceRecognizer(context.applicationContext, onText, onError)
+    private var usingAndroidSpeech = false
+    init {
+        scope.launch { androidSpeech.state.collect { if (usingAndroidSpeech) mutable.value = it } }
+        scope.launch { androidSpeech.volume.collect { if (usingAndroidSpeech) mutableLevel.value = it } }
+    }
     private val mutable = MutableStateFlow(VoiceState.IDLE)
     val state: StateFlow<VoiceState> = mutable
     private val mutableLevel = MutableStateFlow(0f)
@@ -37,7 +44,12 @@ class ManualVoiceController(
             var pcm: File? = null
             try {
                 val key = withContext(Dispatchers.IO) { readKey() }
-                check(key.isNotBlank()) { "Save your Groq API key before voice transcription" }
+                if (key.isBlank()) {
+                    usingAndroidSpeech = true
+                    androidSpeech.start(locale)
+                    return@launch
+                }
+                usingAndroidSpeech = false
                 val recorded = capture.record(
                     onStarted = { withContext(Dispatchers.Main.immediate) {
                         if (!disposed) mutable.value = VoiceState.LISTENING
@@ -63,13 +75,22 @@ class ManualVoiceController(
                 onError("Voice failed: ${e.message ?: "Unknown error"}" +
                     (if (pcm?.exists() == true) "; recording retained: ${pcm.name}" else ""))
             } finally {
-                mutableLevel.value = 0f
-                mutable.value = VoiceState.IDLE
+                if (!usingAndroidSpeech) {
+                    mutableLevel.value = 0f
+                    mutable.value = VoiceState.IDLE
+                }
             }
         }
     }
 
     fun stop() {
+        if (usingAndroidSpeech) {
+            androidSpeech.stop()
+            usingAndroidSpeech = false
+            mutable.value = VoiceState.IDLE
+            mutableLevel.value = 0f
+            return
+        }
         if (mutable.value == VoiceState.LISTENING) {
             mutable.value = VoiceState.PROCESSING
             capture.stop()
@@ -80,6 +101,7 @@ class ManualVoiceController(
         if (disposed) return
         disposed = true
         capture.stop()
+        androidSpeech.stop()
         session?.cancel()
         scope.cancel()
     }
