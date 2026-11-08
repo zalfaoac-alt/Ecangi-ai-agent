@@ -15,7 +15,10 @@ class AgentReasoningLoop(
         val turns = JSONArray()
         turns.put(message("system", """
             You are Ignacio, an assistant operating with explicitly limited local tools.
-            Decide one next action at a time. Reply ONLY with a JSON object:
+            Decide one next action at a time. Output ONLY one valid JSON object.
+            No Markdown, code fences, commentary, prefixes, suffixes, or extra text.
+            For a final response, use exactly this JSON structure: {"type":"final","answer":"..."}.
+            For a tool request, use the tool JSON structure below; never mix tool and final decisions.
             {"type":"tool","tool":"clock|notes_read|notes_save|task_query|arithmetic|send_sms|make_call","arguments":{}}
             OR {"type":"final","answer":"clear user-facing response"}.
             clock arguments: {}. notes_read arguments: {}.
