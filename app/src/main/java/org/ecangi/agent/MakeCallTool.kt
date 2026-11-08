@@ -15,7 +15,7 @@ class MakeCallTool(private val context: Context) : SovereignLocalTool {
         val destination = args.getString("destination").trim()
         require(destination.matches(Regex("^\\+[1-9][0-9]{6,14}$"))) { "Invalid E.164 destination" }
         val token = args.optString("_sovereignApprovalToken")
-        check(SovereignPolicyEnforcer.consume(token, name, destination, "Open dialer for this number")) {
+        check(SovereignPolicyEnforcer.consume(token, name, destination, "CALL:" + destination)) {
             "SOVEREIGN_DENIED: approval missing"
         }
         val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$destination")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
