@@ -57,7 +57,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
 
     fun message(value: String) { messageFlow.value = value }
     fun partialVoice(value: String) { partialVoiceFlow.value = value }
-    fun finalVoice(value: String) { partialVoiceFlow.value = ""; messageFlow.value = (messageFlow.value.trimEnd() + " " + value.trim()).trim() }
+    fun finalVoice(value: String) { if (value.isNotBlank()) messageFlow.value = (messageFlow.value.trimEnd() + " " + value.trim()).trim(); partialVoiceFlow.value = "" }
     fun status(value: String) { statusFlow.value = value }
     suspend fun loadChat(id: String) { savedStateHandle["chatId"] = id }
     suspend fun newChat() {
