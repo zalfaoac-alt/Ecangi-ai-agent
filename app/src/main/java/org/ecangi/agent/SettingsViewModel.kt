@@ -1,7 +1,8 @@
 package org.ecangi.agent
 
 import android.app.Application
-import java.util.Locale
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,7 +12,7 @@ data class SettingsUiState(val provider: String = "groq", val language: String =
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = ProviderSettings(app)
     private val languagePrefs = app.getSharedPreferences("ignacio_ui", 0)
-    private val mutable = MutableStateFlow(SettingsUiState(provider = prefs.selected(), language = languagePrefs.getString("language", "en-US") ?: "en-US"))
+    private val mutable = MutableStateFlow(SettingsUiState(provider = prefs.selected(), language = languagePrefs.getString("language", "") ?: ""))
     val state: StateFlow<SettingsUiState> = mutable
     init { refreshSavedKeyStatus() }
     private fun refreshSavedKeyStatus() {
@@ -26,6 +27,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun selectLanguage(value: String) {
         languagePrefs.edit().putString("language", value).apply()
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(value))
         mutable.value = mutable.value.copy(language = value)
     }
     fun status(value: String) { mutable.value = mutable.value.copy(status = value) }
