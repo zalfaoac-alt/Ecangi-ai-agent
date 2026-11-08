@@ -28,7 +28,7 @@ data class AgentDecision(
                     val tool = obj.get("tool")
                     val args = obj.get("arguments")
                     require(tool != null && tool.isJsonPrimitive && tool.asJsonPrimitive.isString)
-                    require(tool.asString in setOf("clock", "notes_read", "notes_save", "task_query", "arithmetic", "send_sms", "make_call", "web_search"))
+                    require(tool.asString in setOf("clock", "notes_read", "notes_save", "task_query", "arithmetic", "send_sms", "make_call", "web_search", "save_memory", "open_app", "set_alarm"))
                     require(args != null && args.isJsonObject)
                     AgentDecision("tool", tool = tool.asString, arguments = args.asJsonObject)
                 }
