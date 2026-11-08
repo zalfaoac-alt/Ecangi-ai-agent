@@ -17,7 +17,7 @@ fun SettingsScreen(
     onProviderSelected: (String) -> Unit,
     language: String,
     onLanguageSelected: (String) -> Unit,
-    onSaveKey: (String) -> Unit,
+    onSaveKey: (String) -> Boolean,
     onExport: () -> Unit,
     onImport: () -> Unit,
     status: String
@@ -51,11 +51,11 @@ fun SettingsScreen(
             shape = RoundedCornerShape(16.dp)
         )
         Button(enabled = keyDraft.isNotBlank(), onClick = {
-            onSaveKey(keyDraft.trim())
-            updateDraft("")
+            if (onSaveKey(keyDraft.trim())) updateDraft("")
         }) { Text("Save key") }
         Text("Speech recognition", style = MaterialTheme.typography.titleMedium)
-        Text("Android Speech — no Groq key required for dictation")
+        Text("Android Speech is available without an API key. Groq transcription requires a separate Groq key even when Gemini is selected.")
+        TextButton(onClick = { onProviderSelected("groq") }) { Text("Configure Groq voice key") }
         Text("Language", style = MaterialTheme.typography.titleMedium)
         listOf("en-US" to "English", "fr-FR" to "Français",
             "ar-LB" to "العربية (لبنان)", "ar-SA" to "العربية (فصحى)").forEach { (code, label) ->
