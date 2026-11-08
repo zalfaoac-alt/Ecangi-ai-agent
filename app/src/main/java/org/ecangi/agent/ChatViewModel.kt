@@ -84,6 +84,9 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
         val id = chatIdFlow.value
         if (busyFlow.value || isLoading.value || request.isBlank() || id.isBlank()) return
         if (key.isBlank()) { status("Configure your provider API key in Settings."); return }
+        val controls = EngineControls(getApplication())
+        if (controls.stopped) { status("AGENT_STOPPED"); return }
+        if (!controls.internetAllowed) { status("INTERNET_DISABLED"); return }
         busyFlow.value = true
         try {
             val history = withContext(Dispatchers.IO) { chat.read(id).first() }
@@ -126,7 +129,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 }
                 messageFlow.value = ""
                 status("")
-            } else if (decision.type == "tool") {
+            } else if (decision.type == "tool" && decision.tool in setOf("clock", "notes_read", "notes_save", "task_query", "arithmetic", "web_search", "save_memory", "open_app", "set_alarm")) {
                 Log.d("IgnacioRouting", "Task Mode Activated")
                 val task = withContext(Dispatchers.IO) {
                     PersistentTaskEngine(getApplication()).enqueueWithMessage(id, request)
@@ -134,6 +137,8 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 messageFlow.value = ""
                 onTask(task, id)
                 status("Task queued. Open Tasks to review progress.")
+            } else {
+                status("Unsupported tool request; no task created.")
             }
         } catch (e: Exception) {
             status("Message processing failed: ${e.message}")
