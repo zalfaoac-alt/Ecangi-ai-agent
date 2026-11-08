@@ -89,6 +89,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
             val history = withContext(Dispatchers.IO) { chat.read(id).first() }
             val turns = JSONArray().put(JSONObject().put("role", "system").put("content", """
                 You are Ignacio AI Agent, the user's personal AI assistant.
+                CRITICAL: Output ONLY valid JSON. No text outside JSON.
                 You are powered by the configured provider, using Groq API when Groq is selected.
                 Do not identify as ChatGPT or OpenAI; never invent a developer organization.
                 Reply ONLY in JSON: {"type":"final","answer":"..."} for ordinary chat,
@@ -101,12 +102,22 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 turns.put(JSONObject().put("role", line.role).put("content", line.content))
             }
             turns.put(JSONObject().put("role", "user").put("content", request))
-            val raw = withContext(Dispatchers.IO) {
-                ProviderSettings(getApplication()).transport().ask(key, turns)
+            val transport = ProviderSettings(getApplication()).transport()
+            suspend fun askOnce(): String = withContext(Dispatchers.IO) { transport.ask(key, turns) }
+            val raw = try { askOnce() } catch (e: GroqHttpException) {
+                if (e.statusCode != 400 || e.errorBody?.contains("output_parse_failed") != true) throw e
+                turns.put(JSONObject().put("role", "system").put("content",
+                    "CRITICAL: Output ONLY valid JSON. No text outside JSON. Do not narrate tool intentions."))
+                askOnce()
             }
-            val clean = raw.trim().removePrefix("```json").removePrefix("```")
-                .removeSuffix("```").trim()
-            val decision = AgentDecision.parse(clean)
+            fun parse(rawText: String): AgentDecision = AgentDecision.parse(
+                rawText.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim())
+            val decision = try { parse(raw) } catch (invalid: Exception) {
+                turns.put(JSONObject().put("role", "assistant").put("content", raw.take(1500)))
+                turns.put(JSONObject().put("role", "user").put("content",
+                    "Your previous response was not valid JSON. Output ONLY the JSON object."))
+                parse(askOnce())
+            }
             if (decision.type == "final") {
                 Log.d("IgnacioRouting", "Chat Mode Activated")
                 withContext(Dispatchers.IO) {
