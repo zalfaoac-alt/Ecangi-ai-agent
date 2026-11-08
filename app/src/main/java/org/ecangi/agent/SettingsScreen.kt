@@ -8,6 +8,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 
@@ -22,12 +24,14 @@ fun SettingsScreen(
     onImport: () -> Unit,
     status: String
 ) {
+    val clipboard = LocalClipboardManager.current
+    var revealKey by rememberSaveable { mutableStateOf(false) }
     var geminiDraft by rememberSaveable { mutableStateOf("") }
     var groqDraft by rememberSaveable { mutableStateOf("") }
     val keyDraft = if (provider == "gemini") geminiDraft else groqDraft
     fun updateDraft(value: String) { if (provider == "gemini") geminiDraft = value else groqDraft }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
@@ -45,17 +49,19 @@ fun SettingsScreen(
         OutlinedTextField(
             value = keyDraft, onValueChange = { updateDraft(it) },
             label = { Text("${provider.replaceFirstChar { it.uppercase() }} API key") },
-            visualTransformation = PasswordVisualTransformation(),
+            visualTransformation = if (revealKey) VisualTransformation.None else PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(16.dp)
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { clipboard.getText()?.text?.let { updateDraft(it.trim()) } }) { Text("Paste key") }
+            TextButton(onClick = { revealKey = !revealKey }) { Text(if (revealKey) "Hide" else "Show") }
+        }
         Button(enabled = keyDraft.isNotBlank(), onClick = {
             if (onSaveKey(keyDraft.trim())) updateDraft("")
         }) { Text("Save key") }
-        Text("Speech recognition", style = MaterialTheme.typography.titleMedium)
-        Text("Android Speech is available without an API key. Groq transcription requires a separate Groq key even when Gemini is selected.")
-        TextButton(onClick = { onProviderSelected("groq") }) { Text("Configure Groq voice key") }
+        Text("Voice input uses your keyboard microphone; no Groq key is required for dictation.")
         Text("Language", style = MaterialTheme.typography.titleMedium)
         listOf("en-US" to "English", "fr-FR" to "Français",
             "ar-LB" to "العربية (لبنان)", "ar-SA" to "العربية (فصحى)").forEach { (code, label) ->
