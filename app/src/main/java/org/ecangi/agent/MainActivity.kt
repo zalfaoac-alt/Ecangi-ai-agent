@@ -213,6 +213,7 @@ Row(
                             composable("Tasks") {
                                 LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
                                     item { Text("Persistent tasks", style = MaterialTheme.typography.titleLarge) }
+                                    if (tasks.isEmpty()) item { Text(if (locale.startsWith("ar")) "لا توجد مهام حالياً" else "No tasks currently") }
                                     items(tasks.asReversed(), key = { it.id }) { task ->
                                         Column {
                                             Text("${task.state}: ${task.request.take(120)}")
