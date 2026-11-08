@@ -2,14 +2,8 @@ package org.ecangi.agent
 
 import android.content.Intent
 import android.os.Bundle
-import android.content.res.Configuration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.res.stringResource
-import java.util.Locale
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,22 +38,11 @@ import kotlinx.coroutines.launch
 
 data class ChatLine(val role: String, val content: String)
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             val languageVm: SettingsViewModel = viewModel()
-            val languageState by languageVm.state.collectAsStateWithLifecycle()
-            val baseContext = LocalContext.current
-            val localizedContext = remember(baseContext, languageState.language) {
-                val configuration = Configuration(baseContext.resources.configuration)
-                configuration.setLocale(Locale.forLanguageTag(languageState.language))
-                baseContext.createConfigurationContext(configuration)
-            }
-            CompositionLocalProvider(
-                LocalContext provides localizedContext,
-                LocalLayoutDirection provides if (languageState.language.startsWith("ar")) LayoutDirection.Rtl else LayoutDirection.Ltr
-            ) {
             IgnacioTheme {
                 val vm: ChatViewModel = viewModel()
                 val ui by vm.state.collectAsStateWithLifecycle()
@@ -291,8 +274,6 @@ Row(
                     }
                 }
             }
-            }
         }
     }
 }
-
