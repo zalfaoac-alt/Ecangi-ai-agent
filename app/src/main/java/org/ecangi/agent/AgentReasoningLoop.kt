@@ -104,7 +104,22 @@ class AgentReasoningLoop(
         return AgentResult("Reasoning stopped at the six-step safety limit. Review execution log.", log + "status=FAILED iteration limit", false)
     }
 
-    private fun parseDecision(raw: String): AgentDecision = AgentDecision.parse(raw)
+    fun sanitizeJsonResponse(rawResponse: String): String {
+        var clean = rawResponse.trim()
+        // Remove Markdown code blocks
+        if (clean.startsWith("```json")) {
+            clean = clean.removePrefix("```json")
+        } else if (clean.startsWith("```")) {
+            clean = clean.removePrefix("```")
+        }
+        if (clean.endsWith("```")) {
+            clean = clean.removeSuffix("```")
+        }
+        return clean.trim()
+    }
+
+    private fun parseDecision(raw: String): AgentDecision =
+        AgentDecision.parse(JSONObject(sanitizeJsonResponse(raw)).toString())
 
     private fun message(role: String, content: String) =
         JSONObject().put("role", role).put("content", content)
