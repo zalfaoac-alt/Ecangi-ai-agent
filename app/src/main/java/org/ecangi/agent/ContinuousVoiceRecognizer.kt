@@ -76,7 +76,7 @@ class ContinuousVoiceRecognizer(
         recognizer = null
         val token = generation
         val service = try { SpeechRecognizer.createSpeechRecognizer(context) }
-            catch (e: Exception) { abort(e.message ?: "Speech recognition initialization failed"); return }
+            catch (e: Exception) { Log.e("VOICE_DEBUG", "Recognizer initialization failed", e); scheduleNext(1500L); return }
         recognizer = service
         service.setRecognitionListener(object : RecognitionListener {
             private fun current() = enabled && generation == token
@@ -128,8 +128,7 @@ class ContinuousVoiceRecognizer(
                     scheduleNext(250L)
                 } else {
                     failures++
-                    if (failures >= 6) abort("Speech recognition service failed ($error)")
-                    else scheduleNext((failures * 500L).coerceAtMost(2500L))
+                    scheduleNext((failures.coerceAtMost(5) * 500L).coerceAtMost(2500L))
                 }
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -143,7 +142,7 @@ class ContinuousVoiceRecognizer(
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 0L)
         }
         try { service.startListening(request) }
-        catch (e: Exception) { abort(e.message ?: "Speech recognition start failed") }
+        catch (e: Exception) { Log.e("VOICE_DEBUG", "Recognizer start failed", e); scheduleNext(1500L) }
     }
 
     private fun scheduleNext(delay: Long) {
