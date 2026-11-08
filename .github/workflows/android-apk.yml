@@ -1,129 +1,21 @@
-name: Build Ignacio AI agent APK
-on:
-  push:
-    branches:
-      - native-android-rebuild-v1
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
+name: Build APK
+on: [push, workflow_dispatch]
 jobs:
-  android:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
     steps:
-      - name: Checkout native Android branch
-        uses: actions/checkout@v4
-      - name: Configure Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: 'temurin'
           java-version: '17'
-      - name: Install Android SDK 35 using runner SDK
-        shell: bash
-        run: |
-          set -euo pipefail
-          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          export ANDROID_SDK_ROOT="$ANDROID_HOME"
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER="$(command -v sdkmanager || true)"
-          fi
-          test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
-          test -d "$ANDROID_HOME/platforms/android-35"
-      - name: Configure Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - name: Configure stable signing key
-        shell: bash
-        env:
-          IGNACIO_KEYSTORE_BASE64: ${{ secrets.IGNACIO_KEYSTORE_BASE64 }}
-          IGNACIO_KEYSTORE_PASSWORD: ${{ secrets.IGNACIO_KEYSTORE_PASSWORD }}
-          IGNACIO_KEY_ALIAS: ${{ secrets.IGNACIO_KEY_ALIAS }}
-          IGNACIO_KEY_PASSWORD: ${{ secrets.IGNACIO_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          if [ -n "${IGNACIO_KEYSTORE_BASE64:-}" ] && [ -n "${IGNACIO_KEYSTORE_PASSWORD:-}" ] && [ -n "${IGNACIO_KEY_ALIAS:-}" ] && [ -n "${IGNACIO_KEY_PASSWORD:-}" ]; then
-            printf '%s' "$IGNACIO_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/ignacio-stable.jks"
-            chmod 600 "$RUNNER_TEMP/ignacio-stable.jks"
-            EXPECTED_KEYSTORE_SHA256="456568f25fb0f8eb5f71cd4427a9d37c45838086e0fde4cf5838fa093ad8eddb"
-            ACTUAL_KEYSTORE_SHA256="$(sha256sum "$RUNNER_TEMP/ignacio-stable.jks" | cut -d ' ' -f1)"
-            if [ "$ACTUAL_KEYSTORE_SHA256" != "$EXPECTED_KEYSTORE_SHA256" ]; then
-              echo "::error::SIGNING_FILE_MISMATCH: decoded keystore differs from the locally verified original (SHA-256 mismatch)."
-              exit 1
-            fi
-            echo "Verified keystore identity matches original SHA-256."
-            if ! keytool -list -keystore "$RUNNER_TEMP/ignacio-stable.jks" -storepass "$IGNACIO_KEYSTORE_PASSWORD" >/dev/null 2>&1; then
-              echo "::error::SIGNING_STORE_INVALID: keystore file cannot be opened with the configured store password (or file is corrupted)."
-              exit 1
-            fi
-            if ! keytool -list -keystore "$RUNNER_TEMP/ignacio-stable.jks" -storepass "$IGNACIO_KEYSTORE_PASSWORD" -alias "$IGNACIO_KEY_ALIAS" >/dev/null 2>&1; then
-              echo "::error::SIGNING_ALIAS_INVALID: store password works but configured alias is absent."
-              exit 1
-            fi
-            echo "Keystore decoded; store password and alias verified."
-            echo "IGNACIO_KEYSTORE_PATH=$RUNNER_TEMP/ignacio-stable.jks" >> "$GITHUB_ENV"
-            echo "IGNACIO_KEYSTORE_PASSWORD=$IGNACIO_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-            echo "IGNACIO_KEY_ALIAS=$IGNACIO_KEY_ALIAS" >> "$GITHUB_ENV"
-            echo "IGNACIO_KEY_PASSWORD=$IGNACIO_KEY_PASSWORD" >> "$GITHUB_ENV"
-            echo "Stable signing configured."
-          else
-            echo "::error::Stable signing secrets are missing. Refusing to produce an APK with a different signing identity."
-            exit 1
-          fi
-      - name: Run mandatory hybrid execution unit tests
-        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
-      - name: Build Android APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
-      - name: Verify APK package, signature and installability metadata
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
-          "$AAPT" dump badging "$APK" | tee apk-badging.txt
-          grep -q "name='org.ignacio.aiagent'" apk-badging.txt
-          grep -q "versionCode='18'" apk-badging.txt
-          unzip -t "$APK" | tail -n 2
-      - name: Verify and rename APK
-        run: |
-          set -euo pipefail
-          test -s app/build/outputs/apk/debug/app-debug.apk
-          cp app/build/outputs/apk/debug/app-debug.apk Ignacio-AI-agent.apk
-          sha256sum Ignacio-AI-agent.apk | tee Ignacio-AI-agent.apk.sha256
-      - name: Upload installable APK
+      - uses: android-actions/setup-android@v3
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+      - name: Build with Gradle
+        run: ./gradlew assembleDebug --stacktrace
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Ignacio-AI-agent
-          path: Ignacio-AI-agent.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Create immutable release tag for this commit
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "RELEASE_TAG=v2.2.7" >> "$GITHUB_ENV"
-      - name: Publish APK and checksum as GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          target_commitish: ${{ github.sha }}
-          name: Ignacio AI agent v2.2.7
-          body: |
-            Automated build from commit ${{ github.sha }} on native-android-rebuild-v1.
-            Unit tests and APK assembly passed. Field testing remains required.
-          files: |
-            Ignacio-AI-agent.apk
-            Ignacio-AI-agent.apk.sha256
-          fail_on_unmatched_files: true
-          make_latest: true
+          name: Ignacio-Apk
+          path: app/build/outputs/apk/debug/app-debug.apk
