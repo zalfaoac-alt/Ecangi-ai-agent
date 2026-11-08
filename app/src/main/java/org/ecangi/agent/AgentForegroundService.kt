@@ -78,11 +78,13 @@ class AgentForegroundService : Service() {
                             .execute(groqKey, task.request, history)
                     } else primary
                 } else primary
-                SovereignDatabase.get(applicationContext).withTransaction {
-                    engine.finish(taskId, result)
+                val finished = SovereignDatabase.get(applicationContext).withTransaction {
+                    val saved = engine.finish(taskId, result)
                     if (chatId.isNotBlank()) RoomChatRepository(applicationContext).append(chatId,
                         ChatLine("assistant", result.answer))
+                    saved
                 }
+                publishCompletion(taskId, finished.state == TaskState.COMPLETED)
             } catch (e: GroqHttpException) {
                 // Determine the specific error message based on the HTTP status code
                 val userMessage = when (e.statusCode) {
@@ -105,6 +107,23 @@ class AgentForegroundService : Service() {
             } finally { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId) }
         }
         return START_REDELIVER_INTENT
+    }
+
+    /** Post completion status after the task and chat result have been persisted. */
+    private fun publishCompletion(taskId: String, succeeded: Boolean) {
+        val launch = PendingIntent.getActivity(this, 0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val notification = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle("Ignacio AI agent")
+            .setContentText(if (succeeded) "Task completed — open chat to view reply"
+                else "Task failed — open Tasks for details")
+            .setContentIntent(launch)
+            .setAutoCancel(true)
+            .build()
+        val id = 1000 + (taskId.hashCode() and Int.MAX_VALUE) % 1000000
+        getSystemService(NotificationManager::class.java).notify(id, notification)
     }
 
     override fun onDestroy() {
