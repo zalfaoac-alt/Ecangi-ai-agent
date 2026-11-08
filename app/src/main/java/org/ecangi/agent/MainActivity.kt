@@ -184,7 +184,8 @@ Row(
                                     },
                                     onExport = { export.launch("Ignacio-AI-backup.json") },
                                     onImport = { import.launch(arrayOf("application/json", "*/*")) },
-                                    status = if (backupStatus.isNotBlank()) backupStatus else settings.status
+                                    status = if (backupStatus.isNotBlank()) backupStatus else settings.status,
+                                    keySaved = settings.keySaved
                                 )
                             }
                             composable("Conversations") {
