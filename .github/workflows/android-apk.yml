@@ -55,12 +55,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="v2.3.1"
+          tag="v2.3.2"
           cp app/build/outputs/apk/debug/app-debug.apk Ignacio-AI-agent.apk
           gh release create "$tag" Ignacio-AI-agent.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Ignacio AI agent v2.3.1" \
+            --title "Ignacio AI agent v2.3.2" \
             --notes "Automated Android build. Compilation, unit tests and Android Lint passed. Commit: ${GITHUB_SHA}. Debug signing; on-device acceptance testing remains required." \
             --prerelease
           echo "Direct APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Ignacio-AI-agent.apk"
