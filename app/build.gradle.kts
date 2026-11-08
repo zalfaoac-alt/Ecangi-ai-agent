@@ -13,6 +13,9 @@ android {
         targetSdk = 35
         versionCode = 18
         versionName = "2.2.7"
+        // TODO: Remove hardcoded key before public release
+        val groqKey = System.getenv("GROQ_API_KEY") ?: ""
+        buildConfigField("String", "GROQ_API_KEY", "\"" + groqKey.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
     }
     signingConfigs {
         create("stable") {
@@ -33,7 +36,7 @@ android {
         }
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
