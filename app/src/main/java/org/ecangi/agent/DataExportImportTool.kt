@@ -73,7 +73,18 @@ class DataExportImportTool(private val context: Context) {
     suspend fun import(uri: Uri): String = withContext(Dispatchers.IO) {
         SovereignMigration.ensure(context)
         val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
-            stream.readNBytes(50_000_001)
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val count = stream.read(buffer)
+                if (count == -1) break
+                if (count == 0) continue
+                total += count
+                check(total <= 50_000_000) { "Backup too large" }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
         } ?: error("Cannot open selected backup")
         check(bytes.size <= 50_000_000) { "Backup too large" }
         val root = JSONObject(String(bytes, Charsets.UTF_8))
