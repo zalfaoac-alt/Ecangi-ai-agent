@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -153,7 +154,9 @@ Row(
         onValueChange = { vm.message(it) },
         modifier = Modifier.weight(1f),
         placeholder = { Text("Message") },
-        maxLines = 4
+        maxLines = 4,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+        keyboardActions = KeyboardActions(onSend = { submit() })
     )
     Spacer(modifier = Modifier.width(8.dp))
     Button(
