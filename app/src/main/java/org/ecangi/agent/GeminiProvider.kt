@@ -52,24 +52,11 @@ class GeminiProvider : ChatTransport {
 
 class ProviderSettings(private val context: Context) {
     private val prefs = context.getSharedPreferences("ignacio-provider-v1", Context.MODE_PRIVATE)
-    fun selected(): String {
-        val stored = prefs.getString("selected", null)
-        if (stored == "groq") return "groq"
-        if (stored == "gemini") {
-            val groqKey = GroqKeyStore(context, "groq").read()
-            val geminiKey = GroqKeyStore(context, "gemini").read()
-            if (groqKey.isNotBlank() && geminiKey.isBlank()) {
-                select("groq")
-                return "groq"
-            }
-            return "gemini"
-        }
-        return "groq"
-    }
+    fun selected(): String = "groq" // Temporary Groq-only mode; Gemini credentials remain stored.
     fun select(provider: String) {
         require(provider == "gemini" || provider == "groq")
         check(prefs.edit().putString("selected", provider).commit())
     }
-    fun key(context: Context): String = GroqKeyStore(context, selected()).read()
-    fun transport(): ChatTransport = if (selected() == "gemini") GeminiProvider() else GroqTransport()
+    fun key(context: Context): String = GroqKeyStore(context, "groq").read()
+    fun transport(): ChatTransport = GroqTransport()
 }
