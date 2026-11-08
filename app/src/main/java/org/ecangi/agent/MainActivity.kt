@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.core.*
 import androidx.compose.ui.graphics.Color
@@ -140,22 +141,28 @@ class MainActivity : ComponentActivity() {
                                     if (ui.status.isNotBlank()) Text(ui.status,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.primary)
-                                    VoiceMessageField(vm, ui.message, onSubmit = { submit() })
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                                    ) {
-                                        TextButton(onClick = { go("Settings") }) {
-                                            Text(locale.substringBefore("-").uppercase())
-                                        }
-                                        Spacer(Modifier.weight(1f))
-                                        Button(
-                                            onClick = { submit() },
-                                            modifier = Modifier.widthIn(min = 112.dp).height(48.dp),
-                                            enabled = ui.message.isNotBlank() && !ui.busy
-                                        ) { Text("Send") }
-                                    }
+Row(
+    modifier = Modifier
+        .fillMaxWidth()
+        .padding(8.dp)
+        .imePadding(),
+    verticalAlignment = Alignment.CenterVertically
+) {
+    OutlinedTextField(
+        value = ui.message,
+        onValueChange = { vm.message(it) },
+        modifier = Modifier.weight(1f),
+        placeholder = { Text("Message") },
+        maxLines = 4
+    )
+    Spacer(modifier = Modifier.width(8.dp))
+    Button(
+        onClick = { submit() },
+        modifier = Modifier.height(56.dp)
+    ) {
+        Text("Send")
+    }
+}
                                 }
                             }
                         }
@@ -250,19 +257,3 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable
-private fun VoiceMessageField(
-    vm: ChatViewModel,
-    message: String,
-    onSubmit: () -> Unit
-) {
-    OutlinedTextField(
-        value = message,
-        onValueChange = { vm.message(it) },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp, max = 130.dp),
-        label = { Text("Message") },
-        maxLines = 4,
-        shape = RoundedCornerShape(18.dp),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default)
-    )
-}
