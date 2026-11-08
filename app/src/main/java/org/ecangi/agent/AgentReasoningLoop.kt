@@ -3,12 +3,20 @@ package org.ecangi.agent
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class Message(val role: String, val content: String)
+
 /** Bounded reasoning loop: model proposes, local allowlist validates, tools execute, model observes. */
 class AgentReasoningLoop(
     private val transport: ChatTransport,
     private val registry: AgentToolRegistry,
     private val actionGuard: HighRiskActionGuard? = null
 ) {
+    companion object {
+        fun trimContext(messages: List<Message>): List<Message> =
+            if (messages.size > 12) listOf(messages.first()) + messages.takeLast(10)
+            else messages
+    }
+
     suspend fun run(key: String, goal: String, history: List<ChatLine>): AgentResult {
         require(key.isNotBlank() && goal.isNotBlank())
         val log = mutableListOf<String>()
