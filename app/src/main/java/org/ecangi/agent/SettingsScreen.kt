@@ -13,6 +13,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsScreen(
@@ -27,6 +30,9 @@ fun SettingsScreen(
     keySaved: Boolean
 ) {
     val clipboard = LocalClipboardManager.current
+    val diagnosticScope = rememberCoroutineScope()
+    var diagnosticRunning by remember { mutableStateOf(false) }
+    var diagnosticResult by remember { mutableStateOf("") }
     val context = LocalContext.current
     var revealKey by rememberSaveable { mutableStateOf(false) }
     var geminiDraft by rememberSaveable { mutableStateOf("") }
@@ -68,6 +74,22 @@ fun SettingsScreen(
                 updateDraft("")
             }
         }) { Text("Save key") }
+        Button(enabled = !diagnosticRunning, onClick = {
+            diagnosticRunning = true
+            diagnosticResult = "Testing Groq connection..."
+            diagnosticScope.launch {
+                diagnosticResult = try {
+                    withContext(Dispatchers.IO) {
+                        runGroqDiagnostic(GroqKeyStore(context, "groq").read())
+                    }
+                } finally {
+                    diagnosticRunning = false
+                }
+            }
+        }) { Text(if (diagnosticRunning) "Testing..." else "Test Groq Connection") }
+        if (diagnosticResult.isNotBlank()) {
+            Text(diagnosticResult, style = MaterialTheme.typography.bodySmall)
+        }
         Text("Voice input uses your keyboard microphone; no Groq key is required for dictation.")
         Text("Language", style = MaterialTheme.typography.titleMedium)
         listOf("en-US" to "English", "fr-FR" to "Français",
