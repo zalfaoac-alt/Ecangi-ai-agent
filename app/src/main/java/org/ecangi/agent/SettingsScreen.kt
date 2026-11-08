@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -26,6 +27,7 @@ fun SettingsScreen(
     keySaved: Boolean
 ) {
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     var revealKey by rememberSaveable { mutableStateOf(false) }
     var geminiDraft by rememberSaveable { mutableStateOf("") }
     var groqDraft by rememberSaveable { mutableStateOf("") }
@@ -47,7 +49,7 @@ fun SettingsScreen(
             }
         }
         Text("Provider API key", style = MaterialTheme.typography.titleMedium)
-        Text(if (keySaved) "Saved key available (encrypted)" else "No saved key for selected provider", style = MaterialTheme.typography.bodySmall)
+        Text(if (keySaved) "Saved key available (local preferences)" else "No saved key for selected provider", style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(
             value = keyDraft, onValueChange = { updateDraft(it) },
             label = { Text("${provider.replaceFirstChar { it.uppercase() }} API key") },
@@ -61,7 +63,10 @@ fun SettingsScreen(
             TextButton(onClick = { revealKey = !revealKey }) { Text(if (revealKey) "Hide" else "Show") }
         }
         Button(enabled = keyDraft.isNotBlank(), onClick = {
-            if (onSaveKey(keyDraft.trim())) updateDraft("")
+            if (onSaveKey(keyDraft.trim())) {
+                android.widget.Toast.makeText(context, "تم الحفظ", android.widget.Toast.LENGTH_SHORT).show()
+                updateDraft("")
+            }
         }) { Text("Save key") }
         Text("Voice input uses your keyboard microphone; no Groq key is required for dictation.")
         Text("Language", style = MaterialTheme.typography.titleMedium)
