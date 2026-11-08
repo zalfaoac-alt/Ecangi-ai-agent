@@ -22,7 +22,8 @@ fun SettingsScreen(
     onSaveKey: (String) -> Boolean,
     onExport: () -> Unit,
     onImport: () -> Unit,
-    status: String
+    status: String,
+    keySaved: Boolean
 ) {
     val clipboard = LocalClipboardManager.current
     var revealKey by rememberSaveable { mutableStateOf(false) }
@@ -46,6 +47,7 @@ fun SettingsScreen(
             }
         }
         Text("Provider API key", style = MaterialTheme.typography.titleMedium)
+        Text(if (keySaved) "Saved key available (encrypted)" else "No saved key for selected provider", style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(
             value = keyDraft, onValueChange = { updateDraft(it) },
             label = { Text("${provider.replaceFirstChar { it.uppercase() }} API key") },
