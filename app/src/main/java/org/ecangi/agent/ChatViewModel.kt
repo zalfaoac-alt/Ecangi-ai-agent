@@ -92,7 +92,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 You are powered by the configured provider, using Groq API when Groq is selected.
                 Do not identify as ChatGPT or OpenAI; never invent a developer organization.
                 Reply ONLY in JSON: {"type":"final","answer":"..."} for ordinary chat,
-                or {"type":"tool","tool":"clock|notes_read|notes_save|task_query|arithmetic|send_sms|make_call","arguments":{}} only when a local tool is required.
+                or {"type":"tool","tool":"clock|notes_read|notes_save|task_query|arithmetic|web_search|send_sms|make_call","arguments":{}} only when a local tool is required.
                 Greetings and ordinary questions MUST be type=final.
                 External contact and consequential actions require sovereign approval.
                 Reply in the user's language. Never claim unexecuted actions.
