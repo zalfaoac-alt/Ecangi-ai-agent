@@ -32,11 +32,16 @@ class GroqTransport : ChatTransport {
         // This loop uses JSON decisions, not Groq's native function-calling protocol.
         // GPT-OSS may emit native tool calls even without tool declarations.
         // Use a JSON-capable text model to keep all execution in the local allowlisted registry.
+        // Preserve the system prompt and nine latest turns; future versions may summarize older turns.
+        val boundedTurns = JSONArray()
+        if (turns.length() > 0) boundedTurns.put(turns.getJSONObject(0))
+        val firstRecent = maxOf(1, turns.length() - 9)
+        for (index in firstRecent until turns.length()) boundedTurns.put(turns.getJSONObject(index))
         val request = JSONObject()
             .put("model", "openai/gpt-oss-120b")
             .put("temperature", 0.1)
             .put("tool_choice", "none")
-            .put("messages", turns)
+            .put("messages", boundedTurns)
         val response = service.complete("Bearer $key", request.toString()).execute()
         if (!response.isSuccessful) {
             throw GroqHttpException(response.code(), response.errorBody()?.string())
