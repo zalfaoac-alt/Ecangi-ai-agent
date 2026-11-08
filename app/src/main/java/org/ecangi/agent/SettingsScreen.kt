@@ -36,6 +36,9 @@ fun SettingsScreen(
     var diagnosticRunning by remember { mutableStateOf(false) }
     var diagnosticResult by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val controls = remember(context) { EngineControls(context) }
+    var internetAllowed by remember { mutableStateOf(controls.internetAllowed) }
+    var agentStopped by remember { mutableStateOf(controls.stopped) }
     var revealKey by rememberSaveable { mutableStateOf(false) }
     var groqDraft by rememberSaveable { mutableStateOf("") }
     val keyDraft = groqDraft
@@ -89,6 +92,14 @@ fun SettingsScreen(
         }) { Text(stringResource(if (diagnosticRunning) R.string.testing else R.string.test_connection)) }
         if (diagnosticResult.isNotBlank()) {
             Text(diagnosticResult, style = MaterialTheme.typography.bodySmall)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("السماح بالإنترنت")
+            Switch(checked = internetAllowed, onCheckedChange = { internetAllowed = it; controls.internetAllowed = it })
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("إيقاف الوكيل (Kill Switch)")
+            Switch(checked = agentStopped, onCheckedChange = { agentStopped = it; controls.stopped = it })
         }
         Text(stringResource(R.string.voice_hint))
         Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
