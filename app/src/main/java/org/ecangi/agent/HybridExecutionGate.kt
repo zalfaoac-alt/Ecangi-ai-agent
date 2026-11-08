@@ -59,6 +59,21 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                 }
                 ToolCall("make_call", args.toString())
             }
+            "save_memory" -> {
+                require(Regex("(?i)\\\\b(remember|save|store)\\\\b|احفظ|تذكر").containsMatchIn(goal)) {
+                    "PLAN_VALIDATION_FAILED: memory save requires explicit request"
+                }
+                require(keys == setOf("key", "value"))
+                ToolCall("save_memory", args.toString())
+            }
+            "open_app" -> {
+                require(keys == setOf("package"))
+                ToolCall("open_app", args.toString())
+            }
+            "set_alarm" -> {
+                require(keys == setOf("hour", "minute"))
+                ToolCall("set_alarm", args.toString())
+            }
             "web_search" -> {
                 require(keys == setOf("query")) { "PLAN_VALIDATION_FAILED: web_search arguments" }
                 require(args.get("query").asString.length in 2..500) { "Invalid web query" }
