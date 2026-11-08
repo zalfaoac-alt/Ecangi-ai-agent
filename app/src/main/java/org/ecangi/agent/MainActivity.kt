@@ -141,14 +141,20 @@ class MainActivity : ComponentActivity() {
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.primary)
                                     VoiceMessageField(vm, ui.message, onSubmit = { submit() })
-                                    Row(Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                    ) {
                                         TextButton(onClick = { go("Settings") }) {
                                             Text(locale.substringBefore("-").uppercase())
                                         }
-                                        Text("Use the keyboard microphone to dictate", style = MaterialTheme.typography.labelSmall)
-                                        Button(onClick = { submit() },
-                                            enabled = ui.message.isNotBlank() && !ui.busy) { Text("Send") }
+                                        Spacer(Modifier.weight(1f))
+                                        Button(
+                                            onClick = { submit() },
+                                            modifier = Modifier.widthIn(min = 112.dp).height(48.dp),
+                                            enabled = ui.message.isNotBlank() && !ui.busy
+                                        ) { Text("Send") }
                                     }
                                 }
                             }
