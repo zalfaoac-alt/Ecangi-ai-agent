@@ -30,6 +30,7 @@ fun SettingsScreen(
     keySaved: Boolean
 ) {
     val clipboard = LocalClipboardManager.current
+    val androidClipboard = LocalContext.current.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
     val diagnosticScope = rememberCoroutineScope()
     var diagnosticRunning by remember { mutableStateOf(false) }
     var diagnosticResult by remember { mutableStateOf("") }
@@ -62,10 +63,18 @@ fun SettingsScreen(
             visualTransformation = if (revealKey) VisualTransformation.None else PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            readOnly = false,
+            enabled = true,
             shape = RoundedCornerShape(16.dp)
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { clipboard.getText()?.text?.let { updateDraft(it.trim()) } }) { Text("Paste key") }
+            OutlinedButton(onClick = {
+                val pasted = androidClipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)?.coerceToText(context)?.toString()
+                    ?: clipboard.getText()?.text
+                if (!pasted.isNullOrBlank()) updateDraft(pasted.trim())
+                else android.widget.Toast.makeText(context, "Clipboard is empty", android.widget.Toast.LENGTH_SHORT).show()
+            }) { Text("Paste key") }
             TextButton(onClick = { revealKey = !revealKey }) { Text(if (revealKey) "Hide" else "Show") }
         }
         Button(enabled = keyDraft.isNotBlank(), onClick = {
