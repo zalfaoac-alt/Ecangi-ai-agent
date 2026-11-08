@@ -50,7 +50,7 @@ object SovereignPolicyEnforcer {
             val args = JSONObject(input)
             val token = args.optString("_sovereignApprovalToken")
             val destination = args.optString("destination")
-            val content = args.optString("message")
+            val content = if (tool == "make_call") "CALL:" + destination else args.optString("message")
             check(consume(token, tool, destination, content)) { "SOVEREIGN_DENIED: invalid approval" }
         }
     }
