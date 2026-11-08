@@ -59,6 +59,11 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                 }
                 ToolCall("make_call", args.toString())
             }
+            "web_search" -> {
+                require(keys == setOf("query")) { "PLAN_VALIDATION_FAILED: web_search arguments" }
+                require(args.get("query").asString.length in 2..500) { "Invalid web query" }
+                ToolCall("web_search", args.toString())
+            }
             "arithmetic" -> {
                 require(keys == setOf("operation", "a", "b")) { "PLAN_VALIDATION_FAILED: arithmetic arguments" }
                 require(args.get("operation").asString in setOf("add", "subtract", "multiply", "divide")) {
