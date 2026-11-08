@@ -92,7 +92,7 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           "$AAPT" dump badging "$APK" | tee apk-badging.txt
           grep -q "name='org.ignacio.aiagent'" apk-badging.txt
-          grep -q "versionCode='16'" apk-badging.txt
+          grep -q "versionCode='17'" apk-badging.txt
           unzip -t "$APK" | tail -n 2
       - name: Verify and rename APK
         run: |
@@ -112,13 +112,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "RELEASE_TAG=v2.2.5" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=v2.2.6" >> "$GITHUB_ENV"
       - name: Publish APK and checksum as GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           target_commitish: ${{ github.sha }}
-          name: Ignacio AI agent v2.2.5
+          name: Ignacio AI agent v2.2.6
           body: |
             Automated build from commit ${{ github.sha }} on native-android-rebuild-v1.
             Unit tests and APK assembly passed. Field testing remains required.
