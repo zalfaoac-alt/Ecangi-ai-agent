@@ -242,6 +242,14 @@ Row(
                                             style = MaterialTheme.typography.headlineMedium,
                                             modifier = Modifier.padding(top = 48.dp))
                                     }
+                                    if (ui.isLoading) item {
+                                        Row(verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            CircularProgressIndicator(modifier = Modifier.size(18.dp),
+                                                strokeWidth = 2.dp)
+                                            Text("جاري التفكير...", style = MaterialTheme.typography.bodyMedium)
+                                        }
+                                    }
                                     items(ui.lines) { line ->
                                         Text(if (line.role == "user") "You" else "Ignacio",
                                             color = MaterialTheme.colorScheme.primary,
