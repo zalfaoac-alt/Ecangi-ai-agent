@@ -32,6 +32,7 @@ android {
             }
         }
     }
+    testOptions { unitTests.isIncludeAndroidResources = true }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
