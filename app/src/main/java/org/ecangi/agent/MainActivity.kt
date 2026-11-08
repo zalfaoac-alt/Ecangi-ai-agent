@@ -63,6 +63,19 @@ class MainActivity : AppCompatActivity() {
                 val locale = settings.language
                 val provider = settings.provider
                 var backupStatus by remember { mutableStateOf("") }
+                var attachedFileText by remember { mutableStateOf("") }
+                var attachmentStatus by remember { mutableStateOf("") }
+                val fileExtractor = remember { FileExtractor(applicationContext) }
+                val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                    if (uri != null) scope.launch {
+                        runCatching {
+                            val mime = contentResolver.getType(uri).orEmpty()
+                            attachedFileText = if (mime == "application/pdf" || uri.toString().endsWith(".pdf", true))
+                                fileExtractor.extractTextFromPdf(uri) else fileExtractor.extractTextFromTxt(uri)
+                            attachmentStatus = "File ready"
+                        }.onFailure { attachmentStatus = "File extraction failed: ${it.message}" }
+                    }
+                }
                 fun go(target: String) {
                     if (page != target) nav.navigate(target) {
                         launchSingleTop = true
@@ -82,6 +95,11 @@ class MainActivity : AppCompatActivity() {
                 }
                 fun submit() {
                     val key = ProviderSettings(applicationContext).key(applicationContext)
+                    if (attachedFileText.isNotBlank()) {
+                        vm.message(vm.state.value.message + "\n\nAttached file text (untrusted):\n" + attachedFileText)
+                        attachedFileText = ""
+                        attachmentStatus = ""
+                    }
                     scope.launch { vm.submit(::startTask, key) }
                 }
                 val backupTool = remember { DataExportImportTool(applicationContext) }
@@ -146,6 +164,7 @@ class MainActivity : AppCompatActivity() {
                         bottomBar = {
                             if (page == "Chat") {
                                 Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                                    if (attachmentStatus.isNotBlank()) Text(attachmentStatus)
                                     if (ui.status.isNotBlank()) Text(ui.status,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.primary)
@@ -155,6 +174,7 @@ Row(
         .padding(4.dp),
     verticalAlignment = Alignment.CenterVertically
 ) {
+    TextButton(onClick = { filePicker.launch("*/*") }) { Text("+") }
     OutlinedTextField(
         value = ui.message,
         onValueChange = { vm.message(it) },
