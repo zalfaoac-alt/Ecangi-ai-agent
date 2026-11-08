@@ -163,7 +163,10 @@ class MainActivity : ComponentActivity() {
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.primary)
                                     VoiceMessageField(vm, ui.message, voice, onSubmit = { submit() })
-                                    if (voiceState != VoiceState.IDLE) LinearProgressIndicator(progress = { voiceVolume }, modifier = Modifier.fillMaxWidth())
+                                    if (voiceState != VoiceState.IDLE) {
+                                        Text("Microphone level", style = MaterialTheme.typography.labelSmall)
+                                        LinearProgressIndicator(progress = { voiceVolume }, modifier = Modifier.fillMaxWidth().height(8.dp))
+                                    }
                                     Row(Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween) {
                                         TextButton(onClick = { go("Settings") }) {
@@ -256,7 +259,8 @@ class MainActivity : ComponentActivity() {
                                         Surface(shape = RoundedCornerShape(24.dp),
                                             color = if (line.role == "user")
                                                 IgnacioUserBubble else IgnacioAgentBubble) {
-                                            Text(line.content, color = Color.White,
+                                            val cleanContent = if (line.role == "assistant") line.content.replace(Regex("^Task [a-fA-F0-9]+:\\s*"), "") else line.content
+                                            Text(cleanContent, color = Color.White,
                                                 modifier = Modifier.padding(14.dp))
                                         }
                                         Spacer(Modifier.height(12.dp))
