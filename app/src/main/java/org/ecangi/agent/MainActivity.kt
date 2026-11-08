@@ -1,8 +1,6 @@
 package org.ecangi.agent
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -14,15 +12,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.animation.core.*
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -56,7 +53,6 @@ class MainActivity : ComponentActivity() {
                 val page = backEntry?.destination?.route ?: "Chat"
                 val scope = rememberCoroutineScope()
                 val drawer = rememberDrawerState(DrawerValue.Closed)
-                val keyboard = LocalSoftwareKeyboardController.current
                 val scroll = rememberLazyListState()
                 val locale = settings.language
                 val provider = settings.provider
@@ -82,25 +78,6 @@ class MainActivity : ComponentActivity() {
                     val key = ProviderSettings(applicationContext).key(applicationContext)
                     scope.launch { vm.submit(::startTask, key) }
                 }
-                val voice = remember {
-                    ManualVoiceController(applicationContext,
-                        readKey = { GroqKeyStore(applicationContext, "groq").read() },
-                        onText = { segment -> vm.finalVoice(segment) },
-                        onError = { vm.status(it) })
-                }
-                val voiceState by voice.state.collectAsStateWithLifecycle()
-                val voiceVolume by voice.level.collectAsStateWithLifecycle()
-                DisposableEffect(voice) {
-                    onDispose { voice.dispose() }
-                }
-                LaunchedEffect(page) {
-                    if (page != "Chat" && voice.state.value == VoiceState.LISTENING) voice.stop()
-                }
-                val micPermission = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestPermission()
-                ) { allowed ->
-                    if (allowed) voice.start(locale) else vm.status("Microphone permission denied")
-                }
                 val backupTool = remember { DataExportImportTool(applicationContext) }
                 val export = rememberLauncherForActivityResult(
                     ActivityResultContracts.CreateDocument("application/json")
@@ -125,7 +102,6 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(ui.lines.size) {
                     if (ui.lines.isNotEmpty()) scroll.animateScrollToItem(ui.lines.lastIndex)
                 }
-                VoiceRecordingDialog(voiceState, voiceVolume, onStop = { voice.stop() })
                 ModalNavigationDrawer(
                     drawerState = drawer,
                     drawerContent = {
@@ -165,26 +141,14 @@ class MainActivity : ComponentActivity() {
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.primary)
                                     VoiceMessageField(vm, ui.message, onSubmit = { submit() })
-                                    if (voiceState == VoiceState.LISTENING) {
-                                        Text("Microphone level", style = MaterialTheme.typography.labelSmall)
-                                        LinearProgressIndicator(progress = { voiceVolume }, modifier = Modifier.fillMaxWidth().height(8.dp))
-                                    }
                                     Row(Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween) {
                                         TextButton(onClick = { go("Settings") }) {
                                             Text(locale.substringBefore("-").uppercase())
                                         }
-                                        TextButton(onClick = {
-                                            keyboard?.hide()
-                                            if (voiceState == VoiceState.LISTENING) voice.stop()
-                                            else if (ContextCompat.checkSelfPermission(
-                                                    this@MainActivity, Manifest.permission.RECORD_AUDIO
-                                                ) == PackageManager.PERMISSION_GRANTED) voice.start(locale)
-                                            else micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                                        }) { Text(when (voiceState) { VoiceState.IDLE -> "🎤 Voice"; VoiceState.LISTENING -> "■ Stop"; VoiceState.PROCESSING -> "Transcribing…" }) }
+                                        Text("Use the keyboard microphone to dictate", style = MaterialTheme.typography.labelSmall)
                                         Button(onClick = { submit() },
-                                            enabled = ui.message.isNotBlank() && !ui.busy &&
-                                                voiceState == VoiceState.IDLE) { Text("Send") }
+                                            enabled = ui.message.isNotBlank() && !ui.busy) { Text("Send") }
                                     }
                                 }
                             }
@@ -241,12 +205,15 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             composable("Chat") {
+                                val transition = rememberInfiniteTransition(label = "background")
+                                val tint by transition.animateFloat(initialValue = 0f, targetValue = 1f,
+                                    animationSpec = infiniteRepeatable(tween(5000), RepeatMode.Reverse), label = "tint")
                                 LazyColumn(state = scroll,
                                     modifier = Modifier.fillMaxSize()
                                         .background(Brush.linearGradient(listOf(
-                                            IgnacioBlue.copy(alpha = 0.14f),
-                                            IgnacioPurple.copy(alpha = 0.16f),
-                                            IgnacioLightBlue.copy(alpha = 0.34f))))
+                                            androidx.compose.ui.graphics.lerp(Color(0xFF1565C0), Color(0xFFD32F2F), tint).copy(alpha = 0.18f),
+                                            androidx.compose.ui.graphics.lerp(Color(0xFFFFC107), Color(0xFF673AB7), tint).copy(alpha = 0.18f),
+                                            IgnacioLightBlue.copy(alpha = 0.24f))))
                                         .padding(horizontal = 16.dp),
                                     contentPadding = PaddingValues(vertical = 14.dp)) {
                                     if (ui.lines.isEmpty()) item {
@@ -283,15 +250,13 @@ private fun VoiceMessageField(
     message: String,
     onSubmit: () -> Unit
 ) {
-    val display = message
     OutlinedTextField(
-        value = display,
+        value = message,
         onValueChange = { vm.message(it) },
         modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp, max = 130.dp),
         label = { Text("Message") },
         maxLines = 4,
         shape = RoundedCornerShape(18.dp),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-        keyboardActions = KeyboardActions(onSend = { onSubmit() })
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default)
     )
 }
