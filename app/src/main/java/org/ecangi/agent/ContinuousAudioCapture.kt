@@ -68,6 +68,7 @@ class ContinuousAudioCapture(
             val output = File(context.cacheDir, "voice-capture-${System.nanoTime()}.pcm")
             var total = 0L
             var lastLevelUpdate = 0L
+            var completed = false
             try {
                 FileOutputStream(output).use { stream ->
                     record.startRecording()
@@ -99,6 +100,7 @@ class ContinuousAudioCapture(
                         }
                     }
                 }
+                completed = true
                 // Release the microphone before transcription callbacks can start a new session.
             } catch (e: Exception) {
                 output.delete()
@@ -109,7 +111,7 @@ class ContinuousAudioCapture(
                 record.release()
                 if (recorder === record) recorder = null
                 worker = null
-                if (total > 0L && output.exists()) main.post { onComplete(output, total) }
+                if (completed) main.post { onComplete(output, total) }
             }
         }, "IgnacioAudioCapture").also { it.start() }
         return true
