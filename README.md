@@ -37,3 +37,6 @@ Set `GROQ_API_KEY` as an environment variable before `--probe` or `--source`. Fo
 - `task_state.json` — durable deduplication state
 - `execution_log.txt` — append-only UTC log
 - `generated/` — sandbox for suggested text/code; never executed
+
+
+<!-- Android CI retrigger: Ultimate Brain integration verification, 2026-11-09. No application code changes. -->
