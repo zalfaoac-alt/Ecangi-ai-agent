@@ -15,6 +15,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -131,22 +133,24 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick = { scope.launch { drawer.open() } }) { Text("☰") }
                                 Text("Ignacio AI agent", color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.titleLarge)
-                                TextButton(onClick = { go("Tasks") }) {
-                                    Text("Tasks")
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { go("Tasks") }) { Text("Tasks") }
+                                    IconButton(onClick = { go("Settings") }) {
+                                        Icon(Icons.Default.Settings, contentDescription = "Settings")
+                                    }
                                 }
                             }
                         },
                         bottomBar = {
                             if (page == "Chat") {
-                                Column(Modifier.navigationBarsPadding().imePadding().padding(12.dp)) {
+                                Column(Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 4.dp)) {
                                     if (ui.status.isNotBlank()) Text(ui.status,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.primary)
 Row(
     modifier = Modifier
         .fillMaxWidth()
-        .padding(8.dp)
-        .imePadding(),
+        .padding(4.dp),
     verticalAlignment = Alignment.CenterVertically
 ) {
     OutlinedTextField(
