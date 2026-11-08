@@ -79,7 +79,7 @@ fun SettingsScreen(
             diagnosticScope.launch {
                 diagnosticResult = try {
                     withContext(Dispatchers.IO) {
-                        runGroqDiagnostic(GroqKeyStore(context, "groq").read())
+                        runGroqDiagnostic(context)
                     }
                 } finally {
                     diagnosticRunning = false
