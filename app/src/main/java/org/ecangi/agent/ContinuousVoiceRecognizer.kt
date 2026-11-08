@@ -15,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 
 enum class VoiceState { IDLE, LISTENING, PROCESSING }
 
@@ -33,6 +34,8 @@ class ContinuousVoiceRecognizer(
     val partial: StateFlow<String> = partialState
     private val volumeState = MutableStateFlow(0f)
     val volume: StateFlow<Float> = volumeState
+    private val meter = MicrophoneRmsMeter(context)
+    private val meterScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mutableState = MutableStateFlow(VoiceState.IDLE)
     val state: StateFlow<VoiceState> = mutableState
     private var recognizer: SpeechRecognizer? = null
@@ -56,6 +59,8 @@ class ContinuousVoiceRecognizer(
             return@launch
         }
         enabled = true
+        meter.start()
+        meterScope.launch { meter.volume.collect { measured -> if (enabled && measured > 0f) volumeState.value = measured } }
         locale = language
         failures = 0
         mutableState.value = VoiceState.LISTENING
@@ -115,7 +120,6 @@ class ContinuousVoiceRecognizer(
             }
             override fun onError(error: Int) {
                 Log.e("VOICE_DEBUG", "Error: $error")
-                partialState.value = ""
                 if (!current()) return
                 clearWatchdog()
                 if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
@@ -163,6 +167,7 @@ class ContinuousVoiceRecognizer(
         generation++
         handler.removeCallbacks(restart)
         clearWatchdog()
+        meter.stop()
         recognizer?.cancel()
         recognizer?.destroy()
         recognizer = null
