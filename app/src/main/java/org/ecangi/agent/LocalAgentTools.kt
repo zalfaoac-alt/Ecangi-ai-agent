@@ -17,6 +17,7 @@ data class ToolOutcome(val name: String, val output: String, val success: Boolea
 interface LocalAgentTool {
     val name: String
     val description: String
+    val isPaid: Boolean get() = false
     suspend fun run(input: String): String
 }
 
@@ -56,6 +57,7 @@ class AgentToolRegistry(tools: List<LocalAgentTool>) {
     fun descriptions(): String = available.values.joinToString("\n") { "${it.name}: ${it.description}" }
     suspend fun invoke(call: ToolCall): ToolOutcome {
         val tool = available[call.name] ?: return ToolOutcome(call.name, "Unknown tool", false)
+        if (tool.isPaid) return ToolOutcome(call.name, "REQUIRES_APPROVAL: paid tool execution blocked", false)
         return runCatching { SovereignPolicyEnforcer.checkRegisteredTool(tool); tool.run(call.input) }.fold(
             { ToolOutcome(call.name, it, true) },
             { ToolOutcome(call.name, "${it.javaClass.simpleName}: ${it.message}", false) }
