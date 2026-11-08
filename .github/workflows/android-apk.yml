@@ -2,6 +2,8 @@ name: Build APK
 on:
   push:
     branches: [native-android-rebuild-v1]
+  pull_request:
+    branches: [native-android-rebuild-v1]
   workflow_dispatch:
 
 permissions:
@@ -9,7 +11,7 @@ permissions:
 
 concurrency:
   group: android-quality-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
