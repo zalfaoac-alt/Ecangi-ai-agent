@@ -22,6 +22,8 @@ interface ChatTransport {
     fun ask(key: String, turns: JSONArray): String
 }
 
+object EngineKeys { const val TAVILY_API_KEY = "ضع_المفتاح_هنا" }
+
 class GroqTransport : ChatTransport {
     private val service = Retrofit.Builder()
         .baseUrl("https://api.groq.com/")
