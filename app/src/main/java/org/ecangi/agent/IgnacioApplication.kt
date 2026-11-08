@@ -11,11 +11,15 @@ class IgnacioApplication : Application() {
     private val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     override fun onCreate() {
         super.onCreate()
-        androidx.work.WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-            "ignacio_daily_check",
-            androidx.work.ExistingPeriodicWorkPolicy.KEEP,
-            androidx.work.PeriodicWorkRequestBuilder<DailyCheckWorker>(24, java.util.concurrent.TimeUnit.HOURS).build()
-        )
+        // WorkManager may not be initialized in Robolectric or on a damaged installation.
+        // A scheduling failure must never prevent the main Activity from starting.
+        runCatching {
+            androidx.work.WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+                "ignacio_daily_check",
+                androidx.work.ExistingPeriodicWorkPolicy.KEEP,
+                androidx.work.PeriodicWorkRequestBuilder<DailyCheckWorker>(24, java.util.concurrent.TimeUnit.HOURS).build()
+            )
+        }.onFailure { Log.e("IgnacioDailyCheck", "Unable to schedule daily check", it) }
         startupScope.launch {
             runCatching { SovereignMigration.ensure(this@IgnacioApplication) }
                 .onFailure { Log.e("IgnacioMigration", "Migration failed", it) }
