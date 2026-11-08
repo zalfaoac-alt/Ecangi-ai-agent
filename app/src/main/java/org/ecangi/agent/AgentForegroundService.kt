@@ -62,7 +62,9 @@ class AgentForegroundService : Service() {
                 val key = provider.key(applicationContext)
                 check(key.isNotBlank()) { "Selected AI provider key unavailable" }
                 val tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext),
-                    TaskQueryTool(applicationContext), ArithmeticTool(), WebSearchTool(EngineKeys.TAVILY_API_KEY, applicationContext), SendSMSTool(applicationContext), MakeCallTool(applicationContext)))
+                    TaskQueryTool(applicationContext), ArithmeticTool(),
+                    SaveMemoryTool(applicationContext), SystemTool(applicationContext, "open_app"),
+                    SystemTool(applicationContext, "set_alarm"), WebSearchTool(EngineKeys.TAVILY_API_KEY, applicationContext), SendSMSTool(applicationContext), MakeCallTool(applicationContext)))
                 // TODO(v2.1.4): introduce token-budgeted context summaries and persistent deduplication receipts.
                 val history = if (chatId.isNotBlank()) RoomChatRepository(applicationContext).read(chatId).first()
                     .takeLast(8) else emptyList()
