@@ -165,6 +165,7 @@ Row(
     Spacer(modifier = Modifier.width(8.dp))
     Button(
         onClick = { submit() },
+        enabled = !ui.isLoading && !ui.busy,
         modifier = Modifier.height(56.dp)
     ) {
         Text("Send")
