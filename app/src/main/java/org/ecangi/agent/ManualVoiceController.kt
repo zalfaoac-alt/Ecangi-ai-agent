@@ -38,22 +38,23 @@ class ManualVoiceController(
             try {
                 val key = withContext(Dispatchers.IO) { readKey() }
                 check(key.isNotBlank()) { "Save your Groq API key before voice transcription" }
-                pcm = capture.record(
+                val recorded = capture.record(
                     onStarted = { withContext(Dispatchers.Main.immediate) {
                         if (!disposed) mutable.value = VoiceState.LISTENING
                     } },
                     onLevel = { value -> mutableLevel.value = value }
                 )
+                pcm = recorded
                 mutable.value = VoiceState.PROCESSING
                 mutableLevel.value = 0f
                 val transcript = withContext(Dispatchers.IO) {
-                    GroqSpeechTranscriber().transcribe(pcm, key, locale)
+                    GroqSpeechTranscriber().transcribe(recorded, key, locale)
                 }
                 if (transcript.isBlank()) {
                     onError("Transcription returned no text; audio retained: ${pcm.name}")
                 } else {
                     onText(transcript)
-                    pcm.delete()
+                    recorded.delete()
                 }
             } catch (e: CancellationException) {
                 // Preserve completed PCM for recovery; never publish callbacks after cancellation.
