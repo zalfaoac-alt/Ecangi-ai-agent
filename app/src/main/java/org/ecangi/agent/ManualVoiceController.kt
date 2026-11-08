@@ -25,16 +25,17 @@ class ManualVoiceController(
     private val capture = ContinuousAudioCapture(context.applicationContext)
     private val androidSpeech = ContinuousVoiceRecognizer(context.applicationContext, onText, onError)
     private var usingAndroidSpeech = false
-    init {
-        scope.launch { androidSpeech.state.collect { if (usingAndroidSpeech) mutable.value = it } }
-        scope.launch { androidSpeech.volume.collect { if (usingAndroidSpeech) mutableLevel.value = it } }
-    }
     private val mutable = MutableStateFlow(VoiceState.IDLE)
     val state: StateFlow<VoiceState> = mutable
     private val mutableLevel = MutableStateFlow(0f)
     val level: StateFlow<Float> = mutableLevel
     private var session: Job? = null
     private var disposed = false
+    init {
+        scope.launch { androidSpeech.state.collect { if (usingAndroidSpeech) mutable.value = it } }
+        scope.launch { androidSpeech.volume.collect { if (usingAndroidSpeech) mutableLevel.value = it } }
+    }
+
 
     fun start(locale: String) {
         if (disposed || mutable.value != VoiceState.IDLE || session?.isActive == true) return
