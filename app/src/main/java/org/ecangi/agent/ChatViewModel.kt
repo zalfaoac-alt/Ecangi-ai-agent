@@ -122,6 +122,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 parse(askOnce())
             }
             if (decision.type == "final") {
+                Log.d("TaskSeparation", "Tool: final | Task Created: false")
                 Log.d("IgnacioRouting", "Chat Mode Activated")
                 withContext(Dispatchers.IO) {
                     chat.append(id, ChatLine("user", request))
@@ -129,15 +130,19 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 }
                 messageFlow.value = ""
                 status("")
-            } else if (decision.type == "tool" && decision.tool in setOf("clock", "notes_read", "notes_save", "task_query", "arithmetic", "web_search", "save_memory", "open_app", "set_alarm")) {
-                Log.d("IgnacioRouting", "Task Mode Activated")
+            } else if (decision.type == "tool" && decision.tool in setOf("web_search", "open_app", "set_alarm", "notes_save")) {
+                Log.d("TaskSeparation", "Tool: ${decision.tool} | Task Created: true")
                 val task = withContext(Dispatchers.IO) {
                     PersistentTaskEngine(getApplication()).enqueueWithMessage(id, request)
                 }
                 messageFlow.value = ""
                 onTask(task, id)
                 status("Task queued. Open Tasks to review progress.")
+            } else if (decision.type == "tool" && decision.tool in setOf("read_memory", "save_memory", "notes_read", "clock", "task_query", "arithmetic")) {
+                Log.d("TaskSeparation", "Tool: ${decision.tool} | Task Created: false")
+                status("Non-execution tool requires direct verified handling; no task created.")
             } else {
+                Log.d("TaskSeparation", "Tool: ${decision.tool} | Task Created: false")
                 status("Unsupported tool request; no task created.")
             }
         } catch (e: Exception) {
