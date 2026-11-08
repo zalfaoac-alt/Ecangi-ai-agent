@@ -5,15 +5,22 @@ import androidx.lifecycle.AndroidViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-data class SettingsUiState(val provider: String = "gemini", val language: String = "en-US", val status: String = "")
+data class SettingsUiState(val provider: String = "gemini", val language: String = "en-US", val status: String = "", val keySaved: Boolean = false)
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = ProviderSettings(app)
     private val mutable = MutableStateFlow(SettingsUiState(provider = prefs.selected()))
     val state: StateFlow<SettingsUiState> = mutable
+    init { refreshSavedKeyStatus() }
+    private fun refreshSavedKeyStatus() {
+        val provider = mutable.value.provider
+        val saved = runCatching { GroqKeyStore(getApplication(), provider).read().isNotBlank() }.getOrDefault(false)
+        mutable.value = mutable.value.copy(keySaved = saved)
+    }
     fun selectProvider(value: String) {
         prefs.select(value)
         mutable.value = mutable.value.copy(provider = value)
+        refreshSavedKeyStatus()
     }
     fun selectLanguage(value: String) { mutable.value = mutable.value.copy(language = value) }
     fun status(value: String) { mutable.value = mutable.value.copy(status = value) }
@@ -22,6 +29,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val store = GroqKeyStore(getApplication(), provider)
         store.save(key)
         check(store.read() == key)
+        refreshSavedKeyStatus()
         status("$provider key saved and verified locally")
         return true
     }
