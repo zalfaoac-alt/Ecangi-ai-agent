@@ -83,17 +83,16 @@ class MainActivity : ComponentActivity() {
                     scope.launch { vm.submit(::startTask, key) }
                 }
                 val voice = remember {
-                    ContinuousVoiceRecognizer(applicationContext,
-                        onText = { segment ->
-                            vm.finalVoice(segment)
-                        },
-                        onFailure = { vm.status(it) })
+                    ManualVoiceController(applicationContext,
+                        readKey = { GroqKeyStore(applicationContext, "groq").read() },
+                        onText = { segment -> vm.finalVoice(segment) },
+                        onError = { vm.status(it) })
                 }
                 val voiceState by voice.state.collectAsStateWithLifecycle()
-                val voiceVolume by voice.volume.collectAsStateWithLifecycle()
+                val voiceVolume by voice.level.collectAsStateWithLifecycle()
                 DisposableEffect(voice, page) {
-                    if (page != "Chat") voice.stop()
-                    onDispose { voice.stop() }
+                    if (page != "Chat") voice.dispose()
+                    onDispose { voice.dispose() }
                 }
                 val micPermission = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
@@ -124,6 +123,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(ui.lines.size) {
                     if (ui.lines.isNotEmpty()) scroll.animateScrollToItem(ui.lines.lastIndex)
                 }
+                VoiceRecordingDialog(voiceState, voiceVolume, onStop = { voice.stop() })
                 ModalNavigationDrawer(
                     drawerState = drawer,
                     drawerContent = {
@@ -162,8 +162,8 @@ class MainActivity : ComponentActivity() {
                                     if (ui.status.isNotBlank()) Text(ui.status,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.primary)
-                                    VoiceMessageField(vm, ui.message, voice, onSubmit = { submit() })
-                                    if (voiceState != VoiceState.IDLE) {
+                                    VoiceMessageField(vm, ui.message, onSubmit = { submit() })
+                                    if (voiceState == VoiceState.LISTENING) {
                                         Text("Microphone level", style = MaterialTheme.typography.labelSmall)
                                         LinearProgressIndicator(progress = { voiceVolume }, modifier = Modifier.fillMaxWidth().height(8.dp))
                                     }
@@ -174,12 +174,12 @@ class MainActivity : ComponentActivity() {
                                         }
                                         TextButton(onClick = {
                                             keyboard?.hide()
-                                            if (voiceState != VoiceState.IDLE) voice.stop()
+                                            if (voiceState == VoiceState.LISTENING) voice.stop()
                                             else if (ContextCompat.checkSelfPermission(
                                                     this@MainActivity, Manifest.permission.RECORD_AUDIO
                                                 ) == PackageManager.PERMISSION_GRANTED) voice.start(locale)
                                             else micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                                        }) { Text(if (voiceState == VoiceState.IDLE) "🎤 Voice" else "■ Stop") }
+                                        }) { Text(when (voiceState) { VoiceState.IDLE -> "🎤 Voice"; VoiceState.LISTENING -> "■ Stop"; VoiceState.PROCESSING -> "Transcribing…" }) }
                                         Button(onClick = { submit() },
                                             enabled = ui.message.isNotBlank() && !ui.busy &&
                                                 voiceState == VoiceState.IDLE) { Text("Send") }
@@ -279,13 +279,9 @@ class MainActivity : ComponentActivity() {
 private fun VoiceMessageField(
     vm: ChatViewModel,
     message: String,
-    voice: ContinuousVoiceRecognizer,
     onSubmit: () -> Unit
 ) {
-    val recognizerPartial by voice.partial.collectAsStateWithLifecycle()
-    LaunchedEffect(recognizerPartial) { vm.partialVoice(recognizerPartial) }
-    val partial by vm.partialVoice.collectAsStateWithLifecycle()
-    val display = if (partial.isBlank()) message else (message.trimEnd() + " " + partial).trim()
+    val display = message
     OutlinedTextField(
         value = display,
         onValueChange = { vm.message(it) },
