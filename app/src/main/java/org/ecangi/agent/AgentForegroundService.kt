@@ -55,18 +55,19 @@ class AgentForegroundService : Service() {
                     return@launch
                 }
                 if (task.state != TaskState.QUEUED) return@launch
+                EngineControls(applicationContext).checkActive()
                 engine.start(taskId)
                 val actionGuard = HighRiskActionGuard(applicationContext, taskId)
                 val provider = ProviderSettings(applicationContext)
                 val key = provider.key(applicationContext)
                 check(key.isNotBlank()) { "Selected AI provider key unavailable" }
                 val tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext),
-                    TaskQueryTool(applicationContext), ArithmeticTool(), WebSearchTool(EngineKeys.TAVILY_API_KEY), SendSMSTool(applicationContext), MakeCallTool(applicationContext)))
+                    TaskQueryTool(applicationContext), ArithmeticTool(), WebSearchTool(EngineKeys.TAVILY_API_KEY, applicationContext), SendSMSTool(applicationContext), MakeCallTool(applicationContext)))
                 // TODO(v2.1.4): introduce token-budgeted context summaries and persistent deduplication receipts.
                 val history = if (chatId.isNotBlank()) RoomChatRepository(applicationContext).read(chatId).first()
                     .takeLast(8) else emptyList()
                 val selected = provider.selected()
-                val primary = AgentRuntime(transport = provider.transport(), tools = tools, actionGuard = actionGuard)
+                val primary = AgentRuntime(transport = provider.transport(), tools = tools, actionGuard = actionGuard, context = applicationContext)
                     .execute(key, task.request, history)
                 // Fail over only before any tool action: never repeat external effects after uncertainty.
                 val result = if (selected == "gemini" && primary.transportError is java.io.IOException &&
@@ -74,7 +75,7 @@ class AgentForegroundService : Service() {
                     val groqKey = GroqKeyStore(applicationContext, "groq").read()
                     if (groqKey.isNotBlank()) {
                         engine.recordEvent(taskId, "PROVIDER_FALLBACK", "Gemini network failure; attempting Groq")
-                        AgentRuntime(transport = GroqTransport(), tools = tools, actionGuard = actionGuard)
+                        AgentRuntime(transport = GroqTransport(), tools = tools, actionGuard = actionGuard, context = applicationContext)
                             .execute(groqKey, task.request, history)
                     } else primary
                 } else primary
