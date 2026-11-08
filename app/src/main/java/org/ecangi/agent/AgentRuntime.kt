@@ -10,6 +10,8 @@ import retrofit2.http.Header
 import retrofit2.http.Headers
 import retrofit2.http.POST
 
+class GroqHttpException(val statusCode: Int, val errorBody: String?) : Exception("Groq API Error: $statusCode - $errorBody")
+
 interface GroqService {
     @Headers("Content-Type: application/json")
     @POST("openai/v1/chat/completions")
@@ -34,24 +36,10 @@ class GroqTransport : ChatTransport {
             .put("model", "openai/gpt-oss-120b")
             .put("temperature", 0.1)
             .put("tool_choice", "none")
-            .put("response_format", JSONObject().put("type", "json_object"))
             .put("messages", turns)
-        var response = service.complete("Bearer $key", request.toString()).execute()
-        if (!response.isSuccessful && response.code() == 400) {
-            val details = response.errorBody()?.string()?.take(1200).orEmpty()
-            if (details.contains("json_validate_failed")) {
-                // Some supported models occasionally emit non-JSON text under JSON mode.
-                // Retry once without provider-enforced formatting; the local reasoning
-                // loop still parses and validates decisions before executing any tool.
-                request.remove("response_format")
-                response = service.complete("Bearer $key", request.toString()).execute()
-            } else {
-                throw IllegalStateException("Groq HTTP ${response.code()}: $details")
-            }
-        }
+        val response = service.complete("Bearer $key", request.toString()).execute()
         if (!response.isSuccessful) {
-            val details = response.errorBody()?.string()?.take(1200).orEmpty()
-            throw IllegalStateException("Groq HTTP ${response.code()}: $details")
+            throw GroqHttpException(response.code(), response.errorBody()?.string())
         }
         val json = JSONObject(response.body() ?: error("Empty Groq response"))
         return json.getJSONArray("choices").getJSONObject(0)
