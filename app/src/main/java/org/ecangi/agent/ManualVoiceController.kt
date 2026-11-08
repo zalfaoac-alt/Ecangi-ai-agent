@@ -37,13 +37,14 @@ class ManualVoiceController(
                         main.post {
                             if (!cancelled && result.isNotBlank()) onText(result)
                             mutable.value = VoiceState.IDLE
+                            if (result.isNotBlank()) file.delete()
                         }
                     } catch (e: Exception) {
                         main.post {
                             mutable.value = VoiceState.IDLE
-                            if (!cancelled) onError(e.message ?: "Speech transcription failed")
+                            if (!cancelled) onError("Speech transcription failed; recording retained: ${file.name}. ${e.message ?: ""}")
                         }
-                    } finally { if (mutable.value == VoiceState.IDLE && !cancelled) file.delete() }
+                    } finally { if (cancelled) file.delete() }
                 }, "IgnacioTranscription").start()
             }
         },
