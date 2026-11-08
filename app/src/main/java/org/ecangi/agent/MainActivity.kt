@@ -203,7 +203,7 @@ class MainActivity : ComponentActivity() {
                                     onLanguageSelected = { settingsVm.selectLanguage(it) },
                                     onSaveKey = { key ->
                                         runCatching { settingsVm.saveKey(key) }
-                                            .onFailure { settingsVm.status("Key save failed: ${it.message}") }
+                                            .getOrElse { settingsVm.status("Key save failed: ${it.message}"); false }
                                     },
                                     onExport = { export.launch("Ignacio-AI-backup.json") },
                                     onImport = { import.launch(arrayOf("application/json", "*/*")) },
