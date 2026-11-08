@@ -15,7 +15,8 @@ data class ChatUiState(
     val lines: List<ChatLine> = emptyList(),
     val conversations: List<Conversation> = emptyList(),
     val status: String = "",
-    val busy: Boolean = false
+    val busy: Boolean = false,
+    val isLoading: Boolean = false
 )
 
 class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHandle) : AndroidViewModel(app) {
@@ -33,8 +34,9 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
         if (id.isBlank()) flowOf(emptyList()) else chat.read(id)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private val pendingTasks = PersistentTaskEngine(app).list()
     val state: StateFlow<ChatUiState> = combine(
-        messageFlow, chatIdFlow, linesFlow, conversationsFlow, statusFlow, busyFlow
+        messageFlow, chatIdFlow, linesFlow, conversationsFlow, statusFlow, busyFlow, pendingTasks
     ) { values ->
         ChatUiState(
             message = values[0] as String,
@@ -42,7 +44,9 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
             lines = values[2] as List<ChatLine>,
             conversations = values[3] as List<Conversation>,
             status = values[4] as String,
-            busy = values[5] as Boolean
+            busy = values[5] as Boolean,
+            isLoading = (values[5] as Boolean) || (values[6] as List<*>).filterIsInstance<PersistentTask>()
+                .any { it.chatId == values[1] && (it.state == TaskState.QUEUED || it.state == TaskState.RUNNING) }
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ChatUiState())
 
