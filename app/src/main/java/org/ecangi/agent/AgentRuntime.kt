@@ -58,3 +58,45 @@ class AgentRuntime(
         AgentReasoningLoop(transport, tools, actionGuard).run(key, goal, history)
 
 }
+
+/** Diagnostic only: checks Groq authentication and a minimal completion without agent tools. */
+fun runGroqDiagnostic(apiKey: String): String {
+    if (apiKey.isBlank()) return "No saved Groq API key."
+    fun request(method: String, endpoint: String, payload: String? = null): Pair<Int, String> {
+        val connection = (java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection)
+        try {
+            connection.requestMethod = method
+            connection.connectTimeout = 15000
+            connection.readTimeout = 30000
+            connection.setRequestProperty("Authorization", "Bearer $apiKey")
+            connection.setRequestProperty("Accept", "application/json")
+            if (payload != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+            }
+            val status = connection.responseCode
+            val body = (if (status in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText() } ?: ""
+            return status to body.take(8000)
+        } finally {
+            connection.disconnect()
+        }
+    }
+    return try {
+        val (modelsStatus, modelsBody) = request("GET", "https://api.groq.com/openai/v1/models")
+        if (modelsStatus != 200) {
+            "GET /models HTTP $modelsStatus\\nError Body: $modelsBody"
+        } else {
+            val payload = JSONObject()
+                .put("model", "openai/gpt-oss-120b")
+                .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", "Say OK")))
+                .toString()
+            val (chatStatus, chatBody) = request("POST", "https://api.groq.com/openai/v1/chat/completions", payload)
+            "GET /models HTTP $modelsStatus\\nPOST /chat/completions HTTP $chatStatus\\n" +
+                (if (chatStatus in 200..299) "Response Body: " else "Error Body: ") + chatBody
+        }
+    } catch (e: Exception) {
+        "Groq diagnostic transport error: ${e.javaClass.simpleName}: ${e.message}"
+    }
+}
