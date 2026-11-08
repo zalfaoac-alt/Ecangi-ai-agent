@@ -29,6 +29,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val store = GroqKeyStore(getApplication(), provider)
         store.save(key)
         check(store.read() == key)
+        // A successfully saved Groq key must also be the active chat provider.
+        if (provider == "groq") prefs.select("groq")
+        mutable.value = mutable.value.copy(provider = prefs.selected())
         refreshSavedKeyStatus()
         status("$provider key saved and verified locally")
         return true
