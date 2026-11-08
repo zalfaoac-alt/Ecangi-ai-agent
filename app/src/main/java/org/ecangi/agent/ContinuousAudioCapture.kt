@@ -6,122 +6,96 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import android.os.Handler
-import android.os.Looper
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.coroutineContext
+import kotlin.math.sqrt
 
 /**
- * Exclusive microphone capture for manual voice input.
- * Output is private app-cache PCM (16 kHz, mono, signed 16-bit little-endian).
+ * One microphone owner per capture. All hardware calls and disk I/O occur on Dispatchers.IO.
+ * Cancellation and explicit Stop converge on the same finally/release path.
  */
-class ContinuousAudioCapture(
-    private val context: Context,
-    private val onComplete: (File, Long) -> Unit,
-    private val onLevel: (Float) -> Unit = {},
-    private val onError: (String) -> Unit
-) {
-    private val main = Handler(Looper.getMainLooper())
-    private val capturing = AtomicBoolean(false)
+class ContinuousAudioCapture(private val context: Context) {
     private val stopRequested = AtomicBoolean(false)
-    @Volatile private var recorder: AudioRecord? = null
-    @Volatile private var worker: Thread? = null
+    private val active = AtomicBoolean(false)
 
-    fun start(): Boolean {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) !=
-            PackageManager.PERMISSION_GRANTED) {
-            onError("Microphone permission denied")
-            return false
-        }
-        if (!capturing.compareAndSet(false, true)) return false
-        stopRequested.set(false)
-        val sampleRate = 16000
-        val minimum = AudioRecord.getMinBufferSize(
-            sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
-        )
-        if (minimum <= 0) {
-            capturing.set(false)
-            onError("Unsupported audio configuration")
-            return false
-        }
-        val record = try {
-            AudioRecord(
-                MediaRecorder.AudioSource.MIC, sampleRate,
-                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
-                maxOf(minimum * 2, 4096)
-            )
-        } catch (e: Exception) {
-            capturing.set(false)
-            onError(e.message ?: "Microphone initialization failed")
-            return false
-        }
-        if (record.state != AudioRecord.STATE_INITIALIZED) {
-            record.release()
-            capturing.set(false)
-            onError("Microphone initialization failed")
-            return false
-        }
-        recorder = record
-        worker = Thread({
-            val output = File(context.cacheDir, "voice-capture-${System.nanoTime()}.pcm")
-            var total = 0L
-            var lastLevelUpdate = 0L
+    fun stop() { stopRequested.set(true) }
+    fun isCapturing(): Boolean = active.get()
+
+    suspend fun record(onStarted: suspend () -> Unit, onLevel: suspend (Float) -> Unit): File =
+        withContext(Dispatchers.IO) {
+            check(active.compareAndSet(false, true)) { "Microphone already active" }
+            stopRequested.set(false)
+            var recorder: AudioRecord? = null
+            var output: File? = null
             var completed = false
             try {
+                check(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED) { "Microphone permission denied" }
+                val rate = 16000
+                val minBuffer = AudioRecord.getMinBufferSize(
+                    rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+                check(minBuffer > 0) { "Unsupported microphone configuration" }
+                val record = AudioRecord(MediaRecorder.AudioSource.MIC, rate,
+                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+                    maxOf(minBuffer * 2, 4096))
+                recorder = record
+                check(record.state == AudioRecord.STATE_INITIALIZED) { "AudioRecord initialization failed" }
+                record.startRecording()
+                check(record.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                    "Microphone failed to start recording"
+                }
+                output = File(context.cacheDir, "voice-capture-${System.nanoTime()}.pcm")
+                onStarted()
+                val buffer = ByteArray(maxOf(minBuffer, 4096))
+                val started = SystemClock.elapsedRealtime()
+                var lastLevel = 0L
+                var bytesWritten = 0L
                 FileOutputStream(output).use { stream ->
-                    record.startRecording()
-                    val buffer = ByteArray(maxOf(minimum, 4096))
                     while (!stopRequested.get()) {
+                        coroutineContext.ensureActive()
+                        if (SystemClock.elapsedRealtime() - started >= 120_000L) break
                         val count = record.read(buffer, 0, buffer.size, AudioRecord.READ_NON_BLOCKING)
-                        if (count > 0) {
-                            stream.write(buffer, 0, count)
-                            total += count
-                            val now = android.os.SystemClock.elapsedRealtime()
-                            if (now - lastLevelUpdate >= 80L) {
-                                lastLevelUpdate = now
-                                var sum = 0.0
-                                val samples = count / 2
-                                for (i in 0 until samples) {
-                                    val lo = buffer[2 * i].toInt() and 0xff
-                                    val hi = buffer[2 * i + 1].toInt()
-                                    val sample = ((hi shl 8) or lo).toShort().toInt() / 32768.0
-                                    sum += sample * sample
+                        when {
+                            count > 0 -> {
+                                stream.write(buffer, 0, count)
+                                bytesWritten += count
+                                val now = SystemClock.elapsedRealtime()
+                                if (now - lastLevel >= 80L) {
+                                    lastLevel = now
+                                    var sum = 0.0
+                                    val samples = count / 2
+                                    for (i in 0 until samples) {
+                                        val low = buffer[2 * i].toInt() and 0xff
+                                        val high = buffer[2 * i + 1].toInt()
+                                        val normalized = ((high shl 8) or low).toShort().toInt() / 32768.0
+                                        sum += normalized * normalized
+                                    }
+                                    onLevel((sqrt(if (samples > 0) sum / samples else 0.0) * 6.0)
+                                        .coerceIn(0.0, 1.0).toFloat())
                                 }
-                                val rms = if (samples > 0) kotlin.math.sqrt(sum / samples) else 0.0
-                                val level = (rms * 6.0).coerceIn(0.0, 1.0).toFloat()
-                                main.post { onLevel(level) }
                             }
-                        } else if (count == 0) {
-                            Thread.sleep(15)
-                        } else if (count < 0) {
-                            throw IllegalStateException("AudioRecord read failed: $count")
+                            count == 0 -> kotlinx.coroutines.delay(15)
+                            else -> error("AudioRecord read error: $count")
                         }
                     }
                 }
+                check(bytesWritten > 0L) { "No microphone audio captured" }
                 completed = true
-                // Release the microphone before transcription callbacks can start a new session.
-            } catch (e: Exception) {
-                output.delete()
-                main.post { onError(e.message ?: "Audio capture failed") }
             } finally {
-                capturing.set(false)
-                try { record.stop() } catch (_: Exception) {}
-                record.release()
-                if (recorder === record) recorder = null
-                worker = null
-                if (completed) main.post { onComplete(output, total) }
+                try { if (recorder?.recordingState == AudioRecord.RECORDSTATE_RECORDING) recorder.stop() }
+                catch (_: Exception) {}
+                try { recorder?.release() } finally { active.set(false) }
+                if (!completed) output?.delete()
             }
-        }, "IgnacioAudioCapture").also { it.start() }
-        return true
-    }
-
-    fun stop() {
-        stopRequested.set(true)
-        // Do not release from the UI thread while read() is active.
-        // The capture thread owns stop/release and final output.
-    }
-
-    fun isCapturing(): Boolean = capturing.get()
+            check(completed)
+            output ?: error("Recording output missing")
+        }
 }
