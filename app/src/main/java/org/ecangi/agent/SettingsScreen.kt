@@ -36,30 +36,20 @@ fun SettingsScreen(
     var diagnosticResult by remember { mutableStateOf("") }
     val context = LocalContext.current
     var revealKey by rememberSaveable { mutableStateOf(false) }
-    var geminiDraft by rememberSaveable { mutableStateOf("") }
     var groqDraft by rememberSaveable { mutableStateOf("") }
-    val keyDraft = if (provider == "gemini") geminiDraft else groqDraft
-    fun updateDraft(value: String) { if (provider == "gemini") geminiDraft = value else groqDraft }
+    val keyDraft = groqDraft
+    fun updateDraft(value: String) { groqDraft = value }
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        Text("AI provider", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("gemini", "groq").forEach { option ->
-                FilterChip(
-                    selected = provider == option,
-                    onClick = { onProviderSelected(option) },
-                    label = { Text(if (option == "gemini") "Gemini" else "Groq") }
-                )
-            }
-        }
+        Text("AI provider: Groq", style = MaterialTheme.typography.titleMedium)
         Text("Provider API key", style = MaterialTheme.typography.titleMedium)
         Text(if (keySaved) "Saved key available (local preferences)" else "No saved key for selected provider", style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(
             value = keyDraft, onValueChange = { updateDraft(it) },
-            label = { Text("${provider.replaceFirstChar { it.uppercase() }} API key") },
+            label = { Text("Groq API key") },
             visualTransformation = if (revealKey) VisualTransformation.None else PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
