@@ -83,6 +83,23 @@ class AgentForegroundService : Service() {
                     if (chatId.isNotBlank()) RoomChatRepository(applicationContext).append(chatId,
                         ChatLine("assistant", result.answer))
                 }
+            } catch (e: GroqHttpException) {
+                // Determine the specific error message based on the HTTP status code
+                val userMessage = when (e.statusCode) {
+                    401 -> "خطأ 401: مفتاح Groq API غير صالح أو منتهي الصلاحية."
+                    403 -> "خطأ 403: الحساب لا يملك صلاحيات الوصول لهذا النموذج."
+                    429 -> "خطأ 429: تم تجاوز حد الاستخدام، يرجى المحاولة لاحقاً."
+                    400 -> "خطأ 400: طلب غير صالح (قد يكون اسم النموذج غير مدعوم)."
+                    else -> "خطأ Groq API: الكود ${e.statusCode} - التفاصيل: ${e.errorBody}"
+                }
+                // Use the existing Room chat repository to surface the error.
+                runCatching {
+                    val chatId = engine.list().first().firstOrNull { it.id == taskId }?.chatId
+                    if (!chatId.isNullOrBlank()) {
+                        RoomChatRepository(applicationContext).append(chatId, ChatLine("assistant", userMessage))
+                    }
+                }
+                runCatching { engine.fail(taskId, userMessage) }
             } catch (e: Exception) {
                 runCatching { engine.fail(taskId, e.message ?: "Service execution failed") }
             } finally { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId) }
