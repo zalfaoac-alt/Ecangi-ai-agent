@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,13 +44,13 @@ fun SettingsScreen(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(if (language.startsWith("ar")) "الإعدادات" else "Settings", style = MaterialTheme.typography.headlineMedium)
-        Text(if (language.startsWith("ar")) "مزود الذكاء الاصطناعي: Groq" else "AI provider: Groq", style = MaterialTheme.typography.titleMedium)
-        Text("Provider API key", style = MaterialTheme.typography.titleMedium)
-        Text(if (keySaved) "Saved key available (local preferences)" else "No saved key for selected provider", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.provider), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.provider_key), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(if (keySaved) R.string.saved_key else R.string.missing_key), style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(
             value = keyDraft, onValueChange = { updateDraft(it) },
-            label = { Text("Groq API key") },
+            label = { Text(stringResource(R.string.groq_key)) },
             visualTransformation = if (revealKey) VisualTransformation.None else PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
@@ -63,19 +64,19 @@ fun SettingsScreen(
                     ?.getItemAt(0)?.coerceToText(context)?.toString()
                     ?: clipboard.getText()?.text
                 if (!pasted.isNullOrBlank()) updateDraft(pasted.trim())
-                else android.widget.Toast.makeText(context, "Clipboard is empty", android.widget.Toast.LENGTH_SHORT).show()
-            }) { Text("Paste key") }
-            TextButton(onClick = { revealKey = !revealKey }) { Text(if (revealKey) "Hide" else "Show") }
+                else android.widget.Toast.makeText(context, context.getString(R.string.clipboard_empty), android.widget.Toast.LENGTH_SHORT).show()
+            }) { Text(stringResource(R.string.paste_key)) }
+            TextButton(onClick = { revealKey = !revealKey }) { Text(stringResource(if (revealKey) R.string.hide else R.string.show)) }
         }
         Button(enabled = keyDraft.isNotBlank(), onClick = {
             if (onSaveKey(keyDraft.trim())) {
-                android.widget.Toast.makeText(context, "تم الحفظ", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, context.getString(R.string.key_saved_toast), android.widget.Toast.LENGTH_SHORT).show()
                 updateDraft("")
             }
-        }) { Text("Save key") }
+        }) { Text(stringResource(R.string.save_key)) }
         Button(enabled = !diagnosticRunning, onClick = {
             diagnosticRunning = true
-            diagnosticResult = "Testing Groq connection..."
+            diagnosticResult = context.getString(R.string.testing_connection)
             diagnosticScope.launch {
                 diagnosticResult = try {
                     withContext(Dispatchers.IO) {
@@ -85,26 +86,26 @@ fun SettingsScreen(
                     diagnosticRunning = false
                 }
             }
-        }) { Text(if (diagnosticRunning) "Testing..." else "Test Groq Connection") }
+        }) { Text(stringResource(if (diagnosticRunning) R.string.testing else R.string.test_connection)) }
         if (diagnosticResult.isNotBlank()) {
             Text(diagnosticResult, style = MaterialTheme.typography.bodySmall)
         }
-        Text("Voice input uses your keyboard microphone; no Groq key is required for dictation.")
-        Text("Language", style = MaterialTheme.typography.titleMedium)
-        listOf("en-US" to "English", "fr-FR" to "Français",
-            "ar-LB" to "العربية (لبنان)", "ar-SA" to "العربية (فصحى)").forEach { (code, label) ->
+        Text(stringResource(R.string.voice_hint))
+        Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
+        listOf("en-US" to R.string.english, "fr-FR" to R.string.french,
+            "ar-LB" to R.string.arabic_lebanon, "ar-SA" to R.string.arabic_standard).forEach { (code, label) ->
             Row {
                 RadioButton(selected = language == code, onClick = { onLanguageSelected(code) })
-                TextButton(onClick = { onLanguageSelected(code) }) { Text(label) }
+                TextButton(onClick = { onLanguageSelected(code) }) { Text(stringResource(label)) }
             }
         }
         HorizontalDivider()
-        Text("Data management", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.data_management), style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onExport) { Text("Export Data") }
-            OutlinedButton(onClick = onImport) { Text("Import Data") }
+            Button(onClick = onExport) { Text(stringResource(R.string.export_data)) }
+            OutlinedButton(onClick = onImport) { Text(stringResource(R.string.import_data)) }
         }
-        Text("Exports are unencrypted JSON; store them privately.",
+        Text(stringResource(R.string.export_warning),
             style = MaterialTheme.typography.bodySmall)
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
     }
