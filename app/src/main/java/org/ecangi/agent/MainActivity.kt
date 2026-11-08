@@ -90,9 +90,11 @@ class MainActivity : ComponentActivity() {
                 }
                 val voiceState by voice.state.collectAsStateWithLifecycle()
                 val voiceVolume by voice.level.collectAsStateWithLifecycle()
-                DisposableEffect(voice, page) {
-                    if (page != "Chat") voice.dispose()
+                DisposableEffect(voice) {
                     onDispose { voice.dispose() }
+                }
+                LaunchedEffect(page) {
+                    if (page != "Chat" && voice.state.value == VoiceState.LISTENING) voice.stop()
                 }
                 val micPermission = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
