@@ -61,10 +61,12 @@ data class AgentResult(val answer: String, val steps: List<String>, val succeede
 class AgentRuntime(
     private val transport: ChatTransport = GroqTransport(),
     private val tools: AgentToolRegistry,
-    private val actionGuard: HighRiskActionGuard? = null
+    private val actionGuard: HighRiskActionGuard? = null,
+    private val context: android.content.Context? = null
 ) {
     suspend fun execute(key: String, goal: String, history: List<ChatLine> = emptyList()): AgentResult =
-        AgentReasoningLoop(transport, tools, actionGuard).run(key, goal, history)
+        AgentReasoningLoop(transport, tools, actionGuard,
+            context?.let { EngineControls(it) }, context?.let { SovereignDatabase.get(it).dao() }).run(key, goal, history)
 
 }
 
