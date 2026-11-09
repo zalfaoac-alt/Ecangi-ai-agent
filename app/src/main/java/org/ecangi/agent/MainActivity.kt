@@ -2,6 +2,10 @@ package org.ecangi.agent
 
 import android.content.Intent
 import android.os.Bundle
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import android.provider.Settings
 import android.Manifest
 import androidx.compose.ui.res.stringResource
@@ -92,13 +96,38 @@ class MainActivity : AppCompatActivity() {
                 var attachedFileText by remember { mutableStateOf("") }
                 var attachmentStatus by remember { mutableStateOf("") }
                 val fileExtractor = remember { FileExtractor(applicationContext) }
+                fun compressImage(uri: android.net.Uri): String {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Invalid image" }
+                    val sample = generateSequence(1) { it * 2 }
+                        .first { bounds.outWidth / it <= 2048 && bounds.outHeight / it <= 2048 }
+                    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                    val bitmap = contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, options)
+                    } ?: error("Unable to decode image")
+                    val scale = minOf(1f, 1024f / bitmap.width, 1024f / bitmap.height)
+                    val resized = if (scale < 1f) Bitmap.createScaledBitmap(
+                        bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1),
+                        (bitmap.height * scale).toInt().coerceAtLeast(1), true
+                    ) else bitmap
+                    val bytes = ByteArrayOutputStream().use { stream ->
+                        check(resized.compress(Bitmap.CompressFormat.JPEG, 80, stream))
+                        stream.toByteArray()
+                    }
+                    if (resized !== bitmap) resized.recycle()
+                    bitmap.recycle()
+                    return Base64.encodeToString(bytes, Base64.NO_WRAP)
+                }
                 val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
                     if (uri != null) scope.launch {
                         runCatching {
                             val mime = contentResolver.getType(uri).orEmpty()
-                            attachedFileText = if (mime == "application/pdf" || uri.toString().endsWith(".pdf", true))
+                            attachedFileText = if (mime.startsWith("image/")) {
+                                "[IGNACIO_IMAGE_JPEG_BASE64]" + withContext(kotlinx.coroutines.Dispatchers.IO) { compressImage(uri) }
+                            } else if (mime == "application/pdf" || uri.toString().endsWith(".pdf", true))
                                 fileExtractor.extractTextFromPdf(uri) else fileExtractor.extractTextFromTxt(uri)
-                            attachmentStatus = "File ready"
+                            attachmentStatus = if (mime.startsWith("image/")) "Compressed image ready" else "File ready"
                         }.onFailure { attachmentStatus = "File extraction failed: ${it.message}" }
                     }
                 }
