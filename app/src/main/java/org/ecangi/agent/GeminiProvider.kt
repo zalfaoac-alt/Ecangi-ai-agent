@@ -4,6 +4,8 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import retrofit2.Retrofit
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import retrofit2.Call
 import retrofit2.converter.scalars.ScalarsConverterFactory
 import retrofit2.http.Body
@@ -20,6 +22,7 @@ interface GeminiService {
 /** Gemini API provider; no claims about free quota or guaranteed availability. */
 class GeminiProvider : ChatTransport {
     private val service = Retrofit.Builder()
+        .client(OkHttpClient.Builder().readTimeout(120, TimeUnit.SECONDS).callTimeout(130, TimeUnit.SECONDS).build())
         .baseUrl("https://generativelanguage.googleapis.com/")
         .addConverterFactory(ScalarsConverterFactory.create())
         .build().create(GeminiService::class.java)
@@ -64,6 +67,10 @@ class ProviderSettings(private val context: Context) {
         require(provider in setOf("groq", "gemini", "openrouter", "cloudflare"))
         check(prefs.edit().putBoolean("enabled_$provider", enabled).commit())
     }
+    fun unrestrictedSearch(): Boolean = prefs.getBoolean("searxng_search", false)
+    fun setUnrestrictedSearch(value: Boolean) { check(prefs.edit().putBoolean("searxng_search", value).commit()) }
+    fun selfCritique(): Boolean = prefs.getBoolean("self_critique", false)
+    fun setSelfCritique(value: Boolean) { check(prefs.edit().putBoolean("self_critique", value).commit()) }
     fun key(context: Context): String = GroqKeyStore(context, "groq").read()
     fun transport(): ChatTransport = ProviderRouter(context)
 }
