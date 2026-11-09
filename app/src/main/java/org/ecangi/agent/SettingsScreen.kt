@@ -100,6 +100,14 @@ fun SettingsScreen(
             Text("السماح بالإنترنت")
             Switch(checked = internetAllowed, onCheckedChange = { internetAllowed = it; controls.internetAllowed = it })
         }
+        Button(onClick = {
+            controls.stopped = true
+            agentStopped = true
+            context.stopService(android.content.Intent(context, AgentForegroundService::class.java))
+            SovereignApprovalGate.denyPending()
+        }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
+            Text(if (language.startsWith("ar")) "إيقاف طارئ" else "Emergency stop")
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("إيقاف الوكيل (Kill Switch)")
             Switch(checked = agentStopped, onCheckedChange = { agentStopped = it; controls.stopped = it })
