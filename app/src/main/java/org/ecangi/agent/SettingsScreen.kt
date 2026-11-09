@@ -170,7 +170,7 @@ fun SettingsScreen(
         if (testAllResults.isNotBlank()) Text(testAllResults)
 
         Text("الخدمة تعمل بشكل أفضل باستخدام Gemini، يرجى إدخال مفتاح Gemini هنا")
-        Text("Gemini, Groq and OpenRouter are active adapters. Cloudflare toggle saves preference; its chat adapter is not implemented yet.",
+        Text("Five API adapters configured. Availability requires valid keys, account settings and supported models.",
             style = MaterialTheme.typography.bodySmall)
         listOf("groq", "gemini", "openrouter", "cloudflare", "deepseek").forEach { name ->
             val providerPrefs = remember(context) { ProviderSettings(context) }
