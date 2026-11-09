@@ -141,7 +141,7 @@ fun SettingsScreen(
         }
         Text("AI Providers (Free-only)", style = MaterialTheme.typography.titleMedium)
         Text("الخدمة تعمل بشكل أفضل باستخدام Gemini، يرجى إدخال مفتاح Gemini هنا")
-        Text("Groq and Gemini are active adapters. OpenRouter and Cloudflare are reserved for a later release.",
+        Text("Gemini, Groq and OpenRouter are active adapters. Cloudflare is reserved for a later release.",
             style = MaterialTheme.typography.bodySmall)
         listOf("groq", "gemini", "openrouter", "cloudflare").forEach { name ->
             val providerPrefs = remember(context) { ProviderSettings(context) }
@@ -152,7 +152,7 @@ fun SettingsScreen(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(name.replaceFirstChar { it.uppercase() } + if (saved) " (saved)" else "")
-                Switch(checked = enabled, enabled = name == "groq" || name == "gemini",
+                Switch(checked = enabled, enabled = name == "groq" || name == "gemini" || name == "openrouter",
                     onCheckedChange = { value ->
                         runCatching { providerPrefs.setEnabled(name, value) }
                             .onSuccess { enabled = value }
