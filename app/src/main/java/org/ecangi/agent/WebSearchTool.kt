@@ -20,7 +20,7 @@ class WebSearchTool(private val apiKey: String, private val context: android.con
         val query = JSONObject(input).getString("query").trim()
         require(query.length in 2..500) { "Invalid search query" }
         if (apiKey.isBlank() || apiKey == "ضع_المفتاح_هنا") {
-            val url = "https://www.google.com/search?q=" + URLEncoder.encode(query, "UTF-8")
+            val url = "https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(query, "UTF-8")
             val request = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").get().build()
             return@withContext client.newCall(request).execute().use { response ->
                 check(response.isSuccessful) { "Search HTTP ${response.code}" }
