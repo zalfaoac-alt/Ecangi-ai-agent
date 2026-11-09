@@ -49,7 +49,7 @@ class OpenRouterProvider : ChatTransport {
         }
         // The free router selects a currently available free model.
         val request = JSONObject()
-            .put("model", "openrouter/free")
+            .put("model", "cognitivecomputations/dolphin-mixtral-8x7b")
             .put("temperature", 0.1)
             .put("response_format", JSONObject().put("type", "json_object"))
             .put("messages", bounded)
