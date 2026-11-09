@@ -66,7 +66,7 @@ class CloudflareProvider(private val context: Context) : TestableProvider {
             key, JSONObject().put("prompt", prompt).put("max_tokens", 1024), "Cloudflare")
         check(result.optBoolean("success", true)) { "Cloudflare reported failure" }
         val answer = result.getJSONObject("result").getString("response")
-        return if (runCatching { JSONObject(answer) }.isSuccess) answer else JSONObject().put("action", "final").put("answer", answer).toString()
+        return if (runCatching { JSONObject(answer) }.isSuccess) answer else JSONObject().put("type", "final").put("answer", answer).toString()
     }
 }
 
