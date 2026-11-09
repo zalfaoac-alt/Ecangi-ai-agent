@@ -11,6 +11,14 @@ import java.io.File
 @Entity(tableName = "memories", indices = [Index(value = ["sourceId"])])
 data class MemoryEntity(@PrimaryKey val id: String, val kind: String, val content: String,
                         val sourceId: String?, val createdAt: Long)
+@Entity(tableName = "ReflectionMemory")
+data class ReflectionMemory(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "task_goal") val taskGoal: String,
+    @ColumnInfo(name = "failed_step") val failedStep: String,
+    @ColumnInfo(name = "error_message") val errorMessage: String,
+    val solution: String
+)
 @Entity(tableName = "task_states")
 data class TaskStateEntity(@PrimaryKey val id: String, val request: String, val state: String,
                            val createdAt: String, val updatedAt: String, val error: String?, @ColumnInfo(defaultValue = "''") val chatId: String = "")
@@ -31,6 +39,12 @@ data class NoteEntity(@PrimaryKey val id: String, val createdAt: String, val tex
 data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: String)
 
 @Dao interface SovereignDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveReflection(item: ReflectionMemory)
+    @Query("SELECT * FROM ReflectionMemory WHERE task_goal LIKE '%' || :query || '%' OR failed_step LIKE '%' || :query || '%' ORDER BY rowid DESC LIMIT 5")
+    suspend fun similarReflections(query: String): List<ReflectionMemory>
+    @Query("SELECT * FROM ReflectionMemory ORDER BY rowid DESC LIMIT 5")
+    suspend fun recentReflections(): List<ReflectionMemory>
+
     @Query("SELECT * FROM approval_plans WHERE taskId = :id") fun approvalPlanFlow(id: String): Flow<ApprovalPlanEntity?>
     @Query("SELECT * FROM approval_plans WHERE status = 'WAITING_FOR_APPROVAL' ORDER BY createdAt DESC LIMIT 1") fun pendingApprovalFlow(): Flow<ApprovalPlanEntity?>
     @Query("UPDATE approval_plans SET status = :newStatus WHERE taskId = :id AND status = :oldStatus") suspend fun transitionApproval(id: String, oldStatus: String, newStatus: String): Int
@@ -79,7 +93,7 @@ data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: Str
     @Query("SELECT * FROM task_states ORDER BY createdAt") fun allTasks(): Flow<List<TaskStateEntity>>
 }
 @Database(entities = [MemoryEntity::class, TaskStateEntity::class, TaskEventEntity::class,
-    MigrationMarkerEntity::class, ConversationEntity::class, ChatLineEntity::class, NoteEntity::class, ExecutedActionEntity::class, ApprovalPlanEntity::class], version = 5, exportSchema = false)
+    MigrationMarkerEntity::class, ConversationEntity::class, ChatLineEntity::class, NoteEntity::class, ExecutedActionEntity::class, ApprovalPlanEntity::class, ReflectionMemory::class], version = 6, exportSchema = false)
 abstract class SovereignDatabase : RoomDatabase() {
     abstract fun dao(): SovereignDao
     companion object {
@@ -107,6 +121,10 @@ abstract class SovereignDatabase : RoomDatabase() {
                     }, object : androidx.room.migration.Migration(4, 5) {
                         override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                             db.execSQL("CREATE TABLE IF NOT EXISTS approval_plans (taskId TEXT NOT NULL PRIMARY KEY, planJson TEXT NOT NULL, status TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+                        }
+                    }, object : androidx.room.migration.Migration(5, 6) {
+                        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            db.execSQL("CREATE TABLE IF NOT EXISTS ReflectionMemory (id TEXT NOT NULL PRIMARY KEY, task_goal TEXT NOT NULL, failed_step TEXT NOT NULL, error_message TEXT NOT NULL, solution TEXT NOT NULL)")
                         }
                     }).build().also { instance = it }
             }
