@@ -103,6 +103,7 @@ fun SettingsScreen(
         }
         HorizontalDivider()
         Text("AI Providers (Free-only)", style = MaterialTheme.typography.titleMedium)
+        Text("الخدمة تعمل بشكل أفضل باستخدام Gemini، يرجى إدخال مفتاح Gemini هنا")
         Text("Groq and Gemini are active adapters. OpenRouter and Cloudflare are reserved for a later release.",
             style = MaterialTheme.typography.bodySmall)
         listOf("groq", "gemini", "openrouter", "cloudflare").forEach { name ->
