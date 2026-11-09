@@ -14,7 +14,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val languagePrefs = app.getSharedPreferences("ignacio_ui", 0)
     private val mutable = MutableStateFlow(SettingsUiState(provider = prefs.selected(), language = languagePrefs.getString("language", "") ?: ""))
     val state: StateFlow<SettingsUiState> = mutable
-    private val providerNames = listOf("gemini", "groq", "openrouter", "cloudflare")
+    private val providerNames = listOf("gemini", "groq", "openrouter", "cloudflare", "deepseek")
     init {
         refreshProviderStates()
         refreshSavedKeyStatus()
