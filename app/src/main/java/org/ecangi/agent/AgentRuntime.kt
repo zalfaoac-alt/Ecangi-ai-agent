@@ -27,10 +27,8 @@ interface ChatTransport {
     fun ask(key: String, turns: JSONArray): String
 }
 
-object EngineKeys { const val TAVILY_API_KEY = "ضع_المفتاح_هنا" }
-
 class GroqTransport : ChatTransport {
-    private val modelName = "openai/gpt-oss-120b"
+    private val modelName = "llama-3.1-8b-instant"
 
     private val service = Retrofit.Builder()
         .client(OkHttpClient.Builder().readTimeout(120, TimeUnit.SECONDS).callTimeout(130, TimeUnit.SECONDS).build())
@@ -72,9 +70,9 @@ class AgentRuntime(
     private val actionGuard: HighRiskActionGuard? = null,
     private val context: android.content.Context? = null
 ) {
-    suspend fun execute(key: String, goal: String, history: List<ChatLine> = emptyList()): AgentResult =
+    suspend fun execute(key: String, goal: String, history: List<ChatLine> = emptyList(), deferredTools: Set<String> = emptySet()): AgentResult =
         AgentReasoningLoop(transport, tools, actionGuard,
-            context?.let { EngineControls(it) }, context?.let { SovereignDatabase.get(it).dao() }).run(key, goal, history)
+            context?.let { EngineControls(it) }, context?.let { SovereignDatabase.get(it).dao() }).run(key, goal, history, deferredTools)
 
 }
 
