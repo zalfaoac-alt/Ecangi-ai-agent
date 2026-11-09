@@ -12,15 +12,36 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
     private val contextNoBackupDir = context.applicationContext.noBackupFilesDir
     private val legacyPrefs = context.applicationContext.getSharedPreferences("ignacio_basic_prefs", Context.MODE_PRIVATE)
     private val prefs: SharedPreferences? by lazy {
-        try {
-            val app = context.applicationContext
-            val master = MasterKey.Builder(app).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-            EncryptedSharedPreferences.create(app, "ignacio_secure_keys_v1", master,
+        val app = context.applicationContext
+        fun createSecure(): SharedPreferences {
+            val master = MasterKey.Builder(app)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+            return EncryptedSharedPreferences.create(
+                app, "ignacio_secure_keys_v1", master,
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        }
+        try {
+            createSecure()
+        } catch (e: java.security.GeneralSecurityException) {
+            // An unreadable encrypted preferences file can result from a restored
+            // backup with no matching Android Keystore key. The old API key is lost.
+            Log.e("IgnacioKeyStore", "Encrypted preferences unreadable; attempting reset", e)
+            if (!app.deleteSharedPreferences("ignacio_secure_keys_v1")) {
+                Log.e("IgnacioKeyStore", "Could not reset encrypted preferences")
+                null
+            } else {
+                try {
+                    createSecure()
+                } catch (retry: Exception) {
+                    Log.e("IgnacioKeyStore", "Secure preferences recovery failed", retry)
+                    null
+                }
+            }
         } catch (e: Exception) {
-            // Fail closed: never downgrade API credentials to plaintext.
-            Log.e("IgnacioKeyStore", "Secure key storage unavailable; reconfiguration required", e)
+            // Never store API keys in plaintext as a fallback.
+            Log.e("IgnacioKeyStore", "Secure key storage unavailable", e)
             null
         }
     }
