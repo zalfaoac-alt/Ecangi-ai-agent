@@ -46,7 +46,13 @@ class GroqTransport : ChatTransport {
             .put("temperature", 0.1)
             .put("response_format", JSONObject().put("type", "json_object"))
             .put("messages", boundedTurns)
-        val response = service.complete("Bearer $key", request.toString()).execute()
+        var response = service.complete("Bearer $key", request.toString()).execute()
+        if (response.code() == 404) {
+            // Retry once with an alternate model when the configured model is unavailable.
+            response.errorBody()?.close()
+            request.put("model", "llama-3.1-8b-instant")
+            response = service.complete("Bearer $key", request.toString()).execute()
+        }
         if (!response.isSuccessful) {
             throw GroqHttpException(response.code(), response.errorBody()?.string())
         }
