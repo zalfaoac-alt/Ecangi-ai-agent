@@ -1,0 +1,123 @@
+package org.ecangi.agent
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun SettingsScreen(
+    provider: String,
+    onProviderSelected: (String) -> Unit,
+    language: String,
+    onLanguageSelected: (String) -> Unit,
+    onSaveKey: (String) -> Boolean,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
+    status: String,
+    keySaved: Boolean
+) {
+    val clipboard = LocalClipboardManager.current
+    val androidClipboard = LocalContext.current.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    val diagnosticScope = rememberCoroutineScope()
+    var diagnosticRunning by remember { mutableStateOf(false) }
+    var diagnosticResult by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val controls = remember(context) { EngineControls(context) }
+    var internetAllowed by remember { mutableStateOf(controls.internetAllowed) }
+    var agentStopped by remember { mutableStateOf(controls.stopped) }
+    var revealKey by rememberSaveable { mutableStateOf(false) }
+    var groqDraft by rememberSaveable { mutableStateOf("") }
+    val keyDraft = groqDraft
+    fun updateDraft(value: String) { groqDraft = value }
+    Column(
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.provider), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.provider_key), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(if (keySaved) R.string.saved_key else R.string.missing_key), style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(
+            value = keyDraft, onValueChange = { updateDraft(it) },
+            label = { Text(stringResource(R.string.groq_key)) },
+            visualTransformation = if (revealKey) VisualTransformation.None else PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            readOnly = false,
+            enabled = true,
+            shape = RoundedCornerShape(16.dp)
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                val pasted = androidClipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)?.coerceToText(context)?.toString()
+                    ?: clipboard.getText()?.text
+                if (!pasted.isNullOrBlank()) updateDraft(pasted.trim())
+                else android.widget.Toast.makeText(context, context.getString(R.string.clipboard_empty), android.widget.Toast.LENGTH_SHORT).show()
+            }) { Text(stringResource(R.string.paste_key)) }
+            TextButton(onClick = { revealKey = !revealKey }) { Text(stringResource(if (revealKey) R.string.hide else R.string.show)) }
+        }
+        Button(enabled = keyDraft.isNotBlank(), onClick = {
+            if (onSaveKey(keyDraft.trim())) {
+                android.widget.Toast.makeText(context, context.getString(R.string.key_saved_toast), android.widget.Toast.LENGTH_SHORT).show()
+                updateDraft("")
+            }
+        }) { Text(stringResource(R.string.save_key)) }
+        Button(enabled = !diagnosticRunning, onClick = {
+            diagnosticRunning = true
+            diagnosticResult = context.getString(R.string.testing_connection)
+            diagnosticScope.launch {
+                diagnosticResult = try {
+                    withContext(Dispatchers.IO) {
+                        runGroqDiagnostic(context)
+                    }
+                } finally {
+                    diagnosticRunning = false
+                }
+            }
+        }) { Text(stringResource(if (diagnosticRunning) R.string.testing else R.string.test_connection)) }
+        if (diagnosticResult.isNotBlank()) {
+            Text(diagnosticResult, style = MaterialTheme.typography.bodySmall)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("السماح بالإنترنت")
+            Switch(checked = internetAllowed, onCheckedChange = { internetAllowed = it; controls.internetAllowed = it })
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("إيقاف الوكيل (Kill Switch)")
+            Switch(checked = agentStopped, onCheckedChange = { agentStopped = it; controls.stopped = it })
+        }
+        Text(stringResource(R.string.voice_hint))
+        Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
+        listOf("en-US" to R.string.english, "fr-FR" to R.string.french,
+            "ar-LB" to R.string.arabic_lebanon, "ar-SA" to R.string.arabic_standard).forEach { (code, label) ->
+            Row {
+                RadioButton(selected = language == code, onClick = { onLanguageSelected(code) })
+                TextButton(onClick = { onLanguageSelected(code) }) { Text(stringResource(label)) }
+            }
+        }
+        HorizontalDivider()
+        Text(stringResource(R.string.data_management), style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onExport) { Text(stringResource(R.string.export_data)) }
+            OutlinedButton(onClick = onImport) { Text(stringResource(R.string.import_data)) }
+        }
+        Text(stringResource(R.string.export_warning),
+            style = MaterialTheme.typography.bodySmall)
+        if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
+    }
+}

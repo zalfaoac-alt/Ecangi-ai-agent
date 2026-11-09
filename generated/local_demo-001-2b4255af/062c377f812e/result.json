@@ -1,0 +1,20 @@
+{
+  "task": {
+    "key": "local:demo-001",
+    "title": "Create an operational checklist",
+    "source": "local"
+  },
+  "digest": "062c377f812ee30a0d64de7487cd6372852b2956f1c4d1bd4f69dc2da2bc5c1d",
+  "generated_at": "2026-11-04T22:53:08+00:00",
+  "model": "openai/gpt-oss-120b",
+  "status": "generated_pending_review",
+  "summary": "Generated a draft Arabic operational checklist for reviewing inbound shipment documents, saved as report.md. The draft is marked for review.",
+  "review_notes": [
+    "Verify that the checklist aligns with the company's specific document requirements and regulatory obligations.",
+    "Consider adding or removing items based on the types of goods commonly imported.",
+    "Check language consistency and terminology used; adjust if needed for the target audience."
+  ],
+  "files": [
+    "report.md"
+  ]
+}
