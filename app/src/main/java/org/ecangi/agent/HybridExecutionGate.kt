@@ -45,7 +45,7 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                 require(keys == setOf("destination", "message")) { "PLAN_VALIDATION_FAILED: SMS arguments" }
                 val destination = args.get("destination").asString
                 val body = args.get("message").asString
-                require(destination.matches(Regex("^\\+[1-9][0-9]{6,14}$"))) { "Invalid SMS recipient" }
+                require(destination.matches(Regex("^\\+?[0-9]{6,15}$"))) { "Invalid SMS recipient" }
                 require(body.isNotBlank() && body.length <= 1000) { "Invalid SMS body" }
                 ToolCall("send_sms", args.toString())
             }
@@ -54,7 +54,7 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                     "SOVEREIGN_DENIED: explicit call request required"
                 }
                 require(keys == setOf("destination")) { "PLAN_VALIDATION_FAILED: call arguments" }
-                require(args.get("destination").asString.matches(Regex("^\\+[1-9][0-9]{6,14}$"))) {
+                require(args.get("destination").asString.matches(Regex("^\\+?[0-9]{6,15}$"))) {
                     "Invalid call destination"
                 }
                 ToolCall("make_call", args.toString())
@@ -115,14 +115,14 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
         if (name == "send_sms" || name == "make_call") {
             val guard = actionGuard ?: return ToolOutcome(name, "SOVEREIGN_DENIED: missing durable action guard", false)
             val destination = args.get("destination").asString
-            val content = if (name == "send_sms") args.get("message").asString else ""
+            val content = if (name == "send_sms") args.get("message").asString else "CALL"
             val approvalContent = if (name == "send_sms") content else "CALL:" + destination
             require(destination == args.get("destination").asString && (name != "send_sms" || content == args.get("message").asString)) { "SOVEREIGN_DENIED: approval arguments changed" }
             val plan = JSONObject().put("tool", name).put("destination", destination)
                 .put("content", approvalContent).put("arguments", JSONObject(args.toString()))
                 .put("taskId", guard.approvalTaskId)
             val dao = guard.approvalDao
-            val planId = guard.approvalTaskId
+            val planId = java.util.UUID.randomUUID().toString()
             val existing = dao.approvalPlan(planId)
             if (existing != null && (existing.status != "WAITING_FOR_APPROVAL" || existing.planJson != plan.toString())) {
                 return ToolOutcome(name, "APPROVAL_REQUIRES_REVIEW: existing approval state", false)
@@ -132,7 +132,7 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                     "WAITING_FOR_APPROVAL", System.currentTimeMillis()))
                 check(dao.approvalPlan(planId)?.planJson == plan.toString()) { "Approval plan persistence failed" }
             }
-            if (!SovereignApprovalGate.awaitPersisted(planId, dao))
+            if (!SovereignApprovalGate.awaitPersisted(planId, dao, guard.context))
                 return ToolOutcome(name, "APPROVAL_REJECTED: no external action", false)
             if (dao.transitionApproval(planId, "APPROVED", "EXECUTING") != 1)
                 return ToolOutcome(name, "APPROVAL_INVALIDATED: no external action", false)
