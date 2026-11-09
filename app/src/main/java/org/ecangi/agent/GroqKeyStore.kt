@@ -8,7 +8,7 @@ import androidx.security.crypto.MasterKey
 
 /** Simple synchronous persistence for both chat providers. Never log API key values. */
 class GroqKeyStore(context: Context, private val provider: String = "groq") {
-    init { require(provider in setOf("groq", "gemini", "openrouter", "cloudflare", "tavily")) }
+    init { require(provider in setOf("groq", "gemini", "openrouter", "cloudflare", "deepseek", "tavily")) }
     private val contextNoBackupDir = context.applicationContext.noBackupFilesDir
     private val legacyPrefs = context.applicationContext.getSharedPreferences("ignacio_basic_prefs", Context.MODE_PRIVATE)
     private val prefs: SharedPreferences? by lazy {
