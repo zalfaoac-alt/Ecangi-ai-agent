@@ -28,26 +28,7 @@ interface ChatTransport {
 object EngineKeys { const val TAVILY_API_KEY = "ضع_المفتاح_هنا" }
 
 class GroqTransport : ChatTransport {
-    private var cachedModel: String? = null
-    private val preferredModel = "llama3-8b-8192"
-
-    private fun availableModels(key: String): List<String> {
-        val response = service.models("Bearer $key").execute()
-        if (!response.isSuccessful) throw GroqHttpException(response.code(), response.errorBody()?.string())
-        val data = JSONObject(response.body() ?: error("Empty models response")).getJSONArray("data")
-        return (0 until data.length()).map { data.getJSONObject(it).getString("id") }
-    }
-
-    private fun selectModel(ids: List<String>): String {
-        val llama = ids.filter { it.startsWith("llama", ignoreCase = true) }
-        return when {
-            preferredModel in llama -> preferredModel
-            "llama-3.3-70b-versatile" in llama -> "llama-3.3-70b-versatile"
-            "llama-3.1-8b-instant" in llama -> "llama-3.1-8b-instant"
-            llama.isNotEmpty() -> llama.first()
-            else -> throw IllegalStateException("No Llama model available for this key")
-        }
-    }
+    private val modelName = "llama-3.3-70b-versatile"
 
     private val service = Retrofit.Builder()
         .baseUrl("https://api.groq.com/")
@@ -66,20 +47,15 @@ class GroqTransport : ChatTransport {
             boundedTurns.put(JSONObject().put("role", it.role).put("content", it.content))
         }
         val request = JSONObject()
-            .put("model", cachedModel ?: selectModel(availableModels(key)).also { cachedModel = it })
+            .put("model", modelName)
             .put("temperature", 0.1)
             .put("response_format", JSONObject().put("type", "json_object"))
             .put("messages", boundedTurns)
         var response = service.complete("Bearer $key", request.toString()).execute()
         if (response.code() == 404) {
             response.errorBody()?.close()
-            cachedModel = null
-            val candidates = availableModels(key).filter { it.startsWith("llama", ignoreCase = true) && it != request.getString("model") }
-            if (candidates.isEmpty()) throw GroqHttpException(404, "No alternative Llama model available")
-            val fallback = candidates.first()
-            request.put("model", fallback)
+            request.put("model", "llama-3.1-8b-instant")
             response = service.complete("Bearer $key", request.toString()).execute()
-            if (response.isSuccessful) cachedModel = fallback
         }
         if (!response.isSuccessful) {
             throw GroqHttpException(response.code(), response.errorBody()?.string())
