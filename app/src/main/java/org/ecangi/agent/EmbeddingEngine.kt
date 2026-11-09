@@ -64,7 +64,7 @@ class EmbeddingEngine(context: Context) {
         }
         db.writableDatabase.update("vectors", update, "id=?", arrayOf(id.toString()))
     }
-    private fun localRecall(query: String, limit: Int): List<String> {
+    fun localRecall(query: String, limit: Int = 5): List<String> {
         val tokens = query.trim().split(Regex("\\s+")).filter { it.length >= 2 }.take(6)
         if (tokens.isEmpty()) return emptyList()
         val where = tokens.joinToString(" OR ") { "content LIKE ?" }
