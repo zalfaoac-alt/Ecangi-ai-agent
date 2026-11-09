@@ -5,7 +5,7 @@ import androidx.room.withTransaction
 import java.security.MessageDigest
 
 /** Fail-closed at-most-once reservation, not proof that a telecom action succeeded. */
-class HighRiskActionGuard(context: Context, private val taskId: String) {
+class HighRiskActionGuard(val context: Context, private val taskId: String) {
     private val db = SovereignDatabase.get(context)
     val approvalTaskId: String get() = taskId
     val approvalDao: SovereignDao get() = db.dao()
