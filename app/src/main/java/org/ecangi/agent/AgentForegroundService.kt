@@ -64,7 +64,7 @@ class AgentForegroundService : Service() {
                 val tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext),
                     TaskQueryTool(applicationContext), ArithmeticTool(),
                     SaveMemoryTool(applicationContext), ReadMemoryTool(applicationContext), SystemTool(applicationContext, "open_app"),
-                    SystemTool(applicationContext, "set_alarm"), WebSearchTool(EngineKeys.TAVILY_API_KEY, applicationContext), SendSMSTool(applicationContext), MakeCallTool(applicationContext)))
+                    SystemTool(applicationContext, "set_alarm"), WebSearchTool(EngineKeys.TAVILY_API_KEY, applicationContext), SendSMSTool(applicationContext), MakeCallTool(applicationContext), ContactsTool(applicationContext)))
                 // TODO(v2.1.4): introduce token-budgeted context summaries and persistent deduplication receipts.
                 val history = if (chatId.isNotBlank()) RoomChatRepository(applicationContext).read(chatId).first()
                     .takeLast(8) else emptyList()
