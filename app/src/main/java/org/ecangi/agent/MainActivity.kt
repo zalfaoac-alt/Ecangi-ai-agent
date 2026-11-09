@@ -30,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.animation.core.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -309,14 +308,11 @@ Row(
                                 }
                             }
                             composable("Chat") {
-                                val transition = rememberInfiniteTransition(label = "background")
-                                val tint by transition.animateFloat(initialValue = 0f, targetValue = 1f,
-                                    animationSpec = infiniteRepeatable(tween(5000), RepeatMode.Reverse), label = "tint")
                                 LazyColumn(state = scroll,
                                     modifier = Modifier.fillMaxSize()
                                         .background(Brush.linearGradient(listOf(
-                                            androidx.compose.ui.graphics.lerp(Color(0xFF1565C0), Color(0xFFD32F2F), tint).copy(alpha = 0.18f),
-                                            androidx.compose.ui.graphics.lerp(Color(0xFFFFC107), Color(0xFF673AB7), tint).copy(alpha = 0.18f),
+                                            Color(0xFF1565C0).copy(alpha = 0.18f),
+                                            Color(0xFF673AB7).copy(alpha = 0.18f),
                                             IgnacioLightBlue.copy(alpha = 0.24f))))
                                         .padding(horizontal = 16.dp),
                                     contentPadding = PaddingValues(vertical = 14.dp)) {
