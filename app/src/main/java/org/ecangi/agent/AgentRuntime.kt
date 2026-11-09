@@ -28,7 +28,7 @@ interface ChatTransport {
 object EngineKeys { const val TAVILY_API_KEY = "ضع_المفتاح_هنا" }
 
 class GroqTransport : ChatTransport {
-    private val modelName = "llama-3.3-70b-versatile"
+    private val modelName = "llama3-8b-8192"
 
     private val service = Retrofit.Builder()
         .baseUrl("https://api.groq.com/")
@@ -52,11 +52,6 @@ class GroqTransport : ChatTransport {
             .put("response_format", JSONObject().put("type", "json_object"))
             .put("messages", boundedTurns)
         var response = service.complete("Bearer $key", request.toString()).execute()
-        if (response.code() == 404) {
-            response.errorBody()?.close()
-            request.put("model", "llama-3.1-8b-instant")
-            response = service.complete("Bearer $key", request.toString()).execute()
-        }
         if (!response.isSuccessful) {
             throw GroqHttpException(response.code(), response.errorBody()?.string())
         }
