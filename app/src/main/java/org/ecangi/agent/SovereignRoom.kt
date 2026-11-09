@@ -14,6 +14,8 @@ data class MemoryEntity(@PrimaryKey val id: String, val kind: String, val conten
 @Entity(tableName = "task_states")
 data class TaskStateEntity(@PrimaryKey val id: String, val request: String, val state: String,
                            val createdAt: String, val updatedAt: String, val error: String?, @ColumnInfo(defaultValue = "''") val chatId: String = "")
+@Entity(tableName = "approval_plans")
+data class ApprovalPlanEntity(@PrimaryKey val taskId: String, val planJson: String, val status: String, val createdAt: Long)
 @Entity(tableName = "task_events", primaryKeys = ["taskId", "ordinal"])
 data class TaskEventEntity(val taskId: String, val ordinal: Int, val type: String,
                            val at: String, val detail: String)
@@ -29,6 +31,9 @@ data class NoteEntity(@PrimaryKey val id: String, val createdAt: String, val tex
 data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: String)
 
 @Dao interface SovereignDao {
+    @Query("SELECT * FROM approval_plans WHERE status = 'WAITING_FOR_APPROVAL' ORDER BY createdAt DESC LIMIT 1") suspend fun pendingApprovalPlan(): ApprovalPlanEntity?
+    @Query("SELECT * FROM approval_plans WHERE taskId = :taskId") suspend fun approvalPlan(taskId: String): ApprovalPlanEntity?
+    @Upsert suspend fun upsertApprovalPlan(plan: ApprovalPlanEntity)
     @Query("SELECT * FROM memories ORDER BY createdAt") suspend fun allMemories(): List<MemoryEntity>
     @Query("SELECT * FROM memories WHERE kind = 'fact' ORDER BY createdAt DESC LIMIT 20") suspend fun recentFacts(): List<MemoryEntity>
     @Query("SELECT * FROM task_events ORDER BY taskId, ordinal") suspend fun allTaskEvents(): List<TaskEventEntity>
@@ -70,7 +75,7 @@ data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: Str
     @Query("SELECT * FROM task_states ORDER BY createdAt") fun allTasks(): Flow<List<TaskStateEntity>>
 }
 @Database(entities = [MemoryEntity::class, TaskStateEntity::class, TaskEventEntity::class,
-    MigrationMarkerEntity::class, ConversationEntity::class, ChatLineEntity::class, NoteEntity::class, ExecutedActionEntity::class], version = 4, exportSchema = false)
+    MigrationMarkerEntity::class, ConversationEntity::class, ChatLineEntity::class, NoteEntity::class, ExecutedActionEntity::class, ApprovalPlanEntity::class], version = 5, exportSchema = false)
 abstract class SovereignDatabase : RoomDatabase() {
     abstract fun dao(): SovereignDao
     companion object {
@@ -94,6 +99,10 @@ abstract class SovereignDatabase : RoomDatabase() {
                     }, object : androidx.room.migration.Migration(3, 4) {
                         override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                             db.execSQL("ALTER TABLE task_states ADD COLUMN chatId TEXT NOT NULL DEFAULT ''")
+                        }
+                    }, object : androidx.room.migration.Migration(4, 5) {
+                        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            db.execSQL("CREATE TABLE IF NOT EXISTS approval_plans (taskId TEXT NOT NULL PRIMARY KEY, planJson TEXT NOT NULL, status TEXT NOT NULL, createdAt INTEGER NOT NULL)")
                         }
                     }).build().also { instance = it }
             }
