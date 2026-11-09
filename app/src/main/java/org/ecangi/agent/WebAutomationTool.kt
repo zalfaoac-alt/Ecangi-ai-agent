@@ -37,7 +37,16 @@ class WebAutomationTool(private val context: Context) : LocalAgentTool {
             val type = response.header("Content-Type").orEmpty().lowercase()
             require(type.contains("text/html") || type.contains("text/plain")) { "Unsupported page type" }
             val stream = response.body?.byteStream() ?: error("Empty page")
-            val bytes = stream.use { it.readNBytes(65536) }
+            val bytes = stream.use { source ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                while (output.size() < 65536) {
+                    val count = source.read(buffer, 0, minOf(buffer.size, 65536 - output.size()))
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
             val raw = bytes.toString(Charsets.UTF_8)
             val text = raw.replace(Regex("(?is)<(script|style|noscript|svg|iframe)[^>]*>.*?</\\1>"), " ")
                 .replace(Regex("(?s)<[^>]+>"), " ")
