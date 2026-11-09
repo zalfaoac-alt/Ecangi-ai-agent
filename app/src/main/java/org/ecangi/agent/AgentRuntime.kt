@@ -28,22 +28,7 @@ interface ChatTransport {
 object EngineKeys { const val TAVILY_API_KEY = "ضع_المفتاح_هنا" }
 
 class GroqTransport : ChatTransport {
-    private fun discoverModel(key: String): String {
-        val response = service.models("Bearer $key").execute()
-        if (!response.isSuccessful) {
-            throw GroqHttpException(response.code(), response.errorBody()?.string())
-        }
-        val data = JSONObject(response.body() ?: error("Empty model catalogue")).getJSONArray("data")
-        val candidates = (0 until data.length()).map { data.getJSONObject(it) }
-            .filter { it.optString("id").contains("llama", ignoreCase = true) &&
-                it.optBoolean("active", true) }
-        val chatModels = candidates.filterNot { item ->
-            val id = item.optString("id").lowercase()
-            listOf("guard", "vision", "whisper", "audio", "moderation", "safeguard").any { id.contains(it) }
-        }
-        return chatModels.firstOrNull()?.getString("id")
-            ?: throw IllegalStateException("No eligible Llama chat model for this key")
-    }
+    private val modelName = "openai/gpt-oss-120b"
 
     private val service = Retrofit.Builder()
         .baseUrl("https://api.groq.com/")
@@ -62,7 +47,7 @@ class GroqTransport : ChatTransport {
             boundedTurns.put(JSONObject().put("role", it.role).put("content", it.content))
         }
         val request = JSONObject()
-            .put("model", discoverModel(key))
+            .put("model", modelName)
             .put("temperature", 0.1)
             .put("response_format", JSONObject().put("type", "json_object"))
             .put("messages", boundedTurns)
