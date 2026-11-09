@@ -141,11 +141,11 @@ fun SettingsScreen(
                 searchPrefs.setSelfCritique(it); selfCritique = it
             })
         }
-        Text("AI Providers (Free-only)", style = MaterialTheme.typography.titleMedium)
+        Text("AI Providers", style = MaterialTheme.typography.titleMedium)
         Text("الخدمة تعمل بشكل أفضل باستخدام Gemini، يرجى إدخال مفتاح Gemini هنا")
         Text("Gemini, Groq and OpenRouter are active adapters. Cloudflare toggle saves preference; its chat adapter is not implemented yet.",
             style = MaterialTheme.typography.bodySmall)
-        listOf("groq", "gemini", "openrouter", "cloudflare").forEach { name ->
+        listOf("groq", "gemini", "openrouter", "cloudflare", "deepseek").forEach { name ->
             val providerPrefs = remember(context) { ProviderSettings(context) }
             val enabled = providerUi.providerEnabled[name] ?: providerPrefs.enabled(name)
             var draft by rememberSaveable(name) { mutableStateOf("") }
@@ -154,7 +154,7 @@ fun SettingsScreen(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(name.replaceFirstChar { it.uppercase() } + if (saved) " (saved)" else "")
-                Switch(checked = enabled, enabled = true,
+                Switch(checked = enabled, enabled = saved && (name != "cloudflare" || CloudflareAccountSettings(context).accountId().isNotBlank()),
                     onCheckedChange = { value ->
                         runCatching { providerViewModel.setProviderEnabled(name, value) }
                             .onFailure {
