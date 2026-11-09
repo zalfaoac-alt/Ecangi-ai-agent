@@ -1,6 +1,7 @@
 package org.ecangi.agent
 
 import android.content.Context
+import android.util.Log
 import org.json.JSONArray
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -10,16 +11,16 @@ class ProviderRouter(context: Context) : ChatTransport {
     private val settings = ProviderSettings(context.applicationContext)
     private val context = context.applicationContext
     private val providers: List<Pair<String, ChatTransport>> = listOf(
-        "groq" to GroqTransport(),
-        "gemini" to GeminiProvider()
+        "gemini" to GeminiProvider(),
+        "groq" to GroqTransport()
     )
     private var active: String? = null
 
     @Synchronized override fun ask(key: String, turns: JSONArray): String {
-        val enabled = providers.filter { settings.enabled(it.first) &&
+        val enabled = providers.filter {
             runCatching { GroqKeyStore(context, it.first).read().isNotBlank() }.getOrDefault(false) }
         if (enabled.isEmpty()) throw IllegalStateException("Configure and enable a free provider in Settings.")
-        val ordered = enabled.sortedBy { if (it.first == active) 0 else 1 }
+        val ordered = enabled
         var lastError: Exception? = null
         for ((name, adapter) in ordered) {
             try {
@@ -29,10 +30,11 @@ class ProviderRouter(context: Context) : ChatTransport {
                 return answer
             } catch (e: Exception) {
                 lastError = e
+                Log.e("IgnacioProvider", "Provider $name failed: ${e.javaClass.simpleName}; HTTP status if available", e)
                 val recoverable = e is SocketTimeoutException || e is IOException ||
                     (e is GroqHttpException && e.statusCode in setOf(400, 404, 429, 500, 502, 503, 504)) ||
                     (e is ProviderHttpException && e.statusCode in setOf(400, 404, 429, 500, 502, 503, 504))
-                if (!recoverable) throw e
+                if (!recoverable && e !is ProviderHttpException && e !is GroqHttpException) throw e
             }
         }
         throw IllegalStateException("تعذر الاتصال، يرجى المحاولة لاحقاً", lastError)
