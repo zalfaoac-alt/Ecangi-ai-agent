@@ -140,7 +140,14 @@ class AgentReasoningLoop(
             if (!outcome.success) return AgentResult("Tool execution failed: ${outcome.output}",
                 log + "status=FAILED tool execution", false)
             turns.put(message("assistant", com.google.gson.Gson().toJson(decision)))
-            turns.put(message("user", "Verified tool observation for $name: ${outcome.output.take(6000)}. Choose next tool or final answer."))
+            val observation = if (outcome.output.length > 1500 && memoryDao != null) {
+                val receipt = "tool-output:" + java.util.UUID.randomUUID().toString()
+                memoryDao.upsertMemory(MemoryEntity(receipt, "tool_output", outcome.output, name, System.currentTimeMillis()))
+                check(memoryDao.memory(receipt)?.content == outcome.output) { "Tool output persistence verification failed" }
+                val excerpt = outcome.output.replace(Regex("\\s+"), " ").take(700)
+                "Full tool output stored in Room as $receipt. Excerpt (not a semantic summary): $excerpt"
+            } else outcome.output
+            turns.put(message("user", "Verified tool observation for $name: $observation. Choose next tool or final answer."))
         }
         return AgentResult("Reasoning stopped at the five-step safety limit. Review execution log.", log + "status=FAILED iteration limit", false)
     }
