@@ -40,6 +40,8 @@ fun SettingsScreen(
     var internetAllowed by remember { mutableStateOf(controls.internetAllowed) }
     var agentStopped by remember { mutableStateOf(controls.stopped) }
     val searchPrefs = remember(context) { ProviderSettings(context) }
+    val providerViewModel: SettingsViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val providerUi by providerViewModel.state.collectAsState()
     var unrestrictedSearch by remember { mutableStateOf(searchPrefs.unrestrictedSearch()) }
     var selfCritique by remember { mutableStateOf(searchPrefs.selfCritique()) }
     var revealKey by rememberSaveable { mutableStateOf(false) }
@@ -141,21 +143,25 @@ fun SettingsScreen(
         }
         Text("AI Providers (Free-only)", style = MaterialTheme.typography.titleMedium)
         Text("الخدمة تعمل بشكل أفضل باستخدام Gemini، يرجى إدخال مفتاح Gemini هنا")
-        Text("Gemini, Groq and OpenRouter are active adapters. Cloudflare is reserved for a later release.",
+        Text("Gemini, Groq and OpenRouter are active adapters. Cloudflare toggle saves preference; its chat adapter is not implemented yet.",
             style = MaterialTheme.typography.bodySmall)
         listOf("groq", "gemini", "openrouter", "cloudflare").forEach { name ->
             val providerPrefs = remember(context) { ProviderSettings(context) }
-            var enabled by remember(name) { mutableStateOf(providerPrefs.enabled(name)) }
+            val enabled = providerUi.providerEnabled[name] ?: providerPrefs.enabled(name)
             var draft by rememberSaveable(name) { mutableStateOf("") }
             var saved by remember(name) {
                 mutableStateOf(runCatching { GroqKeyStore(context, name).read().isNotBlank() }.getOrDefault(false))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(name.replaceFirstChar { it.uppercase() } + if (saved) " (saved)" else "")
-                Switch(checked = enabled, enabled = name == "groq" || name == "gemini" || name == "openrouter",
+                Switch(checked = enabled, enabled = true,
                     onCheckedChange = { value ->
-                        runCatching { providerPrefs.setEnabled(name, value) }
-                            .onSuccess { enabled = value }
+                        runCatching { providerViewModel.setProviderEnabled(name, value) }
+                            .onFailure {
+                                android.widget.Toast.makeText(context,
+                                    "Unable to update $name: ${it.javaClass.simpleName}",
+                                    android.widget.Toast.LENGTH_SHORT).show()
+                            }
                     })
             }
             OutlinedTextField(value = draft, onValueChange = { draft = it },
