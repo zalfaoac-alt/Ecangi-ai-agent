@@ -239,6 +239,8 @@ Row(
                                     items(tasks.asReversed(), key = { it.id }) { task ->
                                         Column {
                                             Text(stringResource(R.string.task_state, task.state.toString(), task.request.take(120)))
+                                            if (!task.error.isNullOrBlank()) Text("Failure: " + task.error)
+                                            if (task.state == TaskState.COMPLETED) Text("Completed in Room; see chat for verified result.")
                                             if (task.state == TaskState.QUEUED) {
                                                 TextButton(onClick = {
                                                     startTask(task, ui.currentChatId)

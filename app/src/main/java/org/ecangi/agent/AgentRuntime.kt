@@ -42,9 +42,9 @@ class GroqTransport : ChatTransport {
             boundedTurns.put(JSONObject().put("role", it.role).put("content", it.content))
         }
         val request = JSONObject()
-            .put("model", "openai/gpt-oss-120b")
+            .put("model", "llama-3.3-70b-versatile")
             .put("temperature", 0.1)
-            .put("tool_choice", "auto")
+            .put("response_format", JSONObject().put("type", "json_object"))
             .put("messages", boundedTurns)
         val response = service.complete("Bearer $key", request.toString()).execute()
         if (!response.isSuccessful) {

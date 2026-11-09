@@ -167,7 +167,7 @@ class AgentReasoningLoop(
     }
 
     private fun parseDecision(raw: String): AgentDecision =
-        AgentDecision.parse(JSONObject(sanitizeJsonResponse(raw)).toString())
+        AgentDecision.parse(sanitizeJsonResponse(raw))
 
     private fun message(role: String, content: String) =
         JSONObject().put("role", role).put("content", content)

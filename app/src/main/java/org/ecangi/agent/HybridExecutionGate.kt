@@ -21,7 +21,7 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                 ToolCall("clock", "")
             }
             "notes_read" -> {
-                require(keys.isEmpty()) { "PLAN_VALIDATION_FAILED: notes_read arguments" }
+                require(keys.isEmpty() || keys == setOf("title")) { "PLAN_VALIDATION_FAILED: notes_read arguments" }
                 ToolCall("notes", JSONObject().put("action", "read").toString())
             }
             "notes_save" -> {
@@ -58,6 +58,10 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                     "Invalid call destination"
                 }
                 ToolCall("make_call", args.toString())
+            }
+            "read_memory" -> {
+                require(keys == setOf("key")) { "PLAN_VALIDATION_FAILED: read_memory arguments" }
+                ToolCall("read_memory", args.toString())
             }
             "save_memory" -> {
                 require(Regex("(?i)\\b(remember|save|store)\\b|احفظ|تذكر").containsMatchIn(goal)) {

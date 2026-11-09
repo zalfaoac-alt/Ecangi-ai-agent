@@ -96,7 +96,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 You are powered by the configured provider, using Groq API when Groq is selected.
                 Do not identify as ChatGPT or OpenAI; never invent a developer organization.
                 Reply ONLY in JSON: {"type":"final","answer":"..."} for ordinary chat,
-                or {"type":"tool","tool":"clock|notes_read|notes_save|task_query|arithmetic|web_search|send_sms|make_call","arguments":{}} only when a local tool is required.
+                or {"type":"tool","tool":"clock|notes_read|notes_save|task_query|arithmetic|web_search|save_memory|read_memory|open_app|set_alarm|send_sms|make_call","arguments":{}} only when a local tool is required.
                 Greetings and ordinary questions MUST be type=final.
                 External contact and consequential actions require sovereign approval.
                 Reply in the user's language. Never claim unexecuted actions.
@@ -130,7 +130,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 }
                 messageFlow.value = ""
                 status("")
-            } else if (decision.type == "tool" && decision.tool in setOf("web_search", "open_app", "set_alarm", "notes_save")) {
+            } else if (decision.type == "tool" && decision.tool in setOf("web_search", "open_app", "set_alarm", "notes_save", "send_sms", "make_call")) {
                 Log.d("TaskSeparation", "Tool: ${decision.tool} | Task Created: true")
                 val task = withContext(Dispatchers.IO) {
                     PersistentTaskEngine(getApplication()).enqueueWithMessage(id, request)
@@ -140,7 +140,20 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 status("Task queued. Open Tasks to review progress.")
             } else if (decision.type == "tool" && decision.tool in setOf("read_memory", "save_memory", "notes_read", "clock", "task_query", "arithmetic")) {
                 Log.d("TaskSeparation", "Tool: ${decision.tool} | Task Created: false")
-                status("Non-execution tool requires direct verified handling; no task created.")
+                val app = getApplication<Application>()
+                val registry = AgentToolRegistry(listOf(
+                    ClockTool(), LocalNotesTool(app), TaskQueryTool(app), ArithmeticTool(),
+                    SaveMemoryTool(app), ReadMemoryTool(app)))
+                val result = withContext(Dispatchers.IO) {
+                    AgentReasoningLoop(transport, registry, null, controls,
+                        SovereignDatabase.get(app).dao()).run(key, request, history)
+                }
+                withContext(Dispatchers.IO) {
+                    chat.append(id, ChatLine("user", request))
+                    chat.append(id, ChatLine("assistant", result.answer))
+                }
+                messageFlow.value = ""
+                status(if (result.succeeded) "" else "Tool execution failed; see response.")
             } else {
                 Log.d("TaskSeparation", "Tool: ${decision.tool} | Task Created: false")
                 status("Unsupported tool request; no task created.")
