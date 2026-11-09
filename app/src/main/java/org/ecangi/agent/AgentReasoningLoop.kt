@@ -17,7 +17,7 @@ class AgentReasoningLoop(
     private val memoryDao: SovereignDao? = null
 ) {
     companion object {
-        const val MAX_ITERATIONS = 5
+        const val MAX_ITERATIONS = 10
         fun trimContext(messages: List<Message>): List<Message> =
             if (messages.size > 12) listOf(messages.first()) + messages.takeLast(10)
             else messages
@@ -54,7 +54,9 @@ class AgentReasoningLoop(
             No Markdown, code fences, commentary, prefixes, suffixes, or extra text.
             For a final response, use exactly this JSON structure: {"type":"final","answer":"..."}.
             For a tool request, use the tool JSON structure below; never mix tool and final decisions.
-            {"type":"tool","tool":"clock|notes_read|notes_save|task_query|arithmetic|web_search|web_read|deep_research|career_project_research|save_memory|read_memory|open_app|set_alarm|send_sms|make_call|contacts_read","arguments":{}}
+            Tool requests must use {"type":"tool","tool":"REGISTERED_TOOL_NAME","arguments":{}}.
+            The only registered tools for this run are:
+            ${registry.descriptions()}
             OR {"type":"final","answer":"clear user-facing response"}.
             read_memory arguments: {\"key\":\"name\"}; only report values returned by Room.\n            save_memory arguments: {\"key\":\"name\",\"value\":\"fact\"}; only on explicit user request. open_app arguments: {\"package\":\"package.name\"}; set_alarm arguments: {\"hour\":9,\"minute\":0}; requires user confirmation.\n            clock arguments: {}. notes_read arguments: {}.
             notes_save arguments: {"text":"exact text"}; only if user explicitly asks to save a note.
@@ -217,7 +219,7 @@ class AgentReasoningLoop(
             turns.put(message("user", "Verified tool observation for $name: $observation. Choose next tool or final answer."))
         }
         if (lastFailure != null) recordLesson(lastFailure.first, lastFailure.second)
-        return AgentResult("Reasoning stopped at the five-step safety limit. Review execution log.", log + "status=FAILED iteration limit", false)
+        return AgentResult("Reasoning stopped at the ten-step safety limit. Review execution log.", log + "status=FAILED iteration limit", false)
     }
 
     fun sanitizeJsonResponse(rawResponse: String): String {
