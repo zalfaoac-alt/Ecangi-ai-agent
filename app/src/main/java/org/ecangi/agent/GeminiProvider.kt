@@ -15,7 +15,7 @@ import retrofit2.http.POST
 
 interface GeminiService {
     @Headers("Content-Type: application/json")
-    @POST("v1beta/models/gemini-3.8-flash:generateContent")
+    @POST("v1beta/models/gemini-2.5-flash:generateContent")
     fun generate(@Header("x-goog-api-key") key: String, @Body body: String): Call<String>
 }
 
