@@ -169,28 +169,15 @@ fun SettingsScreen(
         }) { Text(if (testAllRunning) "Testing..." else "Test All Providers") }
         if (testAllResults.isNotBlank()) Text(testAllResults)
 
-        Text("الخدمة تعمل بشكل أفضل باستخدام Gemini، يرجى إدخال مفتاح Gemini هنا")
+        Text("The router automatically selects among providers with saved credentials.")
         Text("Five API adapters configured. Availability requires valid keys, account settings and supported models.",
             style = MaterialTheme.typography.bodySmall)
         listOf("groq", "gemini", "openrouter", "cloudflare", "deepseek").forEach { name ->
-            val providerPrefs = remember(context) { ProviderSettings(context) }
-            val enabled = providerUi.providerEnabled[name] ?: providerPrefs.enabled(name)
             var draft by rememberSaveable(name) { mutableStateOf("") }
             var saved by remember(name) {
                 mutableStateOf(runCatching { GroqKeyStore(context, name).read().isNotBlank() }.getOrDefault(false))
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(name.replaceFirstChar { it.uppercase() } + if (saved) " (saved)" else "")
-                Switch(checked = enabled, enabled = saved && (name != "cloudflare" || CloudflareAccountSettings(context).accountId().isNotBlank()),
-                    onCheckedChange = { value ->
-                        runCatching { providerViewModel.setProviderEnabled(name, value) }
-                            .onFailure {
-                                android.widget.Toast.makeText(context,
-                                    "Unable to update $name: ${it.javaClass.simpleName}",
-                                    android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                    })
-            }
+            Text(name.replaceFirstChar { it.uppercase() } + if (saved) " (saved)" else " (no key)")
             OutlinedTextField(value = draft, onValueChange = { draft = it },
                 label = { Text("$name API key") },
                 visualTransformation = PasswordVisualTransformation(),
