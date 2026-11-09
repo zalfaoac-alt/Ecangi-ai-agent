@@ -25,14 +25,15 @@ class ProviderRouter(context: Context) : ChatTransport {
             require(geminiKey.isNotBlank()) { "Gemini API key required for image requests" }
             return GeminiProvider().ask(geminiKey, turns)
         }
-        val enabled = providers.filter {
-            runCatching { GroqKeyStore(context, it.first).read().isNotBlank() }.getOrDefault(false) }
+        val enabled = providers.filter { (name, _) ->
+            settings.enabled(name) && runCatching { GroqKeyStore(context, name).read().isNotBlank() }.getOrDefault(false) }
         if (enabled.isEmpty()) throw IllegalStateException("Configure and enable a free provider in Settings.")
-        val ordered = enabled
+        val selected = settings.selected()
+        val ordered = enabled.sortedBy { if (it.first == selected) 0 else 1 }
         var lastError: Exception? = null
         for ((name, adapter) in ordered) {
             try {
-                val credential = GroqKeyStore(context, name).read()
+                val credential = if (name == selected) settings.key(context) else GroqKeyStore(context, name).read()
                 val answer = adapter.ask(credential, turns)
                 active = name
                 return answer
