@@ -1,0 +1,71 @@
+package org.ecangi.agent
+
+import android.content.Context
+import android.util.Log
+import org.json.JSONArray
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.util.concurrent.ConcurrentHashMap
+
+/** Credential-driven model routing. Tool execution remains in AgentReasoningLoop. */
+class SmartRouter(context: Context) : ChatTransport {
+    private val app = context.applicationContext
+    private val adapters: Map<String, ChatTransport> = mapOf(
+        "groq" to GroqTransport(),
+        "deepseek" to DeepSeekProvider(),
+        "openrouter" to OpenRouterProvider(),
+        "gemini" to GeminiProvider(),
+        "cloudflare" to CloudflareProvider(app)
+    )
+    @Volatile var lastUsedProvider: String? = null
+        private set
+
+    companion object {
+        private val retryAfter = ConcurrentHashMap<String, Long>()
+        private const val COOLDOWN_MS = 60_000L
+        private val lastSuccessful = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        fun currentProvider(): String? = lastSuccessful.get()
+    }
+
+    override fun ask(key: String, turns: JSONArray): String {
+        val content = (0 until turns.length()).joinToString("\n") {
+            turns.optJSONObject(it)?.optString("content").orEmpty()
+        }
+        val hasImage = content.contains("[IGNACIO_IMAGE_JPEG_BASE64]")
+        val hasVideo = content.contains("[IGNACIO_VIDEO")
+        // Image/video payloads are Gemini-only. No silent downgrade to a text-only model.
+        val order = if (hasImage || hasVideo) listOf("gemini")
+            else listOf("groq", "deepseek", "openrouter", "gemini", "cloudflare")
+        val now = System.currentTimeMillis()
+        val candidates = order.filter { name ->
+            (retryAfter[name] ?: 0L) <= now &&
+                runCatching {
+                    GroqKeyStore(app, name).read().isNotBlank() &&
+                        (name != "cloudflare" || CloudflareAccountSettings(app).accountId().isNotBlank())
+                }.getOrDefault(false)
+        }
+        if (candidates.isEmpty()) {
+            throw IllegalStateException("جميع الخدمات غير متاحة حالياً، يرجى المحاولة لاحقاً")
+        }
+        for (name in candidates) {
+            try {
+                val answer = requireNotNull(adapters[name]).ask(GroqKeyStore(app, name).read(), turns)
+                lastUsedProvider = name
+                lastSuccessful.set(name)
+                retryAfter.remove(name)
+                Log.i("IgnacioRouter", "Provider selected: $name")
+                return answer
+            } catch (e: Exception) {
+                val code = when (e) {
+                    is GroqHttpException -> e.statusCode
+                    is ProviderHttpException -> e.statusCode
+                    else -> null
+                }
+                if (code == 429 || code == 503) retryAfter[name] = System.currentTimeMillis() + COOLDOWN_MS
+                Log.w("IgnacioRouter", "Provider $name unavailable: " + (code?.toString() ?: e.javaClass.simpleName))
+                // No tool action is executed by the router; switching transports is safe here.
+            }
+        }
+        throw IllegalStateException("جميع الخدمات غير متاحة حالياً، يرجى المحاولة لاحقاً")
+    }
+}
