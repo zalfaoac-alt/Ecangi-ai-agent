@@ -87,7 +87,7 @@ class AgentReasoningLoop(
         suspend fun recordLesson(failedStep: String, error: String) {
             if (memoryDao == null) return
             val reflectionPrompt = JSONArray()
-                .put(message("system", "Reflection Mode. Return ONLY JSON: {\\"type\\":\\"final\\",\\"answer\\":\\"One concrete prevention rule\\"}. Do not execute tools."))
+                .put(message("system", """Reflection Mode. Return ONLY JSON: {"type":"final","answer":"One concrete prevention rule"}. Do not execute tools."""))
                 .put(message("user", "Goal: ${goal.take(300)}. Failed step: ${failedStep.take(200)}. Error: ${error.take(500)}. State one actionable lesson."))
             val lesson = try {
                 val reply = parseDecision(transport.ask(key, reflectionPrompt))
