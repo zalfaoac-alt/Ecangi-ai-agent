@@ -162,22 +162,8 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 status("Unsupported tool request; no task created.")
             }
         } catch (e: Exception) {
-            if (e is GroqHttpException) {
-                // Show Groq's actual response in the chat, without exposing the API key.
-                val keyValue = key.trim()
-                val raw = e.errorBody.orEmpty()
-                val safeBody = if (keyValue.isNotEmpty()) raw.replace(keyValue, "[REDACTED]") else raw
-                val detail = safeBody.take(1800).ifBlank { "No error body returned by Groq" }
-                val diagnostic = "Groq Error: HTTP ${e.statusCode} - $detail"
-                withContext(Dispatchers.IO) {
-                    chat.append(id, ChatLine("user", request))
-                    chat.append(id, ChatLine("assistant", diagnostic))
-                }
-                messageFlow.value = ""
-                status(diagnostic)
-            } else {
-                status("تعذر الاتصال بالنموذج، يرجى المحاولة لاحقاً.")
-            }
+            // Preserve the draft for retry. Never expose raw provider HTTP bodies.
+            status("الخدمة غير متاحة حالياً، يرجى المحاولة لاحقاً")
         } finally { busyFlow.value = false }
     }
 }
