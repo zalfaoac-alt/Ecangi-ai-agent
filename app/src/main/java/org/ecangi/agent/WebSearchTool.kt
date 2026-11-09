@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 
 class WebSearchTool(private val apiKey: String, private val context: android.content.Context? = null) : LocalAgentTool {
     override val name = "web_search"
-    override val description = "Search the public web with Tavily. JSON input: {query:string}."
+    override val description = "Search the public web using enabled SearXNG, otherwise Tavily or DuckDuckGo. JSON input: {query:string}."
     private val client = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
     override suspend fun run(input: String): String = withContext(Dispatchers.IO) {
         context?.let { EngineControls(it).checkNetwork() }
