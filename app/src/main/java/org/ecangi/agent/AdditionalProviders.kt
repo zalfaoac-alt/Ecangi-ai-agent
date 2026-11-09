@@ -65,7 +65,8 @@ class CloudflareProvider(private val context: Context) : TestableProvider {
             "https://api.cloudflare.com/client/v4/accounts/$accountId/ai/run/@cf/meta/llama-3-8b-instruct",
             key, JSONObject().put("prompt", prompt).put("max_tokens", 1024), "Cloudflare")
         check(result.optBoolean("success", true)) { "Cloudflare reported failure" }
-        return result.getJSONObject("result").getString("response")
+        val answer = result.getJSONObject("result").getString("response")
+        return if (runCatching { JSONObject(answer) }.isSuccess) answer else JSONObject().put("action", "final").put("answer", answer).toString()
     }
 }
 
