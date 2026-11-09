@@ -7,14 +7,26 @@ import androidx.lifecycle.AndroidViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-data class SettingsUiState(val provider: String = "groq", val language: String = "en-US", val status: String = "", val keySaved: Boolean = false)
+data class SettingsUiState(val provider: String = "groq", val language: String = "en-US", val status: String = "", val keySaved: Boolean = false, val providerEnabled: Map<String, Boolean> = emptyMap())
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = ProviderSettings(app)
     private val languagePrefs = app.getSharedPreferences("ignacio_ui", 0)
     private val mutable = MutableStateFlow(SettingsUiState(provider = prefs.selected(), language = languagePrefs.getString("language", "") ?: ""))
     val state: StateFlow<SettingsUiState> = mutable
-    init { refreshSavedKeyStatus() }
+    private val providerNames = listOf("gemini", "groq", "openrouter", "cloudflare")
+    init {
+        refreshProviderStates()
+        refreshSavedKeyStatus()
+    }
+    fun refreshProviderStates() {
+        mutable.value = mutable.value.copy(providerEnabled = providerNames.associateWith { prefs.enabled(it) })
+    }
+    fun setProviderEnabled(provider: String, enabled: Boolean) {
+        require(provider in providerNames)
+        prefs.setEnabled(provider, enabled)
+        refreshProviderStates()
+    }
     private fun refreshSavedKeyStatus() {
         val provider = mutable.value.provider
         val saved = runCatching { GroqKeyStore(getApplication(), provider).read().isNotBlank() }.getOrDefault(false)
