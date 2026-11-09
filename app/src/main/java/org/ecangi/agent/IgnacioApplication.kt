@@ -11,6 +11,7 @@ class IgnacioApplication : Application() {
     private val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     override fun onCreate() {
         super.onCreate()
+        FileExtractor(this).initPdfBox()
         // WorkManager may not be initialized in Robolectric or on a damaged installation.
         // A scheduling failure must never prevent the main Activity from starting.
         runCatching {
