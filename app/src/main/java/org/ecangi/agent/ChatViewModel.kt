@@ -109,7 +109,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
             }
             val embeddingKey = runCatching { GroqKeyStore(getApplication(), "gemini").read() }.getOrDefault("")
             val memory = EmbeddingEngine(getApplication())
-            if (embeddingKey.isNotBlank()) {
+            if (true) {
                 val recalled = withContext(Dispatchers.IO) {
                     runCatching { memory.recall(request, embeddingKey) }.getOrDefault(emptyList())
                 }
