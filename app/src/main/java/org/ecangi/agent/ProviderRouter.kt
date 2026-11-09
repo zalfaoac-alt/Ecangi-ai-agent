@@ -29,8 +29,12 @@ class ProviderRouter(context: Context) : ChatTransport {
         val enabled = providers.filter { (name, _) ->
             settings.enabled(name) && runCatching { GroqKeyStore(context, name).read().isNotBlank() }.getOrDefault(false) }
         if (enabled.isEmpty()) throw IllegalStateException("Configure and enable a free provider in Settings.")
-        val selected = settings.selected()
-        val ordered = enabled // Stable priority: Gemini -> Groq -> OpenRouter.
+        // Transient recovery uses saved Gemini key without changing user preferences.
+        val geminiRecovery = runCatching { GroqKeyStore(context, "gemini").read().isNotBlank() }.getOrDefault(false)
+        val ordered = if (geminiRecovery && enabled.any { it.first == "groq" } &&
+            enabled.none { it.first == "gemini" }) {
+            enabled + ("gemini" to GeminiProvider())
+        } else enabled
         var lastError: Exception? = null
         for ((name, adapter) in ordered) {
             try {
@@ -47,7 +51,7 @@ class ProviderRouter(context: Context) : ChatTransport {
                 if (!recoverable && e !is ProviderHttpException && e !is GroqHttpException) throw e
             }
         }
-        throw IllegalStateException("تعذر الاتصال، يرجى المحاولة لاحقاً", lastError)
+        throw IllegalStateException("All configured providers failed: " + (lastError?.message ?: "unknown"), lastError)
     }
 }
 
