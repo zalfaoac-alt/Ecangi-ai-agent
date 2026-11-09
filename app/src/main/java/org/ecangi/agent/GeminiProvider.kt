@@ -53,13 +53,13 @@ class GeminiProvider : ChatTransport {
 
 class ProviderSettings(private val context: Context) {
     private val prefs = context.getSharedPreferences("ignacio-provider-v1", Context.MODE_PRIVATE)
-    fun selected(): String = "groq"
+    fun selected(): String = "gemini"
     fun select(provider: String) {
         require(provider in setOf("groq", "gemini", "openrouter", "cloudflare"))
         check(prefs.edit().putString("selected", provider).commit())
     }
     fun enabled(provider: String): Boolean =
-        prefs.getBoolean("enabled_$provider", provider == "groq")
+        prefs.getBoolean("enabled_$provider", provider == "gemini")
     fun setEnabled(provider: String, enabled: Boolean) {
         require(provider in setOf("groq", "gemini", "openrouter", "cloudflare"))
         check(prefs.edit().putBoolean("enabled_$provider", enabled).commit())
