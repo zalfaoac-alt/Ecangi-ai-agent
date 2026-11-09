@@ -186,7 +186,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
             val http = root.filterIsInstance<GroqHttpException>().firstOrNull()
             val providerHttp = root.filterIsInstance<ProviderHttpException>().firstOrNull()
             val diagnostic = when {
-                http != null -> "Groq HTTP ${http.statusCode}"
+                http?.statusCode == 413 || providerHttp?.statusCode == 413 -> "حجم الصورة كبير جداً، تم إرفاق نسخة مضغوطة؛ تعذّر إرسالها، حاول مجدداً"\n                http != null -> "Groq HTTP ${http.statusCode}"
                 providerHttp != null -> "${providerHttp.providerName} HTTP ${providerHttp.statusCode}"
                 root.any { it is java.net.SocketTimeoutException } -> "Network timeout"
                 root.any { it is java.net.UnknownHostException } -> "DNS unavailable"
