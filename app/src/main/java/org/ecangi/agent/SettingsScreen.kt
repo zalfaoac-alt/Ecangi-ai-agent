@@ -39,6 +39,9 @@ fun SettingsScreen(
     val controls = remember(context) { EngineControls(context) }
     var internetAllowed by remember { mutableStateOf(controls.internetAllowed) }
     var agentStopped by remember { mutableStateOf(controls.stopped) }
+    val searchPrefs = remember(context) { ProviderSettings(context) }
+    var unrestrictedSearch by remember { mutableStateOf(searchPrefs.unrestrictedSearch()) }
+    var selfCritique by remember { mutableStateOf(searchPrefs.selfCritique()) }
     var revealKey by rememberSaveable { mutableStateOf(false) }
     var groqDraft by rememberSaveable { mutableStateOf("") }
     val keyDraft = groqDraft
@@ -102,6 +105,19 @@ fun SettingsScreen(
             Switch(checked = agentStopped, onCheckedChange = { agentStopped = it; controls.stopped = it })
         }
         HorizontalDivider()
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Unrestricted Search (SearXNG)")
+            Switch(checked = unrestrictedSearch, onCheckedChange = {
+                searchPrefs.setUnrestrictedSearch(it); unrestrictedSearch = it
+            })
+        }
+        Text("SearXNG needs a configured endpoint; this switch alone does not activate a server.")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Self-Critique")
+            Switch(checked = selfCritique, onCheckedChange = {
+                searchPrefs.setSelfCritique(it); selfCritique = it
+            })
+        }
         Text("AI Providers (Free-only)", style = MaterialTheme.typography.titleMedium)
         Text("الخدمة تعمل بشكل أفضل باستخدام Gemini، يرجى إدخال مفتاح Gemini هنا")
         Text("Groq and Gemini are active adapters. OpenRouter and Cloudflare are reserved for a later release.",
