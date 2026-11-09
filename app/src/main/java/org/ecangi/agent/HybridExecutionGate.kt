@@ -78,6 +78,17 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                 require(keys == setOf("hour", "minute"))
                 ToolCall("set_alarm", args.toString())
             }
+            "deep_research" -> {
+                require(keys == setOf("query", "domain") || keys == setOf("query")) { "Invalid research arguments" }
+                require(args.get("query").asString.length in 3..500)
+                ToolCall("deep_research", args.toString())
+            }
+            "career_project_research" -> {
+                require(keys == setOf("mode", "query") || keys == setOf("mode", "query", "location")) { "Invalid career/project arguments" }
+                require(args.get("mode").asString in setOf("jobs", "project"))
+                require(args.get("query").asString.length in 3..300)
+                ToolCall("career_project_research", args.toString())
+            }
             "web_read" -> {
                 require(keys == setOf("url")) { "PLAN_VALIDATION_FAILED: web_read arguments" }
                 val url = args.get("url").asString
