@@ -142,6 +142,33 @@ fun SettingsScreen(
             })
         }
         Text("AI Providers", style = MaterialTheme.typography.titleMedium)
+        var cloudflareAccountDraft by rememberSaveable { mutableStateOf("") }
+        OutlinedTextField(value = cloudflareAccountDraft,
+            onValueChange = { cloudflareAccountDraft = it },
+            label = { Text("Cloudflare Account ID") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedButton(enabled = cloudflareAccountDraft.matches(Regex("[a-fA-F0-9]{32}")),
+            onClick = {
+                val saved = runCatching { CloudflareAccountSettings(context).saveAccountId(cloudflareAccountDraft) }.isSuccess
+                if (saved) cloudflareAccountDraft = ""
+                android.widget.Toast.makeText(context, if (saved) "Account ID saved" else "Save failed", android.widget.Toast.LENGTH_SHORT).show()
+            }) { Text("Save Cloudflare Account ID") }
+        var testAllRunning by remember { mutableStateOf(false) }
+        var testAllResults by remember { mutableStateOf("") }
+        Button(enabled = !testAllRunning, onClick = {
+            testAllRunning = true
+            diagnosticScope.launch {
+                try {
+                    testAllResults = withContext(Dispatchers.IO) {
+                        ProviderDiagnostics.names.joinToString("\n") { name ->
+                            "$name: " + ProviderDiagnostics.testConnection(context, name)
+                        }
+                    }
+                } finally { testAllRunning = false }
+            }
+        }) { Text(if (testAllRunning) "Testing..." else "Test All Providers") }
+        if (testAllResults.isNotBlank()) Text(testAllResults)
+
         Text("الخدمة تعمل بشكل أفضل باستخدام Gemini، يرجى إدخال مفتاح Gemini هنا")
         Text("Gemini, Groq and OpenRouter are active adapters. Cloudflare toggle saves preference; its chat adapter is not implemented yet.",
             style = MaterialTheme.typography.bodySmall)
