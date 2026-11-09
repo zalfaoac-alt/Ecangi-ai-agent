@@ -111,7 +111,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
             val memory = EmbeddingEngine(getApplication())
             if (true) {
                 val recalled = withContext(Dispatchers.IO) {
-                    runCatching { memory.recall(request, embeddingKey) }.getOrDefault(emptyList())
+                    runCatching { memory.localRecall(request) }.getOrDefault(emptyList())
                 }
                 if (recalled.isNotEmpty()) {
                     turns.put(JSONObject().put("role", "system").put("content",
@@ -144,13 +144,12 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                     chat.append(id, ChatLine("assistant", decision.answer.orEmpty()))
                 }
                 messageFlow.value = ""
-                if (embeddingKey.isNotBlank()) {
-                    withContext(Dispatchers.IO) {
-                        runCatching {
-                            memory.remember(id, "user", request, embeddingKey)
-                            memory.remember(id, "assistant", decision.answer.orEmpty(), embeddingKey)
-                        }
-                    }
+                // Persist locally first and enrich embeddings asynchronously; never delay the answer.
+                viewModelScope.launch(Dispatchers.IO) {
+                    runCatching {
+                        memory.remember(id, "user", request, embeddingKey)
+                        memory.remember(id, "assistant", decision.answer.orEmpty(), embeddingKey)
+                    }.onFailure { Log.e("IgnacioMemory", "Memory persistence error: " + it.javaClass.simpleName) }
                 }
                 status("")
             } else if (decision.type == "tool" && decision.tool in setOf("web_search", "open_app", "set_alarm", "notes_save", "send_sms", "make_call", "contacts_read")) {
@@ -182,8 +181,19 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 status("Unsupported tool request; no task created.")
             }
         } catch (e: Exception) {
-            // Preserve the draft for retry. Never expose raw provider HTTP bodies.
-            status("تعذر الاتصال، يرجى المحاولة لاحقاً")
+            // Diagnostic status only: never expose raw HTTP bodies, tokens, or user messages.
+            val root = generateSequence(e as Throwable?) { it.cause }.take(8).toList()
+            val http = root.filterIsInstance<GroqHttpException>().firstOrNull()
+            val providerHttp = root.filterIsInstance<ProviderHttpException>().firstOrNull()
+            val diagnostic = when {
+                http != null -> "Groq HTTP ${http.statusCode}"
+                providerHttp != null -> "${providerHttp.providerName} HTTP ${providerHttp.statusCode}"
+                root.any { it is java.net.SocketTimeoutException } -> "Network timeout"
+                root.any { it is java.net.UnknownHostException } -> "DNS unavailable"
+                else -> "Connection failure (${e.javaClass.simpleName})"
+            }
+            Log.e("IgnacioChat", "Request failed: " + diagnostic)
+            status(diagnostic + " — يرجى المحاولة لاحقاً")
         } finally { busyFlow.value = false }
     }
 }
