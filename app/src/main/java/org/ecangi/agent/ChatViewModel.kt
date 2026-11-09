@@ -99,7 +99,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 You are powered by the configured provider, using Groq API when Groq is selected.
                 Do not identify as ChatGPT or OpenAI; never invent a developer organization.
                 Reply ONLY in JSON: {"type":"final","answer":"..."} for ordinary chat,
-                or {"type":"tool","tool":"clock|notes_read|notes_save|task_query|arithmetic|web_search|save_memory|read_memory|open_app|set_alarm|send_sms|make_call","arguments":{}} only when a local tool is required.
+                or {"type":"tool","tool":"clock|notes_read|notes_save|task_query|arithmetic|web_search|save_memory|read_memory|open_app|set_alarm|send_sms|make_call|contacts_read","arguments":{}} only when a local tool is required.
                 Greetings and ordinary questions MUST be type=final.
                 External contact and consequential actions require sovereign approval.
                 Reply in the user's language. Never claim unexecuted actions.
@@ -153,7 +153,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                     }
                 }
                 status("")
-            } else if (decision.type == "tool" && decision.tool in setOf("web_search", "open_app", "set_alarm", "notes_save", "send_sms", "make_call")) {
+            } else if (decision.type == "tool" && decision.tool in setOf("web_search", "open_app", "set_alarm", "notes_save", "send_sms", "make_call", "contacts_read")) {
                 Log.d("TaskSeparation", "Tool: ${decision.tool} | Task Created: true")
                 val task = withContext(Dispatchers.IO) {
                     PersistentTaskEngine(getApplication()).enqueueWithMessage(id, request)
