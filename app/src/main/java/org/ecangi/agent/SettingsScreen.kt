@@ -101,6 +101,43 @@ fun SettingsScreen(
             Text("إيقاف الوكيل (Kill Switch)")
             Switch(checked = agentStopped, onCheckedChange = { agentStopped = it; controls.stopped = it })
         }
+        HorizontalDivider()
+        Text("AI Providers (Free-only)", style = MaterialTheme.typography.titleMedium)
+        Text("Groq and Gemini are active adapters. OpenRouter and Cloudflare are reserved for a later release.",
+            style = MaterialTheme.typography.bodySmall)
+        listOf("groq", "gemini", "openrouter", "cloudflare").forEach { name ->
+            val providerPrefs = remember(context) { ProviderSettings(context) }
+            var enabled by remember(name) { mutableStateOf(providerPrefs.enabled(name)) }
+            var draft by rememberSaveable(name) { mutableStateOf("") }
+            var saved by remember(name) {
+                mutableStateOf(runCatching { GroqKeyStore(context, name).read().isNotBlank() }.getOrDefault(false))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(name.replaceFirstChar { it.uppercase() } + if (saved) " (saved)" else "")
+                Switch(checked = enabled, enabled = name == "groq" || name == "gemini",
+                    onCheckedChange = { value ->
+                        runCatching { providerPrefs.setEnabled(name, value) }
+                            .onSuccess { enabled = value }
+                    })
+            }
+            OutlinedTextField(value = draft, onValueChange = { draft = it },
+                label = { Text("$name API key") },
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedButton(enabled = draft.isNotBlank(), onClick = {
+                val result = runCatching {
+                    GroqKeyStore(context, name).save(draft.trim())
+                    check(GroqKeyStore(context, name).read() == draft.trim())
+                }
+                if (result.isSuccess) {
+                    saved = true
+                    draft = ""
+                    android.widget.Toast.makeText(context, "$name key saved", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    android.widget.Toast.makeText(context, "Secure storage failed", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }) { Text("Save $name key") }
+        }
         Text(stringResource(R.string.voice_hint))
         Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
         listOf("en-US" to R.string.english, "fr-FR" to R.string.french,
