@@ -15,7 +15,7 @@ import retrofit2.http.POST
 
 interface GeminiService {
     @Headers("Content-Type: application/json")
-    @POST("v1beta/models/gemini-2.5-flash:generateContent")
+    @POST("v1beta/models/gemini-1.5-flash:generateContent")
     fun generate(@Header("x-goog-api-key") key: String, @Body body: String): Call<String>
 }
 
@@ -72,7 +72,7 @@ class ProviderSettings(private val context: Context) {
     private val prefs = context.getSharedPreferences("ignacio-provider-v1", Context.MODE_PRIVATE)
     fun selected(): String = prefs.getString("selected_provider", prefs.getString("selected", "groq")) ?: "groq"
     fun select(provider: String) {
-        require(provider in setOf("groq", "gemini", "openrouter", "cloudflare"))
+        require(provider in setOf("groq", "gemini", "openrouter", "cloudflare", "deepseek"))
         check(prefs.edit().putString("selected_provider", provider).putString("selected", provider).commit())
     }
     fun enabled(provider: String): Boolean =
