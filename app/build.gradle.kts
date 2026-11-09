@@ -14,9 +14,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 18
         versionName = "2.2.7"
-        // TODO: Remove hardcoded key before public release
-        val groqKey = System.getenv("GROQ_API_KEY") ?: ""
-        buildConfigField("String", "GROQ_API_KEY", "\"" + groqKey.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
+        // API keys are user-managed and must never be compiled into an APK.
+        buildConfigField("String", "GROQ_API_KEY", "\"\"")
     }
     signingConfigs {
         create("stable") {
