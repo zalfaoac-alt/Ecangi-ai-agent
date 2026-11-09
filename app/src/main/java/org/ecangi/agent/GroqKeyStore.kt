@@ -1,6 +1,8 @@
 package org.ecangi.agent
 
 import android.content.Context
+import android.util.Log
+import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
@@ -9,22 +11,31 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
     init { require(provider == "groq" || provider == "gemini") }
     private val contextNoBackupDir = context.applicationContext.noBackupFilesDir
     private val legacyPrefs = context.applicationContext.getSharedPreferences("ignacio_basic_prefs", Context.MODE_PRIVATE)
-    private val prefs by lazy {
-        val app = context.applicationContext
-        val master = MasterKey.Builder(app).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-        EncryptedSharedPreferences.create(app, "ignacio_secure_keys_v1", master,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+    private val prefs: SharedPreferences? by lazy {
+        try {
+            val app = context.applicationContext
+            val master = MasterKey.Builder(app).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+            EncryptedSharedPreferences.create(app, "ignacio_secure_keys_v1", master,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+        } catch (e: Exception) {
+            // Fail closed: never downgrade API credentials to plaintext.
+            Log.e("IgnacioKeyStore", "Secure key storage unavailable; reconfiguration required", e)
+            null
+        }
     }
+    private fun securePrefs(): SharedPreferences =
+        prefs ?: throw IllegalStateException("Encrypted credential storage unavailable; key not saved")
     private val field = if (provider == "groq") "groq_key" else "gemini_key"
 
     @Synchronized fun read(): String {
+        if (prefs == null) return ""
         if (provider == "groq" && BuildConfig.GROQ_API_KEY.isNotBlank()) {
             val embedded = BuildConfig.GROQ_API_KEY
-            if (prefs.getString(field, "") != embedded) saveEncrypted(embedded)
+            if (securePrefs().getString(field, "") != embedded) saveEncrypted(embedded)
             return embedded
         }
-        val current = prefs.getString(field, "") ?: ""
+        val current = securePrefs().getString(field, "") ?: ""
         if (current.isNotBlank()) return current
         val old = legacyPrefs.getString(field, "") ?: ""
         if (old.isNotBlank()) {
@@ -63,13 +74,13 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
     }
 
     private fun saveEncrypted(value: String) {
-        check(prefs.edit().putString(field, value).commit()) { "Secure key write failed" }
-        check(prefs.getString(field, "") == value) { "Secure key verification failed" }
+        check(securePrefs().edit().putString(field, value).commit()) { "Secure key write failed" }
+        check(securePrefs().getString(field, "") == value) { "Secure key verification failed" }
     }
 
     @Synchronized fun clear() {
-        check(prefs.edit().remove(field).commit()) { "API key removal failed" }
+        check(securePrefs().edit().remove(field).commit()) { "API key removal failed" }
         check(legacyPrefs.edit().remove(field).commit()) { "Legacy key removal failed" }
-        check(prefs.getString(field, "").isNullOrEmpty()) { "API key removal verification failed" }
+        check(securePrefs().getString(field, "").isNullOrEmpty()) { "API key removal verification failed" }
     }
 }
