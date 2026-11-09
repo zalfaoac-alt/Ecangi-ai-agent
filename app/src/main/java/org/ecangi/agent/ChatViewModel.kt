@@ -83,7 +83,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
         if (busyFlow.value || isLoading.value || request.isBlank() || id.isBlank()) return
         val app = getApplication<Application>()
         val provider = ProviderSettings(app)
-        val availableProviderKey = listOf("gemini", "groq", "openrouter").any { name ->
+        val availableProviderKey = listOf("groq", "deepseek", "openrouter", "gemini", "cloudflare").any { name ->
             runCatching { GroqKeyStore(app, name).read().isNotBlank() }.getOrDefault(false)
         }
         if (!availableProviderKey) {
@@ -137,7 +137,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                         }.onFailure { Log.e("IgnacioMemory", "Memory persistence error: " + it.javaClass.simpleName) }
                     }
                 }
-                status(if (result.succeeded) "" else "Tool execution failed; see response.")
+                status(if (result.succeeded) SmartRouter.currentProvider()?.let { "تم استخدام $it بنجاح" }.orEmpty() else "Tool execution failed; see response.")
             }
         } catch (e: Exception) {
             val causes = generateSequence(e as Throwable?) { it.cause }.take(8).toList()
