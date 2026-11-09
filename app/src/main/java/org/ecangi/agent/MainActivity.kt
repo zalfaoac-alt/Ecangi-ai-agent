@@ -178,7 +178,7 @@ Row(
     OutlinedTextField(
         value = ui.message,
         onValueChange = { vm.message(it) },
-        modifier = Modifier.weight(1f).fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().weight(1f),
         placeholder = { Text(stringResource(R.string.message)) },
         maxLines = 4,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
