@@ -28,7 +28,7 @@ interface ChatTransport {
 object EngineKeys { const val TAVILY_API_KEY = "ضع_المفتاح_هنا" }
 
 class GroqTransport : ChatTransport {
-    private val modelName = "llama3-8b-8192"
+    private val modelName = "openai/gpt-oss-120b"
 
     private val service = Retrofit.Builder()
         .baseUrl("https://api.groq.com/")
