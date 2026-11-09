@@ -5,13 +5,13 @@ import org.json.JSONArray
 import java.io.IOException
 import java.net.SocketTimeoutException
 
-/** Stable ordered failover: Groq -> Gemini in v2.5.0. */
+/** Stable ordered failover: Gemini -> Groq in v2.5.0. */
 class ProviderRouter(context: Context) : ChatTransport {
     private val settings = ProviderSettings(context.applicationContext)
     private val context = context.applicationContext
     private val providers: List<Pair<String, ChatTransport>> = listOf(
-        "groq" to GroqTransport(),
-        "gemini" to GeminiProvider()
+        "gemini" to GeminiProvider(),
+        "groq" to GroqTransport()
     )
     private var active: String? = null
 
