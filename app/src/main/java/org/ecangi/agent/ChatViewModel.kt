@@ -159,15 +159,22 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 status("Unsupported tool request; no task created.")
             }
         } catch (e: Exception) {
-            status(when (e) {
-                is GroqHttpException -> when (e.statusCode) {
-                    401, 403 -> "Groq API key rejected. Check your key in Settings."
-                    404 -> "Groq model unavailable. Please try again later."
-                    429 -> "Groq rate limit reached. Please try again later."
-                    else -> "Groq request failed (HTTP ${e.statusCode}). Please try again later."
+            if (e is GroqHttpException) {
+                // Show Groq's actual response in the chat, without exposing the API key.
+                val keyValue = key.trim()
+                val raw = e.errorBody.orEmpty()
+                val safeBody = if (keyValue.isNotEmpty()) raw.replace(keyValue, "[REDACTED]") else raw
+                val detail = safeBody.take(1800).ifBlank { "No error body returned by Groq" }
+                val diagnostic = "Groq Error: HTTP ${e.statusCode} - $detail"
+                withContext(Dispatchers.IO) {
+                    chat.append(id, ChatLine("user", request))
+                    chat.append(id, ChatLine("assistant", diagnostic))
                 }
-                else -> "تعذر الاتصال بالنموذج، يرجى المحاولة لاحقاً."
-            })
+                messageFlow.value = ""
+                status(diagnostic)
+            } else {
+                status("تعذر الاتصال بالنموذج، يرجى المحاولة لاحقاً.")
+            }
         } finally { busyFlow.value = false }
     }
 }
