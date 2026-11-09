@@ -33,9 +33,23 @@ class GeminiProvider : ChatTransport {
         for (i in 0 until turns.length()) {
             val turn = turns.getJSONObject(i)
             val role = if (turn.optString("role") == "assistant") "model" else "user"
-            val part = JSONObject().put("text", turn.optString("content"))
-            contents.put(JSONObject().put("role", role)
-                .put("parts", JSONArray().put(part)))
+            val raw = turn.optString("content")
+            val marker = "[IGNACIO_IMAGE_JPEG_BASE64]"
+            val markerIndex = raw.indexOf(marker)
+            val parts = JSONArray()
+            if (markerIndex >= 0) {
+                val image = raw.substring(markerIndex + marker.length).trim()
+                require(image.matches(Regex("[A-Za-z0-9+/=]+")) && image.length < 4_000_000) {
+                    "Invalid or oversized image attachment"
+                }
+                val prompt = raw.substring(0, markerIndex).trim().ifBlank { "Describe this image." }
+                parts.put(JSONObject().put("text", prompt))
+                parts.put(JSONObject().put("inline_data",
+                    JSONObject().put("mime_type", "image/jpeg").put("data", image)))
+            } else {
+                parts.put(JSONObject().put("text", raw))
+            }
+            contents.put(JSONObject().put("role", role).put("parts", parts))
         }
         val body = JSONObject()
             .put("contents", contents)
