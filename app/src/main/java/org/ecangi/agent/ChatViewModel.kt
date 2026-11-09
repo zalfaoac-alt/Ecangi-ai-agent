@@ -163,7 +163,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
             }
         } catch (e: Exception) {
             // Preserve the draft for retry. Never expose raw provider HTTP bodies.
-            status("الخدمة غير متاحة حالياً، يرجى المحاولة لاحقاً")
+            status("تعذر الاتصال، يرجى المحاولة لاحقاً")
         } finally { busyFlow.value = false }
     }
 }
