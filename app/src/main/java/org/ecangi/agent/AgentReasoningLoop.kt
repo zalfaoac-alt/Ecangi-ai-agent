@@ -34,9 +34,9 @@ class AgentReasoningLoop(
             No Markdown, code fences, commentary, prefixes, suffixes, or extra text.
             For a final response, use exactly this JSON structure: {"type":"final","answer":"..."}.
             For a tool request, use the tool JSON structure below; never mix tool and final decisions.
-            {"type":"tool","tool":"clock|notes_read|notes_save|task_query|arithmetic|web_search|save_memory|open_app|set_alarm|send_sms|make_call","arguments":{}}
+            {"type":"tool","tool":"clock|notes_read|notes_save|task_query|arithmetic|web_search|save_memory|read_memory|open_app|set_alarm|send_sms|make_call","arguments":{}}
             OR {"type":"final","answer":"clear user-facing response"}.
-            save_memory arguments: {\"key\":\"name\",\"value\":\"fact\"}; only on explicit user request. open_app arguments: {\"package\":\"package.name\"}; set_alarm arguments: {\"hour\":9,\"minute\":0}; requires user confirmation.\n            clock arguments: {}. notes_read arguments: {}.
+            read_memory arguments: {\"key\":\"name\"}; only report values returned by Room.\n            save_memory arguments: {\"key\":\"name\",\"value\":\"fact\"}; only on explicit user request. open_app arguments: {\"package\":\"package.name\"}; set_alarm arguments: {\"hour\":9,\"minute\":0}; requires user confirmation.\n            clock arguments: {}. notes_read arguments: {}.
             notes_save arguments: {"text":"exact text"}; only if user explicitly asks to save a note.
             task_query arguments: {"limit":10}.
             arithmetic arguments: {"operation":"add|subtract|multiply|divide","a":1,"b":2}.
