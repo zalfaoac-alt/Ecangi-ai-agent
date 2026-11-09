@@ -17,6 +17,14 @@ class ProviderRouter(context: Context) : ChatTransport {
     private var active: String? = null
 
     @Synchronized override fun ask(key: String, turns: JSONArray): String {
+        val hasImage = (0 until turns.length()).any { i ->
+            turns.optJSONObject(i)?.optString("content").orEmpty().contains("[IGNACIO_IMAGE_JPEG_BASE64]")
+        }
+        if (hasImage) {
+            val geminiKey = GroqKeyStore(context, "gemini").read()
+            require(geminiKey.isNotBlank()) { "Gemini API key required for image requests" }
+            return GeminiProvider().ask(geminiKey, turns)
+        }
         val enabled = providers.filter {
             runCatching { GroqKeyStore(context, it.first).read().isNotBlank() }.getOrDefault(false) }
         if (enabled.isEmpty()) throw IllegalStateException("Configure and enable a free provider in Settings.")
