@@ -58,7 +58,18 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$IGNACIO_KEYSTORE_PASSWORD" && test -n "$IGNACIO_KEY_ALIAS" && test -n "$IGNACIO_KEY_PASSWORD"
-          gradle --no-daemon --stacktrace :app:assembleRelease :app:testDebugUnitTest :app:lintRelease
+          gradle --no-daemon --stacktrace :app:assembleRelease :app:lintRelease
+          # Robolectric downloads test SDK artifacts at runtime. Use Maven Central explicitly.
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --stacktrace -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 :app:testDebugUnitTest; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Unit tests failed after three attempts; refusing to publish APK"
+              exit 1
+            fi
+            sleep 15
+          done
           test -s app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
       - name: Upload APK and lint report
