@@ -174,11 +174,11 @@ Row(
         .padding(4.dp),
     verticalAlignment = Alignment.CenterVertically
 ) {
-    TextButton(onClick = { filePicker.launch("*/*") }) { Text("+") }
+    IconButton(onClick = { filePicker.launch("*/*") }, modifier = Modifier.size(40.dp)) { Text("+") }
     OutlinedTextField(
         value = ui.message,
         onValueChange = { vm.message(it) },
-        modifier = Modifier.weight(1f),
+        modifier = Modifier.weight(1f).fillMaxWidth(),
         placeholder = { Text(stringResource(R.string.message)) },
         maxLines = 4,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -188,6 +188,7 @@ Row(
     Button(
         onClick = { submit() },
         enabled = !ui.isLoading && !ui.busy,
+        contentPadding = PaddingValues(horizontal = 12.dp),
         modifier = Modifier.height(56.dp)
     ) {
         Text(stringResource(R.string.send))
