@@ -119,7 +119,7 @@ fun SettingsScreen(
                 searchPrefs.setUnrestrictedSearch(it); unrestrictedSearch = it
             })
         }
-        Text("SearXNG needs a configured endpoint; this switch alone does not activate a server.")
+        Text("Uses searx.be when enabled; falls back to Tavily or DuckDuckGo if unavailable.")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Self-Critique")
             Switch(checked = selfCritique, onCheckedChange = {
