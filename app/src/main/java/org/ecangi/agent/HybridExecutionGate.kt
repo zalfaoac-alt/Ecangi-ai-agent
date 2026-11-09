@@ -78,6 +78,12 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                 require(keys == setOf("hour", "minute"))
                 ToolCall("set_alarm", args.toString())
             }
+            "web_read" -> {
+                require(keys == setOf("url")) { "PLAN_VALIDATION_FAILED: web_read arguments" }
+                val url = args.get("url").asString
+                require(url.startsWith("https://") && url.length <= 2048) { "Invalid HTTPS URL" }
+                ToolCall("web_read", args.toString())
+            }
             "web_search" -> {
                 require(keys == setOf("query")) { "PLAN_VALIDATION_FAILED: web_search arguments" }
                 require(args.get("query").asString.length in 2..500) { "Invalid web query" }
