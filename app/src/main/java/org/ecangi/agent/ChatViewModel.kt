@@ -83,7 +83,10 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
         val request = messageFlow.value.trim()
         val id = chatIdFlow.value
         if (busyFlow.value || isLoading.value || request.isBlank() || id.isBlank()) return
-        if (key.isBlank()) { status("Configure your provider API key in Settings."); return }
+        if (listOf("groq", "gemini").none { name ->
+                ProviderSettings(getApplication()).enabled(name) &&
+                    runCatching { GroqKeyStore(getApplication(), name).read().isNotBlank() }.getOrDefault(false)
+            }) { status("Configure and enable Groq or Gemini in Settings."); return }
         val controls = EngineControls(getApplication())
         if (controls.stopped) { status("AGENT_STOPPED"); return }
         if (!controls.internetAllowed) { status("INTERNET_DISABLED"); return }
