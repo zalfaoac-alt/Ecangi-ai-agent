@@ -6,13 +6,14 @@ import org.json.JSONArray
 import java.io.IOException
 import java.net.SocketTimeoutException
 
-/** Stable ordered failover: Groq -> Gemini in v2.5.0. */
+/** Stable ordered failover: Gemini -> Groq -> OpenRouter; enabled providers only. */
 class ProviderRouter(context: Context) : ChatTransport {
     private val settings = ProviderSettings(context.applicationContext)
     private val context = context.applicationContext
     private val providers: List<Pair<String, ChatTransport>> = listOf(
         "gemini" to GeminiProvider(),
-        "groq" to GroqTransport()
+        "groq" to GroqTransport(),
+        "openrouter" to OpenRouterProvider()
     )
     private var active: String? = null
 
@@ -29,11 +30,11 @@ class ProviderRouter(context: Context) : ChatTransport {
             settings.enabled(name) && runCatching { GroqKeyStore(context, name).read().isNotBlank() }.getOrDefault(false) }
         if (enabled.isEmpty()) throw IllegalStateException("Configure and enable a free provider in Settings.")
         val selected = settings.selected()
-        val ordered = enabled.sortedBy { if (it.first == selected) 0 else 1 }
+        val ordered = enabled // Stable priority: Gemini -> Groq -> OpenRouter.
         var lastError: Exception? = null
         for ((name, adapter) in ordered) {
             try {
-                val credential = if (name == selected) settings.key(context) else GroqKeyStore(context, name).read()
+                val credential = GroqKeyStore(context, name).read()
                 val answer = adapter.ask(credential, turns)
                 active = name
                 return answer
