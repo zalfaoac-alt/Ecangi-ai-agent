@@ -30,7 +30,8 @@ class ProviderRouter(context: Context) : ChatTransport {
             } catch (e: Exception) {
                 lastError = e
                 val recoverable = e is SocketTimeoutException || e is IOException ||
-                    (e is GroqHttpException && (e.statusCode in setOf(404, 429, 500, 502, 503, 504) ||\n                        (e.statusCode == 400 && e.errorBody?.contains("model_decommissioned") == true))) ||
+                    (e is GroqHttpException && (e.statusCode in setOf(404, 429, 500, 502, 503, 504) ||
+                        (e.statusCode == 400 && e.errorBody?.contains("model_decommissioned") == true))) ||
                     (e is ProviderHttpException && e.statusCode in setOf(404, 429, 500, 502, 503, 504))
                 if (!recoverable) throw e
             }
