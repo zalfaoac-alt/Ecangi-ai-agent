@@ -8,7 +8,7 @@ import androidx.security.crypto.MasterKey
 
 /** Simple synchronous persistence for both chat providers. Never log API key values. */
 class GroqKeyStore(context: Context, private val provider: String = "groq") {
-    init { require(provider == "groq" || provider == "gemini") }
+    init { require(provider in setOf("groq", "gemini", "openrouter", "cloudflare")) }
     private val contextNoBackupDir = context.applicationContext.noBackupFilesDir
     private val legacyPrefs = context.applicationContext.getSharedPreferences("ignacio_basic_prefs", Context.MODE_PRIVATE)
     private val prefs: SharedPreferences? by lazy {
@@ -47,7 +47,7 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
     }
     private fun securePrefs(): SharedPreferences =
         prefs ?: throw IllegalStateException("Encrypted credential storage unavailable; key not saved")
-    private val field = if (provider == "groq") "groq_key" else "gemini_key"
+    private val field = "${provider}_key"
 
     @Synchronized fun read(): String {
         if (prefs == null) return ""
