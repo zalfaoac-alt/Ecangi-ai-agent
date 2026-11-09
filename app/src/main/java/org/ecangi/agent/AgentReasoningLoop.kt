@@ -1,6 +1,8 @@
 package org.ecangi.agent
 
 import android.util.Log
+import kotlinx.coroutines.delay
+import java.io.IOException
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,6 +21,24 @@ class AgentReasoningLoop(
         fun trimContext(messages: List<Message>): List<Message> =
             if (messages.size > 12) listOf(messages.first()) + messages.takeLast(10)
             else messages
+    }
+
+    /** Retry only read-only model inference, never a tool invocation or external action. */
+    private suspend fun requestWithRetry(key: String, turns: JSONArray): String {
+        var last: Exception? = null
+        repeat(3) { attempt ->
+            try {
+                return transport.ask(key, turns)
+            } catch (e: Exception) {
+                val retryable = e is IOException ||
+                    (e is GroqHttpException && e.statusCode in setOf(429, 500, 502, 503, 504)) ||
+                    (e is ProviderHttpException && e.statusCode in setOf(429, 500, 502, 503, 504))
+                if (!retryable || attempt == 2) throw e
+                last = e
+                delay(500L * (attempt + 1))
+            }
+        }
+        throw last ?: IllegalStateException("No model response")
     }
 
     suspend fun run(key: String, goal: String, history: List<ChatLine>): AgentResult {
@@ -90,7 +110,7 @@ class AgentReasoningLoop(
                 .put(message("system", """Reflection Mode. Return ONLY JSON: {"type":"final","answer":"One concrete prevention rule"}. Do not execute tools."""))
                 .put(message("user", "Goal: ${goal.take(300)}. Failed step: ${failedStep.take(200)}. Error: ${error.take(500)}. State one actionable lesson."))
             val lesson = try {
-                val reply = parseDecision(transport.ask(key, reflectionPrompt))
+                val reply = parseDecision(requestWithRetry(key, reflectionPrompt))
                 if (reply.type == "final") reply.answer.orEmpty().take(600) else ""
             } catch (_: Exception) { "" }
             val safeLesson = lesson.ifBlank { "Check tool arguments, prerequisites and error output before retrying this step." }
@@ -104,10 +124,10 @@ class AgentReasoningLoop(
             turns.put(message("system", if (iteration == 1)
                 "Planning Mode: silently break the goal into strategic steps and select the first safe step. Return ONLY a valid final/tool JSON decision. Before calling a tool, simulate its outcome mentally; correct missing arguments and invalid formats BEFORE calling."
                 else "Execution Mode: focus only on the next necessary step and its exact tool arguments. Return ONLY strict JSON. Before calling a tool, simulate its outcome mentally; correct missing arguments and invalid formats BEFORE calling."))
-            val raw = try { transport.ask(key, turns) }
+            val raw = try { requestWithRetry(key, turns) }
                 catch (e: GroqHttpException) { throw e }
-                catch (e: java.io.IOException) { return AgentResult("Network request failed", log + "status=FAILED transport", false, e) }
-                catch (e: Exception) { return AgentResult("Reasoning request failed: ${e.message}", log + "status=FAILED transport", false) }
+                catch (e: java.io.IOException) { return AgentResult("الخدمة مشغولة حالياً، يرجى المحاولة بعد قليل", log + "status=FAILED transport", false, e) }
+                catch (e: Exception) { return AgentResult("الخدمة مشغولة حالياً، يرجى المحاولة بعد قليل", log + "status=FAILED transport", false) }
             val decision = try {
                 parseDecision(raw)
             } catch (e: Exception) {
@@ -116,14 +136,14 @@ class AgentReasoningLoop(
                 turns.put(message("assistant", raw.take(1500)))
                 turns.put(message("user", """Your previous reply was not a valid JSON decision. Reply with ONLY one JSON object: {"type":"final","answer":"..."}. Answer the user in their language. Do not claim to have executed tools."""))
                 val repaired = try {
-                    parseDecision(transport.ask(key, turns))
+                    parseDecision(requestWithRetry(key, turns))
                 } catch (e: GroqHttpException) {
                     throw e
                 } catch (e: Exception) {
                     null
                 }
                 if (repaired == null || repaired.type != "final") {
-                    return AgentResult("Could not validate agent decision.", log + "status=FAILED invalid decision", false)
+                    return AgentResult("تعذر معالجة الرد، يرجى المحاولة بعد قليل", log + "status=FAILED invalid decision", false)
                 }
                 repaired
             }
