@@ -107,7 +107,7 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
             val dao = guard.approvalDao
             val planId = guard.approvalTaskId
             val existing = dao.approvalPlan(planId)
-            if (existing != null && existing.status != "WAITING_FOR_APPROVAL") {
+            if (existing != null && (existing.status != "WAITING_FOR_APPROVAL" || existing.planJson != plan.toString())) {
                 return ToolOutcome(name, "APPROVAL_REQUIRES_REVIEW: existing approval state", false)
             }
             if (existing == null) {
@@ -117,11 +117,17 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
             }
             if (!SovereignApprovalGate.awaitPersisted(planId, dao))
                 return ToolOutcome(name, "APPROVAL_REJECTED: no external action", false)
-            if (!guard.reserve(name, destination, content))
+            if (dao.transitionApproval(planId, "APPROVED", "EXECUTING") != 1)
+                return ToolOutcome(name, "APPROVAL_INVALIDATED: no external action", false)
+            if (!guard.reserve(name, destination, content)) {
+                dao.transitionApproval(planId, "EXECUTING", "FAILED")
                 return ToolOutcome(name, "SKIPPED_ALREADY_EXECUTED", false)
+            }
             val token = SovereignPolicyEnforcer.recordApproved(name, destination, approvalContent)
             val authorizedCall = ToolCall(name, JSONObject(call.input).put("_sovereignApprovalToken", token).toString())
             val authorizedOutcome = registry.invoke(authorizedCall)
+            val terminal = if (authorizedOutcome.success) "EXECUTED" else "FAILED"
+            check(dao.transitionApproval(planId, "EXECUTING", terminal) == 1) { "Approval result persistence failed" }
             if (!authorizedOutcome.success) return authorizedOutcome
             verified.getOrPut(name) { mutableListOf() }.add(authorizedOutcome.output)
             return authorizedOutcome

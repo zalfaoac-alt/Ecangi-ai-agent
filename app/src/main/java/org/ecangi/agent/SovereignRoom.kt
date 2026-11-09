@@ -31,6 +31,7 @@ data class NoteEntity(@PrimaryKey val id: String, val createdAt: String, val tex
 data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: String)
 
 @Dao interface SovereignDao {
+    @Query("SELECT * FROM approval_plans WHERE taskId = :id") fun approvalPlanFlow(id: String): Flow<ApprovalPlanEntity?>
     @Query("SELECT * FROM approval_plans WHERE status = 'WAITING_FOR_APPROVAL' ORDER BY createdAt DESC LIMIT 1") fun pendingApprovalFlow(): Flow<ApprovalPlanEntity?>
     @Query("UPDATE approval_plans SET status = :newStatus WHERE taskId = :id AND status = :oldStatus") suspend fun transitionApproval(id: String, oldStatus: String, newStatus: String): Int
     @Query("SELECT * FROM approval_plans WHERE status = 'APPROVED'") suspend fun approvedPlans(): List<ApprovalPlanEntity>
