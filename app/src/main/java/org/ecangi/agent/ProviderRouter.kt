@@ -30,14 +30,12 @@ class ProviderRouter(context: Context) : ChatTransport {
             } catch (e: Exception) {
                 lastError = e
                 val recoverable = e is SocketTimeoutException || e is IOException ||
-                    (name == "groq" && e is IllegalStateException) ||
-                    (e is GroqHttpException && (e.statusCode in setOf(404, 429, 500, 502, 503, 504) ||
-                        (e.statusCode == 400 && e.errorBody?.contains("model_decommissioned") == true))) ||
-                    (e is ProviderHttpException && e.statusCode in setOf(404, 429, 500, 502, 503, 504))
+                    (e is GroqHttpException && e.statusCode in setOf(400, 404, 429, 500, 502, 503, 504)) ||
+                    (e is ProviderHttpException && e.statusCode in setOf(400, 404, 429, 500, 502, 503, 504))
                 if (!recoverable) throw e
             }
         }
-        throw IllegalStateException("الخدمة غير متاحة حالياً، يرجى المحاولة لاحقاً", lastError)
+        throw IllegalStateException("تعذر الاتصال، يرجى المحاولة لاحقاً", lastError)
     }
 }
 
