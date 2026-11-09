@@ -39,8 +39,9 @@ class GeminiProvider : ChatTransport {
             .put("generationConfig", JSONObject().put("temperature", 0.1)
                 .put("responseMimeType", "application/json"))
         val response = service.generate(key, body.toString()).execute()
-        check(response.isSuccessful) {
-            "Gemini HTTP ${response.code()}: ${response.errorBody()?.string()?.take(500)}"
+        if (!response.isSuccessful) {
+            response.errorBody()?.close()
+            throw ProviderHttpException(response.code(), "Gemini")
         }
         val root = JSONObject(response.body() ?: error("Empty Gemini response"))
         val candidates = root.optJSONArray("candidates") ?: error("No Gemini candidates")
@@ -52,11 +53,17 @@ class GeminiProvider : ChatTransport {
 
 class ProviderSettings(private val context: Context) {
     private val prefs = context.getSharedPreferences("ignacio-provider-v1", Context.MODE_PRIVATE)
-    fun selected(): String = "groq" // Temporary Groq-only mode; Gemini credentials remain stored.
+    fun selected(): String = "groq"
     fun select(provider: String) {
-        require(provider == "gemini" || provider == "groq")
+        require(provider in setOf("groq", "gemini", "openrouter", "cloudflare"))
         check(prefs.edit().putString("selected", provider).commit())
     }
+    fun enabled(provider: String): Boolean =
+        prefs.getBoolean("enabled_$provider", provider == "groq")
+    fun setEnabled(provider: String, enabled: Boolean) {
+        require(provider in setOf("groq", "gemini", "openrouter", "cloudflare"))
+        check(prefs.edit().putBoolean("enabled_$provider", enabled).commit())
+    }
     fun key(context: Context): String = GroqKeyStore(context, "groq").read()
-    fun transport(): ChatTransport = GroqTransport()
+    fun transport(): ChatTransport = ProviderRouter(context)
 }
