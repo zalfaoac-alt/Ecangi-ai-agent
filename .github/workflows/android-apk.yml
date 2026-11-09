@@ -42,24 +42,33 @@ jobs:
           IGNACIO_KEYSTORE_BASE64: ${{ secrets.IGNACIO_KEYSTORE_BASE64 }}
         shell: bash
         run: |
+          if [ -z "$IGNACIO_KEYSTORE_BASE64" ]; then
+            echo "::error::Release signing keystore secret is missing"
+            exit 1
+          fi
           if [ -n "$IGNACIO_KEYSTORE_BASE64" ]; then
             printf '%s' "$IGNACIO_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/ignacio-stable.keystore"
             echo "IGNACIO_KEYSTORE_PATH=$RUNNER_TEMP/ignacio-stable.keystore" >> "$GITHUB_ENV"
           fi
-      - name: Compile, unit tests, lint and debug APK
+      - name: Compile, unit tests, lint and signed release APK
         env:
           IGNACIO_KEYSTORE_PASSWORD: ${{ secrets.IGNACIO_KEYSTORE_PASSWORD }}
           IGNACIO_KEY_ALIAS: ${{ secrets.IGNACIO_KEY_ALIAS }}
           IGNACIO_KEY_PASSWORD: ${{ secrets.IGNACIO_KEY_PASSWORD }}
-        run: gradle --no-daemon --stacktrace :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+        run: |
+          set -euo pipefail
+          test -n "$IGNACIO_KEYSTORE_PASSWORD" && test -n "$IGNACIO_KEY_ALIAS" && test -n "$IGNACIO_KEY_PASSWORD"
+          gradle --no-daemon --stacktrace :app:assembleRelease :app:testDebugUnitTest :app:lintRelease
+          test -s app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
       - name: Upload APK and lint report
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: Ignacio-Apk
           path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            app/build/reports/lint-results-debug.html
+            app/build/outputs/apk/release/app-release.apk
+            app/build/reports/lint-results-release.html
           if-no-files-found: error
       - name: Publish directly installable APK
         if: success() && github.event_name != 'pull_request'
@@ -69,12 +78,12 @@ jobs:
         run: |
           set -euo pipefail
           tag="native-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:7}"
-          cp app/build/outputs/apk/debug/app-debug.apk Ignacio-AI-agent.apk
+          cp app/build/outputs/apk/release/app-release.apk Ignacio-AI-agent.apk
           if ! gh release create "$tag" Ignacio-AI-agent.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Ignacio AI agent Native" \
-            --notes "Automated Android build. Compilation, unit tests and Android Lint passed. Commit: ${GITHUB_SHA}. Debug signing; on-device acceptance testing remains required." \
+            --notes "Automated Android build. Compilation, unit tests and Android Lint passed. Commit: ${GITHUB_SHA}. Signed release build; on-device acceptance testing remains required." \
             --prerelease; then
             echo "::warning::Release publishing blocked by repository token permissions. APK remains available in Actions artifact Ignacio-Apk."
             exit 0
