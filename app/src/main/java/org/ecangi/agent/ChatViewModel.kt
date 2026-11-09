@@ -96,9 +96,9 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 ClockTool(), LocalNotesTool(app), TaskQueryTool(app), ArithmeticTool(),
                 SaveMemoryTool(app), ReadMemoryTool(app),
                 SystemTool(app, "open_app"), SystemTool(app, "set_alarm"),
-                WebSearchTool(EngineKeys.TAVILY_API_KEY, app),
-                WebAutomationTool(app), DeepResearchTool(app, EngineKeys.TAVILY_API_KEY),
-                CareerAndProjectTool(app, EngineKeys.TAVILY_API_KEY),
+                WebSearchTool(provider.tavilyKey(), app),
+                WebAutomationTool(app), DeepResearchTool(app, provider.tavilyKey()),
+                CareerAndProjectTool(app, provider.tavilyKey()),
                 SendSMSTool(app), MakeCallTool(app), ContactsTool(app)
             ))
             val backgroundTools = setOf(
@@ -106,9 +106,8 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 "web_read", "contacts_read", "set_alarm"
             )
             val result = withContext(Dispatchers.IO) {
-                AgentReasoningLoop(provider.transport(), registry, null, controls,
-                    SovereignDatabase.get(app).dao())
-                    .run(key, request, history, deferredTools = backgroundTools)
+                AgentRuntime(provider.transport(), registry, context = app)
+                    .execute(key, request, history, deferredTools = backgroundTools)
             }
             val deferred = result.steps.any { it.startsWith("DEFERRED_TOOL:") }
             if (deferred) {
