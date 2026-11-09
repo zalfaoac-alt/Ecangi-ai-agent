@@ -41,7 +41,7 @@ class AgentReasoningLoop(
         throw last ?: IllegalStateException("No model response")
     }
 
-    suspend fun run(key: String, goal: String, history: List<ChatLine>): AgentResult {
+    suspend fun run(key: String, goal: String, history: List<ChatLine>, deferredTools: Set<String> = emptySet()): AgentResult {
         require(key.isNotBlank() && goal.isNotBlank())
         if (controls?.stopped == true) return AgentResult("AGENT_STOPPED", emptyList(), false)
         if (controls?.internetAllowed == false) return AgentResult("INTERNET_DISABLED", emptyList(), false)
@@ -92,6 +92,9 @@ class AgentReasoningLoop(
             Respond in the same language as the user. For Lebanese Arabic, use natural Lebanese Arabic, not formal English.
             For ordinary questions that require no local tools, use type=final with a helpful answer.
         """.trimIndent()))
+        // Every request receives notification availability metadata; contents remain opt-in.
+        val notificationCount = GlobalNotifications.getLatestNotifications().size
+        turns.put(message("system", "Notification context: $notificationCount captured in this session. Notification contents are private; access only on explicit owner request."))
         // Notification contents are sensitive. Include only when the owner explicitly asks.
         if (Regex("(?i)\\bnotifications?\\b|الإشعارات|اشعارات|إشعاراتي").containsMatchIn(goal)) {
             val recent = GlobalNotifications.getLatestNotifications().take(10)
@@ -182,6 +185,9 @@ class AgentReasoningLoop(
                 return AgentResult("Unsupported agent decision.", log + "status=FAILED invalid type", false)
             }
             val name = decision.tool.orEmpty()
+            if (name in deferredTools) {
+                return AgentResult("Task requires background execution: $name", log + "DEFERRED_TOOL:$name", true)
+            }
             val fingerprint = name + ":" + JSONObject(decision.arguments?.toString() ?: "{}").toString()
             if (fingerprint == previousFingerprint) {
                 turns.put(message("assistant", com.google.gson.Gson().toJson(decision)))
