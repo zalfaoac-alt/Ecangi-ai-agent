@@ -53,7 +53,7 @@ class GeminiProvider : ChatTransport {
 
 class ProviderSettings(private val context: Context) {
     private val prefs = context.getSharedPreferences("ignacio-provider-v1", Context.MODE_PRIVATE)
-    fun selected(): String = "gemini"
+    fun selected(): String = "groq"
     fun select(provider: String) {
         require(provider in setOf("groq", "gemini", "openrouter", "cloudflare"))
         check(prefs.edit().putString("selected", provider).commit())
