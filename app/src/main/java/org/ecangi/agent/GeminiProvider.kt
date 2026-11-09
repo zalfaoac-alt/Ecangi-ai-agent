@@ -15,7 +15,7 @@ import retrofit2.http.POST
 
 interface GeminiService {
     @Headers("Content-Type: application/json")
-    @POST("v1beta/models/gemini-2.5-flash:generateContent")
+    @POST("v1beta/models/gemini-3.8-flash:generateContent")
     fun generate(@Header("x-goog-api-key") key: String, @Body body: String): Call<String>
 }
 
@@ -85,6 +85,6 @@ class ProviderSettings(private val context: Context) {
     fun setUnrestrictedSearch(value: Boolean) { check(prefs.edit().putBoolean("searxng_search", value).commit()) }
     fun selfCritique(): Boolean = prefs.getBoolean("self_critique", false)
     fun setSelfCritique(value: Boolean) { check(prefs.edit().putBoolean("self_critique", value).commit()) }
-    fun key(context: Context): String = GroqKeyStore(context, "groq").read()
+    fun key(context: Context): String = GroqKeyStore(context, selected()).read()
     fun transport(): ChatTransport = ProviderRouter(context)
 }
