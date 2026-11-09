@@ -64,9 +64,76 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
             val first = chat.list().first().firstOrNull()
                 ?: withContext(Dispatchers.IO) { chat.create() }
             if (chatIdFlow.value.isBlank()) savedStateHandle["chatId"] = first.id
+        } catch (e: Exception) { status("Room initialization failed: ${e.message}") }
+    } }
+
+    fun message(value: String) { messageFlow.value = value }
+    fun partialVoice(value: String) { partialVoiceFlow.value = value }
+    fun finalVoice(value: String) { if (value.isNotBlank()) messageFlow.value = (messageFlow.value.trimEnd() + " " + value.trim()).trim(); partialVoiceFlow.value = "" }
+    fun status(value: String) { statusFlow.value = value }
+    suspend fun loadChat(id: String) { savedStateHandle["chatId"] = id }
+    suspend fun newChat() {
+        val item = withContext(Dispatchers.IO) { chat.create() }
+        savedStateHandle["chatId"] = item.id
+    }
+
+    suspend fun submit(onTask: (PersistentTask, String) -> Unit, key: String) {
+        val request = messageFlow.value.trim()
+        val id = chatIdFlow.value
+        if (busyFlow.value || isLoading.value || request.isBlank() || id.isBlank()) return
+        val app = getApplication<Application>()
+        val provider = ProviderSettings(app)
+        if (key.isBlank()) { status("Configure the selected provider API key in Settings."); return }
+        val controls = EngineControls(app)
+        if (controls.stopped) { status("AGENT_STOPPED"); return }
+        if (!controls.internetAllowed) { status("INTERNET_DISABLED"); return }
+        busyFlow.value = true
+        try {
+            val history = withContext(Dispatchers.IO) { chat.read(id).first() }
+            val memory = EmbeddingEngine(app)
+            val embeddingKey = runCatching { GroqKeyStore(app, "gemini").read() }.getOrDefault("")
+            val registry = AgentToolRegistry(listOf(
+                ClockTool(), LocalNotesTool(app), TaskQueryTool(app), ArithmeticTool(),
+                SaveMemoryTool(app), ReadMemoryTool(app),
+                SystemTool(app, "open_app"), SystemTool(app, "set_alarm"),
+                WebSearchTool(provider.tavilyKey(), app),
+                WebAutomationTool(app), DeepResearchTool(app, provider.tavilyKey()),
+                CareerAndProjectTool(app, provider.tavilyKey()),
+                SendSMSTool(app), MakeCallTool(app), ContactsTool(app)
+            ))
+            val backgroundTools = setOf(
+                "send_sms", "make_call", "deep_research", "career_project_research",
+                "web_read", "contacts_read", "set_alarm"
+            )
+            val result = withContext(Dispatchers.IO) {
+                AgentRuntime(provider.transport(), registry, context = app)
+                    .execute(key, request, history, deferredTools = backgroundTools)
+            }
+            val deferred = result.steps.any { it.startsWith("DEFERRED_TOOL:") }
+            if (deferred) {
+                val task = withContext(Dispatchers.IO) {
+                    PersistentTaskEngine(app).enqueueWithMessage(id, request)
+                }
+                messageFlow.value = ""
+                onTask(task, id)
+                status("Task queued. Open Tasks to review progress.")
+            } else {
+                withContext(Dispatchers.IO) {
+                    chat.append(id, ChatLine("user", request))
+                    chat.append(id, ChatLine("assistant", result.answer))
+                }
+                messageFlow.value = ""
+                if (result.succeeded) {
+                    viewModelScope.launch(Dispatchers.IO) {
+                        runCatching {
+                            memory.remember(id, "user", request, embeddingKey)
+                            memory.remember(id, "assistant", result.answer, embeddingKey)
+                        }.onFailure { Log.e("IgnacioMemory", "Memory persistence error: " + it.javaClass.simpleName) }
+                    }
+                }
+                status(if (result.succeeded) "" else "Tool execution failed; see response.")
+            }
         } catch (e: Exception) {
-            // Show actionable diagnostics without leaking credentials, HTTP response bodies,
-            // prompts, or personally identifiable request data into the UI.
             val causes = generateSequence(e as Throwable?) { it.cause }.take(8).toList()
             val http = causes.filterIsInstance<GroqHttpException>().firstOrNull()
             val providerHttp = causes.filterIsInstance<ProviderHttpException>().firstOrNull()
@@ -75,18 +142,13 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 providerHttp != null -> "${providerHttp.providerName} HTTP ${providerHttp.statusCode}"
                 causes.any { it is java.net.SocketTimeoutException } -> "SocketTimeoutException: Network timeout"
                 causes.any { it is java.net.UnknownHostException } -> "UnknownHostException: DNS unavailable"
-                causes.any { it is javax.net.ssl.SSLException } -> "SSLException: TLS connection failed"
+                causes.any { it is javax.net.ssl.SSLException } -> "SSLException: TLS failed"
                 causes.any { it is java.net.ConnectException } -> "ConnectException: Connection refused"
                 causes.any { it is java.io.IOException } -> "IOException: Network request failed"
-                else -> {
-                    val safeMessage = when (e) {
-                        is IllegalStateException, is IllegalArgumentException ->
-                            e.message.orEmpty().take(180)
-                                .replace(Regex("(?i)(sk-[a-z0-9_-]{8,}|Bearer\\s+[^\\s]+|AIza[a-z0-9_-]{20,})"), "[REDACTED]")
-                        else -> ""
-                    }
-                    e.javaClass.simpleName + if (safeMessage.isBlank()) "" else ": $safeMessage"
-                }
+                else -> e.javaClass.simpleName + ": " +
+                    (if (e is IllegalStateException || e is IllegalArgumentException)
+                        e.message.orEmpty().take(160).replace(Regex("(?i)sk-[a-z0-9_-]{8,}"), "[REDACTED]")
+                     else "Unexpected error")
             }
             Log.e("IgnacioChat", "Request failed: $diagnostic")
             status("خطأ: $diagnostic")
