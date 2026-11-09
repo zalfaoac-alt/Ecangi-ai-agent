@@ -3,3 +3,4 @@
 # Retrofit service interfaces rely on runtime method annotations.
 -keep interface org.ecangi.agent.GroqService { *; }
 -keepattributes Signature,*Annotation*
+-dontwarn com.gemalto.jp2.JP2Decoder
