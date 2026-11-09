@@ -159,7 +159,15 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 status("Unsupported tool request; no task created.")
             }
         } catch (e: Exception) {
-            status("Message processing failed: ${e.message}")
+            status(when (e) {
+                is GroqHttpException -> when (e.statusCode) {
+                    401, 403 -> "Groq API key rejected. Check your key in Settings."
+                    404 -> "Groq model unavailable. Please try again later."
+                    429 -> "Groq rate limit reached. Please try again later."
+                    else -> "Groq request failed (HTTP ${e.statusCode}). Please try again later."
+                }
+                else -> "تعذر الاتصال بالنموذج، يرجى المحاولة لاحقاً."
+            })
         } finally { busyFlow.value = false }
     }
 }
