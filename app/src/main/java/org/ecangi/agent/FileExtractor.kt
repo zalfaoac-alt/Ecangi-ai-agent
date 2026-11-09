@@ -2,6 +2,7 @@ package org.ecangi.agent
 
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -17,7 +18,7 @@ class FileExtractor(private val context: android.content.Context) {
     suspend fun extractTextFromPdf(file: File): String = withContext(Dispatchers.IO) {
         var document: PDDocument? = null
         try {
-            document = PDDocument.load(file)
+            document = PDDocument.load(file, MemoryUsageSetting.setupTempFileOnly())
             val stripper = PDFTextStripper()
             val text = stripper.getText(document)
             text.trim()
