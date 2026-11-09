@@ -2,6 +2,8 @@ package org.ecangi.agent
 
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
+import android.Manifest
 import androidx.compose.ui.res.stringResource
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -54,6 +56,30 @@ class MainActivity : AppCompatActivity() {
                 val pendingApproval by approvals.approvalRequest.collectAsStateWithLifecycle()
                 ApprovalDialog(pendingApproval) { id, approved -> approvals.respond(id, approved) }
 
+                val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+                val visionSetup = remember { getSharedPreferences("ignacio_vision_setup", MODE_PRIVATE) }
+                var showVisionSetup by remember { mutableStateOf(!visionSetup.getBoolean("acknowledged", false)) }
+                if (showVisionSetup) {
+                    AlertDialog(
+                        onDismissRequest = {},
+                        title = { Text("إعداد صلاحيات الرؤية") },
+                        text = { Column {
+                            Text("إمكانية الوصول اختيارية وتتطلب موافقة Android. قد تظهر معلومات حساسة على الشاشة.")
+                            TextButton(onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
+                                Text("تفعيل إمكانية الوصول")
+                            }
+                            TextButton(onClick = { permissionLauncher.launch(arrayOf(
+                                Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO,
+                                Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION
+                            )) }) { Text("طلب الكاميرا والميكروفون والموقع") }
+                            Text("التقاط الشاشة يحتاج إذن MediaProjection مستقلاً لكل جلسة.")
+                        } },
+                        confirmButton = { TextButton(onClick = {
+                            visionSetup.edit().putBoolean("acknowledged", true).apply()
+                            showVisionSetup = false
+                        }) { Text("متابعة") } }
+                    )
+                }
                 val nav = rememberNavController()
                 val backEntry by nav.currentBackStackEntryAsState()
                 val page = backEntry?.destination?.route ?: "Chat"
