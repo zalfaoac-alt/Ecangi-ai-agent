@@ -12,8 +12,8 @@ android {
         minSdk = 26
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 28
-        versionName = "4.4.0"
+        versionCode = 29
+        versionName = "4.4.1"
         // API keys are user-managed and must never be compiled into an APK.
         buildConfigField("String", "GROQ_API_KEY", "\"\"")
     }
