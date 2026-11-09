@@ -120,6 +120,19 @@ fun SettingsScreen(
             })
         }
         Text("Uses searx.be when enabled; falls back to Tavily or DuckDuckGo if unavailable.")
+        var tavilyDraft by rememberSaveable { mutableStateOf("") }
+        OutlinedTextField(value = tavilyDraft, onValueChange = { tavilyDraft = it },
+            label = { Text("Tavily API key (optional)") },
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedButton(enabled = tavilyDraft.isNotBlank(), onClick = {
+            val saved = runCatching {
+                GroqKeyStore(context, "tavily").save(tavilyDraft.trim())
+                check(GroqKeyStore(context, "tavily").read() == tavilyDraft.trim())
+            }.isSuccess
+            if (saved) tavilyDraft = ""
+            android.widget.Toast.makeText(context, if (saved) "Tavily key saved securely" else "Tavily key save failed", android.widget.Toast.LENGTH_SHORT).show()
+        }) { Text("Save Tavily key") }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Self-Critique")
             Switch(checked = selfCritique, onCheckedChange = {
