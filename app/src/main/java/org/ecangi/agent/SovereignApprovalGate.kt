@@ -1,6 +1,8 @@
 package org.ecangi.agent
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +32,20 @@ object SovereignApprovalGate {
                 decision = null
             }
         }
+
+    /** A persisted approval is valid only for the live execution that created it.
+     * After process death, the plan is displayed but never executed automatically. */
+    suspend fun awaitPersisted(planId: String, dao: SovereignDao): Boolean {
+        val waiter = CompletableDeferred<Boolean>()
+        return try {
+            val approved = withTimeoutOrNull(60_000L) {
+                dao.pendingApprovalFlow().first { it?.taskId != planId }
+                dao.approvalPlan(planId)?.status == "APPROVED"
+            } == true
+            if (!approved) dao.transitionApproval(planId, "WAITING_FOR_APPROVAL", "EXPIRED")
+            approved
+        } finally { waiter.cancel() }
+    }
 
     fun respond(id: String, approved: Boolean) {
         if (pending.value?.id == id) decision?.complete(approved)

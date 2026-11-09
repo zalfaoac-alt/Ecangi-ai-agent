@@ -97,7 +97,21 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
             val content = if (name == "send_sms") args.get("message").asString else ""
             val approvalContent = if (name == "send_sms") content else "CALL:" + destination
             require(destination == args.get("destination").asString && (name != "send_sms" || content == args.get("message").asString)) { "SOVEREIGN_DENIED: approval arguments changed" }
-            if (!SovereignApprovalGate.await(name, destination, approvalContent))
+            val plan = JSONObject().put("tool", name).put("destination", destination)
+                .put("content", approvalContent).put("arguments", JSONObject(args.toString()))
+                .put("taskId", guard.approvalTaskId)
+            val dao = guard.approvalDao
+            val planId = guard.approvalTaskId
+            val existing = dao.approvalPlan(planId)
+            if (existing != null && existing.status != "WAITING_FOR_APPROVAL") {
+                return ToolOutcome(name, "APPROVAL_REQUIRES_REVIEW: existing approval state", false)
+            }
+            if (existing == null) {
+                dao.upsertApprovalPlan(ApprovalPlanEntity(planId, plan.toString(),
+                    "WAITING_FOR_APPROVAL", System.currentTimeMillis()))
+                check(dao.approvalPlan(planId)?.planJson == plan.toString()) { "Approval plan persistence failed" }
+            }
+            if (!SovereignApprovalGate.awaitPersisted(planId, dao))
                 return ToolOutcome(name, "APPROVAL_REJECTED: no external action", false)
             if (!guard.reserve(name, destination, content))
                 return ToolOutcome(name, "SKIPPED_ALREADY_EXECUTED", false)

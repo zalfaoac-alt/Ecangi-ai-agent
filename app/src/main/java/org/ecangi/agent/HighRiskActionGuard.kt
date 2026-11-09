@@ -7,6 +7,8 @@ import java.security.MessageDigest
 /** Fail-closed at-most-once reservation, not proof that a telecom action succeeded. */
 class HighRiskActionGuard(context: Context, private val taskId: String) {
     private val db = SovereignDatabase.get(context)
+    val approvalTaskId: String get() = taskId
+    val approvalDao: SovereignDao get() = db.dao()
     suspend fun reserve(tool: String, destination: String, content: String): Boolean {
         require(tool == "send_sms" || tool == "make_call")
         val raw = listOf(tool, destination, content, taskId).joinToString("\u0000")
