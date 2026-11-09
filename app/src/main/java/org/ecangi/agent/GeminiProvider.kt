@@ -85,6 +85,7 @@ class ProviderSettings(private val context: Context) {
     fun setUnrestrictedSearch(value: Boolean) { check(prefs.edit().putBoolean("searxng_search", value).commit()) }
     fun selfCritique(): Boolean = prefs.getBoolean("self_critique", false)
     fun setSelfCritique(value: Boolean) { check(prefs.edit().putBoolean("self_critique", value).commit()) }
+    fun tavilyKey(): String = GroqKeyStore(context, "tavily").read()
     fun key(context: Context): String = GroqKeyStore(context, selected()).read()
     fun transport(): ChatTransport = ProviderRouter(context)
 }
