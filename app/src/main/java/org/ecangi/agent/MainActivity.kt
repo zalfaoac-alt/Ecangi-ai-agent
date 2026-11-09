@@ -61,26 +61,26 @@ class MainActivity : AppCompatActivity() {
                 ApprovalDialog(pendingApproval) { id, approved -> approvals.respond(id, approved) }
 
                 val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
-                val visionSetup = remember { getSharedPreferences("ignacio_vision_setup", MODE_PRIVATE) }
-                var showVisionSetup by remember { mutableStateOf(!visionSetup.getBoolean("acknowledged", false)) }
-                if (showVisionSetup) {
+                val notificationSetup = remember { getSharedPreferences("ignacio_notification_setup", MODE_PRIVATE) }
+                var showNotificationSetup by remember { mutableStateOf(!notificationSetup.getBoolean("acknowledged", false)) }
+                if (showNotificationSetup) {
                     AlertDialog(
                         onDismissRequest = {},
-                        title = { Text("إعداد صلاحيات الرؤية") },
+                        title = { Text("إعداد الإشعارات والموافقات") },
                         text = { Column {
-                            Text("إمكانية الوصول اختيارية وتتطلب موافقة Android. قد تظهر معلومات حساسة على الشاشة.")
-                            TextButton(onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
-                                Text("تفعيل إمكانية الوصول")
+                            Text("فعّل إشعارات Ignacio لتلقي طلبات الموافقة عند تشغيل المهام في الخلفية. الوصول إلى إشعارات التطبيقات الأخرى اختياري ويحتاج تفعيل Android مستقلاً.")
+                            TextButton(onClick = {
+                                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                            }) { Text("إعداد الوصول إلى الإشعارات") }
+                            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                TextButton(onClick = {
+                                    permissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+                                }) { Text("السماح بإشعارات Ignacio") }
                             }
-                            TextButton(onClick = { permissionLauncher.launch(arrayOf(
-                                Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO,
-                                Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION
-                            )) }) { Text("طلب الكاميرا والميكروفون والموقع") }
-                            Text("التقاط الشاشة يحتاج إذن MediaProjection مستقلاً لكل جلسة.")
                         } },
                         confirmButton = { TextButton(onClick = {
-                            visionSetup.edit().putBoolean("acknowledged", true).apply()
-                            showVisionSetup = false
+                            notificationSetup.edit().putBoolean("acknowledged", true).apply()
+                            showNotificationSetup = false
                         }) { Text("متابعة") } }
                     )
                 }
