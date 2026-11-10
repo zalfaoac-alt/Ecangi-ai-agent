@@ -24,7 +24,11 @@ object ProviderDiagnostics {
             provider.ask(key, JSONArray().put(JSONObject().put("role", "system").put("content", "Reply ONLY with a JSON object containing type and answer fields.")).put(JSONObject().put("role", "user").put("content", "Hi")))
             "Success (200; completion received)"
         } catch (e: GroqHttpException) { "Failed (${e.statusCode})" }
-          catch (e: ProviderHttpException) { "Failed (${e.statusCode})" }
+          catch (e: ProviderHttpException) {
+            val safe = e.serverMessage.replace(Regex("(?i)(sk-|gsk_)[a-z0-9_-]{8,}"), "[REDACTED]")
+                .replace(Regex("(?i)bearer\\s+[^\\s]+"), "Bearer [REDACTED]").take(180)
+            "Failed (${e.statusCode})" + if (safe.isBlank()) "" else ": $safe"
+        }
           catch (e: Exception) { "Failed (${e.javaClass.simpleName})" }
     }
 }
