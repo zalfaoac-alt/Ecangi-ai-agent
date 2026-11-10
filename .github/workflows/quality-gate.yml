@@ -84,6 +84,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$EXPERIMENT" == "true" || "$SKIP_PHASE_4" == "true" ]]; then echo 'Phase 4 skipped: experiment or owner flag' >> gate/summary.md; exit 0; fi
+          gradle --no-daemon -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 :app:testDebugUnitTest --tests org.ecangi.agent.IntegrationTest --tests org.ecangi.agent.ResilienceTest --tests org.ecangi.agent.UITest
           gradle --no-daemon -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 :app:testDebugUnitTest --tests org.ecangi.agent.FullRegressionTest
           gradle --no-daemon -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 :app:testDebugUnitTest
           echo 'Unit tests: PASS (ignored regression inventory cases are NOT verified)' >> gate/summary.md
@@ -102,6 +103,29 @@ jobs:
           if [[ "$EXPERIMENT" == "true" || "$SKIP_PHASE_6" == "true" ]]; then echo 'Phase 6 skipped: experiment or owner flag' >> gate/summary.md; exit 0; fi
           grep -q 'exportJson' app/src/main/java/org/ecangi/agent/ProviderDiagnostics.kt
           echo 'Phase 6: redacted diagnostic export present' >> gate/summary.md
+      - name: Publish JUnit XML summary
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob,xml.etree.ElementTree as ET
+          total=failed=skipped=0
+          for p in glob.glob('app/build/test-results/testDebugUnitTest/**/*.xml',recursive=True):
+              root=ET.parse(p).getroot()
+              total+=int(root.attrib.get('tests',0))
+              failed+=int(root.attrib.get('failures',0))+int(root.attrib.get('errors',0))
+              skipped+=int(root.attrib.get('skipped',0))
+          with open('gate/junit-counts.md','w') as f:
+              f.write(f'JUnit: total={total}, failed={failed}, skipped={skipped}, passed={total-failed-skipped}\\n')
+          print(open('gate/junit-counts.md').read())
+          PY
+      - name: Upload JUnit XML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-xml
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
       - name: Build APK (Debug without signing secrets; Release when configured)
         if: ${{ env.EXPERIMENT != 'true' && github.event_name != 'pull_request' }}
         shell: bash
