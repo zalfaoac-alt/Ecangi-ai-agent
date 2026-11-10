@@ -4,12 +4,6 @@ on:
     branches: ['**']
   pull_request:
   workflow_dispatch:
-    inputs:
-      skip_phase_1: {type: boolean, default: false}
-      skip_phase_2: {type: boolean, default: false}
-      skip_phase_3: {type: boolean, default: false}
-      skip_phase_5: {type: boolean, default: false}
-      skip_phase_6: {type: boolean, default: false}
 permissions:
   contents: write
 concurrency:
@@ -20,11 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      SKIP_PHASE_1: ${{ inputs.skip_phase_1 || vars.SKIP_PHASE_1 || 'false' }}
-      SKIP_PHASE_2: ${{ inputs.skip_phase_2 || vars.SKIP_PHASE_2 || 'false' }}
-      SKIP_PHASE_3: ${{ inputs.skip_phase_3 || vars.SKIP_PHASE_3 || 'false' }}
-      SKIP_PHASE_5: ${{ inputs.skip_phase_5 || vars.SKIP_PHASE_5 || 'false' }}
-      SKIP_PHASE_6: ${{ inputs.skip_phase_6 || vars.SKIP_PHASE_6 || 'false' }}
       EXPERIMENT: ${{ startsWith(github.ref_name, 'experiment/') || startsWith(github.ref_name, 'wip/') || startsWith(github.ref_name, 'try/') }}
       SIGNING_BASE64: ${{ secrets.IGNACIO_KEYSTORE_BASE64 }}
       GROQ_AVAILABLE: ${{ secrets.GROQ_API_KEY != '' }}
@@ -45,12 +34,12 @@ jobs:
           mkdir -p gate
           printf '# Sovereign Quality Gate\n\nRun: %s\n\n' "$GITHUB_RUN_ID" > gate/summary.md
           echo '[]' > gate/stages.json
+          echo "Commit: $GITHUB_SHA" >> gate/summary.md
           echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: phase1-input-validation
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$EXPERIMENT" == "true" || "$SKIP_PHASE_1" == "true" ]]; then echo 'Phase 1 skipped: experiment or owner flag' >> gate/summary.md; exit 0; fi
           test -f app/src/main/java/org/ecangi/agent/ApiKeyFormat.kt
           test -f app/src/test/java/org/ecangi/agent/ApiKeyFormatTest.kt
           echo 'Phase 1: source and tests present' >> gate/summary.md
@@ -59,18 +48,29 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$EXPERIMENT" == "true" || "$SKIP_PHASE_2" == "true" ]]; then echo 'Phase 2 skipped: experiment or owner flag' >> gate/summary.md; exit 0; fi
           grep -q 'preflightCheck' app/src/main/java/org/ecangi/agent/SmartRouter.kt
           echo 'Phase 2: preflight implementation present (behavior tested in phase 4)' >> gate/summary.md
       - name: phase3-discovery
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$EXPERIMENT" == "true" || "$SKIP_PHASE_3" == "true" ]]; then echo 'Phase 3 skipped: experiment or owner flag' >> gate/summary.md; exit 0; fi
           grep -q 'discoverModel' app/src/main/java/org/ecangi/agent/AgentRuntime.kt
           grep -q 'discoverModel' app/src/main/java/org/ecangi/agent/GeminiProvider.kt
           grep -q 'discoverModel' app/src/main/java/org/ecangi/agent/OpenRouterProvider.kt
           echo 'Phase 3: model discovery implementations present; live discovery skipped (offline CI).' >> gate/summary.md
+      - name: Static security checks (mandatory)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git grep -n -I -E '-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----' -- app/src/main .github; then
+            echo '::error::Private key material detected in source'
+            exit 1
+          fi
+          if git grep -n -I -E '(gsk_[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{30,}|ghp_[A-Za-z0-9]{30,})' -- app/src/main .github; then
+            echo '::error::Possible hardcoded API credential detected'
+            exit 1
+          fi
+          echo 'Static credential pattern scan: PASS (not a comprehensive secret audit)' >> gate/summary.md
       - name: Compile Android (mandatory on all branches)
         shell: bash
         run: |
@@ -87,7 +87,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$EXPERIMENT" == "true" || "$SKIP_PHASE_5" == "true" ]]; then echo 'Phase 5 skipped: experiment or owner flag' >> gate/summary.md; exit 0; fi
           test -f app/src/test/java/org/ecangi/agent/ProviderRoutingPolicyTest.kt
           grep -q 'ProviderRoutingPolicy' app/src/main/java/org/ecangi/agent/SmartRouter.kt
           echo 'Phase 5: routing regression coverage present' >> gate/summary.md
@@ -95,7 +94,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$EXPERIMENT" == "true" || "$SKIP_PHASE_6" == "true" ]]; then echo 'Phase 6 skipped: experiment or owner flag' >> gate/summary.md; exit 0; fi
           grep -q 'exportJson' app/src/main/java/org/ecangi/agent/ProviderDiagnostics.kt
           echo 'Phase 6: redacted diagnostic export present' >> gate/summary.md
       - name: Publish JUnit XML summary
@@ -165,6 +163,8 @@ jobs:
             echo 'APK type: Debug (signing secrets unavailable)' >> gate/summary.md
           fi
           test -s Ignacio-AI-agent.apk
+          sha256sum Ignacio-AI-agent.apk | tee gate/apk-sha256.txt
+          printf 'Commit: %s\n' "$GITHUB_SHA" >> gate/apk-sha256.txt
       - name: Gate self-check and summary
         if: always()
         shell: bash
@@ -181,7 +181,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: quality-gate-report
-          path: gate/summary.md
+          path: |
+            gate/summary.md
+            gate/junit-counts.md
+            gate/apk-sha256.txt
           if-no-files-found: error
       - name: Upload APK artifact
         if: success() && env.EXPERIMENT != 'true' && github.event_name != 'pull_request'
