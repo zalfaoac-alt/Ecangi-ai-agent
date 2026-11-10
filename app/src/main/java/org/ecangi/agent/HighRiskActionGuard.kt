@@ -10,7 +10,7 @@ class HighRiskActionGuard(val context: Context, private val taskId: String) {
     val approvalTaskId: String get() = taskId
     val approvalDao: SovereignDao get() = db.dao()
     suspend fun reserve(tool: String, destination: String, content: String): Boolean {
-        require(tool == "send_sms" || tool == "make_call")
+        require(tool in setOf("send_sms", "make_call", "contacts_read"))
         val raw = listOf(tool, destination, content, taskId).joinToString("\u0000")
         val fingerprint = MessageDigest.getInstance("SHA-256")
             .digest(raw.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
