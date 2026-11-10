@@ -25,6 +25,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -51,6 +54,8 @@ class MainActivity : AppCompatActivity() {
             val languageVm: SettingsViewModel = viewModel()
             IgnacioTheme {
                 val vm: ChatViewModel = viewModel()
+                val clipboard = LocalClipboardManager.current
+                val snackbarHostState = remember { SnackbarHostState() }
                 val ui by vm.state.collectAsStateWithLifecycle()
                 val settingsVm = languageVm
                 val settings by settingsVm.state.collectAsStateWithLifecycle()
@@ -202,6 +207,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 ) {
                     Scaffold(
+                        snackbarHost = { SnackbarHost(snackbarHostState) },
                         topBar = {
                             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween) {
@@ -340,6 +346,14 @@ Row(
                                             Text(cleanContent, color = Color.White,
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                                 style = MaterialTheme.typography.bodyMedium)
+                                        }
+                                        TextButton(onClick = {
+                                            clipboard.setText(AnnotatedString(line.content))
+                                            scope.launch { snackbarHostState.showSnackbar("تم النسخ") }
+                                        }) {
+                                            Icon(Icons.Default.ContentCopy, contentDescription = "نسخ",
+                                                modifier = Modifier.size(16.dp))
+                                            Text("نسخ", style = MaterialTheme.typography.labelSmall)
                                         }
                                         Spacer(Modifier.height(12.dp))
                                     }
