@@ -12,20 +12,27 @@ class VisionProviderUnavailableException : IllegalStateException("تحليل ا�
 class AllProvidersUnavailableException : IllegalStateException("جميع مزودي الذكاء الاصطناعي غير متاحين حالياً. يرجى التحقق من اتصالك بالإنترنت أو مفاتيح API.")
 
 /** Credential-driven model routing. Tool execution remains in AgentReasoningLoop. */
-class SmartRouter(context: Context) : ChatTransport {
+class SmartRouter(
+    context: Context,
+    providers: List<Pair<String, ChatTransport>> = defaultProviders(context),
+    private val credentialProvider: (String) -> String = { name -> GroqKeyStore(context.applicationContext, name).read() },
+    private val providerEnabled: (String) -> Boolean = { name -> ProviderSettings(context.applicationContext).enabled(name) },
+    private val enforceCredentialFormat: Boolean = true
+) : ChatTransport {
     private val app = context.applicationContext
     private val settings = ProviderSettings(app)
-    private val adapters: Map<String, ChatTransport> = mapOf(
-        "groq" to GroqTransport(),
-        "deepseek" to DeepSeekProvider(),
-        "openrouter" to OpenRouterProvider(),
-        "gemini" to GeminiProvider(),
-        "cloudflare" to CloudflareProvider(app)
-    )
+    private val adapters: Map<String, ChatTransport> = providers.toMap()
     @Volatile var lastUsedProvider: String? = null
         private set
 
     companion object {
+        fun defaultProviders(context: Context): List<Pair<String, ChatTransport>> = listOf(
+            "groq" to GroqTransport(),
+            "deepseek" to DeepSeekProvider(),
+            "openrouter" to OpenRouterProvider(),
+            "gemini" to GeminiProvider(),
+            "cloudflare" to CloudflareProvider(context.applicationContext)
+        )
         private val retryAfter = ConcurrentHashMap<String, Long>()
         private const val COOLDOWN_MS = 60_000L
         private val lastSuccessful = java.util.concurrent.atomic.AtomicReference<String?>(null)
@@ -33,9 +40,9 @@ class SmartRouter(context: Context) : ChatTransport {
     }
 
     private fun preflightCheck(provider: String): Boolean {
-        if (!settings.enabled(provider) || adapters[provider] == null) return false
-        val key = runCatching { GroqKeyStore(app, provider).read() }.getOrNull() ?: return false
-        if (!ApiKeyFormat.isValid(provider, key)) return false
+        if (!providerEnabled(provider) || adapters[provider] == null) return false
+        val key = runCatching { credentialProvider(provider) }.getOrNull() ?: return false
+        if (enforceCredentialFormat && !ApiKeyFormat.isValid(provider, key)) return false
         if (provider == "cloudflare" &&
             !runCatching { CloudflareAccountSettings(app).accountId().matches(Regex("[a-fA-F0-9]{32}")) }.getOrDefault(false)
         ) return false
@@ -57,11 +64,11 @@ class SmartRouter(context: Context) : ChatTransport {
         val excluded = mutableListOf<String>()
         val candidates = order.filter { name ->
             val reason = when {
-                !settings.enabled(name) -> "Disabled"
+                !providerEnabled(name) -> "Disabled"
                 !preflightCheck(name) -> "Preflight rejected"
                 (retryAfter[name] ?: 0L) > now -> "Cooldown active"
                 else -> {
-                    val keyState = runCatching { GroqKeyStore(app, name).read() }
+                    val keyState = runCatching { credentialProvider(name) }
                     when {
                         keyState.isFailure -> "Key storage error: ${keyState.exceptionOrNull()?.javaClass?.simpleName}"
                         keyState.getOrNull().isNullOrBlank() -> "Key is blank"
@@ -82,7 +89,7 @@ class SmartRouter(context: Context) : ChatTransport {
         }
         for (name in candidates) {
             try {
-                val answer = requireNotNull(adapters[name]).ask(GroqKeyStore(app, name).read(), turns)
+                val answer = requireNotNull(adapters[name]).ask(credentialProvider(name), turns)
                 check(ProviderRoutingPolicy.isAgentResponseValid(answer)) { "Invalid agent response contract" }
                 ProviderDiagnostics.record(name, name, "runtime-discovered", 200, "Success")
                 lastUsedProvider = name
