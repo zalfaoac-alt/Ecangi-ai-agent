@@ -9,9 +9,7 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /** Chat persistence uses Room only. No legacy JSON reads or writes. */
-class RoomChatRepository(context: Context) {
-    private val db: SovereignDatabase
-    init { db = SovereignDatabase.get(context) }
+class RoomChatRepository(context: Context, private val db: SovereignDatabase = SovereignDatabase.get(context)) {
     private val dao get() = db.dao()
 
     fun list(): Flow<List<Conversation>> = dao.allConversations().map { rows -> rows.map { Conversation(it.id, it.title, it.updatedAt) } }
