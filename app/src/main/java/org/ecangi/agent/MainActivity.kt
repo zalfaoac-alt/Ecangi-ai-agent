@@ -26,7 +26,10 @@ import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.ClipEntry
+import android.content.ClipData
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,7 +57,7 @@ class MainActivity : AppCompatActivity() {
             val languageVm: SettingsViewModel = viewModel()
             IgnacioTheme {
                 val vm: ChatViewModel = viewModel()
-                val clipboard = LocalClipboardManager.current
+                val clipboard = LocalClipboard.current
                 val snackbarHostState = remember { SnackbarHostState() }
                 val ui by vm.state.collectAsStateWithLifecycle()
                 val settingsVm = languageVm
@@ -348,11 +351,13 @@ Row(
                                                 style = MaterialTheme.typography.bodyMedium)
                                         }
                                         TextButton(onClick = {
-                                            clipboard.setText(AnnotatedString(line.content))
-                                            scope.launch { snackbarHostState.showSnackbar("تم النسخ") }
+                                            scope.launch(Dispatchers.Main) {
+                                                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Ignacio Chat", line.content)))
+                                                snackbarHostState.showSnackbar("تم النسخ")
+                                            }
                                         }) {
-                                            Icon(Icons.Default.ContentCopy, contentDescription = "نسخ",
-                                                modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Default.ContentCopy, contentDescription = "نسخ", modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
                                             Text("نسخ", style = MaterialTheme.typography.labelSmall)
                                         }
                                         Spacer(Modifier.height(12.dp))
