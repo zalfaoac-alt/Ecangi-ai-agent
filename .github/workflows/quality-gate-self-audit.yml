@@ -1,7 +1,7 @@
 name: Quality Gate Self-Audit
 on:
   workflow_run:
-    workflows: ["Sovereign Quality Gate (6 Phases)"]
+    workflows: ["Sovereign Quality Gate (6 Phases - Self-Adapting)"]
     types: [completed]
 permissions:
   contents: read
