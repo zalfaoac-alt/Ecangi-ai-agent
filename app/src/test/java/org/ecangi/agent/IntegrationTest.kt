@@ -17,6 +17,35 @@ import org.junit.Test
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class IntegrationTest {
+    @Test fun repositoryAppendsMessagesInOrderAndUpdatesConversationTitle() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, SovereignDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            val repo = RoomChatRepository(context, db)
+            val conversation = repo.create()
+            repo.append(conversation.id, ChatLine("user", "First request"))
+            repo.append(conversation.id, ChatLine("assistant", "First answer"))
+            repo.append(conversation.id, ChatLine("user", "Second request"))
+            assertEquals(listOf("First request", "First answer", "Second request"),
+                repo.read(conversation.id).first().map { it.content })
+            assertEquals("First request", repo.list().first().single().title)
+        } finally { db.close() }
+    }
+
+    @Test fun repositoryRejectsAppendToNonexistentConversation() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, SovereignDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            val repo = RoomChatRepository(context, db)
+            try {
+                repo.append("missing-chat", ChatLine("user", "should-not-store"))
+                fail("Appending to missing chat must fail")
+            } catch (expected: IllegalStateException) {
+                assertEquals(emptyList<ChatLine>(), repo.read("missing-chat").first())
+            }
+        } finally { db.close() }
+    }
+
     @Test fun routerRejectsInvalidGroqResponseAndUsesDeepSeek() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val called = mutableListOf<String>()
