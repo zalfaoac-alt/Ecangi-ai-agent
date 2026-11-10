@@ -86,7 +86,7 @@ class AgentForegroundService : Service() {
                     403 -> "خطأ 403: الحساب لا يملك صلاحيات الوصول لهذا النموذج."
                     429 -> "خطأ 429: تم تجاوز حد الاستخدام، يرجى المحاولة لاحقاً."
                     400 -> "خطأ 400: طلب غير صالح (قد يكون اسم النموذج غير مدعوم)."
-                    else -> "خطأ Groq API: الكود ${e.statusCode} - التفاصيل: ${e.errorBody}"
+                    else -> "خطأ Groq API: الكود ${e.statusCode}"
                 }
                 // Use the existing Room chat repository to surface the error.
                 runCatching {
