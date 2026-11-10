@@ -65,18 +65,21 @@ class IntegrationTest {
         assertEquals("gemini", router.lastUsedProvider)
     }
 
-    @Test fun roomPersistsMessageAcrossFileDatabaseReopen() = runBlocking {
+    @Test fun roomRepositoryPersistsSubmittedChatAcrossDatabaseReopen() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val file = "room-reopen-" + System.nanoTime() + ".db"
-        val id = "chat-" + System.nanoTime()
         val db = Room.databaseBuilder(context, SovereignDatabase::class.java, file).allowMainThreadQueries().build()
+        val chatId: String
         try {
-            db.dao().insertConversation(ConversationEntity(id, "Test", 1L))
-            db.dao().insertChatLine(ChatLineEntity(id, 1, "user", "hello"))
+            val repo = RoomChatRepository(context, db)
+            chatId = repo.create().id
+            repo.append(chatId, ChatLine("user", "hello"))
+            assertEquals("hello", repo.read(chatId).first().single().content)
         } finally { db.close() }
         val reopened = Room.databaseBuilder(context, SovereignDatabase::class.java, file).allowMainThreadQueries().build()
         try {
-            val messages = reopened.dao().chatLines(id).first()
+            val repo = RoomChatRepository(context, reopened)
+            val messages = repo.read(chatId).first()
             assertEquals(1, messages.size)
             assertEquals("user", messages.single().role)
             assertEquals("hello", messages.single().content)
