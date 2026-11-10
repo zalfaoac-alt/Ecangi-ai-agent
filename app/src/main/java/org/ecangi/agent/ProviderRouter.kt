@@ -52,5 +52,5 @@ class ProviderRouter(context: Context) : ChatTransport {
     }
 }
 
-class ProviderHttpException(val statusCode: Int, val providerName: String) :
+class ProviderHttpException(val statusCode: Int, val providerName: String, val serverMessage: String = "") :
     Exception("$providerName HTTP $statusCode")
