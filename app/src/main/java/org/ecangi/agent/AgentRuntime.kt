@@ -28,7 +28,7 @@ interface ChatTransport {
 }
 
 class GroqTransport : ChatTransport {
-    private val modelName = "allam-2-7b"
+    private val modelName = "llama-3.3-70b-versatile"
 
     private val service = Retrofit.Builder()
         .client(OkHttpClient.Builder().readTimeout(120, TimeUnit.SECONDS).callTimeout(130, TimeUnit.SECONDS).build())
