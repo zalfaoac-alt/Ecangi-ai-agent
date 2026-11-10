@@ -47,6 +47,13 @@ class IntegrationTest {
     @Test fun imagePayloadRoutesExclusivelyToGemini() {
         val turns = JSONArray().put(JSONObject().put("role", "user").put("content", "inspect [IGNACIO_IMAGE_JPEG_BASE64]AA=="))
         assertEquals(listOf("gemini"), ProviderRoutingPolicy.order(turns))
+        assertFalse(ProviderRoutingPolicy.order(turns).contains("groq"))
+    }
+    @Test fun imageMarkerInEarlierTurnStillForcesGemini() {
+        val turns = JSONArray()
+            .put(JSONObject().put("role", "user").put("content", "[IGNACIO_IMAGE_JPEG_BASE64]AA=="))
+            .put(JSONObject().put("role", "user").put("content", "Describe the image"))
+        assertEquals(listOf("gemini"), ProviderRoutingPolicy.order(turns))
     }
     @Test fun textRoutingHasDeterministicFallbackCandidates() {
         val candidates = ProviderRoutingPolicy.order(JSONArray())
