@@ -28,7 +28,26 @@ interface ChatTransport {
 }
 
 class GroqTransport : ChatTransport {
-    private val modelName = "llama-3.3-70b-versatile"
+    /** Only text-generating chat models are eligible; moderation/guard models are excluded. */
+    fun discoverModel(key: String): String {
+        require(key.isNotBlank()) { "Groq API key required" }
+        val response = service.models("Bearer $key").execute()
+        if (!response.isSuccessful) {
+            response.errorBody()?.close()
+            throw GroqHttpException(response.code())
+        }
+        val models = JSONObject(response.body() ?: error("Empty Groq models response"))
+            .getJSONArray("data")
+        val available = (0 until models.length()).map { models.getJSONObject(it) }
+            .filter { it.optBoolean("active", true) }
+            .map { it.optString("id") }
+            .filter { it.isNotBlank() && it.contains("llama", true).or(it.contains("allam", true)) &&
+                !listOf("guard", "moderation", "safeguard", "whisper", "tts", "audio", "vision", "embedding").any { term -> it.contains(term, true) } }
+        return available.firstOrNull { it == "llama-3.3-70b-versatile" }
+            ?: available.firstOrNull { it == "allam-2-7b" }
+            ?: available.firstOrNull()
+            ?: throw IllegalStateException("No eligible Groq chat model found in /models")
+    }
 
     private val service = Retrofit.Builder()
         .client(OkHttpClient.Builder().readTimeout(120, TimeUnit.SECONDS).callTimeout(130, TimeUnit.SECONDS).build())
@@ -47,6 +66,7 @@ class GroqTransport : ChatTransport {
         AgentReasoningLoop.trimContext(messages).forEach {
             boundedTurns.put(JSONObject().put("role", it.role).put("content", it.content))
         }
+        val modelName = discoverModel(key)
         val request = JSONObject()
             .put("model", modelName)
             .put("temperature", 0.1)
@@ -82,8 +102,12 @@ fun runGroqDiagnostic(context: android.content.Context): String {
     val apiKey = GroqKeyStore(context, "groq").read()
     if (apiKey.isBlank()) return "Failed: Groq key missing"
     return try {
-        GroqTransport().ask(apiKey, JSONArray().put(JSONObject().put("role", "user").put("content", "Reply with a JSON object containing answer: ok")))
-        "Success: Groq chat completion"
+        val transport = GroqTransport()
+        val model = transport.discoverModel(apiKey)
+        val response = transport.ask(apiKey, JSONArray().put(JSONObject().put("role", "system").put("content", "Reply ONLY with a JSON object."))
+            .put(JSONObject().put("role", "user").put("content", "Reply with a JSON object containing answer: ok")))
+        JSONObject(response)
+        "Success: Groq chat completion ($model)"
     } catch (e: GroqHttpException) {
         "Failed: Groq HTTP ${e.statusCode}"
     } catch (e: Exception) {
