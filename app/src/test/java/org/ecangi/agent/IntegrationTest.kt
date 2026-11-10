@@ -17,6 +17,54 @@ import org.junit.Test
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class IntegrationTest {
+    @Test fun injectedRouterFallsBackFromGroqFailureToDeepSeek() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val called = mutableListOf<String>()
+        val groq = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                called.add("groq")
+                throw java.io.IOException("simulated upstream failure")
+            }
+        }
+        val deepseek = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                called.add("deepseek")
+                return """{"type":"final","answer":"deepseek-response"}"""
+            }
+        }
+        val router = SmartRouter(context,
+            providers = listOf("groq" to groq, "deepseek" to deepseek),
+            credentialProvider = { "test-credential" },
+            providerEnabled = { true },
+            enforceCredentialFormat = false
+        )
+        val answer = router.ask("", JSONArray().put(JSONObject().put("role", "user").put("content", "hello")))
+        assertEquals(listOf("groq", "deepseek"), called)
+        assertEquals("deepseek", router.lastUsedProvider)
+        assertEquals("deepseek-response", JSONObject(answer).getString("answer"))
+    }
+
+    @Test fun injectedRouterNeverSendsImageToTextProvider() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val called = mutableListOf<String>()
+        fun fake(name: String) = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                called.add(name)
+                return """{"type":"final","answer":"vision-response"}"""
+            }
+        }
+        val router = SmartRouter(context,
+            providers = listOf("groq" to fake("groq"), "gemini" to fake("gemini")),
+            credentialProvider = { "test-credential" },
+            providerEnabled = { true },
+            enforceCredentialFormat = false
+        )
+        val turns = JSONArray().put(JSONObject().put("role", "user").put("content", "[IGNACIO_IMAGE_JPEG_BASE64]AA=="))
+        assertEquals("vision-response", JSONObject(router.ask("", turns)).getString("answer"))
+        assertEquals(listOf("gemini"), called)
+        assertEquals("gemini", router.lastUsedProvider)
+    }
+
     @Test fun roomPersistsMessageAcrossFileDatabaseReopen() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val file = "room-reopen-" + System.nanoTime() + ".db"
