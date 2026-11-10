@@ -78,7 +78,7 @@ class ProviderSettings(private val context: Context) {
     fun enabled(provider: String): Boolean =
         prefs.getBoolean("enabled_$provider", provider == "groq")
     fun setEnabled(provider: String, enabled: Boolean) {
-        require(provider in setOf("groq", "gemini", "openrouter", "cloudflare"))
+        require(provider in setOf("groq", "gemini", "openrouter", "cloudflare", "deepseek"))
         check(prefs.edit().putBoolean("enabled_$provider", enabled).commit())
     }
     fun unrestrictedSearch(): Boolean = prefs.getBoolean("searxng_search", false)
