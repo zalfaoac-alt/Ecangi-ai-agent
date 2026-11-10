@@ -7,6 +7,8 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentHashMap
 
+class AllProvidersUnavailableException : IllegalStateException("جميع مزودي الذكاء الاصطناعي غير متاحين حالياً. يرجى التحقق من اتصالك بالإنترنت أو مفاتيح API.")
+
 /** Credential-driven model routing. Tool execution remains in AgentReasoningLoop. */
 class SmartRouter(context: Context) : ChatTransport {
     private val app = context.applicationContext
@@ -61,7 +63,7 @@ class SmartRouter(context: Context) : ChatTransport {
             reason == null
         }
         if (candidates.isEmpty()) {
-            throw IllegalStateException("No eligible providers. " + excluded.joinToString("; "))
+            throw AllProvidersUnavailableException()
         }
         for (name in candidates) {
             try {
@@ -84,6 +86,6 @@ class SmartRouter(context: Context) : ChatTransport {
                 // No tool action is executed by the router; switching transports is safe here.
             }
         }
-        throw IllegalStateException("Provider requests failed: " + errors.joinToString("; ") + if (excluded.isNotEmpty()) "; Excluded: " + excluded.joinToString("; ") else "")
+        throw AllProvidersUnavailableException()
     }
 }
