@@ -53,7 +53,15 @@ class LocalNotesTool(context: Context) : LocalAgentTool {
 }
 
 class AgentToolRegistry(tools: List<LocalAgentTool>) {
-    private val available = tools.associateBy { it.name }
+    private val available: Map<String, LocalAgentTool>
+    init {
+        require(tools.map { it.name }.toSet().size == tools.size) { "Duplicate tool registration" }
+        val supported = setOf("clock", "notes", "task_query", "arithmetic", "save_memory",
+            "read_memory", "open_app", "set_alarm", "web_search", "web_read",
+            "deep_research", "career_project_research", "send_sms", "make_call")
+        require(tools.all { it.name in supported }) { "Tool registered without HybridExecutionGate route" }
+        available = tools.associateBy { it.name }
+    }
     fun descriptions(): String = available.values.joinToString("\n") { "${it.name}: ${it.description}" }
     suspend fun invoke(call: ToolCall): ToolOutcome {
         val tool = available[call.name] ?: return ToolOutcome(call.name, "Unknown tool", false)
