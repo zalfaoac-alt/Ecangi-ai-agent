@@ -29,7 +29,15 @@ internal object ProviderHttp {
         headers.forEach { (name, value) -> request.header(name, value) }
         client.newCall(request.post(payload.toString().toRequestBody("application/json".toMediaType())).build())
             .execute().use { response ->
-                if (!response.isSuccessful) throw ProviderHttpException(response.code, provider)
+                if (!response.isSuccessful) {
+                    val detail = runCatching {
+                        val raw = response.body?.string().orEmpty().take(1500)
+                        val obj = JSONObject(raw)
+                        val err = obj.optJSONObject("error")
+                        (err?.optString("message") ?: obj.optString("message")).take(180)
+                    }.getOrDefault("")
+                    throw ProviderHttpException(response.code, provider, detail)
+                }
                 return JSONObject(response.body?.string() ?: error("Empty $provider response"))
             }
     }
