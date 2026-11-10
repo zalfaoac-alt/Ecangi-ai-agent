@@ -41,8 +41,7 @@ class SmartRouter(context: Context) : ChatTransport {
             turns.optJSONObject(it)?.optString("content")?.contains("[IGNACIO_VIDEO") == true
         }
         // Image/video payloads are Gemini-only. No silent downgrade to a text-only model.
-        val order = if (hasImage || hasVideo) listOf("gemini")
-            else listOf("groq", "deepseek", "openrouter", "gemini", "cloudflare")
+        val order = ProviderRoutingPolicy.order(turns)
         val now = System.currentTimeMillis()
         val errors = mutableListOf<String>()
         val excluded = mutableListOf<String>()
@@ -73,6 +72,7 @@ class SmartRouter(context: Context) : ChatTransport {
         for (name in candidates) {
             try {
                 val answer = requireNotNull(adapters[name]).ask(GroqKeyStore(app, name).read(), turns)
+                check(ProviderRoutingPolicy.isAgentResponseValid(answer)) { "Invalid agent response contract" }
                 lastUsedProvider = name
                 lastSuccessful.set(name)
                 retryAfter.remove(name)
