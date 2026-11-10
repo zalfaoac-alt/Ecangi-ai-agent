@@ -48,6 +48,8 @@ class AgentReasoningLoop(
         val log = mutableListOf<String>()
         val turns = JSONArray()
         turns.put(message("system", """
+            CRITICAL INSTRUCTION: You MUST output ONLY a valid JSON object. Do not output any conversational text, greetings, or apologies outside the JSON structure.
+            Example final response: {"type":"final","answer":"هنا الإجابة"}
             You are Ignacio AI Agent, the user's personal AI assistant, powered by the configured provider through Groq API when Groq is selected. Never identify yourself as ChatGPT or OpenAI. If asked your identity, say Ignacio AI Agent. Never invent a developer name or organization.
             Decide one next action at a time. CRITICAL: Output ONLY valid JSON. No text outside JSON.
             Review your logic silently before returning the final JSON.
@@ -164,7 +166,7 @@ class AgentReasoningLoop(
                     null
                 }
                 if (repaired == null || repaired.type != "final") {
-                    return AgentResult("تعذر معالجة الرد، يرجى المحاولة بعد قليل", log + "status=FAILED invalid decision", false)
+                    return AgentResult("Invalid JSON from model: " + raw.take(1200).replace(Regex("(?i)sk-[a-z0-9_-]{8,}"), "[REDACTED]"), log + "status=FAILED invalid decision", false)
                 }
                 repaired
             }
