@@ -81,7 +81,7 @@ class WebSearchTool(private val apiKey: String, private val context: android.con
             check(response.isSuccessful) { "DuckDuckGo HTTP ${response.code}" }
             val html = response.body?.string().orEmpty()
             check(!html.contains("captcha", ignoreCase = true)) { "DuckDuckGo CAPTCHA: search unavailable" }
-            html.replace(Regex("(?s)<[^>]*>"), " ").replace(Regex("\\\\s+"), " ").take(4500)
+            html.replace(Regex("(?s)<[^>]*>"), " ").replace(Regex("\\s+"), " ").take(4500)
         }
     }
 }
