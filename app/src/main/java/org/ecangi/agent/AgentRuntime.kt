@@ -13,7 +13,7 @@ import retrofit2.http.Headers
 import retrofit2.http.POST
 import retrofit2.http.GET
 
-class GroqHttpException(val statusCode: Int, val errorBody: String?) : Exception("Groq API Error: $statusCode - $errorBody")
+class GroqHttpException(val statusCode: Int) : Exception("Groq HTTP $statusCode")
 
 interface GroqService {
     @GET("openai/v1/models")
@@ -28,7 +28,7 @@ interface ChatTransport {
 }
 
 class GroqTransport : ChatTransport {
-    private val modelName = "llama-3.1-8b-instant"
+    private val modelName = "allam-2-7b"
 
     private val service = Retrofit.Builder()
         .client(OkHttpClient.Builder().readTimeout(120, TimeUnit.SECONDS).callTimeout(130, TimeUnit.SECONDS).build())
@@ -54,7 +54,8 @@ class GroqTransport : ChatTransport {
             .put("messages", boundedTurns)
         var response = service.complete("Bearer $key", request.toString()).execute()
         if (!response.isSuccessful) {
-            throw GroqHttpException(response.code(), response.errorBody()?.string())
+            response.errorBody()?.close()
+            throw GroqHttpException(response.code())
         }
         val json = JSONObject(response.body() ?: error("Empty Groq response"))
         return json.getJSONArray("choices").getJSONObject(0)
@@ -76,30 +77,16 @@ class AgentRuntime(
 
 }
 
-/** Direct Groq network/authentication diagnostic; bypasses agent reasoning and tools. */
+/** Test the actual chat completion path and configured model. */
 fun runGroqDiagnostic(context: android.content.Context): String {
     val apiKey = GroqKeyStore(context, "groq").read()
-    if (apiKey.isBlank()) return "الفشل: لا يوجد مفتاح Groq محفوظ"
-    val connection = (java.net.URL("https://api.groq.com/openai/v1/models")
-        .openConnection() as java.net.HttpURLConnection)
+    if (apiKey.isBlank()) return "Failed: Groq key missing"
     return try {
-        connection.requestMethod = "GET"
-        connection.connectTimeout = 15000
-        connection.readTimeout = 30000
-        connection.setRequestProperty("Authorization", "Bearer $apiKey")
-        connection.setRequestProperty("Accept", "application/json")
-        val code = connection.responseCode
-        val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
-            ?.bufferedReader()?.use { it.readText() } ?: ""
-        if (code == 200) {
-            val data = JSONObject(body).getJSONArray("data")
-            val names = (0 until minOf(3, data.length())).map { data.getJSONObject(it).getString("id") }
-            "النجاح (200) — Available models: " + names.joinToString(", ")
-        }
-        else "الفشل ($code) — " + body.take(2000)
+        GroqTransport().ask(apiKey, JSONArray().put(JSONObject().put("role", "user").put("content", "Reply with a JSON object containing answer: ok")))
+        "Success: Groq chat completion"
+    } catch (e: GroqHttpException) {
+        "Failed: Groq HTTP ${e.statusCode}"
     } catch (e: Exception) {
-        "فشل الاتصال: " + e.javaClass.simpleName + ": " + (e.message ?: "unknown error")
-    } finally {
-        connection.disconnect()
+        "Failed: ${e.javaClass.simpleName}"
     }
 }
