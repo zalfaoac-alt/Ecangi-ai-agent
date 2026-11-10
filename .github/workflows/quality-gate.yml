@@ -82,7 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           gradle --no-daemon -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 :app:testDebugUnitTest
-          echo 'Unit tests: PASS (ignored regression inventory cases are NOT verified)' >> gate/summary.md
+          echo 'Unit test Gradle task: PASS; JUnit counts validated separately' >> gate/summary.md
       - name: phase5-recovery
         shell: bash
         run: |
@@ -113,6 +113,25 @@ jobs:
           with open('gate/junit-counts.md','w') as f:
               f.write(f'JUnit: total={total}, failed={failed}, skipped={skipped}, passed={total-failed-skipped}\\n')
           print(open('gate/junit-counts.md').read())
+          PY
+      - name: Enforce JUnit evidence and zero skipped tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob,xml.etree.ElementTree as ET
+          files=glob.glob('app/build/test-results/testDebugUnitTest/**/*.xml',recursive=True)
+          assert files, 'No JUnit XML reports found: fail closed'
+          total=failed=skipped=0
+          for p in files:
+              root=ET.parse(p).getroot()
+              total+=int(root.attrib.get('tests',0))
+              failed+=int(root.attrib.get('failures',0))+int(root.attrib.get('errors',0))
+              skipped+=int(root.attrib.get('skipped',0))
+          print(f'JUnit gate: total={total}, failed={failed}, skipped={skipped}')
+          assert total>0, 'Zero tests executed'
+          assert failed==0, f'{failed} failing tests'
+          assert skipped==0, f'{skipped} skipped tests: quality gate cannot certify unverified scenarios'
           PY
       - name: Upload JUnit XML
         if: always()
