@@ -45,6 +45,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun status(value: String) { mutable.value = mutable.value.copy(status = value) }
     fun saveKey(key: String): Boolean {
         val provider = mutable.value.provider
+        if (!ApiKeyFormat.isValid(provider, key)) {
+            status("Invalid key format")
+            return false
+        }
         val store = GroqKeyStore(getApplication(), provider)
         store.save(key)
         check(store.read() == key)
