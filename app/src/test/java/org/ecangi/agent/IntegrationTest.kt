@@ -17,6 +17,53 @@ import org.junit.Test
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class IntegrationTest {
+    @Test fun routerRejectsInvalidGroqResponseAndUsesDeepSeek() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val called = mutableListOf<String>()
+        fun fake(name: String, answer: String) = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                called.add(name)
+                return answer
+            }
+        }
+        val router = SmartRouter(context,
+            providers = listOf(
+                "groq" to fake("groq", """{"error":"bad response"}"""),
+                "deepseek" to fake("deepseek", """{"type":"final","answer":"recovered"}""")
+            ),
+            credentialProvider = { "test-credential" },
+            providerEnabled = { true },
+            enforceCredentialFormat = false
+        )
+        val answer = router.ask("", JSONArray().put(JSONObject().put("role", "user").put("content", "hello")))
+        assertEquals(listOf("groq", "deepseek"), called)
+        assertEquals("recovered", JSONObject(answer).getString("answer"))
+    }
+
+    @Test fun routerFailsClosedForImageWhenGeminiIsUnavailable() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        var groqCalls = 0
+        val groq = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                groqCalls++
+                return """{"type":"final","answer":"should-not-run"}"""
+            }
+        }
+        val router = SmartRouter(context,
+            providers = listOf("groq" to groq),
+            credentialProvider = { "test-credential" },
+            providerEnabled = { true },
+            enforceCredentialFormat = false
+        )
+        val turns = JSONArray().put(JSONObject().put("role", "user").put("content", "[IGNACIO_IMAGE_JPEG_BASE64]AA=="))
+        try {
+            router.ask("", turns)
+            fail("Image request must not silently fall back to a text-only provider")
+        } catch (expected: VisionProviderUnavailableException) {
+            assertEquals(0, groqCalls)
+        }
+    }
+
     @Test fun injectedRouterFallsBackFromGroqFailureToDeepSeek() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val called = mutableListOf<String>()
