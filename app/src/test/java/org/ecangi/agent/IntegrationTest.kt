@@ -203,6 +203,53 @@ class IntegrationTest {
         }
     }
 
+
+    @Test fun http500FromGroqFallsBackToDeepSeek() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val called = mutableListOf<String>()
+        val groq = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                called += "groq"
+                throw ProviderHttpException(500, "simulated server error")
+            }
+        }
+        val deepseek = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                called += "deepseek"
+                return """{"type":"final","answer":"recovered"}"""
+            }
+        }
+        val router = SmartRouter(context, listOf("groq" to groq, "deepseek" to deepseek),
+            credentialProvider = { "test-credential" }, providerEnabled = { true },
+            enforceCredentialFormat = false)
+        val result = JSONObject(router.ask("", JSONArray().put(JSONObject().put("role", "user").put("content", "hello"))))
+        assertEquals(listOf("groq", "deepseek"), called)
+        assertEquals("recovered", result.getString("answer"))
+        assertEquals("deepseek", router.lastUsedProvider)
+    }
+
+    @Test fun bothProvidersFailWithArabicUnavailableMessage() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val called = mutableListOf<String>()
+        fun failing(name: String) = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                called += name
+                throw java.io.IOException("simulated upstream failure")
+            }
+        }
+        val router = SmartRouter(context,
+            listOf("groq" to failing("groq"), "deepseek" to failing("deepseek")),
+            credentialProvider = { "test-credential" }, providerEnabled = { true },
+            enforceCredentialFormat = false)
+        try {
+            router.ask("", JSONArray().put(JSONObject().put("role", "user").put("content", "hello")))
+            fail("Both providers failing must reject the request")
+        } catch (expected: AllProvidersUnavailableException) {
+            assertEquals(listOf("groq", "deepseek"), called)
+            assertTrue(expected.message.orEmpty().contains("جميع مزودي"))
+        }
+    }
+
     @Test fun injectedRouterFallsBackFromGroqFailureToDeepSeek() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val called = mutableListOf<String>()
