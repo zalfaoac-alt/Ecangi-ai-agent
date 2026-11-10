@@ -38,6 +38,15 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
                 if ("limit" in keys) require(args.get("limit").isJsonPrimitive && args.get("limit").asJsonPrimitive.isNumber && args.get("limit").asInt in 1..30) { "PLAN_VALIDATION_FAILED: task_query limit" }
                 ToolCall("task_query", args.toString())
             }
+            "contacts_read" -> {
+                require(Regex("(?i)\\b(contact|contacts|phonebook|address book)\\b|جهات الاتصال|الأسماء|الأرقام|رقم هاتف|ابحث عن رقم").containsMatchIn(goal)) {
+                    "SOVEREIGN_DENIED: explicit contacts lookup required"
+                }
+                require(keys == setOf("query")) { "PLAN_VALIDATION_FAILED: contacts_read arguments" }
+                val query = args.get("query").asString.trim()
+                require(query.length in 2..100) { "PLAN_VALIDATION_FAILED: contact query" }
+                ToolCall("contacts_read", JSONObject().put("query", query).toString())
+            }
             "send_sms" -> {
                 require(Regex("(?i)\\b(send|text|sms)\\b|أرسل|ابعث|رسالة نصية").containsMatchIn(goal)) {
                     "SOVEREIGN_DENIED: explicit SMS request required"
@@ -112,12 +121,18 @@ class HybridExecutionGate(private val registry: AgentToolRegistry, private val g
             }
             else -> throw IllegalArgumentException("PLAN_VALIDATION_FAILED: unsupported tool")
         }
-        if (name == "send_sms" || name == "make_call") {
+        if (name == "send_sms" || name == "make_call" || name == "contacts_read") {
             val guard = actionGuard ?: return ToolOutcome(name, "SOVEREIGN_DENIED: missing durable action guard", false)
-            val destination = args.get("destination").asString
-            val content = if (name == "send_sms") args.get("message").asString else "CALL"
-            val approvalContent = if (name == "send_sms") content else "CALL:" + destination
-            require(destination == args.get("destination").asString && (name != "send_sms" || content == args.get("message").asString)) { "SOVEREIGN_DENIED: approval arguments changed" }
+            val destination = if (name == "contacts_read") args.get("query").asString.trim()
+                else args.get("destination").asString
+            val content = when (name) {
+                "send_sms" -> args.get("message").asString
+                "contacts_read" -> "CONTACTS:" + destination
+                else -> "CALL"
+            }
+            val approvalContent = if (name == "make_call") "CALL:" + destination else content
+            require(destination == (if (name == "contacts_read") args.get("query").asString.trim() else args.get("destination").asString) &&
+                (name != "send_sms" || content == args.get("message").asString)) { "SOVEREIGN_DENIED: approval arguments changed" }
             val plan = JSONObject().put("tool", name).put("destination", destination)
                 .put("content", approvalContent).put("arguments", JSONObject(args.toString()))
                 .put("taskId", guard.approvalTaskId)
