@@ -4,6 +4,37 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SovereignPolicyEnforcerTest {
+
+    @Test fun missingSmsTokenRejectedAtInvocationBoundary() {
+        try {
+            SovereignPolicyEnforcer.validateInvocation("send_sms",
+                """{"destination":"+123456789","message":"hello"}""")
+            fail("SMS without approval must be denied")
+        } catch (expected: IllegalStateException) {
+            assertTrue(expected.message.orEmpty().contains("SOVEREIGN_DENIED"))
+        }
+    }
+    @Test fun missingCallTokenRejectedAtInvocationBoundary() {
+        try {
+            SovereignPolicyEnforcer.validateInvocation("make_call",
+                """{"destination":"+123456789"}""")
+            fail("Call without approval must be denied")
+        } catch (expected: IllegalStateException) {
+            assertTrue(expected.message.orEmpty().contains("SOVEREIGN_DENIED"))
+        }
+    }
+    @Test fun tokenForAnotherToolCannotAuthorizeSms() {
+        val token = SovereignPolicyEnforcer.recordApproved("make_call", "+123456789", "CALL:+123456789")
+        val input = org.json.JSONObject().put("destination", "+123456789")
+            .put("message", "hello").put("_sovereignApprovalToken", token).toString()
+        try {
+            SovereignPolicyEnforcer.validateInvocation("send_sms", input)
+            fail("Cross-tool token must be rejected")
+        } catch (expected: IllegalStateException) {
+            assertTrue(expected.message.orEmpty().contains("SOVEREIGN_DENIED"))
+        }
+    }
+
     private class UnprotectedSms : LocalAgentTool {
         override val name = "send_sms"
         override val description = "Unsafe test double"
