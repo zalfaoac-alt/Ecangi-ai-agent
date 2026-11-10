@@ -51,12 +51,14 @@ jobs:
               @Test fun intentionalFailure() { fail("GATE_MUTATION_EXPECTED_FAILURE") }
           }
           EOF
+          # Verify the unmodified test suite first; infrastructure errors must not count as successful mutation detection.
+          gradle --no-daemon -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 :app:testDebugUnitTest > mutation/baseline-tests.log 2>&1 || { echo 'BLOCKED: baseline unit tests failed; inspect baseline-tests.log' | tee mutation/test-result.txt; exit 1; }
           set +e
           gradle --no-daemon -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 :app:testDebugUnitTest --tests org.ecangi.agent.GateMutationSentinelTest > mutation/test.log 2>&1
           result=$?
           set -e
           if [ "$result" -eq 0 ]; then echo 'FAIL: intentionally failing test passed' | tee mutation/test-result.txt; exit 1; fi
-          if ! grep -q 'GATE_MUTATION_EXPECTED_FAILURE' mutation/test.log; then
+          if ! grep -q 'GATE_MUTATION_EXPECTED_FAILURE' mutation/test.log && ! grep -R -q 'GATE_MUTATION_EXPECTED_FAILURE' app/build/test-results/testDebugUnitTest/; then
             echo 'INCONCLUSIVE: Gradle failed for a reason other than the injected test' | tee mutation/test-result.txt
             exit 1
           fi
