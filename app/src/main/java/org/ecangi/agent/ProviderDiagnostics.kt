@@ -6,6 +6,20 @@ import org.json.JSONObject
 
 /** Diagnostic requests can consume provider quota; run only on explicit user action. */
 object ProviderDiagnostics {
+    private val events = java.util.ArrayDeque<JSONObject>()
+    @Synchronized fun record(provider: String, url: String, model: String, httpCode: Int?, detail: String) {
+        // Export only normalized error categories; never export raw provider response bodies.
+        val safe = if (detail.startsWith("HTTP ")) detail.take(24) else detail.substringBefore(":").take(60)
+        if (events.size >= 200) events.removeFirst()
+        events.addLast(JSONObject().put("time", System.currentTimeMillis())
+            .put("provider", provider).put("url", url).put("model", model)
+            .put("httpCode", httpCode ?: JSONObject.NULL).put("detail", safe))
+    }
+    @Synchronized fun exportJson(): String {
+        val arr = JSONArray()
+        events.forEach { arr.put(it) }
+        return JSONObject().put("schema", "ignacio-diagnostics-v1").put("events", arr).toString(2)
+    }
     val names = listOf("groq", "gemini", "openrouter", "cloudflare", "deepseek")
     fun testConnection(context: Context, name: String): String {
         require(name in names)
