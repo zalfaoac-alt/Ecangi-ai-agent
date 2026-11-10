@@ -7,6 +7,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import org.json.JSONArray
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
@@ -21,17 +22,22 @@ class SearXNGProvider(private val client: OkHttpClient) {
         for (instance in instances) {
             try {
                 val url = instance + "/search?q=" + URLEncoder.encode(query, "UTF-8") + "&format=json"
-                val result = client.newCall(Request.Builder().url(url)
-                    .header("Accept", "application/json").get().build()).execute().use { response ->
+                val request = Request.Builder()
+                    .url(url)
+                    .header("Accept", "application/json")
+                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+                    .get().build()
+                client.newCall(request).execute().use { response ->
                     check(response.isSuccessful) { "HTTP ${response.code}" }
-                    val items = JSONObject(response.body?.string().orEmpty()).getJSONArray("results")
-                    check(items.length() > 0) { "Empty results" }
-                    (0 until minOf(5, items.length())).joinToString("\n") { index ->
+                    val bodyString = response.body?.string().orEmpty()
+                    val jsonObject = JSONObject(bodyString)
+                    val items = jsonObject.optJSONArray("results") ?: JSONArray()
+                    if (items.length() == 0) throw IllegalStateException("No results found")
+                    return (0 until minOf(5, items.length())).joinToString("\n") { index ->
                         val item = items.getJSONObject(index)
                         "${index + 1}. ${item.optString("title")}\n${item.optString("url")}\n${item.optString("content").take(1000)}"
                     }
                 }
-                return result
             } catch (e: Exception) {
                 failures.add(instance.substringAfter("https://") + ": " + e.javaClass.simpleName)
             }
