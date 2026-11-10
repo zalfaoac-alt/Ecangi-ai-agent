@@ -17,15 +17,22 @@ object GlobalNotifications {
 }
 
 class IgnacioNotificationListenerService : NotificationListenerService() {
-    override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn == null || sbn.packageName == packageName) return
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        // Rehydrate active notifications when Android reconnects the listener.
+        runCatching { activeNotifications?.forEach { capture(it) } }
+    }
+    private fun capture(sbn: StatusBarNotification) {
+        if (sbn.packageName == packageName) return
         val extras = sbn.notification.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().take(160)
         val body = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty().take(600)
         if (title.isBlank() && body.isBlank()) return
         GlobalNotifications.record(GlobalNotifications.Entry(sbn.packageName, title, body, sbn.postTime))
     }
-
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        if (sbn != null) capture(sbn)
+    }
     override fun onListenerDisconnected() {
         GlobalNotifications.clear()
         super.onListenerDisconnected()
