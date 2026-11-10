@@ -25,10 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.ClipEntry
-import android.content.ClipData
+import androidx.compose.ui.platform.LocalClipboardManager
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.*
@@ -57,7 +54,7 @@ class MainActivity : AppCompatActivity() {
             val languageVm: SettingsViewModel = viewModel()
             IgnacioTheme {
                 val vm: ChatViewModel = viewModel()
-                val clipboard = LocalClipboard.current
+                val clipboard = LocalClipboardManager.current
                 val snackbarHostState = remember { SnackbarHostState() }
                 val ui by vm.state.collectAsStateWithLifecycle()
                 val settingsVm = languageVm
@@ -352,11 +349,11 @@ Row(
                                         }
                                         TextButton(onClick = {
                                             scope.launch(Dispatchers.Main) {
-                                                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Ignacio Chat", line.content)))
+                                                clipboard.setText(AnnotatedString(line.content))
                                                 snackbarHostState.showSnackbar("تم النسخ")
                                             }
                                         }) {
-                                            Icon(Icons.Default.ContentCopy, contentDescription = "نسخ", modifier = Modifier.size(16.dp))
+                                            Text("⧉", style = MaterialTheme.typography.labelMedium)
                                             Spacer(Modifier.width(4.dp))
                                             Text("نسخ", style = MaterialTheme.typography.labelSmall)
                                         }
