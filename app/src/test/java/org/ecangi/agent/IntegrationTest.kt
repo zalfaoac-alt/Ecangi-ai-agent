@@ -210,7 +210,7 @@ class IntegrationTest {
         val groq = object : ChatTransport {
             override fun ask(key: String, turns: JSONArray): String {
                 called += "groq"
-                throw ProviderHttpException(500, "simulated server error")
+                throw ProviderHttpException(500, "groq", "simulated server error")
             }
         }
         val deepseek = object : ChatTransport {
