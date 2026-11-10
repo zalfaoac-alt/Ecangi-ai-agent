@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Credential-driven model routing. Tool execution remains in AgentReasoningLoop. */
 class SmartRouter(context: Context) : ChatTransport {
     private val app = context.applicationContext
+    private val settings = ProviderSettings(app)
     private val adapters: Map<String, ChatTransport> = mapOf(
         "groq" to GroqTransport(),
         "deepseek" to DeepSeekProvider(),
@@ -37,8 +38,9 @@ class SmartRouter(context: Context) : ChatTransport {
         val order = if (hasImage || hasVideo) listOf("gemini")
             else listOf("groq", "deepseek", "openrouter", "gemini", "cloudflare")
         val now = System.currentTimeMillis()
+        val errors = mutableListOf<String>()
         val candidates = order.filter { name ->
-            (retryAfter[name] ?: 0L) <= now &&
+            settings.enabled(name) && (retryAfter[name] ?: 0L) <= now &&
                 runCatching {
                     GroqKeyStore(app, name).read().isNotBlank() &&
                         (name != "cloudflare" || CloudflareAccountSettings(app).accountId().isNotBlank())
@@ -62,10 +64,12 @@ class SmartRouter(context: Context) : ChatTransport {
                     else -> null
                 }
                 if (code == 429 || code == 503) retryAfter[name] = System.currentTimeMillis() + COOLDOWN_MS
-                Log.w("IgnacioRouter", "Provider $name unavailable: " + (code?.toString() ?: e.javaClass.simpleName))
+                val safeReason = if (code != null) "HTTP $code" else e.javaClass.simpleName
+                errors.add("$name: $safeReason")
+                Log.w("IgnacioRouter", "Provider $name unavailable: $safeReason")
                 // No tool action is executed by the router; switching transports is safe here.
             }
         }
-        throw IllegalStateException("جميع الخدمات غير متاحة حالياً، يرجى المحاولة لاحقاً")
+        throw IllegalStateException("Provider requests failed: " + errors.joinToString("; "))
     }
 }
