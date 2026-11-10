@@ -141,7 +141,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                         }.onFailure { Log.e("IgnacioMemory", "Memory persistence error: " + it.javaClass.simpleName) }
                     }
                 }
-                status(if (result.succeeded) SmartRouter.currentProvider()?.let { "تم استخدام $it بنجاح" }.orEmpty() else "Tool execution failed; see response.")
+                status(if (result.succeeded) SmartRouter.currentProvider()?.let { "تم استخدام $it بنجاح" }.orEmpty() else if (result.answer.startsWith("Invalid JSON from model:")) result.answer else "Tool execution failed; see response.")
             }
         } catch (e: Exception) {
             val causes = generateSequence(e as Throwable?) { it.cause }.take(8).toList()
