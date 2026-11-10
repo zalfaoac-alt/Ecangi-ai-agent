@@ -1,0 +1,163 @@
+name: Sovereign Quality Gate (6 Phases - Self-Adapting)
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      skip_phase_1: {type: boolean, default: false}
+      skip_phase_2: {type: boolean, default: false}
+      skip_phase_3: {type: boolean, default: false}
+      skip_phase_4: {type: boolean, default: false}
+      skip_phase_5: {type: boolean, default: false}
+      skip_phase_6: {type: boolean, default: false}
+permissions:
+  contents: write
+concurrency:
+  group: sovereign-quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SKIP_PHASE_1: ${{ inputs.skip_phase_1 || vars.SKIP_PHASE_1 || 'false' }}
+      SKIP_PHASE_2: ${{ inputs.skip_phase_2 || vars.SKIP_PHASE_2 || 'false' }}
+      SKIP_PHASE_3: ${{ inputs.skip_phase_3 || vars.SKIP_PHASE_3 || 'false' }}
+      SKIP_PHASE_4: ${{ inputs.skip_phase_4 || vars.SKIP_PHASE_4 || 'false' }}
+      SKIP_PHASE_5: ${{ inputs.skip_phase_5 || vars.SKIP_PHASE_5 || 'false' }}
+      SKIP_PHASE_6: ${{ inputs.skip_phase_6 || vars.SKIP_PHASE_6 || 'false' }}
+      EXPERIMENT: ${{ startsWith(github.ref_name, 'experiment/') || startsWith(github.ref_name, 'wip/') || startsWith(github.ref_name, 'try/') }}
+      SIGNING_BASE64: ${{ secrets.IGNACIO_KEYSTORE_BASE64 }}
+      GROQ_AVAILABLE: ${{ secrets.GROQ_API_KEY != '' }}
+      SIGNING_PASSWORD: ${{ secrets.IGNACIO_KEYSTORE_PASSWORD }}
+      SIGNING_ALIAS: ${{ secrets.IGNACIO_KEY_ALIAS }}
+      SIGNING_KEY_PASSWORD: ${{ secrets.IGNACIO_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare gate audit
+        run: |
+          mkdir -p gate
+          printf '# Sovereign Quality Gate\n\nRun: %s\n\n' "$GITHUB_RUN_ID" > gate/summary.md
+          echo '[]' > gate/stages.json
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: phase1-input-validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EXPERIMENT" == "true" || "$SKIP_PHASE_1" == "true" ]]; then echo 'Phase 1 skipped: experiment or owner flag' >> gate/summary.md; exit 0; fi
+          test -f app/src/main/java/org/ecangi/agent/ApiKeyFormat.kt
+          test -f app/src/test/java/org/ecangi/agent/ApiKeyFormatTest.kt
+          echo 'Phase 1: source and tests present' >> gate/summary.md
+          echo 'API credentials are optional for offline tests; enter them in Android settings.' >> gate/summary.md
+      - name: phase2-preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EXPERIMENT" == "true" || "$SKIP_PHASE_2" == "true" ]]; then echo 'Phase 2 skipped: experiment or owner flag' >> gate/summary.md; exit 0; fi
+          grep -q 'preflightCheck' app/src/main/java/org/ecangi/agent/SmartRouter.kt
+          echo 'Phase 2: preflight implementation present (behavior tested in phase 4)' >> gate/summary.md
+      - name: phase3-discovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EXPERIMENT" == "true" || "$SKIP_PHASE_3" == "true" ]]; then echo 'Phase 3 skipped: experiment or owner flag' >> gate/summary.md; exit 0; fi
+          grep -q 'discoverModel' app/src/main/java/org/ecangi/agent/AgentRuntime.kt
+          grep -q 'discoverModel' app/src/main/java/org/ecangi/agent/GeminiProvider.kt
+          grep -q 'discoverModel' app/src/main/java/org/ecangi/agent/OpenRouterProvider.kt
+          echo 'Phase 3: model discovery implementations present; live discovery skipped (offline CI).' >> gate/summary.md
+      - name: Compile Android (mandatory on all branches)
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon :app:compileDebugKotlin
+          echo 'Kotlin compilation: PASS' >> gate/summary.md
+      - name: phase4-tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EXPERIMENT" == "true" || "$SKIP_PHASE_4" == "true" ]]; then echo 'Phase 4 skipped: experiment or owner flag' >> gate/summary.md; exit 0; fi
+          gradle --no-daemon -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 :app:testDebugUnitTest --tests org.ecangi.agent.FullRegressionTest
+          gradle --no-daemon -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 :app:testDebugUnitTest
+          echo 'Unit tests: PASS (ignored regression inventory cases are NOT verified)' >> gate/summary.md
+      - name: phase5-recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EXPERIMENT" == "true" || "$SKIP_PHASE_5" == "true" ]]; then echo 'Phase 5 skipped: experiment or owner flag' >> gate/summary.md; exit 0; fi
+          test -f app/src/test/java/org/ecangi/agent/ProviderRoutingPolicyTest.kt
+          grep -q 'ProviderRoutingPolicy' app/src/main/java/org/ecangi/agent/SmartRouter.kt
+          echo 'Phase 5: routing regression coverage present' >> gate/summary.md
+      - name: phase6-diagnostics
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EXPERIMENT" == "true" || "$SKIP_PHASE_6" == "true" ]]; then echo 'Phase 6 skipped: experiment or owner flag' >> gate/summary.md; exit 0; fi
+          grep -q 'exportJson' app/src/main/java/org/ecangi/agent/ProviderDiagnostics.kt
+          echo 'Phase 6: redacted diagnostic export present' >> gate/summary.md
+      - name: Build APK (Debug without signing secrets; Release when configured)
+        if: ${{ env.EXPERIMENT != 'true' && github.event_name != 'pull_request' }}
+        shell: bash
+        env:
+          IGNACIO_KEYSTORE_PASSWORD: ${{ secrets.IGNACIO_KEYSTORE_PASSWORD }}
+          IGNACIO_KEY_ALIAS: ${{ secrets.IGNACIO_KEY_ALIAS }}
+          IGNACIO_KEY_PASSWORD: ${{ secrets.IGNACIO_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$SIGNING_BASE64" && -n "$SIGNING_PASSWORD" && -n "$SIGNING_ALIAS" && -n "$SIGNING_KEY_PASSWORD" ]]; then
+            printf '%s' "$SIGNING_BASE64" | base64 --decode > "$RUNNER_TEMP/ignacio-stable.keystore"
+            export IGNACIO_KEYSTORE_PATH="$RUNNER_TEMP/ignacio-stable.keystore"
+            gradle --no-daemon :app:assembleRelease
+            test -s app/build/outputs/apk/release/app-release.apk
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/release/app-release.apk
+            cp app/build/outputs/apk/release/app-release.apk Ignacio-AI-agent.apk
+            echo 'APK type: signed Release' >> gate/summary.md
+          else
+            echo '::warning::Signing secrets missing or incomplete; building Debug APK'
+            gradle --no-daemon :app:assembleDebug
+            test -s app/build/outputs/apk/debug/app-debug.apk
+            cp app/build/outputs/apk/debug/app-debug.apk Ignacio-AI-agent.apk
+            echo 'APK type: Debug (signing secrets unavailable)' >> gate/summary.md
+          fi
+          test -s Ignacio-AI-agent.apk
+      - name: Gate self-check and summary
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s gate/summary.md
+          printf '\nJob status before report: %s\n' "${{ job.status }}" >> gate/summary.md
+          if [[ "${{ job.status }}" != "success" ]]; then
+            echo 'Gate did not pass; inspect failed step logs.' >> gate/summary.md
+          fi
+          cat gate/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload gate report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-gate-report
+          path: gate/summary.md
+          if-no-files-found: error
+      - name: Upload APK artifact
+        if: success() && env.EXPERIMENT != 'true' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ignacio-Apk
+          path: Ignacio-AI-agent.apk
+          if-no-files-found: error
+      - name: Publish release after passing gate
+        if: success() && env.EXPERIMENT != 'true' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="gate-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:7}"
+          gh release create "$tag" Ignacio-AI-agent.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Ignacio gated build" --notes "Automated quality gate passed; on-device validation remains necessary." --prerelease

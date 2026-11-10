@@ -1,0 +1,70 @@
+name: Quality Gate Self-Audit
+on:
+  workflow_run:
+    workflows: ["Sovereign Quality Gate (6 Phases - Self-Adapting)"]
+    types: [completed]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact audited revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Validate YAML and structural invariants
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet pyyaml
+          python3 - <<'PY'
+          import yaml
+          from pathlib import Path
+          path = Path(".github/workflows/quality-gate.yml")
+          gate = yaml.safe_load(path.read_text())
+          assert isinstance(gate, dict)
+          jobs = gate.get("jobs", {})
+          assert "quality" in jobs
+          steps = jobs["quality"]["steps"]
+          names = [s.get("name","") for s in steps]
+          for n in ["phase1-input-validation","phase2-preflight","phase3-discovery",
+                    "phase4-tests","phase5-recovery","phase6-diagnostics",
+                    "Compile Android (mandatory on all branches)","Upload gate report"]:
+              assert n in names, f"Missing stage: {n}"
+          assert any("assembleRelease" in s.get("run","") for s in steps)
+          assert any("testDebugUnitTest" in s.get("run","") for s in steps)
+          assert all("SKIP_PHASE_"+str(i) in path.read_text() for i in range(1,7))
+          print("YAML and stage contract verified")
+          PY
+      - name: Check upstream conclusion and required artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+          UPSTREAM: ${{ github.event.workflow_run.conclusion }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit
+          printf '# Sovereign Gate Self-Audit\n\nUpstream run: %s\nConclusion: %s\n' "$RUN_ID" "$UPSTREAM" > audit/audit-log.md
+          gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[].name' > audit/artifacts.txt
+          if ! grep -qx 'quality-gate-report' audit/artifacts.txt; then
+            echo 'ERROR: missing quality-gate-report artifact' >> audit/audit-log.md
+            exit 1
+          fi
+          if [[ "$UPSTREAM" != "success" ]]; then
+            echo 'ERROR: upstream gate failed or was cancelled' >> audit/audit-log.md
+            exit 1
+          fi
+          echo 'Self-audit: PASS' >> audit/audit-log.md
+      - name: Publish self-audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: self-audit-report
+          path: audit/
+          if-no-files-found: warn

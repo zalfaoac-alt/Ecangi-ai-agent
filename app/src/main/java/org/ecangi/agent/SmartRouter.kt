@@ -1,0 +1,110 @@
+package org.ecangi.agent
+
+import android.content.Context
+import android.util.Log
+import org.json.JSONArray
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.util.concurrent.ConcurrentHashMap
+
+class VisionProviderUnavailableException : IllegalStateException("تحليل الصور يتطلب مفتاح Gemini صالح")
+
+class AllProvidersUnavailableException : IllegalStateException("جميع مزودي الذكاء الاصطناعي غير متاحين حالياً. يرجى التحقق من اتصالك بالإنترنت أو مفاتيح API.")
+
+/** Credential-driven model routing. Tool execution remains in AgentReasoningLoop. */
+class SmartRouter(context: Context) : ChatTransport {
+    private val app = context.applicationContext
+    private val settings = ProviderSettings(app)
+    private val adapters: Map<String, ChatTransport> = mapOf(
+        "groq" to GroqTransport(),
+        "deepseek" to DeepSeekProvider(),
+        "openrouter" to OpenRouterProvider(),
+        "gemini" to GeminiProvider(),
+        "cloudflare" to CloudflareProvider(app)
+    )
+    @Volatile var lastUsedProvider: String? = null
+        private set
+
+    companion object {
+        private val retryAfter = ConcurrentHashMap<String, Long>()
+        private const val COOLDOWN_MS = 60_000L
+        private val lastSuccessful = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        fun currentProvider(): String? = lastSuccessful.get()
+    }
+
+    private fun preflightCheck(provider: String): Boolean {
+        if (!settings.enabled(provider) || adapters[provider] == null) return false
+        val key = runCatching { GroqKeyStore(app, provider).read() }.getOrNull() ?: return false
+        if (!ApiKeyFormat.isValid(provider, key)) return false
+        if (provider == "cloudflare" &&
+            !runCatching { CloudflareAccountSettings(app).accountId().matches(Regex("[a-fA-F0-9]{32}")) }.getOrDefault(false)
+        ) return false
+        return true
+    }
+
+    override fun ask(key: String, turns: JSONArray): String {
+        // Inspect each turn without concatenating potentially multi-megabyte Base64 payloads.
+        val hasImage = (0 until turns.length()).any {
+            turns.optJSONObject(it)?.optString("content")?.contains("[IGNACIO_IMAGE_JPEG_BASE64]") == true
+        }
+        val hasVideo = (0 until turns.length()).any {
+            turns.optJSONObject(it)?.optString("content")?.contains("[IGNACIO_VIDEO") == true
+        }
+        // Image/video payloads are Gemini-only. No silent downgrade to a text-only model.
+        val order = ProviderRoutingPolicy.order(turns)
+        val now = System.currentTimeMillis()
+        val errors = mutableListOf<String>()
+        val excluded = mutableListOf<String>()
+        val candidates = order.filter { name ->
+            val reason = when {
+                !settings.enabled(name) -> "Disabled"
+                !preflightCheck(name) -> "Preflight rejected"
+                (retryAfter[name] ?: 0L) > now -> "Cooldown active"
+                else -> {
+                    val keyState = runCatching { GroqKeyStore(app, name).read() }
+                    when {
+                        keyState.isFailure -> "Key storage error: ${keyState.exceptionOrNull()?.javaClass?.simpleName}"
+                        keyState.getOrNull().isNullOrBlank() -> "Key is blank"
+                        name == "cloudflare" && runCatching { CloudflareAccountSettings(app).accountId().isNotBlank() }.getOrDefault(false).not() -> "Account ID missing"
+                        else -> null
+                    }
+                }
+            }
+            if (reason != null) {
+                excluded.add("$name: $reason")
+                Log.i("IgnacioRouter", "Excluded $name: $reason")
+            }
+            reason == null
+        }
+        if (candidates.isEmpty()) {
+            if (hasImage || hasVideo) throw VisionProviderUnavailableException()
+            throw AllProvidersUnavailableException()
+        }
+        for (name in candidates) {
+            try {
+                val answer = requireNotNull(adapters[name]).ask(GroqKeyStore(app, name).read(), turns)
+                check(ProviderRoutingPolicy.isAgentResponseValid(answer)) { "Invalid agent response contract" }
+                ProviderDiagnostics.record(name, name, "runtime-discovered", 200, "Success")
+                lastUsedProvider = name
+                lastSuccessful.set(name)
+                retryAfter.remove(name)
+                Log.i("IgnacioRouter", "Provider selected: $name")
+                return answer
+            } catch (e: Exception) {
+                val code = when (e) {
+                    is GroqHttpException -> e.statusCode
+                    is ProviderHttpException -> e.statusCode
+                    else -> null
+                }
+                if (code == 429 || code == 503) retryAfter[name] = System.currentTimeMillis() + COOLDOWN_MS
+                val safeReason = if (code != null) "HTTP $code" else e.javaClass.simpleName
+                ProviderDiagnostics.record(name, name, "runtime", code, safeReason)
+                errors.add("$name: $safeReason")
+                Log.w("IgnacioRouter", "Provider $name unavailable: $safeReason")
+                // No tool action is executed by the router; switching transports is safe here.
+            }
+        }
+        if (hasImage || hasVideo) throw VisionProviderUnavailableException()
+        throw AllProvidersUnavailableException()
+    }
+}
