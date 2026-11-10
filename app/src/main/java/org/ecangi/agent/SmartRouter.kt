@@ -39,15 +39,29 @@ class SmartRouter(context: Context) : ChatTransport {
             else listOf("groq", "deepseek", "openrouter", "gemini", "cloudflare")
         val now = System.currentTimeMillis()
         val errors = mutableListOf<String>()
+        val excluded = mutableListOf<String>()
         val candidates = order.filter { name ->
-            settings.enabled(name) && (retryAfter[name] ?: 0L) <= now &&
-                runCatching {
-                    GroqKeyStore(app, name).read().isNotBlank() &&
-                        (name != "cloudflare" || CloudflareAccountSettings(app).accountId().isNotBlank())
-                }.getOrDefault(false)
+            val reason = when {
+                !settings.enabled(name) -> "Disabled"
+                (retryAfter[name] ?: 0L) > now -> "Cooldown active"
+                else -> {
+                    val keyState = runCatching { GroqKeyStore(app, name).read() }
+                    when {
+                        keyState.isFailure -> "Key storage error: ${keyState.exceptionOrNull()?.javaClass?.simpleName}"
+                        keyState.getOrNull().isNullOrBlank() -> "Key is blank"
+                        name == "cloudflare" && runCatching { CloudflareAccountSettings(app).accountId().isNotBlank() }.getOrDefault(false).not() -> "Account ID missing"
+                        else -> null
+                    }
+                }
+            }
+            if (reason != null) {
+                excluded.add("$name: $reason")
+                Log.i("IgnacioRouter", "Excluded $name: $reason")
+            }
+            reason == null
         }
         if (candidates.isEmpty()) {
-            throw IllegalStateException("جميع الخدمات غير متاحة حالياً، يرجى المحاولة لاحقاً")
+            throw IllegalStateException("No eligible providers. " + excluded.joinToString("; "))
         }
         for (name in candidates) {
             try {
@@ -70,6 +84,6 @@ class SmartRouter(context: Context) : ChatTransport {
                 // No tool action is executed by the router; switching transports is safe here.
             }
         }
-        throw IllegalStateException("Provider requests failed: " + errors.joinToString("; "))
+        throw IllegalStateException("Provider requests failed: " + errors.joinToString("; ") + if (excluded.isNotEmpty()) "; Excluded: " + excluded.joinToString("; ") else "")
     }
 }
