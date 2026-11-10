@@ -33,11 +33,13 @@ class SmartRouter(context: Context) : ChatTransport {
     }
 
     override fun ask(key: String, turns: JSONArray): String {
-        val content = (0 until turns.length()).joinToString("\n") {
-            turns.optJSONObject(it)?.optString("content").orEmpty()
+        // Inspect each turn without concatenating potentially multi-megabyte Base64 payloads.
+        val hasImage = (0 until turns.length()).any {
+            turns.optJSONObject(it)?.optString("content")?.contains("[IGNACIO_IMAGE_JPEG_BASE64]") == true
         }
-        val hasImage = content.contains("[IGNACIO_IMAGE_JPEG_BASE64]")
-        val hasVideo = content.contains("[IGNACIO_VIDEO")
+        val hasVideo = (0 until turns.length()).any {
+            turns.optJSONObject(it)?.optString("content")?.contains("[IGNACIO_VIDEO") == true
+        }
         // Image/video payloads are Gemini-only. No silent downgrade to a text-only model.
         val order = if (hasImage || hasVideo) listOf("gemini")
             else listOf("groq", "deepseek", "openrouter", "gemini", "cloudflare")
