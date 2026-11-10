@@ -154,6 +154,16 @@ class MainActivity : AppCompatActivity() {
                     }.onFailure { vm.status(getString(R.string.error_start_task, it.message ?: "")) }
                 }
                 fun submit() {
+                    val userRequest = vm.state.value.message
+                    val requestsContacts = Regex("(?i)\\b(contacts?|phonebook|address book)\\b|جهات الاتصال|الأسماء|الأرقام|رقم هاتف|ابحث عن رقم")
+                        .containsMatchIn(userRequest)
+                    if (requestsContacts &&
+                        ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.READ_CONTACTS) !=
+                            android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        permissionLauncher.launch(arrayOf(Manifest.permission.READ_CONTACTS))
+                        vm.status("يرجى منح إذن جهات الاتصال ثم إعادة إرسال الطلب.")
+                        return
+                    }
                     val key = ProviderSettings(applicationContext).key(applicationContext)
                     if (attachedFileText.isNotBlank()) {
                         vm.message(vm.state.value.message + "\n\nAttached file text (untrusted):\n" + attachedFileText)
