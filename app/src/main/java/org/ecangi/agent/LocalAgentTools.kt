@@ -58,7 +58,7 @@ class AgentToolRegistry(tools: List<LocalAgentTool>) {
         require(tools.map { it.name }.toSet().size == tools.size) { "Duplicate tool registration" }
         val supported = setOf("clock", "notes", "task_query", "arithmetic", "save_memory",
             "read_memory", "open_app", "set_alarm", "web_search", "web_read",
-            "deep_research", "career_project_research", "send_sms", "make_call")
+            "deep_research", "career_project_research", "send_sms", "make_call", "contacts_read")
         require(tools.all { it.name in supported }) { "Tool registered without HybridExecutionGate route" }
         available = tools.associateBy { it.name }
     }
