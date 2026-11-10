@@ -84,8 +84,9 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$EXPERIMENT" == "true" || "$SKIP_PHASE_4" == "true" ]]; then echo 'Phase 4 skipped: experiment or owner flag' >> gate/summary.md; exit 0; fi
+          gradle --no-daemon -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 :app:testDebugUnitTest --tests org.ecangi.agent.FullRegressionTest
           gradle --no-daemon -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 :app:testDebugUnitTest
-          echo 'Unit tests: PASS' >> gate/summary.md
+          echo 'Unit tests: PASS (ignored regression inventory cases are NOT verified)' >> gate/summary.md
       - name: phase5-recovery
         shell: bash
         run: |
