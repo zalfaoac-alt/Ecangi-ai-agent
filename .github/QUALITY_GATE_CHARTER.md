@@ -24,13 +24,13 @@
 **Important limitation:** source presence checks are not proof of correct runtime behavior. Phase 4 is the actual automated unit-test gate. Provider credentials and live API connectivity require separate opt-in integration tests. Coverage percentage is not enforced.
 
 ## Operation
-- GitHub → Actions → **Sovereign Quality Gate (6 Phases)** → **Run workflow** → **Run workflow**.
+- GitHub → Actions → **Sovereign Quality Gate (6 Phases - Self-Adapting)** → **Run workflow** → **Run workflow**.
 - After completion, inspect **Artifacts → quality-gate-report → summary.md**.
 - Then inspect the separately triggered **Quality Gate Self-Audit** run and its **self-audit-report**.
 - Add variables in Settings → Secrets and variables → Actions → Variables: `SKIP_PHASE_1` … `SKIP_PHASE_6` set to `true` only when a documented exception is approved.
-- The signed release build requires repository Actions secrets: `IGNACIO_KEYSTORE_BASE64`, `IGNACIO_KEYSTORE_PASSWORD`, `IGNACIO_KEY_ALIAS`, `IGNACIO_KEY_PASSWORD`.
+- Release signing requires repository Actions secrets: `IGNACIO_KEYSTORE_BASE64`, `IGNACIO_KEYSTORE_PASSWORD`, `IGNACIO_KEY_ALIAS`, `IGNACIO_KEY_PASSWORD`.
 - `GROQ_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` are **optional for this offline CI gate**; do not inject real user keys into build artifacts. These are needed only for separately authorized live provider tests.
-- Signing secrets are not printed. If absent, a release build fails explicitly; experimental compile-only branches do not require them.
+- Signing secrets are not printed. If any are absent, the workflow builds a debug APK instead; when all four are present, it builds and verifies a signed release APK. Experimental compile-only branches do not build an APK.
 - To port this gate to a different Android project, adapt Gradle task names, paths, Android SDK, signing configuration, branch rules, and permissions. Copying the files alone does not guarantee compatibility.
 
 ## Auditing
@@ -38,3 +38,9 @@ The self-audit workflow runs with read-only permissions and checks out the exact
 
 ## State
 This charter documents the implementation, not a claim that the workflow has passed CI or that the APK has been validated on a phone.
+
+## Self-Adapting behavior
+- No GitHub API secrets: offline unit tests run; live model discovery is not tested and the workflow states this explicitly.
+- No signing secrets: Debug APK is produced after successful compilation and tests.
+- All four signing secrets: Release APK is built and its signature checked.
+- Provider keys are entered and stored in Android app settings, not compiled into the APK. Storage persistence across updates is conditional on Android retaining app data and compatible signing; uninstalling or changing signing identity may erase or isolate data.
