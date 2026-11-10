@@ -12,11 +12,13 @@ import retrofit2.http.Body
 import retrofit2.http.Header
 import retrofit2.http.Headers
 import retrofit2.http.POST
+import retrofit2.http.Url
+import okhttp3.Request
 
 interface GeminiService {
     @Headers("Content-Type: application/json")
-    @POST("v1beta/models/gemini-1.5-flash:generateContent")
-    fun generate(@Header("x-goog-api-key") key: String, @Body body: String): Call<String>
+    @POST
+    fun generate(@Url url: String, @Header("x-goog-api-key") key: String, @Body body: String): Call<String>
 }
 
 /** Gemini API provider; no claims about free quota or guaranteed availability. */
@@ -26,6 +28,30 @@ class GeminiProvider : ChatTransport {
         .baseUrl("https://generativelanguage.googleapis.com/")
         .addConverterFactory(ScalarsConverterFactory.create())
         .build().create(GeminiService::class.java)
+
+    private val discoveryClient = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
+
+    private fun discoverModel(key: String): String {
+        val request = Request.Builder()
+            .url("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100")
+            .header("x-goog-api-key", key).get().build()
+        discoveryClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw ProviderHttpException(response.code, "Gemini")
+            val models = JSONObject(response.body?.string() ?: error("Empty Gemini models list"))
+                .getJSONArray("models")
+            val eligible = (0 until models.length()).map { models.getJSONObject(it) }
+                .filter { obj ->
+                    val methods = obj.optJSONArray("supportedGenerationMethods") ?: JSONArray()
+                    (0 until methods.length()).any { methods.optString(it) == "generateContent" }
+                }.map { it.optString("name") }
+                .filter { it.startsWith("models/gemini-") &&
+                    !it.contains("embedding", true) && !it.contains("tts", true) }
+            return eligible.firstOrNull { it.contains("flash", true) && !it.contains("preview", true) }
+                ?: eligible.firstOrNull { !it.contains("preview", true) }
+                ?: eligible.firstOrNull()
+                ?: error("No Gemini generateContent model available")
+        }
+    }
 
     override fun ask(key: String, turns: JSONArray): String {
         require(key.isNotBlank()) { "Gemini API key required" }
@@ -55,7 +81,8 @@ class GeminiProvider : ChatTransport {
             .put("contents", contents)
             .put("generationConfig", JSONObject().put("temperature", 0.1)
                 .put("responseMimeType", "application/json"))
-        val response = service.generate(key, body.toString()).execute()
+        val model = discoverModel(key)
+        val response = service.generate("v1beta/$model:generateContent", key, body.toString()).execute()
         if (!response.isSuccessful) {
             response.errorBody()?.close()
             throw ProviderHttpException(response.code(), "Gemini")
