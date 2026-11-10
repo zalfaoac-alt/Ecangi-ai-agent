@@ -1,5 +1,7 @@
 package org.ecangi.agent
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +38,17 @@ fun SettingsScreen(
     var diagnosticRunning by remember { mutableStateOf(false) }
     var diagnosticResult by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val diagnosticsExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { stream ->
+                stream.write(ProviderDiagnostics.exportJson().toByteArray(Charsets.UTF_8))
+            } ?: error("Cannot open export destination")
+        }.onFailure {
+            android.widget.Toast.makeText(context, "Diagnostics export failed", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     val controls = remember(context) { EngineControls(context) }
     var internetAllowed by remember { mutableStateOf(controls.internetAllowed) }
     var agentStopped by remember { mutableStateOf(controls.stopped) }
@@ -168,6 +181,9 @@ fun SettingsScreen(
             }
         }) { Text(if (testAllRunning) "Testing..." else "Test All Providers") }
         if (testAllResults.isNotBlank()) Text(testAllResults)
+        OutlinedButton(onClick = {
+            diagnosticsExportLauncher.launch("ignacio-diagnostics.json")
+        }) { Text("Export Diagnostics") }
 
         Text("The router automatically selects among providers with saved credentials.")
         Text("Five API adapters configured. Availability requires valid keys, account settings and supported models.",
