@@ -26,9 +26,9 @@ class SearXNGProvider(private val client: OkHttpClient) {
                     check(response.isSuccessful) { "HTTP ${response.code}" }
                     val items = JSONObject(response.body?.string().orEmpty()).getJSONArray("results")
                     check(items.length() > 0) { "Empty results" }
-                    (0 until minOf(5, items.length())).joinToString("\\n") { index ->
+                    (0 until minOf(5, items.length())).joinToString("\n") { index ->
                         val item = items.getJSONObject(index)
-                        "${index + 1}. ${item.optString("title")}\\n${item.optString("url")}\\n${item.optString("content").take(1000)}"
+                        "${index + 1}. ${item.optString("title")}\n${item.optString("url")}\n${item.optString("content").take(1000)}"
                     }
                 }
                 return result
@@ -56,25 +56,32 @@ class WebSearchTool(private val apiKey: String, private val context: android.con
             android.util.Log.w("IgnacioSearch", "SearXNG instances unavailable; using fallback: " +
                 searx.exceptionOrNull()?.javaClass?.simpleName)
         }
-        if (apiKey.isBlank() || apiKey == "ضع_المفتاح_هنا") {
-            val url = "https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(query, "UTF-8")
-            val request = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").get().build()
-            return@withContext client.newCall(request).execute().use { response ->
-                check(response.isSuccessful) { "Search HTTP ${response.code}" }
-                response.body?.string().orEmpty().replace(Regex("(?s)<[^>]*>"), " ")
-                    .replace(Regex("\\s+"), " ").take(4500)
+        if (apiKey.isNotBlank() && apiKey != "ضع_المفتاح_هنا") {
+            val tavily = runCatching {
+                val payload = JSONObject().put("api_key", apiKey).put("query", query).put("max_results", 3)
+                val request = Request.Builder().url("https://api.tavily.com/search")
+                    .post(payload.toString().toRequestBody("application/json".toMediaType())).build()
+                client.newCall(request).execute().use { response ->
+                    check(response.isSuccessful) { "Tavily HTTP ${response.code}" }
+                    val results = JSONObject(response.body?.string().orEmpty()).getJSONArray("results")
+                    check(results.length() > 0) { "Empty Tavily results" }
+                    (0 until minOf(3, results.length())).joinToString("\n") { index ->
+                        val item = results.getJSONObject(index)
+                        "${index + 1}. ${item.optString("title")}\n${item.optString("url")}\n${item.optString("content").take(1000)}"
+                    }
+                }
             }
+            if (tavily.isSuccess) return@withContext tavily.getOrThrow()
+            android.util.Log.w("IgnacioSearch", "Tavily unavailable; trying last-resort search: " +
+                tavily.exceptionOrNull()?.javaClass?.simpleName)
         }
-        val payload = JSONObject().put("api_key", apiKey).put("query", query).put("max_results", 3)
-        val request = Request.Builder().url("https://api.tavily.com/search")
-            .post(payload.toString().toRequestBody("application/json".toMediaType())).build()
+        val url = "https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(query, "UTF-8")
+        val request = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").get().build()
         client.newCall(request).execute().use { response ->
-            check(response.isSuccessful) { "Tavily HTTP ${response.code}" }
-            val results = JSONObject(response.body?.string().orEmpty()).getJSONArray("results")
-            (0 until minOf(3, results.length())).joinToString("\n") { index ->
-                val item = results.getJSONObject(index)
-                "${index + 1}. ${item.optString("title")}\n${item.optString("url")}\n${item.optString("content").take(1000)}"
-            }
+            check(response.isSuccessful) { "DuckDuckGo HTTP ${response.code}" }
+            val html = response.body?.string().orEmpty()
+            check(!html.contains("captcha", ignoreCase = true)) { "DuckDuckGo CAPTCHA: search unavailable" }
+            html.replace(Regex("(?s)<[^>]*>"), " ").replace(Regex("\\\\s+"), " ").take(4500)
         }
     }
 }
