@@ -151,6 +151,7 @@ class AgentReasoningLoop(
                 catch (e: GroqHttpException) { throw e }
                 catch (e: java.io.IOException) { return AgentResult("Network error: ${e.javaClass.simpleName}", log + "status=FAILED transport", false, e) }
                 catch (e: ProviderHttpException) { return AgentResult("${e.providerName} HTTP ${e.statusCode}", log + "status=FAILED transport", false) }
+                catch (e: AllProvidersUnavailableException) { return AgentResult(e.message.orEmpty(), log + "status=FAILED providers unavailable", false) }
                 catch (e: IllegalStateException) { return AgentResult("Transport error: " + e.message.orEmpty().take(800), log + "status=FAILED transport", false) }
                 catch (e: Exception) { return AgentResult("Transport error: ${e.javaClass.simpleName}", log + "status=FAILED transport", false) }
             val decision = try {
@@ -159,7 +160,7 @@ class AgentReasoningLoop(
                 // A malformed model decision must never execute a tool. Ask the model
                 // once to reformulate as a valid final JSON object, preserving safety.
                 turns.put(message("assistant", raw.take(1500)))
-                turns.put(message("user", """Your previous reply was not a valid JSON decision. Reply with ONLY one JSON object: {"type":"final","answer":"..."}. Answer the user in their language. Do not claim to have executed tools."""))
+                turns.put(message("user", """Your previous reply was not a valid JSON decision. Reply with ONLY one JSON object: {"type":"final","answer":"..."}. You MUST reply in Modern Standard Arabic (Fusha). Do not claim to have executed tools."""))
                 val repaired = try {
                     parseDecision(requestWithRetry(key, turns))
                 } catch (e: GroqHttpException) {
