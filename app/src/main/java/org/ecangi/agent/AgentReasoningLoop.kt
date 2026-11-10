@@ -146,8 +146,9 @@ class AgentReasoningLoop(
                 else "Execution Mode: focus only on the next necessary step and its exact tool arguments. Return ONLY strict JSON. Before calling a tool, simulate its outcome mentally; correct missing arguments and invalid formats BEFORE calling."))
             val raw = try { requestWithRetry(key, turns) }
                 catch (e: GroqHttpException) { throw e }
-                catch (e: java.io.IOException) { return AgentResult("الخدمة مشغولة حالياً، يرجى المحاولة بعد قليل", log + "status=FAILED transport", false, e) }
-                catch (e: Exception) { return AgentResult("الخدمة مشغولة حالياً، يرجى المحاولة بعد قليل", log + "status=FAILED transport", false) }
+                catch (e: java.io.IOException) { return AgentResult("Network error: ${e.javaClass.simpleName}", log + "status=FAILED transport", false, e) }
+                catch (e: ProviderHttpException) { return AgentResult("${e.providerName} HTTP ${e.statusCode}", log + "status=FAILED transport", false) }
+                catch (e: Exception) { return AgentResult("Transport error: ${e.javaClass.simpleName}", log + "status=FAILED transport", false) }
             val decision = try {
                 parseDecision(raw)
             } catch (e: Exception) {
