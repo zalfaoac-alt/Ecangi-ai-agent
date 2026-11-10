@@ -1,4 +1,4 @@
-name: Sovereign Quality Gate (6 Phases)
+name: Sovereign Quality Gate (6 Phases - Self-Adapting)
 on:
   push:
     branches: ['**']
@@ -29,6 +29,7 @@ jobs:
       SKIP_PHASE_6: ${{ inputs.skip_phase_6 || vars.SKIP_PHASE_6 || 'false' }}
       EXPERIMENT: ${{ startsWith(github.ref_name, 'experiment/') || startsWith(github.ref_name, 'wip/') || startsWith(github.ref_name, 'try/') }}
       SIGNING_BASE64: ${{ secrets.IGNACIO_KEYSTORE_BASE64 }}
+      GROQ_AVAILABLE: ${{ secrets.GROQ_API_KEY != '' }}
       SIGNING_PASSWORD: ${{ secrets.IGNACIO_KEYSTORE_PASSWORD }}
       SIGNING_ALIAS: ${{ secrets.IGNACIO_KEY_ALIAS }}
       SIGNING_KEY_PASSWORD: ${{ secrets.IGNACIO_KEY_PASSWORD }}
@@ -55,6 +56,7 @@ jobs:
           test -f app/src/main/java/org/ecangi/agent/ApiKeyFormat.kt
           test -f app/src/test/java/org/ecangi/agent/ApiKeyFormatTest.kt
           echo 'Phase 1: source and tests present' >> gate/summary.md
+          echo 'API credentials are optional for offline tests; enter them in Android settings.' >> gate/summary.md
       - name: phase2-preflight
         shell: bash
         run: |
@@ -70,7 +72,7 @@ jobs:
           grep -q 'discoverModel' app/src/main/java/org/ecangi/agent/AgentRuntime.kt
           grep -q 'discoverModel' app/src/main/java/org/ecangi/agent/GeminiProvider.kt
           grep -q 'discoverModel' app/src/main/java/org/ecangi/agent/OpenRouterProvider.kt
-          echo 'Phase 3: model discovery implementations present (live API not tested)' >> gate/summary.md
+          echo 'Phase 3: model discovery implementations present; live discovery skipped (offline CI).' >> gate/summary.md
       - name: Compile Android (mandatory on all branches)
         shell: bash
         run: |
@@ -99,7 +101,7 @@ jobs:
           if [[ "$EXPERIMENT" == "true" || "$SKIP_PHASE_6" == "true" ]]; then echo 'Phase 6 skipped: experiment or owner flag' >> gate/summary.md; exit 0; fi
           grep -q 'exportJson' app/src/main/java/org/ecangi/agent/ProviderDiagnostics.kt
           echo 'Phase 6: redacted diagnostic export present' >> gate/summary.md
-      - name: Build signed APK
+      - name: Build APK (Debug without signing secrets; Release when configured)
         if: ${{ env.EXPERIMENT != 'true' && github.event_name != 'pull_request' }}
         shell: bash
         env:
@@ -108,16 +110,22 @@ jobs:
           IGNACIO_KEY_PASSWORD: ${{ secrets.IGNACIO_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          test -n "$SIGNING_BASE64"
-          test -n "$SIGNING_PASSWORD"
-          test -n "$SIGNING_ALIAS"
-          test -n "$SIGNING_KEY_PASSWORD"
-          printf '%s' "$SIGNING_BASE64" | base64 --decode > "$RUNNER_TEMP/ignacio-stable.keystore"
-          echo "IGNACIO_KEYSTORE_PATH=$RUNNER_TEMP/ignacio-stable.keystore" >> "$GITHUB_ENV"
-          IGNACIO_KEYSTORE_PATH="$RUNNER_TEMP/ignacio-stable.keystore" gradle --no-daemon :app:assembleRelease
-          test -s app/build/outputs/apk/release/app-release.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/release/app-release.apk
-          echo 'Signed APK: PASS' >> gate/summary.md
+          if [[ -n "$SIGNING_BASE64" && -n "$SIGNING_PASSWORD" && -n "$SIGNING_ALIAS" && -n "$SIGNING_KEY_PASSWORD" ]]; then
+            printf '%s' "$SIGNING_BASE64" | base64 --decode > "$RUNNER_TEMP/ignacio-stable.keystore"
+            export IGNACIO_KEYSTORE_PATH="$RUNNER_TEMP/ignacio-stable.keystore"
+            gradle --no-daemon :app:assembleRelease
+            test -s app/build/outputs/apk/release/app-release.apk
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/release/app-release.apk
+            cp app/build/outputs/apk/release/app-release.apk Ignacio-AI-agent.apk
+            echo 'APK type: signed Release' >> gate/summary.md
+          else
+            echo '::warning::Signing secrets missing or incomplete; building Debug APK'
+            gradle --no-daemon :app:assembleDebug
+            test -s app/build/outputs/apk/debug/app-debug.apk
+            cp app/build/outputs/apk/debug/app-debug.apk Ignacio-AI-agent.apk
+            echo 'APK type: Debug (signing secrets unavailable)' >> gate/summary.md
+          fi
+          test -s Ignacio-AI-agent.apk
       - name: Gate self-check and summary
         if: always()
         shell: bash
@@ -141,7 +149,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Ignacio-Apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: Ignacio-AI-agent.apk
           if-no-files-found: error
       - name: Publish release after passing gate
         if: success() && env.EXPERIMENT != 'true' && github.event_name != 'pull_request'
@@ -151,5 +159,4 @@ jobs:
         run: |
           set -euo pipefail
           tag="gate-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:7}"
-          cp app/build/outputs/apk/release/app-release.apk Ignacio-AI-agent.apk
           gh release create "$tag" Ignacio-AI-agent.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Ignacio gated build" --notes "Automated quality gate passed; on-device validation remains necessary." --prerelease
