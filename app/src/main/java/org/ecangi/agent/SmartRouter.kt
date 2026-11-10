@@ -32,6 +32,16 @@ class SmartRouter(context: Context) : ChatTransport {
         fun currentProvider(): String? = lastSuccessful.get()
     }
 
+    private fun preflightCheck(provider: String): Boolean {
+        if (!settings.enabled(provider) || adapters[provider] == null) return false
+        val key = runCatching { GroqKeyStore(app, provider).read() }.getOrNull() ?: return false
+        if (!ApiKeyFormat.isValid(provider, key)) return false
+        if (provider == "cloudflare" &&
+            !runCatching { CloudflareAccountSettings(app).accountId().matches(Regex("[a-fA-F0-9]{32}")) }.getOrDefault(false)
+        ) return false
+        return true
+    }
+
     override fun ask(key: String, turns: JSONArray): String {
         // Inspect each turn without concatenating potentially multi-megabyte Base64 payloads.
         val hasImage = (0 until turns.length()).any {
@@ -48,6 +58,7 @@ class SmartRouter(context: Context) : ChatTransport {
         val candidates = order.filter { name ->
             val reason = when {
                 !settings.enabled(name) -> "Disabled"
+                !preflightCheck(name) -> "Preflight rejected"
                 (retryAfter[name] ?: 0L) > now -> "Cooldown active"
                 else -> {
                     val keyState = runCatching { GroqKeyStore(app, name).read() }
