@@ -151,6 +151,7 @@ class AgentReasoningLoop(
                 catch (e: GroqHttpException) { throw e }
                 catch (e: java.io.IOException) { return AgentResult("Network error: ${e.javaClass.simpleName}", log + "status=FAILED transport", false, e) }
                 catch (e: ProviderHttpException) { return AgentResult("${e.providerName} HTTP ${e.statusCode}", log + "status=FAILED transport", false) }
+                catch (e: VisionProviderUnavailableException) { return AgentResult(e.message.orEmpty(), log + "status=FAILED vision provider unavailable", false) }
                 catch (e: AllProvidersUnavailableException) { return AgentResult(e.message.orEmpty(), log + "status=FAILED providers unavailable", false) }
                 catch (e: IllegalStateException) { return AgentResult("Transport error: " + e.message.orEmpty().take(800), log + "status=FAILED transport", false) }
                 catch (e: Exception) { return AgentResult("Transport error: ${e.javaClass.simpleName}", log + "status=FAILED transport", false) }
