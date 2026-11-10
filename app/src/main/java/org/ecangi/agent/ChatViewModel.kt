@@ -113,7 +113,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 WebSearchTool(provider.tavilyKey(), app),
                 WebAutomationTool(app), DeepResearchTool(app, provider.tavilyKey()),
                 CareerAndProjectTool(app, provider.tavilyKey()),
-                SendSMSTool(app), MakeCallTool(app)
+                SendSMSTool(app), MakeCallTool(app), ContactsTool(app)
             ))
             val backgroundTools = setOf(
                 "send_sms", "make_call", "deep_research", "career_project_research",
