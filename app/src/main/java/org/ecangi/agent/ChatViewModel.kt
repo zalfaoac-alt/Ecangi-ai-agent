@@ -83,9 +83,13 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
         if (busyFlow.value || isLoading.value || request.isBlank() || id.isBlank()) return
         val app = getApplication<Application>()
         val provider = ProviderSettings(app)
-        val availableProviderKey = listOf("groq", "deepseek", "openrouter", "gemini", "cloudflare").any { name ->
-            runCatching { GroqKeyStore(app, name).read().isNotBlank() }.getOrDefault(false)
+        val eligibleProviderKeys = listOf("groq", "deepseek", "openrouter", "gemini", "cloudflare").mapNotNull { name ->
+            runCatching {
+                if (provider.enabled(name) && GroqKeyStore(app, name).read().isNotBlank() &&
+                    (name != "cloudflare" || CloudflareAccountSettings(app).accountId().isNotBlank())) name else null
+            }.getOrNull()
         }
+        val availableProviderKey = eligibleProviderKeys.isNotEmpty()
         if (!availableProviderKey) {
             status("Configure at least one provider API key in Settings.")
             return
@@ -113,7 +117,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
             )
             val result = withContext(Dispatchers.IO) {
                 AgentRuntime(provider.transport(), registry, context = app)
-                    .execute(key, request, history, deferredTools = backgroundTools)
+                    .execute(if (key.isNotBlank()) key else GroqKeyStore(app, eligibleProviderKeys.first()).read(), request, history, deferredTools = backgroundTools)
             }
             val deferred = result.steps.any { it.startsWith("DEFERRED_TOOL:") }
             if (deferred) {
