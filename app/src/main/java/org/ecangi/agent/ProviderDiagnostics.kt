@@ -21,8 +21,8 @@ object ProviderDiagnostics {
             else -> DeepSeekProvider()
         }
         return try {
-            provider.ask(key, JSONArray().put(JSONObject().put("role", "user").put("content", "Hi")))
-            "Success (200)"
+            provider.ask(key, JSONArray().put(JSONObject().put("role", "system").put("content", "Reply ONLY with a JSON object containing type and answer fields.")).put(JSONObject().put("role", "user").put("content", "Hi")))
+            "Success (200; completion received)"
         } catch (e: GroqHttpException) { "Failed (${e.statusCode})" }
           catch (e: ProviderHttpException) { "Failed (${e.statusCode})" }
           catch (e: Exception) { "Failed (${e.javaClass.simpleName})" }
