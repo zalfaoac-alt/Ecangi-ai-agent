@@ -60,7 +60,7 @@ class AgentToolRegistry(tools: List<LocalAgentTool>) {
         if (tool.isPaid) return ToolOutcome(call.name, "REQUIRES_APPROVAL: paid tool execution blocked", false)
         return runCatching { SovereignPolicyEnforcer.checkRegisteredTool(tool); tool.run(call.input) }.fold(
             { ToolOutcome(call.name, it, true) },
-            { ToolOutcome(call.name, "${it.javaClass.simpleName}: ${it.message}", false) }
+            { ToolOutcome(call.name, "Tool failed: ${it.javaClass.simpleName}", false) }
         )
     }
 }
