@@ -76,7 +76,7 @@ class ProviderSettings(private val context: Context) {
         check(prefs.edit().putString("selected_provider", provider).putString("selected", provider).commit())
     }
     fun enabled(provider: String): Boolean =
-        prefs.getBoolean("enabled_$provider", provider == "groq")
+        prefs.getBoolean("enabled_$provider", true)
     fun setEnabled(provider: String, enabled: Boolean) {
         require(provider in setOf("groq", "gemini", "openrouter", "cloudflare", "deepseek"))
         check(prefs.edit().putBoolean("enabled_$provider", enabled).commit())
