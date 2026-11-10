@@ -12,8 +12,13 @@ android {
         minSdk = 26
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 36
-        versionName = "5.3.0"
+        versionCode = 37
+        versionName = "6.3.0"
+        buildConfigField("boolean", "FEATURE_AUTONOMY_L0", "true")
+        buildConfigField("boolean", "FEATURE_AUTONOMY_L1", "true")
+        buildConfigField("boolean", "FEATURE_AUTONOMY_L2", "true")
+        buildConfigField("boolean", "FEATURE_AUTONOMY_L3", "false")
+        buildConfigField("boolean", "FEATURE_AUTONOMY_L4", "false")
         // API keys are user-managed and must never be compiled into an APK.
         buildConfigField("String", "GROQ_API_KEY", "\"\"")
     }
