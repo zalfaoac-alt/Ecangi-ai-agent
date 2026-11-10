@@ -20,8 +20,9 @@ class SmartRouter(
     private val enforceCredentialFormat: Boolean = true
 ) : ChatTransport {
     private val app = context.applicationContext
-    private val settings = ProviderSettings(app)
     private val adapters: Map<String, ChatTransport> = providers.toMap()
+    // Cooldowns belong to this router instance; never let another session's 429 suppress providers.
+    private val retryAfter = ConcurrentHashMap<String, Long>()
     @Volatile var lastUsedProvider: String? = null
         private set
 
@@ -33,7 +34,6 @@ class SmartRouter(
             "gemini" to GeminiProvider(),
             "cloudflare" to CloudflareProvider(context.applicationContext)
         )
-        private val retryAfter = ConcurrentHashMap<String, Long>()
         private const val COOLDOWN_MS = 60_000L
         private val lastSuccessful = java.util.concurrent.atomic.AtomicReference<String?>(null)
         fun currentProvider(): String? = lastSuccessful.get()
