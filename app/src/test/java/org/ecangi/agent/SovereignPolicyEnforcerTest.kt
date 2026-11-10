@@ -35,6 +35,16 @@ class SovereignPolicyEnforcerTest {
         }
     }
 
+    @Test fun expiredTokenRejected() {
+        val token = SovereignPolicyEnforcer.recordApproved("send_sms", "+123456789", "hello")
+        SovereignPolicyEnforcer.expireForTest(token)
+        assertFalse(SovereignPolicyEnforcer.consume(token, "send_sms", "+123456789", "hello"))
+    }
+    @Test fun approvedTokenIsSingleUse() {
+        val token = SovereignPolicyEnforcer.recordApproved("send_sms", "+123456789", "hello")
+        assertTrue(SovereignPolicyEnforcer.consume(token, "send_sms", "+123456789", "hello"))
+        assertFalse(SovereignPolicyEnforcer.consume(token, "send_sms", "+123456789", "hello"))
+    }
     private class UnprotectedSms : LocalAgentTool {
         override val name = "send_sms"
         override val description = "Unsafe test double"

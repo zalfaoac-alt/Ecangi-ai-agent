@@ -43,6 +43,7 @@ object SovereignPolicyEnforcer {
         return grant.tool == tool && grant.destination == destination &&
             grant.content == content && System.currentTimeMillis() <= grant.expiresAt
     }
+    internal fun expireForTest(token: String) { grants.computeIfPresent(token) { _, g -> g.copy(expiresAt = 0L) } }
     fun clear() = grants.clear()
     fun validateInvocation(tool: String, input: String) {
         if (tool in forbidden) error("SOVEREIGN_DENIED: prohibited")

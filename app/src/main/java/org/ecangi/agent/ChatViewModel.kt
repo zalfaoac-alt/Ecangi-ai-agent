@@ -66,7 +66,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
             val first = chat.list().first().firstOrNull()
                 ?: withContext(Dispatchers.IO) { chat.create() }
             if (chatIdFlow.value.isBlank()) savedStateHandle["chatId"] = first.id
-        } catch (e: Exception) { status("Room initialization failed: ${e.message}") }
+        } catch (e: Exception) { status("Room initialization failed: ${SecretRedactor.sanitizeErrorMessage(e.message.orEmpty())}") }
     } }
 
     fun message(value: String) { messageFlow.value = value }
@@ -165,7 +165,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                      else "Unexpected error")
             }
             Log.e("IgnacioChat", "Request failed: $diagnostic")
-            status("خطأ: $diagnostic")
+            status("خطأ: ${SecretRedactor.sanitizeErrorMessage(diagnostic)}")
         } finally { busyFlow.value = false }
         } finally { submissionLock.set(false) }
     }

@@ -318,6 +318,23 @@ class IntegrationTest {
             assertEquals("hello", messages.single().content)
         } finally { reopened.close(); context.deleteDatabase(file) }
     }
+    @Test fun queuedTaskSurvivesFileDatabaseReopen() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val filename = "queued-reopen-" + System.nanoTime() + ".db"
+        val taskId = "queued-" + System.nanoTime()
+        val now = java.time.Instant.now().toString()
+        val first = Room.databaseBuilder(context, SovereignDatabase::class.java, filename)
+            .allowMainThreadQueries().build()
+        try {
+            first.dao().insertTask(TaskStateEntity(taskId, "resume later", "QUEUED", now, now, null))
+            assertEquals("QUEUED", first.dao().task(taskId)?.state)
+        } finally { first.close() }
+        val reopened = Room.databaseBuilder(context, SovereignDatabase::class.java, filename)
+            .allowMainThreadQueries().build()
+        try {
+            assertEquals("QUEUED", reopened.dao().task(taskId)?.state)
+        } finally { reopened.close(); context.deleteDatabase(filename) }
+    }
     @Test fun inMemoryRoomStoresAndReadsMessageBeforeClose() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, SovereignDatabase::class.java).allowMainThreadQueries().build()

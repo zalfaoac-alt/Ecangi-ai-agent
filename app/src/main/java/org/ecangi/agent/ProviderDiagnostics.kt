@@ -9,7 +9,8 @@ object ProviderDiagnostics {
     private val events = java.util.ArrayDeque<JSONObject>()
     @Synchronized fun record(provider: String, url: String, model: String, httpCode: Int?, detail: String) {
         // Export only normalized error categories; never export raw provider response bodies.
-        val safe = if (detail.startsWith("HTTP ")) detail.take(24) else detail.substringBefore(":").take(60)
+        val clean = SecretRedactor.sanitizeErrorMessage(detail)
+        val safe = if (clean.startsWith("HTTP ")) clean.take(24) else clean.substringBefore(":").take(60)
         if (events.size >= 200) events.removeFirst()
         events.addLast(JSONObject().put("time", System.currentTimeMillis())
             .put("provider", provider).put("url", url).put("model", model)
@@ -39,8 +40,7 @@ object ProviderDiagnostics {
             "Success (200; completion received)"
         } catch (e: GroqHttpException) { "Failed (${e.statusCode})" }
           catch (e: ProviderHttpException) {
-            val safe = e.serverMessage.replace(Regex("(?i)(sk-|gsk_)[a-z0-9_-]{8,}"), "[REDACTED]")
-                .replace(Regex("(?i)bearer\\s+[^\\s]+"), "Bearer [REDACTED]").take(180)
+            val safe = SecretRedactor.sanitizeErrorMessage(e.serverMessage).take(180)
             "Failed (${e.statusCode})" + if (safe.isBlank()) "" else ": $safe"
         }
           catch (e: Exception) { "Failed (${e.javaClass.simpleName})" }

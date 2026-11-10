@@ -1,23 +1,38 @@
-# Ignacio Quality Gate — Unverified Coverage Register
-Status: OPEN. This is NOT a certificate of functional coverage.
-Recorded: 2026-11-11.
+# Ignacio Quality Gate — Coverage Evidence Register
+Updated: 2026-11-11. Status is evidence-based; a green CI run is not proof of full coverage.
 
-## Why this register exists
-Legacy `RegressionTest.kt` and `FullRegressionTest.kt` mixed a small number of policy assertions with numerous `@Ignore` / `Assume.assumeTrue(false)` placeholders. Their presence did not test the behavior named in those cases. The placeholders must not be counted as passing or verified tests. Behavioral tests that exercise production code remain in IntegrationTest, ProviderRoutingPolicyTest and other active suites.
+## 1. Provider routing — OPEN
+Tests: IntegrationTest.http500FromGroqFallsBackToDeepSeek, bothProvidersFailWithArabicUnavailableMessage, injectedRouterNeverSendsImageToTextProvider.
+Reason: transport injection exists, but MockWebServer HTTP-boundary and deliberate fallback mutation have not been executed.
+Residual risk: provider-specific HTTP behavior may differ from fake transports.
+Alternative: add MockWebServer transport tests and run mutation variant in isolated CI.
 
-## Required evidence before claiming coverage
-- ChatViewModel: send, input clearing, persistence and error display under deterministic transport.
-- Memory: save, search, deletion and database restart through production repository APIs.
-- Approval gate: deny/approve persistence, exact action gating and no side effect before approval.
-- External tools: SMS, phone, contacts, web search fallback and idempotency with injected Android services/network.
-- Gemini: failure handling, image size compression and video routing without text-provider downgrade.
-- Notifications: persistence and 50-item cap through actual repository.
-- Settings: API key persistence and restart without credential disclosure.
-- Clipboard: actual Android clipboard operation with long text.
-- Task engine: checkpoint/restart and duplicate action prevention.
-- Localization: actual Arabic rendering and error messaging.
-- Security: credential leak scanning, permission review and dependency audit.
-- Release: SHA-256, commit identity, JUnit evidence and on-device acceptance.
+## 2. Approval — OPEN
+Tests: SovereignPolicyEnforcerTest.missingSmsTokenRejectedAtInvocationBoundary, missingCallTokenRejectedAtInvocationBoundary, tokenForAnotherToolCannotAuthorizeSms, expiredTokenRejected, approvedTokenIsSingleUse.
+Reason: no executed mutation proving the suite fails when token enforcement is removed; device side effects not tested.
+Residual risk: unexpected tool call path bypass.
+Alternative: mutation suite plus instrumented Android tests.
+
+## 3. Memory and tasks — OPEN
+Tests: IntegrationTest.queuedTaskSurvivesFileDatabaseReopen, interruptedTaskRequiresReviewAndRecoveryIsIdempotent, roomRepositoryPersistsSubmittedChatAcrossDatabaseReopen.
+Reason: process-kill simulation and recovery mutation have not been run.
+Residual risk: actual process death may differ from database reopen.
+Alternative: instrumented kill/restart scenario and recovery mutation.
+
+## 4. Secret leakage — OPEN
+Tests: SecretRedactorTest.redactsMockProviderSecrets, diagnosticExportDoesNotContainMockKey.
+Reason: redaction is not yet audited across every output path; deliberate sanitizer mutation has not been run.
+Residual risk: unhandled error paths or new credential formats.
+Alternative: centralize all error presentation/logging and run mutation/security tests.
+
+## 5. UI, voice, camera — OPEN
+Reason: ChatViewModel.submit() is coupled to real providers and repository; no deterministic submit test or actual Compose clipboard test yet. Audio capture and camera hardware cannot be validated by JVM CI alone; no AudioCapture/CameraProcessor classes found in reviewed paths.
+Residual risk: user input and actual device behavior may regress despite JVM tests.
+Alternative: introduce injected chat/runtime dependencies, add Robolectric submit and clipboard tests, then physical-device tests for voice/camera.
+
+## Mutation testing — OPEN
+No PIT or Android-compatible mutation run completed; killed/total and score are UNKNOWN, not 0% and not an estimate.
+Required gate: run mutations for SmartRouter, SovereignPolicyEnforcer and PersistentTaskEngine, require >=70% killed before declaring mutation coverage certified.
 
 ## Release policy
-An untested feature must be explicitly marked UNVERIFIED in the release report. Never replace missing behavioral evidence with a tautology or a skipped test disguised as success. The mandatory JUnit suite must execute at least one test and have zero failures and zero skipped tests. This ensures test integrity but does NOT establish full feature coverage. Complete the above tests before certifying production readiness.
+Never claim CLOSED without executed green tests and negative/mutation evidence. Never count ignored or skipped tests as passed. CI success proves the configured gate executed, not full product readiness.
