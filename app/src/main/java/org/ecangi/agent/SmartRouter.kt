@@ -73,6 +73,7 @@ class SmartRouter(context: Context) : ChatTransport {
             try {
                 val answer = requireNotNull(adapters[name]).ask(GroqKeyStore(app, name).read(), turns)
                 check(ProviderRoutingPolicy.isAgentResponseValid(answer)) { "Invalid agent response contract" }
+                ProviderDiagnostics.record(name, name, "runtime-discovered", 200, "Success")
                 lastUsedProvider = name
                 lastSuccessful.set(name)
                 retryAfter.remove(name)
@@ -86,6 +87,7 @@ class SmartRouter(context: Context) : ChatTransport {
                 }
                 if (code == 429 || code == 503) retryAfter[name] = System.currentTimeMillis() + COOLDOWN_MS
                 val safeReason = if (code != null) "HTTP $code" else e.javaClass.simpleName
+                ProviderDiagnostics.record(name, name, "runtime", code, safeReason)
                 errors.add("$name: $safeReason")
                 Log.w("IgnacioRouter", "Provider $name unavailable: $safeReason")
                 // No tool action is executed by the router; switching transports is safe here.
