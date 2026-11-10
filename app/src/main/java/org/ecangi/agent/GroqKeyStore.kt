@@ -51,11 +51,6 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
 
     @Synchronized fun read(): String {
         if (prefs == null) return ""
-        if (provider == "groq" && BuildConfig.GROQ_API_KEY.isNotBlank()) {
-            val embedded = BuildConfig.GROQ_API_KEY
-            if (securePrefs().getString(field, "") != embedded) saveEncrypted(embedded)
-            return embedded
-        }
         val current = securePrefs().getString(field, "") ?: ""
         if (current.isNotBlank()) return current
         val old = legacyPrefs.getString(field, "") ?: ""
