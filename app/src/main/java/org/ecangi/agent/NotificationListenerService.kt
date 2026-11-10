@@ -7,13 +7,17 @@ import android.service.notification.StatusBarNotification
 /** Ephemeral, bounded notification context. Never store notification contents in logs. */
 object GlobalNotifications {
     data class Entry(val packageName: String, val title: String, val text: String, val postedAt: Long)
-    private val entries = ArrayDeque<Entry>()
-    @Synchronized fun record(entry: Entry) {
-        entries.addLast(entry)
-        while (entries.size > 30) entries.removeFirst()
+    private val entries = java.util.concurrent.ConcurrentLinkedQueue<Entry>()
+    private val maxEntries = 50
+
+    fun record(entry: Entry) {
+        entries.add(entry)
+        while (entries.size > maxEntries) {
+            entries.poll()
+        }
     }
-    @Synchronized fun getLatestNotifications(): List<Entry> = entries.toList().asReversed()
-    @Synchronized fun clear() = entries.clear()
+
+    fun getLatestNotifications(): List<Entry> = entries.toList().asReversed()
 }
 
 class IgnacioNotificationListenerService : NotificationListenerService() {
@@ -34,7 +38,6 @@ class IgnacioNotificationListenerService : NotificationListenerService() {
         if (sbn != null) capture(sbn)
     }
     override fun onListenerDisconnected() {
-        GlobalNotifications.clear()
         super.onListenerDisconnected()
     }
 }
