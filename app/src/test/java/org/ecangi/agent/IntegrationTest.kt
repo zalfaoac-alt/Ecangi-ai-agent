@@ -17,6 +17,50 @@ import org.junit.Test
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class IntegrationTest {
+    @Test fun approvalTransitionsAreAtomicAndDenialCannotBeReapproved() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, SovereignDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            val dao = db.dao()
+            val id = "approval-" + System.nanoTime()
+            dao.upsertApprovalPlan(ApprovalPlanEntity(id, """{"tool":"send_sms","destination":"test","content":"hello"}""",
+                "WAITING_FOR_APPROVAL", System.currentTimeMillis()))
+            assertEquals(0, dao.transitionApproval(id, "APPROVED", "REJECTED"))
+            assertEquals(1, dao.transitionApproval(id, "WAITING_FOR_APPROVAL", "REJECTED"))
+            assertEquals(0, dao.transitionApproval(id, "WAITING_FOR_APPROVAL", "APPROVED"))
+            assertEquals("REJECTED", dao.approvalPlan(id)?.status)
+        } finally { db.close() }
+    }
+
+    @Test fun approvalCannotBeExecutedWithoutExplicitTransition() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, SovereignDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            val dao = db.dao()
+            val id = "pending-" + System.nanoTime()
+            dao.upsertApprovalPlan(ApprovalPlanEntity(id, """{"tool":"make_call","destination":"test"}""",
+                "WAITING_FOR_APPROVAL", System.currentTimeMillis()))
+            assertTrue(dao.approvedPlans().none { it.taskId == id })
+            assertEquals(1, dao.transitionApproval(id, "WAITING_FOR_APPROVAL", "APPROVED"))
+            assertTrue(dao.approvedPlans().any { it.taskId == id })
+            assertEquals(0, dao.transitionApproval(id, "WAITING_FOR_APPROVAL", "APPROVED"))
+        } finally { db.close() }
+    }
+
+    @Test fun interruptedTaskRequiresReviewAndRecoveryIsIdempotent() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val engine = PersistentTaskEngine(context)
+        val queued = engine.enqueue("Test interruption recovery " + System.nanoTime())
+        assertEquals(TaskState.QUEUED, queued.state)
+        assertEquals(TaskState.RUNNING, engine.start(queued.id).state)
+        assertEquals(1, engine.recoverInterrupted(queued.id))
+        assertEquals(0, engine.recoverInterrupted(queued.id))
+        val restored = engine.list().first().single { it.id == queued.id }
+        assertEquals(TaskState.FAILED, restored.state)
+        assertEquals("INTERRUPTED_REQUIRES_EXPLICIT_REVIEW", restored.error)
+        assertTrue(engine.events(queued.id).any { it.contains("INTERRUPTED") })
+    }
+
     @Test fun disabledProvidersCannotExecuteNetworkTransport() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         var invoked = 0
