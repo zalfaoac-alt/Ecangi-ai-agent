@@ -7,6 +7,8 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentHashMap
 
+class VisionProviderUnavailableException : IllegalStateException("تحليل الصور يتطلب مفتاح Gemini صالح")
+
 class AllProvidersUnavailableException : IllegalStateException("جميع مزودي الذكاء الاصطناعي غير متاحين حالياً. يرجى التحقق من اتصالك بالإنترنت أو مفاتيح API.")
 
 /** Credential-driven model routing. Tool execution remains in AgentReasoningLoop. */
@@ -63,6 +65,7 @@ class SmartRouter(context: Context) : ChatTransport {
             reason == null
         }
         if (candidates.isEmpty()) {
+            if (hasImage || hasVideo) throw VisionProviderUnavailableException()
             throw AllProvidersUnavailableException()
         }
         for (name in candidates) {
@@ -86,6 +89,7 @@ class SmartRouter(context: Context) : ChatTransport {
                 // No tool action is executed by the router; switching transports is safe here.
             }
         }
+        if (hasImage || hasVideo) throw VisionProviderUnavailableException()
         throw AllProvidersUnavailableException()
     }
 }
