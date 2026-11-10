@@ -1,0 +1,12 @@
+package YOUR_PACKAGE
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class BehaviorRegressionTest {
+    @Test fun expectedBehavior() {
+        val expected = 2
+        val actual = 1 + 1 // REPLACE with production behavior, not a tautology
+        assertEquals(expected, actual)
+    }
+}
