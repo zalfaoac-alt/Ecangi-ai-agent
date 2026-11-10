@@ -1,6 +1,7 @@
 package org.ecangi.agent
 
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import retrofit2.Call
@@ -35,6 +36,25 @@ class OpenRouterProvider : ChatTransport {
         .build()
         .create(OpenRouterService::class.java)
 
+    private val discoveryClient = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
+
+    private fun discoverModel(key: String): String {
+        val request = Request.Builder().url("https://openrouter.ai/api/v1/models")
+            .header("Authorization", "Bearer $key").get().build()
+        discoveryClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw ProviderHttpException(response.code, "OpenRouter")
+            val models = JSONObject(response.body?.string() ?: error("Empty OpenRouter models list"))
+                .getJSONArray("data")
+            val eligible = (0 until models.length()).map { models.getJSONObject(it) }
+                .filter { it.optJSONObject("pricing")?.optString("prompt") == "0" &&
+                    it.optJSONObject("pricing")?.optString("completion") == "0" }
+                .map { it.optString("id") }.filter { it.isNotBlank() }
+            return eligible.firstOrNull { it.endsWith(":free") }
+                ?: eligible.firstOrNull()
+                ?: error("No zero-priced OpenRouter model available")
+        }
+    }
+
     override fun ask(key: String, turns: JSONArray): String {
         require(key.isNotBlank()) { "OpenRouter API key required" }
         val bounded = JSONArray()
@@ -49,7 +69,7 @@ class OpenRouterProvider : ChatTransport {
         }
         // The free router selects a currently available free model.
         val request = JSONObject()
-            .put("model", "cognitivecomputations/dolphin-mixtral-8x7b")
+            .put("model", discoverModel(key))
             .put("temperature", 0.1)
             .put("response_format", JSONObject().put("type", "json_object"))
             .put("messages", bounded)
