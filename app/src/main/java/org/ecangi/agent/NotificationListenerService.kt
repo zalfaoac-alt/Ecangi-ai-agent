@@ -10,14 +10,14 @@ object GlobalNotifications {
     private val entries = java.util.concurrent.ConcurrentLinkedQueue<Entry>()
     private val maxEntries = 50
 
-    fun record(entry: Entry) {
+    @Synchronized fun record(entry: Entry) {
         entries.add(entry)
         while (entries.size > maxEntries) {
             entries.poll()
         }
     }
 
-    fun getLatestNotifications(): List<Entry> = entries.toList().asReversed()
+    @Synchronized fun getLatestNotifications(): List<Entry> = entries.toList().asReversed()
 }
 
 class IgnacioNotificationListenerService : NotificationListenerService() {
