@@ -5,8 +5,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import java.util.UUID
 import android.content.Context
 import android.content.Intent
@@ -22,22 +21,30 @@ interface SovereignLocalTool : LocalAgentTool { val riskLevel: RiskLevel }
 
 /** A pending approval exists only in memory. Process death always denies; never auto-resume an SMS. */
 object SovereignApprovalGate {
-    private val mutex = Mutex()
+    private data class PendingDecision(val request: ApprovalRequest, val waiter: CompletableDeferred<Boolean>)
+    private val decisions = ConcurrentHashMap<String, PendingDecision>()
+    private val stateLock = Any()
     private val pending = MutableStateFlow<ApprovalRequest?>(null)
     val requests = pending.asStateFlow()
-    private var decision: CompletableDeferred<Boolean>? = null
 
-    suspend fun await(tool: String, destination: String, content: String): Boolean =
-        mutex.withLock {
-            val waiter = CompletableDeferred<Boolean>()
-            val request = ApprovalRequest(UUID.randomUUID().toString(), tool, destination, content)
-            decision = waiter
+    suspend fun await(tool: String, destination: String, content: String): Boolean {
+        val request = ApprovalRequest(UUID.randomUUID().toString(), tool, destination, content)
+        val entry = PendingDecision(request, CompletableDeferred())
+        synchronized(stateLock) {
+            decisions[request.id] = entry
             pending.value = request
-            try { withTimeoutOrNull(60_000L) { waiter.await() } ?: false } finally {
-                pending.value = null
-                decision = null
+        }
+        return try {
+            withTimeoutOrNull(60_000L) { entry.waiter.await() } ?: false
+        } finally {
+            synchronized(stateLock) {
+                decisions.remove(request.id, entry)
+                if (pending.value?.id == request.id) {
+                    pending.value = decisions.values.firstOrNull()?.request
+                }
             }
         }
+    }
 
     /** Live Room observer; process death cannot automatically resume execution. */
     suspend fun awaitPersisted(planId: String, dao: SovereignDao, context: Context): Boolean {
@@ -77,7 +84,7 @@ object SovereignApprovalGate {
     }
 
     fun respond(id: String, approved: Boolean) {
-        if (pending.value?.id == id) decision?.complete(approved)
+        decisions[id]?.waiter?.complete(approved)
     }
-    fun denyPending() { decision?.complete(false) }
+    fun denyPending() { decisions.values.forEach { it.waiter.complete(false) } }
 }
