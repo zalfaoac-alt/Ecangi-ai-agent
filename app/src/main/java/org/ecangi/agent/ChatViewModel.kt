@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class ChatUiState(
     val message: String = "",
@@ -28,6 +29,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
     val partialVoice: StateFlow<String> = partialVoiceFlow
     private val statusFlow = MutableStateFlow("")
     private val busyFlow = MutableStateFlow(false)
+    private val submissionLock = AtomicBoolean(false)
     val isLoading = MutableStateFlow(false)
 
     private val conversationsFlow = chat.list()
@@ -80,7 +82,9 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
     suspend fun submit(onTask: (PersistentTask, String) -> Unit, key: String) {
         val request = messageFlow.value.trim()
         val id = chatIdFlow.value
-        if (busyFlow.value || isLoading.value || request.isBlank() || id.isBlank()) return
+        if (isLoading.value || request.isBlank() || id.isBlank()) return
+        if (!submissionLock.compareAndSet(false, true)) return
+        try {
         val app = getApplication<Application>()
         val provider = ProviderSettings(app)
         val eligibleProviderKeys = listOf("groq", "deepseek", "openrouter", "gemini", "cloudflare").mapNotNull { name ->
@@ -163,5 +167,6 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
             Log.e("IgnacioChat", "Request failed: $diagnostic")
             status("خطأ: $diagnostic")
         } finally { busyFlow.value = false }
+        } finally { submissionLock.set(false) }
     }
 }
