@@ -11,18 +11,32 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 class SearXNGProvider(private val client: OkHttpClient) {
+    private val instances = listOf(
+        "https://searx.be",
+        "https://searx.tiekoetter.com",
+        "https://search.bus-hit.me"
+    )
     fun search(query: String): String {
-        val url = "https://searx.be/search?q=" + URLEncoder.encode(query, "UTF-8") + "&format=json"
-        return client.newCall(Request.Builder().url(url).header("Accept", "application/json").get().build())
-            .execute().use { response ->
-                check(response.isSuccessful) { "SearXNG HTTP ${response.code}" }
-                val results = JSONObject(response.body?.string().orEmpty()).getJSONArray("results")
-                check(results.length() > 0) { "No SearXNG results" }
-                (0 until minOf(5, results.length())).joinToString("\\n") { index ->
-                    val item = results.getJSONObject(index)
-                    "${index + 1}. ${item.optString("title")}\\n${item.optString("url")}\\n${item.optString("content").take(1000)}"
+        val failures = mutableListOf<String>()
+        for (instance in instances) {
+            try {
+                val url = instance + "/search?q=" + URLEncoder.encode(query, "UTF-8") + "&format=json"
+                val result = client.newCall(Request.Builder().url(url)
+                    .header("Accept", "application/json").get().build()).execute().use { response ->
+                    check(response.isSuccessful) { "HTTP ${response.code}" }
+                    val items = JSONObject(response.body?.string().orEmpty()).getJSONArray("results")
+                    check(items.length() > 0) { "Empty results" }
+                    (0 until minOf(5, items.length())).joinToString("\\n") { index ->
+                        val item = items.getJSONObject(index)
+                        "${index + 1}. ${item.optString("title")}\\n${item.optString("url")}\\n${item.optString("content").take(1000)}"
+                    }
                 }
+                return result
+            } catch (e: Exception) {
+                failures.add(instance.substringAfter("https://") + ": " + e.javaClass.simpleName)
             }
+        }
+        throw IllegalStateException("SearXNG instances unavailable: " + failures.joinToString("; "))
     }
 }
 
@@ -35,10 +49,13 @@ class WebSearchTool(private val apiKey: String, private val context: android.con
         
         val query = JSONObject(input).getString("query").trim()
         require(query.length in 2..500) { "Invalid search query" }
-        // SearXNG is the default; failure falls through to Tavily or DuckDuckGo.
-        val searx = runCatching { SearXNGProvider(client).search(query) }
-        if (searx.isSuccess) return@withContext searx.getOrThrow()
-        android.util.Log.w("IgnacioSearch", "SearXNG unavailable; using fallback", searx.exceptionOrNull())
+        val useSearx = context?.let { ProviderSettings(it).unrestrictedSearch() } == true
+        if (useSearx) {
+            val searx = runCatching { SearXNGProvider(client).search(query) }
+            if (searx.isSuccess) return@withContext searx.getOrThrow()
+            android.util.Log.w("IgnacioSearch", "SearXNG instances unavailable; using fallback: " +
+                searx.exceptionOrNull()?.javaClass?.simpleName)
+        }
         if (apiKey.isBlank() || apiKey == "ضع_المفتاح_هنا") {
             val url = "https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(query, "UTF-8")
             val request = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").get().build()
