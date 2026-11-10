@@ -184,6 +184,7 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedButton(enabled = draft.isNotBlank(), onClick = {
                 val result = runCatching {
+                    require(ApiKeyFormat.isValid(name, draft.trim())) { "Invalid key format" }
                     GroqKeyStore(context, name).save(draft.trim())
                     check(GroqKeyStore(context, name).read() == draft.trim())
                 }
@@ -192,7 +193,7 @@ fun SettingsScreen(
                     draft = ""
                     android.widget.Toast.makeText(context, "$name key saved", android.widget.Toast.LENGTH_SHORT).show()
                 } else {
-                    android.widget.Toast.makeText(context, "Secure storage failed", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(context, "Invalid key format or secure storage failed", android.widget.Toast.LENGTH_SHORT).show()
                 }
             }) { Text("Save $name key") }
         }
