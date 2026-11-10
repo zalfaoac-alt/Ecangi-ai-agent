@@ -17,6 +17,72 @@ import org.junit.Test
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class IntegrationTest {
+    @Test fun disabledProvidersCannotExecuteNetworkTransport() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        var invoked = 0
+        val fake = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                invoked++
+                return """{"type":"final","answer":"unexpected"}"""
+            }
+        }
+        val router = SmartRouter(context,
+            providers = listOf("groq" to fake),
+            credentialProvider = { "test-credential" },
+            providerEnabled = { false },
+            enforceCredentialFormat = false)
+        try {
+            router.ask("", JSONArray().put(JSONObject().put("role", "user").put("content", "hello")))
+            fail("Disabled provider must fail closed")
+        } catch (expected: AllProvidersUnavailableException) {
+            assertEquals(0, invoked)
+        }
+    }
+
+    @Test fun routerRejectsInvalidCredentialsBeforeTransportCall() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        var invoked = 0
+        val fake = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                invoked++
+                return """{"type":"final","answer":"unexpected"}"""
+            }
+        }
+        val router = SmartRouter(context,
+            providers = listOf("groq" to fake),
+            credentialProvider = { "invalid" },
+            providerEnabled = { true },
+            enforceCredentialFormat = true)
+        try {
+            router.ask("", JSONArray().put(JSONObject().put("role", "user").put("content", "hello")))
+            fail("Invalid API credential must fail preflight")
+        } catch (expected: AllProvidersUnavailableException) {
+            assertEquals(0, invoked)
+        }
+    }
+
+    @Test fun routerNeverSendsVideoToTextOnlyProvider() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        var invoked = 0
+        val fake = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                invoked++
+                return """{"type":"final","answer":"unexpected"}"""
+            }
+        }
+        val router = SmartRouter(context,
+            providers = listOf("groq" to fake),
+            credentialProvider = { "test-credential" },
+            providerEnabled = { true },
+            enforceCredentialFormat = false)
+        try {
+            router.ask("", JSONArray().put(JSONObject().put("role", "user").put("content", "[IGNACIO_VIDEO_FRAME]AA==")))
+            fail("Video must not be downgraded to a text provider")
+        } catch (expected: VisionProviderUnavailableException) {
+            assertEquals(0, invoked)
+        }
+    }
+
     @Test fun repositoryAppendsMessagesInOrderAndUpdatesConversationTitle() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, SovereignDatabase::class.java).allowMainThreadQueries().build()
