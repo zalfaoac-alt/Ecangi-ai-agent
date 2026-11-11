@@ -52,14 +52,12 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
-            val sdkDir = System.getenv("IGNACIO_ROBOLECTRIC_JARS")
-            if (!sdkDir.isNullOrBlank()) {
-                val directory = file(sdkDir)
-                require(directory.isDirectory) { "Missing Robolectric SDK directory: $directory" }
-                require(directory.listFiles()?.any { f -> f.isFile && f.name.endsWith(".jar") } == true) {
-                    "No Robolectric SDK JARs in $directory"
-                }
-                it.systemProperty("robolectric.dependency.dir", directory.absolutePath)
+            it.testLogging {
+                events("passed", "failed", "skipped")
+                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                showExceptions = true
+                showCauses = true
+                showStackTraces = true
             }
         }
     }
@@ -96,6 +94,9 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("org.robolectric:robolectric:4.13")
+    // إجبار Robolectric على استخدام الملفات المحلية لكل الإصدارات المطلوبة
+    testImplementation("org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7")
+    testImplementation("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("org.json:json:20240303")
     testImplementation("io.mockk:mockk:1.13.13")
