@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="9-robolectric-4913185-2-i7"
+          VERSION="9-robolectric-4913185-2-i6"
           NAME="android-all-instrumented-$VERSION.jar"
           BASE="https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/$VERSION"
           mkdir -p "$RUNNER_TEMP/robolectric-jars"
