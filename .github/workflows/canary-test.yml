@@ -1,10 +1,5 @@
 name: Robolectric Single-Test Canary
 on:
-  push:
-    branches: [native-android-rebuild-v1]
-    paths:
-      - app/build.gradle.kts
-      - .github/workflows/canary-test.yml
   workflow_dispatch:
 permissions:
   contents: read
