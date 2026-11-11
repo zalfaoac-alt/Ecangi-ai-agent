@@ -94,9 +94,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("org.robolectric:robolectric:4.13")
-    // إجبار Robolectric على استخدام الملفات المحلية لكل الإصدارات المطلوبة
     testImplementation("org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7")
-    testImplementation("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("org.json:json:20240303")
     testImplementation("io.mockk:mockk:1.13.13")
