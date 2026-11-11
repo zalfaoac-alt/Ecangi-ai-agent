@@ -49,7 +49,15 @@ android {
             }
         }
     }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // Robolectric runtime artifact resolution occurs inside the forked test JVM.
+        // A -D flag on the Gradle process alone is NOT inherited by that JVM.
+        unitTests.all {
+            it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+            it.systemProperty("robolectric.dependency.repo.id", "mavenCentral")
+        }
+    }
     buildTypes.getByName("debug").isTestCoverageEnabled = true
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {

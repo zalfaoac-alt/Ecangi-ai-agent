@@ -84,7 +84,7 @@ jobs:
           gradle --no-daemon -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 :app:testDebugUnitTest
           echo 'Unit test Gradle task: PASS; JUnit counts validated separately' >> gate/summary.md
       - name: Generate JaCoCo JVM coverage
-        if: always()
+        if: success()
         run: gradle --no-daemon :app:unitTestCoverageReport
       - name: Upload JaCoCo coverage
         if: always()
