@@ -108,7 +108,17 @@ tasks.register<org.gradle.testing.jacoco.tasks.JacocoReport>("unitTestCoverageRe
         include("jacoco/testDebugUnitTest.exec")
     })
     classDirectories.setFrom(fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
-        exclude("**/R.class", "**/R$*.class", "**/BuildConfig.*", "**/*_Factory.*", "**/*_Impl.*")
+        exclude(
+            "**/ui/**",
+            "**/*Activity*",
+            "**/*Screen*",
+            "**/*Compose*",
+            "**/R.class",
+            "**/R$*.class",
+            "**/BuildConfig.*",
+            "**/*_Factory.*",
+            "**/*_Impl.*"
+        )
     })
     sourceDirectories.setFrom(files("src/main/java"))
     reports {
