@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.kapt")
     id("org.jetbrains.kotlin.plugin.compose")
+    jacoco
 }
 android {
     namespace = "org.ecangi.agent"
@@ -49,6 +50,7 @@ android {
         }
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
+    buildTypes.getByName("debug").isTestCoverageEnabled = true
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -83,4 +85,21 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.13")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("org.json:json:20240303")
+    testImplementation("io.mockk:mockk:1.13.13")
+    testImplementation("io.mockk:mockk-android:1.13.13")
+}
+
+
+// JaCoCo JVM unit coverage: report is evidence, not a certification threshold.
+tasks.register<org.gradle.testing.jacoco.tasks.JacocoReport>("unitTestCoverageReport") {
+    dependsOn("testDebugUnitTest")
+    executionData(fileTree(layout.buildDirectory) { include("jacoco/testDebugUnitTest.exec") })
+    classDirectories.setFrom(fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
+        exclude("**/R.class", "**/R$*.class", "**/BuildConfig.*", "**/*_Factory.*", "**/*_Impl.*")
+    })
+    sourceDirectories.setFrom(files("src/main/java"))
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
 }

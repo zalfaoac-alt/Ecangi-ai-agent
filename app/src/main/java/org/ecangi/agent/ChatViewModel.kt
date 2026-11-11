@@ -21,8 +21,15 @@ data class ChatUiState(
     val isLoading: Boolean = false
 )
 
-class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHandle) : AndroidViewModel(app) {
-    private val chat = RoomChatRepository(app)
+class ChatViewModel(
+    app: Application,
+    private val savedStateHandle: SavedStateHandle,
+    private val chatRepo: RoomChatRepository = RoomChatRepository(app),
+    private val taskEngine: PersistentTaskEngine = PersistentTaskEngine(app),
+    private val providerReady: (() -> Boolean)? = null,
+    private val executeChat: (suspend (String, List<ChatLine>) -> AgentResult)? = null
+) : AndroidViewModel(app) {
+    private val chat = chatRepo
     private val messageFlow = MutableStateFlow("")
     private val chatIdFlow = savedStateHandle.getStateFlow("chatId", "")
     private val partialVoiceFlow = MutableStateFlow("")
@@ -38,7 +45,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
         if (id.isBlank()) flowOf(emptyList()) else chat.read(id)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val pendingTasks = PersistentTaskEngine(app).list()
+    private val pendingTasks = taskEngine.list()
     init {
         viewModelScope.launch {
             combine(chatIdFlow, pendingTasks) { id, tasks ->
@@ -93,7 +100,7 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                     (name != "cloudflare" || CloudflareAccountSettings(app).accountId().isNotBlank())) name else null
             }.getOrNull()
         }
-        val availableProviderKey = eligibleProviderKeys.isNotEmpty()
+        val availableProviderKey = providerReady?.invoke() ?: eligibleProviderKeys.isNotEmpty()
         if (!availableProviderKey) {
             status("Configure at least one provider API key in Settings.")
             return
@@ -120,13 +127,14 @@ class ChatViewModel(app: Application, private val savedStateHandle: SavedStateHa
                 "web_read", "contacts_read", "set_alarm"
             )
             val result = withContext(Dispatchers.IO) {
-                AgentRuntime(provider.transport(), registry, context = app)
+                if (executeChat != null) executeChat.invoke(request, history)
+                else AgentRuntime(provider.transport(), registry, context = app)
                     .execute(if (key.isNotBlank()) key else GroqKeyStore(app, eligibleProviderKeys.first()).read(), request, history, deferredTools = backgroundTools)
             }
             val deferred = result.steps.any { it.startsWith("DEFERRED_TOOL:") }
             if (deferred) {
                 val task = withContext(Dispatchers.IO) {
-                    PersistentTaskEngine(app).enqueueWithMessage(id, request)
+                    taskEngine.enqueueWithMessage(id, request)
                 }
                 messageFlow.value = ""
                 onTask(task, id)

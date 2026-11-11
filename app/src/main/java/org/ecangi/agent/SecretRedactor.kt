@@ -5,7 +5,7 @@ object SecretRedactor {
     private val patterns = listOf(
         Regex("(?i)gsk_[a-z0-9_-]{3,}"),
         Regex("(?i)sk-or-v1-[a-z0-9_-]{3,}"),
-        Regex("(?i)sk-[a-z0-9_-]{3,}"),
+        Regex("(?i)sk-(?!or-v1-)[a-z0-9_-]{3,}"),
         Regex("AIza[0-9A-Za-z_-]{3,}"),
         Regex("(?i)Bearer\\s+[^\\s]+")
     )

@@ -83,6 +83,16 @@ jobs:
           set -euo pipefail
           gradle --no-daemon -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 :app:testDebugUnitTest
           echo 'Unit test Gradle task: PASS; JUnit counts validated separately' >> gate/summary.md
+      - name: Generate JaCoCo JVM coverage
+        if: always()
+        run: gradle --no-daemon :app:unitTestCoverageReport
+      - name: Upload JaCoCo coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-coverage
+          path: app/build/reports/jacoco/unitTestCoverageReport/
+          if-no-files-found: warn
       - name: phase5-recovery
         shell: bash
         run: |
