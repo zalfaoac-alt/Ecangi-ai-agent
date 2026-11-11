@@ -56,7 +56,7 @@ android {
             // CI prefetches the SDK into a local Maven-compatible repository.
             val localRepo = System.getenv("IGNACIO_ROBOLECTRIC_MAVEN")
             if (!localRepo.isNullOrBlank()) {
-                it.systemProperty("robolectric.dependency.repo.url", java.io.File(localRepo).toURI().toString())
+                it.systemProperty("robolectric.dependency.repo.url", uri(localRepo).toString())
                 it.systemProperty("robolectric.dependency.repo.id", "ignacioLocal")
                 it.systemProperty("robolectric.offline", "true")
             } else {
