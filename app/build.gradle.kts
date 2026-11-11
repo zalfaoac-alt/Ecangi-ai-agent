@@ -101,13 +101,20 @@ dependencies {
 // JaCoCo JVM unit coverage: report is evidence, not a certification threshold.
 tasks.register<org.gradle.testing.jacoco.tasks.JacocoReport>("unitTestCoverageReport") {
     dependsOn("testDebugUnitTest")
-    executionData(fileTree(layout.buildDirectory) { include("jacoco/testDebugUnitTest.exec") })
+    // AGP 8.x stores JVM unit-test coverage under outputs/unit_test_code_coverage.
+    // Keep the legacy Gradle JaCoCo location for compatibility.
+    executionData.setFrom(fileTree(layout.buildDirectory) {
+        include("outputs/unit_test_code_coverage/debugUnitTest/*.exec")
+        include("jacoco/testDebugUnitTest.exec")
+    })
     classDirectories.setFrom(fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
         exclude("**/R.class", "**/R$*.class", "**/BuildConfig.*", "**/*_Factory.*", "**/*_Impl.*")
     })
     sourceDirectories.setFrom(files("src/main/java"))
     reports {
         xml.required.set(true)
+        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/unitTestCoverageReport/report.xml"))
         html.required.set(true)
+        html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/unitTestCoverageReport/html"))
     }
 }
