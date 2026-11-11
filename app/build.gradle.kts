@@ -56,10 +56,9 @@ android {
             if (!sdkDir.isNullOrBlank()) {
                 val directory = file(sdkDir)
                 require(directory.isDirectory) { "Missing Robolectric SDK directory: $directory" }
-                require(directory.listFiles()?.any { f -> f.name.endsWith(".jar") } == true) {
+                require(directory.listFiles()?.any { f -> f.isFile && f.name.endsWith(".jar") } == true) {
                     "No Robolectric SDK JARs in $directory"
                 }
-                it.systemProperty("robolectric.offline", "true")
                 it.systemProperty("robolectric.dependency.dir", directory.absolutePath)
             }
         }
