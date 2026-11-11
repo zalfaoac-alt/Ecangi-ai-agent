@@ -6,7 +6,11 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.Before
+import org.junit.After
 class SovereignApprovalGateBoundaryTest {
+ @Before fun resetBefore() { SovereignApprovalGate.denyPending() }
+ @After fun resetAfter() { SovereignApprovalGate.denyPending() }
  @Test fun explicitDenialRejectsExecution() = runBlocking {
   SovereignApprovalGate.denyPending()
   val waiter=async { SovereignApprovalGate.await("send_sms","test-destination","test-content") }
