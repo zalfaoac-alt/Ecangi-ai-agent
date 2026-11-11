@@ -32,7 +32,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.m2/repository/org/robolectric/android-all-instrumented
-          key: robolectric-jdk17-4.13-sdk28-4913185-v1
+          key: robolectric-jdk17-4.13-sdk28-4913185-v2
       - name: Preflight Robolectric SDK and verify checksum
         shell: bash
         run: |
@@ -58,6 +58,7 @@ jobs:
           EXPECTED="$(awk '{print $1}' "$ROOT/$ARTIFACT-$VERSION.jar.sha256")"
           ACTUAL="$(sha256sum "$ROOT/$ARTIFACT-$VERSION.jar" | awk '{print $1}')"
           test -n "$EXPECTED"
+          test -s "$ROOT/$ARTIFACT-$VERSION.pom"
           test "$EXPECTED" = "$ACTUAL" || { echo "SDK CHECKSUM MISMATCH"; exit 1; }
           echo "Verified Robolectric SDK artifact"
       - name: Enable local Robolectric Maven resolution
