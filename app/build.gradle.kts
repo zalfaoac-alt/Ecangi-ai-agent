@@ -52,15 +52,15 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
-            // Robolectric SDK resolution happens in the forked test JVM.
-            // CI prefetches the SDK into a local Maven-compatible repository.
-            val localRepo = System.getenv("IGNACIO_ROBOLECTRIC_MAVEN")
-            if (!localRepo.isNullOrBlank()) {
-                it.systemProperty("robolectric.dependency.repo.url", uri(localRepo).toString())
-                it.systemProperty("robolectric.dependency.repo.id", "ignacioLocal")
-            } else {
-                it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
-                it.systemProperty("robolectric.dependency.repo.id", "mavenCentral")
+            val sdkDir = System.getenv("IGNACIO_ROBOLECTRIC_JARS")
+            if (!sdkDir.isNullOrBlank()) {
+                val directory = file(sdkDir)
+                require(directory.isDirectory) { "Missing Robolectric SDK directory: $directory" }
+                require(directory.listFiles()?.any { f -> f.name.endsWith(".jar") } == true) {
+                    "No Robolectric SDK JARs in $directory"
+                }
+                it.systemProperty("robolectric.offline", "true")
+                it.systemProperty("robolectric.dependency.dir", directory.absolutePath)
             }
         }
     }
