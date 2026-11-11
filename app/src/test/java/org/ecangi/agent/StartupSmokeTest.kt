@@ -28,6 +28,13 @@ class StartupSmokeTest {
             controls.internetAllowed = oldInternet
         }
     }
+    @Test fun lifecycleFactoriesHaveUsableConstructors() {
+        // Guard the Android Lifecycle Java-reflection entry points against DI regressions.
+        val type = ChatViewModel::class.java
+        checkNotNull(type.getConstructor(android.app.Application::class.java))
+        checkNotNull(type.getConstructor(android.app.Application::class.java,
+            androidx.lifecycle.SavedStateHandle::class.java))
+    }
     @Test fun mainActivityLaunches() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->

@@ -21,9 +21,9 @@ data class ChatUiState(
     val isLoading: Boolean = false
 )
 
-class ChatViewModel(
+class ChatViewModel @JvmOverloads constructor(
     app: Application,
-    private val savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
     private val chatRepo: RoomChatRepository = RoomChatRepository(app),
     private val taskEngine: PersistentTaskEngine = PersistentTaskEngine(app),
     private val providerReady: (() -> Boolean)? = null,
