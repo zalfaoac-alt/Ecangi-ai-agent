@@ -61,18 +61,33 @@ jobs:
           test -s "$ROOT/$ARTIFACT-$VERSION.pom"
           test "$EXPECTED" = "$ACTUAL" || { echo "SDK CHECKSUM MISMATCH"; exit 1; }
           echo "Verified Robolectric SDK artifact"
-      - name: Enable local Robolectric Maven resolution
+      - name: Preflight - prepare hermetic SDK directory and Gradle cache
         shell: bash
         run: |
-          echo "IGNACIO_ROBOLECTRIC_MAVEN=$HOME/.m2/repository" >> "$GITHUB_ENV"
-      - name: P1-P3 Compile and Preflight
+          set -euo pipefail
+          mkdir -p "$PWD/robolectric-jars"
+          cp "$HOME/.m2/repository/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/android-all-instrumented-9-robolectric-4913185-2-i7.jar" "$PWD/robolectric-jars/"
+          test -s "$PWD/robolectric-jars/android-all-instrumented-9-robolectric-4913185-2-i7.jar"
+          gradle --no-daemon :app:compileDebugKotlin :app:compileDebugUnitTestKotlin
+          gradle --no-daemon :app:dependencies --configuration debugUnitTestRuntimeClasspath
+          docker pull gradle:8.9-jdk17
+      - name: P4 Hermetic Unit Tests (no external network)
+        shell: bash
         run: |
           set -euo pipefail
-          gradle --no-daemon :app:compileDebugKotlin
-      - name: P4 Unit Tests
-        run: |
-          set -euo pipefail
-          gradle --no-daemon :app:testDebugUnitTest
+          mkdir -p evidence
+          docker run --rm --network none --user root \
+            -v "$PWD:/workspace" \
+            -v "$HOME/.gradle:/root/.gradle" \
+            -v "$ANDROID_HOME:/android-sdk" \
+            -e ANDROID_HOME=/android-sdk \
+            -e ANDROID_SDK_ROOT=/android-sdk \
+            -e IGNACIO_ROBOLECTRIC_JARS=/workspace/robolectric-jars \
+            -w /workspace gradle:8.9-jdk17 bash -c '
+              set -euo pipefail
+              printf "sdk.dir=/android-sdk\\n" > local.properties
+              gradle --offline --no-daemon :app:testDebugUnitTest
+            '
       - name: Enforce JUnit
         run: |
           python3 - <<'PY'
@@ -135,12 +150,34 @@ jobs:
               sys.exit(f"QUALITY GATE FAILED: {coverage:.2f}% is below {threshold:.2f}%")
           print("COVERAGE GATE PASSED")
           PY
+      - name: Forensic JUnit HTML summary
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p evidence
+          python3 - <<'PY'
+          import glob,html,xml.etree.ElementTree as ET
+          rows=[]
+          for p in glob.glob('app/build/test-results/testDebugUnitTest/**/*.xml',recursive=True):
+              for t in ET.parse(p).getroot().iter('testcase'):
+                  e=next((c for c in t if c.tag in ('failure','error','skipped')),None)
+                  status='PASS' if e is None else e.tag.upper()
+                  detail='' if e is None else (e.get('message','')+'\\n'+(e.text or ''))
+                  rows.append((t.get('classname',''),t.get('name',''),status,detail))
+          with open('evidence/test-report.html','w') as f:
+              f.write('<html><meta charset="utf-8"><body><h1>JUnit forensic report</h1><p>Tests: '+str(len(rows))+'</p>')
+              for c,n,s,d in rows:
+                  f.write('<h3>'+html.escape(c+'.'+n)+' — '+s+'</h3><pre>'+html.escape(d)+'</pre>')
+              f.write('</body></html>')
+          PY
       - name: Upload JUnit Evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: junit-xml
-          path: app/build/test-results/testDebugUnitTest/
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            evidence/test-report.html
           if-no-files-found: warn
       - name: Upload JaCoCo Evidence
         if: always()
