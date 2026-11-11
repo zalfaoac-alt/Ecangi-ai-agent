@@ -1,4 +1,4 @@
-name: Sovereign Quality Gate V2
+name: Sovereign Quality Gate V3
 on:
   push:
     branches: ['**']
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   quality:
     name: Mandatory Quality Gate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -28,6 +28,42 @@ jobs:
           gradle-version: '8.9'
       - name: Configure Android SDK
         run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Restore Robolectric SDK cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-jdk17-4.13-sdk28-4913185-v1
+      - name: Preflight Robolectric SDK and verify checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="9-robolectric-4913185-2-i7"
+          GROUP="org/robolectric/android-all-instrumented"
+          ARTIFACT="android-all-instrumented"
+          ROOT="$HOME/.m2/repository/$GROUP/$VERSION"
+          BASE="https://repo.maven.apache.org/maven2/$GROUP/$VERSION"
+          mkdir -p "$ROOT"
+          fetch() {
+            local filename="$1"
+            if [ -s "$ROOT/$filename" ]; then return; fi
+            curl --fail --location --silent --show-error \
+              --retry 5 --retry-all-errors --retry-delay 2 \
+              --connect-timeout 15 --max-time 180 \
+              "$BASE/$filename" -o "$ROOT/$filename.tmp"
+            mv "$ROOT/$filename.tmp" "$ROOT/$filename"
+          }
+          fetch "$ARTIFACT-$VERSION.jar"
+          fetch "$ARTIFACT-$VERSION.jar.sha256"
+          fetch "$ARTIFACT-$VERSION.pom"
+          EXPECTED="$(awk '{print $1}' "$ROOT/$ARTIFACT-$VERSION.jar.sha256")"
+          ACTUAL="$(sha256sum "$ROOT/$ARTIFACT-$VERSION.jar" | awk '{print $1}')"
+          test -n "$EXPECTED"
+          test "$EXPECTED" = "$ACTUAL" || { echo "SDK CHECKSUM MISMATCH"; exit 1; }
+          echo "Verified Robolectric SDK artifact"
+      - name: Enable local Robolectric Maven resolution
+        shell: bash
+        run: |
+          echo "IGNACIO_ROBOLECTRIC_MAVEN=$HOME/.m2/repository" >> "$GITHUB_ENV"
       - name: P1-P3 Compile and Preflight
         run: |
           set -euo pipefail
