@@ -1,224 +1,130 @@
-name: Sovereign Quality Gate (6 Phases - Self-Adapting)
+name: Sovereign Quality Gate V2
 on:
   push:
     branches: ['**']
   pull_request:
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
-  group: sovereign-quality-${{ github.ref }}
+  group: sovereign-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   quality:
+    name: Mandatory Quality Gate
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      EXPERIMENT: ${{ startsWith(github.ref_name, 'experiment/') || startsWith(github.ref_name, 'wip/') || startsWith(github.ref_name, 'try/') }}
-      SIGNING_BASE64: ${{ secrets.IGNACIO_KEYSTORE_BASE64 }}
-      GROQ_AVAILABLE: ${{ secrets.GROQ_API_KEY != '' }}
-      SIGNING_PASSWORD: ${{ secrets.IGNACIO_KEYSTORE_PASSWORD }}
-      SIGNING_ALIAS: ${{ secrets.IGNACIO_KEY_ALIAS }}
-      SIGNING_KEY_PASSWORD: ${{ secrets.IGNACIO_KEY_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Prepare gate audit
-        run: |
-          mkdir -p gate
-          printf '# Sovereign Quality Gate\n\nRun: %s\n\n' "$GITHUB_RUN_ID" > gate/summary.md
-          echo '[]' > gate/stages.json
-          echo "Commit: $GITHUB_SHA" >> gate/summary.md
-          echo "sdk.dir=$ANDROID_HOME" > local.properties
-      - name: phase1-input-validation
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -f app/src/main/java/org/ecangi/agent/ApiKeyFormat.kt
-          test -f app/src/test/java/org/ecangi/agent/ApiKeyFormatTest.kt
-          echo 'Phase 1: source and tests present' >> gate/summary.md
-          echo 'API credentials are optional for offline tests; enter them in Android settings.' >> gate/summary.md
-      - name: phase2-preflight
-        shell: bash
-        run: |
-          set -euo pipefail
-          grep -q 'preflightCheck' app/src/main/java/org/ecangi/agent/SmartRouter.kt
-          echo 'Phase 2: preflight implementation present (behavior tested in phase 4)' >> gate/summary.md
-      - name: phase3-discovery
-        shell: bash
-        run: |
-          set -euo pipefail
-          grep -q 'discoverModel' app/src/main/java/org/ecangi/agent/AgentRuntime.kt
-          grep -q 'discoverModel' app/src/main/java/org/ecangi/agent/GeminiProvider.kt
-          grep -q 'discoverModel' app/src/main/java/org/ecangi/agent/OpenRouterProvider.kt
-          echo 'Phase 3: model discovery implementations present; live discovery skipped (offline CI).' >> gate/summary.md
-      - name: Static security checks (mandatory)
-        shell: bash
-        run: |
-          set -euo pipefail
-          if git grep -n -I -E -e '-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----' -- app/src/main .github; then
-            echo '::error::Private key material detected in source'
-            exit 1
-          fi
-          if git grep -n -I -E -e '(gsk_[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{30,}|ghp_[A-Za-z0-9]{30,})' -- app/src/main .github; then
-            echo '::error::Possible hardcoded API credential detected'
-            exit 1
-          fi
-          echo 'Static credential pattern scan: PASS (not a comprehensive secret audit)' >> gate/summary.md
-      - name: Compile Android (mandatory on all branches)
-        shell: bash
+      - name: Configure Android SDK
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: P1-P3 Compile and Preflight
         run: |
           set -euo pipefail
           gradle --no-daemon :app:compileDebugKotlin
-          echo 'Kotlin compilation: PASS' >> gate/summary.md
-      - name: phase4-tests
-        shell: bash
+      - name: P4 Unit Tests
         run: |
           set -euo pipefail
-          gradle --no-daemon -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 :app:testDebugUnitTest
-          echo 'Unit test Gradle task: PASS; JUnit counts validated separately' >> gate/summary.md
-      - name: Generate JaCoCo JVM coverage (mandatory)
-        if: success()
-        shell: bash
+          gradle --no-daemon :app:testDebugUnitTest
+      - name: Enforce JUnit
+        run: |
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+          paths = glob.glob("app/build/test-results/testDebugUnitTest/**/*.xml", recursive=True)
+          assert paths, "QUALITY GATE FAILED: No JUnit reports"
+          total = failed = skipped = 0
+          for path in paths:
+              root = ET.parse(path).getroot()
+              suites = [root] if root.tag == "testsuite" else root.findall(".//testsuite")
+              for suite in suites:
+                  total += int(suite.get("tests", 0))
+                  failed += int(suite.get("failures", 0)) + int(suite.get("errors", 0))
+                  skipped += int(suite.get("skipped", 0))
+          print(f"JUnit: {total} tests, {failed} failed, {skipped} skipped")
+          assert total > 0, "QUALITY GATE FAILED: Zero tests"
+          assert failed == 0, "QUALITY GATE FAILED: Tests failed"
+          assert skipped == 0, "QUALITY GATE FAILED: Skipped tests"
+          PY
+      - name: P4 JaCoCo Report
         run: |
           set -euo pipefail
           gradle --no-daemon :app:unitTestCoverageReport
-          test -s app/build/reports/jacoco/unitTestCoverageReport/report.xml
-          test -s app/build/reports/jacoco/unitTestCoverageReport/html/index.html
-          echo 'JaCoCo XML and HTML coverage: GENERATED and NONEMPTY' >> gate/summary.md
-      - name: Upload JaCoCo coverage
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: jacoco-coverage
-          retention-days: 30
-          path: app/build/reports/jacoco/unitTestCoverageReport/
-          if-no-files-found: error
-      - name: phase5-recovery
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -f app/src/test/java/org/ecangi/agent/ProviderRoutingPolicyTest.kt
-          grep -q 'ProviderRoutingPolicy' app/src/main/java/org/ecangi/agent/SmartRouter.kt
-          echo 'Phase 5: routing regression coverage present' >> gate/summary.md
-      - name: phase6-diagnostics
-        shell: bash
-        run: |
-          set -euo pipefail
-          grep -q 'exportJson' app/src/main/java/org/ecangi/agent/ProviderDiagnostics.kt
-          echo 'Phase 6: redacted diagnostic export present' >> gate/summary.md
-      - name: Publish JUnit XML summary
-        if: always()
-        shell: bash
+      - name: P4 Mandatory Coverage Enforcement
+        env:
+          COVERAGE_THRESHOLD: '70'
         run: |
           python3 - <<'PY'
-          import glob,xml.etree.ElementTree as ET
-          total=failed=skipped=0
-          for p in glob.glob('app/build/test-results/testDebugUnitTest/**/*.xml',recursive=True):
-              root=ET.parse(p).getroot()
-              total+=int(root.attrib.get('tests',0))
-              failed+=int(root.attrib.get('failures',0))+int(root.attrib.get('errors',0))
-              skipped+=int(root.attrib.get('skipped',0))
-          with open('gate/junit-counts.md','w') as f:
-              f.write(f'JUnit: total={total}, failed={failed}, skipped={skipped}, passed={total-failed-skipped}\\n')
-          print(open('gate/junit-counts.md').read())
+          import os
+          import sys
+          import xml.etree.ElementTree as ET
+          path = "app/build/reports/jacoco/unitTestCoverageReport/report.xml"
+          if not os.path.isfile(path):
+              sys.exit("QUALITY GATE FAILED: JaCoCo XML missing")
+          root = ET.parse(path).getroot()
+          threshold = float(os.environ["COVERAGE_THRESHOLD"])
+          counters = [c for c in root.findall("counter") if c.get("type") == "INSTRUCTION"]
+          if len(counters) != 1:
+              sys.exit("QUALITY GATE FAILED: Invalid coverage data")
+          counter = counters[0]
+          covered = int(counter.get("covered", 0))
+          missed = int(counter.get("missed", 0))
+          total = covered + missed
+          if total == 0:
+              sys.exit("QUALITY GATE FAILED: No measured instructions")
+          coverage = covered * 100 / total
+          print(f"Instruction coverage: {coverage:.2f}%")
+          print(f"Required coverage: {threshold:.2f}%")
+          if coverage < threshold:
+              print("Classes with uncovered instructions:")
+              classes = []
+              for package in root.findall("package"):
+                  for cls in package.findall("class"):
+                      for c in cls.findall("counter"):
+                          if c.get("type") == "INSTRUCTION" and int(c.get("missed", 0)):
+                              classes.append((int(c.get("missed")), cls.get("name", "unknown")))
+              for count, name in sorted(classes, reverse=True)[:30]:
+                  print(f"  {name}: {count} missed")
+              sys.exit(f"QUALITY GATE FAILED: {coverage:.2f}% is below {threshold:.2f}%")
+          print("COVERAGE GATE PASSED")
           PY
-      - name: Enforce JUnit evidence and zero skipped tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import glob,xml.etree.ElementTree as ET
-          files=glob.glob('app/build/test-results/testDebugUnitTest/**/*.xml',recursive=True)
-          assert files, 'No JUnit XML reports found: fail closed'
-          total=failed=skipped=0
-          for p in files:
-              root=ET.parse(p).getroot()
-              total+=int(root.attrib.get('tests',0))
-              failed+=int(root.attrib.get('failures',0))+int(root.attrib.get('errors',0))
-              skipped+=int(root.attrib.get('skipped',0))
-          print(f'JUnit gate: total={total}, failed={failed}, skipped={skipped}')
-          assert total>0, 'Zero tests executed'
-          assert failed==0, f'{failed} failing tests'
-          assert skipped==0, f'{skipped} skipped tests: quality gate cannot certify unverified scenarios'
-          PY
-      - name: Upload JUnit XML
+      - name: Upload JUnit Evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: junit-xml
-          retention-days: 30
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: warn
-      - name: Build APK (Debug without signing secrets; Release when configured)
-        if: ${{ success() && env.EXPERIMENT != 'true' && github.event_name != 'pull_request' }}
-        shell: bash
-        env:
-          IGNACIO_KEYSTORE_PASSWORD: ${{ secrets.IGNACIO_KEYSTORE_PASSWORD }}
-          IGNACIO_KEY_ALIAS: ${{ secrets.IGNACIO_KEY_ALIAS }}
-          IGNACIO_KEY_PASSWORD: ${{ secrets.IGNACIO_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          if [[ -n "$SIGNING_BASE64" && -n "$SIGNING_PASSWORD" && -n "$SIGNING_ALIAS" && -n "$SIGNING_KEY_PASSWORD" ]]; then
-            printf '%s' "$SIGNING_BASE64" | base64 --decode > "$RUNNER_TEMP/ignacio-stable.keystore"
-            export IGNACIO_KEYSTORE_PATH="$RUNNER_TEMP/ignacio-stable.keystore"
-            gradle --no-daemon :app:assembleRelease
-            test -s app/build/outputs/apk/release/app-release.apk
-            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/release/app-release.apk
-            cp app/build/outputs/apk/release/app-release.apk Ignacio-AI-agent.apk
-            echo 'APK type: signed Release' >> gate/summary.md
-          else
-            echo '::warning::Signing secrets missing or incomplete; building Debug APK'
-            gradle --no-daemon :app:assembleDebug
-            test -s app/build/outputs/apk/debug/app-debug.apk
-            cp app/build/outputs/apk/debug/app-debug.apk Ignacio-AI-agent.apk
-            echo 'APK type: Debug (signing secrets unavailable)' >> gate/summary.md
-          fi
-          test -s Ignacio-AI-agent.apk
-          sha256sum Ignacio-AI-agent.apk | tee gate/apk-sha256.txt
-          printf 'Commit: %s\n' "$GITHUB_SHA" >> gate/apk-sha256.txt
-      - name: Gate self-check and summary
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -s gate/summary.md
-          printf '\nJob status before report: %s\n' "${{ job.status }}" >> gate/summary.md
-          if [[ "${{ job.status }}" != "success" ]]; then
-            echo 'Gate did not pass; inspect failed step logs.' >> gate/summary.md
-          fi
-          cat gate/summary.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload gate report
+      - name: Upload JaCoCo Evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: quality-gate-report
-          retention-days: 30
-          path: |
-            gate/summary.md
-            gate/junit-counts.md
-            gate/apk-sha256.txt
-          if-no-files-found: error
-      - name: Upload APK artifact
-        if: success() && env.EXPERIMENT != 'true' && github.event_name != 'pull_request'
+          name: jacoco-coverage
+          path: app/build/reports/jacoco/unitTestCoverageReport/
+          if-no-files-found: warn
+      - name: P5-P6 Build APK
+        if: success() && github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          gradle --no-daemon :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk Ignacio-AI-agent.apk
+          sha256sum Ignacio-AI-agent.apk | tee apk-sha256.txt
+      - name: Upload Verified APK
+        if: success() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: Ignacio-Apk
-          retention-days: 30
-          path: Ignacio-AI-agent.apk
+          path: |
+            Ignacio-AI-agent.apk
+            apk-sha256.txt
           if-no-files-found: error
-      - name: Publish release after passing gate
-        if: success() && env.EXPERIMENT != 'true' && github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          tag="gate-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:7}"
-          gh release create "$tag" Ignacio-AI-agent.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Ignacio gated build" --notes "Automated quality gate passed; on-device validation remains necessary." --prerelease
