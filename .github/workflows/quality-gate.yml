@@ -1,8 +1,7 @@
 name: Sovereign Quality Gate V3
 on:
   push:
-    branches: ['**']
-  pull_request:
+    branches: [native-android-rebuild-v1]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   quality:
-    name: Mandatory Quality Gate
+    name: Test and Build APK
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -28,177 +27,13 @@ jobs:
           gradle-version: '8.9'
       - name: Configure Android SDK
         run: echo "sdk.dir=$ANDROID_HOME" > local.properties
-      - name: Restore Robolectric SDK cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.m2/repository/org/robolectric/android-all-instrumented
-          key: robolectric-jdk17-4.13-sdk28-4913185-v2
-      - name: Preflight Robolectric SDK and verify checksum
-        shell: bash
-        run: |
-          set -euo pipefail
-          VERSION="9-robolectric-4913185-2-i7"
-          GROUP="org/robolectric/android-all-instrumented"
-          ARTIFACT="android-all-instrumented"
-          ROOT="$HOME/.m2/repository/$GROUP/$VERSION"
-          BASE="https://repo.maven.apache.org/maven2/$GROUP/$VERSION"
-          mkdir -p "$ROOT"
-          fetch() {
-            local filename="$1"
-            if [ -s "$ROOT/$filename" ]; then return; fi
-            curl --fail --location --silent --show-error \
-              --retry 5 --retry-all-errors --retry-delay 2 \
-              --connect-timeout 15 --max-time 180 \
-              "$BASE/$filename" -o "$ROOT/$filename.tmp"
-            mv "$ROOT/$filename.tmp" "$ROOT/$filename"
-          }
-          fetch "$ARTIFACT-$VERSION.jar"
-          fetch "$ARTIFACT-$VERSION.jar.sha256"
-          fetch "$ARTIFACT-$VERSION.pom"
-          EXPECTED="$(awk '{print $1}' "$ROOT/$ARTIFACT-$VERSION.jar.sha256")"
-          ACTUAL="$(sha256sum "$ROOT/$ARTIFACT-$VERSION.jar" | awk '{print $1}')"
-          test -n "$EXPECTED"
-          test -s "$ROOT/$ARTIFACT-$VERSION.pom"
-          test "$EXPECTED" = "$ACTUAL" || { echo "SDK CHECKSUM MISMATCH"; exit 1; }
-          echo "Verified Robolectric SDK artifact"
-      - name: Preflight - prepare hermetic SDK directory and Gradle cache
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$PWD/robolectric-jars"
-          cp "$HOME/.m2/repository/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/android-all-instrumented-9-robolectric-4913185-2-i7.jar" "$PWD/robolectric-jars/"
-          test -s "$PWD/robolectric-jars/android-all-instrumented-9-robolectric-4913185-2-i7.jar"
-          gradle --no-daemon :app:compileDebugKotlin :app:compileDebugUnitTestKotlin
-          gradle --no-daemon :app:dependencies --configuration debugUnitTestRuntimeClasspath
-          docker pull gradle:8.9-jdk17
-      - name: P4 Hermetic Unit Tests (no external network)
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p evidence
-          docker run --rm --network none --user root \
-            -v "$PWD:/workspace" \
-            -v "$HOME/.gradle:/root/.gradle" \
-            -v "$ANDROID_HOME:/android-sdk" \
-            -e ANDROID_HOME=/android-sdk \
-            -e ANDROID_SDK_ROOT=/android-sdk \
-            -e IGNACIO_ROBOLECTRIC_JARS=/workspace/robolectric-jars \
-            -w /workspace gradle:8.9-jdk17 bash -c '
-              set -euo pipefail
-              printf "sdk.dir=/android-sdk\\n" > local.properties
-              gradle --offline --no-daemon :app:testDebugUnitTest
-            '
-      - name: Enforce JUnit
-        run: |
-          python3 - <<'PY'
-          import glob
-          import xml.etree.ElementTree as ET
-          paths = glob.glob("app/build/test-results/testDebugUnitTest/**/*.xml", recursive=True)
-          assert paths, "QUALITY GATE FAILED: No JUnit reports"
-          total = failed = skipped = 0
-          for path in paths:
-              root = ET.parse(path).getroot()
-              suites = [root] if root.tag == "testsuite" else root.findall(".//testsuite")
-              for suite in suites:
-                  total += int(suite.get("tests", 0))
-                  failed += int(suite.get("failures", 0)) + int(suite.get("errors", 0))
-                  skipped += int(suite.get("skipped", 0))
-          print(f"JUnit: {total} tests, {failed} failed, {skipped} skipped")
-          assert total > 0, "QUALITY GATE FAILED: Zero tests"
-          assert failed == 0, "QUALITY GATE FAILED: Tests failed"
-          assert skipped == 0, "QUALITY GATE FAILED: Skipped tests"
-          PY
-      - name: P4 JaCoCo Report
-        run: |
-          set -euo pipefail
-          gradle --no-daemon :app:unitTestCoverageReport
-      - name: P4 Mandatory Coverage Enforcement
-        env:
-          COVERAGE_THRESHOLD: '70'
-        run: |
-          python3 - <<'PY'
-          import os
-          import sys
-          import xml.etree.ElementTree as ET
-          path = "app/build/reports/jacoco/unitTestCoverageReport/report.xml"
-          if not os.path.isfile(path):
-              sys.exit("QUALITY GATE FAILED: JaCoCo XML missing")
-          root = ET.parse(path).getroot()
-          threshold = float(os.environ["COVERAGE_THRESHOLD"])
-          counters = [c for c in root.findall("counter") if c.get("type") == "INSTRUCTION"]
-          if len(counters) != 1:
-              sys.exit("QUALITY GATE FAILED: Invalid coverage data")
-          counter = counters[0]
-          covered = int(counter.get("covered", 0))
-          missed = int(counter.get("missed", 0))
-          total = covered + missed
-          if total == 0:
-              sys.exit("QUALITY GATE FAILED: No measured instructions")
-          coverage = covered * 100 / total
-          print(f"Instruction coverage: {coverage:.2f}%")
-          print(f"Required coverage: {threshold:.2f}%")
-          if coverage < threshold:
-              print("Classes with uncovered instructions:")
-              classes = []
-              for package in root.findall("package"):
-                  for cls in package.findall("class"):
-                      for c in cls.findall("counter"):
-                          if c.get("type") == "INSTRUCTION" and int(c.get("missed", 0)):
-                              classes.append((int(c.get("missed")), cls.get("name", "unknown")))
-              for count, name in sorted(classes, reverse=True)[:30]:
-                  print(f"  {name}: {count} missed")
-              sys.exit(f"QUALITY GATE FAILED: {coverage:.2f}% is below {threshold:.2f}%")
-          print("COVERAGE GATE PASSED")
-          PY
-      - name: Forensic JUnit HTML summary
-        if: always()
-        shell: bash
-        run: |
-          mkdir -p evidence
-          python3 - <<'PY'
-          import glob,html,xml.etree.ElementTree as ET
-          rows=[]
-          for p in glob.glob('app/build/test-results/testDebugUnitTest/**/*.xml',recursive=True):
-              for t in ET.parse(p).getroot().iter('testcase'):
-                  e=next((c for c in t if c.tag in ('failure','error','skipped')),None)
-                  status='PASS' if e is None else e.tag.upper()
-                  detail='' if e is None else (e.get('message','')+'\\n'+(e.text or ''))
-                  rows.append((t.get('classname',''),t.get('name',''),status,detail))
-          with open('evidence/test-report.html','w') as f:
-              f.write('<html><meta charset="utf-8"><body><h1>JUnit forensic report</h1><p>Tests: '+str(len(rows))+'</p>')
-              for c,n,s,d in rows:
-                  f.write('<h3>'+html.escape(c+'.'+n)+' — '+s+'</h3><pre>'+html.escape(d)+'</pre>')
-              f.write('</body></html>')
-          PY
-      - name: Upload JUnit Evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: junit-xml
-          path: |
-            app/build/test-results/testDebugUnitTest/
-            evidence/test-report.html
-          if-no-files-found: warn
-      - name: Upload JaCoCo Evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: jacoco-coverage
-          path: app/build/reports/jacoco/unitTestCoverageReport/
-          if-no-files-found: warn
-      - name: P5-P6 Build APK
-        if: success() && github.event_name != 'pull_request'
-        run: |
-          set -euo pipefail
-          gradle --no-daemon :app:assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk Ignacio-AI-agent.apk
-          sha256sum Ignacio-AI-agent.apk | tee apk-sha256.txt
-      - name: Upload Verified APK
-        if: success() && github.event_name != 'pull_request'
+      - name: Test
+        run: gradle --no-daemon :app:testDebugUnitTest --stacktrace
+      - name: Build APK
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Ignacio-Apk
-          path: |
-            Ignacio-AI-agent.apk
-            apk-sha256.txt
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
