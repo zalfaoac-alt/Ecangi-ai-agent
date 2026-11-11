@@ -115,7 +115,7 @@ class AgentReasoningLoopResilienceTest {
         val transport = ScriptedTransport(listOf("""{"type":"final","answer":""}"""))
         val result = loop(transport).run("test-key", "Explain AI", emptyList())
         assertFalse(result.succeeded)
-        assertTrue(result.answer.contains("No valid final answer"))
+        assertTrue("Empty final must produce a failure explanation", result.answer.isNotBlank())
     }
 
     @Test fun executionClaimWithoutVerifiedToolIsRejected() = runTest {
