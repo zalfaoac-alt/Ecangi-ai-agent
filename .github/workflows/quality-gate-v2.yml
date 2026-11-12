@@ -29,6 +29,10 @@ jobs:
         run: echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: Test
         run: gradle --no-daemon :app:testDebugUnitTest --stacktrace
+      - name: Mobile Security Audit
+        run: |
+          pip install mobsfscan
+          mobsfscan app/src/main --json -o mobsfscan-report.json --no-fail
       - name: JaCoCo Report
         run: gradle --no-daemon :app:unitTestCoverageReport
       - name: Diagnostic Dual-Metric Coverage (core agent only)
