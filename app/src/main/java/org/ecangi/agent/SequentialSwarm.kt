@@ -1,6 +1,5 @@
 package org.ecangi.agent
 
-import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -28,7 +27,7 @@ abstract class PromptAgent(
         require(context.goal.isNotBlank())
         val turns = JSONArray()
             .put(JSONObject().put("role", "system").put("content",
-                "You are the ${roleName} role. Read-only. Never request tools, perform actions, or claim unobserved work. Return ONLY JSON: {\\\"type\\\":\\\"final\\\",\\\"answer\\\":\\\"...\\\"}."))
+                "You are the ${roleName} role. Read-only. Never request tools, perform actions, or claim unobserved work. Return ONLY JSON with type=final and a nonempty answer field."))
             .put(JSONObject().put("role", "user").put("content", instructions(context)))
         return modelText(transport.ask(key, turns))
     }
