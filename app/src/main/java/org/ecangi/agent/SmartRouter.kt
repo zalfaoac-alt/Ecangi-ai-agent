@@ -22,7 +22,8 @@ class SmartRouter(
     private val app = context.applicationContext
     private val adapters: Map<String, ChatTransport> = providers.toMap()
     // Cooldowns belong to this router instance; never let another session's 429 suppress providers.
-    private val retryAfter = ConcurrentHashMap<String, Long>()
+    private val health = sharedHealth
+    fun providerHealth(): Map<String, ProviderHealth> = health.snapshot(adapters.keys) { name -> runCatching { credentialProvider(name) }.getOrNull() }
     @Volatile var lastUsedProvider: String? = null
         private set
 
@@ -34,7 +35,7 @@ class SmartRouter(
             "gemini" to GeminiProvider(),
             "cloudflare" to CloudflareProvider(context.applicationContext)
         )
-        private const val COOLDOWN_MS = 60_000L
+        private val sharedHealth = ProviderHealthTracker()
         private val lastSuccessful = java.util.concurrent.atomic.AtomicReference<String?>(null)
         fun currentProvider(): String? = lastSuccessful.get()
     }
@@ -59,14 +60,13 @@ class SmartRouter(
         }
         // Image/video payloads are Gemini-only. No silent downgrade to a text-only model.
         val order = ProviderRoutingPolicy.order(turns)
-        val now = System.currentTimeMillis()
         val errors = mutableListOf<String>()
         val excluded = mutableListOf<String>()
         val candidates = order.filter { name ->
             val reason = when {
                 !providerEnabled(name) -> "Disabled"
                 !preflightCheck(name) -> "Preflight rejected"
-                (retryAfter[name] ?: 0L) > now -> "Cooldown active"
+                health.status(name, runCatching { credentialProvider(name) }.getOrNull()).status != ProviderHealthStatus.AVAILABLE -> "Health: ${health.status(name, runCatching { credentialProvider(name) }.getOrNull()).reason}"
                 else -> {
                     val keyState = runCatching { credentialProvider(name) }
                     when {
@@ -94,7 +94,7 @@ class SmartRouter(
                 ProviderDiagnostics.record(name, name, "runtime-discovered", 200, "Success")
                 lastUsedProvider = name
                 lastSuccessful.set(name)
-                retryAfter.remove(name)
+                health.recordSuccess(name)
                 Log.i("IgnacioRouter", "Provider selected: $name")
                 return answer
             } catch (e: Exception) {
@@ -103,7 +103,7 @@ class SmartRouter(
                     is ProviderHttpException -> e.statusCode
                     else -> null
                 }
-                if (code == 429 || code == 503) retryAfter[name] = System.currentTimeMillis() + COOLDOWN_MS
+                health.recordFailure(name, e, runCatching { credentialProvider(name) }.getOrNull())
                 val safeReason = if (code != null) "HTTP $code" else e.javaClass.simpleName
                 ProviderDiagnostics.record(name, name, "runtime", code, safeReason)
                 errors.add("$name: $safeReason")
