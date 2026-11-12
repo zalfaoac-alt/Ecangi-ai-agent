@@ -202,9 +202,9 @@ class MainActivity : AppCompatActivity() {
                         ModalDrawerSheet {
                             Text(stringResource(R.string.app_name), Modifier.padding(20.dp),
                                 style = MaterialTheme.typography.titleLarge)
-                            listOf("Chat", "Conversations", "Tasks", "Settings").forEach { target ->
+                            listOf("Chat", "Conversations", "Tasks", "Diagnostics", "Settings").forEach { target ->
                                 NavigationDrawerItem(
-                                    label = { Text(when(target) { "Chat" -> stringResource(R.string.chat); "Conversations" -> stringResource(R.string.conversations); "Tasks" -> stringResource(R.string.tasks); else -> stringResource(R.string.settings) }) },
+                                    label = { Text(when(target) { "Chat" -> stringResource(R.string.chat); "Conversations" -> stringResource(R.string.conversations); "Tasks" -> stringResource(R.string.tasks); "Diagnostics" -> "Diagnostics"; else -> stringResource(R.string.settings) }) },
                                     selected = page == target,
                                     onClick = {
                                         go(target)
@@ -271,6 +271,7 @@ Row(
                     ) { padding ->
                         NavHost(navController = nav, startDestination = "Chat",
                             modifier = Modifier.fillMaxSize().padding(padding)) {
+                            composable("Diagnostics") { ProviderHealthDiagnosticsScreen() }
                             composable("Settings") {
                                 SettingsScreen(
                                     provider = provider,
