@@ -31,6 +31,7 @@ class PersistentTaskEngine(private val context: Context) {
             dao.appendEvent(task.id, "QUEUED", "Task persisted before execution")
         }
         check(dao.task(task.id) == task) { "READ_AFTER_WRITE_FAILED: enqueue" }
+        runCatching { SwarmRecoveryWorker.schedule(context) }
         task.toTask()
     }
     suspend fun enqueueWithMessage(chatId: String, request: String): PersistentTask = withContext(Dispatchers.IO) {
@@ -50,6 +51,7 @@ class PersistentTaskEngine(private val context: Context) {
             ))
         }
         check(dao.task(entity.id) == entity) { "READ_AFTER_WRITE_FAILED: enqueue" }
+        runCatching { SwarmRecoveryWorker.schedule(context) }
         entity.toTask()
     }
     fun list(): Flow<List<PersistentTask>> = dao.allTasks().map { rows -> rows.map { it.toTask() } }

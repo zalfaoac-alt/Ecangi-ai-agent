@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
@@ -43,6 +45,16 @@ class SwarmRecoveryWorker(context: Context, params: WorkerParameters) :
     }
 
     companion object {
+        /** Periodic fallback survives process death even when a one-time work item has finished. */
+        fun ensurePeriodic(context: Context) {
+            val request = PeriodicWorkRequestBuilder<SwarmRecoveryWorker>(
+                15, TimeUnit.MINUTES
+            ).setConstraints(Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
+                "ignacio_periodic_swarm_recovery", ExistingPeriodicWorkPolicy.KEEP, request)
+        }
         fun schedule(context: Context) {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED).build()
