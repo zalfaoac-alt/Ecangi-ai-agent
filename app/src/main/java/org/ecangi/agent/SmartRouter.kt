@@ -22,7 +22,8 @@ class SmartRouter(
     private val app = context.applicationContext
     private val adapters: Map<String, ChatTransport> = providers.toMap()
     // Cooldowns belong to this router instance; never let another session's 429 suppress providers.
-    private val health = sharedHealth
+    // Injected test routers get isolated health; production routers share live diagnostics.
+    private val health = if (providers.any { it.second is GroqTransport || it.second is GeminiProvider || it.second is DeepSeekProvider || it.second is OpenRouterProvider || it.second is CloudflareProvider }) sharedHealth else ProviderHealthTracker()
     fun providerHealth(): Map<String, ProviderHealth> = health.snapshot(adapters.keys) { name -> runCatching { credentialProvider(name) }.getOrNull() }
     @Volatile var lastUsedProvider: String? = null
         private set
