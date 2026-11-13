@@ -13,8 +13,8 @@ android {
         minSdk = 26
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 37
-        versionName = "6.3.0"
+        versionCode = 38
+        versionName = "6.3.1"
         buildConfigField("boolean", "FEATURE_AUTONOMY_L0", "true")
         buildConfigField("boolean", "FEATURE_AUTONOMY_L1", "true")
         buildConfigField("boolean", "FEATURE_AUTONOMY_L2", "true")

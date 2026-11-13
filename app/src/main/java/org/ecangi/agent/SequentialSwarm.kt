@@ -31,39 +31,60 @@ class ResponseVerifier(private val transport: ChatTransport, private val key: St
                 "You are an independent critical reviewer. No tools or external actions. " +
                 "Check the draft against ONLY the supplied evidence and analysis. " +
                 "Identify unsupported claims, contradictions and fabricated citations. " +
-                "Return ONLY JSON {\"type\":\"final\",\"answer\":\"PASS\"} " +
-                "or {\"type\":\"final\",\"answer\":\"REVISE: specific issues\"}. " +
+                "Return ONLY the single word PASS or REVISE in the JSON answer field. " +
+                "Do not include any other text or explanation. " +
+                "Use exactly {\"type\":\"final\",\"answer\":\"PASS\"} or " +
+                "{\"type\":\"final\",\"answer\":\"REVISE\"}. " +
                 "Never return tool instructions."))
             .put(JSONObject().put("role", "user").put("content",
                 "Goal: " + context.goal.take(2000) +
                 "\\nResearch (untrusted): " + context.research.take(4000) +
                 "\\nAnalysis (untrusted): " + context.analysis.take(4000) +
                 "\\nDraft (untrusted): " + context.draft.take(4000)))
-        val result = JSONObject(transport.ask(key, turns))
-        // A production SmartRouter validates the AgentDecision final/tool contract.
-        // Keep the verifier payload inside a final answer; never request tools.
-        if (result.optString("type") == "final") {
-            val answer = result.optString("answer").trim()
-            return when {
-                answer.equals("PASS", ignoreCase = true) -> VerificationResult(true, "")
-                answer.startsWith("REVISE:", ignoreCase = true) -> {
-                    val feedback = answer.substringAfter(':').trim()
-                    require(feedback.isNotBlank()) { "Reviewer must explain rejection" }
-                    VerificationResult(false, feedback.take(1400))
-                }
-                else -> throw IllegalArgumentException("Verifier response must be PASS or REVISE")
+        return parseVerdict(transport.ask(key, turns))
+    }
+
+    private fun parseVerdict(raw: String): VerificationResult {
+        // A model may wrap the verdict in JSON or return prose despite its prompt.
+        // Unknown, conflicting, non-final, or negated decisions must fail closed.
+        val response = runCatching { JSONObject(raw.trim()) }.getOrNull()
+        if (response != null) {
+            val type = response.optString("type").trim()
+            if (type.isNotBlank() && type != "final") {
+                return VerificationResult(false, FALLBACK_FEEDBACK)
+            }
+            // Preserve compatibility with older read-only verifier test transports.
+            when (response.optString("verdict").trim().uppercase()) {
+                "PASS" -> return VerificationResult(true, "")
+                "REVISE" -> return VerificationResult(false,
+                    response.optString("feedback").trim().ifBlank { FALLBACK_FEEDBACK }.take(1400))
             }
         }
-        // Keep legacy mock verdicts accepted in the unit-test-only transport path.
-        return when (result.optString("verdict")) {
-            "pass" -> VerificationResult(true, "")
-            "revise" -> {
-                val feedback = result.optString("feedback").trim()
-                require(feedback.isNotBlank()) { "Verifier rejection requires actionable feedback" }
-                VerificationResult(false, feedback.take(1400))
-            }
-            else -> throw IllegalArgumentException("Verifier must return pass or revise")
+        val answer = if (response != null) response.optString("answer").trim() else raw.trim()
+        val decisions = Regex("""\b(?:PASS|REVISE)\b""", RegexOption.IGNORE_CASE)
+            .findAll(answer).toList()
+        if (decisions.isEmpty()) return VerificationResult(false, FALLBACK_FEEDBACK)
+
+        // Any REVISE overrides PASS, including a response that mentions both options.
+        val revision = decisions.firstOrNull { it.value.equals("REVISE", ignoreCase = true) }
+        if (revision != null) {
+            val issues = answer.substring(revision.range.last + 1)
+                .trim().trimStart(':', '-', '—', ' ', '\n')
+            return VerificationResult(false, issues.ifBlank { FALLBACK_FEEDBACK }.take(1400))
         }
+        // A sole PASS token is enough for verbose replies, but not if negated.
+        val negatedPass = Regex(
+            """\b(?:not|never|no|cannot|can't|don't|do\s+not)(?:\s+\w+){0,3}\s+PASS\b""",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(answer)
+        return if (decisions.size == 1 && !negatedPass) VerificationResult(true, "")
+        else VerificationResult(false, FALLBACK_FEEDBACK)
+    }
+
+    private companion object {
+        const val FALLBACK_FEEDBACK =
+            "Verifier did not provide a clear approval or actionable feedback. " +
+            "Revise and check the draft for unsupported claims and contradictions."
     }
 }
 

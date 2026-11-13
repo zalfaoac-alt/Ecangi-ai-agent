@@ -85,15 +85,58 @@ class AdvancedSwarmTest {
         try { SwarmCoordinator(role, role, role, null, store).run("other goal", "task"); fail("Expected rejection") }
         catch (_: IllegalArgumentException) {}
     }
-    @Test fun reviewerResponseRejectsMalformedAndMissingFeedback() = runBlocking {
+    @Test fun reviewerMissingFeedbackFailsClosedWithoutCrashing() = runBlocking {
         val bad = object : ChatTransport {
             override fun ask(key: String, turns: JSONArray) =
                 """{"verdict":"revise","feedback":""}"""
         }
-        try {
-            ResponseVerifier(bad, "key").verify(SwarmContext("goal", "r", "a", "d"))
-            fail("Verifier cannot reject without reasons")
-        } catch (_: IllegalArgumentException) {}
+        val decision = ResponseVerifier(bad, "key").verify(SwarmContext("goal", "r", "a", "d"))
+        assertFalse(decision.accepted)
+        assertTrue(decision.feedback.isNotBlank())
+    }
+
+    @Test fun verboseVerifierResponsesAreParsedWithoutFalseApproval() = runBlocking {
+        val responses = listOf(
+            """{"type":"final","answer":"PASS - the claims are supported."}""",
+            "After reviewing the evidence, my verdict is PASS.",
+            """{"type":"final","answer":"REVISE: unsupported numbers"}""",
+            """{"type":"final","answer":"PASS or REVISE"}""",
+            """{"type":"final","answer":"I do not PASS this draft."}""",
+            """{"type":"tool","tool":"send_sms","answer":"PASS"}""",
+            """{"type":"final","answer":"The claims might be okay"}""",
+            "Unexpected explanation without a verdict",
+            """{"type":"final","answer":"REVISE"}"""
+        )
+        var index = 0
+        val transport = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String = responses[index++]
+        }
+        val verifier = ResponseVerifier(transport, "key")
+        val context = SwarmContext("goal", "research", "analysis", "draft")
+        assertTrue(verifier.verify(context).accepted)
+        assertTrue(verifier.verify(context).accepted)
+        val rejected = verifier.verify(context)
+        assertFalse(rejected.accepted)
+        assertEquals("unsupported numbers", rejected.feedback)
+        repeat(6) {
+            val decision = verifier.verify(context)
+            assertFalse(decision.accepted)
+            assertTrue(decision.feedback.isNotBlank())
+        }
+        assertEquals(responses.size, index)
+    }
+
+    @Test fun verifierPromptRestrictsVerdictAndPreservesJsonTransportContract() = runBlocking {
+        val transport = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                val systemPrompt = turns.getJSONObject(0).getString("content")
+                assertTrue(systemPrompt.contains("single word PASS or REVISE"))
+                assertTrue(systemPrompt.contains("Do not include any other text or explanation"))
+                assertTrue(systemPrompt.contains("""{"type":"final","answer":"PASS"}"""))
+                return """{"type":"final","answer":"PASS"}"""
+            }
+        }
+        assertTrue(ResponseVerifier(transport, "key").verify(SwarmContext("goal")).accepted)
     }
     @Test fun initialNetworkFailureCanResumeWithoutSideEffects() = runBlocking {
         val store = FakeStore()
