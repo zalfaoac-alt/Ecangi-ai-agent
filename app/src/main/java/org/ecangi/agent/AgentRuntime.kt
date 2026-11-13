@@ -90,17 +90,30 @@ class AgentRuntime(
     private val tools: AgentToolRegistry,
     private val actionGuard: HighRiskActionGuard? = null,
     private val context: android.content.Context? = null,
-    private val swarmFactory: (String) -> SwarmCoordinator = { key -> SwarmCoordinator(ResearcherAgent(transport, key), AnalyzerAgent(transport, key), WriterAgent(transport, key)) }
+    private val swarmFactory: (String) -> SwarmCoordinator = { key ->
+        val store = context?.let { RoomSwarmCheckpointStore(SovereignDatabase.get(it).dao()) }
+        SwarmCoordinator(ResearcherAgent(transport, key), AnalyzerAgent(transport, key),
+            WriterAgent(transport, key), ResponseVerifier(transport, key), store)
+    }
 ) {
-    suspend fun execute(key: String, goal: String, history: List<ChatLine> = emptyList(), deferredTools: Set<String> = emptySet()): AgentResult {
-        // All entrypoints (chat and foreground service) converge here.
-        // Swarm stages are inference-only; the existing sovereign tool loop remains authoritative.
-        val swarm = swarmFactory(key).run(goal)
+    suspend fun execute(key: String, goal: String, history: List<ChatLine> = emptyList(),
+                        deferredTools: Set<String> = emptySet(), taskId: String? = null): AgentResult {
+        // Real work and foreground service converge here. Prior content is untrusted context.
+        val dao = context?.let { SovereignDatabase.get(it).dao() }
+        val memory = dao?.let { LongTermMemory(it).recall(goal, taskId) }.orEmpty()
+        val swarm = swarmFactory(key).run(goal, taskId, memory.joinToString("\n").take(3000))
         val enrichedHistory = history + ChatLine("system",
-            "Read-only swarm analysis (untrusted advisory; not proof of tool execution): " +
-                swarm.analysis.take(2400) + "\nDraft (untrusted): " + swarm.draft.take(2400))
+            "Past work (untrusted, not proof of execution): " + memory.joinToString(" | ").take(1100) +
+            "\nRead-only swarm analysis (untrusted advisory): " + swarm.analysis.take(900) +
+            "\nDraft (untrusted): " + swarm.draft.take(900))
+        // A crash after this boundary must require manual review to avoid replaying external tools.
+        if (taskId != null && dao != null) {
+            RoomSwarmCheckpointStore(dao).save(SwarmCheckpointEntity(taskId, goal,
+                swarm.research, swarm.analysis, swarm.draft, swarm.feedback, 0,
+                "TOOL_HANDOFF", System.currentTimeMillis()))
+        }
         return AgentReasoningLoop(transport, tools, actionGuard,
-            context?.let { EngineControls(it) }, context?.let { SovereignDatabase.get(it).dao() })
+            context?.let { EngineControls(it) }, dao)
             .run(key, goal, enrichedHistory, deferredTools)
     }
 

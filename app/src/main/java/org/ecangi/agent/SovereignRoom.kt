@@ -38,7 +38,43 @@ data class NoteEntity(@PrimaryKey val id: String, val createdAt: String, val tex
 @Entity(tableName = "migration_markers")
 data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: String)
 
+
+@Entity(tableName = "task_summaries", indices = [Index(value = ["updatedAt"])])
+data class TaskSummaryEntity(
+    @PrimaryKey val id: String,
+    val conversationId: String,
+    val goal: String,
+    val summary: String,
+    val status: String,
+    val updatedAt: Long
+)
+
+/** Stages prior to TOOL_HANDOFF are inference-only and safe to resume. */
+@Entity(tableName = "swarm_checkpoints")
+data class SwarmCheckpointEntity(
+    @PrimaryKey val taskId: String,
+    val goal: String,
+    val research: String,
+    val analysis: String,
+    val draft: String,
+    val feedback: String,
+    val revisionCount: Int,
+    val stage: String,
+    val updatedAt: Long
+)
+
 @Dao interface SovereignDao {
+    @Upsert suspend fun upsertTaskSummary(entity: TaskSummaryEntity)
+    @Query("SELECT * FROM task_summaries ORDER BY updatedAt DESC LIMIT 100")
+    suspend fun recentTaskSummaries(): List<TaskSummaryEntity>
+    @Query("SELECT * FROM chat_lines ORDER BY rowid DESC LIMIT 90")
+    suspend fun recentChatLines(): List<ChatLineEntity>
+    @Upsert suspend fun upsertSwarmCheckpoint(entity: SwarmCheckpointEntity)
+    @Query("SELECT * FROM swarm_checkpoints WHERE taskId = :taskId")
+    suspend fun swarmCheckpoint(taskId: String): SwarmCheckpointEntity?
+    @Query("SELECT * FROM task_states WHERE state = 'QUEUED' ORDER BY createdAt LIMIT 30")
+    suspend fun queuedTasks(): List<TaskStateEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveReflection(item: ReflectionMemory)
     @Query("SELECT * FROM ReflectionMemory WHERE task_goal LIKE '%' || :query || '%' OR failed_step LIKE '%' || :query || '%' ORDER BY rowid DESC LIMIT 5")
     suspend fun similarReflections(query: String): List<ReflectionMemory>
@@ -93,7 +129,7 @@ data class MigrationMarkerEntity(@PrimaryKey val source: String, val sha256: Str
     @Query("SELECT * FROM task_states ORDER BY createdAt") fun allTasks(): Flow<List<TaskStateEntity>>
 }
 @Database(entities = [MemoryEntity::class, TaskStateEntity::class, TaskEventEntity::class,
-    MigrationMarkerEntity::class, ConversationEntity::class, ChatLineEntity::class, NoteEntity::class, ExecutedActionEntity::class, ApprovalPlanEntity::class, ReflectionMemory::class], version = 6, exportSchema = false)
+    MigrationMarkerEntity::class, ConversationEntity::class, ChatLineEntity::class, NoteEntity::class, ExecutedActionEntity::class, ApprovalPlanEntity::class, ReflectionMemory::class, TaskSummaryEntity::class, SwarmCheckpointEntity::class], version = 7, exportSchema = false)
 abstract class SovereignDatabase : RoomDatabase() {
     abstract fun dao(): SovereignDao
     companion object {
@@ -125,6 +161,12 @@ abstract class SovereignDatabase : RoomDatabase() {
                     }, object : androidx.room.migration.Migration(5, 6) {
                         override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                             db.execSQL("CREATE TABLE IF NOT EXISTS ReflectionMemory (id TEXT NOT NULL PRIMARY KEY, task_goal TEXT NOT NULL, failed_step TEXT NOT NULL, error_message TEXT NOT NULL, solution TEXT NOT NULL)")
+                        }
+                    }, object : androidx.room.migration.Migration(6, 7) {
+                        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            db.execSQL("CREATE TABLE IF NOT EXISTS task_summaries (id TEXT NOT NULL PRIMARY KEY, conversationId TEXT NOT NULL, goal TEXT NOT NULL, summary TEXT NOT NULL, status TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
+                            db.execSQL("CREATE INDEX IF NOT EXISTS index_task_summaries_updatedAt ON task_summaries (updatedAt)")
+                            db.execSQL("CREATE TABLE IF NOT EXISTS swarm_checkpoints (taskId TEXT NOT NULL PRIMARY KEY, goal TEXT NOT NULL, research TEXT NOT NULL, analysis TEXT NOT NULL, draft TEXT NOT NULL, feedback TEXT NOT NULL, revisionCount INTEGER NOT NULL, stage TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
                         }
                     }).build().also { instance = it }
             }
