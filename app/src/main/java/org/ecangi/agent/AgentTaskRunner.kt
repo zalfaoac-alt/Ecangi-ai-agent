@@ -3,6 +3,9 @@ package org.ecangi.agent
 import android.content.Context
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
@@ -60,6 +63,16 @@ object AgentTaskRunner {
                 } // Memory failure never changes the committed task outcome.
             }
             return completed.state
+        } catch (e: CancellationException) {
+            // Android/WorkManager cancellation must not discard a safe completed stage.
+            withContext(NonCancellable) {
+                if (engine.requeueSafeInterrupted(taskId) == 1) {
+                    runCatching { SwarmRecoveryWorker.schedule(app) }
+                } else {
+                    runCatching { engine.recoverInterrupted(taskId) }
+                }
+            }
+            throw e
         } catch (e: Exception) {
             val retryable = e is IOException || e is AllProvidersUnavailableException ||
                 e is GroqHttpException && e.statusCode in setOf(429, 500, 502, 503, 504) ||
