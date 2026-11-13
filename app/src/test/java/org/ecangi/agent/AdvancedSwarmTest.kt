@@ -111,6 +111,27 @@ class AdvancedSwarmTest {
         assertEquals("draft", coordinator.run("goal", "initial-task").draft)
         assertEquals(2, researchCalls)
     }
+    @Test fun verifierUsesProductionFinalResponseContract() = runBlocking {
+        var calls = 0
+        val transport = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                calls++
+                val answer = if (calls == 1) "REVISE: unsupported number" else "PASS"
+                val response = org.json.JSONObject().put("type", "final")
+                    .put("answer", answer).toString()
+                assertTrue(ProviderRoutingPolicy.isAgentResponseValid(response))
+                assertTrue(turns.toString().contains("verifier").not() ||
+                    turns.toString().contains("independent critical reviewer"))
+                return response
+            }
+        }
+        val verifier = ResponseVerifier(transport, "key")
+        val context = SwarmContext("goal", "research", "analysis", "draft")
+        assertEquals("unsupported number", verifier.verify(context).feedback)
+        assertTrue(verifier.verify(context).accepted)
+        assertEquals(2, calls)
+    }
+
     @Test fun safeStageBoundaryNeverIncludesToolHandoff() {
         assertTrue(SafeSwarmStages.canResume("INIT"))
         assertTrue(SafeSwarmStages.canResume("RESEARCHED"))
