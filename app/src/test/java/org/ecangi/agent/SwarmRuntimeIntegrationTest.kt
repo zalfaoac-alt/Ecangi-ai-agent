@@ -4,8 +4,13 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** Integration proof: actual AgentRuntime entrypoint invokes the three roles before reasoning. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
 class SwarmRuntimeIntegrationTest {
     @Test fun submittedMessageTraversesAllRolesBeforeFinalReasoning() = runBlocking {
         val order = mutableListOf<String>()
