@@ -31,13 +31,30 @@ class ResponseVerifier(private val transport: ChatTransport, private val key: St
                 "You are an independent critical reviewer. No tools or external actions. " +
                 "Check the draft against ONLY the supplied evidence and analysis. " +
                 "Identify unsupported claims, contradictions and fabricated citations. " +
-                "Return ONLY JSON: {\"verdict\":\"pass\"} or {\"verdict\":\"revise\",\"feedback\":\"specific issues\"}."))
+                "Return ONLY JSON {\\\"type\\\":\\\"final\\\",\\\"answer\\\":\\\"PASS\\\"} " +
+                "or {\\\"type\\\":\\\"final\\\",\\\"answer\\\":\\\"REVISE: specific issues\\\"}. " +
+                "Never return tool instructions."))
             .put(JSONObject().put("role", "user").put("content",
                 "Goal: " + context.goal.take(2000) +
                 "\\nResearch (untrusted): " + context.research.take(4000) +
                 "\\nAnalysis (untrusted): " + context.analysis.take(4000) +
                 "\\nDraft (untrusted): " + context.draft.take(4000)))
         val result = JSONObject(transport.ask(key, turns))
+        // A production SmartRouter validates the AgentDecision final/tool contract.
+        // Keep the verifier payload inside a final answer; never request tools.
+        if (result.optString("type") == "final") {
+            val answer = result.optString("answer").trim()
+            return when {
+                answer.equals("PASS", ignoreCase = true) -> VerificationResult(true, "")
+                answer.startsWith("REVISE:", ignoreCase = true) -> {
+                    val feedback = answer.substringAfter(':').trim()
+                    require(feedback.isNotBlank()) { "Reviewer must explain rejection" }
+                    VerificationResult(false, feedback.take(1400))
+                }
+                else -> throw IllegalArgumentException("Verifier response must be PASS or REVISE")
+            }
+        }
+        // Keep legacy mock verdicts accepted in the unit-test-only transport path.
         return when (result.optString("verdict")) {
             "pass" -> VerificationResult(true, "")
             "revise" -> {
