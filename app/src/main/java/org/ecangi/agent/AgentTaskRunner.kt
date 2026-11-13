@@ -61,7 +61,7 @@ object AgentTaskRunner {
             }
             return completed.state
         } catch (e: Exception) {
-            val retryable = e is IOException ||
+            val retryable = e is IOException || e is AllProvidersUnavailableException ||
                 e is GroqHttpException && e.statusCode in setOf(429, 500, 502, 503, 504) ||
                 e is ProviderHttpException && e.statusCode in setOf(429, 500, 502, 503, 504)
             if (retryable && engine.requeueSafeInterrupted(taskId) == 1) {

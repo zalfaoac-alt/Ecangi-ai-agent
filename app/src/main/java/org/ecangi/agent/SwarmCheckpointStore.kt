@@ -17,6 +17,6 @@ class RoomSwarmCheckpointStore(private val dao: SovereignDao) : SwarmCheckpointS
 }
 
 object SafeSwarmStages {
-    val resumable = setOf("RESEARCHED", "ANALYZED", "DRAFTED", "REVISING", "VERIFIED")
+    val resumable = setOf("INIT", "RESEARCHED", "ANALYZED", "DRAFTED", "REVISING", "VERIFIED")
     fun canResume(stage: String): Boolean = stage in resumable
 }

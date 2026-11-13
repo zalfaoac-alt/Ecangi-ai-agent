@@ -118,6 +118,8 @@ class SwarmCoordinator(
             if (taskId != null) checkpoints?.save(SwarmCheckpointEntity(taskId, goal, ctx.research,
                 ctx.analysis, ctx.draft, ctx.feedback, revisions, stage, System.currentTimeMillis()))
         }
+        // A first-stage transport failure also remains safe to resume.
+        if (taskId != null && prior == null) checkpoint("INIT")
         if (ctx.research.isBlank()) {
             ctx = ctx.copy(research = researcher.execute(ctx).also { require(it.isNotBlank()) })
             checkpoint("RESEARCHED")

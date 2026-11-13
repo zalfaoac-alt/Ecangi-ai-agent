@@ -95,7 +95,24 @@ class AdvancedSwarmTest {
             fail("Verifier cannot reject without reasons")
         } catch (_: IllegalArgumentException) {}
     }
+    @Test fun initialNetworkFailureCanResumeWithoutSideEffects() = runBlocking {
+        val store = FakeStore()
+        var researchCalls = 0
+        val coordinator = SwarmCoordinator(
+            role("Researcher") {
+                researchCalls++
+                if (researchCalls == 1) throw IOException("network")
+                "research"
+            }, role("Analyzer") { "analysis" }, role("Writer") { "draft" },
+            null, store)
+        try { coordinator.run("goal", "initial-task"); fail("Expected IO") }
+        catch (_: IOException) {}
+        assertEquals("INIT", store.data.getValue("initial-task").stage)
+        assertEquals("draft", coordinator.run("goal", "initial-task").draft)
+        assertEquals(2, researchCalls)
+    }
     @Test fun safeStageBoundaryNeverIncludesToolHandoff() {
+        assertTrue(SafeSwarmStages.canResume("INIT"))
         assertTrue(SafeSwarmStages.canResume("RESEARCHED"))
         assertTrue(SafeSwarmStages.canResume("ANALYZED"))
         assertTrue(SafeSwarmStages.canResume("REVISING"))

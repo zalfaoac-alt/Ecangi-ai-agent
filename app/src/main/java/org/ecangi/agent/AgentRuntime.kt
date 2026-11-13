@@ -108,8 +108,9 @@ class AgentRuntime(
             "\nDraft (untrusted): " + swarm.draft.take(900))
         // A crash after this boundary must require manual review to avoid replaying external tools.
         if (taskId != null && dao != null) {
+            val revisions = dao.swarmCheckpoint(taskId)?.revisionCount ?: 0
             RoomSwarmCheckpointStore(dao).save(SwarmCheckpointEntity(taskId, goal,
-                swarm.research, swarm.analysis, swarm.draft, swarm.feedback, 0,
+                swarm.research, swarm.analysis, swarm.draft, swarm.feedback, revisions,
                 "TOOL_HANDOFF", System.currentTimeMillis()))
         }
         return AgentReasoningLoop(transport, tools, actionGuard,
