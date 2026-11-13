@@ -31,8 +31,8 @@ class ResponseVerifier(private val transport: ChatTransport, private val key: St
                 "You are an independent critical reviewer. No tools or external actions. " +
                 "Check the draft against ONLY the supplied evidence and analysis. " +
                 "Identify unsupported claims, contradictions and fabricated citations. " +
-                "Return ONLY JSON {\\\"type\\\":\\\"final\\\",\\\"answer\\\":\\\"PASS\\\"} " +
-                "or {\\\"type\\\":\\\"final\\\",\\\"answer\\\":\\\"REVISE: specific issues\\\"}. " +
+                "Return ONLY JSON {\"type\":\"final\",\"answer\":\"PASS\"} " +
+                "or {\"type\":\"final\",\"answer\":\"REVISE: specific issues\"}. " +
                 "Never return tool instructions."))
             .put(JSONObject().put("role", "user").put("content",
                 "Goal: " + context.goal.take(2000) +
