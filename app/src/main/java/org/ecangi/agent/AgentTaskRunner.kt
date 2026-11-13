@@ -55,7 +55,9 @@ object AgentTaskRunner {
                 finished
             }
             if (completed.state == TaskState.COMPLETED) {
-                LongTermMemory(dao).remember(task.request, result.answer, task.chatId, taskId)
+                runCatching {
+                    LongTermMemory(dao).remember(task.request, result.answer, task.chatId, taskId)
+                } // Memory failure never changes the committed task outcome.
             }
             return completed.state
         } catch (e: Exception) {

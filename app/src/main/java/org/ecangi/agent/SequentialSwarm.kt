@@ -138,7 +138,7 @@ class SwarmCoordinator(
                     "Verifier rejected draft after two revision attempts: " + decision.feedback.take(300))
                 revisions++
                 ctx = ctx.copy(draft = "", feedback = decision.feedback)
-                checkpoint("REVISI​NG".replace("\u200b", ""))
+                checkpoint("REVISING")
                 ctx = ctx.copy(draft = writer.execute(ctx).also { require(it.isNotBlank()) })
                 checkpoint("DRAFTED")
             }
