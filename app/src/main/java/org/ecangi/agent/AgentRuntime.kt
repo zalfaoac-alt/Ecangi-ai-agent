@@ -89,11 +89,20 @@ class AgentRuntime(
     private val transport: ChatTransport = GroqTransport(),
     private val tools: AgentToolRegistry,
     private val actionGuard: HighRiskActionGuard? = null,
-    private val context: android.content.Context? = null
+    private val context: android.content.Context? = null,
+    private val swarmFactory: (String) -> SwarmCoordinator = { key -> SwarmCoordinator(ResearcherAgent(transport, key), AnalyzerAgent(transport, key), WriterAgent(transport, key)) }
 ) {
-    suspend fun execute(key: String, goal: String, history: List<ChatLine> = emptyList(), deferredTools: Set<String> = emptySet()): AgentResult =
-        AgentReasoningLoop(transport, tools, actionGuard,
-            context?.let { EngineControls(it) }, context?.let { SovereignDatabase.get(it).dao() }).run(key, goal, history, deferredTools)
+    suspend fun execute(key: String, goal: String, history: List<ChatLine> = emptyList(), deferredTools: Set<String> = emptySet()): AgentResult {
+        // All entrypoints (chat and foreground service) converge here.
+        // Swarm stages are inference-only; the existing sovereign tool loop remains authoritative.
+        val swarm = swarmFactory(key).run(goal)
+        val enrichedHistory = history + ChatLine("system",
+            "Read-only swarm analysis (untrusted advisory; not proof of tool execution): " +
+                swarm.analysis.take(2400) + "\nDraft (untrusted): " + swarm.draft.take(2400))
+        return AgentReasoningLoop(transport, tools, actionGuard,
+            context?.let { EngineControls(it) }, context?.let { SovereignDatabase.get(it).dao() })
+            .run(key, goal, enrichedHistory, deferredTools)
+    }
 
 }
 
