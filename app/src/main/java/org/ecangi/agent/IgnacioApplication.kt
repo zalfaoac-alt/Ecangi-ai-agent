@@ -22,6 +22,10 @@ class IgnacioApplication : Application() {
             )
         }.onFailure { Log.e("IgnacioDailyCheck", "Unable to schedule daily check", it) }
         startupScope.launch {
+            runCatching { SwarmRecoveryWorker.schedule(this@IgnacioApplication) }
+                .onFailure { Log.e("IgnacioRecovery", "Unable to schedule safe recovery", it) }
+        }
+        startupScope.launch {
             runCatching { SovereignMigration.ensure(this@IgnacioApplication) }
                 .onFailure { Log.e("IgnacioMigration", "Migration failed", it) }
         }

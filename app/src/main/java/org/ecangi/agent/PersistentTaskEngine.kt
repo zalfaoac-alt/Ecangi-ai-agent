@@ -65,6 +65,28 @@ class PersistentTaskEngine(private val context: Context) {
                 .put("at", it.at).put("detail", it.detail).toString()
         }
     }
+    /**
+     * Only stages containing model inference can be safely replayed.
+     * Once tools may have been invoked, uncertainty requires explicit review.
+     */
+    suspend fun requeueSafeInterrupted(taskId: String): Int = withContext(Dispatchers.IO) {
+        var restored = 0
+        SovereignDatabase.getContextTransaction(dao) {
+            val task = dao.task(taskId)
+            val checkpoint = dao.swarmCheckpoint(taskId)
+            if (task?.state == TaskState.RUNNING.name && checkpoint?.goal == task.request &&
+                SafeSwarmStages.canResume(checkpoint.stage)) {
+                UnifiedStateMachine.requireTransition(TaskState.RUNNING, TaskState.QUEUED)
+                dao.updateTask(task.copy(state = TaskState.QUEUED.name,
+                    updatedAt = Instant.now().toString(), error = null))
+                dao.appendEvent(taskId, "SAFE_SWARM_RESUME",
+                    "Resuming inference from persisted stage " + checkpoint.stage)
+                restored = 1
+            }
+        }
+        restored
+    }
+
     suspend fun recoverInterrupted(taskId: String): Int = withContext(Dispatchers.IO) {
         require(taskId.isNotBlank()) { "Missing task id for interrupted recovery" }
         var recovered = 0

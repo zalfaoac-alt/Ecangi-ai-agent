@@ -47,58 +47,14 @@ class AgentForegroundService : Service() {
         else startForeground(101, notification)
         active = scope.launch {
             try {
-                SovereignMigration.ensure(applicationContext)
-                val task = engine.list().first().firstOrNull { it.id == taskId } ?: return@launch
-                val chatId = task.chatId
-                if (task.state == TaskState.RUNNING) {
-                    engine.recoverInterrupted(taskId)
-                    return@launch
+                val state = AgentTaskRunner.run(applicationContext, taskId)
+                if (state == TaskState.COMPLETED || state == TaskState.FAILED) {
+                    publishCompletion(taskId, state == TaskState.COMPLETED)
                 }
-                if (task.state != TaskState.QUEUED) return@launch
-                EngineControls(applicationContext).checkActive()
-                engine.start(taskId)
-                val actionGuard = HighRiskActionGuard(applicationContext, taskId)
-                val provider = ProviderSettings(applicationContext)
-                val key = provider.key(applicationContext)
-                check(key.isNotBlank()) { "Selected AI provider key unavailable" }
-                val tools = AgentToolRegistry(listOf(ClockTool(), LocalNotesTool(applicationContext),
-                    TaskQueryTool(applicationContext), ArithmeticTool(),
-                    SaveMemoryTool(applicationContext), ReadMemoryTool(applicationContext), SystemTool(applicationContext, "open_app"),
-                    SystemTool(applicationContext, "set_alarm"), WebSearchTool(provider.tavilyKey(), applicationContext), WebAutomationTool(applicationContext), DeepResearchTool(applicationContext, provider.tavilyKey()), CareerAndProjectTool(applicationContext, provider.tavilyKey()), SendSMSTool(applicationContext), MakeCallTool(applicationContext), ContactsTool(applicationContext)))
-                // TODO(v2.1.4): introduce token-budgeted context summaries and persistent deduplication receipts.
-                val history = if (chatId.isNotBlank()) RoomChatRepository(applicationContext).read(chatId).first()
-                    .takeLast(8) else emptyList()
-                // SmartRouter performs model-only failover before tools execute.
-                val result = AgentRuntime(transport = provider.transport(), tools = tools,
-                    actionGuard = actionGuard, context = applicationContext)
-                    .execute(key, task.request, history)
-                val finished = SovereignDatabase.get(applicationContext).withTransaction {
-                    val saved = engine.finish(taskId, result)
-                    if (chatId.isNotBlank()) RoomChatRepository(applicationContext).append(chatId,
-                        ChatLine("assistant", result.answer))
-                    saved
-                }
-                publishCompletion(taskId, finished.state == TaskState.COMPLETED)
-            } catch (e: GroqHttpException) {
-                // Determine the specific error message based on the HTTP status code
-                val userMessage = when (e.statusCode) {
-                    401 -> "خطأ 401: مفتاح Groq API غير صالح أو منتهي الصلاحية."
-                    403 -> "خطأ 403: الحساب لا يملك صلاحيات الوصول لهذا النموذج."
-                    429 -> "خطأ 429: تم تجاوز حد الاستخدام، يرجى المحاولة لاحقاً."
-                    400 -> "خطأ 400: طلب غير صالح (قد يكون اسم النموذج غير مدعوم)."
-                    else -> "خطأ Groq API: الكود ${e.statusCode}"
-                }
-                // Use the existing Room chat repository to surface the error.
-                runCatching {
-                    val chatId = engine.list().first().firstOrNull { it.id == taskId }?.chatId
-                    if (!chatId.isNullOrBlank()) {
-                        RoomChatRepository(applicationContext).append(chatId, ChatLine("assistant", userMessage))
-                    }
-                }
-                runCatching { engine.fail(taskId, userMessage) }
-            } catch (e: Exception) {
-                runCatching { engine.fail(taskId, e.message ?: "Service execution failed") }
-            } finally { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId) }
+            } finally {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf(startId)
+            }
         }
         return START_REDELIVER_INTENT
     }

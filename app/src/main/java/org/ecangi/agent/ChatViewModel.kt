@@ -143,6 +143,10 @@ class ChatViewModel @JvmOverloads constructor(
                 withContext(Dispatchers.IO) {
                     chat.append(id, ChatLine("user", request))
                     chat.append(id, ChatLine("assistant", result.answer))
+                    if (result.succeeded) {
+                        LongTermMemory(SovereignDatabase.get(app).dao()).remember(
+                            request, result.answer, id)
+                    }
                 }
                 messageFlow.value = ""
                 if (result.succeeded) {
