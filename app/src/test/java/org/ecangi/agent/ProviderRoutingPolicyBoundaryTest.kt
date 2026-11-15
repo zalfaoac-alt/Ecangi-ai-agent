@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 class ProviderRoutingPolicyBoundaryTest {
  @Test fun emptyConversationUsesTextRouting() {
-  assertEquals(listOf("groq","deepseek","openrouter","gemini","cloudflare"),ProviderRoutingPolicy.order(JSONArray()))
+  assertEquals(listOf("deepseek"),ProviderRoutingPolicy.order(JSONArray()))
  }
  @Test fun imageMarkerRequiresVisionProvider() {
   val turns=JSONArray().put(JSONObject().put("content","Analyze [IGNACIO_IMAGE_JPEG_BASE64]"))
@@ -16,7 +16,7 @@ class ProviderRoutingPolicyBoundaryTest {
  }
  @Test fun missingContentDoesNotTriggerVision() {
   val turns=JSONArray().put(JSONObject()).put(JSONObject().put("content","ordinary text"))
-  assertEquals("groq",ProviderRoutingPolicy.order(turns).first())
+  assertEquals("deepseek",ProviderRoutingPolicy.order(turns).first())
  }
  @Test fun validFinalResponse() {
   assertTrue(ProviderRoutingPolicy.isAgentResponseValid("""{"type":"final","answer":"Completed"}"""))

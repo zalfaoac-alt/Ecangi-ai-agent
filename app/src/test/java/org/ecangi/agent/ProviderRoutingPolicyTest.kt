@@ -13,7 +13,7 @@ class ProviderRoutingPolicyTest {
         assertEquals(listOf("gemini"), ProviderRoutingPolicy.order(video))
     }
     @Test fun textFallbackOrderIsDeterministic() {
-        assertEquals(listOf("groq", "deepseek", "openrouter", "gemini", "cloudflare"), ProviderRoutingPolicy.order(JSONArray()))
+        assertEquals(listOf("deepseek"), ProviderRoutingPolicy.order(JSONArray()))
     }
     @Test fun malformedOrUnexpectedResponseIsRejected() {
         assertFalse(ProviderRoutingPolicy.isAgentResponseValid("not json"))

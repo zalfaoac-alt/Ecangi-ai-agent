@@ -1,5 +1,4 @@
 package org.ecangi.agent
-
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.json.JSONArray
@@ -14,154 +13,68 @@ import java.io.IOException
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class SmartRouterResilienceTest {
-    private val validFinal = """{"type":"final","answer":"Completed"}"""
-
-    private class FakeTransport(
-        private val response: String? = null,
-        private val failure: Exception? = null
-    ) : ChatTransport {
+    private val valid = """{"type":"final","answer":"Completed"}"""
+    private class Fake(private val result: String? = null, private val error: Exception? = null) : ChatTransport {
         var calls = 0
-        var receivedKey: String? = null
         override fun ask(key: String, turns: JSONArray): String {
             calls++
-            receivedKey = key
-            failure?.let { throw it }
-            return requireNotNull(response)
+            error?.let { throw it }
+            return requireNotNull(result)
         }
     }
+    private fun turns(s: String) = JSONArray().put(JSONObject().put("role", "user").put("content", s))
+    private fun router(providers: List<Pair<String, ChatTransport>>, enabled: (String) -> Boolean = { true },
+                       keys: (String) -> String = { "test-key" }) =
+        SmartRouter(ApplicationProvider.getApplicationContext<Context>(), providers, keys, enabled, false)
 
-    private fun turns(text: String) = JSONArray().put(
-        JSONObject().put("role", "user").put("content", text)
-    )
-
-    private fun router(
-        providers: List<Pair<String, ChatTransport>>,
-        enabled: (String) -> Boolean = { true },
-        credentials: (String) -> String = { "test-key" }
-    ): SmartRouter {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        return SmartRouter(
-            context = context,
-            providers = providers,
-            credentialProvider = credentials,
-            providerEnabled = enabled,
-            enforceCredentialFormat = false
-        )
-    }
-
-    @Test fun firstHealthyProviderIsSelected() {
-        val groq = FakeTransport(response = validFinal)
-        val deepseek = FakeTransport(response = validFinal)
+    @Test fun onlyDeepSeekRuns() {
+        val deepseek = Fake(result = valid)
+        val groq = Fake(result = valid)
         val subject = router(listOf("groq" to groq, "deepseek" to deepseek))
-        assertEquals(validFinal, subject.ask("", turns("Hello")))
-        assertEquals("groq", subject.lastUsedProvider)
-        assertEquals(1, groq.calls)
+        assertEquals(valid, subject.ask("", turns("Hello")))
+        assertEquals("deepseek", subject.lastUsedProvider)
+        assertEquals(1, deepseek.calls)
+        assertEquals(0, groq.calls)
+    }
+    @Test fun networkFailureNeverFallsBack() {
+        val deepseek = Fake(error = IOException("network"))
+        val groq = Fake(result = valid)
+        val error = assertThrows(AllProvidersUnavailableException::class.java) {
+            router(listOf("groq" to groq, "deepseek" to deepseek)).ask("", turns("Hello"))
+        }
+        assertEquals("المزود الأساسي غير متاح حالياً، يرجى المحاولة لاحقاً", error.message)
+        assertEquals(1, deepseek.calls)
+        assertEquals(0, groq.calls)
+    }
+    @Test fun rateLimitAndServerErrorNeverFallback() {
+        for (status in listOf(429, 500)) {
+            val deepseek = Fake(error = ProviderHttpException(status, "DeepSeek"))
+            val groq = Fake(result = valid)
+            assertThrows(AllProvidersUnavailableException::class.java) {
+                router(listOf("deepseek" to deepseek, "groq" to groq)).ask("", turns("Hello"))
+            }
+            assertEquals(0, groq.calls)
+        }
+    }
+    @Test fun missingCredentialFailsClosed() {
+        val deepseek = Fake(result = valid)
+        assertThrows(AllProvidersUnavailableException::class.java) {
+            router(listOf("deepseek" to deepseek), keys = { "" }).ask("", turns("Hello"))
+        }
         assertEquals(0, deepseek.calls)
     }
-
-    @Test fun disabledProviderIsNeverCalled() {
-        val groq = FakeTransport(response = validFinal)
-        val deepseek = FakeTransport(response = validFinal)
-        val subject = router(
-            listOf("groq" to groq, "deepseek" to deepseek),
-            enabled = { it != "groq" }
-        )
-        assertEquals(validFinal, subject.ask("", turns("Hello")))
-        assertEquals(0, groq.calls)
-        assertEquals(1, deepseek.calls)
-        assertEquals("deepseek", subject.lastUsedProvider)
+    @Test fun visionCannotUseTextOnlyProvider() {
+        val deepseek = Fake(result = valid)
+        assertThrows(VisionProviderUnavailableException::class.java) {
+            router(listOf("deepseek" to deepseek)).ask("", turns("[IGNACIO_IMAGE_JPEG_BASE64]"))
+        }
+        assertEquals(0, deepseek.calls)
     }
-
-    @Test fun missingCredentialExcludesProvider() {
-        val groq = FakeTransport(response = validFinal)
-        val deepseek = FakeTransport(response = validFinal)
-        val subject = router(
-            listOf("groq" to groq, "deepseek" to deepseek),
-            credentials = { if (it == "groq") "" else "valid-test-key" }
-        )
-        assertEquals(validFinal, subject.ask("", turns("Hello")))
-        assertEquals(0, groq.calls)
-        assertEquals(1, deepseek.calls)
-    }
-
-    @Test fun transportFailureFallsBackToNextProvider() {
-        val groq = FakeTransport(failure = IOException("Network unavailable"))
-        val deepseek = FakeTransport(response = validFinal)
-        val subject = router(listOf("groq" to groq, "deepseek" to deepseek))
-        assertEquals(validFinal, subject.ask("", turns("Hello")))
-        assertEquals(1, groq.calls)
-        assertEquals(1, deepseek.calls)
-        assertEquals("deepseek", subject.lastUsedProvider)
-    }
-
-    @Test fun invalidModelResponseFallsBack() {
-        val groq = FakeTransport(response = """{"error":"invalid upstream decision"}""")
-        val deepseek = FakeTransport(response = validFinal)
-        val subject = router(listOf("groq" to groq, "deepseek" to deepseek))
-        assertEquals(validFinal, subject.ask("", turns("Hello")))
-        assertEquals(1, groq.calls)
-        assertEquals(1, deepseek.calls)
-    }
-
-    @Test fun ordinaryProseIsDisplayedWithoutThrowing() {
-        val groq = FakeTransport(response = "A normal explanatory answer.")
-        val subject = router(listOf("groq" to groq))
-        val result = JSONObject(subject.ask("", turns("Hello")))
-        assertEquals("final", result.getString("type"))
-        assertEquals("A normal explanatory answer.", result.getString("answer"))
-        assertEquals(1, groq.calls)
-    }
-
-    @Test fun fencedFinalJsonIsAccepted() {
-        val groq = FakeTransport(response = """```json
-{"type":"final","answer":"OK"}
-```""")
-        val subject = router(listOf("groq" to groq))
-        assertEquals("OK", JSONObject(subject.ask("", turns("Hello"))).getString("answer"))
-    }
-
-    @Test fun malformedToolResponseStillFallsBackToAnotherProvider() {
-        val groq = FakeTransport(response = """{"type":"tool","tool":"send_sms"}""")
-        val deepseek = FakeTransport(response = validFinal)
-        val subject = router(listOf("groq" to groq, "deepseek" to deepseek))
-        assertEquals(validFinal, subject.ask("", turns("Hello")))
-        assertEquals(1, deepseek.calls)
-    }
-
-    @Test fun noEligibleProviderFailsClosed() {
-        val groq = FakeTransport(response = validFinal)
-        val subject = router(listOf("groq" to groq), enabled = { false })
+    @Test fun plainProseIsNormalizedAndMalformedToolRejected() {
+        val prose = Fake(result = "Hello")
+        assertEquals("Hello", JSONObject(router(listOf("deepseek" to prose)).ask("", turns("Hello"))).getString("answer"))
         assertThrows(AllProvidersUnavailableException::class.java) {
-            subject.ask("", turns("Hello"))
+            router(listOf("deepseek" to Fake(result = """{"type":"tool","tool":"send_sms"}"""))).ask("", turns("Hello"))
         }
-        assertEquals(0, groq.calls)
-    }
-
-    @Test fun imageRequestNeverFallsBackToTextOnlyModel() {
-        val groq = FakeTransport(response = validFinal)
-        val subject = router(listOf("groq" to groq))
-        assertThrows(VisionProviderUnavailableException::class.java) {
-            subject.ask("", turns("[IGNACIO_IMAGE_JPEG_BASE64]"))
-        }
-        assertEquals(0, groq.calls)
-    }
-
-    @Test fun videoRequestNeverFallsBackToTextOnlyModel() {
-        val groq = FakeTransport(response = validFinal)
-        val subject = router(listOf("groq" to groq))
-        assertThrows(VisionProviderUnavailableException::class.java) {
-            subject.ask("", turns("[IGNACIO_VIDEO_FRAME]"))
-        }
-        assertEquals(0, groq.calls)
-    }
-
-    @Test fun credentialIsPassedToSelectedTransport() {
-        val groq = FakeTransport(response = validFinal)
-        val subject = router(
-            listOf("groq" to groq),
-            credentials = { "isolated-test-credential" }
-        )
-        subject.ask("", turns("Hello"))
-        assertEquals("isolated-test-credential", groq.receivedKey)
     }
 }

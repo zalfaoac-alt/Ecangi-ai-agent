@@ -155,63 +155,41 @@ fun SettingsScreen(
             })
         }
         Text("AI Providers", style = MaterialTheme.typography.titleMedium)
-        var cloudflareAccountDraft by rememberSaveable { mutableStateOf("") }
-        OutlinedTextField(value = cloudflareAccountDraft,
-            onValueChange = { cloudflareAccountDraft = it },
-            label = { Text("Cloudflare Account ID") },
+        Text("Stability mode: DeepSeek only. Automatic failover is disabled.")
+        var deepSeekDraft by rememberSaveable { mutableStateOf("") }
+        var deepSeekSaved by remember { mutableStateOf(
+            runCatching { GroqKeyStore(context, "deepseek").read().isNotBlank() }.getOrDefault(false)
+        ) }
+        Text(if (deepSeekSaved) "DeepSeek key saved" else "DeepSeek key required")
+        OutlinedTextField(value = deepSeekDraft, onValueChange = { deepSeekDraft = it },
+            label = { Text("DeepSeek API key") }, visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedButton(enabled = cloudflareAccountDraft.matches(Regex("[a-fA-F0-9]{32}")),
-            onClick = {
-                val saved = runCatching { CloudflareAccountSettings(context).saveAccountId(cloudflareAccountDraft) }.isSuccess
-                if (saved) cloudflareAccountDraft = ""
-                android.widget.Toast.makeText(context, if (saved) "Account ID saved" else "Save failed", android.widget.Toast.LENGTH_SHORT).show()
-            }) { Text("Save Cloudflare Account ID") }
-        var testAllRunning by remember { mutableStateOf(false) }
-        var testAllResults by remember { mutableStateOf("") }
-        Button(enabled = !testAllRunning, onClick = {
-            testAllRunning = true
+        OutlinedButton(enabled = deepSeekDraft.isNotBlank(), onClick = {
+            val saved = runCatching {
+                require(ApiKeyFormat.isValid("deepseek", deepSeekDraft.trim()))
+                GroqKeyStore(context, "deepseek").save(deepSeekDraft.trim())
+                check(GroqKeyStore(context, "deepseek").read() == deepSeekDraft.trim())
+            }.isSuccess
+            if (saved) { deepSeekSaved = true; deepSeekDraft = "" }
+            android.widget.Toast.makeText(context,
+                if (saved) "DeepSeek key saved" else "DeepSeek key save failed",
+                android.widget.Toast.LENGTH_SHORT).show()
+        }) { Text("Save DeepSeek key") }
+        var testRunning by remember { mutableStateOf(false) }
+        var testResult by remember { mutableStateOf("") }
+        Button(enabled = !testRunning, onClick = {
+            testRunning = true
             diagnosticScope.launch {
                 try {
-                    testAllResults = withContext(Dispatchers.IO) {
-                        ProviderDiagnostics.names.joinToString("\n") { name ->
-                            "$name: " + ProviderDiagnostics.testConnection(context, name)
-                        }
+                    testResult = withContext(Dispatchers.IO) {
+                        ProviderDiagnostics.testConnection(context, "deepseek")
                     }
-                } finally { testAllRunning = false }
+                } finally { testRunning = false }
             }
-        }) { Text(if (testAllRunning) "Testing..." else "Test All Providers") }
-        if (testAllResults.isNotBlank()) Text(testAllResults)
-        OutlinedButton(onClick = {
-            diagnosticsExportLauncher.launch("ignacio-diagnostics.json")
-        }) { Text("Export Diagnostics") }
-
-        Text("The router automatically selects among providers with saved credentials.")
-        Text("Five API adapters configured. Availability requires valid keys, account settings and supported models.",
-            style = MaterialTheme.typography.bodySmall)
-        listOf("groq", "gemini", "openrouter", "cloudflare", "deepseek").forEach { name ->
-            var draft by rememberSaveable(name) { mutableStateOf("") }
-            var saved by remember(name) {
-                mutableStateOf(runCatching { GroqKeyStore(context, name).read().isNotBlank() }.getOrDefault(false))
-            }
-            Text(name.replaceFirstChar { it.uppercase() } + if (saved) " (saved)" else " (no key)")
-            OutlinedTextField(value = draft, onValueChange = { draft = it },
-                label = { Text("$name API key") },
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedButton(enabled = draft.isNotBlank(), onClick = {
-                val result = runCatching {
-                    require(ApiKeyFormat.isValid(name, draft.trim())) { "Invalid key format" }
-                    GroqKeyStore(context, name).save(draft.trim())
-                    check(GroqKeyStore(context, name).read() == draft.trim())
-                }
-                if (result.isSuccess) {
-                    saved = true
-                    draft = ""
-                    android.widget.Toast.makeText(context, "$name key saved", android.widget.Toast.LENGTH_SHORT).show()
-                } else {
-                    android.widget.Toast.makeText(context, "Invalid key format or secure storage failed", android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }) { Text("Save $name key") }
+        }) { Text(if (testRunning) "Testing..." else "Test DeepSeek") }
+        if (testResult.isNotBlank()) Text(testResult)
+        OutlinedButton(onClick = { diagnosticsExportLauncher.launch("ignacio-diagnostics.json") }) {
+            Text("Export Diagnostics")
         }
         Text(stringResource(R.string.voice_hint))
         Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
