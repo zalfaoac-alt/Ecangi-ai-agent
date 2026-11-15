@@ -87,7 +87,7 @@ class SmartRouterResilienceTest {
     @Test fun plainProseIsNormalizedAndMalformedToolRejected() {
         val prose = Fake(result = "Hello")
         assertEquals("Hello", JSONObject(router(listOf("deepseek" to prose)).ask("", turns("Hello"))).getString("answer"))
-        assertThrows(AllProvidersUnavailableException::class.java) {
+        assertThrows(IllegalStateException::class.java) {
             router(listOf("deepseek" to Fake(result = """{"type":"tool","tool":"send_sms"}"""))).ask("", turns("Hello"))
         }
     }
