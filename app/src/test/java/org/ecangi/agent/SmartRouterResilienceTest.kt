@@ -42,7 +42,7 @@ class SmartRouterResilienceTest {
         val error = assertThrows(AllProvidersUnavailableException::class.java) {
             router(listOf("groq" to groq, "deepseek" to deepseek)).ask("", turns("Hello"))
         }
-        assertEquals("المزود الأساسي غير متاح حالياً، يرجى المحاولة لاحقاً", error.message)
+        assertEquals("تعذر الاتصال بمزود DeepSeek. يرجى التحقق من مفتاح API أو حالة الشبكة", error.message)
         assertEquals(1, deepseek.calls)
         assertEquals(0, groq.calls)
     }

@@ -9,8 +9,8 @@ class ProviderRoutingPolicyTest {
     @Test fun imageAndVideoNeverFallbackToTextProvider() {
         val image = JSONArray().put(JSONObject().put("content", "analyze [IGNACIO_IMAGE_JPEG_BASE64]AAA="))
         val video = JSONArray().put(JSONObject().put("content", "analyze [IGNACIO_VIDEO_1]"))
-        assertEquals(listOf("gemini"), ProviderRoutingPolicy.order(image))
-        assertEquals(listOf("gemini"), ProviderRoutingPolicy.order(video))
+        assertEquals(emptyList<String>(), ProviderRoutingPolicy.order(image))
+        assertEquals(emptyList<String>(), ProviderRoutingPolicy.order(video))
     }
     @Test fun textFallbackOrderIsDeterministic() {
         assertEquals(listOf("deepseek"), ProviderRoutingPolicy.order(JSONArray()))

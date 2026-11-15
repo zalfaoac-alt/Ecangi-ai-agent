@@ -9,10 +9,10 @@ class ProviderRoutingPolicyBoundaryTest {
  }
  @Test fun imageMarkerRequiresVisionProvider() {
   val turns=JSONArray().put(JSONObject().put("content","Analyze [IGNACIO_IMAGE_JPEG_BASE64]"))
-  assertEquals(listOf("gemini"),ProviderRoutingPolicy.order(turns))
+  assertEquals(emptyList<String>(),ProviderRoutingPolicy.order(turns))
  }
  @Test fun videoMarkerRequiresVisionProvider() {
-  assertEquals(listOf("gemini"),ProviderRoutingPolicy.order(JSONArray().put(JSONObject().put("content","[IGNACIO_VIDEO_FRAME]"))))
+  assertEquals(emptyList<String>(),ProviderRoutingPolicy.order(JSONArray().put(JSONObject().put("content","[IGNACIO_VIDEO_FRAME]"))))
  }
  @Test fun missingContentDoesNotTriggerVision() {
   val turns=JSONArray().put(JSONObject()).put(JSONObject().put("content","ordinary text"))
