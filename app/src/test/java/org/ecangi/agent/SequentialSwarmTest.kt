@@ -25,6 +25,20 @@ class SequentialSwarmTest {
         try { swarm.run("goal"); fail("Expected failure") } catch (_: IllegalStateException) {}
         assertFalse(called)
     }
+    @Test fun malformedAnalyzerCanDegradeToWriter() = runBlocking {
+        val swarm = SwarmCoordinator(
+            FakeRole("Researcher") { "evidence" },
+            FakeRole("Analyzer") { throw IllegalArgumentException("Invalid JSON") },
+            FakeRole("Writer") { assertEquals("", it.analysis); "draft" })
+        assertEquals("draft", swarm.run("goal").draft)
+    }
+    @Test fun malformedWriterUsesExistingAnalysis() = runBlocking {
+        val swarm = SwarmCoordinator(
+            FakeRole("Researcher") { "evidence" },
+            FakeRole("Analyzer") { "analysis" },
+            FakeRole("Writer") { throw org.json.JSONException("Malformed") })
+        assertEquals("analysis", swarm.run("goal").draft)
+    }
     @Test fun emptyGoalIsRejected() = runBlocking {
         val unused = FakeRole("unused") { "x" }
         try { SwarmCoordinator(unused, unused, unused).run(" "); fail("Expected failure") }

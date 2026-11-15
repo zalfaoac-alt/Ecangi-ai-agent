@@ -56,6 +56,14 @@ class SmartRouterResilienceTest {
             assertEquals(0, groq.calls)
         }
     }
+    @Test fun badRequestIsNotMisreportedAsProviderOutage() {
+        val deepseek = Fake(error = ProviderHttpException(400, "DeepSeek"))
+        val groq = Fake(result = valid)
+        assertThrows(ProviderBadRequestException::class.java) {
+            router(listOf("deepseek" to deepseek, "groq" to groq)).ask("", turns("Hello"))
+        }
+        assertEquals(0, groq.calls)
+    }
     @Test fun missingCredentialFailsClosed() {
         val deepseek = Fake(result = valid)
         assertThrows(AllProvidersUnavailableException::class.java) {

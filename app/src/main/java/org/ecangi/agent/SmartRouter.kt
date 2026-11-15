@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap
 class VisionProviderUnavailableException : IllegalStateException("تحليل الصور يتطلب مفتاح Gemini صالح")
 
 class AllProvidersUnavailableException : IllegalStateException("المزود الأساسي غير متاح حالياً، يرجى المحاولة لاحقاً")
+class ProviderBadRequestException(val provider: String) : IllegalArgumentException("$provider HTTP 400: invalid request format")
 
 /** Credential-driven model routing. Tool execution remains in AgentReasoningLoop. */
 class SmartRouter(
@@ -108,7 +109,8 @@ class SmartRouter(
                 val safeReason = if (code != null) "HTTP $code" else e.javaClass.simpleName
                 ProviderDiagnostics.record(name, name, "runtime", code, safeReason)
                 errors.add("$name: $safeReason")
-                Log.w("IgnacioRouter", "Provider $name unavailable: $safeReason")
+                Log.w("IgnacioRouter", "Provider $name request failed: $safeReason")
+                if (code == 400) throw ProviderBadRequestException(name)
                 // No tool action is executed by the router; switching transports is safe here.
             }
         }
