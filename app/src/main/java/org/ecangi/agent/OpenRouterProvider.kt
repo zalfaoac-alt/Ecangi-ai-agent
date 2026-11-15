@@ -29,14 +29,15 @@ class OpenRouterProvider : ChatTransport {
     private val service = Retrofit.Builder()
         .baseUrl("https://openrouter.ai/")
         .client(OkHttpClient.Builder()
-            .readTimeout(120, TimeUnit.SECONDS)
-            .callTimeout(130, TimeUnit.SECONDS)
+            .connectTimeout(7, TimeUnit.SECONDS)
+            .readTimeout(40, TimeUnit.SECONDS)
+            .callTimeout(45, TimeUnit.SECONDS)
             .build())
         .addConverterFactory(ScalarsConverterFactory.create())
         .build()
         .create(OpenRouterService::class.java)
 
-    private val discoveryClient = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
+    private val discoveryClient = OkHttpClient.Builder().connectTimeout(7, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS).build()
 
     private fun discoverModel(key: String): String {
         val request = Request.Builder().url("https://openrouter.ai/api/v1/models")

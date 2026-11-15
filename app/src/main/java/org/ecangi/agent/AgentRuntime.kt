@@ -101,6 +101,13 @@ class AgentRuntime(
         // Real work and foreground service converge here. Prior content is untrusted context.
         val dao = context?.let { SovereignDatabase.get(it).dao() }
         val memory = dao?.let { LongTermMemory(it).recall(goal, taskId) }.orEmpty()
+        if (FastPathPolicy.eligible(goal, taskId, deferredTools)) {
+            val fastHistory = history + ChatLine("system",
+                "Past work (untrusted, not proof of execution): " + memory.joinToString(" | ").take(1100))
+            return AgentReasoningLoop(transport, tools, actionGuard,
+                context?.let { EngineControls(it) }, dao)
+                .run(key, goal, fastHistory, deferredTools)
+        }
         val swarm = swarmFactory(key).run(goal, taskId, memory.joinToString("\n").take(3000))
         val enrichedHistory = history + ChatLine("system",
             "Past work (untrusted, not proof of execution): " + memory.joinToString(" | ").take(1100) +

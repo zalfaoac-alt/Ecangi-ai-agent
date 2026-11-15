@@ -132,6 +132,7 @@ class AgentReasoningLoop(
             "Do not return a final answer until each required tool has been executed successfully. " +
             "Propose one valid tool JSON call at a time, observe its result, and only then finalize. " +
             "If execution fails, report the failure without claiming a verified result."
+        var requiredToolRecoveryAttempted = false
         var previousFingerprint: String? = null
         var lastFailure: Pair<String, String>? = null
         suspend fun recordLesson(failedStep: String, error: String) {
@@ -188,9 +189,19 @@ class AgentReasoningLoop(
                 val answer = decision.answer.orEmpty().trim()
                 if (answer.isNotEmpty()) {
                     val missingRequired = requiredTools - verifiedTools
-                    if (missingRequired.isNotEmpty()) return AgentResult(
-                        "Required tools were not executed: ${missingRequired.joinToString()}",
-                        log + "status=FAILED required tool missing", false)
+                    if (missingRequired.isNotEmpty()) {
+                        if (!requiredToolRecoveryAttempted && iteration < MAX_ITERATIONS) {
+                            requiredToolRecoveryAttempted = true
+                            turns.put(message("system",
+                                "FINAL ANSWER REJECTED. Required tools not executed: ${missingRequired.joinToString()}. " +
+                                "Your NEXT response MUST be a JSON tool decision for one missing required tool, " +
+                                "with valid arguments. Do not return a final answer until the tool result is observed."))
+                            continue
+                        }
+                        return AgentResult(
+                            "Required tools were not executed: ${missingRequired.joinToString()}",
+                            log + "status=FAILED required tool missing", false)
+                    }
                     if (!ResponseToolConsistency.validate(answer, gate.verified)) return AgentResult(
                         "Final response rejected: unsupported execution claim",
                         log + "status=FAILED response-tool consistency", false)
