@@ -95,7 +95,7 @@ class SmartRouterResilienceTest {
     }
 
     @Test fun invalidModelResponseFallsBack() {
-        val groq = FakeTransport(response = "not a JSON decision")
+        val groq = FakeTransport(response = """{"error":"invalid upstream decision"}""")
         val deepseek = FakeTransport(response = validFinal)
         val subject = router(listOf("groq" to groq, "deepseek" to deepseek))
         assertEquals(validFinal, subject.ask("", turns("Hello")))
@@ -113,13 +113,13 @@ class SmartRouterResilienceTest {
     }
 
     @Test fun fencedFinalJsonIsAccepted() {
-        val groq = FakeTransport(response = "```json\\n{\\"type\\":\\"final\\",\\"answer\\":\\"OK\\"}\\n```")
+        val groq = FakeTransport(response = """```json\n{"type":"final","answer":"OK"}\n```""")
         val subject = router(listOf("groq" to groq))
         assertEquals("OK", JSONObject(subject.ask("", turns("Hello"))).getString("answer"))
     }
 
     @Test fun malformedToolResponseStillFallsBackToAnotherProvider() {
-        val groq = FakeTransport(response = "{\\"type\\":\\"tool\\",\\"tool\\":\\"send_sms\\"}")
+        val groq = FakeTransport(response = """{"type":"tool","tool":"send_sms"}""")
         val deepseek = FakeTransport(response = validFinal)
         val subject = router(listOf("groq" to groq, "deepseek" to deepseek))
         assertEquals(validFinal, subject.ask("", turns("Hello")))
