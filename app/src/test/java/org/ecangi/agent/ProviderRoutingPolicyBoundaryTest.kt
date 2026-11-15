@@ -20,7 +20,7 @@ class ProviderRoutingPolicyBoundaryTest {
  }
  @Test fun validFinalResponse() {
   assertTrue(ProviderRoutingPolicy.isAgentResponseValid("""{"type":"final","answer":"Completed"}"""))
-  assertTrue(ProviderRoutingPolicy.isAgentResponseValid("""{"type":"final","answer":""}"""))
+  assertFalse(ProviderRoutingPolicy.isAgentResponseValid("""{"type":"final","answer":""}"""))
  }
  @Test fun invalidFinalResponses() {
   listOf("""{"type":"final"}""","""{"type":"final","answer":null}""","""{"type":"final","answer":123}""","""{"type":"final","answer":{}}""").forEach {

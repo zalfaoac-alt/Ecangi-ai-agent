@@ -160,9 +160,12 @@ class SwarmCoordinator(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // Research failures remain explicit; only advisory analysis/writing may degrade.
-            if (role.roleName !in setOf("Analyzer", "Writer") &&
-                e !is IllegalArgumentException && e !is org.json.JSONException) throw e
+            // Network/provider failures must remain retryable and resumable from checkpoints.
+            // Only advisory role formatting/contract errors may degrade.
+            val formatError = e is IllegalArgumentException || e is org.json.JSONException ||
+                (e is IllegalStateException && e.message == "Invalid DeepSeek response contract")
+            if (!formatError || (role.roleName !in setOf("Analyzer", "Writer") &&
+                e !is IllegalArgumentException && e !is org.json.JSONException)) throw e
             degraded = true
             runCatching { Log.w("IgnacioSwarm", "فشل الوكيل ${role.roleName} بسبب ${e.javaClass.simpleName}") }
             ""
