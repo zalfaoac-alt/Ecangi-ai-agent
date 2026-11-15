@@ -78,6 +78,12 @@ class SmartRouterResilienceTest {
         }
         assertEquals(0, deepseek.calls)
     }
+    @Test fun fencedAndEmbeddedJsonAreAccepted() {
+        val fenced = Fake(result = "```json\\n" + valid + "\\n```".replace("\\\\n", "\\n"))
+        assertEquals(valid, router(listOf("deepseek" to fenced)).ask("", turns("Hello")))
+        val embedded = Fake(result = "Result: " + valid)
+        assertEquals(valid, router(listOf("deepseek" to embedded)).ask("", turns("Hello")))
+    }
     @Test fun plainProseIsNormalizedAndMalformedToolRejected() {
         val prose = Fake(result = "Hello")
         assertEquals("Hello", JSONObject(router(listOf("deepseek" to prose)).ask("", turns("Hello"))).getString("answer"))
