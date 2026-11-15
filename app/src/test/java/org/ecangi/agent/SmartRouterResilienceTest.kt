@@ -113,7 +113,9 @@ class SmartRouterResilienceTest {
     }
 
     @Test fun fencedFinalJsonIsAccepted() {
-        val groq = FakeTransport(response = """```json\n{"type":"final","answer":"OK"}\n```""")
+        val groq = FakeTransport(response = """```json
+{"type":"final","answer":"OK"}
+```""")
         val subject = router(listOf("groq" to groq))
         assertEquals("OK", JSONObject(subject.ask("", turns("Hello"))).getString("answer"))
     }

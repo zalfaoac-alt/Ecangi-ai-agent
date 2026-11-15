@@ -8,7 +8,7 @@ import org.json.JSONObject
  */
 object SafeFinalResponse {
     private val actionPattern = Regex(
-        """(?i)\\b(send_sms|make_call|open_app|save_memory|notes_save|set_alarm|web_search|read_memory|task_query|arithmetic|clock|tool|execute|invoke)\\b|أرسل رسالة|اتصل بـ|نفّذ الأمر"""
+        """(?i)\b(send_sms|make_call|open_app|save_memory|notes_save|set_alarm|web_search|read_memory|task_query|arithmetic|clock|tool|execute|invoke)\b|أرسل رسالة|اتصل بـ|نفّذ الأمر"""
     )
 
     fun normalize(raw: String): String? {

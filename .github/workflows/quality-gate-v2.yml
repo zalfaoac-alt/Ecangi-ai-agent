@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ignacio-clean-slate-${{ github.run_id }}
+  group: ignacio-quality-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   quality:
@@ -29,6 +29,48 @@ jobs:
         run: echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: Test
         run: gradle --no-daemon :app:testDebugUnitTest --stacktrace
+      - name: Summarize test failures
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          reports = glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml")
+          failures = []
+          total = 0
+          for report in reports:
+              try:
+                  root = ET.parse(report).getroot()
+                  for case in root.iter("testcase"):
+                      total += 1
+                      for failure in list(case.findall("failure")) + list(case.findall("error")):
+                          failures.append((case.get("classname", ""), case.get("name", ""), failure.get("message", ""), (failure.text or "")[:1500]))
+              except (ET.ParseError, OSError) as exc:
+                  failures.append(("report", os.path.basename(report), str(exc), ""))
+          summary = [f"### Android unit tests", f"Discovered test cases: {total}", f"Failed test cases: {len(failures)}"]
+          for cls, name, message, detail in failures[:20]:
+              summary.extend([f"- **{cls}.{name}**: {message}", "```text", detail, "```"])
+          if not reports:
+              summary.append("No JUnit XML reports found; inspect Gradle compile/setup logs.")
+          content = "\\n".join(summary) + "\\n"
+          print(content)
+          if os.getenv("GITHUB_STEP_SUMMARY"):
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+                  out.write(content)
+          PY
+      - name: Upload test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ignacio-Test-Diagnostics
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Mobile Security Audit
         run: |
           pip install mobsfscan
