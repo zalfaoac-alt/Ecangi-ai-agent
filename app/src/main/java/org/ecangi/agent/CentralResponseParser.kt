@@ -8,7 +8,7 @@ import org.json.JSONObject
  * Malformed JSON and structured tool attempts must never be converted into prose.
  */
 object CentralResponseParser {
-    private val fence = Regex("""(?s)^\x60{3}(?:json)?\\s*(.*?)\\s*\x60{3}$""", RegexOption.IGNORE_CASE)
+    private val fence = Regex("""(?s)^`{3}(?:json)?\s*(.*?)\s*`{3}$""", RegexOption.IGNORE_CASE)
     fun parse(raw: String, allowTextFallback: Boolean = true): String? {
         val text = raw.trim()
         if (text.isEmpty()) return null
@@ -20,7 +20,7 @@ object CentralResponseParser {
         }
         // A structured-looking reply is never silently laundered into a final answer.
         if (candidate.startsWith("{") || candidate.startsWith("[") ||
-            candidate.startsWith("\x60\x60\x60") || candidate.contains("\"type\"") &&
+            candidate.startsWith("```") || candidate.contains("\"type\"") &&
             (candidate.contains("\"tool\"") || candidate.contains("\"arguments\""))) return null
         if (!allowTextFallback) return null
         return JSONObject().put("type", "final").put("answer", candidate.take(12000)).toString()
