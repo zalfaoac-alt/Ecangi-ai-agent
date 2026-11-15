@@ -125,6 +125,13 @@ class AgentReasoningLoop(
             if (Regex("(?i)\\b(calculate|compute|multiply|divide)\\b|احسب|اضرب|اقسم").containsMatchIn(goal)) add("arithmetic")
             if (Regex("(?i)\\b(current utc|utc time|current time|timestamp)\\b|الوقت الحالي|التوقيت الحالي").containsMatchIn(goal)) add("clock")
         }
+        // Required tool execution is explicit in the planning contract, not merely checked at the end.
+        // The execution gate still validates every proposed call and rejects unverified claims.
+        val requiredToolInstruction = if (requiredTools.isEmpty()) "" else
+            "MANDATORY VERIFIED TOOLS: ${requiredTools.joinToString()}. " +
+            "Do not return a final answer until each required tool has been executed successfully. " +
+            "Propose one valid tool JSON call at a time, observe its result, and only then finalize. " +
+            "If execution fails, report the failure without claiming a verified result."
         var previousFingerprint: String? = null
         var lastFailure: Pair<String, String>? = null
         suspend fun recordLesson(failedStep: String, error: String) {
@@ -147,6 +154,9 @@ class AgentReasoningLoop(
             turns.put(message("system", if (iteration == 1)
                 "Planning Mode: silently break the goal into strategic steps and select the first safe step. Return ONLY a valid final/tool JSON decision. Before calling a tool, simulate its outcome mentally; correct missing arguments and invalid formats BEFORE calling."
                 else "Execution Mode: focus only on the next necessary step and its exact tool arguments. Return ONLY strict JSON. Before calling a tool, simulate its outcome mentally; correct missing arguments and invalid formats BEFORE calling."))
+            if (iteration == 1 && requiredToolInstruction.isNotEmpty()) {
+                turns.put(message("system", requiredToolInstruction))
+            }
             val raw = try { requestWithRetry(key, turns) }
                 catch (e: GroqHttpException) { throw e }
                 catch (e: java.io.IOException) { return AgentResult("Network error: ${e.javaClass.simpleName}", log + "status=FAILED transport", false, e) }

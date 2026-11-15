@@ -111,6 +111,33 @@ class AgentReasoningLoopResilienceTest {
         assertEquals(1, transport.calls)
     }
 
+    @Test fun mandatoryArithmeticToolIsDeclaredBeforeInferenceAndFinalWithoutToolIsRejected() = runTest {
+        var sawRequiredToolInstruction = false
+        val transport = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                sawRequiredToolInstruction = turns.toString().contains("MANDATORY VERIFIED TOOLS: arithmetic")
+                return """{"type":"final","answer":"Remaining bottles: 61"}"""
+            }
+        }
+        val result = loop(transport).run("test-key", "Calculate 12 times 8 minus 35", emptyList())
+        assertTrue("Model must receive required tool instruction", sawRequiredToolInstruction)
+        assertFalse("No arithmetic call means no verified result", result.succeeded)
+        assertTrue(result.answer.contains("Required tools were not executed: arithmetic"))
+    }
+
+    @Test fun ordinaryChatDoesNotReceiveMandatoryToolInstruction() = runTest {
+        var sawRequiredToolInstruction = false
+        val transport = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                sawRequiredToolInstruction = turns.toString().contains("MANDATORY VERIFIED TOOLS:")
+                return """{"type":"final","answer":"Hello"}"""
+            }
+        }
+        val result = loop(transport).run("test-key", "Hello", emptyList())
+        assertTrue(result.succeeded)
+        assertFalse(sawRequiredToolInstruction)
+    }
+
     @Test fun emptyFinalAnswerIsRejected() = runTest {
         val transport = ScriptedTransport(listOf("""{"type":"final","answer":""}"""))
         val result = loop(transport).run("test-key", "Explain AI", emptyList())
