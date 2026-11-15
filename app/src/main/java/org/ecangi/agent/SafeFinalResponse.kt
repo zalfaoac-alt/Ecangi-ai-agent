@@ -23,7 +23,7 @@ object SafeFinalResponse {
 
         // JSON-shaped replies, partial JSON, and code fences must not be converted to prose.
         if (withoutFence.startsWith("{") || withoutFence.startsWith("[") ||
-            withoutFence.contains("```") || trimmed.startsWith("```") ||
+            withoutFence.contains("```") ||
             actionPattern.containsMatchIn(withoutFence)) return null
         // Prevent model error payloads from being displayed as a successful final answer.
         if (runCatching { JSONObject(withoutFence) }.isSuccess) return null
