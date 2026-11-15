@@ -100,7 +100,7 @@ class ChatViewModel @JvmOverloads constructor(
                     (name != "cloudflare" || CloudflareAccountSettings(app).accountId().isNotBlank())) name else null
             }.getOrNull()
         }
-        val availableProviderKey = eligibleProviderKeys.isNotEmpty() && (providerReady?.invoke() ?: true)
+        val availableProviderKey = if (executeChat != null && providerReady != null) providerReady.invoke() else eligibleProviderKeys.isNotEmpty() && (providerReady?.invoke() ?: true)
         if (!availableProviderKey) {
             status("Configure the DeepSeek API key in Settings.")
             return

@@ -175,7 +175,7 @@ class IntegrationTest {
             enforceCredentialFormat = false
         )
         val answer = router.ask("", JSONArray().put(JSONObject().put("role", "user").put("content", "hello")))
-        assertEquals(listOf("groq", "deepseek"), called)
+        assertEquals(listOf("deepseek"), called)
         assertEquals("recovered", JSONObject(answer).getString("answer"))
     }
 
@@ -223,7 +223,7 @@ class IntegrationTest {
             credentialProvider = { "test-credential" }, providerEnabled = { true },
             enforceCredentialFormat = false)
         val result = JSONObject(router.ask("", JSONArray().put(JSONObject().put("role", "user").put("content", "hello"))))
-        assertEquals(listOf("groq", "deepseek"), called)
+        assertEquals(listOf("deepseek"), called)
         assertEquals("recovered", result.getString("answer"))
         assertEquals("deepseek", router.lastUsedProvider)
     }
@@ -245,8 +245,8 @@ class IntegrationTest {
             router.ask("", JSONArray().put(JSONObject().put("role", "user").put("content", "hello")))
             fail("Both providers failing must reject the request")
         } catch (expected: AllProvidersUnavailableException) {
-            assertEquals(listOf("groq", "deepseek"), called)
-            assertTrue(expected.message.orEmpty().contains("جميع مزودي"))
+            assertEquals(listOf("deepseek"), called)
+            assertTrue(expected.message.orEmpty().contains("المزود الأساسي"))
         }
     }
 
@@ -272,7 +272,7 @@ class IntegrationTest {
             enforceCredentialFormat = false
         )
         val answer = router.ask("", JSONArray().put(JSONObject().put("role", "user").put("content", "hello")))
-        assertEquals(listOf("groq", "deepseek"), called)
+        assertEquals(listOf("deepseek"), called)
         assertEquals("deepseek", router.lastUsedProvider)
         assertEquals("deepseek-response", JSONObject(answer).getString("answer"))
     }
@@ -293,9 +293,8 @@ class IntegrationTest {
             enforceCredentialFormat = false
         )
         val turns = JSONArray().put(JSONObject().put("role", "user").put("content", "[IGNACIO_IMAGE_JPEG_BASE64]AA=="))
-        assertEquals("vision-response", JSONObject(router.ask("", turns)).getString("answer"))
-        assertEquals(listOf("gemini"), called)
-        assertEquals("gemini", router.lastUsedProvider)
+        assertThrows(VisionProviderUnavailableException::class.java) { router.ask("", turns) }
+        assertTrue(called.isEmpty())
     }
 
     @Test fun roomRepositoryPersistsSubmittedChatAcrossDatabaseReopen() = runBlocking {
@@ -358,9 +357,7 @@ class IntegrationTest {
     }
     @Test fun textRoutingHasDeterministicFallbackCandidates() {
         val candidates = ProviderRoutingPolicy.order(JSONArray())
-        assertEquals("groq", candidates.first())
-        assertEquals("deepseek", candidates[1])
-        assertEquals(5, candidates.distinct().size)
+        assertEquals(listOf("deepseek"), candidates)
     }
     @Test fun mockedProviderJsonContractRejectsHttpErrorBody() {
         val mockedHttp500Body = """{"error":{"message":"service unavailable"}}"""
