@@ -160,7 +160,7 @@ class SwarmCoordinator(
             throw e
         } catch (e: Exception) {
             if (e !is IllegalArgumentException && e !is org.json.JSONException) throw e
-            Log.w("IgnacioSwarm", "فشل الوكيل ${role.roleName} بسبب ${e.javaClass.simpleName}")
+            runCatching { Log.w("IgnacioSwarm", "فشل الوكيل ${role.roleName} بسبب ${e.javaClass.simpleName}") }
             ""
         }
         suspend fun checkpoint(stage: String) {
