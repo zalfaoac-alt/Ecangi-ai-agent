@@ -21,20 +21,12 @@ object ProviderDiagnostics {
         events.forEach { arr.put(it) }
         return JSONObject().put("schema", "ignacio-diagnostics-v1").put("events", arr).toString(2)
     }
-    val names = listOf("groq", "gemini", "openrouter", "cloudflare", "deepseek")
+    val names = listOf("deepseek")
     fun testConnection(context: Context, name: String): String {
         require(name in names)
         val key = GroqKeyStore(context, name).read()
         if (key.isBlank()) return "No key"
-        if (name == "cloudflare" && CloudflareAccountSettings(context).accountId().isBlank())
-            return "Missing Account ID"
-        val provider: ChatTransport = when (name) {
-            "groq" -> GroqTransport()
-            "gemini" -> GeminiProvider()
-            "openrouter" -> OpenRouterProvider()
-            "cloudflare" -> CloudflareProvider(context)
-            else -> DeepSeekProvider()
-        }
+        val provider: ChatTransport = DeepSeekProvider()
         return try {
             provider.ask(key, JSONArray().put(JSONObject().put("role", "system").put("content", "Reply ONLY with a JSON object containing type and answer fields.")).put(JSONObject().put("role", "user").put("content", "Hi")))
             "Success (200; completion received)"

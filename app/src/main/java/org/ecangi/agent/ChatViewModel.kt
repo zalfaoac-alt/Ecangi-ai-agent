@@ -177,7 +177,7 @@ class ChatViewModel @JvmOverloads constructor(
                      else "Unexpected error")
             }
             Log.e("IgnacioChat", "Request failed: $diagnostic")
-            status(if (causes.any { it is ProviderBadRequestException }) "DeepSeek rejected the request format (HTTP 400); check agent request construction." else if (causes.any { it is AllProvidersUnavailableException || it is ProviderHttpException || it is java.io.IOException }) "المزود الأساسي غير متاح حالياً، يرجى المحاولة لاحقاً" else "خطأ: ${SecretRedactor.sanitizeErrorMessage(diagnostic)}")
+            status(if (causes.any { it is ProviderBadRequestException }) "DeepSeek rejected the request format (HTTP 400); check agent request construction." else if (causes.any { it is AllProvidersUnavailableException || it is ProviderHttpException || it is java.io.IOException }) "تعذر الاتصال بمزود DeepSeek. يرجى التحقق من مفتاح API أو حالة الشبكة" else "خطأ: ${SecretRedactor.sanitizeErrorMessage(diagnostic)}")
         } finally { busyFlow.value = false }
         } finally { submissionLock.set(false) }
     }

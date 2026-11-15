@@ -1,120 +1,62 @@
 package org.ecangi.agent
-
 import android.content.Context
 import android.util.Log
 import org.json.JSONArray
-import java.io.IOException
-import java.net.SocketTimeoutException
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 
-class VisionProviderUnavailableException : IllegalStateException("تحليل الصور يتطلب مفتاح Gemini صالح")
-
-class AllProvidersUnavailableException : IllegalStateException("المزود الأساسي غير متاح حالياً، يرجى المحاولة لاحقاً")
+class VisionProviderUnavailableException : IllegalStateException("Vision is temporarily unavailable in DeepSeek-only mode")
+class AllProvidersUnavailableException : IllegalStateException("تعذر الاتصال بمزود DeepSeek. يرجى التحقق من مفتاح API أو حالة الشبكة")
 class ProviderBadRequestException(val provider: String) : IllegalArgumentException("$provider HTTP 400: invalid request format")
 
-/** Credential-driven model routing. Tool execution remains in AgentReasoningLoop. */
+/** Single-provider inference. No fallback, no other-provider credentials or network calls. */
 class SmartRouter(
     context: Context,
     providers: List<Pair<String, ChatTransport>> = defaultProviders(context),
-    private val credentialProvider: (String) -> String = { name -> GroqKeyStore(context.applicationContext, name).read() },
-    private val providerEnabled: (String) -> Boolean = { name -> ProviderSettings(context.applicationContext).enabled(name) },
+    private val credentialProvider: (String) -> String = { GroqKeyStore(context.applicationContext, "deepseek").read() },
+    private val providerEnabled: (String) -> Boolean = { ProviderSettings(context.applicationContext).enabled("deepseek") },
     private val enforceCredentialFormat: Boolean = true
 ) : ChatTransport {
-    private val app = context.applicationContext
-    private val adapters: Map<String, ChatTransport> = providers.toMap()
-    // Cooldowns belong to this router instance; never let another session's 429 suppress providers.
-    // Injected test routers get isolated health; production routers share live diagnostics.
-    private val health = if (providers.any { it.second is GroqTransport || it.second is GeminiProvider || it.second is DeepSeekProvider || it.second is OpenRouterProvider || it.second is CloudflareProvider }) sharedHealth else ProviderHealthTracker()
-    fun providerHealth(): Map<String, ProviderHealth> = health.snapshot(adapters.keys) { name -> runCatching { credentialProvider(name) }.getOrNull() }
+    private val deepseek: ChatTransport? = providers.firstOrNull { it.first == "deepseek" }?.second
+    private val health = ProviderHealthTracker()
+    fun providerHealth(): Map<String, ProviderHealth> =
+        mapOf("deepseek" to health.status("deepseek", runCatching { credentialProvider("deepseek") }.getOrNull()))
     @Volatile var lastUsedProvider: String? = null
         private set
-
     companion object {
-        fun defaultProviders(context: Context): List<Pair<String, ChatTransport>> = listOf(
-            "deepseek" to DeepSeekProvider()
-        )
-        private val sharedHealth = ProviderHealthTracker()
+        fun defaultProviders(context: Context): List<Pair<String, ChatTransport>> = listOf("deepseek" to DeepSeekProvider())
         private val lastSuccessful = java.util.concurrent.atomic.AtomicReference<String?>(null)
         fun currentProvider(): String? = lastSuccessful.get()
     }
-
-    private fun preflightCheck(provider: String): Boolean {
-        if (!providerEnabled(provider) || adapters[provider] == null) return false
-        val key = runCatching { credentialProvider(provider) }.getOrNull() ?: return false
-        if (enforceCredentialFormat && !ApiKeyFormat.isValid(provider, key)) return false
-        if (provider == "cloudflare" &&
-            !runCatching { CloudflareAccountSettings(app).accountId().matches(Regex("[a-fA-F0-9]{32}")) }.getOrDefault(false)
-        ) return false
-        return true
-    }
-
     override fun ask(key: String, turns: JSONArray): String {
-        // Inspect each turn without concatenating potentially multi-megabyte Base64 payloads.
-        val hasImage = (0 until turns.length()).any {
-            turns.optJSONObject(it)?.optString("content")?.contains("[IGNACIO_IMAGE_JPEG_BASE64]") == true
+        val vision = (0 until turns.length()).any {
+            val content = turns.optJSONObject(it)?.optString("content").orEmpty()
+            content.contains("[IGNACIO_IMAGE_JPEG_BASE64]") || content.contains("[IGNACIO_VIDEO")
         }
-        val hasVideo = (0 until turns.length()).any {
-            turns.optJSONObject(it)?.optString("content")?.contains("[IGNACIO_VIDEO") == true
-        }
-        // Image/video payloads are Gemini-only. No silent downgrade to a text-only model.
-        if (hasImage || hasVideo) throw VisionProviderUnavailableException()
-        val order = listOf("deepseek")
-        val errors = mutableListOf<String>()
-        val excluded = mutableListOf<String>()
-        val candidates = order.filter { name ->
-            val reason = when {
-                !providerEnabled(name) -> "Disabled"
-                !preflightCheck(name) -> "Preflight rejected"
-                health.status(name, runCatching { credentialProvider(name) }.getOrNull()).status != ProviderHealthStatus.AVAILABLE -> "Health: ${health.status(name, runCatching { credentialProvider(name) }.getOrNull()).reason}"
-                else -> {
-                    val keyState = runCatching { credentialProvider(name) }
-                    when {
-                        keyState.isFailure -> "Key storage error: ${keyState.exceptionOrNull()?.javaClass?.simpleName}"
-                        keyState.getOrNull().isNullOrBlank() -> "Key is blank"
-                        name == "cloudflare" && runCatching { CloudflareAccountSettings(app).accountId().isNotBlank() }.getOrDefault(false).not() -> "Account ID missing"
-                        else -> null
-                    }
-                }
-            }
-            if (reason != null) {
-                excluded.add("$name: $reason")
-                Log.i("IgnacioRouter", "Excluded $name: $reason")
-            }
-            reason == null
-        }
-        if (candidates.isEmpty()) {
-            if (hasImage || hasVideo) throw VisionProviderUnavailableException()
+        if (vision) throw VisionProviderUnavailableException()
+        if (!providerEnabled("deepseek") || deepseek == null) throw AllProvidersUnavailableException()
+        val credential = runCatching { credentialProvider("deepseek") }.getOrNull()
+        if (credential.isNullOrBlank() || (enforceCredentialFormat && !ApiKeyFormat.isValid("deepseek", credential)))
+            throw AllProvidersUnavailableException()
+        try {
+            val answer = deepseek.ask(credential, turns)
+            val normalized = SafeFinalResponse.normalize(answer)
+                ?: throw IllegalStateException("Invalid DeepSeek response contract")
+            check(ProviderRoutingPolicy.isAgentResponseValid(normalized)) { "Invalid DeepSeek response contract" }
+            health.recordSuccess("deepseek")
+            ProviderDiagnostics.record("deepseek", "deepseek", "runtime", 200, "Success")
+            lastUsedProvider = "deepseek"
+            lastSuccessful.set("deepseek")
+            return normalized
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            health.recordFailure("deepseek", e, credential)
+            val code = (e as? ProviderHttpException)?.statusCode
+            ProviderDiagnostics.record("deepseek", "deepseek", "runtime", code, if (code != null) "HTTP $code" else e.javaClass.simpleName)
+            Log.w("IgnacioRouter", "DeepSeek failure: " + (if (code != null) "HTTP $code" else e.javaClass.simpleName))
+            if (code == 400) throw ProviderBadRequestException("deepseek")
+            if (e is IllegalStateException && e.message == "Invalid DeepSeek response contract") throw e
             throw AllProvidersUnavailableException()
         }
-        for (name in candidates) {
-            try {
-                val answer = requireNotNull(adapters[name]).ask(credentialProvider(name), turns)
-                // Normalize only inert final answers. Never reinterpret malformed tool requests.
-                val normalized = SafeFinalResponse.normalize(answer)
-                    ?: throw IllegalStateException("Invalid agent response contract")
-                check(ProviderRoutingPolicy.isAgentResponseValid(normalized)) { "Invalid agent response contract" }
-                ProviderDiagnostics.record(name, name, "runtime-discovered", 200, "Success")
-                lastUsedProvider = name
-                lastSuccessful.set(name)
-                health.recordSuccess(name)
-                Log.i("IgnacioRouter", "Provider selected: $name")
-                return normalized
-            } catch (e: Exception) {
-                val code = when (e) {
-                    is GroqHttpException -> e.statusCode
-                    is ProviderHttpException -> e.statusCode
-                    else -> null
-                }
-                health.recordFailure(name, e, runCatching { credentialProvider(name) }.getOrNull())
-                val safeReason = if (code != null) "HTTP $code" else e.javaClass.simpleName
-                ProviderDiagnostics.record(name, name, "runtime", code, safeReason)
-                errors.add("$name: $safeReason")
-                Log.w("IgnacioRouter", "Provider $name request failed: $safeReason")
-                if (code == 400) throw ProviderBadRequestException(name)
-                // No tool action is executed by the router; switching transports is safe here.
-            }
-        }
-        if (hasImage || hasVideo) throw VisionProviderUnavailableException()
-        throw AllProvidersUnavailableException()
     }
 }

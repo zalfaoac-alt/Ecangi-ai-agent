@@ -12,8 +12,10 @@ class ProviderHealthTracker(
 ) {
     private data class Entry(val status: ProviderHealthStatus, val reason: String, val until: Long, val credential: String?)
     private val entries = ConcurrentHashMap<String, Entry>()
+    private fun isPrimary(provider: String) = provider == "deepseek"
 
     fun status(provider: String, credential: String? = null): ProviderHealth {
+        if (!isPrimary(provider)) return ProviderHealth(ProviderHealthStatus.AVAILABLE, "Inactive provider", 0)
         val entry = entries[provider] ?: return ProviderHealth(ProviderHealthStatus.AVAILABLE, "", 0)
         if (entry.status == ProviderHealthStatus.DISABLED_KEY && credential != null && entry.credential != credential) {
             entries.remove(provider, entry)
@@ -28,6 +30,7 @@ class ProviderHealthTracker(
     }
 
     fun recordFailure(provider: String, error: Exception, credential: String? = null) {
+        if (!isPrimary(provider)) return
         val code = when (error) {
             is GroqHttpException -> error.statusCode
             is ProviderHttpException -> error.statusCode
@@ -46,7 +49,7 @@ class ProviderHealthTracker(
             else -> entries[provider] = Entry(ProviderHealthStatus.AVAILABLE, reason, 0L, null)
         }
     }
-    fun recordSuccess(provider: String) { entries.remove(provider) }
+    fun recordSuccess(provider: String) { if (isPrimary(provider)) entries.remove(provider) }
     fun snapshot(providers: Collection<String>, credential: (String) -> String? = { null }): Map<String, ProviderHealth> =
-        providers.associateWith { status(it, credential(it)) }
+        providers.filter(::isPrimary).associateWith { status(it, credential(it)) }
 }

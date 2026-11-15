@@ -11,7 +11,7 @@ object ProviderRoutingPolicy {
             val content = turns.optJSONObject(index)?.optString("content").orEmpty()
             content.contains("[IGNACIO_IMAGE_JPEG_BASE64]") || content.contains("[IGNACIO_VIDEO")
         }
-        return if (vision) listOf("gemini") else textOrder
+        return if (vision) emptyList() else textOrder
     }
     fun isAgentResponseValid(raw: String): Boolean = runCatching {
         val root = JSONObject(raw)

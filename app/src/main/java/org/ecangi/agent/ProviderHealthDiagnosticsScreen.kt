@@ -14,10 +14,10 @@ fun ProviderHealthDiagnosticsScreen() {
     var refresh by remember { mutableIntStateOf(0) }
     val health = remember(refresh) { SmartRouter(context).providerHealth() }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Provider Diagnostics", style = MaterialTheme.typography.headlineSmall)
+        Text("DeepSeek Diagnostics", style = MaterialTheme.typography.headlineSmall)
         TextButton(onClick = { refresh++ }) { Text("Refresh") }
         LazyColumn {
-            health.forEach { (provider, state) ->
+            health.filterKeys { it == "deepseek" }.forEach { (provider, state) ->
                 item {
                     HorizontalDivider()
                     Text(provider, style = MaterialTheme.typography.titleMedium)
