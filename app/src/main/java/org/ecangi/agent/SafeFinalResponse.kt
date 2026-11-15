@@ -10,7 +10,7 @@ object SafeFinalResponse {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return null
         if (ProviderRoutingPolicy.isAgentResponseValid(trimmed)) return trimmed
-        val fenced = Regex("""(?s)^\x60{3}(?:json)?\s*(.*?)\s*\x60{3}$""", RegexOption.IGNORE_CASE)
+        val fenced = Regex("""(?s)^`{3}(?:json)?\s*(.*?)\s*`{3}$""", RegexOption.IGNORE_CASE)
             .matchEntire(trimmed)?.groupValues?.get(1)?.trim()
         if (fenced != null && ProviderRoutingPolicy.isAgentResponseValid(fenced)) return fenced
         // An embedded JSON decision is accepted only if it has a valid agent contract.
@@ -42,7 +42,7 @@ object SafeFinalResponse {
         }
         // Reject any structured/partial action rather than laundering it into harmless prose.
         if (candidate.startsWith("{") || candidate.startsWith("[") ||
-            candidate.contains("\x60\x60\x60") ||
+            candidate.contains("```") ||
             actionPattern.containsMatchIn(candidate)) return null
         if (runCatching { JSONObject(candidate) }.isSuccess) return null
         return JSONObject().put("type", "final").put("answer", candidate.take(12000)).toString()
