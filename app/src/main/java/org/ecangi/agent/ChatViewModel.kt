@@ -129,7 +129,7 @@ class ChatViewModel @JvmOverloads constructor(
             val result = withContext(Dispatchers.IO) {
                 if (executeChat != null) executeChat.invoke(request, history)
                 else AgentRuntime(provider.transport(), registry, context = app)
-                    .execute(if (key.isNotBlank()) key else GroqKeyStore(app, eligibleProviderKeys.first()).read(), request, history, deferredTools = backgroundTools)
+                    .execute(if (key.isNotBlank()) key else GroqKeyStore(app, eligibleProviderKeys.first()).read(), request, history, deferredTools = if (FastPathPolicy.eligible(request, null, emptySet())) emptySet() else backgroundTools)
             }
             val deferred = result.steps.any { it.startsWith("DEFERRED_TOOL:") }
             if (deferred) {

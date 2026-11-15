@@ -1,7 +1,6 @@
 package org.ecangi.agent
 
 import org.json.JSONArray
-import org.json.JSONObject
 
 /** Pure, deterministic routing policy; network access remains in SmartRouter. */
 object ProviderRoutingPolicy {
@@ -13,12 +12,5 @@ object ProviderRoutingPolicy {
         }
         return if (vision) emptyList() else textOrder
     }
-    fun isAgentResponseValid(raw: String): Boolean = runCatching {
-        val root = JSONObject(raw)
-        when (root.optString("type")) {
-            "final" -> root.has("answer") && root.opt("answer") is String
-            "tool" -> root.optString("tool").isNotBlank() && root.optJSONObject("arguments") != null
-            else -> false
-        }
-    }.getOrDefault(false)
+    fun isAgentResponseValid(raw: String): Boolean = CentralResponseParser.validateDecision(raw) != null
 }

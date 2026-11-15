@@ -154,12 +154,16 @@ class SwarmCoordinator(
             SwarmContext(goal, it.research, it.analysis, it.draft, it.feedback, memory)
         } ?: SwarmContext(goal, memory = memory)
         var revisions = prior?.revisionCount ?: 0
+        var degraded = false
         suspend fun safeRole(role: AgentRole): String = try {
             role.execute(ctx).also { require(it.isNotBlank()) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (e !is IllegalArgumentException && e !is org.json.JSONException) throw e
+            // Research failures remain explicit; only advisory analysis/writing may degrade.
+            if (role.roleName !in setOf("Analyzer", "Writer") &&
+                e !is IllegalArgumentException && e !is org.json.JSONException) throw e
+            degraded = true
             runCatching { Log.w("IgnacioSwarm", "فشل الوكيل ${role.roleName} بسبب ${e.javaClass.simpleName}") }
             ""
         }
@@ -182,8 +186,10 @@ class SwarmCoordinator(
             checkpoint("DRAFTED")
         }
         if (ctx.draft.isBlank()) ctx = ctx.copy(draft = ctx.analysis.ifBlank { ctx.research })
-        if (ctx.draft.isBlank()) throw IllegalStateException("No usable swarm content")
-        if (verifier != null && prior?.stage != "VERIFIED") {
+        // If advisory roles fail, return available evidence to the main reasoning loop.
+        // Do not claim that a fallback draft passed independent verification.
+        if (ctx.draft.isBlank()) degraded = true
+        if (!degraded && verifier != null && prior?.stage != "VERIFIED") {
             while (true) {
                 val decision = verifier.verify(ctx)
                 if (decision.accepted) break

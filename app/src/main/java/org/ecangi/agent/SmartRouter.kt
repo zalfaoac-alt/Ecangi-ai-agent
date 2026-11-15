@@ -41,7 +41,6 @@ class SmartRouter(
             val answer = deepseek.ask(credential, turns)
             val normalized = SafeFinalResponse.normalize(answer)
                 ?: throw IllegalStateException("Invalid DeepSeek response contract")
-            check(ProviderRoutingPolicy.isAgentResponseValid(normalized)) { "Invalid DeepSeek response contract" }
             health.recordSuccess("deepseek")
             ProviderDiagnostics.record("deepseek", "deepseek", "runtime", 200, "Success")
             lastUsedProvider = "deepseek"
