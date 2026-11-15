@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 class VisionProviderUnavailableException : IllegalStateException("تحليل الصور يتطلب مفتاح Gemini صالح")
 
-class AllProvidersUnavailableException : IllegalStateException("جميع مزودي الذكاء الاصطناعي غير متاحين حالياً. يرجى التحقق من اتصالك بالإنترنت أو مفاتيح API.")
+class AllProvidersUnavailableException : IllegalStateException("المزود الأساسي غير متاح حالياً، يرجى المحاولة لاحقاً")
 
 /** Credential-driven model routing. Tool execution remains in AgentReasoningLoop. */
 class SmartRouter(
@@ -30,11 +30,7 @@ class SmartRouter(
 
     companion object {
         fun defaultProviders(context: Context): List<Pair<String, ChatTransport>> = listOf(
-            "groq" to GroqTransport(),
-            "deepseek" to DeepSeekProvider(),
-            "openrouter" to OpenRouterProvider(),
-            "gemini" to GeminiProvider(),
-            "cloudflare" to CloudflareProvider(context.applicationContext)
+            "deepseek" to DeepSeekProvider()
         )
         private val sharedHealth = ProviderHealthTracker()
         private val lastSuccessful = java.util.concurrent.atomic.AtomicReference<String?>(null)
@@ -60,7 +56,8 @@ class SmartRouter(
             turns.optJSONObject(it)?.optString("content")?.contains("[IGNACIO_VIDEO") == true
         }
         // Image/video payloads are Gemini-only. No silent downgrade to a text-only model.
-        val order = ProviderRoutingPolicy.order(turns)
+        if (hasImage || hasVideo) throw VisionProviderUnavailableException()
+        val order = listOf("deepseek")
         val errors = mutableListOf<String>()
         val excluded = mutableListOf<String>()
         val candidates = order.filter { name ->

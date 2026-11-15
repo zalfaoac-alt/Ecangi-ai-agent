@@ -94,15 +94,15 @@ class ChatViewModel @JvmOverloads constructor(
         try {
         val app = getApplication<Application>()
         val provider = ProviderSettings(app)
-        val eligibleProviderKeys = listOf("groq", "deepseek", "openrouter", "gemini", "cloudflare").mapNotNull { name ->
+        val eligibleProviderKeys = listOf("deepseek").mapNotNull { name ->
             runCatching {
                 if (provider.enabled(name) && GroqKeyStore(app, name).read().isNotBlank() &&
                     (name != "cloudflare" || CloudflareAccountSettings(app).accountId().isNotBlank())) name else null
             }.getOrNull()
         }
-        val availableProviderKey = providerReady?.invoke() ?: eligibleProviderKeys.isNotEmpty()
+        val availableProviderKey = eligibleProviderKeys.isNotEmpty() && (providerReady?.invoke() ?: true)
         if (!availableProviderKey) {
-            status("Configure at least one provider API key in Settings.")
+            status("Configure the DeepSeek API key in Settings.")
             return
         }
         val controls = EngineControls(app)
@@ -177,7 +177,7 @@ class ChatViewModel @JvmOverloads constructor(
                      else "Unexpected error")
             }
             Log.e("IgnacioChat", "Request failed: $diagnostic")
-            status("خطأ: ${SecretRedactor.sanitizeErrorMessage(diagnostic)}")
+            status(if (causes.any { it is AllProvidersUnavailableException || it is ProviderHttpException || it is java.io.IOException }) "المزود الأساسي غير متاح حالياً، يرجى المحاولة لاحقاً" else "خطأ: ${SecretRedactor.sanitizeErrorMessage(diagnostic)}")
         } finally { busyFlow.value = false }
         } finally { submissionLock.set(false) }
     }

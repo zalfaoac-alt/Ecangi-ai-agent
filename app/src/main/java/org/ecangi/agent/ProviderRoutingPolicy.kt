@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 /** Pure, deterministic routing policy; network access remains in SmartRouter. */
 object ProviderRoutingPolicy {
-    private val textOrder = listOf("groq", "deepseek", "openrouter", "gemini", "cloudflare")
+    private val textOrder = listOf("deepseek")
     fun order(turns: JSONArray): List<String> {
         val vision = (0 until turns.length()).any { index ->
             val content = turns.optJSONObject(index)?.optString("content").orEmpty()
