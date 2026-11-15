@@ -66,51 +66,6 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.provider), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.provider_key), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(if (keySaved) R.string.saved_key else R.string.missing_key), style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(
-            value = keyDraft, onValueChange = { updateDraft(it) },
-            label = { Text(stringResource(R.string.groq_key)) },
-            visualTransformation = if (revealKey) VisualTransformation.None else PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            readOnly = false,
-            enabled = true,
-            shape = RoundedCornerShape(16.dp)
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                val pasted = androidClipboard.primaryClip?.takeIf { it.itemCount > 0 }
-                    ?.getItemAt(0)?.coerceToText(context)?.toString()
-                    ?: clipboard.getText()?.text
-                if (!pasted.isNullOrBlank()) updateDraft(pasted.trim())
-                else android.widget.Toast.makeText(context, context.getString(R.string.clipboard_empty), android.widget.Toast.LENGTH_SHORT).show()
-            }) { Text(stringResource(R.string.paste_key)) }
-            TextButton(onClick = { revealKey = !revealKey }) { Text(stringResource(if (revealKey) R.string.hide else R.string.show)) }
-        }
-        Button(enabled = keyDraft.isNotBlank(), onClick = {
-            if (onSaveKey(keyDraft.trim())) {
-                android.widget.Toast.makeText(context, context.getString(R.string.key_saved_toast), android.widget.Toast.LENGTH_SHORT).show()
-                updateDraft("")
-            }
-        }) { Text(stringResource(R.string.save_key)) }
-        Button(enabled = !diagnosticRunning, onClick = {
-            diagnosticRunning = true
-            diagnosticResult = context.getString(R.string.testing_connection)
-            diagnosticScope.launch {
-                diagnosticResult = try {
-                    withContext(Dispatchers.IO) {
-                        runGroqDiagnostic(context)
-                    }
-                } finally {
-                    diagnosticRunning = false
-                }
-            }
-        }) { Text(stringResource(if (diagnosticRunning) R.string.testing else R.string.test_connection)) }
-        if (diagnosticResult.isNotBlank()) {
-            Text(diagnosticResult, style = MaterialTheme.typography.bodySmall)
-        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("السماح بالإنترنت")
             Switch(checked = internetAllowed, onCheckedChange = { internetAllowed = it; controls.internetAllowed = it })
