@@ -24,12 +24,12 @@ interface GeminiService {
 /** Gemini API provider; no claims about free quota or guaranteed availability. */
 class GeminiProvider : ChatTransport {
     private val service = Retrofit.Builder()
-        .client(OkHttpClient.Builder().readTimeout(120, TimeUnit.SECONDS).callTimeout(130, TimeUnit.SECONDS).build())
+        .client(OkHttpClient.Builder().connectTimeout(7, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).callTimeout(15, TimeUnit.SECONDS).build())
         .baseUrl("https://generativelanguage.googleapis.com/")
         .addConverterFactory(ScalarsConverterFactory.create())
         .build().create(GeminiService::class.java)
 
-    private val discoveryClient = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
+    private val discoveryClient = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build()
 
     private fun discoverModel(key: String): String {
         val request = Request.Builder()

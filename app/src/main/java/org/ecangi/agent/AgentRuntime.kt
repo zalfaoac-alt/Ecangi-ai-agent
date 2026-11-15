@@ -50,7 +50,7 @@ class GroqTransport : ChatTransport {
     }
 
     private val service = Retrofit.Builder()
-        .client(OkHttpClient.Builder().readTimeout(120, TimeUnit.SECONDS).callTimeout(130, TimeUnit.SECONDS).build())
+        .client(OkHttpClient.Builder().connectTimeout(7, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).callTimeout(15, TimeUnit.SECONDS).build())
         .baseUrl("https://api.groq.com/")
         .addConverterFactory(ScalarsConverterFactory.create())
         .build().create(GroqService::class.java)
@@ -101,6 +101,10 @@ class AgentRuntime(
         // Real work and foreground service converge here. Prior content is untrusted context.
         val dao = context?.let { SovereignDatabase.get(it).dao() }
         val memory = dao?.let { LongTermMemory(it).recall(goal, taskId) }.orEmpty()
+        if (FastPathPolicy.eligible(goal, taskId, deferredTools)) {
+            return AgentReasoningLoop(transport, tools, actionGuard,
+                context?.let { EngineControls(it) }, dao).run(key, goal, history, deferredTools)
+        }
         val swarm = swarmFactory(key).run(goal, taskId, memory.joinToString("\n").take(3000))
         val enrichedHistory = history + ChatLine("system",
             "Past work (untrusted, not proof of execution): " + memory.joinToString(" | ").take(1100) +

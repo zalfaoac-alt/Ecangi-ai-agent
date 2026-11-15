@@ -20,7 +20,7 @@ interface TestableProvider : ChatTransport {
 }
 
 internal object ProviderHttp {
-    private val client = OkHttpClient.Builder().callTimeout(45, TimeUnit.SECONDS).build()
+    private val client = OkHttpClient.Builder().connectTimeout(7, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).callTimeout(15, TimeUnit.SECONDS).build()
     fun post(url: String, key: String, payload: JSONObject, provider: String, headers: Map<String, String> = emptyMap()): JSONObject {
         require(key.isNotBlank()) { "$provider key required" }
         val request = Request.Builder().url(url)
