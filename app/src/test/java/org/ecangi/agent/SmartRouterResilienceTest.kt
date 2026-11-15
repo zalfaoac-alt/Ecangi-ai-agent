@@ -103,6 +103,29 @@ class SmartRouterResilienceTest {
         assertEquals(1, deepseek.calls)
     }
 
+    @Test fun ordinaryProseIsDisplayedWithoutThrowing() {
+        val groq = FakeTransport(response = "A normal explanatory answer.")
+        val subject = router(listOf("groq" to groq))
+        val result = JSONObject(subject.ask("", turns("Hello")))
+        assertEquals("final", result.getString("type"))
+        assertEquals("A normal explanatory answer.", result.getString("answer"))
+        assertEquals(1, groq.calls)
+    }
+
+    @Test fun fencedFinalJsonIsAccepted() {
+        val groq = FakeTransport(response = "```json\\n{\\"type\\":\\"final\\",\\"answer\\":\\"OK\\"}\\n```")
+        val subject = router(listOf("groq" to groq))
+        assertEquals("OK", JSONObject(subject.ask("", turns("Hello"))).getString("answer"))
+    }
+
+    @Test fun malformedToolResponseStillFallsBackToAnotherProvider() {
+        val groq = FakeTransport(response = "{\\"type\\":\\"tool\\",\\"tool\\":\\"send_sms\\"}")
+        val deepseek = FakeTransport(response = validFinal)
+        val subject = router(listOf("groq" to groq, "deepseek" to deepseek))
+        assertEquals(validFinal, subject.ask("", turns("Hello")))
+        assertEquals(1, deepseek.calls)
+    }
+
     @Test fun noEligibleProviderFailsClosed() {
         val groq = FakeTransport(response = validFinal)
         val subject = router(listOf("groq" to groq), enabled = { false })
