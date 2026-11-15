@@ -125,6 +125,21 @@ class AgentReasoningLoopResilienceTest {
         assertTrue(result.answer.contains("Required tools were not executed: arithmetic"))
     }
 
+    @Test fun missingArithmeticToolTriggersOneRecoveryThenFailsClosed() = runTest {
+        var calls = 0
+        val transport = object : ChatTransport {
+            override fun ask(key: String, turns: JSONArray): String {
+                calls++
+                if (calls == 2) assertTrue(turns.toString().contains("FINAL ANSWER REJECTED"))
+                return """{"type":"final","answer":"61"}"""
+            }
+        }
+        val result = loop(transport).run("test-key", "Calculate 12 times 8 minus 35", emptyList())
+        assertFalse(result.succeeded)
+        assertEquals(2, calls)
+        assertTrue(result.answer.contains("Required tools were not executed: arithmetic"))
+    }
+
     @Test fun ordinaryChatDoesNotReceiveMandatoryToolInstruction() = runTest {
         var sawRequiredToolInstruction = false
         val transport = object : ChatTransport {
