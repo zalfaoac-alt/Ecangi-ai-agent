@@ -91,15 +91,13 @@ class SmartRouter(
         for (name in candidates) {
             try {
                 val answer = requireNotNull(adapters[name]).ask(credentialProvider(name), turns)
-                val normalized = ResponseNormalizer.normalize(answer)
-                if (normalized != answer.trim()) ProviderDiagnostics.record(name, name, "runtime", 200, "Response normalized")
-                check(ProviderRoutingPolicy.isAgentResponseValid(normalized)) { "Invalid agent response contract" }
+                check(ProviderRoutingPolicy.isAgentResponseValid(answer)) { "Invalid agent response contract" }
                 ProviderDiagnostics.record(name, name, "runtime-discovered", 200, "Success")
                 lastUsedProvider = name
                 lastSuccessful.set(name)
                 health.recordSuccess(name)
                 Log.i("IgnacioRouter", "Provider selected: $name")
-                return normalized
+                return answer
             } catch (e: Exception) {
                 val code = when (e) {
                     is GroqHttpException -> e.statusCode

@@ -89,7 +89,7 @@ class ResponseVerifier(private val transport: ChatTransport, private val key: St
 }
 
 private fun modelText(raw: String): String {
-    val json = JSONObject(ResponseNormalizer.normalize(raw))
+    val json = JSONObject(raw)
     require(json.optString("type") == "final") { "Swarm role must return final JSON, not tool instructions" }
     val answer = json.optString("answer").trim()
     require(answer.isNotBlank()) { "Empty swarm role response" }
