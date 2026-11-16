@@ -52,12 +52,32 @@ internal object ProviderHttp {
 }
 
 class DeepSeekProvider : TestableProvider {
-    override fun ask(key: String, turns: JSONArray): String =
-        ProviderHttp.answer(ProviderHttp.post("https://api.deepseek.com/v1/chat/completions", key,
-            JSONObject().put("model", "deepseek-chat")
-                .put("response_format", JSONObject().put("type", "json_object"))
-                .put("messages", ProviderHttp.messages(turns)), "DeepSeek"))
+    override fun ask(key: String, turns: JSONArray): String {
+        // DeepSeek JSON Output requires an explicit JSON instruction and a concrete example.
+        val messages = JSONArray().put(JSONObject()
+            .put("role", "system")
+            .put("content", "Return only a valid JSON object. Example: {\\"type\\":\\"final\\",\\"answer\\":\\"61\\"}."))
+        val supplied = ProviderHttp.messages(turns)
+        for (i in 0 until supplied.length()) messages.put(supplied.getJSONObject(i))
+        val payload = JSONObject()
+            .put("model", "deepseek-flash")
+            .put("thinking", JSONObject().put("type", "disabled"))
+            .put("max_tokens", 2048)
+            .put("response_format", JSONObject().put("type", "json_object"))
+            .put("messages", messages)
+        repeat(2) { attempt ->
+            val response = ProviderHttp.post(
+                "https://api.deepseek.com/chat/completions", key, payload, "DeepSeek")
+            val content = response.getJSONArray("choices").getJSONObject(0)
+                .getJSONObject("message").optString("content", "")
+            if (content.isNotBlank()) return content
+            if (attempt == 1) throw DeepSeekBlankResponseException()
+        }
+        throw DeepSeekBlankResponseException()
+    }
 }
+
+class DeepSeekBlankResponseException : java.io.IOException("DeepSeek returned blank JSON content after one retry")
 
 class CloudflareProvider(private val context: Context) : TestableProvider {
     override fun ask(key: String, turns: JSONArray): String {
