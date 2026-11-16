@@ -14,16 +14,18 @@ class AllProvidersUnavailableException : IllegalStateException("جميع مزو�
 /** Credential-driven model routing. Tool execution remains in AgentReasoningLoop. */
 class SmartRouter(
     context: Context,
-    providers: List<Pair<String, ChatTransport>> = defaultProviders(context),
+    providers: List<Pair<String, ChatTransport>>? = null,
     private val credentialProvider: (String) -> String = { name -> GroqKeyStore(context.applicationContext, name).read() },
     private val providerEnabled: (String) -> Boolean = { name -> ProviderSettings(context.applicationContext).enabled(name) },
-    private val enforceCredentialFormat: Boolean = true
+    private val enforceCredentialFormat: Boolean = true,
+    private val routingPolicy: RoutingPolicy = if (providers == null) ProductionRoutingPolicy else InjectedProviderRoutingPolicy
 ) : ChatTransport, NativeToolTransport {
     private val app = context.applicationContext
-    private val adapters: Map<String, ChatTransport> = providers.toMap()
+    private val configuredProviders = providers ?: defaultProviders(context)
+    private val adapters: Map<String, ChatTransport> = configuredProviders.toMap()
     // Cooldowns belong to this router instance; never let another session's 429 suppress providers.
     // Injected test routers get isolated health; production routers share live diagnostics.
-    private val health = if (providers.any { it.second is GroqTransport || it.second is GeminiProvider || it.second is DeepSeekProvider || it.second is OpenRouterProvider || it.second is CloudflareProvider }) sharedHealth else ProviderHealthTracker()
+    private val health = if (configuredProviders.any { it.second is GroqTransport || it.second is GeminiProvider || it.second is DeepSeekProvider || it.second is OpenRouterProvider || it.second is CloudflareProvider }) sharedHealth else ProviderHealthTracker()
     fun providerHealth(): Map<String, ProviderHealth> = health.snapshot(adapters.keys) { name -> runCatching { credentialProvider(name) }.getOrNull() }
     @Volatile var lastUsedProvider: String? = null
         private set
@@ -70,7 +72,8 @@ class SmartRouter(
             turns.optJSONObject(it)?.optString("content")?.contains("[IGNACIO_VIDEO") == true
         }
         // Image/video payloads are Gemini-only. No silent downgrade to a text-only model.
-        val order = if (hasImage || hasVideo) listOf("gemini") else listOf("deepseek")
+        val routingDecision = routingPolicy.decide(turns)
+        val order = routingDecision.eligibleProviders
         val errors = mutableListOf<String>()
         val excluded = mutableListOf<String>()
         val candidates = order.filter { name ->
@@ -123,6 +126,7 @@ class SmartRouter(
                 errors.add("$name: $safeReason")
                 Log.w("IgnacioRouter", "Provider $name unavailable: $safeReason")
                 // No tool action is executed by the router; switching transports is safe here.
+                if (!routingDecision.fallbackAllowed) break
             }
         }
         if (hasImage || hasVideo) throw VisionProviderUnavailableException()
