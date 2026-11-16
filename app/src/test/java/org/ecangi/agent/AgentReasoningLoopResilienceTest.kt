@@ -24,6 +24,40 @@ class AgentReasoningLoopResilienceTest {
     private fun loop(transport: ChatTransport) =
         AgentReasoningLoop(transport, AgentToolRegistry(emptyList()))
 
+    @Test fun nativeDeepSeekArithmeticUsesToolCallsAndToolRoleForTwoSteps() = runTest {
+        val native = object : ChatTransport, NativeToolTransport {
+            var calls = 0
+            override fun ask(key: String, turns: JSONArray): String =
+                error("Legacy JSON decision path must not be used")
+            override fun completeNative(key: String, messages: JSONArray, tools: JSONArray, choice: String): org.json.JSONObject {
+                assertEquals("auto", choice)
+                assertEquals("arithmetic", tools.getJSONObject(0).getJSONObject("function").getString("name"))
+                val index = calls++
+                if (index > 0) {
+                    val last = messages.getJSONObject(messages.length() - 1)
+                    assertEquals("tool", last.getString("role"))
+                    assertEquals("call-$index", last.getString("tool_call_id"))
+                    assertEquals(if (index == 1) "96" else "61",
+                        org.json.JSONObject(last.getString("content")).getString("result"))
+                }
+                if (index == 2) return org.json.JSONObject().put("role", "assistant").put("content", "61")
+                val args = if (index == 0)
+                    org.json.JSONObject().put("operation", "multiply").put("a", 12).put("b", 8)
+                else org.json.JSONObject().put("operation", "subtract").put("a", 96).put("b", 35)
+                return org.json.JSONObject().put("role", "assistant").put("content", org.json.JSONObject.NULL)
+                    .put("tool_calls", JSONArray().put(org.json.JSONObject()
+                        .put("id", "call-${index + 1}").put("type", "function")
+                        .put("function", org.json.JSONObject().put("name", "arithmetic")
+                            .put("arguments", args.toString()))))
+            }
+        }
+        val loop = AgentReasoningLoop(native, AgentToolRegistry(listOf(ArithmeticTool())))
+        val result = loop.run("test-key", "12 × 8 - 35", emptyList())
+        assertTrue(result.answer, result.succeeded)
+        assertEquals("61", result.answer)
+        assertEquals(3, native.calls)
+    }
+
     @Test fun contextTrimPreservesFirstAndLastTenMessages() {
         val original = (0..20).map { Message("user", "message-$it") }
         val trimmed = AgentReasoningLoop.trimContext(original)
