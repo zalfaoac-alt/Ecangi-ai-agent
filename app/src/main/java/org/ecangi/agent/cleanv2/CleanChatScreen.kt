@@ -164,9 +164,8 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         if (checkpoint?.state == "SUCCEEDED") Text(checkpoint?.result.orEmpty().take(500), style = MaterialTheme.typography.bodySmall)
                     }
                     if (taskError.isNotBlank()) Text(taskError, color = MaterialTheme.colorScheme.error)
-                    val outputs = remember(checkpoint?.state) {
-                        File(context.filesDir, "agent_outputs").listFiles()?.filter { it.isFile && it.extension == "txt" } ?: emptyList()
-                    }
+                    val outputs = File(context.filesDir, "agent_outputs").listFiles()
+                        ?.filter { it.isFile && it.extension == "txt" } ?: emptyList()
                     outputs.takeLast(3).forEach { file ->
                         TextButton(onClick = { exportFile = file; exportLauncher.launch(file.name) }) {
                             Text("Export ${file.name}")
