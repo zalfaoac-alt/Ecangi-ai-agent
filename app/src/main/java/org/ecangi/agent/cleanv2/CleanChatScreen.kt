@@ -10,15 +10,23 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.IgnacioTheme
 
-/** Separate launcher entry avoids modifying legacy MainActivity or ChatViewModel. */
 class CleanChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -26,46 +34,165 @@ class CleanChatActivity : ComponentActivity() {
     }
 }
 
+private fun isRtl(text: String): Boolean {
+    val first = text.firstOrNull { Character.isLetter(it) } ?: return false
+    return Character.UnicodeBlock.of(first) in setOf(
+        Character.UnicodeBlock.ARABIC,
+        Character.UnicodeBlock.ARABIC_PRESENTATION_FORMS_A,
+        Character.UnicodeBlock.ARABIC_PRESENTATION_FORMS_B,
+        Character.UnicodeBlock.ARABIC_SUPPLEMENT
+    )
+}
+
 @Composable
 fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val scroll = rememberLazyListState()
-    LaunchedEffect(state.lines.size) {
-        if (state.lines.isNotEmpty()) scroll.animateScrollToItem(state.lines.lastIndex)
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
+    var showSettings by remember { mutableStateOf(false) }
+    var keyDraft by remember { mutableStateOf("") }
+    var settingsError by remember { mutableStateOf("") }
+    var keyConfigured by remember { mutableStateOf(false) }
+
+    fun openSettings() {
+        settingsError = ""
+        try {
+            keyConfigured = keyStore.read().isNotBlank()
+            keyDraft = ""
+        } catch (e: Exception) {
+            settingsError = "Unable to read secure key storage: ${e.javaClass.simpleName}"
+        }
+        showSettings = true
     }
-    Scaffold(topBar = { Surface(tonalElevation = 2.dp) {
-        Text("Ignacio — Clean V2", Modifier.fillMaxWidth().padding(18.dp),
-            style = MaterialTheme.typography.titleLarge)
-    } }, bottomBar = {
-        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(12.dp)) {
-            if (state.error.isNotBlank()) Text(state.error, color = MaterialTheme.colorScheme.error)
-            Row {
-                OutlinedTextField(value = state.input, onValueChange = vm::input,
-                    modifier = Modifier.weight(1f), placeholder = { Text("Message / رسالة") },
-                    maxLines = 4)
-                Spacer(Modifier.width(8.dp))
-                Button(onClick = vm::send, enabled = !state.busy && state.input.isNotBlank()) {
-                    Text("Send")
+
+    LaunchedEffect(state.lines.size, state.busy) {
+        if (state.lines.isNotEmpty() || state.busy) {
+            scroll.animateScrollToItem(state.lines.size + if (state.busy) 1 else 0)
+        }
+    }
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text("DeepSeek API settings") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (keyConfigured) "A key is saved securely. Enter a new key to replace it."
+                        else "Enter your DeepSeek API key.")
+                    OutlinedTextField(
+                        value = keyDraft,
+                        onValueChange = { keyDraft = it },
+                        label = { Text("DeepSeek API key") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (settingsError.isNotBlank()) {
+                        Text(settingsError, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val value = keyDraft.trim()
+                    if (value.isBlank()) {
+                        settingsError = "Enter a key before saving."
+                    } else {
+                        try {
+                            keyStore.save(value)
+                            check(keyStore.read() == value) { "Key verification failed" }
+                            keyConfigured = true
+                            keyDraft = ""
+                            settingsError = ""
+                            showSettings = false
+                        } catch (e: Exception) {
+                            settingsError = "Could not save key: ${e.javaClass.simpleName}"
+                        }
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Cancel") } }
+        )
+    }
+    Scaffold(
+        topBar = {
+            Surface(tonalElevation = 2.dp) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Ignacio — Clean V2", Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = ::openSettings) { Text("⚙ Settings") }
                 }
             }
-        }
-    }) { padding ->
-        LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (state.lines.isEmpty()) item { Text("Ask Ignacio a question.") }
-            items(state.lines) { line ->
-                Column(Modifier.fillMaxWidth()) {
-                    Text(if (line.role == "user") "You" else "Ignacio",
-                        style = MaterialTheme.typography.labelMedium)
-                    Surface(shape = RoundedCornerShape(14.dp),
-                        color = if (line.role == "user") MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceVariant) {
-                        Text(line.content, Modifier.fillMaxWidth().padding(12.dp),
-                            style = TextStyle(textDirection = TextDirection.Content))
+        },
+        bottomBar = {
+            Surface(tonalElevation = 3.dp) {
+                Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(12.dp)) {
+                    if (state.error.isNotBlank()) {
+                        Text(state.error, color = MaterialTheme.colorScheme.error)
+                    }
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        OutlinedTextField(
+                            value = state.input, onValueChange = vm::input,
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text("Message / رسالة") },
+                            textStyle = TextStyle(textDirection = TextDirection.Content),
+                            shape = RoundedCornerShape(22.dp),
+                            maxLines = 5
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Button(onClick = vm::send,
+                            enabled = !state.busy && state.input.isNotBlank(),
+                            shape = RoundedCornerShape(18.dp)) { Text("Send") }
                     }
                 }
             }
-            if (state.busy) item { CircularProgressIndicator(Modifier.size(24.dp)) }
+        }
+    ) { padding ->
+        LazyColumn(
+            state = scroll,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            if (state.lines.isEmpty()) item { Text("Ask Ignacio a question.") }
+            items(state.lines) { line ->
+                val user = line.role == "user"
+                val rtl = isRtl(line.content)
+                val direction = if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+                Column(Modifier.fillMaxWidth(),
+                    horizontalAlignment = if (user) Alignment.End else Alignment.Start) {
+                    Text(if (user) "You" else "Ignacio",
+                        style = MaterialTheme.typography.labelMedium)
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (user) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                            Text(line.content,
+                                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    textDirection = if (rtl) TextDirection.Rtl else TextDirection.Ltr,
+                                    textAlign = if (rtl) TextAlign.Right else TextAlign.Left
+                                ))
+                        }
+                    }
+                    if (!user) {
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(line.content)) }) {
+                            Text("Copy")
+                        }
+                    }
+                }
+            }
+            if (state.busy) item {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text("Thinking… / جاري التفكير…", style = MaterialTheme.typography.bodySmall)
+                }
+            }
         }
     }
 }
