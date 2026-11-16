@@ -21,13 +21,17 @@ interface TestableProvider : ChatTransport {
 
 internal object ProviderHttp {
     private val client = OkHttpClient.Builder().connectTimeout(7, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).callTimeout(15, TimeUnit.SECONDS).build()
-    fun post(url: String, key: String, payload: JSONObject, provider: String, headers: Map<String, String> = emptyMap()): JSONObject {
+    // DeepSeek reasoning may exceed the generic adapter's 15-second call deadline.
+    val deepSeekClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS)
+        .callTimeout(120, TimeUnit.SECONDS).build()
+    fun post(url: String, key: String, payload: JSONObject, provider: String, headers: Map<String, String> = emptyMap(), clientOverride: OkHttpClient = client): JSONObject {
         require(key.isNotBlank()) { "$provider key required" }
         val request = Request.Builder().url(url)
             .header("Authorization", "Bearer $key")
             .header("Content-Type", "application/json")
         headers.forEach { (name, value) -> request.header(name, value) }
-        client.newCall(request.post(payload.toString().toRequestBody("application/json".toMediaType())).build())
+        clientOverride.newCall(request.post(payload.toString().toRequestBody("application/json".toMediaType())).build())
             .execute().use { response ->
                 if (!response.isSuccessful) {
                     val detail = runCatching {
@@ -53,10 +57,14 @@ internal object ProviderHttp {
 
 class DeepSeekProvider : TestableProvider {
     override fun ask(key: String, turns: JSONArray): String =
-        ProviderHttp.answer(ProviderHttp.post("https://api.deepseek.com/v1/chat/completions", key,
-            JSONObject().put("model", "deepseek-chat")
+        DeepSeekResponsePolicy.retryBlankOnce {
+            val payload = JSONObject().put("model", "deepseek-chat")
                 .put("response_format", JSONObject().put("type", "json_object"))
-                .put("messages", ProviderHttp.messages(turns)), "DeepSeek"))
+                .put("max_tokens", 2048)
+                .put("messages", ProviderHttp.messages(turns))
+            ProviderHttp.answer(ProviderHttp.post("https://api.deepseek.com/v1/chat/completions",
+                key, payload, "DeepSeek", clientOverride = ProviderHttp.deepSeekClient))
+        }
 }
 
 class CloudflareProvider(private val context: Context) : TestableProvider {
