@@ -56,7 +56,7 @@ class DeepSeekProvider : TestableProvider {
         // DeepSeek JSON Output requires an explicit JSON instruction and a concrete example.
         val messages = JSONArray().put(JSONObject()
             .put("role", "system")
-            .put("content", "Return only a valid JSON object. Example: {\\"type\\":\\"final\\",\\"answer\\":\\"61\\"}."))
+            .put("content", """Return only a valid JSON object. Example: {"type":"final","answer":"61"}."""))
         val supplied = ProviderHttp.messages(turns)
         for (i in 0 until supplied.length()) messages.put(supplied.getJSONObject(i))
         val payload = JSONObject()
