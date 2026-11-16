@@ -41,8 +41,79 @@ class AgentReasoningLoop(
         throw last ?: IllegalStateException("No model response")
     }
 
+    /** DeepSeek-native path. Never infer tool execution from text or regular expressions. */
+    private suspend fun runNative(
+        native: NativeToolTransport, key: String, goal: String, history: List<ChatLine>
+    ): AgentResult {
+        val messages = JSONArray().put(message("system",
+            "You are Ignacio AI Agent. Use the arithmetic tool for calculations, including multi-step calculations. " +
+            "Use the tool's observed result before answering. Never claim a tool was used without a tool result."))
+        history.takeLast(8).forEach { line ->
+            messages.put(message(if (line.role == "assistant") "assistant" else "user", line.content.take(1200)))
+        }
+        messages.put(message("user", goal))
+        val schema = JSONObject().put("type", "function").put("function",
+            JSONObject().put("name", "arithmetic")
+                .put("description", "Perform one exact arithmetic operation; call again for multi-step calculations.")
+                .put("parameters", JSONObject().put("type", "object")
+                    .put("properties", JSONObject()
+                        .put("operation", JSONObject().put("type", "string")
+                            .put("enum", JSONArray(listOf("add", "subtract", "multiply", "divide"))))
+                        .put("a", JSONObject().put("type", "number"))
+                        .put("b", JSONObject().put("type", "number")))
+                    .put("required", JSONArray(listOf("operation", "a", "b")))
+                    .put("additionalProperties", false)))
+        val tools = JSONArray().put(schema)
+        val gate = HybridExecutionGate(registry, goal, actionGuard)
+        val log = mutableListOf<String>()
+        repeat(MAX_ITERATIONS) { iteration ->
+            if (controls?.stopped == true) return AgentResult("AGENT_STOPPED", log, false)
+            if (controls?.internetAllowed == false) return AgentResult("INTERNET_DISABLED", log, false)
+            val response = try {
+                native.completeNative(key, messages, tools, "auto")
+            } catch (e: Exception) {
+                return AgentResult("DeepSeek native request failed: ${e.javaClass.simpleName}",
+                    log + "status=FAILED native transport", false)
+            }
+            val calls = response.optJSONArray("tool_calls")
+            if (calls != null && calls.length() > 0) {
+                // Preserve the original assistant message and tool_call IDs for DeepSeek.
+                messages.put(response)
+                for (i in 0 until calls.length()) {
+                    val call = calls.getJSONObject(i)
+                    val function = call.getJSONObject("function")
+                    val name = function.getString("name")
+                    if (name != "arithmetic") return AgentResult("Unregistered native tool: $name", log, false)
+                    val args = try { org.json.JSONObject(function.getString("arguments")) }
+                        catch (e: Exception) { return AgentResult("Invalid native tool arguments", log, false) }
+                    val decision = try {
+                        AgentDecision.parse(JSONObject().put("type", "tool")
+                            .put("tool", name).put("arguments", args).toString())
+                    } catch (e: Exception) {
+                        return AgentResult("Invalid native tool schema", log, false)
+                    }
+                    val outcome = try { gate.execute(decision) }
+                        catch (e: Exception) { return AgentResult("Native tool validation failed", log, false) }
+                    log.add("Native tool=$name status=${if (outcome.success) "SUCCEEDED" else "FAILED"}")
+                    if (!outcome.success) return AgentResult("Native tool failed: ${outcome.output}", log, false)
+                    messages.put(JSONObject().put("role", "tool")
+                        .put("tool_call_id", call.getString("id"))
+                        .put("content", outcome.output))
+                }
+            } else {
+                val answer = response.optString("content", "").trim()
+                if (answer.isBlank()) return AgentResult("DeepSeek returned an empty final answer", log, false)
+                if (!ResponseToolConsistency.validate(answer, gate.verified))
+                    return AgentResult("Final response rejected: unsupported execution claim", log, false)
+                return AgentResult(answer, log)
+            }
+        }
+        return AgentResult("Native tool execution exceeded iteration limit", log, false)
+    }
+
     suspend fun run(key: String, goal: String, history: List<ChatLine>, deferredTools: Set<String> = emptySet()): AgentResult {
         require(key.isNotBlank() && goal.isNotBlank())
+        if (transport is NativeToolTransport) return runNative(transport, key, goal, history)
         if (controls?.stopped == true) return AgentResult("AGENT_STOPPED", emptyList(), false)
         if (controls?.internetAllowed == false) return AgentResult("INTERNET_DISABLED", emptyList(), false)
         val log = mutableListOf<String>()
