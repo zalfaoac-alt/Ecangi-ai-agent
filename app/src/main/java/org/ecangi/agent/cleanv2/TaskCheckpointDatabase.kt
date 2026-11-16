@@ -10,6 +10,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import kotlinx.coroutines.flow.Flow
 
 /** Separate checkpoint database: does not alter SovereignDatabase or its migrations. */
 @Entity(tableName = "autonomous_task_checkpoints")
@@ -27,6 +28,8 @@ interface TaskCheckpointDao {
     suspend fun upsert(row: TaskCheckpoint)
     @Query("SELECT * FROM autonomous_task_checkpoints WHERE id = :id LIMIT 1")
     suspend fun get(id: String): TaskCheckpoint?
+    @Query("SELECT * FROM autonomous_task_checkpoints ORDER BY updatedAt DESC LIMIT 1")
+    fun latest(): Flow<TaskCheckpoint?>
 }
 
 @Database(entities = [TaskCheckpoint::class], version = 1, exportSchema = false)
