@@ -69,7 +69,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
 
     LaunchedEffect(state.lines.size, state.busy) {
         if (state.lines.isNotEmpty() || state.busy) {
-            scroll.animateScrollToItem(state.lines.size + if (state.busy) 1 else 0)
+            scroll.animateScrollToItem(if (state.busy) state.lines.size.coerceAtLeast(1).let { if (state.lines.isEmpty()) 1 else it } else state.lines.lastIndex)
         }
     }
     if (showSettings) {
