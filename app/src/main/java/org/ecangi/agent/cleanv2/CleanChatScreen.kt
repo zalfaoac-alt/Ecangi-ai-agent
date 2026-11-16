@@ -262,7 +262,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         }
                     }
                     if (!user) {
-                        val savedNames = Regex("""[A-Za-z0-9][A-Za-z0-9._-]{0,79}\\.txt""")
+                        val savedNames = Regex("""[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.txt""")
                             .findAll(line.content).map { it.value }.distinct().toList()
                         savedNames.filter { File(context.filesDir, "agent_outputs/$it").isFile }.forEach { filename ->
                             TextButton(onClick = {
