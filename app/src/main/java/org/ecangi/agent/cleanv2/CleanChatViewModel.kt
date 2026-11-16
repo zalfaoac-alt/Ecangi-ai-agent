@@ -21,6 +21,9 @@ import org.ecangi.agent.iaaa.DenyAllAuthorizations
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.SaveToFileNativeTool
+import org.ecangi.agent.iaaa.ClockNativeTool
+import org.ecangi.agent.iaaa.ReadFileNativeTool
+import java.time.ZonedDateTime
 
 data class CleanChatState(
     val lines: List<ChatLine> = emptyList(),
@@ -38,14 +41,19 @@ class CleanChatViewModel @JvmOverloads constructor(
         val arithmetic = ArithmeticNativeTool()
         val search = WebSearchNativeTool()
         val save = SaveToFileNativeTool(application)
+        val clock = ClockNativeTool()
+        val reader = ReadFileNativeTool(application)
         NativeToolOrchestrator(
             DeepSeekNativeProvider({ GroqKeyStore(application, "deepseek").read() }),
-            listOf(arithmetic, search, save),
+            listOf(arithmetic, search, save, clock, reader),
             mapOf(arithmetic.definition.name to ToolPermission.READ_ONLY,
                 search.definition.name to ToolPermission.READ_ONLY,
-                save.definition.name to ToolPermission.APPROVAL_REQUIRED),
+                save.definition.name to ToolPermission.APPROVAL_REQUIRED,
+                clock.definition.name to ToolPermission.READ_ONLY,
+                reader.definition.name to ToolPermission.READ_ONLY),
             approvals
-        ).run(prompt, history.takeLast(10).map { it.role to it.content }).text
+        ).run("Today\u0027s date is: ${ZonedDateTime.now().toLocalDate()}.\\n" + prompt,
+            history.takeLast(10).map { it.role to it.content }).text
     }
 ) : AndroidViewModel(application) {
     private val mutableState = MutableStateFlow(CleanChatState())
