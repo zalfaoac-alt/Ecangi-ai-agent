@@ -18,7 +18,7 @@ class SmartRouter(
     private val credentialProvider: (String) -> String = { name -> GroqKeyStore(context.applicationContext, name).read() },
     private val providerEnabled: (String) -> Boolean = { name -> ProviderSettings(context.applicationContext).enabled(name) },
     private val enforceCredentialFormat: Boolean = true
-) : ChatTransport {
+) : ChatTransport, NativeToolTransport {
     private val app = context.applicationContext
     private val adapters: Map<String, ChatTransport> = providers.toMap()
     // Cooldowns belong to this router instance; never let another session's 429 suppress providers.
@@ -49,6 +49,16 @@ class SmartRouter(
             !runCatching { CloudflareAccountSettings(app).accountId().matches(Regex("[a-fA-F0-9]{32}")) }.getOrDefault(false)
         ) return false
         return true
+    }
+
+    override fun completeNative(key: String, messages: JSONArray, tools: JSONArray, choice: String): org.json.JSONObject {
+        // Native calls must never fall back to providers that do not support their protocol.
+        require(providerEnabled("deepseek") && preflightCheck("deepseek")) {
+            "DeepSeek is not enabled or its credentials are invalid"
+        }
+        val adapter = adapters["deepseek"] as? NativeToolTransport
+            ?: error("DeepSeek native transport unavailable")
+        return adapter.completeNative(credentialProvider("deepseek"), messages, tools, choice)
     }
 
     override fun ask(key: String, turns: JSONArray): String {
