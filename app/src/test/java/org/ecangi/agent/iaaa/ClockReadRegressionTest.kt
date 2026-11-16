@@ -39,7 +39,7 @@ class ClockReadRegressionTest {
     } }
 
     @Test fun arithmeticAndSearchToolsRemainRegisteredAsReadOnly() {
-        assertEquals("calculate", ArithmeticNativeTool().definition.name)
+        assertEquals("arithmetic", ArithmeticNativeTool().definition.name)
         assertTrue(WebSearchNativeTool().definition.name.isNotBlank())
     }
 }
