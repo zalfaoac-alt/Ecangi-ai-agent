@@ -1,0 +1,97 @@
+package org.ecangi.agent.iaaa
+
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class IAAACoreTest {
+    private class ScriptedProvider(private val replies: List<ModelTurn>) : LLMProvider {
+        var count = 0
+        val observed = mutableListOf<JSONArray>()
+        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+            observed.add(JSONArray(messages.toString()))
+            return replies[count++]
+        }
+    }
+    private val arithmetic = ArithmeticNativeTool()
+    private fun core(provider: LLMProvider, tools: List<NativeTool> = listOf(arithmetic),
+                     permissions: Map<String, ToolPermission> = mapOf("arithmetic" to ToolPermission.READ_ONLY),
+                     authorization: ToolAuthorization = DenyAllAuthorizations(), maxRounds: Int = 6) =
+        NativeToolOrchestrator(provider, tools, permissions, authorization, maxRounds)
+
+    @Test fun twelveTimesEightMinusThirtyFiveEqualsSixtyOneViaTools() = runBlocking {
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("call_1", "arithmetic", """{"operation":"multiply","a":12,"b":8}"""))),
+            ModelTurn(null, listOf(NativeToolCall("call_2", "arithmetic", """{"operation":"subtract","a":96,"b":35}"""))),
+            ModelTurn("61")
+        ))
+        val result = core(provider).run("احسب 12 × 8 - 35", requireTool = "arithmetic")
+        assertEquals("61", result.text)
+        assertEquals(2, result.toolResults.size)
+        assertTrue(result.toolResults.all { it.success })
+        assertEquals(61.0, JSONObject(result.toolResults[1].output).getDouble("result"), 0.0)
+        val followup = provider.observed[2]
+        assertEquals("tool", followup.getJSONObject(followup.length() - 1).getString("role"))
+        assertEquals("call_2", followup.getJSONObject(followup.length() - 1).getString("tool_call_id"))
+    }
+
+    @Test fun multipleCallsAreReturnedWithTheirOwnIdsInOneFollowup() = runBlocking {
+        val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(
+            NativeToolCall("a", "arithmetic", """{"operation":"multiply","a":12,"b":8}"""),
+            NativeToolCall("b", "arithmetic", """{"operation":"subtract","a":96,"b":35}"""))),
+            ModelTurn("61")))
+        val result = core(provider).run("Calculate 12 * 8 - 35")
+        assertEquals(2, result.toolResults.size)
+        val followup = provider.observed[1]
+        assertEquals("a", followup.getJSONObject(followup.length() - 2).getString("tool_call_id"))
+        assertEquals("b", followup.getJSONObject(followup.length() - 1).getString("tool_call_id"))
+    }
+
+    @Test fun missingRequiredToolCannotBeClaimedAsSuccess() = runBlocking {
+        val provider = ScriptedProvider(listOf(ModelTurn("61")))
+        try {
+            core(provider).run("calculate", requireTool = "arithmetic")
+            fail("Must reject final without observed tool")
+        } catch (e: IllegalStateException) {
+            assertTrue(e.message!!.contains("Required tool"))
+        }
+    }
+
+    @Test fun malformedArgumentsFailClosedAndAreReportedToModel() = runBlocking {
+        val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(
+            NativeToolCall("bad", "arithmetic", "{bad"))), ModelTurn("Tool failed")))
+        val result = core(provider).run("test")
+        assertFalse(result.toolResults.single().success)
+        assertEquals("INVALID_ARGUMENT_JSON", result.toolResults.single().output)
+    }
+
+    @Test fun sensitiveToolNeverRunsWithoutApproval() = runBlocking {
+        var executed = false
+        val sensitive = object : NativeTool {
+            override val definition = ToolDefinition("send_sms", "Send message", JSONObject("""{"type":"object"}"""))
+            override suspend fun execute(arguments: JSONObject): String { executed = true; return "sent" }
+        }
+        val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(
+            NativeToolCall("s1", "send_sms", "{}"))), ModelTurn("Approval required")))
+        val result = core(provider, listOf(sensitive), mapOf("send_sms" to ToolPermission.APPROVAL_REQUIRED)).run("send")
+        assertFalse(executed)
+        assertFalse(result.toolResults.single().success)
+    }
+
+    @Test fun duplicateCallIdIsRejected() = runBlocking {
+        val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(
+            NativeToolCall("x", "arithmetic", """{"operation":"add","a":1,"b":2}"""),
+            NativeToolCall("x", "arithmetic", """{"operation":"add","a":1,"b":2}""")))))
+        try { core(provider).run("test"); fail("Duplicate call must fail") }
+        catch (e: IllegalStateException) { assertTrue(e.message!!.contains("duplicate")) }
+    }
+
+    @Test fun modelRoundLimitStopsRunawayLoop() = runBlocking {
+        val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(
+            NativeToolCall("x", "arithmetic", """{"operation":"add","a":1,"b":2}""")))))
+        try { core(provider, maxRounds = 1).run("test"); fail("Must stop") }
+        catch (e: IllegalStateException) { assertTrue(e.message!!.contains("exceeded")) }
+    }
+}
