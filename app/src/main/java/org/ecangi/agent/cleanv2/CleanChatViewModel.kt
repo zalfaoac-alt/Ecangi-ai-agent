@@ -7,6 +7,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import java.io.IOException
+import org.ecangi.agent.iaaa.WebSearchNativeTool
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.ChatLine
@@ -32,10 +34,12 @@ class CleanChatViewModel @JvmOverloads constructor(
     private val repository: RoomChatRepository = RoomChatRepository(application),
     private val responder: suspend (String, List<ChatLine>) -> String = { prompt, history ->
         val arithmetic = ArithmeticNativeTool()
+        val search = WebSearchNativeTool()
         NativeToolOrchestrator(
             DeepSeekNativeProvider({ GroqKeyStore(application, "deepseek").read() }),
-            listOf(arithmetic),
-            mapOf(arithmetic.definition.name to ToolPermission.READ_ONLY),
+            listOf(arithmetic, search),
+            mapOf(arithmetic.definition.name to ToolPermission.READ_ONLY,
+                search.definition.name to ToolPermission.READ_ONLY),
             DenyAllAuthorizations()
         ).run(prompt, history.takeLast(10).map { it.role to it.content }).text
     }
@@ -49,7 +53,8 @@ class CleanChatViewModel @JvmOverloads constructor(
             try {
                 val id = withContext(Dispatchers.IO) {
                     SovereignMigration.ensure(application)
-                    repository.create("Clean V2").id
+                    repository.list().first().firstOrNull { it.title == "Clean V2" }?.id
+                        ?: repository.create("Clean V2").id
                 }
                 chatId = id
                 repository.read(id).collect { rows ->
@@ -77,7 +82,13 @@ class CleanChatViewModel @JvmOverloads constructor(
                     repository.append(id, ChatLine("assistant", reply))
                 }
             } catch (e: Exception) {
-                mutableState.value = mutableState.value.copy(error = "Request failed: ${e.javaClass.simpleName}")
+                mutableState.value = mutableState.value.copy(error = when {
+                    e.message?.contains("DeepSeek API key missing") == true -> "Add your DeepSeek API key in Settings."
+                    e.message?.contains("HTTP 401") == true -> "DeepSeek rejected the API key (401). Check Settings."
+                    e.message?.contains("HTTP 429") == true -> "DeepSeek rate limit reached (429). Try again later."
+                    e is IOException -> "Network or DeepSeek connection error. Please retry."
+                    else -> "Request failed: ${e.javaClass.simpleName}"
+                })
             } finally {
                 mutableState.value = mutableState.value.copy(busy = false)
             }
