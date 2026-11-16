@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -50,6 +51,10 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val scroll = rememberLazyListState()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val checkpoint by remember(context) { TaskCheckpointDatabase.get(context).checkpoints().latest() }
+        .collectAsState(initial = null)
+    var taskError by remember { mutableStateOf("") }
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
     var showSettings by remember { mutableStateOf(false) }
     var keyDraft by remember { mutableStateOf("") }
@@ -129,6 +134,11 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
         bottomBar = {
             Surface(tonalElevation = 3.dp) {
                 Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(12.dp)) {
+                    if (checkpoint != null) {
+                        Text("Background task: ${checkpoint?.state}", style = MaterialTheme.typography.labelSmall)
+                        if (checkpoint?.state == "SUCCEEDED") Text(checkpoint?.result.orEmpty().take(500), style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (taskError.isNotBlank()) Text(taskError, color = MaterialTheme.colorScheme.error)
                     if (state.error.isNotBlank()) {
                         Text(state.error, color = MaterialTheme.colorScheme.error)
                     }
@@ -142,9 +152,21 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             maxLines = 5
                         )
                         Spacer(Modifier.width(8.dp))
-                        Button(onClick = vm::send,
+                        Column {
+                            Button(onClick = vm::send,
                             enabled = !state.busy && state.input.isNotBlank(),
                             shape = RoundedCornerShape(18.dp)) { Text("Send") }
+                            TextButton(onClick = {
+                                scope.launch {
+                                    try {
+                                        AutonomousTaskWorker.enqueue(context, state.input.trim())
+                                        taskError = ""
+                                    } catch (e: Exception) {
+                                        taskError = "Could not queue task: ${e.javaClass.simpleName}"
+                                    }
+                                }
+                            }, enabled = state.input.isNotBlank()) { Text("Background") }
+                        }
                     }
                 }
             }
