@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import org.ecangi.agent.ChatLine
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.RoomChatRepository
+import org.ecangi.agent.SovereignMigration
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
 import org.ecangi.agent.iaaa.DeepSeekNativeProvider
 import org.ecangi.agent.iaaa.DenyAllAuthorizations
@@ -46,7 +47,10 @@ class CleanChatViewModel @JvmOverloads constructor(
     init {
         viewModelScope.launch {
             try {
-                val id = withContext(Dispatchers.IO) { repository.create("Clean V2").id }
+                val id = withContext(Dispatchers.IO) {
+                    SovereignMigration.ensure(application)
+                    repository.create("Clean V2").id
+                }
                 chatId = id
                 repository.read(id).collect { rows ->
                     mutableState.value = mutableState.value.copy(lines = rows)
