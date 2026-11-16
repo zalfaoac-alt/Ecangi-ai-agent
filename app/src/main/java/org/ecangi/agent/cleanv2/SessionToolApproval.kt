@@ -1,0 +1,48 @@
+package org.ecangi.agent.cleanv2
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.ecangi.agent.iaaa.NativeToolCall
+import org.ecangi.agent.iaaa.ToolAuthorization
+import org.json.JSONObject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+data class PendingToolApproval(val id: String, val tool: String, val filename: String, val preview: String)
+
+/** Approval is bound to a single pending tool call and cannot be inferred from chat text. */
+class SessionToolApproval : ToolAuthorization {
+    private val mutex = Mutex()
+    private var waiting: Pair<String, CompletableDeferred<Boolean>>? = null
+    private val mutablePending = MutableStateFlow<PendingToolApproval?>(null)
+    val pending: StateFlow<PendingToolApproval?> = mutablePending
+
+    override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
+        if (call.name != "save_to_file") return false
+        val deferred = CompletableDeferred<Boolean>()
+        mutex.withLock {
+            if (waiting != null) return false
+            waiting = call.id to deferred
+            mutablePending.value = PendingToolApproval(
+                call.id, call.name, arguments.optString("filename"),
+                arguments.optString("content").take(500))
+        }
+        return try {
+            deferred.await()
+        } finally {
+            mutex.withLock {
+                if (waiting?.first == call.id) {
+                    waiting = null
+                    mutablePending.value = null
+                }
+            }
+        }
+    }
+
+    fun decide(id: String, approved: Boolean) {
+        val current = waiting
+        if (current?.first == id) current.second.complete(approved)
+    }
+}
