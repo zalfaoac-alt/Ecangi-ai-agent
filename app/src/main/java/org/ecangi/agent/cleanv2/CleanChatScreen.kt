@@ -2,6 +2,9 @@ package org.ecangi.agent.cleanv2
 
 import android.os.Bundle
 import android.content.Context
+import android.content.ContentValues
+import android.provider.MediaStore
+import android.os.Environment
 import java.io.File
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +39,31 @@ class CleanChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { IgnacioTheme { CleanChatScreen() } }
+    }
+}
+
+/** Export an existing private text file into the public Downloads collection. */
+private fun exportSavedFile(context: Context, filename: String): Boolean {
+    if (!Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,79}\\.txt").matches(filename)) return false
+    val root = File(context.filesDir, "agent_outputs").canonicalFile
+    val source = File(root, filename).canonicalFile
+    if (source.parentFile != root || !source.isFile) return false
+    val resolver = context.contentResolver
+    val values = ContentValues().apply {
+        put(MediaStore.Downloads.DISPLAY_NAME, filename)
+        put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Ignacio")
+        put(MediaStore.Downloads.IS_PENDING, 1)
+    }
+    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
+    return try {
+        val stream = resolver.openOutputStream(uri) ?: error("Cannot open download destination")
+        stream.use { output -> source.inputStream().use { it.copyTo(output) } }
+        resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+        true
+    } catch (e: Exception) {
+        resolver.delete(uri, null, null)
+        false
     }
 }
 
@@ -234,6 +262,14 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         }
                     }
                     if (!user) {
+                        val savedNames = Regex("""[A-Za-z0-9][A-Za-z0-9._-]{0,79}\\.txt""")
+                            .findAll(line.content).map { it.value }.distinct().toList()
+                        savedNames.filter { File(context.filesDir, "agent_outputs/$it").isFile }.forEach { filename ->
+                            TextButton(onClick = {
+                                taskError = if (exportSavedFile(context, filename))
+                                    "Exported to Downloads/Ignacio/$filename" else "Export failed: $filename"
+                            }) { Text("Export $filename to Downloads") }
+                        }
                         TextButton(onClick = { clipboard.setText(AnnotatedString(line.content)) }) {
                             Text("Copy")
                         }
