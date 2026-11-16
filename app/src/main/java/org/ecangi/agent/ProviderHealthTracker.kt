@@ -32,7 +32,6 @@ class ProviderHealthTracker(
     fun recordFailure(provider: String, error: Exception, credential: String? = null) {
         if (!isPrimary(provider)) return
         val code = when (error) {
-            is GroqHttpException -> error.statusCode
             is ProviderHttpException -> error.statusCode
             else -> null
         }

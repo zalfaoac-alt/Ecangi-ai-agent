@@ -91,4 +91,13 @@ class SmartRouterResilienceTest {
             router(listOf("deepseek" to Fake(result = """{"type":"tool","tool":"send_sms"}"""))).ask("", turns("Hello"))
         }
     }
+    @Test fun nonDeepSeekProviderIsNeverInvokedEvenWithValidCredentials() {
+        val alternative = Fake(result = valid)
+        val subject = router(listOf("groq" to alternative, "gemini" to alternative))
+        assertThrows(AllProvidersUnavailableException::class.java) {
+            subject.ask("", turns("Hello"))
+        }
+        assertEquals(0, alternative.calls)
+    }
+
 }

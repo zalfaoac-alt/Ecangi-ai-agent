@@ -11,7 +11,7 @@ class DeepSeekResponsePolicyTest {
             if (calls == 1) "   " else """{"type":"final","answer":"ok"}"""
         }
         assertEquals(2, calls)
-        assertEquals("ok", AgentDecision.parse(answer).answer)
+        assertEquals("ok", AgentDecision.parse(requireNotNull(CentralResponseParser.parse(answer))).answer)
     }
     @Test fun validResponseIsNotRetried() {
         var calls = 0

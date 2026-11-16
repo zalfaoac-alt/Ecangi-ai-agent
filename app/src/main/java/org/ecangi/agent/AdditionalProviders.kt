@@ -61,7 +61,7 @@ class DeepSeekProvider : TestableProvider {
             val payload = JSONObject().put("model", "deepseek-chat")
                 .put("response_format", JSONObject().put("type", "json_object"))
                 .put("max_tokens", 2048)
-                .put("messages", ProviderHttp.messages(turns))
+                .put("messages", DeepSeekRequestPolicy.jsonMessages(turns))
             ProviderHttp.answer(ProviderHttp.post("https://api.deepseek.com/v1/chat/completions",
                 key, payload, "DeepSeek", clientOverride = ProviderHttp.deepSeekClient))
         }
