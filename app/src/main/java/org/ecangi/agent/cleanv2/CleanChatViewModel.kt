@@ -1,0 +1,82 @@
+package org.ecangi.agent.cleanv2
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.ChatLine
+import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.RoomChatRepository
+import org.ecangi.agent.iaaa.ArithmeticNativeTool
+import org.ecangi.agent.iaaa.DeepSeekNativeProvider
+import org.ecangi.agent.iaaa.DenyAllAuthorizations
+import org.ecangi.agent.iaaa.NativeToolOrchestrator
+import org.ecangi.agent.iaaa.ToolPermission
+
+data class CleanChatState(
+    val lines: List<ChatLine> = emptyList(),
+    val input: String = "",
+    val busy: Boolean = false,
+    val error: String = ""
+)
+
+/** Phase 1: isolated chat flow, no legacy swarm or background execution. */
+class CleanChatViewModel(
+    application: Application,
+    private val repository: RoomChatRepository = RoomChatRepository(application),
+    private val responder: suspend (String, List<ChatLine>) -> String = { prompt, history ->
+        val arithmetic = ArithmeticNativeTool()
+        NativeToolOrchestrator(
+            DeepSeekNativeProvider({ GroqKeyStore(application, "deepseek").read() }),
+            listOf(arithmetic),
+            mapOf(arithmetic.definition.name to ToolPermission.READ_ONLY),
+            DenyAllAuthorizations()
+        ).run(prompt, history.takeLast(10).map { it.role to it.content }).text
+    }
+) : AndroidViewModel(application) {
+    private val mutableState = MutableStateFlow(CleanChatState())
+    val state: StateFlow<CleanChatState> = mutableState
+    private var chatId: String? = null
+
+    init {
+        viewModelScope.launch {
+            try {
+                val id = withContext(Dispatchers.IO) { repository.create("Clean V2").id }
+                chatId = id
+                repository.read(id).collect { rows ->
+                    mutableState.value = mutableState.value.copy(lines = rows)
+                }
+            } catch (e: Exception) {
+                mutableState.value = mutableState.value.copy(error = "Chat initialization failed: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    fun input(value: String) { mutableState.value = mutableState.value.copy(input = value) }
+
+    fun send() {
+        val id = chatId ?: return
+        val prompt = mutableState.value.input.trim()
+        if (prompt.isEmpty() || mutableState.value.busy) return
+        mutableState.value = mutableState.value.copy(busy = true, input = "", error = "")
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val history = repository.read(id).first()
+                    repository.append(id, ChatLine("user", prompt))
+                    val reply = responder(prompt, history)
+                    repository.append(id, ChatLine("assistant", reply))
+                }
+            } catch (e: Exception) {
+                mutableState.value = mutableState.value.copy(error = "Request failed: ${e.javaClass.simpleName}")
+            } finally {
+                mutableState.value = mutableState.value.copy(busy = false)
+            }
+        }
+    }
+}
