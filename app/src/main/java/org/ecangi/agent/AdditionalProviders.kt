@@ -51,23 +51,38 @@ internal object ProviderHttp {
         json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
 }
 
-class DeepSeekProvider : TestableProvider {
+/** Native DeepSeek tool protocol. Tool execution stays behind HybridExecutionGate. */
+interface NativeToolTransport {
+    fun completeNative(key: String, messages: JSONArray, tools: JSONArray, choice: String): JSONObject
+}
+
+class DeepSeekProvider : TestableProvider, NativeToolTransport {
+    override fun completeNative(key: String, messages: JSONArray, tools: JSONArray, choice: String): JSONObject {
+        val payload = JSONObject()
+            .put("model", "deepseek-chat")
+            .put("messages", messages)
+            .put("max_tokens", 2048)
+            .put("thinking", JSONObject().put("type", "disabled"))
+        if (tools.length() > 0) {
+            payload.put("tools", tools)
+            payload.put("tool_choice", choice)
+        }
+        val response = ProviderHttp.post("https://api.deepseek.com/chat/completions", key, payload, "DeepSeek")
+        return response.getJSONArray("choices").getJSONObject(0).getJSONObject("message")
+    }
+
     override fun ask(key: String, turns: JSONArray): String {
-        // DeepSeek JSON Output requires an explicit JSON instruction and a concrete example.
-        val messages = JSONArray().put(JSONObject()
-            .put("role", "system")
-            .put("content", """Return only a valid JSON object. Example: {"type":"final","answer":"61"}."""))
+        val messages = JSONArray().put(JSONObject().put("role", "system")
+            .put("content", """Return only valid JSON. Example: {"type":"final","answer":"61"}."""))
         val supplied = ProviderHttp.messages(turns)
         for (i in 0 until supplied.length()) messages.put(supplied.getJSONObject(i))
-        val payload = JSONObject()
-            .put("model", "deepseek-flash")
-            .put("thinking", JSONObject().put("type", "disabled"))
-            .put("max_tokens", 2048)
-            .put("response_format", JSONObject().put("type", "json_object"))
-            .put("messages", messages)
         repeat(2) { attempt ->
-            val response = ProviderHttp.post(
-                "https://api.deepseek.com/chat/completions", key, payload, "DeepSeek")
+            val payload = JSONObject().put("model", "deepseek-chat")
+                .put("thinking", JSONObject().put("type", "disabled"))
+                .put("max_tokens", 2048)
+                .put("response_format", JSONObject().put("type", "json_object"))
+                .put("messages", messages)
+            val response = ProviderHttp.post("https://api.deepseek.com/chat/completions", key, payload, "DeepSeek")
             val content = response.getJSONArray("choices").getJSONObject(0)
                 .getJSONObject("message").optString("content", "")
             if (content.isNotBlank()) return content
