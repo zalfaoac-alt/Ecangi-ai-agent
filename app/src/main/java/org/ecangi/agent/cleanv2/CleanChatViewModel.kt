@@ -26,7 +26,7 @@ data class CleanChatState(
 )
 
 /** Phase 1: isolated chat flow, no legacy swarm or background execution. */
-class CleanChatViewModel(
+class CleanChatViewModel @JvmOverloads constructor(
     application: Application,
     private val repository: RoomChatRepository = RoomChatRepository(application),
     private val responder: suspend (String, List<ChatLine>) -> String = { prompt, history ->
