@@ -31,13 +31,22 @@ object CentralResponseParser {
         if (!parsed.isJsonObject) null else {
             val obj = parsed.asJsonObject
             val type = obj.get("type")
-            if (type == null || !type.isJsonPrimitive || !type.asJsonPrimitive.isString) null
-            else when (type.asString) {
-                "final" -> {
+            val kind = if (type == null) null
+                else if (type.isJsonPrimitive && type.asJsonPrimitive.isString) type.asString
+                else "__invalid__"
+            when (kind) {
+                "final", null -> {
+                    // Extra metadata is tolerated only for final answers. Never convert
+                    // a structured tool-like object into a final response.
                     val answer = obj.get("answer")
-                    if (obj.keySet() == setOf("type", "answer") && answer != null &&
-                        answer.isJsonPrimitive && answer.asJsonPrimitive.isString &&
-                        answer.asString.isNotBlank()) obj else null
+                    if (obj.has("tool") || obj.has("arguments") || obj.has("function_call") ||
+                        obj.has("tool_calls") || obj.has("action") || obj.has("recipient") ||
+                        answer == null || !answer.isJsonPrimitive ||
+                        !answer.asJsonPrimitive.isString || answer.asString.isBlank()) null
+                    else JsonObject().apply {
+                        addProperty("type", "final")
+                        addProperty("answer", answer.asString)
+                    }
                 }
                 "tool" -> {
                     val tool = obj.get("tool")

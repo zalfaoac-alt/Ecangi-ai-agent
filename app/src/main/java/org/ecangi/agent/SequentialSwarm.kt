@@ -164,8 +164,7 @@ class SwarmCoordinator(
             // Only advisory role formatting/contract errors may degrade.
             val formatError = e is IllegalArgumentException || e is org.json.JSONException ||
                 (e is IllegalStateException && e.message == "Invalid DeepSeek response contract")
-            if (!formatError || (role.roleName !in setOf("Analyzer", "Writer") &&
-                e !is IllegalArgumentException && e !is org.json.JSONException)) throw e
+            if (!formatError || role.roleName !in setOf("Researcher", "Analyzer", "Writer")) throw e
             degraded = true
             runCatching { Log.w("IgnacioSwarm", "فشل الوكيل ${role.roleName} بسبب ${e.javaClass.simpleName}") }
             ""
