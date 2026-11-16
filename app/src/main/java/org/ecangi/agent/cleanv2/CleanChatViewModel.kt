@@ -20,6 +20,7 @@ import org.ecangi.agent.iaaa.DeepSeekNativeProvider
 import org.ecangi.agent.iaaa.DenyAllAuthorizations
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.SaveToFileNativeTool
 
 data class CleanChatState(
     val lines: List<ChatLine> = emptyList(),
@@ -35,11 +36,13 @@ class CleanChatViewModel @JvmOverloads constructor(
     private val responder: suspend (String, List<ChatLine>) -> String = { prompt, history ->
         val arithmetic = ArithmeticNativeTool()
         val search = WebSearchNativeTool()
+        val save = SaveToFileNativeTool(application)
         NativeToolOrchestrator(
             DeepSeekNativeProvider({ GroqKeyStore(application, "deepseek").read() }),
-            listOf(arithmetic, search),
+            listOf(arithmetic, search, save),
             mapOf(arithmetic.definition.name to ToolPermission.READ_ONLY,
-                search.definition.name to ToolPermission.READ_ONLY),
+                search.definition.name to ToolPermission.READ_ONLY,
+                save.definition.name to ToolPermission.APPROVAL_REQUIRED),
             DenyAllAuthorizations()
         ).run(prompt, history.takeLast(10).map { it.role to it.content }).text
     }
