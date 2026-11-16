@@ -45,7 +45,7 @@ class NativeToolOrchestrator(
     private val registered = tools.associateBy { it.definition.name }
     init {
         require(registered.size == tools.size) { "Duplicate tool names" }
-        require(maxRounds in 1..5 && maxCallsPerRound in 1..16)
+        require(maxRounds in 1..20 && maxCallsPerRound in 1..16)
         require(registered.keys.all { it in permissions }) { "Missing explicit tool permission" }
     }
 
