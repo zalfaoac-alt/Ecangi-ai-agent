@@ -70,7 +70,7 @@ class SmartRouter(
             turns.optJSONObject(it)?.optString("content")?.contains("[IGNACIO_VIDEO") == true
         }
         // Image/video payloads are Gemini-only. No silent downgrade to a text-only model.
-        val order = ProviderRoutingPolicy.order(turns)
+        val order = if (hasImage || hasVideo) listOf("gemini") else listOf("deepseek")
         val errors = mutableListOf<String>()
         val excluded = mutableListOf<String>()
         val candidates = order.filter { name ->
