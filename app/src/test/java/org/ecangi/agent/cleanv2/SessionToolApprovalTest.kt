@@ -18,7 +18,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
 class SessionToolApprovalTest {
-    @Test fun approveEnablesOnlyRequestedSave() = runBlocking {
+    @Test fun approveEnablesOnlyRequestedSave() { runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val gate = SessionToolApproval()
         val filename = "approved-${System.nanoTime()}.txt"
@@ -35,9 +35,9 @@ class SessionToolApprovalTest {
         val file = File(app.filesDir, "agent_outputs/$filename")
         assertEquals("approved content", file.readText())
         file.delete()
-    }
+    } }
 
-    @Test fun denyPreventsSave() = runBlocking {
+    @Test fun denyPreventsSave() { runBlocking {
         val gate = SessionToolApproval()
         val args = JSONObject().put("filename", "denied.txt").put("content", "secret")
         val decision = async { gate.approved(NativeToolCall("id-2", "save_to_file", args.toString()), args) }
@@ -45,5 +45,5 @@ class SessionToolApprovalTest {
         gate.decide("id-2", false)
         assertFalse(decision.await())
         assertFalse(gate.approved(NativeToolCall("id-3", "other_tool", "{}"), JSONObject()))
-    }
+    } }
 }
