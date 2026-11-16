@@ -1,7 +1,7 @@
 name: Sovereign Quality Gate V3
 on:
   push:
-    branches: [native-android-rebuild-v1, 'stabilization/**']
+    branches: [native-android-rebuild-v1, 'stabilization/**', 'review/**']
   workflow_dispatch:
 permissions:
   contents: read
