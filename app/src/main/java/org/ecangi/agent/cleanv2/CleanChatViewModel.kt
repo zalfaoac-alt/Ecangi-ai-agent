@@ -33,6 +33,7 @@ data class CleanChatState(
 class CleanChatViewModel @JvmOverloads constructor(
     application: Application,
     private val repository: RoomChatRepository = RoomChatRepository(application),
+    val approvals: SessionToolApproval = SessionToolApproval(),
     private val responder: suspend (String, List<ChatLine>) -> String = { prompt, history ->
         val arithmetic = ArithmeticNativeTool()
         val search = WebSearchNativeTool()
@@ -43,12 +44,13 @@ class CleanChatViewModel @JvmOverloads constructor(
             mapOf(arithmetic.definition.name to ToolPermission.READ_ONLY,
                 search.definition.name to ToolPermission.READ_ONLY,
                 save.definition.name to ToolPermission.APPROVAL_REQUIRED),
-            DenyAllAuthorizations()
+            approvals
         ).run(prompt, history.takeLast(10).map { it.role to it.content }).text
     }
 ) : AndroidViewModel(application) {
     private val mutableState = MutableStateFlow(CleanChatState())
     val state: StateFlow<CleanChatState> = mutableState
+    fun decideApproval(id: String, allow: Boolean) = approvals.decide(id, allow)
     private var chatId: String? = null
 
     init {
