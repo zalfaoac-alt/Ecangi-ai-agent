@@ -1,6 +1,10 @@
 package org.ecangi.agent.cleanv2
 
 import android.os.Bundle
+import android.content.Context
+import java.io.File
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -48,13 +52,26 @@ private fun isRtl(text: String): Boolean {
 @Composable
 fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val pendingApproval by vm.approvals.pending.collectAsStateWithLifecycle()
     val scroll = rememberLazyListState()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    var taskError by remember { mutableStateOf("") }
+    var exportFile by remember { mutableStateOf<File?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) {
+            try {
+                val file = exportFile ?: error("No file selected")
+                context.contentResolver.openOutputStream(uri)?.use { output -> file.inputStream().use { it.copyTo(output) } }
+                    ?: error("Export destination unavailable")
+                taskError = "Export completed"
+            } catch (e: Exception) { taskError = "Export failed: ${e.javaClass.simpleName}" }
+        }
+        exportFile = null
+    }
     val scope = rememberCoroutineScope()
     val checkpoint by remember(context) { TaskCheckpointDatabase.get(context).checkpoints().latest() }
         .collectAsState(initial = null)
-    var taskError by remember { mutableStateOf("") }
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
     var showSettings by remember { mutableStateOf(false) }
     var keyDraft by remember { mutableStateOf("") }
@@ -76,6 +93,14 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
         if (state.lines.isNotEmpty() || state.busy) {
             scroll.animateScrollToItem(if (state.busy) state.lines.size.coerceAtLeast(1).let { if (state.lines.isEmpty()) 1 else it } else state.lines.lastIndex)
         }
+    }
+    if (pendingApproval != null) {
+        val request = pendingApproval!!
+        AlertDialog(onDismissRequest = { vm.decideApproval(request.id, false) },
+            title = { Text("Approve file save?") },
+            text = { Column { Text("Filename: ${request.filename}"); Text(request.preview) } },
+            confirmButton = { TextButton(onClick = { vm.decideApproval(request.id, true) }) { Text("Approve") } },
+            dismissButton = { TextButton(onClick = { vm.decideApproval(request.id, false) }) { Text("Deny") } })
     }
     if (showSettings) {
         AlertDialog(
@@ -139,6 +164,14 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         if (checkpoint?.state == "SUCCEEDED") Text(checkpoint?.result.orEmpty().take(500), style = MaterialTheme.typography.bodySmall)
                     }
                     if (taskError.isNotBlank()) Text(taskError, color = MaterialTheme.colorScheme.error)
+                    val outputs = remember(checkpoint?.state) {
+                        File(context.filesDir, "agent_outputs").listFiles()?.filter { it.isFile && it.extension == "txt" } ?: emptyList()
+                    }
+                    outputs.takeLast(3).forEach { file ->
+                        TextButton(onClick = { exportFile = file; exportLauncher.launch(file.name) }) {
+                            Text("Export ${file.name}")
+                        }
+                    }
                     if (state.error.isNotBlank()) {
                         Text(state.error, color = MaterialTheme.colorScheme.error)
                     }
