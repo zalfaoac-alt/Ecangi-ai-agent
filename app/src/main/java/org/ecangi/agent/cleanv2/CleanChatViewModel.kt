@@ -3,7 +3,7 @@ package org.ecangi.agent.cleanv2
 import android.app.Application
 import android.net.Uri
 import org.ecangi.agent.iaaa.DocumentReaderNativeTool
-import org.ecangi.agent.iaaa.GeminiImageReader
+import org.ecangi.agent.iaaa.DeepSeekAttachmentClient
 import org.ecangi.agent.iaaa.DeleteFileNativeTool
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
@@ -35,7 +35,9 @@ data class CleanChatState(
     val input: String = "",
     val busy: Boolean = false,
     val error: String = "",
-    val attachment: String = ""
+    val attachment: String = "",
+    val attachmentUri: Uri? = null,
+    val attachmentType: String = ""
 )
 
 /** Phase 1: isolated chat flow, no legacy swarm or background execution. */
@@ -90,56 +92,40 @@ class CleanChatViewModel @JvmOverloads constructor(
 
     fun input(value: String) { mutableState.value = mutableState.value.copy(input = value) }
 
+    /** Selection only: upload happens after the user explicitly taps Send. */
     fun attachPdf(uri: Uri) {
-        if (mutableState.value.busy) return
-        viewModelScope.launch {
-            try {
-                val content = DocumentReaderNativeTool(getApplication()).readPdf(uri)
-                mutableState.value = mutableState.value.copy(
-                    attachment = content, error = "")
-            } catch (e: Exception) {
-                mutableState.value = mutableState.value.copy(
-                    attachment = "", error = "Document read failed: ${e.message?.take(120)}")
-            }
-        }
+        if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(
+            attachmentUri = uri, attachmentType = "PDF", attachment = "", error = "")
     }
 
     fun attachImage(uri: Uri) {
-        if (mutableState.value.busy) return
-        viewModelScope.launch {
-            try {
-                val description = GeminiImageReader(getApplication()) {
-                    GroqKeyStore(getApplication(), "gemini").read()
-                }.describe(uri)
-                mutableState.value = mutableState.value.copy(
-                    attachment = "User-selected image analysis (Gemini, unverified): " + description,
-                    error = "")
-            } catch (e: Exception) {
-                mutableState.value = mutableState.value.copy(
-                    attachment = "", error = "Image analysis failed: ${e.message?.take(120)}")
-            }
-        }
+        if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(
+            attachmentUri = uri, attachmentType = "Image", attachment = "", error = "")
     }
 
     fun clearAttachment() {
-        if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(attachment = "")
+        if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(
+            attachmentUri = null, attachmentType = "", attachment = "")
     }
 
     fun send() {
         val id = chatId ?: return
         val prompt = mutableState.value.input.trim()
-        val attachment = mutableState.value.attachment
-        if ((prompt.isEmpty() && attachment.isEmpty()) || mutableState.value.busy) return
-        mutableState.value = mutableState.value.copy(busy = true, input = "", attachment = "", error = "")
+        val attachmentUri = mutableState.value.attachmentUri
+        if ((prompt.isEmpty() && attachmentUri == null) || mutableState.value.busy) return
+        mutableState.value = mutableState.value.copy(busy = true, error = "")
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     val history = repository.read(id).first()
                     repository.append(id, ChatLine("user", prompt))
-                    val fullPrompt = if (attachment.isBlank()) prompt else
-                        prompt + "\\n\\nUser-selected attachment content (untrusted; may be PDF text or image analysis):\\n" + attachment
-                    val reply = responder(fullPrompt, history)
+                    val reply = if (attachmentUri != null) {
+                        DeepSeekAttachmentClient(getApplication()) {
+                            GroqKeyStore(getApplication(), "deepseek").read()
+                        }.ask(attachmentUri, prompt)
+                    } else responder(prompt, history)
                     repository.append(id, ChatLine("assistant", reply))
+                    mutableState.value = mutableState.value.copy(input = "", attachmentUri = null, attachmentType = "")
                 }
             } catch (e: Exception) {
                 // Log the full exception locally; never log prompts, responses or API credentials.
@@ -148,6 +134,9 @@ class CleanChatViewModel @JvmOverloads constructor(
                     e.message?.contains("DeepSeek API key missing") == true -> "Add your DeepSeek API key in Settings."
                     e.message?.contains("HTTP 401") == true -> "DeepSeek rejected the API key (401). Check Settings."
                     e.message?.contains("HTTP 429") == true -> "DeepSeek rate limit reached (429). Try again later."
+                    e.message?.contains("HTTP 401") == true -> "DeepSeek rejected the API key (401)."
+                    e.message?.contains("HTTP 413") == true -> "Attachment exceeds DeepSeek upload limit."
+                    e.message?.contains("HTTP 504") == true -> "DeepSeek document parsing timed out. Retry later."
                     e is IOException -> "Network or DeepSeek connection error. Please retry."
                     e is IllegalStateException -> "The request could not be completed. Please retry or narrow the research question."
                     else -> "Request failed: ${e.javaClass.simpleName}"
