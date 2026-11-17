@@ -118,7 +118,7 @@ class CleanChatViewModel @JvmOverloads constructor(
             try {
                 withContext(Dispatchers.IO) {
                     val history = repository.read(id).first()
-                    repository.append(id, ChatLine("user", prompt))
+                    repository.append(id, ChatLine("user", if (prompt.isBlank()) "[Attachment]" else prompt))
                     val reply = if (attachmentUri != null) {
                         DeepSeekAttachmentClient(getApplication()) {
                             GroqKeyStore(getApplication(), "deepseek").read()
@@ -134,10 +134,13 @@ class CleanChatViewModel @JvmOverloads constructor(
                     e.message?.contains("DeepSeek API key missing") == true -> "Add your DeepSeek API key in Settings."
                     e.message?.contains("HTTP 401") == true -> "DeepSeek rejected the API key (401). Check Settings."
                     e.message?.contains("HTTP 429") == true -> "DeepSeek rate limit reached (429). Try again later."
-                    e.message?.contains("HTTP 401") == true -> "DeepSeek rejected the API key (401)."
+                    e.message?.contains("Gemini Vision API key") == true -> "Add a Gemini Vision API key in Settings to analyze images or scanned PDFs."
                     e.message?.contains("HTTP 413") == true -> "Attachment exceeds DeepSeek upload limit."
                     e.message?.contains("HTTP 504") == true -> "DeepSeek document parsing timed out. Retry later."
-                    e is IOException -> "Network or DeepSeek connection error. Please retry."
+                    e.message?.contains("Gemini Vision HTTP") == true -> "Gemini Vision request failed: ${e.message?.take(100)}" 
+                    e.message?.contains("DeepSeek analysis HTTP") == true -> "DeepSeek analysis failed: ${e.message?.take(100)}"
+                    e is IOException -> "Attachment processing or network error: ${e.message?.take(120)}" 
+                    e is IllegalArgumentException -> "Attachment cannot be processed: ${e.message?.take(120)}"
                     e is IllegalStateException -> "The request could not be completed. Please retry or narrow the research question."
                     else -> "Request failed: ${e.javaClass.simpleName}"
                 })
