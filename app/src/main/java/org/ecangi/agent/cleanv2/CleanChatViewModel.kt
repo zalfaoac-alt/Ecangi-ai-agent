@@ -31,6 +31,10 @@ import org.ecangi.agent.iaaa.SaveToFileNativeTool
 import org.ecangi.agent.iaaa.ClockNativeTool
 import org.ecangi.agent.iaaa.ReadFileNativeTool
 import org.ecangi.agent.iaaa.WebPageReaderNativeTool
+import org.ecangi.agent.iaaa.PluginRegistry
+import org.ecangi.agent.iaaa.PhotoAccessPlugin
+import org.ecangi.agent.iaaa.EmailAccessPlugin
+import org.ecangi.agent.iaaa.SettingsAccessPlugin
 
 data class CleanChatState(
     val lines: List<ChatLine> = emptyList(),
@@ -46,7 +50,9 @@ data class CleanChatState(
 class CleanChatViewModel @JvmOverloads constructor(
     application: Application,
     private val repository: RoomChatRepository = RoomChatRepository(application),
-    val approvals: SessionToolApproval = SessionToolApproval(),
+    val approvals: SessionToolApproval = SessionToolApproval(
+        setOf("device_photo_access", "device_email_access", "device_settings_access")
+    ),
     private val responder: suspend (String, List<ChatLine>) -> String = { prompt, history ->
         val arithmetic = ArithmeticNativeTool()
         val search = WebSearchNativeTool()
@@ -55,6 +61,14 @@ class CleanChatViewModel @JvmOverloads constructor(
         val reader = ReadFileNativeTool(application)
         val pageReader = WebPageReaderNativeTool()
         val delete = DeleteFileNativeTool(application)
+        val plugins = listOf(
+            PhotoAccessPlugin(application),
+            EmailAccessPlugin(),
+            SettingsAccessPlugin(application)
+        )
+        val registry = PluginRegistry(
+            plugins, plugins.associate { it.id to it.access }, approvals
+        )
         val memory = LongTermMemory(SovereignDatabase.get(application).dao())
         val styleHints = try { memory.communicationStyle() } catch (e: Exception) {
             Log.w("IgnacioCleanV2", "Style inference unavailable: ${e.javaClass.simpleName}")
@@ -100,7 +114,8 @@ class CleanChatViewModel @JvmOverloads constructor(
                 reader.definition.name to ToolPermission.READ_ONLY,
                 pageReader.definition.name to ToolPermission.READ_ONLY,
                 delete.definition.name to ToolPermission.APPROVAL_REQUIRED),
-            approvals
+            approvals,
+            pluginRegistry = registry
         ).run(contextPrompt, history.takeLast(10).map { it.role to it.content }).text
     }
 ) : AndroidViewModel(application) {
