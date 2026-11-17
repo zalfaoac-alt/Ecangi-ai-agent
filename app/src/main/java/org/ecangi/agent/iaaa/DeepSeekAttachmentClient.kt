@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Local preprocessing first; Gemini Vision reads bounded JPEGs for images; DeepSeek reasons
- * over extracted text. PDFs use text extraction only, without OCR or rendering.
+ * over extracted text. PDFs use extracted text first; scanned pages are rendered locally for vision.
  */
 class DeepSeekAttachmentClient(
     private val context: Context,
@@ -41,11 +41,16 @@ class DeepSeekAttachmentClient(
                 val result = processor.pdf(uri)
                 if (result.pages.isEmpty()) throw IOException("PDF contains no readable pages")
                 val pageEvidence = result.pages.mapNotNull { page ->
-                    page.extractedText?.takeIf { it.isNotBlank() }?.let { "Page ${page.number}:\n$it" }
+                    val text = page.extractedText.orEmpty()
+                    val scanned = page.jpeg?.let { jpeg ->
+                        vision(jpeg, "Transcribe all visible text on PDF page ${page.number}. Describe relevant figures and mark unreadable content.")
+                    }.orEmpty()
+                    listOf(text, scanned).filter { it.isNotBlank() }
+                        .joinToString("\n")
+                        .takeIf { it.isNotBlank() }
+                        ?.let { "Page ${page.number}:\n$it" }
                 }
-                if (pageEvidence.isEmpty()) throw IOException(
-                    "PDF has no extractable text. Scanned PDFs require OCR, which is not enabled in this version."
-                )
+                if (pageEvidence.isEmpty()) throw IOException("PDF has no readable content")
                 pageEvidence.joinToString("\n\n") +
                     if (result.truncated) "\n[Only first ${result.pages.size} pages processed; document truncated]" else ""
             }
