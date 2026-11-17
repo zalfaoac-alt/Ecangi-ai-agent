@@ -14,10 +14,12 @@ import java.util.concurrent.TimeUnit
 /** Public HTTPS page reader. Never follows redirects to internal network destinations. */
 class WebPageReaderNativeTool(
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .dns(Dns { hostname ->
+        .dns(object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> {
             val resolved = Dns.SYSTEM.lookup(hostname)
             require(resolved.isNotEmpty() && resolved.all { isPublicIpv4(it) }) { "Non-public DNS target" }
-            resolved
+            return resolved
+            }
         })
         .followRedirects(false).followSslRedirects(false)
         .callTimeout(20, TimeUnit.SECONDS).build()
