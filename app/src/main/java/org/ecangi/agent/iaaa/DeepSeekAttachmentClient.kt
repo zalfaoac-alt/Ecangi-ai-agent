@@ -32,7 +32,9 @@ class DeepSeekAttachmentClient(
         .build()
     private val processor = AttachmentPreprocessor(context)
 
-    suspend fun ask(uri: Uri, question: String): String = withContext(Dispatchers.IO) {
+    data class AttachmentAnswer(val reply: String, val evidence: String)
+
+    suspend fun ask(uri: Uri, question: String): AttachmentAnswer = withContext(Dispatchers.IO) {
         if (uri.scheme != "content") throw IOException("Select a document from Android file picker")
         val mime = context.contentResolver.getType(uri).orEmpty()
         val evidence = when {
@@ -73,13 +75,14 @@ class DeepSeekAttachmentClient(
             .header("Authorization", "Bearer $key")
             .post(prompt.toString().toRequestBody("application/json".toMediaType()))
             .build()
-        client.newCall(request).execute().use { response ->
+        val answer = client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IOException("DeepSeek analysis HTTP ${response.code}: ${body.take(250)}")
             JSONObject(body).getJSONArray("choices").getJSONObject(0)
                 .getJSONObject("message").optString("content").trim()
                 .ifBlank { throw IOException("DeepSeek returned empty analysis") }
         }
+        AttachmentAnswer(answer, evidence.take(12000))
     }
 
     private fun vision(jpeg: ByteArray, instruction: String): String {
@@ -94,19 +97,58 @@ class DeepSeekAttachmentClient(
                 .put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP))))
         val body = JSONObject().put("contents",
             JSONArray().put(JSONObject().put("parts", parts)))
-        val request = Request.Builder()
-            .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
-            .header("x-goog-api-key", key)
-            .post(body.toString().toRequestBody("application/json".toMediaType()))
-            .build()
-        return client.newCall(request).execute().use { response ->
-            val responseBody = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw IOException("Gemini Vision HTTP ${response.code}: ${responseBody.take(250)}")
-            val partsResult = JSONObject(responseBody).getJSONArray("candidates")
-                .getJSONObject(0).getJSONObject("content").getJSONArray("parts")
-            (0 until partsResult.length()).joinToString("\n") {
-                partsResult.getJSONObject(it).optString("text")
-            }.trim().take(12000).ifBlank { throw IOException("Vision returned no text") }
+        // Resolve models from this API key's live catalog; avoid hardcoded stale IDs.
+        val catalog = Request.Builder()
+            .url("https://generativelanguage.googleapis.com/v1beta/models")
+            .header("x-goog-api-key", key).get().build()
+        val models = client.newCall(catalog).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IOException("Gemini model discovery HTTP ${response.code}")
+            JSONObject(raw).optJSONArray("models") ?: throw IOException("Gemini model catalog unavailable")
         }
+        val candidates = (0 until models.length()).map { models.getJSONObject(it) }
+            .filter { model ->
+                val methods = model.optJSONArray("supportedGenerationMethods") ?: JSONArray()
+                (0 until methods.length()).any { methods.optString(it) == "generateContent" } &&
+                    model.optString("name").contains("gemini") &&
+                    model.optString("name").contains("flash") &&
+                    !model.optString("name").contains("embedding")
+            }
+            .sortedBy { model ->
+                val name = model.optString("name")
+                when {
+                    name.endsWith("gemini-2.5-flash") -> 0
+                    name.endsWith("gemini-2.0-flash") -> 1
+                    name.contains("flash-lite") -> 2
+                    else -> 3
+                }
+            }
+        if (candidates.isEmpty()) throw IOException("No Gemini Flash generateContent model available for this API key")
+        var lastError = "No model accepted the request"
+        for (model in candidates.take(5)) {
+            val name = model.getString("name")
+            val request = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/$name:generateContent")
+                .header("x-goog-api-key", key)
+                .post(body.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            val answer = client.newCall(request).execute().use { response ->
+                val responseBody = response.body?.string().orEmpty()
+                if (response.code == 404) {
+                    lastError = "Model $name unavailable (404)"
+                    null
+                } else {
+                    if (!response.isSuccessful) throw IOException("Gemini Vision HTTP ${response.code}: ${responseBody.take(200)}")
+                    val partsResult = JSONObject(responseBody).getJSONArray("candidates")
+                        .getJSONObject(0).getJSONObject("content").getJSONArray("parts")
+                    (0 until partsResult.length()).joinToString("\\n") {
+                        partsResult.getJSONObject(it).optString("text")
+                    }.trim().take(12000).ifBlank { throw IOException("Vision returned no text") }
+                }
+            }
+            if (answer != null) return answer
+        }
+        throw IOException("Gemini Vision: $lastError")
+
     }
 }
