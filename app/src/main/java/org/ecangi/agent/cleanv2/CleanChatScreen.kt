@@ -102,12 +102,17 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.attachPdf(uri)
     }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.attachImage(uri)
+    }
     val scope = rememberCoroutineScope()
     val checkpoint by remember(context) { TaskCheckpointDatabase.get(context).checkpoints().latest() }
         .collectAsState(initial = null)
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
+    val geminiKeyStore = remember(context) { GroqKeyStore(context, "gemini") }
     var showSettings by remember { mutableStateOf(false) }
     var keyDraft by remember { mutableStateOf("") }
+    var geminiKeyDraft by remember { mutableStateOf("") }
     var settingsError by remember { mutableStateOf("") }
     var keyConfigured by remember { mutableStateOf(false) }
 
@@ -116,6 +121,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
         try {
             keyConfigured = keyStore.read().isNotBlank()
             keyDraft = ""
+            geminiKeyDraft = ""
         } catch (e: Exception) {
             settingsError = "Unable to read secure key storage: ${e.javaClass.simpleName}"
         }
@@ -151,6 +157,14 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedTextField(
+                        value = geminiKeyDraft,
+                        onValueChange = { geminiKeyDraft = it },
+                        label = { Text("Gemini Vision API key (optional)") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     if (settingsError.isNotBlank()) {
                         Text(settingsError, color = MaterialTheme.colorScheme.error)
                     }
@@ -159,12 +173,18 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
             confirmButton = {
                 TextButton(onClick = {
                     val value = keyDraft.trim()
-                    if (value.isBlank()) {
+                    if (value.isBlank() && geminiKeyDraft.isBlank()) {
                         settingsError = "Enter a key before saving."
                     } else {
                         try {
-                            keyStore.save(value)
-                            check(keyStore.read() == value) { "Key verification failed" }
+                            if (value.isNotBlank()) {
+                                keyStore.save(value)
+                                check(keyStore.read() == value) { "Key verification failed" }
+                            }
+                            if (geminiKeyDraft.isNotBlank()) {
+                                geminiKeyStore.save(geminiKeyDraft.trim())
+                                check(geminiKeyStore.read() == geminiKeyDraft.trim()) { "Gemini key verification failed" }
+                            }
                             keyConfigured = true
                             keyDraft = ""
                             settingsError = ""
@@ -209,13 +229,15 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     }
                     if (state.attachment.isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("PDF attached", modifier = Modifier.weight(1f))
+                            Text("Attachment ready", modifier = Modifier.weight(1f))
                             TextButton(onClick = vm::clearAttachment) { Text("Remove") }
                         }
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
                         TextButton(onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
-                            enabled = !state.busy) { Text("📎") }
+                            enabled = !state.busy) { Text("📎 PDF") }
+                        TextButton(onClick = { imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
+                            enabled = !state.busy) { Text("Image") }
                         OutlinedTextField(
                             value = state.input, onValueChange = vm::input,
                             modifier = Modifier.weight(1f),
