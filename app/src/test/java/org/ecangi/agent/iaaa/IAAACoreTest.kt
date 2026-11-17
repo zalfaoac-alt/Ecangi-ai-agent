@@ -175,4 +175,24 @@ class IAAACoreTest {
         assertEquals("DUPLICATE_READ_CALL", result.toolResults[1].output)
     }
 
+    @Test fun plannerPromptRequiresSequentialVerificationWithinBoundedRounds() = runBlocking {
+        val provider = ScriptedProvider(listOf(ModelTurn("Done")))
+        val result = core(provider).run("Perform a complex multi-step task")
+        val system = provider.observed.first().getJSONObject(0).getString("content")
+        assertTrue(system.contains("break it into sub-tasks"))
+        assertTrue(system.contains("verify each result"))
+        assertEquals("Done", result.text)
+    }
+
+    @Test fun regressionArithmeticToolStillReturnsExpectedValue() = runBlocking {
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("math1", "arithmetic",
+                """{"operation":"add","a":20,"b":22}"""))),
+            ModelTurn("42")
+        ))
+        val result = core(provider).run("Calculate 20 + 22")
+        assertTrue(result.toolResults.single().success)
+        assertEquals(42.0, JSONObject(result.toolResults.single().output).getDouble("result"), 0.0)
+    }
+
 }
