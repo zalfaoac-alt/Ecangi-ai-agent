@@ -46,9 +46,18 @@ class WebPageReaderNativeTool(
                 val type = response.header("Content-Type").orEmpty().lowercase()
                 check(type.contains("text/html") || type.contains("text/plain")) { "Unsupported content type" }
                 val body = response.body ?: error("Empty response")
-                val limited = body.byteStream().use { it.readNBytes(300_000) }
+                val limited = body.byteStream().use { input ->
+                    val out = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    while (out.size() < 300_000) {
+                        val n = input.read(buffer, 0, minOf(buffer.size, 300_000 - out.size()))
+                        if (n < 0) break
+                        out.write(buffer, 0, n)
+                    }
+                    out.toByteArray()
+                }
                 val html = limited.toString(Charsets.UTF_8)
-                val title = Regex("<title[^>]*>(.*?)</title>", RegexOption.IGNORE_CASE or RegexOption.DOT_MATCHES_ALL)
+                val title = Regex("<title[^>]*>(.*?)</title>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
                     .find(html)?.groupValues?.get(1)?.let(::clean).orEmpty().take(300)
                 val text = clean(html.replace(Regex("<(script|style|nav|footer)[^>]*>.*?</\\1>",
                     RegexOption.IGNORE_CASE or RegexOption.DOT_MATCHES_ALL), " "))
