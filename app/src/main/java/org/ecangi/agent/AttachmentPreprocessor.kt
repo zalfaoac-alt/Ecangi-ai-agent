@@ -27,14 +27,14 @@ class AttachmentPreprocessor(private val context: Context) {
     data class Page(val number: Int, val extractedText: String?, val jpeg: ByteArray?)
     data class Result(val pages: List<Page>, val truncated: Boolean)
 
-    suspend fun image(uri: Uri, maxSide: Int = 3072): ByteArray =
+    suspend fun image(uri: Uri, maxSide: Int = 1600): ByteArray =
         withContext(Dispatchers.IO) {
-            require(maxSide in 256..4096)
+            require(maxSide in 256..2048)
             // Some document providers expose a non-repeatable stream. Copy once,
             // then decode bounds and pixels from the same local file.
             val file = File.createTempFile("image-", ".bin", context.cacheDir)
             try {
-                copyUriToFile(uri, file, 100L * 1024 * 1024)
+                copyUriToFile(uri, file, 30L * 1024 * 1024)
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(file.absolutePath, bounds)
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0)
@@ -47,13 +47,13 @@ class AttachmentPreprocessor(private val context: Context) {
             } finally { file.delete() }
         }
 
-    suspend fun pdf(uri: Uri, maxPages: Int = 200): Result =
+    suspend fun pdf(uri: Uri, maxPages: Int = 12): Result =
         withContext(Dispatchers.IO) {
-            require(maxPages in 1..1000)
+            require(maxPages in 1..50)
             PDFBoxResourceLoader.init(context.applicationContext)
             val file = File.createTempFile("attachment-", ".pdf", context.cacheDir)
             try {
-                copyUriToFile(uri, file, 100L * 1024 * 1024)
+                copyUriToFile(uri, file, 30L * 1024 * 1024)
                 val textPages = PDDocument.load(file, MemoryUsageSetting.setupTempFileOnly()).use { doc ->
                     (1..minOf(doc.numberOfPages, maxPages)).map { page ->
                         PDFTextStripper().apply {
@@ -108,7 +108,7 @@ class AttachmentPreprocessor(private val context: Context) {
                         val count = source.read(buffer)
                         if (count < 0) break
                         total += count
-                        if (total > limit) throw IOException("Attachment exceeds 100 MB local processing limit")
+                        if (total > limit) throw IOException("Attachment exceeds 30 MB local processing limit")
                         output.write(buffer, 0, count)
                     }
                 }
