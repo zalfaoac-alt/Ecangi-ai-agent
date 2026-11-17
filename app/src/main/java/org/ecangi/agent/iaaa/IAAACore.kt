@@ -81,7 +81,7 @@ class NativeToolOrchestrator(
                     throw IllegalStateException("Required tool was not executed: $requireTool")
                 }
                 val text = reply.content?.trim().orEmpty()
-                check(text.isNotEmpty()) { "Empty final model response" }
+                if (text.isEmpty()) return partialAnswer(observations, round, "The model returned an empty response")
                 return AgentAnswer(text, observations.toList(), round)
             }
             check(reply.toolCalls.size <= maxCallsPerRound) { "Too many tool calls" }
@@ -106,7 +106,51 @@ class NativeToolOrchestrator(
                         .put("output", record.output.take(8000)).toString()))
             }
         }
-        throw IllegalStateException("Tool loop exceeded $maxRounds model rounds")
+        return partialAnswer(observations, maxRounds, "Research reached its tool-round limit")
+    }
+
+    /** Preserve evidence without presenting raw tool output as a verified research conclusion. */
+    private fun partialAnswer(
+        observations: List<ToolExecutionRecord>,
+        rounds: Int,
+        reason: String
+    ): AgentAnswer {
+        val evidence = observations.filter { it.success && permissions[it.name] == ToolPermission.READ_ONLY }
+            .takeLast(5)
+            .mapNotNull { record ->
+                val safe = try {
+                    val value = JSONObject(record.output)
+                    when (record.name) {
+                        "web_search" -> {
+                            val rows = value.optJSONArray("results")
+                            if (rows == null || rows.length() == 0) null else {
+                                val items = (0 until minOf(rows.length(), 3)).mapNotNull { index ->
+                                    val hit = rows.optJSONObject(index) ?: return@mapNotNull null
+                                    val title = hit.optString("title").take(180)
+                                    val url = hit.optString("url").take(500)
+                                    if (title.isBlank() || !url.startsWith("https://")) null
+                                    else "- " + title + ": " + url
+                                }
+                                items.joinToString("\n").takeIf { it.isNotBlank() }
+                            }
+                        }
+                        "read_web_page" -> {
+                            val url = value.optString("url")
+                            val title = value.optString("title").take(180)
+                            val excerpt = value.optString("text").take(600)
+                            if (!url.startsWith("https://") || excerpt.isBlank()) null
+                            else "Page: " + title + "\nSource: " + url.take(500) +
+                                "\nExtract (unverified): " + excerpt
+                        }
+                        else -> null
+                    }
+                } catch (_: Exception) { null }
+                safe
+            }
+        val note = "Partial research only ($reason). The following are unverified source extracts, not a final answer."
+        val body = if (evidence.isEmpty()) "$note No usable research results were retrieved. Please retry with a narrower query."
+                   else "$note\n\n" + evidence.joinToString("\n\n")
+        return AgentAnswer(body, observations.toList(), rounds)
     }
 
     private suspend fun executeOne(call: NativeToolCall): ToolExecutionRecord {
