@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Dns
 import org.json.JSONObject
 import java.net.InetAddress
 import java.net.URI
@@ -13,6 +14,11 @@ import java.util.concurrent.TimeUnit
 /** Public HTTPS page reader. Never follows redirects to internal network destinations. */
 class WebPageReaderNativeTool(
     private val client: OkHttpClient = OkHttpClient.Builder()
+        .dns(Dns { hostname ->
+            val resolved = Dns.SYSTEM.lookup(hostname)
+            require(resolved.isNotEmpty() && resolved.all { isPublicIpv4(it) }) { "Non-public DNS target" }
+            resolved
+        })
         .followRedirects(false).followSslRedirects(false)
         .callTimeout(20, TimeUnit.SECONDS).build()
 ) : NativeTool {
@@ -31,7 +37,7 @@ class WebPageReaderNativeTool(
         // Resolve and reject every non-public address, including DNS rebinding targets.
         val addresses = InetAddress.getAllByName(host)
         require(addresses.isNotEmpty() && addresses.all { address ->
-            !address.isAnyLocalAddress && !address.isLoopbackAddress &&
+            isPublicIpv4(address) && !address.isAnyLocalAddress && !address.isLoopbackAddress &&
             !address.isLinkLocalAddress && !address.isSiteLocalAddress &&
             !address.isMulticastAddress && address.address.size == 4 &&
             (address.address[0].toInt() and 255) !in listOf(0, 10, 127) &&
@@ -66,6 +72,21 @@ class WebPageReaderNativeTool(
                     .put("truncated", limited.size >= 300_000 || text.length >= 12_000).toString()
             }
         } catch (e: CancellationException) { throw e }
+    }
+
+    companion object {
+        private fun isPublicIpv4(address: InetAddress): Boolean {
+            val b = address.address
+            if (b.size != 4 || address.isAnyLocalAddress || address.isLoopbackAddress ||
+                address.isLinkLocalAddress || address.isSiteLocalAddress || address.isMulticastAddress) return false
+            val a = b[0].toInt() and 255
+            val second = b[1].toInt() and 255
+            return a !in listOf(0, 10, 127) && a in 1..223 &&
+                !(a == 100 && second in 64..127) &&
+                !(a == 169 && second == 254) &&
+                !(a == 192 && second == 0) &&
+                !(a == 198 && second in 18..19)
+        }
     }
 
     private fun clean(value: String) = value.replace(Regex("<[^>]*>"), " ")
