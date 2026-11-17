@@ -1,0 +1,4 @@
+Recovery baseline: clean-v2/phase-1 @ 8a838b337b297b81ecb8f7bd62ba1a0c3266e523
+Single launcher: CleanChatActivity; legacy MainActivity retained as non-launcher.
+Attachment preprocessing: local bounded JPEG and per-page PDF text/render; Gemini Vision for raster content; DeepSeek for reasoning.
+Do not merge without CI success and device verification.
