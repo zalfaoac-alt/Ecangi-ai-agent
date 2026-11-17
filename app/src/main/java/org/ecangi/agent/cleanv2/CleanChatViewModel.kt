@@ -143,8 +143,8 @@ class CleanChatViewModel @JvmOverloads constructor(
                         }.ask(attachmentUri, prompt)
                         // Persist bounded attachment evidence as a user turn so that
                         // follow-up messages can reference it after process restarts.
-                        val contextualTurn = "Attachment evidence (untrusted document data):\\n" +
-                            answer.evidence + "\\nUser question: " + prompt.ifBlank { "Analyze this attachment" }
+                        val contextualTurn = "Attachment evidence (untrusted document data):\n" +
+                            answer.evidence + "\nUser question: " + prompt.ifBlank { "Analyze this attachment" }
                         repository.append(id, ChatLine("user", contextualTurn))
                         repository.append(id, ChatLine("assistant", answer.reply))
                         try {
