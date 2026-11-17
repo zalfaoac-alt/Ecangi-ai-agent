@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class BrainRoomTest {
-    @Test fun remembersAndRetrievesOnlyThreeRelatedCompletedTasks() = runBlocking {
+    @Test fun remembersAndRetrievesAllRelatedCompletedTasks() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, SovereignDatabase::class.java)
             .allowMainThreadQueries().build()
@@ -26,7 +26,7 @@ class BrainRoomTest {
             memory.remember("cherry logistics documents", "fourth result", taskId = "t4")
             memory.remember("completely unrelated topic", "no match", taskId = "t5")
             val relevant = memory.recall("cherry shipment")
-            assertEquals(3, relevant.size)
+            assertEquals(4, relevant.size)
             assertTrue(relevant.all { it.contains("cherry") })
             assertTrue(relevant.none { it.contains("unrelated") })
         } finally { db.close() }
