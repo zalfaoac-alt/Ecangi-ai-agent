@@ -99,6 +99,9 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
         }
         exportFile = null
     }
+    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.attachPdf(uri)
+    }
     val scope = rememberCoroutineScope()
     val checkpoint by remember(context) { TaskCheckpointDatabase.get(context).checkpoints().latest() }
         .collectAsState(initial = null)
@@ -127,7 +130,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     if (pendingApproval != null) {
         val request = pendingApproval!!
         AlertDialog(onDismissRequest = { vm.decideApproval(request.id, false) },
-            title = { Text("Approve file save?") },
+            title = { Text(if (request.tool == "delete_saved_file") "Approve permanent deletion?" else "Approve file save?") },
             text = { Column { Text("Filename: ${request.filename}"); Text(request.preview) } },
             confirmButton = { TextButton(onClick = { vm.decideApproval(request.id, true) }) { Text("Approve") } },
             dismissButton = { TextButton(onClick = { vm.decideApproval(request.id, false) }) { Text("Deny") } })
@@ -204,7 +207,15 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     if (state.error.isNotBlank()) {
                         Text(state.error, color = MaterialTheme.colorScheme.error)
                     }
+                    if (state.attachment.isNotBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("PDF attached", modifier = Modifier.weight(1f))
+                            TextButton(onClick = vm::clearAttachment) { Text("Remove") }
+                        }
+                    }
                     Row(verticalAlignment = Alignment.Bottom) {
+                        TextButton(onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
+                            enabled = !state.busy) { Text("📎") }
                         OutlinedTextField(
                             value = state.input, onValueChange = vm::input,
                             modifier = Modifier.weight(1f),
@@ -216,7 +227,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Button(onClick = vm::send,
-                            enabled = !state.busy && state.input.isNotBlank(),
+                            enabled = !state.busy && (state.input.isNotBlank() || state.attachment.isNotBlank()),
                             shape = RoundedCornerShape(18.dp)) { Text("Send") }
                             TextButton(onClick = {
                                 scope.launch {
