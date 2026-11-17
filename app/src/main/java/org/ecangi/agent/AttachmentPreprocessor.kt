@@ -3,7 +3,10 @@ package org.ecangi.agent
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
@@ -27,19 +30,21 @@ class AttachmentPreprocessor(private val context: Context) {
     suspend fun image(uri: Uri, maxSide: Int = 1600): ByteArray =
         withContext(Dispatchers.IO) {
             require(maxSide in 256..2048)
-            val resolver = context.contentResolver
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                ?: throw IOException("Cannot open image")
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("Invalid image dimensions")
-            val sample = sampleSize(bounds.outWidth, bounds.outHeight, maxSide)
-            val bitmap = resolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply {
-                    inSampleSize = sample
+            // Some document providers expose a non-repeatable stream. Copy once,
+            // then decode bounds and pixels from the same local file.
+            val file = File.createTempFile("image-", ".bin", context.cacheDir)
+            try {
+                copyUriToFile(uri, file, 30L * 1024 * 1024)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.absolutePath, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0)
+                    throw IOException("Cannot decode selected image (unsupported or damaged format)")
+                val bitmap = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxSide)
                     inPreferredConfig = Bitmap.Config.RGB_565
-                })
-            } ?: throw IOException("Image decoding failed")
-            try { encodeScaled(bitmap, maxSide) } finally { bitmap.recycle() }
+                }) ?: throw IOException("Image decoding failed")
+                try { encodeScaled(bitmap, maxSide) } finally { bitmap.recycle() }
+            } finally { file.delete() }
         }
 
     suspend fun pdf(uri: Uri, maxPages: Int = 12): Result =
@@ -48,20 +53,7 @@ class AttachmentPreprocessor(private val context: Context) {
             PDFBoxResourceLoader.init(context.applicationContext)
             val file = File.createTempFile("attachment-", ".pdf", context.cacheDir)
             try {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    file.outputStream().use { output ->
-                        val buffer = ByteArray(8192)
-                        var total = 0L
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            if (total > 30L * 1024 * 1024)
-                                throw IOException("PDF exceeds 30 MB preprocessing limit")
-                            output.write(buffer, 0, count)
-                        }
-                    }
-                } ?: throw IOException("Cannot open PDF")
+                copyUriToFile(uri, file, 30L * 1024 * 1024)
                 val textPages = PDDocument.load(file, MemoryUsageSetting.setupTempFileOnly()).use { doc ->
                     (1..minOf(doc.numberOfPages, maxPages)).map { page ->
                         PDFTextStripper().apply {
@@ -70,13 +62,61 @@ class AttachmentPreprocessor(private val context: Context) {
                         }.getText(doc).trim()
                     } to doc.numberOfPages
                 }
-                // Text-only PDF processing. Scanned pages require a separate OCR feature.
-                val pages = textPages.first.mapIndexed { index, text ->
-                    Page(index + 1, text.ifBlank { null }, null)
+                val pages = mutableListOf<Page>()
+                // Render only pages without meaningful extractable text.
+                // The temporary JPEG is bounded and never sends raw PDF bytes.
+                if (textPages.first.any { it.length < 30 }) {
+                    ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+                        PdfRenderer(fd).use { renderer ->
+                            textPages.first.forEachIndexed { index, text ->
+                                if (text.length >= 30) {
+                                    pages.add(Page(index + 1, text, null))
+                                } else {
+                                    renderer.openPage(index).use { page ->
+                                        val ratio = minOf(2f, 1600f / max(page.width, page.height))
+                                        val width = max(1, (page.width * ratio).roundToInt())
+                                        val height = max(1, (page.height * ratio).roundToInt())
+                                        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
+                                        try {
+                                            bitmap.eraseColor(Color.WHITE)
+                                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                            pages.add(Page(index + 1, text.ifBlank { null }, encodeScaled(bitmap, 1600)))
+                                        } finally { bitmap.recycle() }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    textPages.first.forEachIndexed { index, text ->
+                        pages.add(Page(index + 1, text, null))
+                    }
                 }
                 Result(pages, textPages.second > maxPages)
             } finally { file.delete() }
         }
+
+    private fun copyUriToFile(uri: Uri, destination: File, limit: Long) {
+        try {
+            val input = context.contentResolver.openInputStream(uri)
+                ?: throw IOException("Selected file is not accessible")
+            input.use { source ->
+                destination.outputStream().use { output ->
+                    val buffer = ByteArray(8192)
+                    var total = 0L
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > limit) throw IOException("Attachment exceeds 30 MB local processing limit")
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+        } catch (e: SecurityException) {
+            throw IOException("File access permission expired. Select the attachment again.", e)
+        }
+    }
 
     companion object {
         internal fun sampleSize(width: Int, height: Int, maxSide: Int): Int {
