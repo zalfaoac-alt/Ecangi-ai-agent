@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContentValues
 import android.provider.MediaStore
 import android.os.Environment
+import android.os.Build
 import java.io.File
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,6 +49,7 @@ private fun exportSavedFile(context: Context, filename: String): Boolean {
     val root = File(context.filesDir, "agent_outputs").canonicalFile
     val source = File(root, filename).canonicalFile
     if (source.parentFile != root || !source.isFile) return false
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
     val resolver = context.contentResolver
     val values = ContentValues().apply {
         put(MediaStore.Downloads.DISPLAY_NAME, filename)
