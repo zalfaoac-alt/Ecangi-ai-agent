@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.MediaStore
@@ -105,11 +106,12 @@ class OpenSystemSettingsPlugin(private val context: Context) : BasePlugin {
     override val id = "device_open_settings"
     override val access = PluginAccess.DEVICE_WRITE
     override val definition = ToolDefinition(
-        id, "After explicit user approval, open Android Settings for manual user changes.",
+        id, "After explicit user approval, open this app\'s Android settings for manual permission changes.",
         JSONObject("""{"type":"object","properties":{},"additionalProperties":false}""")
     )
     override suspend fun execute(arguments: JSONObject): String = withContext(Dispatchers.Main) {
-        val intent = Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
         JSONObject().put("settings_ui_opened", true)
             .put("settings_modified", false).toString()
