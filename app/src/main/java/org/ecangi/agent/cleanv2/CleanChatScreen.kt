@@ -227,9 +227,9 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     if (state.error.isNotBlank()) {
                         Text(state.error, color = MaterialTheme.colorScheme.error)
                     }
-                    if (state.attachment.isNotBlank()) {
+                    if (state.attachmentUri != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Attachment ready", modifier = Modifier.weight(1f))
+                            Text("${state.attachmentType} selected — upload on Send", modifier = Modifier.weight(1f))
                             TextButton(onClick = vm::clearAttachment) { Text("Remove") }
                         }
                     }
@@ -252,7 +252,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         Button(
                             onClick = vm::send,
                             enabled = !state.busy &&
-                                (state.input.isNotBlank() || state.attachment.isNotBlank()),
+                                (state.input.isNotBlank() || state.attachmentUri != null),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             shape = RoundedCornerShape(18.dp)
                         ) { Text("Send") }
