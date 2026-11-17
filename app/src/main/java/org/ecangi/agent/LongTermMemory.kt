@@ -47,7 +47,7 @@ class LongTermMemory(private val dao: SovereignDao) {
             .filter { it.role == "user" }
             .take(24).map { it.content.take(500) }.toList()
         if (userLines.isEmpty()) return "No established historical style; follow the current request."
-        val arabic = userLines.count { text -> text.any { it in '\\u0600'..'\\u06FF' } }
+        val arabic = userLines.count { text -> text.any { it in '\u0600'..'\u06FF' } }
         val english = userLines.size - arabic
         val avgLength = userLines.sumOf { it.length } / userLines.size
         val conciseRequests = userLines.count { text ->
