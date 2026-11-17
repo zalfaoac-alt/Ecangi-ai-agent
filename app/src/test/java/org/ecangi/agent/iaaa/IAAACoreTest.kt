@@ -116,5 +116,63 @@ class IAAACoreTest {
         assertTrue(result.text.contains("https://example.org/article"))
         assertTrue(result.text.contains("unverified"))
     }
-}
+    @Test fun longResearchContinuesBeyondFiveRoundsAndReturnsFinalAnswer() = runBlocking {
+        val research = object : NativeTool {
+            override val definition = ToolDefinition("web_search", "Search", JSONObject("""{"type":"object"}"""))
+            override suspend fun execute(arguments: JSONObject): String =
+                """{"results":[{"title":"Evidence","url":"https://example.org/source"}]}"""
+        }
+        val replies = (1..7).map { i ->
+            ModelTurn(null, listOf(NativeToolCall("call_$i", "web_search", """{"query":"topic $i"}""")))
+        } + ModelTurn("Verified synthesis with citations")
+        val provider = ScriptedProvider(replies)
+        val result = NativeToolOrchestrator(provider, listOf(research),
+            mapOf("web_search" to ToolPermission.READ_ONLY)).run("Investigate seven independent queries")
+        assertEquals(8, result.modelRounds)
+        assertEquals(7, result.toolResults.size)
+        assertEquals("Verified synthesis with citations", result.text)
+    }
 
+    @Test fun networkFailureAfterEvidenceReturnsPartialReport() = runBlocking {
+        val research = object : NativeTool {
+            override val definition = ToolDefinition("web_search", "Search", JSONObject("""{"type":"object"}"""))
+            override suspend fun execute(arguments: JSONObject): String =
+                """{"results":[{"title":"Source A","url":"https://example.org/source-a"}]}"""
+        }
+        val provider = object : LLMProvider {
+            var calls = 0
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                calls++
+                if (calls > 1) throw java.io.IOException("temporary timeout")
+                return ModelTurn(null, listOf(NativeToolCall("first", "web_search", "{}")))
+            }
+        }
+        val result = NativeToolOrchestrator(provider, listOf(research),
+            mapOf("web_search" to ToolPermission.READ_ONLY)).run("research")
+        assertEquals(4, provider.calls)
+        assertTrue(result.text.contains("Partial research only"))
+        assertTrue(result.text.contains("https://example.org/source-a"))
+        assertEquals(1, result.toolResults.size)
+    }
+
+    @Test fun repeatedReadCallIsNotExecutedTwice() = runBlocking {
+        var executions = 0
+        val research = object : NativeTool {
+            override val definition = ToolDefinition("web_search", "Search", JSONObject("""{"type":"object"}"""))
+            override suspend fun execute(arguments: JSONObject): String {
+                executions++
+                return """{"results":[{"title":"Source A","url":"https://example.org/a"}]}"""
+            }
+        }
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("one", "web_search", "{}"))),
+            ModelTurn(null, listOf(NativeToolCall("two", "web_search", "{}"))),
+            ModelTurn("done")
+        ))
+        val result = NativeToolOrchestrator(provider, listOf(research),
+            mapOf("web_search" to ToolPermission.READ_ONLY)).run("research")
+        assertEquals(1, executions)
+        assertEquals("DUPLICATE_READ_CALL", result.toolResults[1].output)
+    }
+
+}
