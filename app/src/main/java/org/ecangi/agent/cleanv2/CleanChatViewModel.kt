@@ -23,6 +23,7 @@ import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.SaveToFileNativeTool
 import org.ecangi.agent.iaaa.ClockNativeTool
 import org.ecangi.agent.iaaa.ReadFileNativeTool
+import org.ecangi.agent.iaaa.WebPageReaderNativeTool
 
 data class CleanChatState(
     val lines: List<ChatLine> = emptyList(),
@@ -42,14 +43,16 @@ class CleanChatViewModel @JvmOverloads constructor(
         val save = SaveToFileNativeTool(application)
         val clock = ClockNativeTool()
         val reader = ReadFileNativeTool(application)
+        val pageReader = WebPageReaderNativeTool()
         NativeToolOrchestrator(
             DeepSeekNativeProvider({ GroqKeyStore(application, "deepseek").read() }),
-            listOf(arithmetic, search, save, clock, reader),
+            listOf(arithmetic, search, save, clock, reader, pageReader),
             mapOf(arithmetic.definition.name to ToolPermission.READ_ONLY,
                 search.definition.name to ToolPermission.READ_ONLY,
                 save.definition.name to ToolPermission.APPROVAL_REQUIRED,
                 clock.definition.name to ToolPermission.READ_ONLY,
-                reader.definition.name to ToolPermission.READ_ONLY),
+                reader.definition.name to ToolPermission.READ_ONLY,
+                pageReader.definition.name to ToolPermission.READ_ONLY),
             approvals
         ).run(prompt, history.takeLast(10).map { it.role to it.content }).text
     }
