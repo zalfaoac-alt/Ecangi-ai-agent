@@ -1,6 +1,7 @@
 package org.ecangi.agent.cleanv2
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -96,11 +97,14 @@ class CleanChatViewModel @JvmOverloads constructor(
                     repository.append(id, ChatLine("assistant", reply))
                 }
             } catch (e: Exception) {
+                // Log the full exception locally; never log prompts, responses or API credentials.
+                Log.e("IgnacioCleanV2", "Chat request failed: ${e.javaClass.simpleName}: ${e.message?.take(240)}", e)
                 mutableState.value = mutableState.value.copy(error = when {
                     e.message?.contains("DeepSeek API key missing") == true -> "Add your DeepSeek API key in Settings."
                     e.message?.contains("HTTP 401") == true -> "DeepSeek rejected the API key (401). Check Settings."
                     e.message?.contains("HTTP 429") == true -> "DeepSeek rate limit reached (429). Try again later."
                     e is IOException -> "Network or DeepSeek connection error. Please retry."
+                    e is IllegalStateException -> "The request could not be completed. Please retry or narrow the research question."
                     else -> "Request failed: ${e.javaClass.simpleName}"
                 })
             } finally {
