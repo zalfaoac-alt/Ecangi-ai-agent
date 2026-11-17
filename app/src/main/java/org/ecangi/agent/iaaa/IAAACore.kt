@@ -44,19 +44,21 @@ class NativeToolOrchestrator(
     private val authorization: ToolAuthorization = DenyAllAuthorizations(),
     private val maxRounds: Int = 12,
     private val maxCallsPerRound: Int = 8,
-    private val maxTotalToolCalls: Int = 48
+    private val maxTotalToolCalls: Int = 48,
+    private val pluginRegistry: PluginRegistry? = null
 ) {
     private val registered = tools.associateBy { it.definition.name }
     init {
         require(registered.size == tools.size) { "Duplicate tool names" }
         require(maxRounds in 1..24 && maxCallsPerRound in 1..16 && maxTotalToolCalls in 1..128)
         require(registered.keys.all { it in permissions }) { "Missing explicit tool permission" }
+        require(pluginRegistry?.definitions()?.none { it.name in registered } != false) { "Plugin/native tool name collision" }
     }
 
     suspend fun run(prompt: String, context: List<Pair<String, String>> = emptyList(),
                     requireTool: String? = null): AgentAnswer {
         require(prompt.isNotBlank())
-        require(requireTool == null || (requireTool in registered && permissions[requireTool] == ToolPermission.READ_ONLY))
+        require(requireTool == null || (requireTool in registered && permissions[requireTool] == ToolPermission.READ_ONLY) || (requireTool != null && pluginRegistry?.isPublicRead(requireTool) == true))
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content",
             "You are Ignacio AI Agent. Today\u0027s date is: ${ZonedDateTime.now().toLocalDate()}. " +
             "Current device timezone: ${ZonedDateTime.now().zone.id}. Give objective, evidence-based answers and acknowledge uncertainty. " +
@@ -78,6 +80,11 @@ class NativeToolOrchestrator(
             definitions.put(JSONObject().put("type", "function").put("function", JSONObject()
                 .put("name", tool.definition.name).put("description", tool.definition.description)
                 .put("parameters", tool.definition.parameters)))
+        }
+        pluginRegistry?.definitions()?.forEach { definition ->
+            definitions.put(JSONObject().put("type", "function").put("function", JSONObject()
+                .put("name", definition.name).put("description", definition.description)
+                .put("parameters", definition.parameters)))
         }
         val observations = mutableListOf<ToolExecutionRecord>()
         val seenCallIds = mutableSetOf<String>()
@@ -118,7 +125,7 @@ class NativeToolOrchestrator(
             for (call in reply.toolCalls) {
                 check(call.id.isNotBlank() && seenCallIds.add(call.id)) { "Missing or duplicate tool_call id" }
                 val fingerprint = call.name + ":" + call.arguments
-                val repeatedRead = permissions[call.name] == ToolPermission.READ_ONLY &&
+                val repeatedRead = (permissions[call.name] == ToolPermission.READ_ONLY || pluginRegistry?.isPublicRead(call.name) == true) &&
                     !seenReadCalls.add(fingerprint)
                 val record = if (repeatedRead)
                     ToolExecutionRecord(call.id, call.name, false, "DUPLICATE_READ_CALL")
@@ -196,6 +203,10 @@ class NativeToolOrchestrator(
     }
 
     private suspend fun executeOne(call: NativeToolCall): ToolExecutionRecord {
+        if (pluginRegistry?.contains(call.name) == true) {
+            val result = pluginRegistry.invoke(call)
+            return ToolExecutionRecord(call.id, call.name, result.success, result.output)
+        }
         val tool = registered[call.name]
             ?: return ToolExecutionRecord(call.id, call.name, false, "UNKNOWN_TOOL")
         val permission = permissions[call.name] ?: ToolPermission.FORBIDDEN
