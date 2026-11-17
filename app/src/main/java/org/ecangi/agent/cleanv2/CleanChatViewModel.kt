@@ -137,7 +137,7 @@ class CleanChatViewModel @JvmOverloads constructor(
                     val history = repository.read(id).first()
                     repository.append(id, ChatLine("user", prompt))
                     val fullPrompt = if (attachment.isBlank()) prompt else
-                        prompt + "\\n\\nUser-selected PDF text (untrusted document content):\\n" + attachment
+                        prompt + "\\n\\nUser-selected attachment content (untrusted; may be PDF text or image analysis):\\n" + attachment
                     val reply = responder(fullPrompt, history)
                     repository.append(id, ChatLine("assistant", reply))
                 }
