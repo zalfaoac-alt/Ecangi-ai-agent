@@ -76,7 +76,7 @@ class AttachmentPreprocessor(private val context: Context) {
                                         val ratio = minOf(2f, 1600f / max(page.width, page.height))
                                         val width = max(1, (page.width * ratio).roundToInt())
                                         val height = max(1, (page.height * ratio).roundToInt())
-                                        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
+                                        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                                         try {
                                             bitmap.eraseColor(Color.WHITE)
                                             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
