@@ -3,6 +3,7 @@ package org.ecangi.agent.cleanv2
 import android.app.Application
 import android.net.Uri
 import org.ecangi.agent.iaaa.DocumentReaderNativeTool
+import org.ecangi.agent.iaaa.GeminiImageReader
 import org.ecangi.agent.iaaa.DeleteFileNativeTool
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
@@ -99,6 +100,23 @@ class CleanChatViewModel @JvmOverloads constructor(
             } catch (e: Exception) {
                 mutableState.value = mutableState.value.copy(
                     attachment = "", error = "Document read failed: ${e.message?.take(120)}")
+            }
+        }
+    }
+
+    fun attachImage(uri: Uri) {
+        if (mutableState.value.busy) return
+        viewModelScope.launch {
+            try {
+                val description = GeminiImageReader(getApplication()) {
+                    GroqKeyStore(getApplication(), "gemini").read()
+                }.describe(uri)
+                mutableState.value = mutableState.value.copy(
+                    attachment = "User-selected image analysis (Gemini, unverified): " + description,
+                    error = "")
+            } catch (e: Exception) {
+                mutableState.value = mutableState.value.copy(
+                    attachment = "", error = "Image analysis failed: ${e.message?.take(120)}")
             }
         }
     }
