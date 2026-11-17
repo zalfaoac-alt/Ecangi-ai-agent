@@ -65,6 +65,10 @@ data class SwarmCheckpointEntity(
 
 @Dao interface SovereignDao {
     @Upsert suspend fun upsertTaskSummary(entity: TaskSummaryEntity)
+    @Query("SELECT * FROM task_summaries ORDER BY updatedAt DESC")
+    suspend fun allTaskSummaries(): List<TaskSummaryEntity>
+    @Query("SELECT * FROM chat_lines ORDER BY rowid DESC")
+    suspend fun allChatLines(): List<ChatLineEntity>
     @Query("SELECT * FROM task_summaries ORDER BY updatedAt DESC LIMIT 100")
     suspend fun recentTaskSummaries(): List<TaskSummaryEntity>
     @Query("SELECT * FROM chat_lines ORDER BY rowid DESC LIMIT 90")
