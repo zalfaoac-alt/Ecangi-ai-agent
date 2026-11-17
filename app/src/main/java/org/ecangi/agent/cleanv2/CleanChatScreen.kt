@@ -233,25 +233,49 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             TextButton(onClick = vm::clearAttachment) { Text("Remove") }
                         }
                     }
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        TextButton(onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
-                            enabled = !state.busy) { Text("📎 PDF") }
-                        TextButton(onClick = { imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
-                            enabled = !state.busy) { Text("Image") }
+                    // Keep the composer full-width on narrow Android screens.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         OutlinedTextField(
-                            value = state.input, onValueChange = vm::input,
-                            modifier = Modifier.weight(1f),
+                            value = state.input,
+                            onValueChange = vm::input,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
                             placeholder = { Text("Message / رسالة") },
                             textStyle = TextStyle(textDirection = TextDirection.Content),
                             shape = RoundedCornerShape(22.dp),
+                            minLines = 1,
                             maxLines = 5
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Column {
-                            Button(onClick = vm::send,
-                            enabled = !state.busy && (state.input.isNotBlank() || state.attachment.isNotBlank()),
-                            shape = RoundedCornerShape(18.dp)) { Text("Send") }
-                            TextButton(onClick = {
+                        Button(
+                            onClick = vm::send,
+                            enabled = !state.busy &&
+                                (state.input.isNotBlank() || state.attachment.isNotBlank()),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            shape = RoundedCornerShape(18.dp)
+                        ) { Text("Send") }
+                    }
+                    // Secondary actions never compete with the text field for width.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        TextButton(
+                            onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
+                            enabled = !state.busy
+                        ) { Text("📎 PDF") }
+                        TextButton(
+                            onClick = {
+                                imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+                            },
+                            enabled = !state.busy
+                        ) { Text("Image") }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(
+                            onClick = {
                                 scope.launch {
                                     try {
                                         AutonomousTaskWorker.enqueue(context, state.input.trim())
@@ -260,8 +284,9 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                                         taskError = "Could not queue task: ${e.javaClass.simpleName}"
                                     }
                                 }
-                            }, enabled = state.input.isNotBlank()) { Text("Background") }
-                        }
+                            },
+                            enabled = !state.busy && state.input.isNotBlank()
+                        ) { Text("Background") }
                     }
                 }
             }
