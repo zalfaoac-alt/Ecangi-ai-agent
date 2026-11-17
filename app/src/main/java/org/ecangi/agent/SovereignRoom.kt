@@ -69,6 +69,13 @@ data class SwarmCheckpointEntity(
     suspend fun allTaskSummaries(): List<TaskSummaryEntity>
     @Query("SELECT * FROM chat_lines ORDER BY rowid DESC")
     suspend fun allChatLines(): List<ChatLineEntity>
+    // SQL-side filtering prevents loading the complete archive into Android heap.
+    @Query("SELECT * FROM task_summaries WHERE status = 'COMPLETED' AND (goal LIKE '%' || :term || '%' OR summary LIKE '%' || :term || '%') ORDER BY updatedAt DESC LIMIT :limit")
+    suspend fun searchTaskSummaries(term: String, limit: Int): List<TaskSummaryEntity>
+    @Query("SELECT * FROM chat_lines WHERE content LIKE '%' || :term || '%' ORDER BY rowid DESC LIMIT :limit")
+    suspend fun searchChatLines(term: String, limit: Int): List<ChatLineEntity>
+    @Query("SELECT EXISTS(SELECT 1 FROM task_summaries WHERE id = :id)")
+    suspend fun hasTaskSummary(id: String): Boolean
     @Query("SELECT * FROM task_summaries ORDER BY updatedAt DESC LIMIT 100")
     suspend fun recentTaskSummaries(): List<TaskSummaryEntity>
     @Query("SELECT * FROM chat_lines ORDER BY rowid DESC LIMIT 90")
