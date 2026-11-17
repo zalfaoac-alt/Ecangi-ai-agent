@@ -38,6 +38,32 @@ class LongTermMemory(private val dao: SovereignDao) {
             .take(12).map { it.first }
     }
 
+    /**
+     * Lightweight, non-sensitive style hints from recent user-authored turns.
+     * No raw conversation is copied into the profile and no personality fact is assumed.
+     */
+    suspend fun communicationStyle(): String {
+        val userLines = dao.recentChatLines().asSequence()
+            .filter { it.role == "user" }
+            .take(24).map { it.content.take(500) }.toList()
+        if (userLines.isEmpty()) return "No established historical style; follow the current request."
+        val arabic = userLines.count { text -> text.any { it in '\\u0600'..'\\u06FF' } }
+        val english = userLines.size - arabic
+        val avgLength = userLines.sumOf { it.length } / userLines.size
+        val conciseRequests = userLines.count { text ->
+            listOf("مختصر", "باختصار", "دون إطالة", "concise", "brief", "short").any {
+                text.contains(it, ignoreCase = true)
+            }
+        }
+        return buildString {
+            append("Observed communication style (inferred, not a fact): ")
+            append(if (arabic > english) "Arabic is commonly used. " else "Language varies; follow current request. ")
+            if (conciseRequests > 0) append("Concise answers have been requested. ")
+            append(if (avgLength > 240) "User often provides detailed specifications. " else "User messages are often compact. ")
+            append("Do not infer beliefs, identity or sensitive traits.")
+        }
+    }
+
     suspend fun remember(goal: String, answer: String, conversationId: String = "",
                          taskId: String = UUID.randomUUID().toString()) {
         if (goal.isBlank() || answer.isBlank()) return
