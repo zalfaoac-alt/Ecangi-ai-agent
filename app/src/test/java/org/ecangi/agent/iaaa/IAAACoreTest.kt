@@ -91,7 +91,30 @@ class IAAACoreTest {
     @Test fun modelRoundLimitStopsRunawayLoop() = runBlocking {
         val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(
             NativeToolCall("x", "arithmetic", """{"operation":"add","a":1,"b":2}""")))))
-        try { core(provider, maxRounds = 1).run("test"); fail("Must stop") }
-        catch (e: IllegalStateException) { assertTrue(e.message!!.contains("exceeded")) }
+        val result = core(provider, maxRounds = 1).run("test")
+        assertTrue(result.text.contains("Partial research only"))
+        assertTrue(result.text.contains("No usable research results"))
+        assertEquals(1, result.toolResults.size)
+    }
+    @Test fun emptyFinalResponseRecoversWithoutCrashing() = runBlocking {
+        val provider = ScriptedProvider(listOf(ModelTurn("  ")))
+        val result = core(provider).run("research")
+        assertTrue(result.text.contains("empty response"))
+        assertTrue(result.text.contains("No usable research results"))
+    }
+
+    @Test fun roundLimitPreservesSourceEvidenceWithoutInventingConclusion() = runBlocking {
+        val research = object : NativeTool {
+            override val definition = ToolDefinition("web_search", "Search", JSONObject("""{"type":"object"}"""))
+            override suspend fun execute(arguments: JSONObject) =
+                """{"results":[{"title":"Public source","url":"https://example.org/article"}]}"""
+        }
+        val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(NativeToolCall("r1", "web_search", "{}")))))
+        val result = core(provider, listOf(research), mapOf("web_search" to ToolPermission.READ_ONLY),
+            maxRounds = 1).run("research")
+        assertTrue(result.text.contains("Partial research only"))
+        assertTrue(result.text.contains("https://example.org/article"))
+        assertTrue(result.text.contains("unverified"))
     }
 }
+
