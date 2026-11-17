@@ -136,7 +136,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     if (pendingApproval != null) {
         val request = pendingApproval!!
         AlertDialog(onDismissRequest = { vm.decideApproval(request.id, false) },
-            title = { Text(if (request.tool == "delete_saved_file") "Approve permanent deletion?" else "Approve file save?") },
+            title = { Text(when (request.tool) { "delete_saved_file" -> "Approve permanent deletion?"; "save_to_file" -> "Approve file save?"; else -> "Approve plugin access?" }) },
             text = { Column { Text("Filename: ${request.filename}"); Text(request.preview) } },
             confirmButton = { TextButton(onClick = { vm.decideApproval(request.id, true) }) { Text("Approve") } },
             dismissButton = { TextButton(onClick = { vm.decideApproval(request.id, false) }) { Text("Deny") } })
