@@ -13,21 +13,25 @@ import kotlinx.coroutines.flow.StateFlow
 data class PendingToolApproval(val id: String, val tool: String, val filename: String, val preview: String)
 
 /** Approval is bound to a single pending tool call and cannot be inferred from chat text. */
-class SessionToolApproval : ToolAuthorization {
+class SessionToolApproval(private val allowedPluginIds: Set<String> = emptySet()) : ToolAuthorization {
     private val mutex = Mutex()
     private var waiting: Pair<String, CompletableDeferred<Boolean>>? = null
     private val mutablePending = MutableStateFlow<PendingToolApproval?>(null)
     val pending: StateFlow<PendingToolApproval?> = mutablePending
 
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
-        if (call.name != "save_to_file" && call.name != "delete_saved_file") return false
+        if (call.name != "save_to_file" && call.name != "delete_saved_file" && call.name !in allowedPluginIds) return false
         val deferred = CompletableDeferred<Boolean>()
         mutex.withLock {
             if (waiting != null) return false
             waiting = call.id to deferred
             mutablePending.value = PendingToolApproval(
                 call.id, call.name, arguments.optString("filename"),
-                if (call.name == "delete_saved_file") "Permanently delete this Ignacio-generated file?" else arguments.optString("content").take(500))
+                when (call.name) {
+                    "delete_saved_file" -> "Permanently delete this Ignacio-generated file?"
+                    "save_to_file" -> arguments.optString("content").take(500)
+                    else -> "Plugin requests explicit permission: ${call.name}. Arguments: ${arguments.toString().take(350)}"
+                })
         }
         return try {
             deferred.await()
