@@ -3,10 +3,7 @@ package org.ecangi.agent
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
@@ -34,7 +31,7 @@ class AttachmentPreprocessor(private val context: Context) {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
                 ?: throw IOException("Cannot open image")
-            require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Invalid image" }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("Invalid image dimensions")
             val sample = sampleSize(bounds.outWidth, bounds.outHeight, maxSide)
             val bitmap = resolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply {
@@ -73,31 +70,11 @@ class AttachmentPreprocessor(private val context: Context) {
                         }.getText(doc).trim()
                     } to doc.numberOfPages
                 }
-                val results = mutableListOf<Page>()
-                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-                    PdfRenderer(descriptor).use { renderer ->
-                        val count = minOf(renderer.pageCount, maxPages)
-                        for (index in 0 until count) {
-                            val extracted = textPages.first.getOrNull(index).orEmpty()
-                            if (extracted.length >= 30) {
-                                results.add(Page(index + 1, extracted, null))
-                            } else {
-                                renderer.openPage(index).use { page ->
-                                    val scale = minOf(2f, 1600f / max(page.width, page.height))
-                                    val width = max(1, (page.width * scale).roundToInt())
-                                    val height = max(1, (page.height * scale).roundToInt())
-                                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
-                                    try {
-                                        bitmap.eraseColor(Color.WHITE)
-                                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                                        results.add(Page(index + 1, extracted.ifBlank { null }, encodeScaled(bitmap, 1600)))
-                                    } finally { bitmap.recycle() }
-                                }
-                            }
-                        }
-                    }
+                // Text-only PDF processing. Scanned pages require a separate OCR feature.
+                val pages = textPages.first.mapIndexed { index, text ->
+                    Page(index + 1, text.ifBlank { null }, null)
                 }
-                Result(results, textPages.second > maxPages)
+                Result(pages, textPages.second > maxPages)
             } finally { file.delete() }
         }
 
