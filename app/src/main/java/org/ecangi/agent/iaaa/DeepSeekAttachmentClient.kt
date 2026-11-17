@@ -17,8 +17,8 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * Local preprocessing first; Gemini Vision reads bounded JPEGs; DeepSeek reasons
- * over extracted evidence. Never uploads original PDFs or uncompressed images.
+ * Local preprocessing first; Gemini Vision reads bounded JPEGs for images; DeepSeek reasons
+ * over extracted text. PDFs use text extraction only, without OCR or rendering.
  */
 class DeepSeekAttachmentClient(
     private val context: Context,
@@ -40,11 +40,12 @@ class DeepSeekAttachmentClient(
             mime == "application/pdf" -> {
                 val result = processor.pdf(uri)
                 if (result.pages.isEmpty()) throw IOException("PDF contains no readable pages")
-                val pageEvidence = result.pages.map { page ->
-                    val text = page.extractedText.orEmpty()
-                    val visual = page.jpeg?.let { vision(it, "Transcribe all visible text and describe relevant figures on PDF page ${page.number}. Identify unreadable areas.") }.orEmpty()
-                    "Page ${page.number}:\n" + listOf(text, visual).filter { it.isNotBlank() }.joinToString("\n")
+                val pageEvidence = result.pages.mapNotNull { page ->
+                    page.extractedText?.takeIf { it.isNotBlank() }?.let { "Page ${page.number}:\n$it" }
                 }
+                if (pageEvidence.isEmpty()) throw IOException(
+                    "PDF has no extractable text. Scanned PDFs require OCR, which is not enabled in this version."
+                )
                 pageEvidence.joinToString("\n\n") +
                     if (result.truncated) "\n[Only first ${result.pages.size} pages processed; document truncated]" else ""
             }
