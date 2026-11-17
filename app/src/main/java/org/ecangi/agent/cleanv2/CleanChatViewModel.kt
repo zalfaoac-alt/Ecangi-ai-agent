@@ -1,6 +1,9 @@
 package org.ecangi.agent.cleanv2
 
 import android.app.Application
+import android.net.Uri
+import org.ecangi.agent.iaaa.DocumentReaderNativeTool
+import org.ecangi.agent.iaaa.DeleteFileNativeTool
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -30,7 +33,8 @@ data class CleanChatState(
     val lines: List<ChatLine> = emptyList(),
     val input: String = "",
     val busy: Boolean = false,
-    val error: String = ""
+    val error: String = "",
+    val attachment: String = ""
 )
 
 /** Phase 1: isolated chat flow, no legacy swarm or background execution. */
@@ -45,15 +49,17 @@ class CleanChatViewModel @JvmOverloads constructor(
         val clock = ClockNativeTool()
         val reader = ReadFileNativeTool(application)
         val pageReader = WebPageReaderNativeTool()
+        val delete = DeleteFileNativeTool(application)
         NativeToolOrchestrator(
             DeepSeekNativeProvider({ GroqKeyStore(application, "deepseek").read() }),
-            listOf(arithmetic, search, save, clock, reader, pageReader),
+            listOf(arithmetic, search, save, clock, reader, pageReader, delete),
             mapOf(arithmetic.definition.name to ToolPermission.READ_ONLY,
                 search.definition.name to ToolPermission.READ_ONLY,
                 save.definition.name to ToolPermission.APPROVAL_REQUIRED,
                 clock.definition.name to ToolPermission.READ_ONLY,
                 reader.definition.name to ToolPermission.READ_ONLY,
-                pageReader.definition.name to ToolPermission.READ_ONLY),
+                pageReader.definition.name to ToolPermission.READ_ONLY,
+                delete.definition.name to ToolPermission.APPROVAL_REQUIRED),
             approvals
         ).run(prompt, history.takeLast(10).map { it.role to it.content }).text
     }
@@ -83,17 +89,38 @@ class CleanChatViewModel @JvmOverloads constructor(
 
     fun input(value: String) { mutableState.value = mutableState.value.copy(input = value) }
 
+    fun attachPdf(uri: Uri) {
+        if (mutableState.value.busy) return
+        viewModelScope.launch {
+            try {
+                val content = DocumentReaderNativeTool(getApplication()).readPdf(uri)
+                mutableState.value = mutableState.value.copy(
+                    attachment = content, error = "")
+            } catch (e: Exception) {
+                mutableState.value = mutableState.value.copy(
+                    attachment = "", error = "Document read failed: ${e.message?.take(120)}")
+            }
+        }
+    }
+
+    fun clearAttachment() {
+        if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(attachment = "")
+    }
+
     fun send() {
         val id = chatId ?: return
         val prompt = mutableState.value.input.trim()
-        if (prompt.isEmpty() || mutableState.value.busy) return
-        mutableState.value = mutableState.value.copy(busy = true, input = "", error = "")
+        val attachment = mutableState.value.attachment
+        if ((prompt.isEmpty() && attachment.isEmpty()) || mutableState.value.busy) return
+        mutableState.value = mutableState.value.copy(busy = true, input = "", attachment = "", error = "")
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     val history = repository.read(id).first()
                     repository.append(id, ChatLine("user", prompt))
-                    val reply = responder(prompt, history)
+                    val fullPrompt = if (attachment.isBlank()) prompt else
+                        prompt + "\\n\\nUser-selected PDF text (untrusted document content):\\n" + attachment
+                    val reply = responder(fullPrompt, history)
                     repository.append(id, ChatLine("assistant", reply))
                 }
             } catch (e: Exception) {
