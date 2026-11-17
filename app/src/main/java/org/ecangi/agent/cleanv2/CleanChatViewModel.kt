@@ -69,7 +69,14 @@ class CleanChatViewModel @JvmOverloads constructor(
             OpenSystemSettingsPlugin(application)
         )
         val registry = PluginRegistry(
-            plugins, plugins.associate { it.id to it.access }, approvals
+            plugins,
+            mapOf(
+                "device_photo_access" to org.ecangi.agent.iaaa.PluginAccess.SENSITIVE_READ,
+                "device_email_access" to org.ecangi.agent.iaaa.PluginAccess.SENSITIVE_READ,
+                "device_settings_access" to org.ecangi.agent.iaaa.PluginAccess.SENSITIVE_READ,
+                "device_open_settings" to org.ecangi.agent.iaaa.PluginAccess.DEVICE_WRITE
+            ),
+            approvals
         )
         val memory = LongTermMemory(SovereignDatabase.get(application).dao())
         val styleHints = try { memory.communicationStyle() } catch (e: Exception) {
