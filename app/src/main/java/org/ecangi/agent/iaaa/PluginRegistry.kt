@@ -28,6 +28,7 @@ enum class PluginAccess {
  */
 class PluginRegistry(
     plugins: List<BasePlugin>,
+    private val trustedAccess: Map<String, PluginAccess>,
     private val authorization: ToolAuthorization = DenyAllAuthorizations()
 ) {
     private val registered: Map<String, BasePlugin>
@@ -38,6 +39,9 @@ class PluginRegistry(
             it.id.matches(Regex("[a-z][a-z0-9_]{1,63}")) &&
                 it.definition.name == it.id
         }) { "Invalid plugin identity" }
+        require(plugins.all { trustedAccess[it.id] == it.access }) {
+            "Plugin access must be explicitly approved by host configuration"
+        }
         registered = plugins.associateBy { it.id }
         require(registered.size == plugins.size) { "Duplicate plugin identity" }
     }
@@ -53,7 +57,7 @@ class PluginRegistry(
         } catch (_: Exception) {
             return PluginResult(false, "INVALID_PLUGIN_ARGUMENTS")
         }
-        if (plugin.access != PluginAccess.PUBLIC_READ) {
+        if (trustedAccess[plugin.id] != PluginAccess.PUBLIC_READ) {
             val approved = try {
                 authorization.approved(call, arguments)
             } catch (e: CancellationException) {
@@ -75,17 +79,3 @@ class PluginRegistry(
 
 data class PluginResult(val success: Boolean, val output: String)
 
-/** Adapts a bundled plugin to the existing orchestrator without bypassing its gate. */
-class PluginNativeToolAdapter(
-    private val plugin: BasePlugin,
-    private val registry: PluginRegistry
-) : NativeTool {
-    override val definition: ToolDefinition get() = plugin.definition
-    override suspend fun execute(arguments: JSONObject): String {
-        val result = registry.invoke(
-            NativeToolCall(java.util.UUID.randomUUID().toString(), plugin.id, arguments.toString())
-        )
-        if (!result.success) throw IllegalStateException(result.output)
-        return result.output
-    }
-}
