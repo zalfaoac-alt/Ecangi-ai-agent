@@ -47,6 +47,8 @@ class PluginRegistry(
     }
 
     fun definitions(): List<ToolDefinition> = registered.values.map { it.definition }
+    fun contains(name: String): Boolean = name in registered
+    fun isPublicRead(name: String): Boolean = trustedAccess[name] == PluginAccess.PUBLIC_READ
 
     suspend fun invoke(call: NativeToolCall): PluginResult {
         val plugin = registered[call.name]
