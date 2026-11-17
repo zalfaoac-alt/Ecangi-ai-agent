@@ -33,13 +33,13 @@ class DeepSeekAttachmentClient(
     private val processor = AttachmentPreprocessor(context)
 
     suspend fun ask(uri: Uri, question: String): String = withContext(Dispatchers.IO) {
-        require(uri.scheme == "content") { "Select a document from Android's file picker" }
+        if (uri.scheme != "content") throw IOException("Select a document from Android file picker")
         val mime = context.contentResolver.getType(uri).orEmpty()
         val evidence = when {
             mime.startsWith("image/") -> vision(processor.image(uri), question)
             mime == "application/pdf" -> {
                 val result = processor.pdf(uri)
-                require(result.pages.isNotEmpty()) { "Empty PDF" }
+                if (result.pages.isEmpty()) throw IOException("PDF contains no readable pages")
                 val pageEvidence = result.pages.map { page ->
                     val text = page.extractedText.orEmpty()
                     val visual = page.jpeg?.let { vision(it, "Transcribe all visible text and describe relevant figures on PDF page ${page.number}. Identify unreadable areas.") }.orEmpty()
@@ -48,11 +48,11 @@ class DeepSeekAttachmentClient(
                 pageEvidence.joinToString("\n\n") +
                     if (result.truncated) "\n[Only first ${result.pages.size} pages processed; document truncated]" else ""
             }
-            else -> throw IllegalArgumentException("Supported attachments: PDF and images")
+            else -> throw IOException("Unsupported attachment type: select PDF or image")
         }
-        require(evidence.isNotBlank()) { "No readable attachment evidence" }
+        if (evidence.isBlank()) throw IOException("No readable attachment evidence")
         val key = apiKey().trim()
-        require(key.isNotBlank()) { "DeepSeek API key missing" }
+        if (key.isBlank()) throw IllegalStateException("DeepSeek API key missing")
         val prompt = JSONObject()
             .put("model", "deepseek-chat")
             .put("messages", JSONArray()
@@ -69,7 +69,7 @@ class DeepSeekAttachmentClient(
             .build()
         client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw IOException("DeepSeek analysis HTTP ${response.code}")
+            if (!response.isSuccessful) throw IOException("DeepSeek analysis HTTP ${response.code}: ${body.take(250)}")
             JSONObject(body).getJSONArray("choices").getJSONObject(0)
                 .getJSONObject("message").optString("content").trim()
                 .ifBlank { throw IOException("DeepSeek returned empty analysis") }
@@ -78,9 +78,7 @@ class DeepSeekAttachmentClient(
 
     private fun vision(jpeg: ByteArray, instruction: String): String {
         val key = GroqKeyStore(context, "gemini").read().trim()
-        require(key.isNotBlank()) {
-            "Scanned PDF or image requires Gemini Vision API key in Clean V2 Settings"
-        }
+        if (key.isBlank()) throw IllegalStateException("Gemini Vision API key missing: add it in Clean V2 Settings")
         val parts = JSONArray()
             .put(JSONObject().put("text", instruction.ifBlank {
                 "Extract visible text and describe the image accurately. State uncertainties."
@@ -97,7 +95,7 @@ class DeepSeekAttachmentClient(
             .build()
         return client.newCall(request).execute().use { response ->
             val responseBody = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw IOException("Gemini Vision HTTP ${response.code}")
+            if (!response.isSuccessful) throw IOException("Gemini Vision HTTP ${response.code}: ${responseBody.take(250)}")
             val partsResult = JSONObject(responseBody).getJSONArray("candidates")
                 .getJSONObject(0).getJSONObject("content").getJSONArray("parts")
             (0 until partsResult.length()).joinToString("\n") {
