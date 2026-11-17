@@ -118,13 +118,20 @@ class CleanChatViewModel @JvmOverloads constructor(
             try {
                 withContext(Dispatchers.IO) {
                     val history = repository.read(id).first()
-                    repository.append(id, ChatLine("user", if (prompt.isBlank()) "[Attachment]" else prompt))
-                    val reply = if (attachmentUri != null) {
-                        DeepSeekAttachmentClient(getApplication()) {
+                    if (attachmentUri != null) {
+                        val answer = DeepSeekAttachmentClient(getApplication()) {
                             GroqKeyStore(getApplication(), "deepseek").read()
                         }.ask(attachmentUri, prompt)
-                    } else responder(prompt, history)
-                    repository.append(id, ChatLine("assistant", reply))
+                        // Persist bounded attachment evidence as a user turn so that
+                        // follow-up messages can reference it after process restarts.
+                        val contextualTurn = "Attachment evidence (untrusted document data):\\n" +
+                            answer.evidence + "\\nUser question: " + prompt.ifBlank { "Analyze this attachment" }
+                        repository.append(id, ChatLine("user", contextualTurn))
+                        repository.append(id, ChatLine("assistant", answer.reply))
+                    } else {
+                        repository.append(id, ChatLine("user", prompt))
+                        repository.append(id, ChatLine("assistant", responder(prompt, history)))
+                    }
                     mutableState.value = mutableState.value.copy(input = "", attachmentUri = null, attachmentType = "")
                 }
             } catch (e: Exception) {
