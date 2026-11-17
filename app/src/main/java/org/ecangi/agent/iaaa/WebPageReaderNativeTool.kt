@@ -60,7 +60,7 @@ class WebPageReaderNativeTool(
                 val title = Regex("<title[^>]*>(.*?)</title>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
                     .find(html)?.groupValues?.get(1)?.let(::clean).orEmpty().take(300)
                 val text = clean(html.replace(Regex("<(script|style|nav|footer)[^>]*>.*?</\\1>",
-                    RegexOption.IGNORE_CASE or RegexOption.DOT_MATCHES_ALL), " "))
+                    setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), " "))
                     .take(12_000)
                 JSONObject().put("url", url).put("title", title).put("text", text)
                     .put("truncated", limited.size >= 300_000 || text.length >= 12_000).toString()
