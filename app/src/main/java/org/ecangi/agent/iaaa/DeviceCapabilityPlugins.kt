@@ -17,6 +17,12 @@ import org.json.JSONObject
  * Device connectors. The registry gates every invocation before these methods run.
  * No destructive operation is exposed. Queries are bounded and metadata-only.
  */
+internal object PhotoMetadataHeuristics {
+    fun signature(name: String, bytes: Long): String = name.lowercase() + ":" + bytes
+    fun temporaryName(name: String): Boolean =
+        name.contains("temp", true) || name.contains("cache", true)
+}
+
 class PhotoAccessPlugin(private val context: Context) : BasePlugin {
     override val id = "device_photo_access"
     override val access = PluginAccess.SENSITIVE_READ
@@ -55,7 +61,7 @@ class PhotoAccessPlugin(private val context: Context) : BasePlugin {
             while (items.length() < limit && cursor.moveToNext()) {
                 val name = cursor.getString(nameCol).orEmpty().take(120)
                 val size = cursor.getLong(sizeCol)
-                val signature = name.lowercase() + ":" + size
+                val signature = PhotoMetadataHeuristics.signature(name, size)
                 val possibleDuplicate = signatures.containsKey(signature)
                 signatures[signature] = (signatures[signature] ?: 0) + 1
                 items.put(JSONObject()
