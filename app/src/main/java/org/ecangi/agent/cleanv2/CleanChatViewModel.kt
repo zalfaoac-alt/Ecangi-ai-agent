@@ -35,6 +35,7 @@ import org.ecangi.agent.iaaa.PluginRegistry
 import org.ecangi.agent.iaaa.PhotoAccessPlugin
 import org.ecangi.agent.iaaa.EmailAccessPlugin
 import org.ecangi.agent.iaaa.SettingsAccessPlugin
+import org.ecangi.agent.iaaa.OpenSystemSettingsPlugin
 
 data class CleanChatState(
     val lines: List<ChatLine> = emptyList(),
@@ -51,7 +52,7 @@ class CleanChatViewModel @JvmOverloads constructor(
     application: Application,
     private val repository: RoomChatRepository = RoomChatRepository(application),
     val approvals: SessionToolApproval = SessionToolApproval(
-        setOf("device_photo_access", "device_email_access", "device_settings_access")
+        setOf("device_photo_access", "device_email_access", "device_settings_access", "device_open_settings")
     ),
     private val responder: suspend (String, List<ChatLine>) -> String = { prompt, history ->
         val arithmetic = ArithmeticNativeTool()
@@ -64,7 +65,8 @@ class CleanChatViewModel @JvmOverloads constructor(
         val plugins = listOf(
             PhotoAccessPlugin(application),
             EmailAccessPlugin(),
-            SettingsAccessPlugin(application)
+            SettingsAccessPlugin(application),
+            OpenSystemSettingsPlugin(application)
         )
         val registry = PluginRegistry(
             plugins, plugins.associate { it.id to it.access }, approvals
