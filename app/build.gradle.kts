@@ -13,8 +13,8 @@ android {
         minSdk = 26
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 40
-        versionName = "6.5.0"
+        versionCode = 41
+        versionName = "6.6.0"
         buildConfigField("boolean", "FEATURE_AUTONOMY_L0", "true")
         buildConfigField("boolean", "FEATURE_AUTONOMY_L1", "true")
         buildConfigField("boolean", "FEATURE_AUTONOMY_L2", "true")
@@ -83,6 +83,9 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Bundled Latin OCR model: works fully offline after installation.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Verified Kotlin 2.2-compatible LiteRT-LM native Android runtime.
+    // Real model files are imported by the owner, never embedded in the APK.
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.google.code.gson:gson:2.11.0")

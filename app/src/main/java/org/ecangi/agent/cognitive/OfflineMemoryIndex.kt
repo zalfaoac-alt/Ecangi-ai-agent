@@ -18,6 +18,7 @@ class OfflineMemoryIndex(private val db: SovereignDatabase) {
     companion object {
         private const val PREFIX = "offline:"
         private const val DOCUMENT = "selected_document_excerpt"
+        private const val PUBLIC_WEB = "public_web_excerpt"
     }
 
     private fun sha256(content: String): String =
@@ -31,7 +32,7 @@ class OfflineMemoryIndex(private val db: SovereignDatabase) {
                 val item = JSONObject(record.content)
                 item.getString("key") + ": " + item.getString("value")
             }
-            DOCUMENT -> record.content
+            DOCUMENT, PUBLIC_WEB -> record.content
             else -> error("NOT_INDEXABLE_WITHOUT_OWNER_APPROVAL")
         }.take(9000)
         val id = PREFIX + record.id
@@ -80,6 +81,22 @@ class OfflineMemoryIndex(private val db: SovereignDatabase) {
         return true
     }
 
+    /** Store only text actually fetched from a user-requested public webpage. */
+    suspend fun indexPublicWebExcerpt(url: String, title: String, text: String): Boolean {
+        require(url.startsWith("https://") && url.length <= 1800)
+        require(text.length in 10..5000)
+        val record = MemoryEntity("public-web:" + sha256(url), PUBLIC_WEB,
+            ("UNVERIFIED_PUBLIC_WEB_SOURCE\nURL: " + url +
+                "\nTITLE: " + title.take(250) + "\nFETCHED_TEXT: " + text)
+                .take(9000), "public_web_fetch", System.currentTimeMillis())
+        dao.upsertMemory(record)
+        check(dao.memory(record.id)?.content == record.content) {
+            "PUBLIC_WEB_MEMORY_READBACK_FAILED"
+        }
+        indexRecord(record)
+        return true
+    }
+
     /** Approximate lexical retrieval; never return it as verified semantics or facts. */
     suspend fun recall(query: String, limit: Int = 6): List<OfflineMemoryHit> {
         require(limit in 1..12)
@@ -90,7 +107,7 @@ class OfflineMemoryIndex(private val db: SovereignDatabase) {
             if (!row.key.startsWith(PREFIX) || row.model != OfflineTextVector.MODEL ||
                 row.dimensions != OfflineTextVector.DIMENSIONS) continue
             val record = dao.memory(row.key.removePrefix(PREFIX)) ?: continue
-            if (record.kind != "approved_fact" && record.kind != DOCUMENT) continue
+            if (record.kind != "approved_fact" && record.kind != DOCUMENT && record.kind != PUBLIC_WEB) continue
             val excerpt = try {
                 if (record.kind == "approved_fact") {
                     val fact = JSONObject(record.content)
@@ -103,7 +120,11 @@ class OfflineMemoryIndex(private val db: SovereignDatabase) {
             } catch (_: Exception) { continue }
             if (score < 0.12) continue
             hits += OfflineMemoryHit(
-                if (record.kind == "approved_fact") "OWNER_APPROVED_FACT" else "UNVERIFIED_SELECTED_FILE",
+                when (record.kind) {
+                    "approved_fact" -> "OWNER_APPROVED_FACT"
+                    PUBLIC_WEB -> "UNVERIFIED_PUBLIC_WEB"
+                    else -> "UNVERIFIED_SELECTED_FILE"
+                },
                 excerpt.take(1000), score)
         }
         return hits.sortedByDescending { it.score }.take(limit)

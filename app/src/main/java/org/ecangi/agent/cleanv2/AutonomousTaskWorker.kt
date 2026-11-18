@@ -15,6 +15,7 @@ import org.ecangi.agent.cognitive.CognitiveContextFormatter
 import org.ecangi.agent.cognitive.CognitiveResultAuditor
 import org.ecangi.agent.cognitive.CognitiveOutcome
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
+import org.ecangi.agent.local.LocalLiteRTProvider
 import org.ecangi.agent.iaaa.DeepSeekNativeProvider
 import org.ecangi.agent.iaaa.DenyAllAuthorizations
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
@@ -40,7 +41,7 @@ class AutonomousTaskWorker(context: Context, params: WorkerParameters) : Corouti
             val search = WebSearchNativeTool()
             val save = SaveToFileNativeTool(applicationContext)
             val answer = NativeToolOrchestrator(
-                DeepSeekNativeProvider({ GroqKeyStore(applicationContext, "deepseek").read() }),
+                LocalLiteRTProvider(applicationContext),
                 listOf(arithmetic, search, save),
                 mapOf(arithmetic.definition.name to ToolPermission.READ_ONLY,
                     search.definition.name to ToolPermission.READ_ONLY,

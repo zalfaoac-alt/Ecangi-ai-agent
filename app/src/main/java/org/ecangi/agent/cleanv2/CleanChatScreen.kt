@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.IgnacioTheme
 import org.ecangi.agent.cognitive.AuthorizedFolderBridge
+import org.ecangi.agent.web.SearxngConfiguration
 import org.ecangi.agent.free.WorkflowProfile
 import org.ecangi.agent.export.LocalDocumentExporter
 import org.ecangi.agent.export.LocalExportFormat
@@ -95,6 +96,7 @@ private fun isRtl(text: String): Boolean {
 @Composable
 fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val localStatus by vm.localModelStatus.collectAsStateWithLifecycle()
     val activeProfile by vm.profile.collectAsStateWithLifecycle()
     val pendingApproval by vm.approvals.pending.collectAsStateWithLifecycle()
     val scroll = rememberLazyListState()
@@ -135,6 +137,9 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.attachImage(uri)
     }
+    val modelPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) vm.importLocalModel(uri) }
     val allFilesPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { documents ->
@@ -188,6 +193,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     var semanticCloudAllowed by remember(context) {
         mutableStateOf(SemanticCloudConsent.enabled(context))
     }
+    var searxngDraft by remember { mutableStateOf("") }
 
     fun exportLatest(format: LocalExportFormat) {
         val answer = state.lines.lastOrNull { it.role == "assistant" }?.content.orEmpty()
@@ -209,13 +215,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
 
     fun openSettings() {
         settingsError = ""
-        try {
-            keyConfigured = keyStore.read().isNotBlank()
-            keyDraft = ""
-            geminiKeyDraft = ""
-        } catch (e: Exception) {
-            settingsError = "Unable to read secure key storage: ${e.javaClass.simpleName}"
-        }
+        searxngDraft = SearxngConfiguration(context).endpoint()
         showSettings = true
     }
 
@@ -256,39 +256,30 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     if (showSettings) {
         AlertDialog(
             onDismissRequest = { showSettings = false },
-            title = { Text("DeepSeek API settings") },
+            title = { Text("Local inference & public search") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (keyConfigured) "A key is saved securely. Enter a new key to replace it."
-                        else "Enter your DeepSeek API key.")
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(localStatus, style = MaterialTheme.typography.bodyMedium)
+                    OutlinedButton(onClick = {
+                        modelPicker.launch(arrayOf("*/*"))
+                    }) { Text("Import local .litertlm model") }
+                    Text(
+                        "The model is copied to app-private storage and runs offline on CPU. " +
+                            "A model file must be obtained separately; no model is included in the APK.",
+                        style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
-                        value = keyDraft,
-                        onValueChange = { keyDraft = it },
-                        label = { Text("DeepSeek API key") },
-                        visualTransformation = PasswordVisualTransformation(),
+                        value = searxngDraft,
+                        onValueChange = { searxngDraft = it },
+                        label = { Text("SearXNG public HTTPS URL (optional)") },
+                        placeholder = { Text("https://search.example.org") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = geminiKeyDraft,
-                        onValueChange = { geminiKeyDraft = it },
-                        label = { Text("Gemini Vision API key (optional)") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                    Text(
+                        "Public searches send queries to the selected SearXNG service, or to keyless fallback search providers. " +
+                            "No commercial LLM API is used by the local inference mode.",
+                        style = MaterialTheme.typography.bodySmall
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = semanticCloudAllowed, onCheckedChange = { checked ->
-                            try {
-                                SemanticCloudConsent.setEnabled(context, checked)
-                                semanticCloudAllowed = checked
-                                settingsError = ""
-                            } catch (e: Exception) {
-                                settingsError = "Could not update semantic privacy consent"
-                            }
-                        })
-                        Text("Enable Gemini semantic memory (sends approved facts and search queries to Google for embeddings; vectors stored locally)")
-                    }
                     if (settingsError.isNotBlank()) {
                         Text(settingsError, color = MaterialTheme.colorScheme.error)
                     }
@@ -296,30 +287,18 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val value = keyDraft.trim()
-                    if (value.isBlank() && geminiKeyDraft.isBlank()) {
-                        settingsError = "Enter a key before saving."
-                    } else {
-                        try {
-                            if (value.isNotBlank()) {
-                                keyStore.save(value)
-                                check(keyStore.read() == value) { "Key verification failed" }
-                            }
-                            if (geminiKeyDraft.isNotBlank()) {
-                                geminiKeyStore.save(geminiKeyDraft.trim())
-                                check(geminiKeyStore.read() == geminiKeyDraft.trim()) { "Gemini key verification failed" }
-                            }
-                            keyConfigured = true
-                            keyDraft = ""
-                            settingsError = ""
-                            showSettings = false
-                        } catch (e: Exception) {
-                            settingsError = "Could not save key: ${e.javaClass.simpleName}"
-                        }
+                    try {
+                        SearxngConfiguration(context).setEndpoint(searxngDraft)
+                        settingsError = ""
+                        showSettings = false
+                    } catch (e: Exception) {
+                        settingsError = e.message.orEmpty().take(160)
                     }
                 }) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Cancel") } }
+            dismissButton = {
+                TextButton(onClick = { showSettings = false }) { Text("Close") }
+            }
         )
     }
     if (showPluginHub) {
@@ -377,16 +356,11 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         Text(state.error, style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.error)
                     }
-                    if (state.attachmentUris.isNotEmpty()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(state.attachmentUris.size.toString() + " file(s) attached • may be sent to configured AI providers after Send",
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.labelSmall)
-                            TextButton(onClick = vm::clearAttachment, enabled = !state.busy) {
-                                Text("Remove")
-                            }
-                        }
-                    }
+                    AttachmentPreviewRow(
+                        uris = state.attachmentUris,
+                        enabled = !state.busy,
+                        onRemove = vm::removeAttachment
+                    )
                     Row(Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.Bottom,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -441,7 +415,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
             }
             items(state.lines) { line ->
                 val user = line.role == "user"
-                val content = ChatPresentation.visible(line.content)
+                val content = if (user) line.content else ChatPresentation.visible(line.content)
                 val rtl = isRtl(content)
                 val direction = if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
                 Column(Modifier.fillMaxWidth(),

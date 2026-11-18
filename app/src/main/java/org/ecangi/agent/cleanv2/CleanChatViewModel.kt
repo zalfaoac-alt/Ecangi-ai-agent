@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import java.io.IOException
+import org.ecangi.agent.local.LocalModelStore
+import org.ecangi.agent.web.OpenSearxResearchTool
 import org.ecangi.agent.iaaa.WebSearchNativeTool
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -204,6 +206,23 @@ class CleanChatViewModel @JvmOverloads constructor(
 ) : AndroidViewModel(application) {
     private val mutableState = MutableStateFlow(CleanChatState())
     val state: StateFlow<CleanChatState> = mutableState
+    private val mutableLocalModel = MutableStateFlow(LocalModelStore(application).status())
+    val localModelStatus: StateFlow<String> = mutableLocalModel
+
+    fun importLocalModel(uri: Uri) {
+        if (mutableState.value.busy) return
+        mutableLocalModel.value = "Importing model to private storage…"
+        viewModelScope.launch {
+            try {
+                val receipt = LocalModelStore(getApplication()).importSelected(uri)
+                mutableLocalModel.value = receipt
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) {
+                mutableLocalModel.value = "Model import failed: " +
+                    e.javaClass.simpleName + " — " + e.message.orEmpty().take(120)
+            }
+        }
+    }
     private val mutableProfile = MutableStateFlow(WorkflowProfile.load(application))
     val profile: StateFlow<WorkflowProfile> = mutableProfile
 
@@ -282,6 +301,15 @@ class CleanChatViewModel @JvmOverloads constructor(
             attachment = "", error = "")
     }
 
+    fun removeAttachment(uri: Uri) {
+        if (mutableState.value.busy) return
+        val remaining = mutableState.value.attachmentUris.filterNot { it == uri }
+        mutableState.value = mutableState.value.copy(
+            attachmentUris = remaining,
+            attachmentUri = remaining.firstOrNull(),
+            attachmentType = if (remaining.isEmpty()) "" else remaining.size.toString() + " files")
+    }
+
     fun clearAttachment() {
         if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(
             attachmentUri = null, attachmentUris = emptyList(),
@@ -337,7 +365,9 @@ class CleanChatViewModel @JvmOverloads constructor(
                         }
                     } else if (freeRoute == FreeRoute.PUBLIC_WEB) {
                         val query = FreeTierRouter.webQuery(prompt)
-                        val raw = WebSearchNativeTool().execute(JSONObject().put("query", query))
+                        val raw = OpenSearxResearchTool(
+                            getApplication(), SovereignDatabase.get(getApplication())
+                        ).execute(JSONObject().put("query", query))
                         repository.append(id, ChatLine("user", "Free public search: " + query))
                         repository.append(id, ChatLine("assistant", FreeTierRouter.webReport(raw)))
                     } else if (freeRoute == FreeRoute.LOCAL_EXPORT) {

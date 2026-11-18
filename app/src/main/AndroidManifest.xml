@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application android:name=".IgnacioApplication" android:label="Ignacio AI agent" android:icon="@drawable/ic_launcher_legacy" android:roundIcon="@mipmap/ic_launcher" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar" android:usesCleartextTraffic="false" android:allowBackup="false" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules">
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
         <activity android:name=".cleanv2.CleanChatActivity" android:exported="true" android:label="Ignacio Clean V2" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

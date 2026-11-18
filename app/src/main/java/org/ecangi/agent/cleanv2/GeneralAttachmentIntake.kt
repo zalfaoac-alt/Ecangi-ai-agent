@@ -73,24 +73,9 @@ class GeneralAttachmentIntake(private val context: Context, private val db: Sove
                 val ocr = OnDeviceOcr(context, db).recognizeAndIndex(uri)
                 if (ocr.text.isNotBlank()) SelectedFileEvidence(name, "local-ocr-latin",
                     ocr.text.take(11500), true)
-                else {
-                    val visionKey = GroqKeyStore(context, "gemini").read()
-                    val modelKey = GroqKeyStore(context, "deepseek").read()
-                    if (visionKey.isNotBlank() && modelKey.isNotBlank()) {
-                        try {
-                            val analysis = DeepSeekAttachmentClient(context) {
-                                GroqKeyStore(context, "deepseek").read()
-                            }.ask(uri, question.ifBlank { "Describe this selected image" })
-                            SelectedFileEvidence(name, "provider-vision",
-                                analysis.evidence.take(8500) + "\nAnalysis: " + analysis.reply.take(2500), true)
-                        } catch (e: CancellationException) { throw e }
-                          catch (_: Exception) {
-                            SelectedFileEvidence(name, "metadata-only",
-                                "Image selected; local Latin OCR found no text; visual model unavailable.", false)
-                        }
-                    } else SelectedFileEvidence(name, "metadata-only",
-                        "Image selected; local Latin OCR found no text. Non-text visual analysis requires a configured vision provider.", false)
-                }
+                else SelectedFileEvidence(name, "metadata-only",
+                    "Image selected. No Latin-script text detected locally. " +
+                        "A text-only local LLM cannot verify non-text visual contents.", false)
             }
             SupportedAttachmentFormats.Kind.BINARY_METADATA_ONLY ->
                 SelectedFileEvidence(name, "metadata-only",

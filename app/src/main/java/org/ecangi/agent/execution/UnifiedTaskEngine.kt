@@ -43,6 +43,9 @@ import org.ecangi.agent.cognitive.RecallApprovedFactsTool
 import org.ecangi.agent.cognitive.RememberApprovedFactTool
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
 import org.ecangi.agent.iaaa.ClockNativeTool
+import org.ecangi.agent.local.LocalLiteRTProvider
+import org.ecangi.agent.local.LocalModelStore
+import org.ecangi.agent.web.OpenSearxResearchTool
 import org.ecangi.agent.iaaa.DeepSeekNativeProvider
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
@@ -174,17 +177,9 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         val memory = LongTermMemory(db.dao())
         val recalled = memory.recall(task.prompt)
         val facts = CognitiveFactRepository(db).recallFor(task.prompt)
-        val semanticFacts = if (SemanticCloudConsent.enabled(applicationContext)) {
-            try {
-                GeminiSemanticMemory(applicationContext, db).recall(task.prompt)
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) {
-                android.util.Log.w("IgnacioSemantic", "Embedding retrieval unavailable: " + e.javaClass.simpleName)
-                emptyList()
-            }
-        } else emptyList()
+        // Sovereign mode: do not send private queries/facts to Gemini embeddings.
         val context = CognitiveContextFormatter.format(
-            (semanticFacts + facts).distinctBy { it.key }.take(12), recalled, 12000)
+            facts.distinctBy { it.key }.take(12), recalled, 12000)
         val attachmentContext = db.dao().memory("task-attachment:" + task.id)
             ?.takeIf { it.kind == "task_attachment_evidence" }
             ?.content?.take(23000).orEmpty()
@@ -192,6 +187,7 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         val arithmetic = ArithmeticNativeTool()
         val clock = ClockNativeTool()
         val search = WebSearchNativeTool()
+        val openResearch = OpenSearxResearchTool(applicationContext, db, search)
         val page = WebPageReaderNativeTool()
         val reader = ReadFileNativeTool(applicationContext)
         val save = SaveToFileNativeTool(applicationContext)
@@ -208,16 +204,22 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         val planFolder = PlanAuthorizedFolderTool(applicationContext)
         val moveFile = MoveAuthorizedDocumentTool(applicationContext)
         val screenReadiness = DeviceScreenReadinessTool()
-        val tools = listOf(arithmetic, clock, search, page, research, reader, save, recall, remember, list,
-            create, planFolder, moveFile, screenReadiness, photos, crypto, inspectVectors, indexVectors, documentExport)
+        val tools = listOf(arithmetic, clock, search, page, research, openResearch, reader, save, recall, remember, list,
+            create, planFolder, moveFile, screenReadiness, photos, crypto, inspectVectors, documentExport)
         val permissions = tools.associate { it.definition.name to when (it.definition.name) {
             "save_to_file", "remember_approved_fact", "create_authorized_subfolder",
             "index_approved_semantic_memory", "move_authorized_document", "export_local_document" ->
                 ToolPermission.APPROVAL_REQUIRED
             else -> ToolPermission.READ_ONLY
         } }
+        if (LocalModelStore(applicationContext).installed() == null) {
+            UnifiedTaskEngine.finish(db, task.id, "REPORTED",
+                "LOCAL_MODEL_NOT_INSTALLED. Import a .litertlm model from Ignacio settings.",
+                userFacingText = "Offline model not installed. Open Settings → Import local model and select a .litertlm file. No cloud service was contacted.")
+            return Result.success()
+        }
         val response = NativeToolOrchestrator(
-            DeepSeekNativeProvider({ GroqKeyStore(applicationContext, "deepseek").read() }),
+            LocalLiteRTProvider(applicationContext),
             tools, permissions, DurableOwnerApproval(task.id, db.unifiedTasks())
         ).run(
             "SYSTEM IDENTITY: " + IgnacioCapabilityManifest.evidenceText() +
