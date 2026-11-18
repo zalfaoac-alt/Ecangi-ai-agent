@@ -3,7 +3,7 @@ package org.ecangi.agent.cleanv2
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import android.speech.RecognizerIntent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -40,7 +40,13 @@ fun PluginManagementHub(context: Context, onClose: () -> Unit) {
         Triple("device_email_access", "Email connector", "Not configured: mailbox access unavailable")
     )
     var refresh by remember { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    BackHandler { onClose() }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Button(onClick = onClose, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("Back to Chat")
+        }
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Plugin Management", style = MaterialTheme.typography.titleLarge)
         Text("Enabling a plugin does not grant Android permissions. Sensitive calls still require separate approval.")
@@ -76,6 +82,6 @@ fun PluginManagementHub(context: Context, onClose: () -> Unit) {
         Text("Approval-Gated: saving or deleting files, sensitive media or notification reads, and opening system settings. Sending email and external app control are unavailable.")
         Text("Sensitive permissions cannot be downgraded in this screen.")
         Text("Voice: push-to-talk only. Continuous wake-word listening is not available in this build.")
-        TextButton(onClick = onClose) { Text("Back to chat") }
+        }
     }
 }
