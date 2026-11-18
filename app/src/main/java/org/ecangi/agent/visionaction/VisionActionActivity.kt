@@ -46,6 +46,7 @@ private fun VisionActionPanel(activity: VisionActionActivity) {
     var protocol by remember { mutableStateOf<VisionActionProtocol?>(null) }
     var preview by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var verifying by remember { mutableStateOf(false) }
+    var expectedDigest by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val captureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK || result.data == null) {
@@ -59,8 +60,10 @@ private fun VisionActionPanel(activity: VisionActionActivity) {
                         preview?.recycle()
                         preview = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                         screenshot = bytes
-                        location = null
-                        protocol = null
+                        if (!verifying) {
+                            location = null
+                            protocol = null
+                        }
                         status = if (verifying) "Post-action image captured. Verify visually before confirming."
                                  else "Screenshot ready. Analyze the selected target."
                     }
@@ -75,8 +78,7 @@ private fun VisionActionPanel(activity: VisionActionActivity) {
     }
     fun capture() {
         screenshot = null
-        location = null
-        protocol = null
+        if (!verifying) { location = null; protocol = null }
         val manager = activity.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         captureLauncher.launch(manager.createScreenCaptureIntent())
     }
@@ -115,6 +117,7 @@ private fun VisionActionPanel(activity: VisionActionActivity) {
                         "Tap visible control at image (${found.x}, ${found.y})"))
                     protocol = p
                     location = found
+                    expectedDigest = digest
                     status = "Model suggestion: ${found.label} at (${found.x}, ${found.y}). Verify screenshot manually. This experimental panel cannot target other app packages."
                 } catch (e: Exception) { status = "Vision failed: ${e.javaClass.simpleName}"; location = null }
                 finally { screenshot = null }
@@ -123,7 +126,58 @@ private fun VisionActionPanel(activity: VisionActionActivity) {
         location?.let { found ->
             Text("Proposed tap: ${found.label} — x=${found.x}, y=${found.y}")
             Text(found.explanation)
-            Text("Execution disabled until package identity and coordinate mapping are independently verified.")
+
+            val p = protocol
+            if (p != null && p.stage == VisionStage.PROPOSED) {
+                Text("Approval is valid for one tap only. Only non-sensitive controls within Ignacio are supported.")
+                Button(onClick = {
+                    val metrics = activity.resources.displayMetrics
+                    val bmp = preview
+                    if (bmp == null || bmp.width != metrics.widthPixels || bmp.height != metrics.heightPixels) {
+                        status = "Blocked: screenshot and display dimensions differ. Re-capture at native resolution."
+                    } else if (!ApprovedTapAccessibilityService.available()) {
+                        status = "Enable Ignacio approved single-tap in Android Accessibility settings, then capture again."
+                    } else {
+                        p.decide(p.approvalForCurrentProposal(true))
+                        status = "Dispatching one explicitly approved tap…"
+                        ApprovedTapAccessibilityService.tapOnce(found.x, found.y, bmp.width, bmp.height, p) { success ->
+                            activity.runOnUiThread {
+                                status = if (success) "Tap completed. Capture fresh evidence to verify."
+                                    else "Tap failed or cancelled; a new approval is required."
+                            }
+                        }
+                    }
+                }) { Text("Approve and tap once") }
+                TextButton(onClick = {
+                    p.decide(p.approvalForCurrentProposal(false))
+                    status = "Action denied"
+                }) { Text("Deny action") }
+            }
+            if (p?.stage == VisionStage.EXECUTED) {
+                Button(onClick = { verifying = true; capture() }) { Text("Capture fresh verification screenshot") }
+            }
+            if (verifying && screenshot != null && p?.stage == VisionStage.EXECUTED) {
+                Text("Review the new screenshot. Confirm only if the expected outcome is visibly present.")
+                Button(onClick = {
+                    val bytes = screenshot ?: return@Button
+                    val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+                        .joinToString("") { "%02x".format(it) }
+                    runCatching {
+                        p.verified(VisionEvidence(digest, "User confirmed visible outcome"), digest != expectedDigest)
+                        status = if (p.stage == VisionStage.VERIFIED) "Verified by user against fresh screenshot"
+                            else "Verification failed"
+                    }.onFailure { status = "Verification rejected: ${it.javaClass.simpleName}" }
+                    screenshot = null
+                }) { Text("Confirm observed result") }
+                TextButton(onClick = {
+                    val bytes = screenshot ?: return@TextButton
+                    val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+                        .joinToString("") { "%02x".format(it) }
+                    runCatching { p.verified(VisionEvidence(digest, "User rejected visible outcome"), false) }
+                    status = "Verification failed"
+                    screenshot = null
+                }) { Text("Result not achieved") }
+            }
         }
         Button(onClick = { activity.finish() }) { Text("Cancel and return") }
     }
