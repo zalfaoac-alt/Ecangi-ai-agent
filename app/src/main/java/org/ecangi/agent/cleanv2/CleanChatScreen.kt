@@ -40,6 +40,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.IgnacioTheme
 import org.ecangi.agent.cognitive.AuthorizedFolderBridge
+import org.ecangi.agent.SovereignDatabase
+import org.ecangi.agent.execution.UnifiedTaskEngine
 
 class CleanChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -136,7 +138,10 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
         }
     }
     val scope = rememberCoroutineScope()
-    val checkpoint by remember(context) { TaskCheckpointDatabase.get(context).checkpoints().latest() }
+    val unifiedDao = remember(context) { SovereignDatabase.get(context).unifiedTasks() }
+    val currentTask by remember(unifiedDao) { unifiedDao.latest() }
+        .collectAsState(initial = null)
+    val pendingUnifiedApproval by remember(unifiedDao) { unifiedDao.pending() }
         .collectAsState(initial = null)
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
     val geminiKeyStore = remember(context) { GroqKeyStore(context, "gemini") }
@@ -163,6 +168,30 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
         if (state.lines.isNotEmpty() || state.busy) {
             scroll.animateScrollToItem(if (state.busy) state.lines.size.coerceAtLeast(1).let { if (state.lines.isEmpty()) 1 else it } else state.lines.lastIndex)
         }
+    }
+    if (pendingUnifiedApproval != null) {
+        val request = pendingUnifiedApproval!!
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Approve background action?") },
+            text = {
+                Column {
+                    Text("Task: " + request.taskId)
+                    Text(request.description.take(1000))
+                    Text("Only this exact proposed operation will execute if approved.")
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                scope.launch {
+                    taskError = UnifiedTaskEngine.decide(context, request.taskId, true)
+                }
+            }) { Text("Approve this action") } },
+            dismissButton = { TextButton(onClick = {
+                scope.launch {
+                    taskError = UnifiedTaskEngine.decide(context, request.taskId, false)
+                }
+            }) { Text("Deny") } }
+        )
     }
     if (pendingApproval != null) {
         val request = pendingApproval!!
@@ -248,9 +277,13 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
         bottomBar = {
             Surface(tonalElevation = 3.dp) {
                 Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    if (checkpoint != null) {
-                        Text("Background task: ${checkpoint?.state}", style = MaterialTheme.typography.labelSmall)
-                        if (checkpoint?.state in setOf("SUCCEEDED", "REPORTED", "EXECUTED_UNVERIFIED", "PARTIALLY_EXECUTED", "FAILED", "TOOL_FAILED", "CANCELLED")) Text(checkpoint?.result.orEmpty().take(750), style = MaterialTheme.typography.bodySmall)
+                    if (currentTask != null) {
+                        Text("Task ${currentTask?.id?.take(8)}: ${currentTask?.state}",
+                            style = MaterialTheme.typography.labelSmall)
+                        if (currentTask?.state !in setOf("QUEUED", "RUNNING")) {
+                            Text(currentTask?.result.orEmpty().take(750),
+                                style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                     if (taskError.isNotBlank()) Text(taskError, color = MaterialTheme.colorScheme.error)
                     val outputs = File(context.filesDir, "agent_outputs").listFiles()
@@ -328,19 +361,8 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             }.onFailure { taskError = "Speech recognition unavailable" }
                         }, enabled = !state.busy) { Text("Voice") }
                         Spacer(Modifier.width(8.dp))
-                        TextButton(
-                            onClick = {
-                                scope.launch {
-                                    try {
-                                        AutonomousTaskWorker.enqueue(context, state.input.trim())
-                                        taskError = ""
-                                    } catch (e: Exception) {
-                                        taskError = "Could not queue task: ${e.javaClass.simpleName}"
-                                    }
-                                }
-                            },
-                            enabled = !state.busy && state.input.isNotBlank()
-                        ) { Text("Background") }
+                        // Send uses UnifiedTaskEngine; no competing background dispatcher.
+
                     }
                 }
             }
