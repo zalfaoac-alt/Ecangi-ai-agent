@@ -11,6 +11,13 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Response
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
@@ -42,9 +49,14 @@ internal object GeminiVectorDecoder {
     }
 }
 
+fun interface SemanticEmbeddingSource {
+    suspend fun embedding(text: String, taskType: String): FloatArray
+}
+
 class GeminiSemanticMemory(
     private val context: Context,
-    private val db: SovereignDatabase
+    private val db: SovereignDatabase,
+    private val testSource: SemanticEmbeddingSource? = null
 ) {
     private val client = OkHttpClient.Builder()
         .callTimeout(35, TimeUnit.SECONDS)
@@ -56,15 +68,23 @@ class GeminiSemanticMemory(
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
 
-    private suspend fun embed(text: String, type: String): FloatArray = withContext(Dispatchers.IO) {
+    private suspend fun embed(text: String, type: String): FloatArray {
         require(SemanticCloudConsent.enabled(context)) { "SEMANTIC_CLOUD_CONSENT_REQUIRED" }
         require(text.length in 2..3000)
         require(type in setOf("RETRIEVAL_DOCUMENT", "RETRIEVAL_QUERY"))
+        val values = testSource?.embedding(text, type) ?: remoteEmbed(text, type)
+        check(values.size == 768 && values.all { it.isFinite() }) {
+            "INVALID_EMBEDDING_VECTOR"
+        }
+        return values
+    }
+
+    private suspend fun remoteEmbed(text: String, type: String): FloatArray = withContext(Dispatchers.IO) {
         val key = GroqKeyStore(context, "gemini").read().trim()
         check(key.isNotBlank()) { "GEMINI_EMBEDDINGS_KEY_MISSING" }
         val body = JSONObject().put("model", "models/" + MODEL)
             .put("taskType", type)
-            .put("output_dimensionality", 768)
+            .put("outputDimensionality", 768)
             .put("content", JSONObject().put("parts", JSONArray()
                 .put(JSONObject().put("text", text))))
         val request = Request.Builder()
@@ -72,10 +92,26 @@ class GeminiSemanticMemory(
             .header("x-goog-api-key", key)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
-        client.newCall(request).execute().use { response ->
-            val payload = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw IOException("Gemini embedding HTTP " + response.code)
-            GeminiVectorDecoder.parse(payload)
+        suspendCancellableCoroutine { continuation ->
+            val call = client.newCall(request)
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (continuation.isActive) continuation.resumeWithException(e)
+                }
+                override fun onResponse(call: Call, response: Response) {
+                    response.use {
+                        try {
+                            val payload = it.body?.string().orEmpty()
+                            if (!it.isSuccessful) throw IOException("Gemini embedding HTTP " + it.code)
+                            val embedding = GeminiVectorDecoder.parse(payload)
+                            if (continuation.isActive) continuation.resume(embedding)
+                        } catch (e: Exception) {
+                            if (continuation.isActive) continuation.resumeWithException(e)
+                        }
+                    }
+                }
+            })
         }
     }
 
@@ -107,7 +143,9 @@ class GeminiSemanticMemory(
         val stored = db.dao().recentSemanticVectors(256)
             .filter { it.model == MODEL && it.dimensions == 768 }
         if (stored.isEmpty()) return emptyList()
-        val queryVector = embed(query.take(2000), "RETRIEVAL_QUERY")
+        val queryVector = withTimeout(7000L) {
+            embed(query.take(2000), "RETRIEVAL_QUERY")
+        }
         return stored.mapNotNull { row ->
             val memory = db.dao().memory(row.key) ?: return@mapNotNull null
             if (memory.kind != "approved_fact") return@mapNotNull null
