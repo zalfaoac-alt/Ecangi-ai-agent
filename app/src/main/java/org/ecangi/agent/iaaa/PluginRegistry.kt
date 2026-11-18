@@ -29,7 +29,8 @@ enum class PluginAccess {
 class PluginRegistry(
     plugins: List<BasePlugin>,
     private val trustedAccess: Map<String, PluginAccess>,
-    private val authorization: ToolAuthorization = DenyAllAuthorizations()
+    private val authorization: ToolAuthorization = DenyAllAuthorizations(),
+    private val enabled: (String) -> Boolean = { true }
 ) {
     private val registered: Map<String, BasePlugin>
 
@@ -46,13 +47,14 @@ class PluginRegistry(
         require(registered.size == plugins.size) { "Duplicate plugin identity" }
     }
 
-    fun definitions(): List<ToolDefinition> = registered.values.map { it.definition }
+    fun definitions(): List<ToolDefinition> = registered.values.filter { enabled(it.id) }.map { it.definition }
     fun contains(name: String): Boolean = name in registered
-    fun isPublicRead(name: String): Boolean = trustedAccess[name] == PluginAccess.PUBLIC_READ
+    fun isPublicRead(name: String): Boolean = enabled(name) && trustedAccess[name] == PluginAccess.PUBLIC_READ
 
     suspend fun invoke(call: NativeToolCall): PluginResult {
         val plugin = registered[call.name]
             ?: return PluginResult(false, "PLUGIN_NOT_REGISTERED")
+        if (!enabled(plugin.id)) return PluginResult(false, "PLUGIN_DISABLED")
         val arguments = try {
             require(call.arguments.length <= 16384)
             JSONObject(call.arguments)
