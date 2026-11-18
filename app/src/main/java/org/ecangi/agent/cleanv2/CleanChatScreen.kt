@@ -234,7 +234,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                 Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     if (checkpoint != null) {
                         Text("Background task: ${checkpoint?.state}", style = MaterialTheme.typography.labelSmall)
-                        if (checkpoint?.state == "SUCCEEDED") Text(checkpoint?.result.orEmpty().take(500), style = MaterialTheme.typography.bodySmall)
+                        if (checkpoint?.state in setOf("SUCCEEDED", "REPORTED", "EXECUTED_UNVERIFIED", "PARTIALLY_EXECUTED", "FAILED", "TOOL_FAILED", "CANCELLED")) Text(checkpoint?.result.orEmpty().take(750), style = MaterialTheme.typography.bodySmall)
                     }
                     if (taskError.isNotBlank()) Text(taskError, color = MaterialTheme.colorScheme.error)
                     val outputs = File(context.filesDir, "agent_outputs").listFiles()
