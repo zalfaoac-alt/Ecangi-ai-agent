@@ -111,6 +111,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
     val geminiKeyStore = remember(context) { GroqKeyStore(context, "gemini") }
     var showSettings by remember { mutableStateOf(false) }
+    var showPluginHub by remember { mutableStateOf(false) }
     var keyDraft by remember { mutableStateOf("") }
     var geminiKeyDraft by remember { mutableStateOf("") }
     var settingsError by remember { mutableStateOf("") }
@@ -198,6 +199,10 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
             dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Cancel") } }
         )
     }
+    if (showPluginHub) {
+        PluginManagementHub(context) { showPluginHub = false }
+        return
+    }
     Scaffold(
         topBar = {
             Surface(tonalElevation = 2.dp) {
@@ -205,6 +210,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     verticalAlignment = Alignment.CenterVertically) {
                     Text("Ignacio — Clean V2", Modifier.weight(1f),
                         style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = { showPluginHub = true }) { Text("Plugins") }
                     TextButton(onClick = ::openSettings) { Text("⚙ Settings") }
                 }
             }
