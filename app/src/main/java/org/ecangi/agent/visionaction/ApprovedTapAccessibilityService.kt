@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Explicitly enabled by the user in Android accessibility settings.
@@ -32,18 +33,26 @@ class ApprovedTapAccessibilityService : AccessibilityService() {
             val gesture = GestureDescription.Builder()
                 .addStroke(GestureDescription.StrokeDescription(path, 0, 80))
                 .build()
+            val completed = AtomicBoolean(false)
             val dispatched = service.dispatchGesture(gesture,
                 object : GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
-                        approval.executed(true)
-                        callback(true)
+                        if (completed.compareAndSet(false, true)) {
+                            approval.executed(true)
+                            callback(true)
+                        }
                     }
                     override fun onCancelled(gestureDescription: GestureDescription?) {
-                        approval.executed(false)
-                        callback(false)
+                        if (completed.compareAndSet(false, true)) {
+                            approval.executed(false)
+                            callback(false)
+                        }
                     }
                 }, Handler(Looper.getMainLooper()))
-            if (!dispatched) { approval.executed(false); callback(false) }
+            if (!dispatched && completed.compareAndSet(false, true)) {
+                approval.executed(false)
+                callback(false)
+            }
         }
     }
 
