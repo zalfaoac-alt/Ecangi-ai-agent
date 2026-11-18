@@ -43,9 +43,7 @@ class LongTermMemory(private val dao: SovereignDao) {
      * No raw conversation is copied into the profile and no personality fact is assumed.
      */
     suspend fun communicationStyle(): String {
-        val userLines = dao.recentChatLines().asSequence()
-            .filter { it.role == "user" }
-            .take(24).map { it.content.take(500) }.toList()
+        val userLines = dao.recentUserExcerpts()
         if (userLines.isEmpty()) return "No established historical style; follow the current request."
         val arabic = userLines.count { text -> text.any { it in '\u0600'..'\u06FF' } }
         val english = userLines.size - arabic
@@ -63,6 +61,8 @@ class LongTermMemory(private val dao: SovereignDao) {
             append("Do not infer beliefs, identity or sensitive traits.")
         }
     }
+
+    suspend fun startupContext(): List<String> = dao.recentProjectExcerpts()
 
     suspend fun remember(goal: String, answer: String, conversationId: String = "",
                          taskId: String = UUID.randomUUID().toString()) {
