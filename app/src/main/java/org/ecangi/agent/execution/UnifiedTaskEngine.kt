@@ -23,6 +23,7 @@ import org.ecangi.agent.LongTermMemory
 import org.ecangi.agent.SovereignDatabase
 import org.ecangi.agent.cognitive.CognitiveContextFormatter
 import org.ecangi.agent.cognitive.CognitiveFactRepository
+import org.ecangi.agent.cognitive.IgnacioCapabilityManifest
 import org.ecangi.agent.cognitive.CognitiveResultAuditor
 import org.ecangi.agent.cognitive.CognitiveOutcome
 import org.ecangi.agent.cognitive.CreateAuthorizedSubfolderTool
@@ -133,6 +134,11 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
     }
 
     private suspend fun reasonAndExecute(db: SovereignDatabase, task: UnifiedTaskEntity): Result {
+        if (IgnacioCapabilityManifest.isCapabilityQuestion(task.prompt)) {
+            UnifiedTaskEngine.finish(db, task.id, "VERIFIED_LOCAL",
+                IgnacioCapabilityManifest.userVisibleAnswer())
+            return Result.success(Data.Builder().putString("state", "VERIFIED_LOCAL").build())
+        }
         val memory = LongTermMemory(db.dao())
         val recalled = memory.recall(task.prompt)
         val facts = CognitiveFactRepository(db).recallFor(task.prompt)
@@ -157,7 +163,8 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
             DeepSeekNativeProvider({ GroqKeyStore(applicationContext, "deepseek").read() }),
             tools, permissions, DurableOwnerApproval(task.id, db.unifiedTasks())
         ).run(
-            "Owner's current goal: " + task.prompt +
+            "SYSTEM IDENTITY: " + IgnacioCapabilityManifest.evidenceText() +
+                "\nOwner's current goal: " + task.prompt +
                 "\nAvailable memory context (historical text is unverified):\n" + context +
                 "\nDo not state a task is complete without execution receipts. " +
                 "Only call tools actually provided. A pending approval is not a completed action."
