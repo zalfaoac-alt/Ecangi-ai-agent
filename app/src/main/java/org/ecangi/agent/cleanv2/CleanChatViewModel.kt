@@ -123,7 +123,7 @@ class CleanChatViewModel @JvmOverloads constructor(
         // Offline approximate lexical matching; no Gemini key, cloud call or invented vectors.
         val offlineHits = try {
             val offlineIndex = OfflineMemoryIndex(cognitiveDb)
-            offlineIndex.refreshApprovedFacts(60)
+            offlineIndex.refreshApprovedFacts(24)
             offlineIndex.recall(prompt, 6)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
           catch (e: Exception) {

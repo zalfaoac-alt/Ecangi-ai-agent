@@ -52,8 +52,8 @@ class OfflineMemoryIndex(private val db: SovereignDatabase) {
     }
 
     /** No external API call or charge. Refresh only user-approved durable facts. */
-    suspend fun refreshApprovedFacts(limit: Int = 60): Int {
-        require(limit in 1..100)
+    suspend fun refreshApprovedFacts(limit: Int = 24): Int {
+        require(limit in 1..24)
         var updated = 0
         for (fact in CognitiveFactRepository(db).recentlyApproved(limit)) {
             val record = dao.memory(CognitiveFactPolicy.recordId(fact.key)) ?: continue
