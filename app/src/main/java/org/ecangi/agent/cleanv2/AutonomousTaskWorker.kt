@@ -15,6 +15,8 @@ import org.ecangi.agent.cognitive.CognitiveContextFormatter
 import org.ecangi.agent.cognitive.CognitiveResultAuditor
 import org.ecangi.agent.cognitive.CognitiveOutcome
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
+import org.ecangi.agent.hybrid.HybridBrainRouter
+import org.ecangi.agent.hybrid.HybridEngine
 import org.ecangi.agent.local.LocalGgufProvider
 import org.ecangi.agent.iaaa.DeepSeekNativeProvider
 import org.ecangi.agent.iaaa.DenyAllAuthorizations
@@ -40,12 +42,16 @@ class AutonomousTaskWorker(context: Context, params: WorkerParameters) : Corouti
             val arithmetic = ArithmeticNativeTool()
             val search = WebSearchNativeTool()
             val save = SaveToFileNativeTool(applicationContext)
+            val decision = HybridBrainRouter.decide(applicationContext)
+            val selectedTools = if (decision.engine == HybridEngine.CLOUD)
+                listOf(arithmetic, search, save) else emptyList()
+            val policy = selectedTools.associate { tool ->
+                tool.definition.name to if (tool.definition.name == "save_to_file")
+                    ToolPermission.APPROVAL_REQUIRED else ToolPermission.READ_ONLY
+            }
             val answer = NativeToolOrchestrator(
-                LocalGgufProvider(applicationContext),
-                listOf(arithmetic, search, save),
-                mapOf(arithmetic.definition.name to ToolPermission.READ_ONLY,
-                    search.definition.name to ToolPermission.READ_ONLY,
-                    save.definition.name to ToolPermission.APPROVAL_REQUIRED),
+                HybridBrainRouter.provider(applicationContext, decision),
+                selectedTools, policy,
                 DenyAllAuthorizations()
             ).run("Current task: " + saved.prompt + "\nPrevious context (untrusted unless explicitly approved):\n" + evidence)
             val audit = CognitiveResultAuditor.assess(answer)

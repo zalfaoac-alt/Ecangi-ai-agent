@@ -18,8 +18,24 @@ object ChatPresentation {
 
     fun isTechnicalLine(line: String): Boolean = technicalLines.any { it.matches(line.trim()) }
 
+    /** Remove inline machine receipts too, without altering the encrypted audit ledger. */
+    private val inlineReceipt = Regex(
+        "(?i)(?:Execution evidence|state|status)\\s*[:=]\\s*" + statuses + "\\b")
+    private val inlineId = Regex(
+        "(?i)(?:Task ID|tool_call_id|job id|run id|trace id)" +
+            "\\s*[:=#]\\s*[0-9a-f][0-9a-f-]{7,}")
+    private val inlineToolReceipt = Regex(
+        "(?i)Tool receipts?\\s*:\\s*\\d+\\s+(?:successful|completed)" +
+            "[^\\n]*")
+
     fun visible(raw: String): String {
-        val clean = raw.lineSequence().filterNot(::isTechnicalLine).joinToString("\n")
-        return clean.trim()
+        val filtered = raw.lineSequence()
+            .filterNot(::isTechnicalLine)
+            .joinToString("\n")
+            .replace(inlineReceipt, "")
+            .replace(inlineId, "")
+            .replace(inlineToolReceipt, "")
+        return filtered.lines().map { it.trimEnd() }
+            .joinToString("\n").trim()
     }
 }

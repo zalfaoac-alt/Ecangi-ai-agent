@@ -31,6 +31,17 @@ class ChatPresentationTest {
                 "Done.\n{\"task_id\":\"123\",\"status\":\"REPORTED\"}"))
     }
 
+    @Test fun inlineMachineReceiptsNeverReachAssistantBubble() {
+        val raw = "Completed. Task ID: 6ed14933-0fbf-4a15-a149-abceeddd12c2 " +
+            "Execution evidence: REPORTED Tool receipts: 2 successful."
+        assertEquals("Completed.", ChatPresentation.visible(raw))
+    }
+
+    @Test fun doesNotStripUserFacingResearchStatusInNormalProse() {
+        val source = "The article reported two results; their verification remains pending."
+        assertEquals(source, ChatPresentation.visible(source))
+    }
+
     @Test fun leavesUserTextAloneWhenCallerDoesNotFilterIt() {
         assertFalse(ChatPresentation.isTechnicalLine(
             "I want to understand why status REPORTED appeared yesterday."))

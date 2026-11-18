@@ -44,6 +44,10 @@ import org.ecangi.agent.cognitive.RecallApprovedFactsTool
 import org.ecangi.agent.cognitive.RememberApprovedFactTool
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
 import org.ecangi.agent.iaaa.ClockNativeTool
+import org.ecangi.agent.hybrid.HybridSettings
+import org.ecangi.agent.hybrid.HybridBrainRouter
+import org.ecangi.agent.hybrid.HybridEngine
+import org.ecangi.agent.hybrid.HybridMode
 import org.ecangi.agent.local.LocalGgufProvider
 import org.ecangi.agent.local.LocalModelStore
 import org.ecangi.agent.web.OpenSearxResearchTool
@@ -127,7 +131,10 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
                 "AWAITING_APPROVAL", "DENIED", "FAILED", "CANCELLED")) return Result.success()
         db.unifiedTasks().transition(taskId, "RUNNING", "", "", System.currentTimeMillis())
         return try {
-            when (UnifiedRoute.valueOf(task.route)) {
+            // Offline isolation: no direct MediaStore scan or registered tools.
+            val route = if (HybridSettings(applicationContext).mode() == HybridMode.OFFLINE)
+                UnifiedRoute.REASON_AND_ACT else UnifiedRoute.valueOf(task.route)
+            when (route) {
                 UnifiedRoute.MEDIA_SCAN -> scanPhotos(db, task)
                 UnifiedRoute.REASON_AND_ACT -> reasonAndExecute(db, task)
             }.also { result ->
@@ -202,22 +209,37 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         val planFolder = PlanAuthorizedFolderTool(applicationContext)
         val moveFile = MoveAuthorizedDocumentTool(applicationContext)
         val screenReadiness = DeviceScreenReadinessTool()
-        val tools = listOf(arithmetic, clock, search, page, research, openResearch, reader, save, recall, remember, list,
-            create, planFolder, moveFile, screenReadiness, photos, crypto, inspectVectors, documentExport)
+        val decision = try {
+            HybridBrainRouter.decide(applicationContext)
+        } catch (e: IllegalStateException) {
+            UnifiedTaskEngine.finish(db, task.id, "REPORTED",
+                "Hybrid brain unavailable: " + e.message.orEmpty(),
+                userFacingText = when (e.message) {
+                    "CLOUD_API_KEY_NOT_CONFIGURED" ->
+                        "Online mode needs an API key. Add it in Settings, or select Auto/Offline."
+                    "CLOUD_NETWORK_UNAVAILABLE" ->
+                        "Online mode needs internet. Select Auto to use a local GGUF model when offline."
+                    "LOCAL_GGUF_NOT_INSTALLED", "NETWORK_OFFLINE_AND_NO_LOCAL_MODEL" ->
+                        "Import a compatible GGUF model in Settings for offline operation."
+                    else ->
+                        "Configure a cloud API key or import a local GGUF model in Settings."
+                })
+            return Result.success()
+        }
+        // Only CLOUD may invoke registered tools. LOCAL (explicit or fallback)
+        // receives zero registered tools; owner approvals still guard writes.
+        val tools = if (decision.engine == HybridEngine.CLOUD)
+            listOf(arithmetic, clock, search, page, research, openResearch, reader, save, recall, remember, list,
+                create, planFolder, moveFile, screenReadiness, photos, crypto, inspectVectors, documentExport)
+            else emptyList()
         val permissions = tools.associate { it.definition.name to when (it.definition.name) {
             "save_to_file", "remember_approved_fact", "create_authorized_subfolder",
             "move_authorized_document", "export_local_document" ->
                 ToolPermission.APPROVAL_REQUIRED
             else -> ToolPermission.READ_ONLY
         } }
-        if (LocalModelStore(applicationContext).installed() == null) {
-            UnifiedTaskEngine.finish(db, task.id, "REPORTED",
-                "LOCAL_MODEL_NOT_INSTALLED. Import a .gguf model from Ignacio settings.",
-                userFacingText = "Offline model not installed. Open Settings → Import local model and select a .gguf file. No cloud service was contacted.")
-            return Result.success()
-        }
         val response = NativeToolOrchestrator(
-            LocalGgufProvider(applicationContext),
+            HybridBrainRouter.provider(applicationContext, decision),
             tools, permissions, DurableOwnerApproval(task.id, db.unifiedTasks())
         ).run(
             "SYSTEM IDENTITY: " + IgnacioCapabilityManifest.evidenceText() +

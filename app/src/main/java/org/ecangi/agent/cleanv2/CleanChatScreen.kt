@@ -41,6 +41,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.IgnacioTheme
 import org.ecangi.agent.cognitive.AuthorizedFolderBridge
+import org.ecangi.agent.hybrid.HybridSettings
+import org.ecangi.agent.hybrid.HybridMode
+import org.ecangi.agent.hybrid.CloudService
 import org.ecangi.agent.web.SearxngConfiguration
 import org.ecangi.agent.free.WorkflowProfile
 import org.ecangi.agent.export.LocalDocumentExporter
@@ -103,6 +106,10 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val scroll = rememberLazyListState()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    var hybridMode by remember(context) { mutableStateOf(HybridSettings(context).mode()) }
+    var selectedCloud by remember(context) { mutableStateOf(HybridSettings(context).service()) }
+    var cloudModelDraft by remember(context) { mutableStateOf(HybridSettings(context).model()) }
+    var endpointDraft by remember(context) { mutableStateOf(HybridSettings(context).endpoint()) }
     var taskError by remember { mutableStateOf("") }
     var exportFile by remember { mutableStateOf<File?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -216,6 +223,12 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
 
     fun openSettings() {
         settingsError = ""
+        val config = HybridSettings(context)
+        hybridMode = config.mode()
+        selectedCloud = config.service()
+        cloudModelDraft = config.model(selectedCloud)
+        endpointDraft = config.endpoint()
+        keyDraft = ""
         searxngDraft = SearxngConfiguration(context).endpoint()
         showSettings = true
     }
@@ -257,34 +270,100 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     if (showSettings) {
         AlertDialog(
             onDismissRequest = { showSettings = false },
-            title = { Text("Local inference & public search") },
+            title = { Text("Hybrid Brain & Settings") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(localStatus, style = MaterialTheme.typography.bodyMedium)
+                Column(Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Mode", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        HybridMode.entries.forEach { choice ->
+                            FilterChip(selected = hybridMode == choice,
+                                onClick = { hybridMode = choice },
+                                label = { Text(choice.name.lowercase().replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.labelSmall) })
+                        }
+                    }
+                    Text("Auto uses the selected cloud provider when connected; " +
+                        "falls back to local GGUF without internet. Online requires cloud. " +
+                        "Offline is isolated with no registered execution tools.",
+                        style = MaterialTheme.typography.bodySmall)
+                    Divider()
+                    Text("Cloud provider", style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        CloudService.entries.forEach { cloud ->
+                            FilterChip(selected = selectedCloud == cloud,
+                                onClick = {
+                                    selectedCloud = cloud
+                                    cloudModelDraft = HybridSettings(context).model(cloud)
+                                    keyDraft = ""
+                                },
+                                label = { Text(cloud.name, style = MaterialTheme.typography.labelSmall) })
+                        }
+                    }
+                    Text(
+                        if (GroqKeyStore(context, selectedCloud.keyStoreId).read().isNotBlank())
+                            "Encrypted API key is configured for " + selectedCloud.name
+                        else "No API key configured for " + selectedCloud.name,
+                        style = MaterialTheme.typography.labelSmall)
+                    OutlinedTextField(
+                        value = keyDraft,
+                        onValueChange = { if (it.length <= 512) keyDraft = it },
+                        label = { Text("New API key (leave blank to retain existing)") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                    )
+                    TextButton(onClick = {
+                        try {
+                            GroqKeyStore(context, selectedCloud.keyStoreId).clear()
+                            keyDraft = ""
+                            settingsError = "Saved key deleted for " + selectedCloud.name
+                        } catch (_: Exception) {
+                            settingsError = "Could not delete the selected encrypted key."
+                        }
+                    }) { Text("Remove saved " + selectedCloud.name + " key") }
+                    OutlinedTextField(
+                        value = cloudModelDraft,
+                        onValueChange = { cloudModelDraft = it.take(96) },
+                        label = { Text("Cloud model identifier") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                    )
+                    if (selectedCloud == CloudService.OPENAI) {
+                        OutlinedTextField(
+                            value = endpointDraft,
+                            onValueChange = { endpointDraft = it.take(500) },
+                            label = { Text("OpenAI-compatible HTTPS base URL") },
+                            singleLine = true, modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    Text("Cloud requests send the prompt, selected document extracts and " +
+                        "relevant saved context to the chosen provider. API keys stay in " +
+                        "Android encrypted preferences; never inside the APK.",
+                        style = MaterialTheme.typography.bodySmall)
+                    Divider()
+                    Text("Offline llama.cpp / GGUF",
+                        style = MaterialTheme.typography.titleSmall)
+                    Text(localStatus, style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(onClick = {
                         modelPicker.launch(arrayOf("*/*"))
                     }) { Text("Import local .gguf model") }
                     TextButton(onClick = {
                         context.startActivity(Intent(Intent.ACTION_VIEW,
                             Uri.parse("https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF")))
-                    }) { Text("Find a small GGUF model (Qwen2.5-0.5B)") }
-                    Text(
-                        "The model is copied to app-private storage and runs offline on CPU. " +
-                            "A model file must be obtained separately; no model is included in the APK.",
+                    }) { Text("Small GGUF model reference") }
+                    Text("The GGUF model is selected manually, remains in private storage, " +
+                        "and runs on CPU without cloud. It is not bundled with the APK.",
                         style = MaterialTheme.typography.bodySmall)
+                    Divider()
                     OutlinedTextField(
                         value = searxngDraft,
-                        onValueChange = { searxngDraft = it },
-                        label = { Text("SearXNG public HTTPS URL (optional)") },
-                        placeholder = { Text("https://search.example.org") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        onValueChange = { searxngDraft = it.take(400) },
+                        label = { Text("Public HTTPS SearXNG URL (optional)") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth()
                     )
-                    Text(
-                        "Public searches send queries to the selected SearXNG service, or to keyless fallback search providers. " +
-                            "No commercial LLM API is used by the local inference mode.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Text("Web search contacts public sites; only fetched page extracts are " +
+                        "indexed in local encrypted Room. Offline mode performs no web searches.",
+                        style = MaterialTheme.typography.bodySmall)
                     if (settingsError.isNotBlank()) {
                         Text(settingsError, color = MaterialTheme.colorScheme.error)
                     }
@@ -293,7 +372,25 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
             confirmButton = {
                 TextButton(onClick = {
                     try {
+                        require(HybridSettings.validModel(cloudModelDraft)) {
+                            "Enter a valid model name"
+                        }
+                        if (selectedCloud == CloudService.OPENAI) {
+                            require(HybridSettings.validEndpoint(endpointDraft)) {
+                                "Enter a public HTTPS endpoint"
+                            }
+                        }
+                        val config = HybridSettings(context)
+                        // Save nonsecret settings; store a new key ONLY after owner taps Save.
+                        if (keyDraft.isNotBlank()) {
+                            GroqKeyStore(context, selectedCloud.keyStoreId).save(keyDraft.trim())
+                        }
+                        config.setModel(selectedCloud, cloudModelDraft)
+                        if (selectedCloud == CloudService.OPENAI) config.setEndpoint(endpointDraft)
+                        config.setService(selectedCloud)
+                        config.setMode(hybridMode)
                         SearxngConfiguration(context).setEndpoint(searxngDraft)
+                        keyDraft = ""
                         settingsError = ""
                         showSettings = false
                     } catch (e: Exception) {
@@ -302,7 +399,9 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                 }) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { showSettings = false }) { Text("Close") }
+                TextButton(onClick = { keyDraft = ""; showSettings = false }) {
+                    Text("Cancel")
+                }
             }
         )
     }
@@ -325,6 +424,25 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             color = MaterialTheme.colorScheme.primary)
                         Text("AI agent", style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            HybridMode.entries.forEach { choice ->
+                                FilterChip(selected = hybridMode == choice,
+                                    onClick = {
+                                        try {
+                                            HybridSettings(context).setMode(choice)
+                                            hybridMode = choice
+                                            taskError = ""
+                                        } catch (_: Exception) {
+                                            taskError = "Could not update routing mode."
+                                        }
+                                    },
+                                    label = {
+                                        Text(choice.name.lowercase().replaceFirstChar { it.uppercase() },
+                                            style = MaterialTheme.typography.labelSmall)
+                                    },
+                                    modifier = Modifier.height(32.dp))
+                            }
+                        }
                     }
                     Box {
                         TextButton(onClick = { overflowOpen = true }) { Text("⋮") }

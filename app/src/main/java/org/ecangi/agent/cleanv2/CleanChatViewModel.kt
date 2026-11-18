@@ -13,6 +13,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import java.io.IOException
+import org.ecangi.agent.hybrid.HybridBrainRouter
+import org.ecangi.agent.hybrid.HybridEngine
+import org.ecangi.agent.hybrid.HybridMode
+import org.ecangi.agent.hybrid.HybridSettings
 import org.ecangi.agent.local.LocalModelStore
 import org.ecangi.agent.web.OpenSearxResearchTool
 import org.ecangi.agent.iaaa.WebSearchNativeTool
@@ -179,24 +183,25 @@ class CleanChatViewModel @JvmOverloads constructor(
             }
             append("Current request: ").append(prompt)
         }
+        val decision = HybridBrainRouter.decide(application)
+        val tools = if (decision.engine == HybridEngine.CLOUD)
+            listOf(arithmetic, search, save, clock, reader, pageReader, delete,
+                recallFactsTool, rememberFactTool, folderListTool, folderCreateTool,
+                screenTreeTool, exporter)
+            else emptyList()
+        val permissions = tools.associate { tool -> tool.definition.name to
+            when (tool.definition.name) {
+                "save_to_file", "delete_saved_file", "remember_approved_fact",
+                "create_authorized_subfolder", "read_active_screen_tree",
+                "export_local_document" -> ToolPermission.APPROVAL_REQUIRED
+                else -> ToolPermission.READ_ONLY
+            }
+        }
         val answer = NativeToolOrchestrator(
-            LocalGgufProvider(application),
-            listOf(arithmetic, search, save, clock, reader, pageReader, delete, recallFactsTool, rememberFactTool, folderListTool, folderCreateTool, screenTreeTool, exporter),
-            mapOf(arithmetic.definition.name to ToolPermission.READ_ONLY,
-                search.definition.name to ToolPermission.READ_ONLY,
-                save.definition.name to ToolPermission.APPROVAL_REQUIRED,
-                clock.definition.name to ToolPermission.READ_ONLY,
-                reader.definition.name to ToolPermission.READ_ONLY,
-                pageReader.definition.name to ToolPermission.READ_ONLY,
-                delete.definition.name to ToolPermission.APPROVAL_REQUIRED,
-                recallFactsTool.definition.name to ToolPermission.READ_ONLY,
-                rememberFactTool.definition.name to ToolPermission.APPROVAL_REQUIRED,
-                folderListTool.definition.name to ToolPermission.READ_ONLY,
-                folderCreateTool.definition.name to ToolPermission.APPROVAL_REQUIRED,
-                screenTreeTool.definition.name to ToolPermission.APPROVAL_REQUIRED,
-                exporter.definition.name to ToolPermission.APPROVAL_REQUIRED),
+            HybridBrainRouter.provider(application, decision),
+            tools, permissions,
             approvals,
-            pluginRegistry = registry
+            pluginRegistry = if (decision.engine == HybridEngine.CLOUD) registry else null
         ).run(contextPrompt, history.takeLast(10).map { it.role to it.content.take(4000) })
         CognitiveResultAuditor.report(answer) + "\nTool Execution Log: " +
             if (answer.toolResults.isEmpty()) "No tools invoked." else
@@ -364,6 +369,11 @@ class CleanChatViewModel @JvmOverloads constructor(
                                 history)
                             repository.append(id, ChatLine("assistant", reply))
                         }
+                    } else if (freeRoute == FreeRoute.PUBLIC_WEB &&
+                        HybridSettings(getApplication()).mode() == HybridMode.OFFLINE) {
+                        repository.append(id, ChatLine("user", prompt))
+                        repository.append(id, ChatLine("assistant",
+                            "Offline mode is isolated from the internet. Select Auto or Online to search public web sources."))
                     } else if (freeRoute == FreeRoute.PUBLIC_WEB) {
                         val query = FreeTierRouter.webQuery(prompt)
                         val raw = OpenSearxResearchTool(
