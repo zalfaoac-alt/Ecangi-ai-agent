@@ -109,9 +109,7 @@ class DurableOwnerApproval(
             "Review exact proposed operation: " + call.name + " (" + args.take(800) + ")" +
                 when (call.name) {
                     "remember_approved_fact" ->
-                        " If semantic cloud consent is enabled, this approved fact will also be sent to Google Gemini for vector indexing."
-                    "index_approved_semantic_memory" ->
-                        " This sends up to 4 recent user-approved fact texts to Google Gemini for embeddings. API usage may incur charges."
+                        " This approved fact will be indexed locally; no cloud request will be made."
                     else -> ""
                 },
             "WAITING", System.currentTimeMillis(), ""

@@ -406,14 +406,12 @@ class CleanChatViewModel @JvmOverloads constructor(
                 // Log the full exception locally; never log prompts, responses or API credentials.
                 Log.e("IgnacioCleanV2", "Chat request failed: ${e.javaClass.simpleName}", e)
                 mutableState.value = mutableState.value.copy(error = when {
-                    e.message?.contains("DeepSeek API key missing") == true -> "Add your DeepSeek API key in Settings."
-                    e.message?.contains("HTTP 401") == true -> "DeepSeek rejected the API key (401). Check Settings."
-                    e.message?.contains("HTTP 429") == true -> "DeepSeek rate limit reached (429). Try again later."
-                    e.message?.contains("Gemini Vision API key") == true -> "Add a Gemini Vision API key in Settings to analyze images or scanned PDFs."
-                    e.message?.contains("HTTP 413") == true -> "Attachment exceeds DeepSeek upload limit."
-                    e.message?.contains("HTTP 504") == true -> "DeepSeek document parsing timed out. Retry later."
-                    e.message?.contains("Gemini Vision HTTP") == true -> "Image analysis is temporarily unavailable. Please retry." 
-                    e.message?.contains("DeepSeek analysis HTTP") == true -> "Document analysis is temporarily unavailable. Please retry."
+                    e.message?.contains("LOCAL_GGUF_NOT_INSTALLED") == true ->
+                        "Import a compatible .gguf file in Settings before offline chat."
+                    e.message?.contains("LOCAL_GGUF_FINGERPRINT_MISSING") == true ->
+                        "The imported GGUF model is not verified. Import the file again."
+                    e.javaClass.simpleName.contains("ModelLoad", ignoreCase = true) ->
+                        "Unable to initialize this model. Try a smaller compatible GGUF."
                     e is IOException -> "Unable to process this request. Check the file or connection and retry." 
                     e is IllegalArgumentException -> "Attachment cannot be processed: ${e.message?.take(120)}"
                     e is IllegalStateException -> "The request could not be completed. Please retry or narrow the research question."
