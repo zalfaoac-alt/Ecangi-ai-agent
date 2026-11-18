@@ -1,4 +1,4 @@
-# Ignacio Local-Sovereign v6.6.0 — llama.cpp GGUF architecture
+# Ignacio Local-Sovereign v6.7.0 — llama.cpp GGUF architecture
 
 Baseline: 57284caadb145f3dc9d9ca2d205130c5b95e39cd.
 Integration branch: clean-v2/local-sovereign-inference-web-preview-20261119.

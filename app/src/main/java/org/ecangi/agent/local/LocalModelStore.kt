@@ -10,6 +10,12 @@ import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
 
+/** Only a real GGUF magic header is accepted before model activation. */
+object GgufFileHeader {
+    fun valid(bytes: ByteArray): Boolean = bytes.size == 4 &&
+        bytes.contentEquals(byteArrayOf(0x47, 0x47, 0x55, 0x46))
+}
+
 /** Local .gguf models live in app-private storage and are never uploaded by this code. */
 class LocalModelStore(private val context: Context) {
     private val dir: File get() = File(context.filesDir, "local_models")
@@ -65,7 +71,7 @@ class LocalModelStore(private val context: Context) {
             java.io.FileInputStream(temp).use { stream ->
                 check(stream.read(magic) == magic.size) { "GGUF header missing" }
             }
-            check(magic.contentEquals(byteArrayOf(0x47, 0x47, 0x55, 0x46))) {
+            check(GgufFileHeader.valid(magic)) {
                 "File is not a GGUF model"
             }
             java.nio.file.Files.move(temp.toPath(), target.toPath(),

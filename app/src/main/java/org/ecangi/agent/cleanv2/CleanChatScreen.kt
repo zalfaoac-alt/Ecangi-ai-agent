@@ -263,7 +263,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     Text(localStatus, style = MaterialTheme.typography.bodyMedium)
                     OutlinedButton(onClick = {
                         modelPicker.launch(arrayOf("*/*"))
-                    }) { Text("Import local .litertlm model") }
+                    }) { Text("Import local .gguf model") }
                     TextButton(onClick = {
                         context.startActivity(Intent(Intent.ACTION_VIEW,
                             Uri.parse("https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF")))

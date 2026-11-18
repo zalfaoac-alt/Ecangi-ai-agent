@@ -214,8 +214,8 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         } }
         if (LocalModelStore(applicationContext).installed() == null) {
             UnifiedTaskEngine.finish(db, task.id, "REPORTED",
-                "LOCAL_MODEL_NOT_INSTALLED. Import a .litertlm model from Ignacio settings.",
-                userFacingText = "Offline model not installed. Open Settings → Import local model and select a .litertlm file. No cloud service was contacted.")
+                "LOCAL_MODEL_NOT_INSTALLED. Import a .gguf model from Ignacio settings.",
+                userFacingText = "Offline model not installed. Open Settings → Import local model and select a .gguf file. No cloud service was contacted.")
             return Result.success()
         }
         val response = NativeToolOrchestrator(
