@@ -167,6 +167,9 @@ jobs:
           cores: 2
           ram-size: 2048M
           heap-size: 512M
+          # Runner has ~6.7 GB free after SDK images; default userdata needs 7.3 GB.
+          # Explicitly provision 3 GB to prevent emulator startup FATAL / boot timeout.
+          disk-size: 3G
           disable-animations: true
           script: gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.security.SqlCipherRuntimeInstrumentedTest
       - name: Upload Android instrumented test evidence
