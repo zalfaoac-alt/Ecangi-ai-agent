@@ -221,6 +221,17 @@ object UnifiedTaskEngine {
         return id
     }
 
+    suspend fun cancel(context: Context, taskId: String) {
+        val db = SovereignDatabase.get(context)
+        val task = db.unifiedTasks().get(taskId) ?: return
+        if (task.state in setOf("QUEUED", "RUNNING")) {
+            WorkManager.getInstance(context).cancelUniqueWork("ignacio_unified_" + taskId)
+            if (task.state == "QUEUED") {
+                finish(db, taskId, "CANCELLED", "Task cancelled before execution")
+            }
+        }
+    }
+
     /** Atomic ledger+chat transition prevents duplicate assistant messages on worker retries. */
     suspend fun finish(db: SovereignDatabase, taskId: String, state: String,
                        result: String, error: String = "") {
@@ -228,7 +239,7 @@ object UnifiedTaskEngine {
             val dao = db.unifiedTasks()
             val existing = dao.get(taskId) ?: return@withTransaction
             if (existing.state in setOf("REPORTED", "EXECUTED_UNVERIFIED", "VERIFIED_LOCAL",
-                    "DENIED", "FAILED", "CANCELLED") && state != "FAILED") return@withTransaction
+                    "PARTIALLY_EXECUTED", "DENIED", "FAILED", "CANCELLED")) return@withTransaction
             dao.transition(taskId, state, result.take(12000), error.take(160), System.currentTimeMillis())
             if (existing.chatId.isNotBlank() && result.isNotBlank()) {
                 val chat = db.dao().conversation(existing.chatId)
