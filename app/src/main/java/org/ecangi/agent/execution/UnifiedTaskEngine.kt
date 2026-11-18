@@ -44,6 +44,7 @@ import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.WebPageReaderNativeTool
 import org.ecangi.agent.iaaa.WebSearchNativeTool
 import org.ecangi.agent.media.MediaDuplicateEngine
+import org.ecangi.agent.media.ScanExactDuplicatePhotosTool
 import org.json.JSONObject
 import java.util.UUID
 
@@ -168,7 +169,8 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         val remember = RememberApprovedFactTool(db)
         val list = ListAuthorizedFolderTool(applicationContext)
         val create = CreateAuthorizedSubfolderTool(applicationContext)
-        val tools = listOf(arithmetic, clock, search, page, reader, save, recall, remember, list, create)
+        val photos = ScanExactDuplicatePhotosTool(applicationContext)
+        val tools = listOf(arithmetic, clock, search, page, reader, save, recall, remember, list, create, photos)
         val permissions = tools.associate { it.definition.name to when (it.definition.name) {
             "save_to_file", "remember_approved_fact", "create_authorized_subfolder" ->
                 ToolPermission.APPROVAL_REQUIRED
