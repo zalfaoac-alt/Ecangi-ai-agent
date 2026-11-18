@@ -67,7 +67,8 @@ class DeepWebResearchNativeTool(
 
 /** Decode DuckDuckGo's public result redirects without permitting non-HTTPS targets. */
 object PublicSearchLink {
-    fun canonicalHttpsUrl(raw: String): String? = try {
+    fun canonicalHttpsUrl(raw: String): String? {
+        return try {
         val sanitized = raw.trim().replace("&amp;", "&")
         val input = if (sanitized.startsWith("//")) "https:" + sanitized else sanitized
         val uri = java.net.URI(input)
@@ -82,5 +83,6 @@ object PublicSearchLink {
         if (parsed.scheme?.lowercase() != "https" || parsed.userInfo != null ||
             parsed.host.isNullOrBlank() || parsed.port != -1 || candidate.length > 1800) null
         else parsed.toString()
-    } catch (_: Exception) { null }
+        } catch (_: Exception) { null }
+    }
 }

@@ -36,7 +36,8 @@ class WebSearchNativeTool(
                 setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
             pattern.findAll(html).take(5).forEach { match ->
                 val title = clean(match.groupValues[2]).take(250)
-                val url = match.groupValues[1].replace("&amp;", "&")
+                val url = PublicSearchLink.canonicalHttpsUrl(match.groupValues[1])
+                    ?: return@forEach
                 hits.put(JSONObject().put("title", title).put("url", url.take(1000)))
             }
             if (hits.length() > 0) return@withContext result(query, "duckduckgo", hits, "")

@@ -32,6 +32,8 @@ import org.ecangi.agent.cognitive.CognitiveResultAuditor
 import org.ecangi.agent.cognitive.CognitiveOutcome
 import org.ecangi.agent.cognitive.CreateAuthorizedSubfolderTool
 import org.ecangi.agent.cognitive.ListAuthorizedFolderTool
+import org.ecangi.agent.cognitive.PlanAuthorizedFolderTool
+import org.ecangi.agent.cognitive.MoveAuthorizedDocumentTool
 import org.ecangi.agent.cognitive.RecallApprovedFactsTool
 import org.ecangi.agent.cognitive.RememberApprovedFactTool
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
@@ -45,6 +47,8 @@ import org.ecangi.agent.iaaa.ToolAuthorization
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.WebPageReaderNativeTool
 import org.ecangi.agent.iaaa.WebSearchNativeTool
+import org.ecangi.agent.iaaa.DeepWebResearchNativeTool
+import org.ecangi.agent.iaaa.DeviceScreenReadinessTool
 import org.ecangi.agent.media.MediaDuplicateEngine
 import org.ecangi.agent.media.ScanExactDuplicatePhotosTool
 import org.ecangi.agent.security.CheckLocalEncryptionTool
@@ -87,7 +91,7 @@ class DurableOwnerApproval(
     private val dao: UnifiedTaskDao
 ) : ToolAuthorization {
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
-        val permitted = setOf("save_to_file", "remember_approved_fact", "create_authorized_subfolder", "index_approved_semantic_memory")
+        val permitted = setOf("save_to_file", "remember_approved_fact", "create_authorized_subfolder", "index_approved_semantic_memory", "move_authorized_document")
         if (call.name !in permitted) return false
         val args = arguments.toString()
         if (args.length > 12000) return false
@@ -186,11 +190,15 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         val crypto = CheckLocalEncryptionTool(applicationContext)
         val inspectVectors = InspectSemanticMemoryTool(applicationContext, db)
         val indexVectors = IndexApprovedSemanticMemoryTool(applicationContext, db)
-        val tools = listOf(arithmetic, clock, search, page, reader, save, recall, remember, list,
-            create, photos, crypto, inspectVectors, indexVectors)
+        val research = DeepWebResearchNativeTool(search, page)
+        val planFolder = PlanAuthorizedFolderTool(applicationContext)
+        val moveFile = MoveAuthorizedDocumentTool(applicationContext)
+        val screenReadiness = DeviceScreenReadinessTool()
+        val tools = listOf(arithmetic, clock, search, page, research, reader, save, recall, remember, list,
+            create, planFolder, moveFile, screenReadiness, photos, crypto, inspectVectors, indexVectors)
         val permissions = tools.associate { it.definition.name to when (it.definition.name) {
             "save_to_file", "remember_approved_fact", "create_authorized_subfolder",
-            "index_approved_semantic_memory" ->
+            "index_approved_semantic_memory", "move_authorized_document" ->
                 ToolPermission.APPROVAL_REQUIRED
             else -> ToolPermission.READ_ONLY
         } }
@@ -310,6 +318,7 @@ object UnifiedTaskEngine {
                 "save_to_file" -> SaveToFileNativeTool(context)
                 "remember_approved_fact" -> RememberApprovedFactTool(db)
                 "create_authorized_subfolder" -> CreateAuthorizedSubfolderTool(context)
+                "move_authorized_document" -> MoveAuthorizedDocumentTool(context)
                 "index_approved_semantic_memory" -> IndexApprovedSemanticMemoryTool(context, db)
                 else -> null
             }
@@ -334,7 +343,7 @@ object UnifiedTaskEngine {
                 val responseStatus = runCatching { JSONObject(output).optString("status") }
                     .getOrDefault("")
                 val verified = responseStatus in setOf("SAVED_AND_READ_BACK",
-                    "CREATED_AND_VERIFIED", "INDEXED_AND_READ_BACK")
+                    "CREATED_AND_VERIFIED", "INDEXED_AND_READ_BACK", "MOVED_AND_VERIFIED")
                 val state = if (verified) "VERIFIED_LOCAL" else "EXECUTED_UNVERIFIED"
                 dao.resolve(taskId, "EXECUTED", (output + "; " + semanticReceipt).take(8000))
                 finish(db, taskId, state, "Approved operation " + proposal.tool +
