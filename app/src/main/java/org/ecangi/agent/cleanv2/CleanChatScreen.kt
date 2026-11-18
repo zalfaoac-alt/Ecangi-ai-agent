@@ -293,6 +293,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             },
                             enabled = !state.busy
                         ) { Text("Image / screen") }
+                        TextButton(onClick = { context.startActivity(Intent(context, org.ecangi.agent.visionaction.VisionActionActivity::class.java)) }) { Text("Vision") }
                         TextButton(onClick = {
                             runCatching {
                                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
