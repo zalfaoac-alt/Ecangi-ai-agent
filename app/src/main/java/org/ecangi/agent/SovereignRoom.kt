@@ -80,6 +80,12 @@ data class SwarmCheckpointEntity(
     suspend fun recentTaskSummaries(): List<TaskSummaryEntity>
     @Query("SELECT * FROM chat_lines ORDER BY rowid DESC LIMIT 90")
     suspend fun recentChatLines(): List<ChatLineEntity>
+
+    @Query("SELECT substr(content, 1, 500) FROM chat_lines WHERE role = 'user' ORDER BY rowid DESC LIMIT 24")
+    suspend fun recentUserExcerpts(): List<String>
+
+    @Query("SELECT substr(goal, 1, 500) || ': ' || substr(summary, 1, 900) FROM task_summaries WHERE status = 'COMPLETED' ORDER BY updatedAt DESC LIMIT 8")
+    suspend fun recentProjectExcerpts(): List<String>
     @Upsert suspend fun upsertSwarmCheckpoint(entity: SwarmCheckpointEntity)
     @Query("SELECT * FROM swarm_checkpoints WHERE taskId = :taskId")
     suspend fun swarmCheckpoint(taskId: String): SwarmCheckpointEntity?
