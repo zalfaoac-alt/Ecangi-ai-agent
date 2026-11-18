@@ -82,7 +82,8 @@ class CleanChatViewModel @JvmOverloads constructor(
                 "device_notifications" to org.ecangi.agent.iaaa.PluginAccess.SENSITIVE_READ,
                 "device_notification_permission" to org.ecangi.agent.iaaa.PluginAccess.DEVICE_WRITE
             ),
-            approvals
+            approvals,
+            enabled = { PluginHubPreferences.enabled(application, it) }
         )
         val memory = LongTermMemory(SovereignDatabase.get(application).dao())
         val styleHints = try { memory.communicationStyle() } catch (e: Exception) {
