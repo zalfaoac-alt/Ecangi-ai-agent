@@ -60,6 +60,12 @@ class VisionActionProtocol(private val sessionId: String) {
         stage = VisionStage.PROPOSED
     }
 
+    /** Generate the exact proposal token only when the user presses Approve. */
+    fun approvalForCurrentProposal(granted: Boolean): ActionApproval {
+        check(stage == VisionStage.PROPOSED && !consumed)
+        return ActionApproval(sessionId, checkNotNull(evidence).digest, checkNotNull(proposed), granted)
+    }
+
     fun decide(approval: ActionApproval) {
         check(stage == VisionStage.PROPOSED && !consumed)
         check(approval.sessionId == sessionId)
