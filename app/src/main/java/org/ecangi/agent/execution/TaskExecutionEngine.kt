@@ -1,6 +1,13 @@
 package org.ecangi.agent.execution
 
 import android.content.Context
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.util.Log
+import androidx.work.ForegroundInfo
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
@@ -22,6 +29,15 @@ class TaskExecutionWorker(context: Context, params: WorkerParameters) :
         if (kind != TaskKind.SCAN_DUPLICATE_IMAGES.name) return Result.failure(
             Data.Builder().putString(KEY_ERROR, "Unsupported task").build())
         return try {
+            // Media indexing can exceed WorkManager's ordinary execution window.
+            // Android 14+ requires a declared foreground-service type.
+            try {
+                setForeground(ongoingScanNotification())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("IgnacioMediaWorker", "Foreground promotion unavailable; WorkManager limits remain", e)
+            }
             val report = MediaDuplicateEngine(applicationContext).scan { done, total ->
                 // WorkManager progress is suspend; publish periodic progress from worker below.
                 if (done == total) {
@@ -44,6 +60,22 @@ class TaskExecutionWorker(context: Context, params: WorkerParameters) :
             Result.failure(Data.Builder().putString(KEY_ERROR, e.javaClass.simpleName).build())
         }
     }
+    private fun ongoingScanNotification(): ForegroundInfo {
+        val channel = "ignacio_long_running_media"
+        val manager = applicationContext.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(channel,
+            "Ignacio file analysis", NotificationManager.IMPORTANCE_LOW))
+        val notification = Notification.Builder(applicationContext, channel)
+            .setContentTitle("Ignacio is scanning authorized photos")
+            .setContentText("Read-only analysis; no files will be deleted")
+            .setSmallIcon(android.R.drawable.ic_menu_search)
+            .setOngoing(true)
+            .build()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+            ForegroundInfo(7012, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        else ForegroundInfo(7012, notification)
+    }
+
     companion object {
         const val KEY_KIND = "task_kind"
         const val KEY_ERROR = "error"
