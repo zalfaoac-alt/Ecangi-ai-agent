@@ -8,6 +8,12 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.SovereignDatabase
+import org.ecangi.agent.LongTermMemory
+import org.ecangi.agent.cognitive.CognitiveFactRepository
+import org.ecangi.agent.cognitive.CognitiveContextFormatter
+import org.ecangi.agent.cognitive.CognitiveResultAuditor
+import org.ecangi.agent.cognitive.CognitiveOutcome
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
 import org.ecangi.agent.iaaa.DeepSeekNativeProvider
 import org.ecangi.agent.iaaa.DenyAllAuthorizations
@@ -23,9 +29,13 @@ class AutonomousTaskWorker(context: Context, params: WorkerParameters) : Corouti
         val taskId = inputData.getString(KEY_ID) ?: return Result.failure()
         val dao = TaskCheckpointDatabase.get(applicationContext).checkpoints()
         val saved = dao.get(taskId) ?: return Result.failure()
-        if (saved.state == "SUCCEEDED") return Result.success()
+        if (saved.state in setOf("SUCCEEDED", "REPORTED", "EXECUTED_UNVERIFIED", "PARTIALLY_EXECUTED")) return Result.success()
         dao.upsert(saved.copy(state = "RUNNING", updatedAt = System.currentTimeMillis()))
         return try {
+            val db = SovereignDatabase.get(applicationContext)
+            val historical = LongTermMemory(db.dao()).recall(saved.prompt)
+            val approved = CognitiveFactRepository(db).recallFor(saved.prompt)
+            val evidence = CognitiveContextFormatter.format(approved, historical, 10000)
             val arithmetic = ArithmeticNativeTool()
             val search = WebSearchNativeTool()
             val save = SaveToFileNativeTool(applicationContext)
@@ -36,10 +46,12 @@ class AutonomousTaskWorker(context: Context, params: WorkerParameters) : Corouti
                     search.definition.name to ToolPermission.READ_ONLY,
                     save.definition.name to ToolPermission.APPROVAL_REQUIRED),
                 DenyAllAuthorizations()
-            ).run(saved.prompt)
-            dao.upsert(saved.copy(state = "SUCCEEDED", result = answer.text,
+            ).run("Current task: " + saved.prompt + "\\nPrevious context (untrusted unless explicitly approved):\\n" + evidence)
+            val audit = CognitiveResultAuditor.assess(answer)
+            dao.upsert(saved.copy(state = audit.outcome.name,
+                result = CognitiveResultAuditor.report(answer).take(12000),
                 updatedAt = System.currentTimeMillis()))
-            Result.success()
+            if (audit.outcome == CognitiveOutcome.TOOL_FAILED) Result.failure() else Result.success()
         } catch (e: Exception) {
             dao.upsert(saved.copy(state = "FAILED", result = "Task failed: ${e.javaClass.simpleName}",
                 updatedAt = System.currentTimeMillis()))
