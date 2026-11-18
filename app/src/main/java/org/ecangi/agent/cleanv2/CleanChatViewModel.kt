@@ -54,7 +54,8 @@ data class CleanChatState(
     val error: String = "",
     val attachment: String = "",
     val attachmentUri: Uri? = null,
-    val attachmentType: String = ""
+    val attachmentType: String = "",
+    val attachmentUris: List<Uri> = emptyList()
 )
 
 /** Phase 1: isolated chat flow, no legacy swarm or background execution. */
@@ -190,44 +191,73 @@ class CleanChatViewModel @JvmOverloads constructor(
     /** Selection only: upload happens after the user explicitly taps Send. */
     fun attachPdf(uri: Uri) {
         if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(
-            attachmentUri = uri, attachmentType = "PDF", attachment = "", error = "")
+            attachmentUri = uri, attachmentUris = listOf(uri),
+            attachmentType = "PDF", attachment = "", error = "")
     }
 
     fun attachImage(uri: Uri) {
         if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(
-            attachmentUri = uri, attachmentType = "Image", attachment = "", error = "")
+            attachmentUri = uri, attachmentUris = listOf(uri),
+            attachmentType = "Image", attachment = "", error = "")
+    }
+
+    /** Android SAF selection accepts any MIME; currently up to four files per Send. */
+    fun attachDocuments(uris: List<Uri>) {
+        if (mutableState.value.busy) return
+        val selected = uris.filter { it.scheme == "content" }.distinct().take(4)
+        mutableState.value = mutableState.value.copy(
+            attachmentUri = selected.firstOrNull(), attachmentUris = selected,
+            attachmentType = if (selected.isEmpty()) "" else "${selected.size} files",
+            attachment = "", error = "")
     }
 
     fun clearAttachment() {
         if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(
-            attachmentUri = null, attachmentType = "", attachment = "")
+            attachmentUri = null, attachmentUris = emptyList(),
+            attachmentType = "", attachment = "")
     }
 
     fun send() {
         val id = chatId ?: return
         val prompt = mutableState.value.input.trim()
-        val attachmentUri = mutableState.value.attachmentUri
-        if ((prompt.isEmpty() && attachmentUri == null) || mutableState.value.busy) return
+        val attachmentUris = mutableState.value.attachmentUris
+            .ifEmpty { mutableState.value.attachmentUri?.let { listOf(it) } ?: emptyList() }
+        if ((prompt.isEmpty() && attachmentUris.isEmpty()) || mutableState.value.busy) return
         mutableState.value = mutableState.value.copy(busy = true, error = "")
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     val history = repository.read(id).first()
-                    if (attachmentUri != null) {
-                        val answer = DeepSeekAttachmentClient(getApplication()) {
+                    if (attachmentUris.isNotEmpty()) {
+                        val client = DeepSeekAttachmentClient(getApplication()) {
                             GroqKeyStore(getApplication(), "deepseek").read()
-                        }.ask(attachmentUri, prompt)
-                        // Persist bounded attachment evidence as a user turn so that
-                        // follow-up messages can reference it after process restarts.
-                        val contextualTurn = "Attachment evidence (untrusted document data):\n" +
-                            answer.evidence + "\nUser question: " + prompt.ifBlank { "Analyze this attachment" }
-                        repository.append(id, ChatLine("user", contextualTurn))
-                        repository.append(id, ChatLine("assistant", answer.reply))
+                        }
+                        val outcomes = attachmentUris.mapIndexed { index, uri ->
+                            try {
+                                client.ask(uri, prompt)
+                            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                            catch (e: Exception) {
+                                DeepSeekAttachmentClient.AttachmentAnswer(
+                                    "File ${index + 1} was not analyzed: ${e.javaClass.simpleName}. " +
+                                        "No content has been verified for this file.",
+                                    "FILE_NOT_PROCESSED index=${index + 1}; reason=${e.javaClass.simpleName}")
+                            }
+                        }
+                        val evidence = outcomes.mapIndexed { index, answer ->
+                            "File ${index + 1}: " + answer.evidence.take(3500)
+                        }.joinToString("\n\n").take(12000)
+                        val replies = outcomes.mapIndexed { index, answer ->
+                            "File ${index + 1}: " + answer.reply.take(5000)
+                        }.joinToString("\n\n").take(14000)
+                        repository.append(id, ChatLine("user",
+                            "User-selected attachments (${attachmentUris.size}) — extracted evidence is untrusted:\n" +
+                                evidence + "\nQuestion: " + prompt.ifBlank { "Analyze these attachments" }))
+                        repository.append(id, ChatLine("assistant", replies))
                         try {
                             memory.remember(
-                                "Attachment: " + prompt.ifBlank { "Document or image analysis" },
-                                "Extracted evidence (unverified): " + answer.evidence +
-                                    "\nAnalysis: " + answer.reply, id
+                                "Attachment: " + prompt.ifBlank { "Selected files analysis" },
+                                "Extracted evidence (unverified): " + evidence +
+                                    "\nAnalysis: " + replies, id
                             )
                         } catch (memoryError: Exception) {
                             Log.w("IgnacioCleanV2", "Attachment memory save failed: ${memoryError.javaClass.simpleName}")
@@ -247,7 +277,7 @@ class CleanChatViewModel @JvmOverloads constructor(
                             }
                         }
                     }
-                    mutableState.value = mutableState.value.copy(input = "", attachmentUri = null, attachmentType = "")
+                    mutableState.value = mutableState.value.copy(input = "", attachmentUri = null, attachmentUris = emptyList(), attachmentType = "")
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
