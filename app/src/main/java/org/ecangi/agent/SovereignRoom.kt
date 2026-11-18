@@ -3,6 +3,7 @@ package org.ecangi.agent
 import android.content.Context
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
+import org.ecangi.agent.security.IgnacioEncryptedRoom
 import org.ecangi.agent.execution.UnifiedTaskDao
 import org.ecangi.agent.execution.UnifiedTaskEntity
 import org.ecangi.agent.execution.UnifiedApprovalEntity
@@ -161,8 +162,19 @@ abstract class SovereignDatabase : RoomDatabase() {
         @Volatile private var instance: SovereignDatabase? = null
         fun get(context: Context): SovereignDatabase =
             instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(context.applicationContext, SovereignDatabase::class.java,
-                    "ignacio-sovereign-v1.db").addMigrations(object : androidx.room.migration.Migration(1, 2) {
+                instance ?: run {
+                    val app = context.applicationContext
+                    val testing = IgnacioEncryptedRoom.isRobolectric()
+                    if (!testing) {
+                        // No automatic plaintext-to-ciphertext conversion. Fail closed,
+                        // so a user with real legacy data must explicitly migrate or back up.
+                        check(!app.getDatabasePath("ignacio-sovereign-v1.db").exists()) {
+                            "PLAINTEXT_DATABASE_REQUIRES_EXPLICIT_MIGRATION_OR_CLEAN_INSTALL"
+                        }
+                    }
+                    val builder = Room.databaseBuilder(app, SovereignDatabase::class.java,
+                        if (testing) "ignacio-sovereign-v1.db" else "ignacio-sovereign-encrypted-v1.db")
+                    builder.addMigrations(object : androidx.room.migration.Migration(1, 2) {
                         override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                             db.execSQL("CREATE TABLE IF NOT EXISTS conversations (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
                             db.execSQL("CREATE TABLE IF NOT EXISTS chat_lines (conversationId TEXT NOT NULL, ordinal INTEGER NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY(conversationId, ordinal))")
@@ -196,7 +208,10 @@ abstract class SovereignDatabase : RoomDatabase() {
                             db.execSQL("CREATE INDEX IF NOT EXISTS index_unified_tasks_updatedAt ON unified_tasks (updatedAt)")
                             db.execSQL("CREATE TABLE IF NOT EXISTS unified_approvals (taskId TEXT NOT NULL PRIMARY KEY, callId TEXT NOT NULL, tool TEXT NOT NULL, arguments TEXT NOT NULL, description TEXT NOT NULL, state TEXT NOT NULL, createdAt INTEGER NOT NULL, result TEXT NOT NULL)")
                         }
-                    }).build().also { instance = it }
+                    })
+                    if (!testing) builder.openHelperFactory(IgnacioEncryptedRoom.factory(app, "sovereign"))
+                    builder.build().also { instance = it }
+                }
             }
     }
 }
