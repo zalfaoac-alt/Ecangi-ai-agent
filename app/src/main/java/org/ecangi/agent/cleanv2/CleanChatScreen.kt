@@ -247,7 +247,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     }
                     if (state.attachmentUri != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${state.attachmentType} selected — upload on Send", modifier = Modifier.weight(1f))
+                            Text("${state.attachmentType} selected — Send shares content with AI providers. Remove private details first.", modifier = Modifier.weight(1f))
                             TextButton(onClick = vm::clearAttachment) { Text("Remove") }
                         }
                     }
@@ -290,7 +290,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                                 imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
                             },
                             enabled = !state.busy
-                        ) { Text("Image") }
+                        ) { Text("Image / screen") }
                         TextButton(onClick = {
                             runCatching {
                                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
