@@ -67,12 +67,22 @@ class OpenSearxResearchTool(
     private val client = OkHttpClient.Builder()
         .dns(object : Dns {
             override fun lookup(hostname: String): List<InetAddress> {
-                val values = Dns.SYSTEM.lookup(hostname)
-                require(values.isNotEmpty() && values.all {
-                    it.address.size == 4 && !it.isAnyLocalAddress &&
-                        !it.isLoopbackAddress && !it.isLinkLocalAddress &&
-                        !it.isSiteLocalAddress && !it.isMulticastAddress
-                }) { "Non-public search endpoint" }
+                val values = Dns.SYSTEM.lookup(hostname).filter { address ->
+                    val bytes = address.address
+                    if (bytes.size != 4 || address.isAnyLocalAddress ||
+                        address.isLoopbackAddress || address.isLinkLocalAddress ||
+                        address.isSiteLocalAddress || address.isMulticastAddress) false
+                    else {
+                        val first = bytes[0].toInt() and 255
+                        val second = bytes[1].toInt() and 255
+                        first in 1..223 && first !in listOf(0, 10, 127) &&
+                            !(first == 100 && second in 64..127) &&
+                            !(first == 192 && second == 0) &&
+                            !(first == 169 && second == 254) &&
+                            !(first == 198 && second in 18..19)
+                    }
+                }
+                require(values.isNotEmpty()) { "No permitted public IPv4 SearXNG endpoint" }
                 return values
             }
         })
@@ -88,7 +98,7 @@ class OpenSearxResearchTool(
     override suspend fun execute(arguments: JSONObject): String = withContext(Dispatchers.IO) {
         val query = arguments.optString("query").trim()
         val count = arguments.optInt("max_sources", 3)
-        require(arguments.has("query") && arguments.length in 1..2 &&
+        require(arguments.has("query") && arguments.length() in 1..2 &&
             query.length in 3..200 && count in 1..3)
         val configured = endpointConfig.endpoint()
         val result = if (configured.isNotBlank()) {

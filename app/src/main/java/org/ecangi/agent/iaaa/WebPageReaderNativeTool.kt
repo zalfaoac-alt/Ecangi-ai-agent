@@ -16,8 +16,11 @@ class WebPageReaderNativeTool(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .dns(object : Dns {
             override fun lookup(hostname: String): List<InetAddress> {
-            val resolved = Dns.SYSTEM.lookup(hostname)
-            require(resolved.isNotEmpty() && resolved.all { isPublicIpv4(it) }) { "Non-public DNS target" }
+            // Ignore IPv6 records when IPv4 is available, rather than rejecting
+            // an otherwise public dual-stack website. Only validated public IPv4
+            // addresses are handed to OkHttp, including across DNS rebinding.
+            val resolved = Dns.SYSTEM.lookup(hostname).filter { isPublicIpv4(it) }
+            require(resolved.isNotEmpty()) { "No permitted public IPv4 target" }
             return resolved
             }
         })
@@ -37,7 +40,7 @@ class WebPageReaderNativeTool(
         require(host.matches(Regex("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+")) &&
             !host.endsWith(".local", true) && !host.endsWith(".internal", true))
         // Resolve and reject every non-public address, including DNS rebinding targets.
-        val addresses = InetAddress.getAllByName(host)
+        val addresses = InetAddress.getAllByName(host).filter { isPublicIpv4(it) }
         require(addresses.isNotEmpty() && addresses.all { address ->
             isPublicIpv4(address) && !address.isAnyLocalAddress && !address.isLoopbackAddress &&
             !address.isLinkLocalAddress && !address.isSiteLocalAddress &&
