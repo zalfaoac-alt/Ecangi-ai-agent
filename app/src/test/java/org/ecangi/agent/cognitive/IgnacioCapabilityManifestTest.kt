@@ -20,6 +20,8 @@ class IgnacioCapabilityManifestTest {
         assertTrue(actual.contains("WorkManager"))
         assertTrue(actual.contains("SHA-256"))
         assertTrue(actual.contains("موافقتك"))
-        assertTrue(actual.contains("لا يوجد حتى الآن تنظيم عام"))
+        assertTrue(actual.contains("لا توجد عمليات نقل جماعية غير مراقبة"))
+        assertTrue(actual.contains("البحث الحي"))
+        assertTrue(actual.contains("مجلد تختاره أنت"))
     }
 }
