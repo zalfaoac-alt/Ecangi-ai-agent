@@ -1,0 +1,283 @@
+package org.ecangi.agent.execution
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.ServiceInfo
+import android.os.Build
+import androidx.room.withTransaction
+import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.ChatLineEntity
+import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.LongTermMemory
+import org.ecangi.agent.SovereignDatabase
+import org.ecangi.agent.cognitive.CognitiveContextFormatter
+import org.ecangi.agent.cognitive.CognitiveFactRepository
+import org.ecangi.agent.cognitive.CognitiveResultAuditor
+import org.ecangi.agent.cognitive.CognitiveOutcome
+import org.ecangi.agent.cognitive.CreateAuthorizedSubfolderTool
+import org.ecangi.agent.cognitive.ListAuthorizedFolderTool
+import org.ecangi.agent.cognitive.RecallApprovedFactsTool
+import org.ecangi.agent.cognitive.RememberApprovedFactTool
+import org.ecangi.agent.iaaa.ArithmeticNativeTool
+import org.ecangi.agent.iaaa.ClockNativeTool
+import org.ecangi.agent.iaaa.DeepSeekNativeProvider
+import org.ecangi.agent.iaaa.NativeToolCall
+import org.ecangi.agent.iaaa.NativeToolOrchestrator
+import org.ecangi.agent.iaaa.ReadFileNativeTool
+import org.ecangi.agent.iaaa.SaveToFileNativeTool
+import org.ecangi.agent.iaaa.ToolAuthorization
+import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.WebPageReaderNativeTool
+import org.ecangi.agent.iaaa.WebSearchNativeTool
+import org.ecangi.agent.media.MediaDuplicateEngine
+import org.json.JSONObject
+import java.util.UUID
+
+enum class UnifiedRoute { MEDIA_SCAN, REASON_AND_ACT }
+
+/** Only safe exact-duplicate photo requests bypass model tool selection. */
+object UnifiedTaskRouting {
+    fun route(prompt: String): UnifiedRoute {
+        if (TaskCommandPlanner.plan(prompt) != null) return UnifiedRoute.MEDIA_SCAN
+        val s = prompt.trim().lowercase()
+        val photo = listOf("صور", "الصورة", "الصور", "photos", "pictures", "images")
+            .any { s.contains(it) }
+        val duplicate = listOf("مكرر", "متطابق", "duplicate", "identical")
+            .any { s.contains(it) }
+        return if (photo && duplicate) UnifiedRoute.MEDIA_SCAN else UnifiedRoute.REASON_AND_ACT
+    }
+
+    fun requestsDestructiveMediaAction(prompt: String): Boolean {
+        val s = prompt.lowercase()
+        return listOf("احذف", "أحذف", "امسح", "أزل", "إزالة", "delete", "remove", "trash")
+            .any { s.contains(it) }
+    }
+}
+
+/**
+ * A rejected authorization is persisted for later owner action; it is never silently
+ * converted into permission. Only one action per task can be pending.
+ */
+class DurableOwnerApproval(
+    private val taskId: String,
+    private val dao: UnifiedTaskDao
+) : ToolAuthorization {
+    override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
+        val permitted = setOf("save_to_file", "remember_approved_fact", "create_authorized_subfolder")
+        if (call.name !in permitted) return false
+        val args = arguments.toString()
+        if (args.length > 12000) return false
+        dao.propose(UnifiedApprovalEntity(
+            taskId, call.id, call.name, args,
+            "Review exact proposed operation: " + call.name + " (" + args.take(800) + ")",
+            "WAITING", System.currentTimeMillis(), ""
+        ))
+        return false
+    }
+}
+
+class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val taskId = inputData.getString(KEY_ID) ?: return Result.failure()
+        val db = SovereignDatabase.get(applicationContext)
+        val task = db.unifiedTasks().get(taskId) ?: return Result.failure()
+        if (task.state in setOf("REPORTED", "EXECUTED_UNVERIFIED", "VERIFIED_LOCAL",
+                "AWAITING_APPROVAL", "DENIED", "FAILED", "CANCELLED")) return Result.success()
+        db.unifiedTasks().transition(taskId, "RUNNING", "", "", System.currentTimeMillis())
+        return try {
+            when (UnifiedRoute.valueOf(task.route)) {
+                UnifiedRoute.MEDIA_SCAN -> scanPhotos(db, task)
+                UnifiedRoute.REASON_AND_ACT -> reasonAndExecute(db, task)
+            }
+        } catch (e: CancellationException) {
+            UnifiedTaskEngine.finish(db, taskId, "CANCELLED", "Task cancelled before completion")
+            throw e
+        } catch (e: Exception) {
+            UnifiedTaskEngine.finish(db, taskId, "FAILED",
+                "Task failed: " + e.javaClass.simpleName, e.javaClass.simpleName)
+            Result.failure(Data.Builder().putString("reason", e.javaClass.simpleName).build())
+        }
+    }
+
+    private suspend fun scanPhotos(db: SovereignDatabase, task: UnifiedTaskEntity): Result {
+        // Foreground promotion is best-effort: Android may reject it if runtime conditions change.
+        try {
+            setForeground(mediaNotification())
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { /* System WorkManager limits still apply. */ }
+        val report = MediaDuplicateEngine(applicationContext).scan()
+        val requestedDeletion = UnifiedTaskRouting.requestsDestructiveMediaAction(task.prompt)
+        val summary = buildString {
+            append("Real MediaStore scan completed. Indexed ").append(report.indexed)
+                .append("; hashed ").append(report.hashed)
+                .append("; unreadable ").append(report.unreadable)
+                .append("; duplicate groups ").append(report.groups.size)
+                .append("; redundant copies ").append(report.duplicateFiles)
+                .append("; estimated redundant bytes ").append(report.redundantBytes).append(". ")
+            append("No images were modified or deleted.")
+            if (requestedDeletion) append(" Removing duplicates requires a separate reviewed plan and Android authorization; this step was scan-only.")
+        }
+        UnifiedTaskEngine.finish(db, task.id, "VERIFIED_LOCAL", summary)
+        return Result.success(Data.Builder().putString("state", "VERIFIED_LOCAL").build())
+    }
+
+    private suspend fun reasonAndExecute(db: SovereignDatabase, task: UnifiedTaskEntity): Result {
+        val memory = LongTermMemory(db.dao())
+        val recalled = memory.recall(task.prompt)
+        val facts = CognitiveFactRepository(db).recallFor(task.prompt)
+        val context = CognitiveContextFormatter.format(facts, recalled, 12000)
+        val arithmetic = ArithmeticNativeTool()
+        val clock = ClockNativeTool()
+        val search = WebSearchNativeTool()
+        val page = WebPageReaderNativeTool()
+        val reader = ReadFileNativeTool(applicationContext)
+        val save = SaveToFileNativeTool(applicationContext)
+        val recall = RecallApprovedFactsTool(db)
+        val remember = RememberApprovedFactTool(db)
+        val list = ListAuthorizedFolderTool(applicationContext)
+        val create = CreateAuthorizedSubfolderTool(applicationContext)
+        val tools = listOf(arithmetic, clock, search, page, reader, save, recall, remember, list, create)
+        val permissions = tools.associate { it.definition.name to when (it.definition.name) {
+            "save_to_file", "remember_approved_fact", "create_authorized_subfolder" ->
+                ToolPermission.APPROVAL_REQUIRED
+            else -> ToolPermission.READ_ONLY
+        } }
+        val response = NativeToolOrchestrator(
+            DeepSeekNativeProvider({ GroqKeyStore(applicationContext, "deepseek").read() }),
+            tools, permissions, DurableOwnerApproval(task.id, db.unifiedTasks())
+        ).run(
+            "Owner's current goal: " + task.prompt +
+                "\nAvailable memory context (historical text is unverified):\n" + context +
+                "\nDo not state a task is complete without execution receipts. " +
+                "Only call tools actually provided. A pending approval is not a completed action."
+        )
+        val pending = db.unifiedTasks().approval(task.id)
+        if (pending?.state == "WAITING") {
+            UnifiedTaskEngine.finish(db, task.id, "AWAITING_APPROVAL",
+                "Action awaiting owner's approval: " + pending.tool +
+                ". No write was performed.")
+            return Result.success(Data.Builder().putString("state", "AWAITING_APPROVAL").build())
+        }
+        val audit = CognitiveResultAuditor.assess(response)
+        val state = when (audit.outcome) {
+            CognitiveOutcome.REPORTED -> "REPORTED"
+            CognitiveOutcome.EXECUTED_UNVERIFIED -> "EXECUTED_UNVERIFIED"
+            CognitiveOutcome.PARTIALLY_EXECUTED -> "PARTIALLY_EXECUTED"
+            CognitiveOutcome.TOOL_FAILED -> "FAILED"
+        }
+        UnifiedTaskEngine.finish(db, task.id, state,
+            CognitiveResultAuditor.report(response).take(12000))
+        return if (state == "FAILED") Result.failure()
+            else Result.success(Data.Builder().putString("state", state).build())
+    }
+
+    private fun mediaNotification(): ForegroundInfo {
+        val channel = "ignacio_unified_media"
+        applicationContext.getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel(channel, "Ignacio media tasks",
+                NotificationManager.IMPORTANCE_LOW))
+        val notification = Notification.Builder(applicationContext, channel)
+            .setContentTitle("Ignacio: scanning authorized photos")
+            .setContentText("Read-only scan is running")
+            .setSmallIcon(android.R.drawable.ic_menu_search).setOngoing(true).build()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+            ForegroundInfo(7022, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        else ForegroundInfo(7022, notification)
+    }
+    companion object { const val KEY_ID = "unified_task_id" }
+}
+
+/** Single entrypoint for conversation, background tasks, and media requests. */
+object UnifiedTaskEngine {
+    suspend fun enqueue(context: Context, prompt: String, chatId: String = ""): String {
+        require(prompt.isNotBlank() && prompt.length <= 4000)
+        val db = SovereignDatabase.get(context)
+        val id = UUID.randomUUID().toString()
+        val now = System.currentTimeMillis()
+        db.unifiedTasks().insert(UnifiedTaskEntity(id, chatId, prompt,
+            UnifiedTaskRouting.route(prompt).name, "QUEUED", "", now, now, ""))
+        val request = OneTimeWorkRequestBuilder<UnifiedTaskWorker>()
+            .setInputData(Data.Builder().putString(UnifiedTaskWorker.KEY_ID, id).build())
+            .addTag("ignacio_unified").build()
+        try {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "ignacio_unified_" + id, ExistingWorkPolicy.KEEP, request)
+        } catch (e: Exception) {
+            db.unifiedTasks().transition(id, "FAILED", "Task scheduling failed",
+                e.javaClass.simpleName, System.currentTimeMillis())
+            throw e
+        }
+        return id
+    }
+
+    /** Atomic ledger+chat transition prevents duplicate assistant messages on worker retries. */
+    suspend fun finish(db: SovereignDatabase, taskId: String, state: String,
+                       result: String, error: String = "") {
+        db.withTransaction {
+            val dao = db.unifiedTasks()
+            val existing = dao.get(taskId) ?: return@withTransaction
+            if (existing.state in setOf("REPORTED", "EXECUTED_UNVERIFIED", "VERIFIED_LOCAL",
+                    "DENIED", "FAILED", "CANCELLED") && state != "FAILED") return@withTransaction
+            dao.transition(taskId, state, result.take(12000), error.take(160), System.currentTimeMillis())
+            if (existing.chatId.isNotBlank() && result.isNotBlank()) {
+                val chat = db.dao().conversation(existing.chatId)
+                if (chat != null) {
+                    db.dao().insertChatLine(ChatLineEntity(chat.id, db.dao().chatCount(chat.id) + 1,
+                        "assistant", result.take(12000)))
+                    db.dao().updateConversation(chat.copy(updatedAt = System.currentTimeMillis()))
+                }
+            }
+        }
+    }
+
+    /** The user reviews one exact pending call; no re-prompt of the model can widen it. */
+    suspend fun decide(context: Context, taskId: String, allow: Boolean): String =
+        withContext(Dispatchers.IO) {
+            val db = SovereignDatabase.get(context)
+            val dao = db.unifiedTasks()
+            if (dao.claim(taskId) != 1) return@withContext "Request already handled or expired"
+            val proposal = dao.approval(taskId) ?: return@withContext "Approval record unavailable"
+            if (!allow) {
+                dao.resolve(taskId, "DENIED", "Denied by owner")
+                finish(db, taskId, "DENIED", "Owner denied the proposed action. No write performed.")
+                return@withContext "Denied"
+            }
+            val tool = when (proposal.tool) {
+                "save_to_file" -> SaveToFileNativeTool(context)
+                "remember_approved_fact" -> RememberApprovedFactTool(db)
+                "create_authorized_subfolder" -> CreateAuthorizedSubfolderTool(context)
+                else -> null
+            }
+            if (tool == null) {
+                dao.resolve(taskId, "FAILED", "Unsupported operation")
+                finish(db, taskId, "FAILED", "Operation not authorized for background execution")
+                return@withContext "Unsupported action"
+            }
+            try {
+                val output = tool.execute(JSONObject(proposal.arguments))
+                val verified = output.contains("SAVED_AND_READ_BACK") ||
+                    output.contains("CREATED_AND_VERIFIED")
+                val state = if (verified) "VERIFIED_LOCAL" else "EXECUTED_UNVERIFIED"
+                dao.resolve(taskId, "EXECUTED", output.take(8000))
+                finish(db, taskId, state, "Approved operation " + proposal.tool +
+                    " returned: " + output.take(1000))
+                state
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                dao.resolve(taskId, "FAILED", e.javaClass.simpleName)
+                finish(db, taskId, "FAILED", "Approved action failed: " + e.javaClass.simpleName)
+                "FAILED"
+            }
+        }
+}
