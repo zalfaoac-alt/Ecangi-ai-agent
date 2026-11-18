@@ -24,6 +24,8 @@ import org.ecangi.agent.SovereignDatabase
 import org.ecangi.agent.cognitive.CognitiveContextFormatter
 import org.ecangi.agent.cognitive.CognitiveFactRepository
 import org.ecangi.agent.cognitive.IgnacioCapabilityManifest
+import org.ecangi.agent.cognitive.GeminiSemanticMemory
+import org.ecangi.agent.cognitive.SemanticCloudConsent
 import org.ecangi.agent.cognitive.CognitiveResultAuditor
 import org.ecangi.agent.cognitive.CognitiveOutcome
 import org.ecangi.agent.cognitive.CreateAuthorizedSubfolderTool
@@ -81,7 +83,10 @@ class DurableOwnerApproval(
         if (args.length > 12000) return false
         dao.propose(UnifiedApprovalEntity(
             taskId, call.id, call.name, args,
-            "Review exact proposed operation: " + call.name + " (" + args.take(800) + ")",
+            "Review exact proposed operation: " + call.name + " (" + args.take(800) + ")" +
+                if (call.name == "remember_approved_fact")
+                    " If semantic cloud consent is enabled, this approved fact will also be sent to Google Gemini for vector indexing."
+                else "",
             "WAITING", System.currentTimeMillis(), ""
         ))
         return false
@@ -142,7 +147,17 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         val memory = LongTermMemory(db.dao())
         val recalled = memory.recall(task.prompt)
         val facts = CognitiveFactRepository(db).recallFor(task.prompt)
-        val context = CognitiveContextFormatter.format(facts, recalled, 12000)
+        val semanticFacts = if (SemanticCloudConsent.enabled(applicationContext)) {
+            try {
+                GeminiSemanticMemory(applicationContext, db).recall(task.prompt)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                android.util.Log.w("IgnacioSemantic", "Embedding retrieval unavailable: " + e.javaClass.simpleName)
+                emptyList()
+            }
+        } else emptyList()
+        val context = CognitiveContextFormatter.format(
+            (semanticFacts + facts).distinctBy { it.key }.take(12), recalled, 12000)
         val arithmetic = ArithmeticNativeTool()
         val clock = ClockNativeTool()
         val search = WebSearchNativeTool()
@@ -284,12 +299,23 @@ object UnifiedTaskEngine {
             }
             try {
                 val output = tool.execute(JSONObject(proposal.arguments))
+                val semanticReceipt = if (proposal.tool == "remember_approved_fact" &&
+                    output.contains("SAVED_AND_READ_BACK") &&
+                    SemanticCloudConsent.enabled(context)) {
+                    try {
+                        GeminiSemanticMemory(context, db).indexApprovedFact(
+                            JSONObject(proposal.arguments).getString("key"))
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) {
+                        "SEMANTIC_INDEX_NOT_COMPLETED:" + e.javaClass.simpleName
+                    }
+                } else "SEMANTIC_INDEX_NOT_REQUESTED"
                 val verified = output.contains("SAVED_AND_READ_BACK") ||
                     output.contains("CREATED_AND_VERIFIED")
                 val state = if (verified) "VERIFIED_LOCAL" else "EXECUTED_UNVERIFIED"
-                dao.resolve(taskId, "EXECUTED", output.take(8000))
+                dao.resolve(taskId, "EXECUTED", (output + "; " + semanticReceipt).take(8000))
                 finish(db, taskId, state, "Approved operation " + proposal.tool +
-                    " returned: " + output.take(1000))
+                    " returned: " + output.take(1000) + "; " + semanticReceipt)
                 state
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
