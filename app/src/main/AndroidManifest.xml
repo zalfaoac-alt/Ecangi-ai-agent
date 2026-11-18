@@ -23,6 +23,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".media.DuplicateScanActivity" android:exported="false" />
         <activity android:name=".visionaction.VisionActionActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <service android:name=".visionaction.OneShotProjectionService"
