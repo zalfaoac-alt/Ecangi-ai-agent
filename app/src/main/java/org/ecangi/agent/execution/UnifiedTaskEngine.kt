@@ -43,7 +43,7 @@ import org.ecangi.agent.cognitive.RecallApprovedFactsTool
 import org.ecangi.agent.cognitive.RememberApprovedFactTool
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
 import org.ecangi.agent.iaaa.ClockNativeTool
-import org.ecangi.agent.local.LocalLiteRTProvider
+import org.ecangi.agent.local.LocalGgufProvider
 import org.ecangi.agent.local.LocalModelStore
 import org.ecangi.agent.web.OpenSearxResearchTool
 import org.ecangi.agent.iaaa.DeepSeekNativeProvider
@@ -219,7 +219,7 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
             return Result.success()
         }
         val response = NativeToolOrchestrator(
-            LocalLiteRTProvider(applicationContext),
+            LocalGgufProvider(applicationContext),
             tools, permissions, DurableOwnerApproval(task.id, db.unifiedTasks())
         ).run(
             "SYSTEM IDENTITY: " + IgnacioCapabilityManifest.evidenceText() +

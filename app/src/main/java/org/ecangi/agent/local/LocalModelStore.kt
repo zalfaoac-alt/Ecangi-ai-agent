@@ -10,10 +10,10 @@ import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
 
-/** Local .litertlm models live in app-private storage and are never uploaded by this code. */
+/** Local .gguf models live in app-private storage and are never uploaded by this code. */
 class LocalModelStore(private val context: Context) {
     private val dir: File get() = File(context.filesDir, "local_models")
-    private val target: File get() = File(dir, "selected.litertlm")
+    private val target: File get() = File(dir, "selected.gguf")
     private val prefs get() = context.getSharedPreferences("ignacio_local_model", Context.MODE_PRIVATE)
 
     fun installed(): File? {
@@ -28,7 +28,7 @@ class LocalModelStore(private val context: Context) {
 
     fun status(): String = installed()?.let {
         "Local model: " + (it.length() / (1024 * 1024)) + " MiB, CPU inference"
-    } ?: "No local model installed. Import a .litertlm model before offline chat."
+    } ?: "No local model installed. Import a .gguf model before offline chat."
 
     suspend fun importSelected(uri: Uri): String = withContext(Dispatchers.IO) {
         require(uri.scheme == "content") { "Use Android's document picker" }
@@ -36,8 +36,8 @@ class LocalModelStore(private val context: Context) {
             arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             }.orEmpty()
-        require(name.lowercase().endsWith(".litertlm")) {
-            "Only .litertlm model files can be imported"
+        require(name.lowercase().endsWith(".gguf")) {
+            "Only .gguf model files can be imported"
         }
         check(dir.isDirectory || dir.mkdirs()) { "Could not create private model directory" }
         val temp = File(dir, "selected-import.part")
@@ -60,8 +60,17 @@ class LocalModelStore(private val context: Context) {
                 }
             } ?: error("Selected model could not be opened")
             check(total >= 1_000_000L) { "Model file is unexpectedly small" }
-            // Replacement is explicit, and an incomplete copy never becomes current.
-            check(temp.renameTo(target)) { "Could not activate imported model" }
+            // GGUF magic is checked before committing or replacing the model.
+            val magic = ByteArray(4)
+            java.io.FileInputStream(temp).use { stream ->
+                check(stream.read(magic) == magic.size) { "GGUF header missing" }
+            }
+            check(magic.contentEquals(byteArrayOf(0x47, 0x47, 0x55, 0x46))) {
+                "File is not a GGUF model"
+            }
+            java.nio.file.Files.move(temp.toPath(), target.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
             check(target.length() == total) { "Model copy length mismatch" }
             val hash = digest.digest().joinToString("") { "%02x".format(it) }
             check(prefs.edit().putBoolean("installed", true)

@@ -1,45 +1,38 @@
-# IGNACIO — Local Sovereign Inference & Open Research (v6.6.0)
+# Ignacio Local-Sovereign v6.6.0 — llama.cpp GGUF architecture
 
-Base commit: 57284caadb145f3dc9d9ca2d205130c5b95e39cd.
-Feature branch: clean-v2/local-sovereign-inference-web-preview-20261119.
+Baseline: 57284caadb145f3dc9d9ca2d205130c5b95e39cd.
+Integration branch: clean-v2/local-sovereign-inference-web-preview-20261119.
 
-## Architecture
-The main Clean V2 chat uses LocalLiteRTProvider instead of DeepSeekNativeProvider in UnifiedTaskWorker and AutonomousTaskWorker.
-LiteRT-LM 0.16.1 from Google Maven is a real C++/native-backed on-device inference runtime. The Android Gradle project stays on Kotlin 2.2.20 with Java target 17. LiteRT-LM 0.16.1 carries Java 21 bytecode and therefore CI KAPT/Gradle runs on JDK 21; LiteRT-LM 0.17+ has Kotlin 2.4 metadata incompatible with this Kotlin baseline.
+## Native engine and format
+* Library: dev.ffmpegkit-maintained:llama-android:0.1.1 (MIT), prebuilt native llama.cpp CPU/NEON AAR for arm64-v8a, from Maven Central. Native libraries are packaged into the APK; no source compilation with NDK is required in Ignacio CI.
+* Implementation: LocalGgufRuntime holds a process-local LlamaModel, using Llama.loadModel, Llama.complete and Llama.releaseModel with a coroutine Mutex to serialize access to the native context.
+* Runtime CPU parameters: contextSize=2048, threads=4, gpuLayers=0, maxTokens=384.
+* User picks an actual .gguf model with Android SAF. LocalModelStore verifies magic GGUF, minimum size, total byte count, and SHA-256, then atomically moves it into private app storage. No model is silently downloaded.
+* The model weights are NOT bundled inside the APK: even 0.5B quantized models are hundreds of MB, exceed reasonable app size, and may have separate redistribution licenses. The engine, not weights, is compiled into the APK.
+* Compatibility: project targets Android API 26+, native AAR contains ARM64 only, a suitable quantized GGUF model must be imported. CPU speed/memory requires physical-device testing.
+* Compatible starting point: Qwen2.5-0.5B-Instruct-GGUF, Q4_K_M (https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF).
+* No mandatory Groq/DeepSeek/Gemini key for primary chat or tool orchestration. The configured LLM provider uses a local llama.cpp model. If not installed, it reports missing model without silently falling back to cloud.
 
-The user imports a compatible .litertlm model using Android's secure document picker. LocalModelStore copies it into app-private filesDir/local_models/selected.litertlm, hashes and validates its size, then records its fingerprint locally.
-LocalLiteRTRuntime owns a single CPU executor and loads the model off the main thread; it reuses the Engine for chat tasks and constructs a new Conversation for each model call. There are no LLM HTTP requests in this path.
-A tiny model might not reliably format tool calls, so LocalToolResponse returns plain text when strict JSON parsing fails, and the existing tool authorization still validates any requested call.
-The model file is NOT included in the APK; model quality, memory use and response latency need a real Android device test.
+## Retrieval
+* OpenSearxResearchTool queries the owner-configured public HTTPS SearXNG /search API, with an existing public keyless fallback if unavailable.
+* WebPageReaderNativeTool fetches only public HTTPS pages, using DNS/public-IP checks and no redirects; only successfully read excerpts are stored through OfflineMemoryIndex.indexPublicWebExcerpt in SQLCipher-backed Room.
+* Text vectors are deterministic lexical 256-dimensional hashing, NOT neural embeddings. Page text is labelled UNVERIFIED_PUBLIC_WEB.
+* Web search is NOT offline; search queries and visited site requests are sent to public services, not commercial LLM providers.
 
-Recommended small demonstration model: Qwen3-0.6B in .litertlm format from https://huggingface.co/litert-community/Qwen3-0.6B .
-The owner must select the actual file; no source weights are downloaded or billed automatically.
+## Attachments
+* AttachmentPreviewRow displays local SAF image/PDF thumbnails before sending, with an independent Remove per URI; files stay selected until Send. Generic intake OCR is local and does not invoke Gemini/DeepSeek in sovereign mode.
 
-## Open web research
-SearxngConfiguration stores only the owner-entered HTTPS instance root and rejects credentials, paths, local hosts, and IP literals.
-OpenSearxResearchTool queries that instance's /search?q=...&format=json. If unavailable (including JSON API 403), it tries existing keyless public search.
-It fetches selected public HTTPS source pages via WebPageReaderNativeTool with DNS/rebinding protections and no internal network access.
-Only the successfully fetched text (not uninspected snippets) is written to SQLCipher-backed Room through OfflineMemoryIndex.indexPublicWebExcerpt.
-An on-device hashed-lexical 256-dimensional index supports approximate lookup; it is NOT neural semantic embeddings. Pages remain labelled UNVERIFIED_PUBLIC_WEB.
-Web research inherently sends search terms to a configured SearXNG instance or a public search provider; it is not a fully offline operation.
+## Presentation
+* ChatPresentation strips recognized technical-only lines from assistant bubbles. Full internal task receipts remain in the encrypted ledger. Unbounded arbitrary model strings cannot be perfectly filtered by regex alone, so status is verified by targeted unit tests and requires device acceptance.
 
-## Attachment UX and privacy
-CleanChatScreen now renders user-selected image/PDF thumbnails locally before Send; the owner can remove any individual attachment.
-Send confirms selected file processing. The GeneralAttachmentIntake uses local OCR for images and scanned PDF pages. Unsupported binary files are reported as metadata only. It does not send image bytes to Gemini or DeepSeek in Clean V2 sovereign mode.
-
-## Interface technical filtering
-ChatPresentation filters recognized diagnostic and task status lines only in assistant bubbles; unchanged audit details remain in Room.
-The filtering cannot guarantee removal of every possible arbitrary technical string from unconstrained model output. Unit tests cover common known formats and prevent stripping ordinary prose.
-
-## Validation protocol
-- Gradle testDebugUnitTest, Android lintDebug, assembleDebug, upload-artifact: GitHub CI.
-- Device: Android 15 app launch; import selected .litertlm; enable airplane mode; send text; verify no HTTP from local inference; inspect local model hash; check SQLCipher readback.
-- Device: select multiple images/PDFs and inspect thumbnail/removal before Send.
-- Device/network: configure SearXNG that supports JSON and inspect resulting SQLCipher-saved excerpts. Confirm no indexing on failed page fetch.
-- Device: check memory use and latency for chosen CPU model and ensure no crash under low-memory conditions.
-- Validate signing certificate compatibility before attempting an update over an existing app. CI success is not an on-device runtime guarantee.
+## Verification
+1. CI testDebugUnitTest, lintDebug, assembleDebug, Upload APK (GitHub run is the only authority for success).
+2. Android 15: install signed APK, import GGUF, switch to airplane mode, ask a question, verify no network request and sensible output.
+3. Confirm model import SHA-256, reimport replacement, restart process, and SQLCipher open/readback.
+4. Confirm tool call approval gating; test denial, file selection preview/remove, SearXNG fetch/index; verify internal-vs-chat redaction.
+5. ABI is arm64-v8a; model latency and RAM usage have not been verified by CI.
 
 ## Sources
-- LiteRT-LM Android docs: https://developers.google.com/edge/litert-lm/android
-- LiteRT-LM Kotlin metadata compatibility: https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md
-- Official SearXNG API: https://docs.searxng.org/dev/search_api.html
+* https://github.com/ffmpegkit-maintained/llama-android
+* https://central.sonatype.com/artifact/dev.ffmpegkit-maintained/llama-android
+* https://github.com/ggml-org/llama.cpp/blob/master/docs/android.md

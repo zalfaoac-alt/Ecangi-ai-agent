@@ -266,8 +266,8 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     }) { Text("Import local .litertlm model") }
                     TextButton(onClick = {
                         context.startActivity(Intent(Intent.ACTION_VIEW,
-                            Uri.parse("https://huggingface.co/litert-community/Qwen3-0.6B")))
-                    }) { Text("Get a small open model (Qwen3-0.6B)") }
+                            Uri.parse("https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF")))
+                    }) { Text("Find a small GGUF model (Qwen2.5-0.5B)") }
                     Text(
                         "The model is copied to app-private storage and runs offline on CPU. " +
                             "A model file must be obtained separately; no model is included in the APK.",

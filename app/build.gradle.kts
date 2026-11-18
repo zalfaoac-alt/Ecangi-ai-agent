@@ -12,6 +12,7 @@ android {
         applicationId = "org.ignacio.aiagent"
         minSdk = 26
         targetSdk = 35
+        ndk { abiFilters += "arm64-v8a" }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 41
         versionName = "6.6.0"
@@ -83,9 +84,9 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Bundled Latin OCR model: works fully offline after installation.
     implementation("com.google.mlkit:text-recognition:16.0.1")
-    // Verified Kotlin 2.2-compatible LiteRT-LM native Android runtime.
-    // Real model files are imported by the owner, never embedded in the APK.
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
+    // llama.cpp and ggml native ARM64 libraries are inside the AAR/APK.
+    // Compatible GGUF model weights are user-imported into private storage.
+    implementation("dev.ffmpegkit-maintained:llama-android:0.1.1")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.google.code.gson:gson:2.11.0")
