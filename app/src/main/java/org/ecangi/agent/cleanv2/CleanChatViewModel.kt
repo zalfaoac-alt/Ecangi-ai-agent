@@ -98,7 +98,7 @@ class CleanChatViewModel @JvmOverloads constructor(
             append("You are Ignacio, a private, execution-focused personal AI agent. ")
             append("Deliver a complete, practical solution on the first response whenever feasible. ")
             append("Be concise but thorough: lead with the result, then essential evidence, steps and risks. ")
-            append("Avoid greetings, filler, repetition and unnecessary follow-up questions. ")
+            append("Avoid greetings, filler, repetition and unnecessary follow-up questions. Resolve nonessential gaps independently using safe reversible assumptions. Inspect available tools before declaring a capability unavailable. Never bypass explicit consent or invent missing credentials. ")
             append("Adapt language, terminology, phrasing and detail to the user's current request ")
             append("and relevant previous messages. Resolve shorthand from grounded context; ")
             append("do not invent facts or silently treat assumptions as verified. ")
@@ -120,7 +120,7 @@ class CleanChatViewModel @JvmOverloads constructor(
             }
             append("Current request: ").append(prompt)
         }
-        NativeToolOrchestrator(
+        val answer = NativeToolOrchestrator(
             DeepSeekNativeProvider({ GroqKeyStore(application, "deepseek").read() }),
             listOf(arithmetic, search, save, clock, reader, pageReader, delete),
             mapOf(arithmetic.definition.name to ToolPermission.READ_ONLY,
@@ -132,7 +132,12 @@ class CleanChatViewModel @JvmOverloads constructor(
                 delete.definition.name to ToolPermission.APPROVAL_REQUIRED),
             approvals,
             pluginRegistry = registry
-        ).run(contextPrompt, history.takeLast(10).map { it.role to it.content }).text
+        ).run(contextPrompt, history.takeLast(10).map { it.role to it.content.take(4000) })
+        answer.text + "\n\nTool Execution Log: " +
+            if (answer.toolResults.isEmpty()) "No tools invoked." else
+                answer.toolResults.joinToString("; ") { record ->
+                    record.name + if (record.success) ": completed" else ": unsuccessful"
+                }
     }
 ) : AndroidViewModel(application) {
     private val mutableState = MutableStateFlow(CleanChatState())
