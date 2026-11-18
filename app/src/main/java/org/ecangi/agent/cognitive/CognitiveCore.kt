@@ -24,7 +24,7 @@ object CognitiveFactPolicy {
     fun validate(key: String, value: String) {
         require(key.isNotBlank() && key.length <= 120) { "Fact key must contain 1..120 characters" }
         require(value.isNotBlank() && value.length <= 1200) { "Fact value must contain 1..1200 characters" }
-        require(!key.any { it.isISOControl() } && !value.any { it.isISOControl() && it.code != 10 }) {
+        require(!key.any { Character.isISOControl(it) } && !value.any { Character.isISOControl(it) && it.code != 10 }) {
             "Control characters are not valid in facts"
         }
     }
