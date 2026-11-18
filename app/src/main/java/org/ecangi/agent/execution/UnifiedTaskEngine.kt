@@ -54,13 +54,19 @@ enum class UnifiedRoute { MEDIA_SCAN, REASON_AND_ACT }
 /** Only safe exact-duplicate photo requests bypass model tool selection. */
 object UnifiedTaskRouting {
     fun route(prompt: String): UnifiedRoute {
+        // Never treat an instruction to DELETE / ORGANIZE as a read-only scan that
+        // supposedly completed the owner's goal. Free-form goals use tool choice.
+        if (requestsDestructiveMediaAction(prompt)) return UnifiedRoute.REASON_AND_ACT
         if (TaskCommandPlanner.plan(prompt) != null) return UnifiedRoute.MEDIA_SCAN
         val s = prompt.trim().lowercase()
-        val photo = listOf("صور", "الصورة", "الصور", "photos", "pictures", "images")
+        val readOnlyScan = listOf("افحص", "فحص", "اكشف", "ابحث", "اعثر",
+            "scan", "find", "detect", "check").any { s.contains(it) }
+        val photos = listOf("صور", "الصورة", "الصور", "photos", "pictures", "images")
             .any { s.contains(it) }
         val duplicate = listOf("مكرر", "متطابق", "duplicate", "identical")
             .any { s.contains(it) }
-        return if (photo && duplicate) UnifiedRoute.MEDIA_SCAN else UnifiedRoute.REASON_AND_ACT
+        return if (readOnlyScan && photos && duplicate) UnifiedRoute.MEDIA_SCAN
+            else UnifiedRoute.REASON_AND_ACT
     }
 
     fun requestsDestructiveMediaAction(prompt: String): Boolean {
