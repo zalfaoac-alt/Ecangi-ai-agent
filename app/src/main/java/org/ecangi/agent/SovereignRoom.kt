@@ -3,6 +3,9 @@ package org.ecangi.agent
 import android.content.Context
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
+import org.ecangi.agent.execution.UnifiedTaskDao
+import org.ecangi.agent.execution.UnifiedTaskEntity
+import org.ecangi.agent.execution.UnifiedApprovalEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -147,9 +150,10 @@ data class SwarmCheckpointEntity(
     @Query("SELECT * FROM task_states ORDER BY createdAt") fun allTasks(): Flow<List<TaskStateEntity>>
 }
 @Database(entities = [MemoryEntity::class, TaskStateEntity::class, TaskEventEntity::class,
-    MigrationMarkerEntity::class, ConversationEntity::class, ChatLineEntity::class, NoteEntity::class, ExecutedActionEntity::class, ApprovalPlanEntity::class, ReflectionMemory::class, TaskSummaryEntity::class, SwarmCheckpointEntity::class], version = 7, exportSchema = false)
+    MigrationMarkerEntity::class, ConversationEntity::class, ChatLineEntity::class, NoteEntity::class, ExecutedActionEntity::class, ApprovalPlanEntity::class, ReflectionMemory::class, TaskSummaryEntity::class, SwarmCheckpointEntity::class, UnifiedTaskEntity::class, UnifiedApprovalEntity::class], version = 8, exportSchema = false)
 abstract class SovereignDatabase : RoomDatabase() {
     abstract fun dao(): SovereignDao
+    abstract fun unifiedTasks(): UnifiedTaskDao
     companion object {
         suspend fun getContextTransaction(dao: SovereignDao, block: suspend () -> Unit) {
             instance?.withTransaction { block() } ?: error("Room not initialized")
@@ -185,6 +189,12 @@ abstract class SovereignDatabase : RoomDatabase() {
                             db.execSQL("CREATE TABLE IF NOT EXISTS task_summaries (id TEXT NOT NULL PRIMARY KEY, conversationId TEXT NOT NULL, goal TEXT NOT NULL, summary TEXT NOT NULL, status TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
                             db.execSQL("CREATE INDEX IF NOT EXISTS index_task_summaries_updatedAt ON task_summaries (updatedAt)")
                             db.execSQL("CREATE TABLE IF NOT EXISTS swarm_checkpoints (taskId TEXT NOT NULL PRIMARY KEY, goal TEXT NOT NULL, research TEXT NOT NULL, analysis TEXT NOT NULL, draft TEXT NOT NULL, feedback TEXT NOT NULL, revisionCount INTEGER NOT NULL, stage TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
+                        }
+                    }, object : androidx.room.migration.Migration(7, 8) {
+                        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            db.execSQL("CREATE TABLE IF NOT EXISTS unified_tasks (id TEXT NOT NULL PRIMARY KEY, chatId TEXT NOT NULL, prompt TEXT NOT NULL, route TEXT NOT NULL, state TEXT NOT NULL, result TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, error TEXT NOT NULL)")
+                            db.execSQL("CREATE INDEX IF NOT EXISTS index_unified_tasks_updatedAt ON unified_tasks (updatedAt)")
+                            db.execSQL("CREATE TABLE IF NOT EXISTS unified_approvals (taskId TEXT NOT NULL PRIMARY KEY, callId TEXT NOT NULL, tool TEXT NOT NULL, arguments TEXT NOT NULL, description TEXT NOT NULL, state TEXT NOT NULL, createdAt INTEGER NOT NULL, result TEXT NOT NULL)")
                         }
                     }).build().also { instance = it }
             }
