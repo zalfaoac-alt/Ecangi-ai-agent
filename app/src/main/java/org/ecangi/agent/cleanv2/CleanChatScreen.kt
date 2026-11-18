@@ -343,7 +343,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     }
                     if (state.attachmentUri != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${state.attachmentUris.size.coerceAtLeast(1)} file(s) selected (up to 4). Extraction begins only after Send; readable excerpts can be indexed locally. Unknown binary formats are metadata-only.", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+                            Text("${state.attachmentUris.size.coerceAtLeast(1)} file(s) selected (up to 4). Extraction begins after Send; readable contents may reach your configured AI provider, and excerpts may be indexed locally. Unknown binaries are metadata-only.", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
                             TextButton(onClick = vm::clearAttachment) { Text("Remove") }
                         }
                     }

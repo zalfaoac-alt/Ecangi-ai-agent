@@ -32,7 +32,7 @@ class SessionToolApproval(private val allowedPluginIds: Set<String> = emptySet()
                     "save_to_file" -> arguments.optString("content").take(500)
                     "create_authorized_subfolder" -> "Create folder in your selected Android folder? Name: ${arguments.optString("name").take(100)}"
                     "remember_approved_fact" -> "Store confirmed fact permanently? Key: ${arguments.optString("key").take(120)}; value: ${arguments.optString("value").take(600)}"
-                    "read_active_screen_tree" -> "Read visible screen accessibility labels for this one request? Hidden password/editable fields are redacted. No tap or typing."
+                    "read_active_screen_tree" -> "Read visible screen labels once and send them to the configured AI provider for analysis? Password/editable fields are redacted. No taps, typing or background capture."
                     else -> "Plugin requests explicit permission: ${call.name}. Arguments: ${arguments.toString().take(350)}"
                 })
         }

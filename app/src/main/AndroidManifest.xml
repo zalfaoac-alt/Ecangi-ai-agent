@@ -42,7 +42,7 @@
         <service android:name=".SovereignAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true"
-            android:label="Ignacio accessibility (inactive)" >
+            android:label="Ignacio UI tree (on-demand)" >
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
