@@ -46,12 +46,16 @@ class AutonomousTaskWorker(context: Context, params: WorkerParameters) : Corouti
                     search.definition.name to ToolPermission.READ_ONLY,
                     save.definition.name to ToolPermission.APPROVAL_REQUIRED),
                 DenyAllAuthorizations()
-            ).run("Current task: " + saved.prompt + "\\nPrevious context (untrusted unless explicitly approved):\\n" + evidence)
+            ).run("Current task: " + saved.prompt + "\nPrevious context (untrusted unless explicitly approved):\n" + evidence)
             val audit = CognitiveResultAuditor.assess(answer)
             dao.upsert(saved.copy(state = audit.outcome.name,
                 result = CognitiveResultAuditor.report(answer).take(12000),
                 updatedAt = System.currentTimeMillis()))
             if (audit.outcome == CognitiveOutcome.TOOL_FAILED) Result.failure() else Result.success()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            dao.upsert(saved.copy(state = "CANCELLED", result = "Task cancelled",
+                updatedAt = System.currentTimeMillis()))
+            throw e
         } catch (e: Exception) {
             dao.upsert(saved.copy(state = "FAILED", result = "Task failed: ${e.javaClass.simpleName}",
                 updatedAt = System.currentTimeMillis()))
