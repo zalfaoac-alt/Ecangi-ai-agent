@@ -45,6 +45,7 @@ import org.ecangi.agent.cognitive.RecallApprovedFactsTool
 import org.ecangi.agent.cognitive.RememberApprovedFactTool
 import org.ecangi.agent.cognitive.ListAuthorizedFolderTool
 import org.ecangi.agent.cognitive.CreateAuthorizedSubfolderTool
+import org.ecangi.agent.execution.UnifiedTaskEngine
 
 data class CleanChatState(
     val lines: List<ChatLine> = emptyList(),
@@ -63,6 +64,7 @@ class CleanChatViewModel @JvmOverloads constructor(
     val approvals: SessionToolApproval = SessionToolApproval(
         setOf("device_photo_access", "device_email_access", "device_settings_access", "device_open_settings", "device_notifications", "device_notification_permission")
     ),
+    private val useUnifiedEngine: Boolean = true,
     private val responder: suspend (String, List<ChatLine>) -> String = { prompt, history ->
         val cognitiveDb = SovereignDatabase.get(application)
         val approvedFacts = CognitiveFactRepository(cognitiveDb)
@@ -232,11 +234,17 @@ class CleanChatViewModel @JvmOverloads constructor(
                         }
                     } else {
                         repository.append(id, ChatLine("user", prompt))
-                        val reply = responder(prompt, history)
-                        repository.append(id, ChatLine("assistant", reply))
-                        try { memory.remember(prompt, reply, id) }
-                        catch (memoryError: Exception) {
-                            Log.w("IgnacioCleanV2", "Memory save failed: ${memoryError.javaClass.simpleName}")
+                        if (useUnifiedEngine) {
+                            // The same durable WorkManager task serves normal Send, Background and media.
+                            UnifiedTaskEngine.enqueue(getApplication(), prompt, id)
+                        } else {
+                            // Injected responder keeps existing deterministic ViewModel tests isolated.
+                            val reply = responder(prompt, history)
+                            repository.append(id, ChatLine("assistant", reply))
+                            try { memory.remember(prompt, reply, id) }
+                            catch (memoryError: Exception) {
+                                Log.w("IgnacioCleanV2", "Memory save failed: ${memoryError.javaClass.simpleName}")
+                            }
                         }
                     }
                     mutableState.value = mutableState.value.copy(input = "", attachmentUri = null, attachmentType = "")
