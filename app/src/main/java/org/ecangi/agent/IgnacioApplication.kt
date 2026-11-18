@@ -28,6 +28,9 @@ class IgnacioApplication : Application() {
             }
                 .onFailure { Log.e("IgnacioRecovery", "Unable to schedule safe recovery", it) }
         }
+        runCatching {
+            org.ecangi.agent.cognitive.EpisodicCompactionWorker.install(this)
+        }.onFailure { Log.e("IgnacioEpisodes", "Unable to schedule compaction", it) }
         startupScope.launch {
             runCatching { SovereignMigration.ensure(this@IgnacioApplication) }
                 .onFailure { Log.e("IgnacioMigration", "Migration failed", it) }

@@ -13,8 +13,8 @@ android {
         minSdk = 26
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 38
-        versionName = "6.3.1"
+        versionCode = 39
+        versionName = "6.4.0"
         buildConfigField("boolean", "FEATURE_AUTONOMY_L0", "true")
         buildConfigField("boolean", "FEATURE_AUTONOMY_L1", "true")
         buildConfigField("boolean", "FEATURE_AUTONOMY_L2", "true")
@@ -81,6 +81,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("androidx.compose.material3:material3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Bundled Latin OCR model: works fully offline after installation.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.google.code.gson:gson:2.11.0")

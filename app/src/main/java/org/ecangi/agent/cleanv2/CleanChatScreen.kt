@@ -40,6 +40,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.IgnacioTheme
 import org.ecangi.agent.cognitive.AuthorizedFolderBridge
+import org.ecangi.agent.free.WorkflowProfile
+import org.ecangi.agent.export.LocalDocumentExporter
+import org.ecangi.agent.export.LocalExportFormat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.ecangi.agent.cognitive.SemanticCloudConsent
 import org.ecangi.agent.SovereignDatabase
 import org.ecangi.agent.execution.UnifiedTaskEngine
@@ -90,22 +95,39 @@ private fun isRtl(text: String): Boolean {
 @Composable
 fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val activeProfile by vm.profile.collectAsStateWithLifecycle()
     val pendingApproval by vm.approvals.pending.collectAsStateWithLifecycle()
     val scroll = rememberLazyListState()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var taskError by remember { mutableStateOf("") }
     var exportFile by remember { mutableStateOf<File?>(null) }
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = if (result.resultCode == android.app.Activity.RESULT_OK) result.data?.data else null
         if (uri != null) {
             try {
                 val file = exportFile ?: error("No file selected")
-                context.contentResolver.openOutputStream(uri)?.use { output -> file.inputStream().use { it.copyTo(output) } }
-                    ?: error("Export destination unavailable")
-                taskError = "Export completed"
+                context.contentResolver.openOutputStream(uri)?.use { output ->
+                    file.inputStream().use { it.copyTo(output) }
+                } ?: error("Export destination unavailable")
+                taskError = "Saved to selected Android location: ${file.name}"
             } catch (e: Exception) { taskError = "Export failed: ${e.javaClass.simpleName}" }
         }
         exportFile = null
+    }
+
+    fun saveAs(file: File) {
+        val mime = when (file.extension.lowercase()) {
+            "pdf" -> "application/pdf"
+            "csv" -> "text/csv"
+            "md" -> "text/markdown"
+            else -> "text/plain"
+        }
+        exportFile = file
+        exportLauncher.launch(Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(mime)
+            .putExtra(Intent.EXTRA_TITLE, file.name))
     }
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.attachPdf(uri)
@@ -165,6 +187,24 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     var keyConfigured by remember { mutableStateOf(false) }
     var semanticCloudAllowed by remember(context) {
         mutableStateOf(SemanticCloudConsent.enabled(context))
+    }
+
+    fun exportLatest(format: LocalExportFormat) {
+        val answer = state.lines.lastOrNull { it.role == "assistant" }?.content.orEmpty()
+        if (answer.isBlank()) {
+            taskError = "No assistant output available to export."
+            return
+        }
+        scope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    LocalDocumentExporter.save(context, format, "ignacio-response", answer)
+                }
+                saveAs(file)
+            } catch (e: Exception) {
+                taskError = "Document generation failed: ${e.javaClass.simpleName}"
+            }
+        }
     }
 
     fun openSettings() {
@@ -292,17 +332,29 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     Scaffold(
         topBar = {
             Surface(tonalElevation = 4.dp, shadowElevation = 2.dp) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("IGNACIO", style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.primary)
-                        Text("Sovereign AI Agent  •  Android",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("IGNACIO", style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.primary)
+                            Text("Sovereign AI Agent  •  Android",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { showPluginHub = true }) { Text("Tools") }
+                        TextButton(onClick = ::openSettings) { Text("Settings") }
                     }
-                    TextButton(onClick = { showPluginHub = true }) { Text("Tools") }
-                    TextButton(onClick = ::openSettings) { Text("Settings") }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        WorkflowProfile.entries.forEach { profile ->
+                            FilterChip(
+                                selected = activeProfile == profile,
+                                onClick = { vm.chooseProfile(profile) },
+                                enabled = !state.busy,
+                                label = { Text(profile.label) }
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -326,9 +378,9 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     }
                     if (taskError.isNotBlank()) Text(taskError, color = MaterialTheme.colorScheme.error)
                     val outputs = File(context.filesDir, "agent_outputs").listFiles()
-                        ?.filter { it.isFile && it.extension == "txt" } ?: emptyList()
+                        ?.filter { it.isFile && it.extension.lowercase() in setOf("txt", "md", "csv", "pdf") } ?: emptyList()
                     outputs.takeLast(3).forEach { file ->
-                        TextButton(onClick = { exportFile = file; exportLauncher.launch(file.name) }) {
+                        TextButton(onClick = { saveAs(file) }) {
                             Text("Export ${file.name}")
                         }
                     }
@@ -398,6 +450,17 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+                            AssistChip(onClick = vm::freeWebSearch,
+                                label = { Text("Free web") }, enabled = !state.busy)
+                            AssistChip(onClick = vm::runOfflineOcr,
+                                label = { Text("OCR offline") },
+                                enabled = !state.busy && state.attachmentUri != null)
+                            AssistChip(onClick = { exportLatest(LocalExportFormat.PDF) },
+                                label = { Text("Export PDF") }, enabled = !state.busy)
+                            AssistChip(onClick = { exportLatest(LocalExportFormat.CSV) },
+                                label = { Text("Export CSV") }, enabled = !state.busy)
+                            AssistChip(onClick = { exportLatest(LocalExportFormat.MARKDOWN) },
+                                label = { Text("Export MD") }, enabled = !state.busy)
                             AssistChip(onClick = {
                                 context.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
                             }, label = { Text("Enable UI tree") }, enabled = !state.busy)

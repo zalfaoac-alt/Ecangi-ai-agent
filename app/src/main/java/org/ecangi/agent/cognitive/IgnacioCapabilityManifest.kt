@@ -29,6 +29,9 @@ object IgnacioCapabilityManifest {
         - MediaDuplicateEngine: read-only MediaStore image scan, SHA-256 exact-duplicate grouping. No automatic delete or visual similarity classifier.
         - Storage Access Framework: after Android folder-picker consent, list and plan MIME-based file grouping; create a subfolder or move ONE root-level document to an existing child folder with explicit per-operation owner approval and provider support. No arbitrary filesystem access or bulk delete.
         - Sovereign Approval Gate: locally review specific sensitive tool calls before execution; operations outside granted Android permissions are blocked.
+        - Cost-free direct routes: /search uses public web providers without LLM keys; /ocr runs the bundled Latin ML Kit locally; /export PDF|CSV|MARKDOWN builds a private file without API calls.
+        - Episodic compaction: daily and after-conversation extractive summaries, retained as unverified historical records in SQLCipher Room without deleting source records.
+        - Workflow profiles: Administrative, Technical and Deep Research are explicit UI styles; they do not unlock unregistered capabilities or bypass approvals.
         - Attachments: select up to four user-picked files per message through Android's wildcard document picker. Image/PDF/text formats have parsers; unknown binary types yield metadata-only receipts. File extraction and external AI processing have explicit size and privacy bounds.
         - Web: keyless public search, public HTTPS page reading and bounded multi-source research with real source URLs and evidence markers. Network access is required; websites are untrusted data.
         - Offline similarity: 256-dimension hashed lexical n-gram vectors for approved facts and explicitly sent document excerpts, persisted in SQLCipher Room. This is approximate string similarity, NOT neural semantic understanding.
@@ -51,6 +54,9 @@ object IgnacioCapabilityManifest {
         • قراءة مجلد تختاره أنت عبر Android، ووضع خطة تنظيم حسب نوع الملف، وإنشاء مجلد فرعي أو نقل ملف واحد من الجذر إلى مجلد فرعي محدد بعد موافقتك ودعم مزود الملفات.
         • بوابة موافقات محلية للعمليات الحساسة، وتشفير SQLCipher لقواعد Room الجديدة باستخدام Android Keystore في إعدادات الإنتاج.
         • اختيار حتى أربعة مرفقات من مختلف الأنواع لكل رسالة. يمكن تحليل الصور وPDF والملفات النصية المدعومة؛ الملفات الثنائية الأخرى تعرض بياناتها الوصفية فقط.
+        • OCR محلي باستخدام ML Kit للنص اللاتيني من الصور المختارة وفهرسة نتيجته محلياً؛ العربية ليست من النصوص المدعومة رسمياً في هذا النموذج.
+        • مسارات بحث ويب مجانية دون مفتاح LLM، وتصدير PDF/CSV/Markdown محلي، وتكثيف دوري للمحادثات والمهام مع حفظ الأصول.
+        • شريط أوضاع إداري وتقني وبحث معمق، لتوجيه أسلوب الإجابة دون تجاوز موافقات المالك.
         • أداة Vision تجريبية لالتقاط الشاشة وتحديد نقرة بموافقة صريحة، وإمكان قراءة عناصر الشاشة الظاهرة بعد تفعيل خدمة Accessibility والموافقة على كل قراءة، مع حجب حقول الإدخال وكلمات المرور.
 
         الحدود المثبتة: لا توجد عمليات نقل جماعية غير مراقبة أو تصنيف بصري دلالي شامل لمكتبة الصور أو تحكم مستقل كامل بالتطبيقات. الاسترجاع الدلالي يحتاج موافقة ومفتاح Gemini واتصالاً وفهرسة فعلية، واستمرار المهام يخضع لنظام Android. فتح المجلد أو الرد النصي لا يعني تنفيذ مهمة كاملة.

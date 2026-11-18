@@ -52,6 +52,9 @@ interface UnifiedTaskDao {
     @Query("SELECT * FROM unified_tasks ORDER BY updatedAt DESC LIMIT 1")
     fun latest(): Flow<UnifiedTaskEntity?>
 
+    @Query("SELECT * FROM unified_tasks WHERE state IN ('REPORTED', 'VERIFIED_LOCAL', 'EXECUTED_UNVERIFIED', 'PARTIALLY_EXECUTED') ORDER BY updatedAt DESC LIMIT :limit")
+    suspend fun recentFinished(limit: Int): List<UnifiedTaskEntity>
+
     @Query("SELECT * FROM unified_tasks WHERE chatId = :chatId ORDER BY createdAt DESC LIMIT 50")
     fun forChat(chatId: String): Flow<List<UnifiedTaskEntity>>
 
