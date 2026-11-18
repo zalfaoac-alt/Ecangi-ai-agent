@@ -65,7 +65,7 @@ class TaskExecutionEngine(private val context: Context) {
             .addTag("ignacio_task")
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
-            "ignacio_${plan.kind.name}", ExistingWorkPolicy.KEEP, request)
+            "ignacio_${plan.kind.name}", ExistingWorkPolicy.REPLACE, request)
         return request.id
     }
     fun cancel(id: UUID) = WorkManager.getInstance(context).cancelWorkById(id)
