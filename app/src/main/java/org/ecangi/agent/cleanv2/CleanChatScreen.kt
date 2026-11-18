@@ -14,6 +14,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -229,7 +231,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
         },
         bottomBar = {
             Surface(tonalElevation = 3.dp) {
-                Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(12.dp)) {
+                Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     if (checkpoint != null) {
                         Text("Background task: ${checkpoint?.state}", style = MaterialTheme.typography.labelSmall)
                         if (checkpoint?.state == "SUCCEEDED") Text(checkpoint?.result.orEmpty().take(500), style = MaterialTheme.typography.bodySmall)
@@ -260,7 +262,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         OutlinedTextField(
                             value = state.input,
                             onValueChange = vm::input,
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            modifier = Modifier.weight(1f),
                             placeholder = { Text("Message / رسالة") },
                             textStyle = TextStyle(textDirection = TextDirection.Content),
                             shape = RoundedCornerShape(22.dp),
@@ -277,7 +279,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     }
                     // Secondary actions never compete with the text field for width.
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
