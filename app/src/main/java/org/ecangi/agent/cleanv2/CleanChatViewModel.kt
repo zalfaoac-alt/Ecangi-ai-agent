@@ -40,6 +40,7 @@ import org.ecangi.agent.iaaa.NotificationInboxPlugin
 import org.ecangi.agent.iaaa.NotificationPermissionPlugin
 import org.ecangi.agent.cognitive.CognitiveFactRepository
 import org.ecangi.agent.cognitive.CognitiveContextFormatter
+import org.ecangi.agent.cognitive.CognitiveResultAuditor
 import org.ecangi.agent.cognitive.RecallApprovedFactsTool
 import org.ecangi.agent.cognitive.RememberApprovedFactTool
 
@@ -145,7 +146,7 @@ class CleanChatViewModel @JvmOverloads constructor(
             approvals,
             pluginRegistry = registry
         ).run(contextPrompt, history.takeLast(10).map { it.role to it.content.take(4000) })
-        answer.text + "\n\nTool Execution Log: " +
+        CognitiveResultAuditor.report(answer) + "\nTool Execution Log: " +
             if (answer.toolResults.isEmpty()) "No tools invoked." else
                 answer.toolResults.joinToString("; ") { record ->
                     record.name + if (record.success) ": completed" else ": unsuccessful"
