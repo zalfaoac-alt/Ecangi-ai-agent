@@ -3,7 +3,10 @@ package org.ecangi.agent.media
 import android.net.Uri
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class DuplicateReportTest {
     @Test fun countsOnlyRedundantCopies() {
         val a = DuplicateImage(Uri.parse("content://media/a"), 1024, "a")
