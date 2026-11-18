@@ -36,3 +36,6 @@ Integration branch: clean-v2/local-sovereign-inference-web-preview-20261119.
 * https://github.com/ffmpegkit-maintained/llama-android
 * https://central.sonatype.com/artifact/dev.ffmpegkit-maintained/llama-android
 * https://github.com/ggml-org/llama.cpp/blob/master/docs/android.md
+
+## No cloud LLM fallback
+CleanChatViewModel, UnifiedTaskEngine and AutonomousTaskWorker all use LocalGgufProvider for their LLM execution path. GeminiSemanticMemory and the index_approved_semantic_memory tool are not registered in the Local-Sovereign task engine; an approved fact is indexed with OfflineMemoryIndex only. Old provider implementations remain in repository history for compatibility but are not used by this branch's primary chat or task engines.

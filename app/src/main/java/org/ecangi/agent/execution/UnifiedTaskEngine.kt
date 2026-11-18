@@ -29,6 +29,7 @@ import org.ecangi.agent.export.LocalDocumentExportTool
 import org.ecangi.agent.cognitive.CognitiveContextFormatter
 import org.ecangi.agent.cognitive.CognitiveFactRepository
 import org.ecangi.agent.cognitive.IgnacioCapabilityManifest
+import org.ecangi.agent.cognitive.OfflineMemoryIndex
 import org.ecangi.agent.cognitive.GeminiSemanticMemory
 import org.ecangi.agent.cognitive.SemanticCloudConsent
 import org.ecangi.agent.cognitive.IndexApprovedSemanticMemoryTool
@@ -99,7 +100,7 @@ class DurableOwnerApproval(
     private val dao: UnifiedTaskDao
 ) : ToolAuthorization {
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
-        val permitted = setOf("save_to_file", "remember_approved_fact", "create_authorized_subfolder", "index_approved_semantic_memory", "move_authorized_document", "export_local_document")
+        val permitted = setOf("save_to_file", "remember_approved_fact", "create_authorized_subfolder", "move_authorized_document", "export_local_document")
         if (call.name !in permitted) return false
         val args = arguments.toString()
         if (args.length > 12000) return false
@@ -199,7 +200,6 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         val photos = ScanExactDuplicatePhotosTool(applicationContext)
         val crypto = CheckLocalEncryptionTool(applicationContext)
         val inspectVectors = InspectSemanticMemoryTool(applicationContext, db)
-        val indexVectors = IndexApprovedSemanticMemoryTool(applicationContext, db)
         val research = DeepWebResearchNativeTool(search, page)
         val planFolder = PlanAuthorizedFolderTool(applicationContext)
         val moveFile = MoveAuthorizedDocumentTool(applicationContext)
@@ -208,7 +208,7 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
             create, planFolder, moveFile, screenReadiness, photos, crypto, inspectVectors, documentExport)
         val permissions = tools.associate { it.definition.name to when (it.definition.name) {
             "save_to_file", "remember_approved_fact", "create_authorized_subfolder",
-            "index_approved_semantic_memory", "move_authorized_document", "export_local_document" ->
+            "move_authorized_document", "export_local_document" ->
                 ToolPermission.APPROVAL_REQUIRED
             else -> ToolPermission.READ_ONLY
         } }
@@ -359,7 +359,6 @@ object UnifiedTaskEngine {
                 "remember_approved_fact" -> RememberApprovedFactTool(db)
                 "create_authorized_subfolder" -> CreateAuthorizedSubfolderTool(context)
                 "move_authorized_document" -> MoveAuthorizedDocumentTool(context)
-                "index_approved_semantic_memory" -> IndexApprovedSemanticMemoryTool(context, db)
                 else -> null
             }
             if (tool == null) {
@@ -370,16 +369,15 @@ object UnifiedTaskEngine {
             try {
                 val output = tool.execute(JSONObject(proposal.arguments))
                 val semanticReceipt = if (proposal.tool == "remember_approved_fact" &&
-                    output.contains("SAVED_AND_READ_BACK") &&
-                    SemanticCloudConsent.enabled(context)) {
+                    output.contains("SAVED_AND_READ_BACK")) {
                     try {
-                        GeminiSemanticMemory(context, db).indexApprovedFact(
-                            JSONObject(proposal.arguments).getString("key"))
+                        val updated = OfflineMemoryIndex(db).refreshApprovedFacts(24)
+                        "OFFLINE_VECTOR_REFRESHED:" + updated
                     } catch (e: CancellationException) { throw e }
                     catch (e: Exception) {
-                        "SEMANTIC_INDEX_NOT_COMPLETED:" + e.javaClass.simpleName
+                        "OFFLINE_VECTOR_NOT_COMPLETED:" + e.javaClass.simpleName
                     }
-                } else "SEMANTIC_INDEX_NOT_REQUESTED"
+                } else "OFFLINE_VECTOR_NOT_REQUESTED"
                 val responseStatus = runCatching { JSONObject(output).optString("status") }
                     .getOrDefault("")
                 val verified = responseStatus in setOf("SAVED_AND_READ_BACK",

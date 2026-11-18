@@ -25,6 +25,7 @@ import org.ecangi.agent.SovereignDatabase
 import org.ecangi.agent.RoomChatRepository
 import org.ecangi.agent.SovereignMigration
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
+import org.ecangi.agent.local.LocalGgufProvider
 import org.ecangi.agent.iaaa.DeepSeekNativeProvider
 import org.ecangi.agent.iaaa.DenyAllAuthorizations
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
@@ -179,7 +180,7 @@ class CleanChatViewModel @JvmOverloads constructor(
             append("Current request: ").append(prompt)
         }
         val answer = NativeToolOrchestrator(
-            DeepSeekNativeProvider({ GroqKeyStore(application, "deepseek").read() }),
+            LocalGgufProvider(application),
             listOf(arithmetic, search, save, clock, reader, pageReader, delete, recallFactsTool, rememberFactTool, folderListTool, folderCreateTool, screenTreeTool, exporter),
             mapOf(arithmetic.definition.name to ToolPermission.READ_ONLY,
                 search.definition.name to ToolPermission.READ_ONLY,
