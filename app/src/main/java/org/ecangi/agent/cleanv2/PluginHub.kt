@@ -70,6 +70,11 @@ fun PluginManagementHub(context: Context, onClose: () -> Unit) {
                 }
             }
         }
+        HorizontalDivider()
+        Text("Approval policy", style = MaterialTheme.typography.titleMedium)
+        Text("Auto-Allow: arithmetic, time, public web search, public page reading, Ignacio private file reading.")
+        Text("Approval-Gated: saving or deleting files, sensitive media or notification reads, and opening system settings. Sending email and external app control are unavailable.")
+        Text("Sensitive permissions cannot be downgraded in this screen.")
         Text("Voice: push-to-talk only. Continuous wake-word listening is not available in this build.")
         TextButton(onClick = onClose) { Text("Back to chat") }
     }
