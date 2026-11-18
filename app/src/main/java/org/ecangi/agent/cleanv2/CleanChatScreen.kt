@@ -219,10 +219,8 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
         showSettings = true
     }
 
-    LaunchedEffect(state.lines.size, state.busy) {
-        if (state.lines.isNotEmpty() || state.busy) {
-            scroll.animateScrollToItem(if (state.busy) state.lines.size.coerceAtLeast(1).let { if (state.lines.isEmpty()) 1 else it } else state.lines.lastIndex)
-        }
+    LaunchedEffect(state.lines.size) {
+        if (state.lines.isNotEmpty()) scroll.animateScrollToItem(state.lines.lastIndex)
     }
     if (pendingUnifiedApproval != null) {
         val request = pendingUnifiedApproval!!
@@ -231,8 +229,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
             title = { Text("Approve background action?") },
             text = {
                 Column {
-                    Text("Task: " + request.taskId)
-                    Text(request.description.take(1000))
+                    Text(request.description.take(1300))
                     Text("Only this exact proposed operation will execute if approved.")
                 }
             },
@@ -329,173 +326,96 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
         PluginManagementHub(context) { showPluginHub = false }
         return
     }
+    // The conversation is the only primary operating surface. Tools are chosen
+    // from natural-language requests, not from hardcoded feature buttons.
+    var overflowOpen by remember { mutableStateOf(false) }
+    val taskBusy = currentTask?.state in setOf("QUEUED", "RUNNING")
     Scaffold(
         topBar = {
-            Surface(tonalElevation = 4.dp, shadowElevation = 2.dp) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("IGNACIO", style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.primary)
-                            Text("Sovereign AI Agent  •  Android",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        TextButton(onClick = { showPluginHub = true }) { Text("Tools") }
-                        TextButton(onClick = ::openSettings) { Text("Settings") }
+            Surface(tonalElevation = 2.dp) {
+                Row(Modifier.fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Ignacio", style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary)
+                        Text("AI agent", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        WorkflowProfile.entries.forEach { profile ->
-                            FilterChip(
-                                selected = activeProfile == profile,
-                                onClick = { vm.chooseProfile(profile) },
-                                enabled = !state.busy,
-                                label = { Text(profile.label) }
-                            )
+                    Box {
+                        TextButton(onClick = { overflowOpen = true }) { Text("⋮") }
+                        DropdownMenu(expanded = overflowOpen,
+                            onDismissRequest = { overflowOpen = false }) {
+                            DropdownMenuItem(text = { Text("Settings") },
+                                onClick = { overflowOpen = false; openSettings() })
+                            DropdownMenuItem(text = { Text("Connections and tools") },
+                                onClick = { overflowOpen = false; showPluginHub = true })
+                            DropdownMenuItem(text = { Text("Choose a folder") },
+                                onClick = {
+                                    overflowOpen = false
+                                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                                            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                                    folderPicker.launch(intent)
+                                })
                         }
                     }
                 }
             }
         },
         bottomBar = {
-            Surface(tonalElevation = 6.dp, shadowElevation = 4.dp) {
-                Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    if (currentTask != null) {
-                        Surface(color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = RoundedCornerShape(14.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
-                                Text("Task ${currentTask?.id?.take(8)}  •  ${currentTask?.state}",
-                                    style = MaterialTheme.typography.labelSmall)
-                                if (currentTask?.state in setOf("QUEUED", "RUNNING")) {
-                                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                                } else {
-                                    Text(currentTask?.result.orEmpty().take(700),
-                                        style = MaterialTheme.typography.bodySmall)
-                                }
+            Surface(tonalElevation = 4.dp, shadowElevation = 2.dp) {
+                Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (taskError.isNotBlank()) {
+                        Text(taskError, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error)
+                    }
+                    if (state.error.isNotBlank()) {
+                        Text(state.error, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error)
+                    }
+                    if (state.attachmentUris.isNotEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(state.attachmentUris.size.toString() + " file(s) attached • may be sent to configured AI providers after Send",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelSmall)
+                            TextButton(onClick = vm::clearAttachment, enabled = !state.busy) {
+                                Text("Remove")
                             }
                         }
                     }
-                    if (taskError.isNotBlank()) Text(taskError, color = MaterialTheme.colorScheme.error)
-                    val outputs = File(context.filesDir, "agent_outputs").listFiles()
-                        ?.filter { it.isFile && it.extension.lowercase() in setOf("txt", "md", "csv", "pdf") } ?: emptyList()
-                    outputs.takeLast(3).forEach { file ->
-                        TextButton(onClick = { saveAs(file) }) {
-                            Text("Export ${file.name}")
-                        }
-                    }
-                    if (state.busy) {
-                        Text("Processing request • keep Ignacio open for this exchange",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                    }
-                    if (state.error.isNotBlank()) {
-                        Text(state.error, color = MaterialTheme.colorScheme.error)
-                    }
-                    if (state.attachmentUri != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${state.attachmentUris.size.coerceAtLeast(1)} file(s) selected (up to 4). Extraction begins after Send; readable contents may reach your configured AI provider, and excerpts may be indexed locally. Unknown binaries are metadata-only.", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
-                            TextButton(onClick = vm::clearAttachment) { Text("Remove") }
-                        }
-                    }
-                    // Keep the composer full-width on narrow Android screens.
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
+                    Row(Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(
+                            onClick = { allFilesPicker.launch(arrayOf("*/*")) },
+                            enabled = !state.busy
+                        ) { Text("+", style = MaterialTheme.typography.titleLarge) }
                         OutlinedTextField(
                             value = state.input,
                             onValueChange = vm::input,
                             modifier = Modifier.weight(1f),
-                            placeholder = { Text("Message / رسالة") },
+                            placeholder = { Text("Ask Ignacio anything…") },
                             textStyle = TextStyle(textDirection = TextDirection.Content),
                             shape = RoundedCornerShape(22.dp),
-                            minLines = 1,
-                            maxLines = 5
+                            minLines = 1, maxLines = 5
                         )
                         Button(
                             onClick = vm::send,
                             enabled = !state.busy &&
-                                (state.input.isNotBlank() || state.attachmentUri != null),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                            shape = RoundedCornerShape(18.dp)
+                                (state.input.isNotBlank() || state.attachmentUris.isNotEmpty()),
+                            shape = RoundedCornerShape(18.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                         ) { Text("Send") }
                     }
-                    // Compact adaptive action rail. Advanced controls are opt-in on narrow screens.
-                    Row(Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(
-                            onClick = { allFilesPicker.launch(arrayOf("*/*")) },
-                            enabled = !state.busy,
-                            shape = RoundedCornerShape(16.dp)
-                        ) { Text("Attach files") }
-                        OutlinedButton(
-                            onClick = {
-                                vm.input("Research this topic using live public web sources and cite inspected URLs: " +
-                                    state.input.ifBlank { "[Enter a research topic here]" })
-                            },
-                            enabled = !state.busy,
-                            shape = RoundedCornerShape(16.dp)
-                        ) { Text("Research") }
-                        TextButton(onClick = { toolsExpanded = !toolsExpanded }) {
-                            Text(if (toolsExpanded) "Less" else "More")
-                        }
-                    }
-                    if (toolsExpanded) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            AssistChip(onClick = vm::freeWebSearch,
-                                label = { Text("Free web") }, enabled = !state.busy)
-                            AssistChip(onClick = vm::runOfflineOcr,
-                                label = { Text("OCR offline") },
-                                enabled = !state.busy && state.attachmentUri != null)
-                            AssistChip(onClick = { exportLatest(LocalExportFormat.PDF) },
-                                label = { Text("Export PDF") }, enabled = !state.busy)
-                            AssistChip(onClick = { exportLatest(LocalExportFormat.CSV) },
-                                label = { Text("Export CSV") }, enabled = !state.busy)
-                            AssistChip(onClick = { exportLatest(LocalExportFormat.MARKDOWN) },
-                                label = { Text("Export MD") }, enabled = !state.busy)
-                            AssistChip(onClick = {
-                                context.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                            }, label = { Text("Enable UI tree") }, enabled = !state.busy)
-                            AssistChip(onClick = {
-                                vm.input("After asking for my explicit approval, read the current Android screen's accessibility node tree using read_active_screen_tree. Describe visible controls only. Do not tap, type, or modify anything.")
-                            }, label = { Text("Read UI tree") }, enabled = !state.busy)
-                            AssistChip(onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
-                                label = { Text("PDF") }, enabled = !state.busy)
-                            AssistChip(onClick = { imagePicker.launch(arrayOf("image/*")) },
-                                label = { Text("Image") }, enabled = !state.busy)
-                            AssistChip(onClick = {
-                                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                                folderPicker.launch(intent)
-                            }, label = { Text("Folder access") }, enabled = !state.busy)
-                            AssistChip(onClick = {
-                                context.startActivity(Intent(context,
-                                    org.ecangi.agent.visionaction.VisionActionActivity::class.java))
-                            }, label = { Text("Screen") })
-                            AssistChip(onClick = {
-                                context.startActivity(Intent(context,
-                                    org.ecangi.agent.media.DuplicateScanActivity::class.java))
-                            }, label = { Text("Photos") })
-                            AssistChip(onClick = {
-                                runCatching {
-                                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                                            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Ignacio")
-                                    voiceLauncher.launch(intent)
-                                }.onFailure { taskError = "Speech recognition unavailable" }
-                            }, label = { Text("Voice") }, enabled = !state.busy)
-                        }
+                    if (state.busy || taskBusy) {
+                        Text("Working on your request…",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -505,60 +425,59 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
             state = scroll,
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (state.lines.isEmpty()) item {
-                Column(Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Your personal Android agent",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.primary)
-                    Text("Ask for research, review selected files, inspect an authorized folder or use the Screen assistant. Sensitive actions always require your approval.",
-                        style = MaterialTheme.typography.bodyMedium)
+            if (state.lines.isEmpty()) {
+                item {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("What would you like me to do?",
+                            style = MaterialTheme.typography.headlineSmall)
+                        Text("Describe a goal or attach a document. Ignacio will use available tools when needed and request approval before sensitive actions.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             items(state.lines) { line ->
                 val user = line.role == "user"
-                val rtl = isRtl(line.content)
+                val content = ChatPresentation.visible(line.content)
+                val rtl = isRtl(content)
                 val direction = if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
                 Column(Modifier.fillMaxWidth(),
-                    horizontalAlignment = if (user) Alignment.End else Alignment.Start) {
+                    horizontalAlignment = if (user) Alignment.End else Alignment.Start,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(if (user) "You" else "Ignacio",
-                        style = MaterialTheme.typography.labelMedium)
+                        style = MaterialTheme.typography.labelSmall)
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = if (user) MaterialTheme.colorScheme.primaryContainer
                             else MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         CompositionLocalProvider(LocalLayoutDirection provides direction) {
-                            Text(line.content,
-                                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            Text(content,
+                                Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     textDirection = if (rtl) TextDirection.Rtl else TextDirection.Ltr,
-                                    textAlign = if (rtl) TextAlign.Right else TextAlign.Left
-                                ))
+                                    textAlign = if (rtl) TextAlign.Right else TextAlign.Left))
                         }
                     }
                     if (!user) {
-                        val savedNames = Regex("""[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.txt""")
-                            .findAll(line.content).map { it.value }.distinct().toList()
-                        savedNames.filter { File(context.filesDir, "agent_outputs/$it").isFile }.forEach { filename ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = {
-                                taskError = if (exportSavedFile(context, filename))
-                                    "Exported to Downloads/Ignacio/$filename" else "Export failed: $filename"
-                            }) { Text("Export $filename to Downloads") }
-                        }
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(line.content)) }) {
-                            Text("Copy")
+                                clipboard.setText(AnnotatedString(content))
+                            }) { Text("Copy") }
+                            val filenames = Regex("""[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.(?:pdf|csv|md|txt)""",
+                                RegexOption.IGNORE_CASE)
+                                .findAll(content).map { it.value }.distinct().take(3).toList()
+                            filenames.forEach { name ->
+                                val file = File(context.filesDir, "agent_outputs/" + name)
+                                if (file.isFile) TextButton(onClick = { saveAs(file) }) {
+                                    Text("Save file")
+                                }
+                            }
                         }
                     }
-                }
-            }
-            if (state.busy) item {
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text("Thinking… / جاري التفكير…", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

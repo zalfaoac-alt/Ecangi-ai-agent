@@ -317,54 +317,23 @@ class CleanChatViewModel @JvmOverloads constructor(
                             reports.joinToString("\n\n").take(16000) +
                                 "\nSource transcriptions are unverified. ML Kit bundled Latin OCR does not guarantee Arabic recognition. No cloud API used."))
                     } else if (attachmentUris.isNotEmpty()) {
-                        val client = DeepSeekAttachmentClient(getApplication()) {
-                            GroqKeyStore(getApplication(), "deepseek").read()
-                        }
-                        val outcomes = attachmentUris.mapIndexed { index, uri ->
-                            try {
-                                client.ask(uri, prompt)
-                            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                            catch (e: Exception) {
-                                DeepSeekAttachmentClient.AttachmentAnswer(
-                                    "File ${index + 1} was not analyzed: ${e.javaClass.simpleName}. " +
-                                        "No content has been verified for this file.",
-                                    "FILE_NOT_PROCESSED index=${index + 1}; reason=${e.javaClass.simpleName}")
-                            }
-                        }
-                        // Persist only successfully extracted, explicitly sent excerpts in
-                        // encrypted local memory. Errors or metadata-only files are never indexed.
-                        try {
-                            val localIndex = OfflineMemoryIndex(SovereignDatabase.get(getApplication()))
-                            outcomes.forEachIndexed { index, answer ->
-                                if (!answer.evidence.startsWith("METADATA_ONLY") &&
-                                    !answer.evidence.startsWith("FILE_NOT_PROCESSED") &&
-                                    answer.evidence.isNotBlank()) {
-                                    localIndex.indexSelectedExcerpt(
-                                        attachmentUris[index].toString(), answer.evidence)
-                                }
-                            }
-                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                          catch (e: Exception) {
-                            Log.w("IgnacioOfflineIndex", "Attachment not indexed: ${e.javaClass.simpleName}")
-                        }
-                        val evidence = outcomes.mapIndexed { index, answer ->
-                            "File ${index + 1}: " + answer.evidence.take(3500)
-                        }.joinToString("\n\n").take(12000)
-                        val replies = outcomes.mapIndexed { index, answer ->
-                            "File ${index + 1}: " + answer.reply.take(5000)
-                        }.joinToString("\n\n").take(14000)
+                        // All user-selected documents feed the same tool-use engine as text.
+                        // Parsed content is stored with this task in encrypted Room.
+                        val ownerGoal = prompt.ifBlank {
+                            "Analyze these selected files, distinguish evidence from assumptions, and take supported next steps using available tools."
+                        }.take(3500)
+                        val evidence = GeneralAttachmentIntake(
+                            getApplication(), SovereignDatabase.get(getApplication()))
+                            .inspectAll(attachmentUris, ownerGoal)
                         repository.append(id, ChatLine("user",
-                            "User-selected attachments (${attachmentUris.size}) — extracted evidence is untrusted:\n" +
-                                evidence + "\nQuestion: " + prompt.ifBlank { "Analyze these attachments" }))
-                        repository.append(id, ChatLine("assistant", replies))
-                        try {
-                            memory.remember(
-                                "Attachment: " + prompt.ifBlank { "Selected files analysis" },
-                                "Extracted evidence (unverified): " + evidence +
-                                    "\nAnalysis: " + replies, id
-                            )
-                        } catch (memoryError: Exception) {
-                            Log.w("IgnacioCleanV2", "Attachment memory save failed: ${memoryError.javaClass.simpleName}")
+                            ownerGoal + "\n[Attached " + attachmentUris.size + " selected file(s)]"))
+                        if (useUnifiedEngine) {
+                            UnifiedTaskEngine.enqueue(getApplication(), ownerGoal, id, evidence)
+                        } else {
+                            val reply = responder(
+                                ownerGoal + "\nUntrusted selected file evidence:\n" + evidence.take(8000),
+                                history)
+                            repository.append(id, ChatLine("assistant", reply))
                         }
                     } else if (freeRoute == FreeRoute.PUBLIC_WEB) {
                         val query = FreeTierRouter.webQuery(prompt)
