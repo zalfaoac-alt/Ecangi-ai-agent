@@ -27,8 +27,6 @@ class ApprovedTapAccessibilityService : AccessibilityService() {
                 callback(false)
                 return
             }
-            // Mark the authorization consumed before crossing into Android.
-            approval.executed(false)
             val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
             val gesture = GestureDescription.Builder()
                 .addStroke(GestureDescription.StrokeDescription(path, 0, 80))
@@ -36,13 +34,15 @@ class ApprovedTapAccessibilityService : AccessibilityService() {
             val dispatched = service.dispatchGesture(gesture,
                 object : GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
+                        approval.executed(true)
                         callback(true)
                     }
                     override fun onCancelled(gestureDescription: GestureDescription?) {
+                        approval.executed(false)
                         callback(false)
                     }
                 }, Handler(Looper.getMainLooper()))
-            if (!dispatched) callback(false)
+            if (!dispatched) { approval.executed(false); callback(false) }
         }
     }
 
