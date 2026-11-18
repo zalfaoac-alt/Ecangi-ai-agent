@@ -113,6 +113,16 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.attachImage(uri)
     }
+    val allFilesPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { documents ->
+        if (documents.isNotEmpty()) {
+            vm.attachDocuments(documents)
+            taskError = if (documents.size > 4)
+                "Four documents selected for this message; choose the next batch separately."
+                else ""
+        }
+    }
     val folderPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -148,6 +158,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val geminiKeyStore = remember(context) { GroqKeyStore(context, "gemini") }
     var showSettings by remember { mutableStateOf(false) }
     var showPluginHub by remember { mutableStateOf(false) }
+    var toolsExpanded by remember { mutableStateOf(false) }
     var keyDraft by remember { mutableStateOf("") }
     var geminiKeyDraft by remember { mutableStateOf("") }
     var settingsError by remember { mutableStateOf("") }
@@ -280,25 +291,37 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     }
     Scaffold(
         topBar = {
-            Surface(tonalElevation = 2.dp) {
+            Surface(tonalElevation = 4.dp, shadowElevation = 2.dp) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text("Ignacio — Clean V2", Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = { showPluginHub = true }) { Text("Plugins") }
-                    TextButton(onClick = ::openSettings) { Text("⚙ Settings") }
+                    Column(Modifier.weight(1f)) {
+                        Text("IGNACIO", style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary)
+                        Text("Sovereign AI Agent  •  Android",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { showPluginHub = true }) { Text("Tools") }
+                    TextButton(onClick = ::openSettings) { Text("Settings") }
                 }
             }
         },
         bottomBar = {
-            Surface(tonalElevation = 3.dp) {
+            Surface(tonalElevation = 6.dp, shadowElevation = 4.dp) {
                 Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     if (currentTask != null) {
-                        Text("Task ${currentTask?.id?.take(8)}: ${currentTask?.state}",
-                            style = MaterialTheme.typography.labelSmall)
-                        if (currentTask?.state !in setOf("QUEUED", "RUNNING")) {
-                            Text(currentTask?.result.orEmpty().take(750),
-                                style = MaterialTheme.typography.bodySmall)
+                        Surface(color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = RoundedCornerShape(14.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                Text("Task ${currentTask?.id?.take(8)}  •  ${currentTask?.state}",
+                                    style = MaterialTheme.typography.labelSmall)
+                                if (currentTask?.state in setOf("QUEUED", "RUNNING")) {
+                                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                                } else {
+                                    Text(currentTask?.result.orEmpty().take(700),
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
                         }
                     }
                     if (taskError.isNotBlank()) Text(taskError, color = MaterialTheme.colorScheme.error)
@@ -314,7 +337,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     }
                     if (state.attachmentUri != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${state.attachmentType} selected — Send shares content with AI providers. Remove private details first.", modifier = Modifier.weight(1f))
+                            Text("${state.attachmentUris.size.coerceAtLeast(1)} selected file(s) • Content may be sent to configured AI providers. Unknown binary formats are metadata-only.", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
                             TextButton(onClick = vm::clearAttachment) { Text("Remove") }
                         }
                     }
@@ -342,43 +365,62 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             shape = RoundedCornerShape(18.dp)
                         ) { Text("Send") }
                     }
-                    // Secondary actions never compete with the text field for width.
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    // Compact adaptive action rail. Advanced controls are opt-in on narrow screens.
+                    Row(Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        TextButton(
-                            onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
-                            enabled = !state.busy
-                        ) { Text("📎 PDF") }
-                        TextButton(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(
+                            onClick = { allFilesPicker.launch(arrayOf("*/*")) },
+                            enabled = !state.busy,
+                            shape = RoundedCornerShape(16.dp)
+                        ) { Text("Attach files") }
+                        OutlinedButton(
                             onClick = {
-                                imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+                                vm.input("Research this topic using live public web sources and cite inspected URLs: " +
+                                    state.input.ifBlank { "[Enter a research topic here]" })
                             },
-                            enabled = !state.busy
-                        ) { Text("Image / screen") }
-                        TextButton(onClick = {
-                            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                            folderPicker.launch(intent)
-                        }, enabled = !state.busy) { Text("Grant folder") }
-                        TextButton(onClick = { context.startActivity(Intent(context, org.ecangi.agent.visionaction.VisionActionActivity::class.java)) }) { Text("Vision") }
-                        TextButton(onClick = { context.startActivity(Intent(context, org.ecangi.agent.media.DuplicateScanActivity::class.java)) }) { Text("Duplicates") }
-                        TextButton(onClick = {
-                            runCatching {
-                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Ignacio")
-                                voiceLauncher.launch(intent)
-                            }.onFailure { taskError = "Speech recognition unavailable" }
-                        }, enabled = !state.busy) { Text("Voice") }
-                        Spacer(Modifier.width(8.dp))
-                        // Send uses UnifiedTaskEngine; no competing background dispatcher.
-
+                            enabled = !state.busy,
+                            shape = RoundedCornerShape(16.dp)
+                        ) { Text("Research") }
+                        TextButton(onClick = { toolsExpanded = !toolsExpanded }) {
+                            Text(if (toolsExpanded) "Less" else "More")
+                        }
+                    }
+                    if (toolsExpanded) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            AssistChip(onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
+                                label = { Text("PDF") }, enabled = !state.busy)
+                            AssistChip(onClick = { imagePicker.launch(arrayOf("image/*")) },
+                                label = { Text("Image") }, enabled = !state.busy)
+                            AssistChip(onClick = {
+                                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                                folderPicker.launch(intent)
+                            }, label = { Text("Folder access") }, enabled = !state.busy)
+                            AssistChip(onClick = {
+                                context.startActivity(Intent(context,
+                                    org.ecangi.agent.visionaction.VisionActionActivity::class.java))
+                            }, label = { Text("Screen") })
+                            AssistChip(onClick = {
+                                context.startActivity(Intent(context,
+                                    org.ecangi.agent.media.DuplicateScanActivity::class.java))
+                            }, label = { Text("Photos") })
+                            AssistChip(onClick = {
+                                runCatching {
+                                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Ignacio")
+                                    voiceLauncher.launch(intent)
+                                }.onFailure { taskError = "Speech recognition unavailable" }
+                            }, label = { Text("Voice") }, enabled = !state.busy)
+                        }
                     }
                 }
             }
@@ -390,7 +432,16 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            if (state.lines.isEmpty()) item { Text("Ask Ignacio a question.") }
+            if (state.lines.isEmpty()) item {
+                Column(Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Your personal Android agent",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.primary)
+                    Text("Ask for research, review selected files, inspect an authorized folder or use the Screen assistant. Sensitive actions always require your approval.",
+                        style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             items(state.lines) { line ->
                 val user = line.role == "user"
                 val rtl = isRtl(line.content)

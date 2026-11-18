@@ -26,11 +26,12 @@ object IgnacioCapabilityManifest {
         Android local capabilities in this installed build:
         - Room (SovereignDatabase v9): persisted chat history, task states, user-approved facts and actual model-produced semantic vectors. Keyword retrieval is always available; Gemini semantic retrieval requires explicit opt-in, a configured API key, indexed facts, and network access.
         - UnifiedTaskEngine + WorkManager: queue and run supported background tasks, persist task results and pending owner approvals. Android scheduling and foreground-service restrictions still apply.
-        - MediaDuplicateEngine: read-only MediaStore image scan, SHA-256 exact-duplicate grouping. No automatic delete, visual similarity classifier, or general photo organization.
-        - Storage Access Framework: after Android folder-picker consent, list the selected folder tree and create a subfolder with explicit action approval. General move/rename/delete/reorganization is NOT implemented.
+        - MediaDuplicateEngine: read-only MediaStore image scan, SHA-256 exact-duplicate grouping. No automatic delete or visual similarity classifier.
+        - Storage Access Framework: after Android folder-picker consent, list and plan MIME-based file grouping; create a subfolder or move ONE root-level document to an existing child folder with explicit per-operation owner approval and provider support. No arbitrary filesystem access or bulk delete.
         - Sovereign Approval Gate: locally review specific sensitive tool calls before execution; operations outside granted Android permissions are blocked.
-        - Attachments: selected images and PDFs are parsed or analyzed with configured external AI providers when available.
-        - Vision: experimental one-shot screenshot and approved tap; NOT general autonomous control of third-party apps.
+        - Attachments: select up to four user-picked files per message through Android's wildcard document picker. Image/PDF/text formats have parsers; unknown binary types yield metadata-only receipts. File extraction and external AI processing have explicit size and privacy bounds.
+        - Web: keyless public search, public HTTPS page reading and bounded multi-source research with real source URLs and evidence markers. Network access is required; websites are untrusted data.
+        - Vision: owner-initiated Android screen capture and separately approved one-tap gesture with explicit post-action verification; NOT unrestricted control of other apps.
         - Speech: Android recognizer available; a manual Arabic/English/French selector is NOT implemented in this build.
         - Provider: DeepSeek is used for language/reasoning when configured; network availability and API keys are required.
         - Security: fresh Android installations configure SQLCipher-backed Sovereign and checkpoint Room databases using Android Keystore-wrapped random passphrases. Old plaintext databases are intentionally not migrated automatically. CI compilation is not proof of on-device encrypted database opening.
@@ -44,12 +45,13 @@ object IgnacioCapabilityManifest {
         • ذاكرة محلية عبر Room لحفظ المحادثات وحالات المهام والحقائق المعتمدة، مع استرجاع نصي وإمكان فهرسة دلالية فعلية بعد الموافقة على استخدام Gemini.
         • UnifiedTaskEngine مع WorkManager لجدولة مهام مدعومة ومتابعة حالتها، وفق قيود Android.
         • فحص صور الهاتف عبر MediaStore لاكتشاف النسخ المتطابقة تماماً باستخدام SHA-256 دون حذفها.
-        • قراءة بيانات مجلد تختاره أنت عبر Android، وإنشاء مجلد فرعي بعد موافقتك.
+        • البحث الحي وقراءة صفحات HTTPS وتنفيذ بحث متعدد المصادر مع روابطها.
+        • قراءة مجلد تختاره أنت عبر Android، ووضع خطة تنظيم حسب نوع الملف، وإنشاء مجلد فرعي أو نقل ملف واحد من الجذر إلى مجلد فرعي محدد بعد موافقتك ودعم مزود الملفات.
         • بوابة موافقات محلية للعمليات الحساسة، وتشفير SQLCipher لقواعد Room الجديدة باستخدام Android Keystore في إعدادات الإنتاج.
-        • قراءة صور وPDF عبر أدوات معالجة متصلة بمزودَي الذكاء الاصطناعي عند إعداد المفاتيح.
+        • اختيار حتى أربعة مرفقات من مختلف الأنواع لكل رسالة. يمكن تحليل الصور وPDF والملفات النصية المدعومة؛ الملفات الثنائية الأخرى تعرض بياناتها الوصفية فقط.
         • أداة Vision تجريبية لالتقاط الشاشة وتحديد نقرة بموافقة صريحة.
 
-        الحدود المثبتة: لا يوجد حتى الآن تنظيم عام لجميع الملفات أو تصنيف دلالي مفتوح للصور أو تحكم مستقل كامل بالتطبيقات. الاسترجاع الدلالي يحتاج موافقة ومفتاح Gemini واتصالاً وفهرسة فعلية، واستمرار المهام يخضع لنظام Android. فتح المجلد أو الرد النصي لا يعني تنفيذ مهمة كاملة.
+        الحدود المثبتة: لا توجد عمليات نقل جماعية غير مراقبة أو تصنيف بصري دلالي شامل لمكتبة الصور أو تحكم مستقل كامل بالتطبيقات. الاسترجاع الدلالي يحتاج موافقة ومفتاح Gemini واتصالاً وفهرسة فعلية، واستمرار المهام يخضع لنظام Android. فتح المجلد أو الرد النصي لا يعني تنفيذ مهمة كاملة.
 
         عند تكليفي بمهمة، سأميّز بين: المخطط، والمنفذ فعلاً، والمتحقق من نتيجته.
     """.trimIndent()
