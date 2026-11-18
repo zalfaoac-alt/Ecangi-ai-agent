@@ -43,6 +43,8 @@ import org.ecangi.agent.cognitive.CognitiveContextFormatter
 import org.ecangi.agent.cognitive.CognitiveResultAuditor
 import org.ecangi.agent.cognitive.RecallApprovedFactsTool
 import org.ecangi.agent.cognitive.RememberApprovedFactTool
+import org.ecangi.agent.cognitive.ListAuthorizedFolderTool
+import org.ecangi.agent.cognitive.CreateAuthorizedSubfolderTool
 
 data class CleanChatState(
     val lines: List<ChatLine> = emptyList(),
@@ -66,6 +68,8 @@ class CleanChatViewModel @JvmOverloads constructor(
         val approvedFacts = CognitiveFactRepository(cognitiveDb)
         val recallFactsTool = RecallApprovedFactsTool(cognitiveDb)
         val rememberFactTool = RememberApprovedFactTool(cognitiveDb)
+        val folderListTool = ListAuthorizedFolderTool(application)
+        val folderCreateTool = CreateAuthorizedSubfolderTool(application)
         val arithmetic = ArithmeticNativeTool()
         val search = WebSearchNativeTool()
         val save = SaveToFileNativeTool(application)
@@ -133,7 +137,7 @@ class CleanChatViewModel @JvmOverloads constructor(
         }
         val answer = NativeToolOrchestrator(
             DeepSeekNativeProvider({ GroqKeyStore(application, "deepseek").read() }),
-            listOf(arithmetic, search, save, clock, reader, pageReader, delete, recallFactsTool, rememberFactTool),
+            listOf(arithmetic, search, save, clock, reader, pageReader, delete, recallFactsTool, rememberFactTool, folderListTool, folderCreateTool),
             mapOf(arithmetic.definition.name to ToolPermission.READ_ONLY,
                 search.definition.name to ToolPermission.READ_ONLY,
                 save.definition.name to ToolPermission.APPROVAL_REQUIRED,
@@ -142,7 +146,9 @@ class CleanChatViewModel @JvmOverloads constructor(
                 pageReader.definition.name to ToolPermission.READ_ONLY,
                 delete.definition.name to ToolPermission.APPROVAL_REQUIRED,
                 recallFactsTool.definition.name to ToolPermission.READ_ONLY,
-                rememberFactTool.definition.name to ToolPermission.APPROVAL_REQUIRED),
+                rememberFactTool.definition.name to ToolPermission.APPROVAL_REQUIRED,
+                folderListTool.definition.name to ToolPermission.READ_ONLY,
+                folderCreateTool.definition.name to ToolPermission.APPROVAL_REQUIRED),
             approvals,
             pluginRegistry = registry
         ).run(contextPrompt, history.takeLast(10).map { it.role to it.content.take(4000) })
