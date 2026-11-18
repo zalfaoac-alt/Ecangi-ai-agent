@@ -1,6 +1,8 @@
 package org.ecangi.agent.cleanv2
 
 import android.os.Bundle
+import android.content.Intent
+import android.speech.RecognizerIntent
 import android.content.Context
 import android.content.ContentValues
 import android.provider.MediaStore
@@ -104,6 +106,16 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.attachImage(uri)
+    }
+    val voiceLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val recognized = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull().orEmpty().take(2000)
+            if (recognized.isNotBlank()) vm.input(recognized)
+        }
     }
     val scope = rememberCoroutineScope()
     val checkpoint by remember(context) { TaskCheckpointDatabase.get(context).checkpoints().latest() }
@@ -279,6 +291,15 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             },
                             enabled = !state.busy
                         ) { Text("Image") }
+                        TextButton(onClick = {
+                            runCatching {
+                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Ignacio")
+                                voiceLauncher.launch(intent)
+                            }.onFailure { taskError = "Speech recognition unavailable" }
+                        }, enabled = !state.busy) { Text("Voice") }
                         Spacer(Modifier.weight(1f))
                         TextButton(
                             onClick = {
