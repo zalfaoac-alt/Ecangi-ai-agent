@@ -16,10 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
-import org.ecangi.agent.execution.TaskExecutionEngine
-import org.ecangi.agent.execution.TaskExecutionWorker
+import org.ecangi.agent.SovereignDatabase
+import org.ecangi.agent.execution.UnifiedTaskEngine
 
 /** Native MediaStore scanning screen. Does not delete or mutate user content. */
 class DuplicateScanActivity : ComponentActivity() {
@@ -46,7 +44,7 @@ private fun DuplicateScanPanel(activity: DuplicateScanActivity) {
             else "Permission denied. You can grant photo access in Android Settings."
     }
     var scanJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    var backgroundJob by remember { mutableStateOf<java.util.UUID?>(null) }
+    var backgroundJob by remember { mutableStateOf<String?>(null) }
     var backgroundStatus by remember { mutableStateOf("") }
     DisposableEffect(Unit) { onDispose { scanJob?.cancel() } }
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
@@ -81,36 +79,35 @@ private fun DuplicateScanPanel(activity: DuplicateScanActivity) {
             }
         }
         Button(onClick = {
-            val id = TaskExecutionEngine(activity).enqueue("scan duplicate images")
-            if (id == null) {
-                backgroundStatus = "Command not supported"
-            } else {
-                backgroundJob = id
-                backgroundStatus = "Background scan queued: $id"
-                scope.launch {
-                    WorkManager.getInstance(activity).getWorkInfoByIdFlow(id).collect { info ->
-                        if (info != null) {
-                            backgroundStatus = when (info.state) {
-                                WorkInfo.State.SUCCEEDED -> {
-                                    val data = info.outputData
-                                    "Background scan finished: indexed ${data.getInt(TaskExecutionWorker.KEY_INDEXED, 0)}, " +
-                                    "duplicates ${data.getInt(TaskExecutionWorker.KEY_DUPLICATES, 0)}, " +
-                                    "redundant bytes ${data.getLong(TaskExecutionWorker.KEY_REDUNDANT_BYTES, 0)}"
-                                }
-                                WorkInfo.State.FAILED -> "Background scan failed: ${info.outputData.getString(TaskExecutionWorker.KEY_ERROR)}"
-                                else -> "Background scan: ${info.state}"
-                            }
+            scope.launch {
+                try {
+                    val id = UnifiedTaskEngine.enqueue(activity, "scan duplicate images")
+                    backgroundJob = id
+                    backgroundStatus = "Background task queued: " + id.take(8)
+                    SovereignDatabase.get(activity).unifiedTasks().observe(id).collect { task ->
+                        if (task != null) {
+                            backgroundStatus = "Background task: " + task.state +
+                                if (task.result.isNotBlank()) "\n" + task.result.take(800) else ""
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) {
+                    backgroundStatus = "Queue failed: " + e.javaClass.simpleName
                 }
             }
         }, enabled = !running) { Text("Run background scan") }
         if (backgroundJob != null) {
             Text(backgroundStatus)
-            TextButton(onClick = {
-                backgroundJob?.let { TaskExecutionEngine(activity).cancel(it) }
-                backgroundStatus = "Cancellation requested"
-            }) { Text("Cancel background task") }
+            if (backgroundStatus.contains("QUEUED") || backgroundStatus.contains("RUNNING")) {
+                TextButton(onClick = {
+                    backgroundJob?.let { taskId ->
+                        scope.launch {
+                            UnifiedTaskEngine.cancel(activity, taskId)
+                            backgroundStatus = "Cancellation requested"
+                        }
+                    }
+                }) { Text("Cancel background task") }
+            }
         }
         Text(status)
         if (running) {
