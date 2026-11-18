@@ -26,6 +26,8 @@ import org.ecangi.agent.cognitive.CognitiveFactRepository
 import org.ecangi.agent.cognitive.IgnacioCapabilityManifest
 import org.ecangi.agent.cognitive.GeminiSemanticMemory
 import org.ecangi.agent.cognitive.SemanticCloudConsent
+import org.ecangi.agent.cognitive.IndexApprovedSemanticMemoryTool
+import org.ecangi.agent.cognitive.InspectSemanticMemoryTool
 import org.ecangi.agent.cognitive.CognitiveResultAuditor
 import org.ecangi.agent.cognitive.CognitiveOutcome
 import org.ecangi.agent.cognitive.CreateAuthorizedSubfolderTool
@@ -85,16 +87,20 @@ class DurableOwnerApproval(
     private val dao: UnifiedTaskDao
 ) : ToolAuthorization {
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
-        val permitted = setOf("save_to_file", "remember_approved_fact", "create_authorized_subfolder")
+        val permitted = setOf("save_to_file", "remember_approved_fact", "create_authorized_subfolder", "index_approved_semantic_memory")
         if (call.name !in permitted) return false
         val args = arguments.toString()
         if (args.length > 12000) return false
         dao.propose(UnifiedApprovalEntity(
             taskId, call.id, call.name, args,
             "Review exact proposed operation: " + call.name + " (" + args.take(800) + ")" +
-                if (call.name == "remember_approved_fact")
-                    " If semantic cloud consent is enabled, this approved fact will also be sent to Google Gemini for vector indexing."
-                else "",
+                when (call.name) {
+                    "remember_approved_fact" ->
+                        " If semantic cloud consent is enabled, this approved fact will also be sent to Google Gemini for vector indexing."
+                    "index_approved_semantic_memory" ->
+                        " This sends up to 4 recent user-approved fact texts to Google Gemini for embeddings. API usage may incur charges."
+                    else -> ""
+                },
             "WAITING", System.currentTimeMillis(), ""
         ))
         return false
@@ -178,9 +184,13 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         val create = CreateAuthorizedSubfolderTool(applicationContext)
         val photos = ScanExactDuplicatePhotosTool(applicationContext)
         val crypto = CheckLocalEncryptionTool(applicationContext)
-        val tools = listOf(arithmetic, clock, search, page, reader, save, recall, remember, list, create, photos, crypto)
+        val inspectVectors = InspectSemanticMemoryTool(applicationContext, db)
+        val indexVectors = IndexApprovedSemanticMemoryTool(applicationContext, db)
+        val tools = listOf(arithmetic, clock, search, page, reader, save, recall, remember, list,
+            create, photos, crypto, inspectVectors, indexVectors)
         val permissions = tools.associate { it.definition.name to when (it.definition.name) {
-            "save_to_file", "remember_approved_fact", "create_authorized_subfolder" ->
+            "save_to_file", "remember_approved_fact", "create_authorized_subfolder",
+            "index_approved_semantic_memory" ->
                 ToolPermission.APPROVAL_REQUIRED
             else -> ToolPermission.READ_ONLY
         } }
@@ -300,6 +310,7 @@ object UnifiedTaskEngine {
                 "save_to_file" -> SaveToFileNativeTool(context)
                 "remember_approved_fact" -> RememberApprovedFactTool(db)
                 "create_authorized_subfolder" -> CreateAuthorizedSubfolderTool(context)
+                "index_approved_semantic_memory" -> IndexApprovedSemanticMemoryTool(context, db)
                 else -> null
             }
             if (tool == null) {
@@ -320,8 +331,10 @@ object UnifiedTaskEngine {
                         "SEMANTIC_INDEX_NOT_COMPLETED:" + e.javaClass.simpleName
                     }
                 } else "SEMANTIC_INDEX_NOT_REQUESTED"
-                val verified = output.contains("SAVED_AND_READ_BACK") ||
-                    output.contains("CREATED_AND_VERIFIED")
+                val responseStatus = runCatching { JSONObject(output).optString("status") }
+                    .getOrDefault("")
+                val verified = responseStatus in setOf("SAVED_AND_READ_BACK",
+                    "CREATED_AND_VERIFIED", "INDEXED_AND_READ_BACK")
                 val state = if (verified) "VERIFIED_LOCAL" else "EXECUTED_UNVERIFIED"
                 dao.resolve(taskId, "EXECUTED", (output + "; " + semanticReceipt).take(8000))
                 finish(db, taskId, state, "Approved operation " + proposal.tool +
