@@ -22,7 +22,7 @@ class CleanChatViewModelTest {
     @Test fun sendReceivesAndPersistsInRoom() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val repo = RoomChatRepository(app)
-        val vm = CleanChatViewModel(app, repo) { prompt, history ->
+        val vm = CleanChatViewModel(app, repo, useUnifiedEngine = false) { prompt, history ->
             assertTrue(history.isEmpty())
             assertEquals("Hello", prompt)
             "Hello from Clean V2"
@@ -46,7 +46,7 @@ class CleanChatViewModelTest {
         assertEquals(2, saved.size)
         assertEquals("Hello", saved[0].content)
         assertEquals("Hello from Clean V2", saved[1].content)
-        val reopened = CleanChatViewModel(app, repo) { prompt, history ->
+        val reopened = CleanChatViewModel(app, repo, useUnifiedEngine = false) { prompt, history ->
             assertEquals("Follow-up", prompt)
             assertEquals(listOf("user", "assistant"), history.map { it.role })
             assertEquals("Hello", history[0].content)
