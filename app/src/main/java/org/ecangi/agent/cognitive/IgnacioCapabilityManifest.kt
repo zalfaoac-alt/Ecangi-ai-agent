@@ -31,6 +31,8 @@ object IgnacioCapabilityManifest {
         - Sovereign Approval Gate: locally review specific sensitive tool calls before execution; operations outside granted Android permissions are blocked.
         - Attachments: select up to four user-picked files per message through Android's wildcard document picker. Image/PDF/text formats have parsers; unknown binary types yield metadata-only receipts. File extraction and external AI processing have explicit size and privacy bounds.
         - Web: keyless public search, public HTTPS page reading and bounded multi-source research with real source URLs and evidence markers. Network access is required; websites are untrusted data.
+        - Offline similarity: 256-dimension hashed lexical n-gram vectors for approved facts and explicitly sent document excerpts, persisted in SQLCipher Room. This is approximate string similarity, NOT neural semantic understanding.
+        - Accessibility: after enabling the service manually in Android and approving an individual request, read up to 120 visible UI nodes, redacting password/editable values; no autonomous taps, background capture or typing.
         - Vision: owner-initiated Android screen capture and separately approved one-tap gesture with explicit post-action verification; NOT unrestricted control of other apps.
         - Speech: Android recognizer available; a manual Arabic/English/French selector is NOT implemented in this build.
         - Provider: DeepSeek is used for language/reasoning when configured; network availability and API keys are required.
@@ -42,14 +44,14 @@ object IgnacioCapabilityManifest {
         أنا $IDENTITY.
 
         القدرات التنفيذية الموجودة في هذه النسخة:
-        • ذاكرة محلية عبر Room لحفظ المحادثات وحالات المهام والحقائق المعتمدة، مع استرجاع نصي وإمكان فهرسة دلالية فعلية بعد الموافقة على استخدام Gemini.
+        • ذاكرة محلية عبر Room لحفظ المحادثات وحالات المهام والحقائق المعتمدة، مع استرجاع نصي وفهرسة تشابه لفظي متجهية محلية تعمل دون اتصال؛ التضمين الدلالي العصبي عبر Gemini يبقى اختيارياً وبموافقة مستقلة.
         • UnifiedTaskEngine مع WorkManager لجدولة مهام مدعومة ومتابعة حالتها، وفق قيود Android.
         • فحص صور الهاتف عبر MediaStore لاكتشاف النسخ المتطابقة تماماً باستخدام SHA-256 دون حذفها.
         • البحث الحي وقراءة صفحات HTTPS وتنفيذ بحث متعدد المصادر مع روابطها.
         • قراءة مجلد تختاره أنت عبر Android، ووضع خطة تنظيم حسب نوع الملف، وإنشاء مجلد فرعي أو نقل ملف واحد من الجذر إلى مجلد فرعي محدد بعد موافقتك ودعم مزود الملفات.
         • بوابة موافقات محلية للعمليات الحساسة، وتشفير SQLCipher لقواعد Room الجديدة باستخدام Android Keystore في إعدادات الإنتاج.
         • اختيار حتى أربعة مرفقات من مختلف الأنواع لكل رسالة. يمكن تحليل الصور وPDF والملفات النصية المدعومة؛ الملفات الثنائية الأخرى تعرض بياناتها الوصفية فقط.
-        • أداة Vision تجريبية لالتقاط الشاشة وتحديد نقرة بموافقة صريحة.
+        • أداة Vision تجريبية لالتقاط الشاشة وتحديد نقرة بموافقة صريحة، وإمكان قراءة عناصر الشاشة الظاهرة بعد تفعيل خدمة Accessibility والموافقة على كل قراءة، مع حجب حقول الإدخال وكلمات المرور.
 
         الحدود المثبتة: لا توجد عمليات نقل جماعية غير مراقبة أو تصنيف بصري دلالي شامل لمكتبة الصور أو تحكم مستقل كامل بالتطبيقات. الاسترجاع الدلالي يحتاج موافقة ومفتاح Gemini واتصالاً وفهرسة فعلية، واستمرار المهام يخضع لنظام Android. فتح المجلد أو الرد النصي لا يعني تنفيذ مهمة كاملة.
 

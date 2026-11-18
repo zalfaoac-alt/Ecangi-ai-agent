@@ -31,7 +31,20 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" >/dev/null || true
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
       - name: Test
-        run: gradle --no-daemon :app:testDebugUnitTest --stacktrace
+        shell: bash
+        run: |
+          set -o pipefail
+          # Preserve test failures. Retry only dependency-repository resolution faults,
+          # never assertion, compilation or test failures.
+          if gradle --no-daemon :app:testDebugUnitTest --stacktrace 2>&1 | tee gradle-test-attempt1.log; then
+            exit 0
+          fi
+          if grep -Eiq 'Could not resolve|Could not find .*:[0-9]|Read timed out|Connection reset|Temporary failure in name resolution' gradle-test-attempt1.log; then
+            echo "Dependency resolution failure detected; retrying once with refreshed metadata."
+            gradle --no-daemon --refresh-dependencies :app:testDebugUnitTest --stacktrace
+          else
+            exit 1
+          fi
       - name: Summarize test failures
         if: always()
         shell: bash

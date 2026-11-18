@@ -332,12 +332,18 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             Text("Export ${file.name}")
                         }
                     }
+                    if (state.busy) {
+                        Text("Processing request • keep Ignacio open for this exchange",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
                     if (state.error.isNotBlank()) {
                         Text(state.error, color = MaterialTheme.colorScheme.error)
                     }
                     if (state.attachmentUri != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${state.attachmentUris.size.coerceAtLeast(1)} selected file(s) • Content may be sent to configured AI providers. Unknown binary formats are metadata-only.", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+                            Text("${state.attachmentUris.size.coerceAtLeast(1)} file(s) selected (up to 4). Extraction begins only after Send; readable excerpts can be indexed locally. Unknown binary formats are metadata-only.", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
                             TextButton(onClick = vm::clearAttachment) { Text("Remove") }
                         }
                     }
@@ -392,6 +398,12 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+                            AssistChip(onClick = {
+                                context.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            }, label = { Text("Enable UI tree") }, enabled = !state.busy)
+                            AssistChip(onClick = {
+                                vm.input("After asking for my explicit approval, read the current Android screen's accessibility node tree using read_active_screen_tree. Describe visible controls only. Do not tap, type, or modify anything.")
+                            }, label = { Text("Read UI tree") }, enabled = !state.busy)
                             AssistChip(onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
                                 label = { Text("PDF") }, enabled = !state.busy)
                             AssistChip(onClick = { imagePicker.launch(arrayOf("image/*")) },
