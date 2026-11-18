@@ -46,6 +46,9 @@ interface UnifiedTaskDao {
     @Query("UPDATE unified_tasks SET state = :state, result = :result, error = :error, updatedAt = :at WHERE id = :id")
     suspend fun transition(id: String, state: String, result: String, error: String, at: Long): Int
 
+    @Query("SELECT * FROM unified_tasks WHERE id = :id LIMIT 1")
+    fun observe(id: String): Flow<UnifiedTaskEntity?>
+
     @Query("SELECT * FROM unified_tasks ORDER BY updatedAt DESC LIMIT 1")
     fun latest(): Flow<UnifiedTaskEntity?>
 
