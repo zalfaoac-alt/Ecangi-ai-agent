@@ -27,6 +27,7 @@ class ApprovedTapAccessibilityService : AccessibilityService() {
                 callback(false)
                 return
             }
+            approval.beginDispatch()
             val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
             val gesture = GestureDescription.Builder()
                 .addStroke(GestureDescription.StrokeDescription(path, 0, 80))
