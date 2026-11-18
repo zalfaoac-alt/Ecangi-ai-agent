@@ -133,14 +133,16 @@ private fun VisionActionPanel(activity: VisionActionActivity) {
                 Button(onClick = {
                     val metrics = activity.resources.displayMetrics
                     val bmp = preview
-                    if (bmp == null || bmp.width != metrics.widthPixels || bmp.height != metrics.heightPixels) {
-                        status = "Blocked: screenshot and display dimensions differ. Re-capture at native resolution."
+                    if (bmp == null || kotlin.math.abs(bmp.width.toDouble() / bmp.height - metrics.widthPixels.toDouble() / metrics.heightPixels) > 0.015) {
+                        status = "Blocked: screenshot aspect ratio differs from current display."
                     } else if (!ApprovedTapAccessibilityService.available()) {
                         status = "Enable Ignacio approved single-tap in Android Accessibility settings, then capture again."
                     } else {
                         p.decide(p.approvalForCurrentProposal(true))
                         status = "Dispatching one explicitly approved tap…"
-                        ApprovedTapAccessibilityService.tapOnce(found.x, found.y, bmp.width, bmp.height, p) { success ->
+                        val x = (found.x.toDouble() * metrics.widthPixels / bmp.width).toInt()
+                        val y = (found.y.toDouble() * metrics.heightPixels / bmp.height).toInt()
+                        ApprovedTapAccessibilityService.tapOnce(x, y, metrics.widthPixels, metrics.heightPixels, p) { success ->
                             activity.runOnUiThread {
                                 status = if (success) "Tap completed. Capture fresh evidence to verify."
                                     else "Tap failed or cancelled; a new approval is required."
