@@ -17,6 +17,7 @@ class VisionActionProtocolTest {
     @Test fun exactApprovalThenFreshVerification() {
         val protocol = proposed()
         protocol.decide(ActionApproval("session-1", before.digest, action, true))
+        protocol.beginDispatch()
         protocol.executed(true)
         protocol.verified(after, true)
         assertEquals(VisionStage.VERIFIED, protocol.stage)
@@ -37,7 +38,8 @@ class VisionActionProtocolTest {
         val protocol = proposed()
         protocol.decide(ActionApproval("session-1", before.digest, action, false))
         assertEquals(VisionStage.DENIED, protocol.stage)
-        assertThrows(IllegalStateException::class.java) { protocol.executed(true) }
+        assertThrows(IllegalStateException::class.java) { protocol.beginDispatch()
+        protocol.executed(true) }
     }
 
     @Test fun approvalCannotBeReused() {
@@ -50,6 +52,7 @@ class VisionActionProtocolTest {
     @Test fun staleScreenshotCannotVerify() {
         val protocol = proposed()
         protocol.decide(ActionApproval("session-1", before.digest, action, true))
+        protocol.beginDispatch()
         protocol.executed(true)
         assertThrows(IllegalStateException::class.java) { protocol.verified(before, true) }
     }
@@ -57,6 +60,7 @@ class VisionActionProtocolTest {
     @Test fun failedVerificationIsNotSuccess() {
         val protocol = proposed()
         protocol.decide(ActionApproval("session-1", before.digest, action, true))
+        protocol.beginDispatch()
         protocol.executed(true)
         protocol.verified(after, false)
         assertEquals(VisionStage.FAILED, protocol.stage)
@@ -64,6 +68,7 @@ class VisionActionProtocolTest {
 
     @Test fun cannotExecuteBeforeApproval() {
         val protocol = proposed()
-        assertThrows(IllegalStateException::class.java) { protocol.executed(true) }
+        assertThrows(IllegalStateException::class.java) { protocol.beginDispatch()
+        protocol.executed(true) }
     }
 }
