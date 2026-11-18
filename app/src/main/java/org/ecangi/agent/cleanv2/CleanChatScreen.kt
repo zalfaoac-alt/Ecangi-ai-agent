@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.IgnacioTheme
 import org.ecangi.agent.cognitive.AuthorizedFolderBridge
+import org.ecangi.agent.cognitive.SemanticCloudConsent
 import org.ecangi.agent.SovereignDatabase
 import org.ecangi.agent.execution.UnifiedTaskEngine
 
@@ -151,6 +152,9 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     var geminiKeyDraft by remember { mutableStateOf("") }
     var settingsError by remember { mutableStateOf("") }
     var keyConfigured by remember { mutableStateOf(false) }
+    var semanticCloudAllowed by remember(context) {
+        mutableStateOf(SemanticCloudConsent.enabled(context))
+    }
 
     fun openSettings() {
         settingsError = ""
@@ -225,6 +229,18 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = semanticCloudAllowed, onCheckedChange = { checked ->
+                            try {
+                                SemanticCloudConsent.setEnabled(context, checked)
+                                semanticCloudAllowed = checked
+                                settingsError = ""
+                            } catch (e: Exception) {
+                                settingsError = "Could not update semantic privacy consent"
+                            }
+                        })
+                        Text("Enable Gemini semantic memory (sends approved facts and search queries to Google for embeddings; vectors stored locally)")
+                    }
                     if (settingsError.isNotBlank()) {
                         Text(settingsError, color = MaterialTheme.colorScheme.error)
                     }
