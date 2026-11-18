@@ -71,6 +71,7 @@ class PluginRegistry(
             }
             if (!approved) return PluginResult(false, "APPROVAL_REQUIRED_OR_DENIED")
         }
+        if (!enabled(plugin.id)) return PluginResult(false, "PLUGIN_DISABLED")
         return try {
             PluginResult(true, plugin.execute(arguments).take(8192))
         } catch (e: CancellationException) {
