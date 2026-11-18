@@ -39,6 +39,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.IgnacioTheme
+import org.ecangi.agent.cognitive.AuthorizedFolderBridge
 
 class CleanChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -108,6 +109,21 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.attachImage(uri)
+    }
+    val folderPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) {
+            try {
+                AuthorizedFolderBridge(context).persistPickedTree(uri, result.data?.flags ?: 0)
+                taskError = "Folder authorized. You may ask Ignacio to list or create folders within it."
+            } catch (e: Exception) {
+                taskError = "Folder authorization failed: ${e.javaClass.simpleName}"
+            }
+        } else {
+            taskError = "Folder selection cancelled"
+        }
     }
     val voiceLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -293,6 +309,13 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             },
                             enabled = !state.busy
                         ) { Text("Image / screen") }
+                        TextButton(onClick = {
+                            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                            folderPicker.launch(intent)
+                        }, enabled = !state.busy) { Text("Grant folder") }
                         TextButton(onClick = { context.startActivity(Intent(context, org.ecangi.agent.visionaction.VisionActionActivity::class.java)) }) { Text("Vision") }
                         TextButton(onClick = { context.startActivity(Intent(context, org.ecangi.agent.media.DuplicateScanActivity::class.java)) }) { Text("Duplicates") }
                         TextButton(onClick = {
