@@ -92,8 +92,7 @@ private fun safeThumbnail(context: Context, uri: Uri, mime: String): Bitmap? {
         val fd = resolver.openFileDescriptor(uri, "r") ?: return null
         return fd.use {
             PdfRenderer(it).use { renderer ->
-                if (renderer.pageCount < 1) return@use null
-                renderer.openPage(0).use { page ->
+                if (renderer.pageCount < 1) null else renderer.openPage(0).use { page ->
                     val height = (192f * page.height / page.width.coerceAtLeast(1))
                         .toInt().coerceIn(96, 300)
                     Bitmap.createBitmap(192, height, Bitmap.Config.ARGB_8888).apply {

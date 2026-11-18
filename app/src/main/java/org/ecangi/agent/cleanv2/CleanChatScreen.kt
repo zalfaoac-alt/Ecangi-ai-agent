@@ -1,6 +1,7 @@
 package org.ecangi.agent.cleanv2
 
 import android.os.Bundle
+import android.net.Uri
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.content.Context
@@ -263,6 +264,10 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     OutlinedButton(onClick = {
                         modelPicker.launch(arrayOf("*/*"))
                     }) { Text("Import local .litertlm model") }
+                    TextButton(onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://huggingface.co/litert-community/Qwen3-0.6B")))
+                    }) { Text("Get a small open model (Qwen3-0.6B)") }
                     Text(
                         "The model is copied to app-private storage and runs offline on CPU. " +
                             "A model file must be obtained separately; no model is included in the APK.",

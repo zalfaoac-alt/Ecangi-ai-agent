@@ -23,6 +23,9 @@ class LocalModelStore(private val context: Context) {
         return file
     }
 
+    fun fingerprint(): String = if (installed() == null) ""
+        else prefs.getString("sha256", "").orEmpty()
+
     fun status(): String = installed()?.let {
         "Local model: " + (it.length() / (1024 * 1024)) + " MiB, CPU inference"
     } ?: "No local model installed. Import a .litertlm model before offline chat."

@@ -32,17 +32,20 @@ object LocalLiteRTRuntime {
     private val mutex = Mutex()
     private var engine: Engine? = null
     private var openedModelPath: String? = null
+    private var openedModelHash: String? = null
 
     suspend fun generate(context: Context, prompt: String): String =
         withContext(dispatcher) {
             mutex.withLock {
-                val model = LocalModelStore(context).installed()
-                    ?: error("LOCAL_MODEL_NOT_INSTALLED")
+                val store = LocalModelStore(context)
+                val model = store.installed() ?: error("LOCAL_MODEL_NOT_INSTALLED")
                 val path = model.absolutePath
-                if (engine == null || openedModelPath != path) {
+                val hash = store.fingerprint()
+                if (engine == null || openedModelPath != path || openedModelHash != hash) {
                     engine?.close()
                     engine = null
                     openedModelPath = null
+                    openedModelHash = null
                     val instance = Engine(EngineConfig(
                         modelPath = path,
                         backend = Backend.CPU(),
@@ -52,6 +55,7 @@ object LocalLiteRTRuntime {
                     instance.initialize()
                     engine = instance
                     openedModelPath = path
+                    openedModelHash = hash
                 }
                 val conversation = checkNotNull(engine).createConversation()
                 try {
@@ -66,8 +70,9 @@ object LocalLiteRTRuntime {
 /** Parse tool requests only if the local model emits valid structured JSON. */
 object LocalToolResponse {
     fun decode(raw: String, tools: JSONArray): ModelTurn {
-        val cleaned = raw.trim().removePrefix(""+ "\u0060\u0060\u0060json")
-            .removePrefix("\u0060\u0060\u0060").removeSuffix("\u0060\u0060\u0060").trim()
+        val cleaned = raw.trim().removePrefix("\u0060\u0060\u0060json")
+            .removePrefix("\u0060\u0060\u0060")
+            .removeSuffix("\u0060\u0060\u0060").trim()
         val result = try { JSONObject(cleaned) } catch (_: Exception) {
             return ModelTurn(raw.trim())
         }
@@ -114,9 +119,9 @@ class LocalLiteRTProvider(private val context: Context) : LLMProvider {
             append("If tools are unnecessary answer in content with an empty array. ")
             append("Do not use external APIs. Maximum four tool calls per response.\n")
             append("Tool choice: ").append(toolChoice).append('\n')
-            append("Available tool JSON schemas:\n").append(tools.toString().take(9000)).append('\n')
+            append("Available tool JSON schemas:\n").append(tools.toString().take(5200)).append('\n')
             append("Conversation including previously obtained tool responses:\n")
-                .append(messages.toString().takeLast(12500))
+                .append(messages.toString().takeLast(5900))
             append("\nJSON response:")
         }
         val response = LocalLiteRTRuntime.generate(context, text)
