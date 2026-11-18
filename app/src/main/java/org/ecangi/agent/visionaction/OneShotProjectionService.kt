@@ -39,11 +39,13 @@ class OneShotProjectionService : Service() {
     private var display: android.hardware.display.VirtualDisplay? = null
     private var thread: HandlerThread? = null
     private val finished = AtomicBoolean(false)
+    private val captureStarted = AtomicBoolean(false)
 
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { finish(null, "Cancelled"); return START_NOT_STICKY }
         if (intent?.action != ACTION_CAPTURE) { finish(null, "Invalid capture request"); return START_NOT_STICKY }
+        if (!captureStarted.compareAndSet(false, true)) return START_NOT_STICKY
         val channel = "ignacio_vision_capture"
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(channel, "Screen capture", NotificationManager.IMPORTANCE_LOW))
@@ -59,8 +61,9 @@ class OneShotProjectionService : Service() {
             else @Suppress("DEPRECATION") intent.getParcelableExtra(EXTRA_DATA)
             require(code == Activity.RESULT_OK && data != null) { "Screen capture consent missing" }
             val metrics = resources.displayMetrics
-            val width = metrics.widthPixels.coerceIn(1, 4096)
-            val height = metrics.heightPixels.coerceIn(1, 4096)
+            val width = metrics.widthPixels
+            val height = metrics.heightPixels
+            require(width in 1..4096 && height in 1..4096) { "Display exceeds capture memory budget" }
             thread = HandlerThread("ignacio-one-shot").apply { start() }
             val handler = Handler(thread!!.looper)
             val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -70,6 +73,7 @@ class OneShotProjectionService : Service() {
             }, handler)
             reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
             reader!!.setOnImageAvailableListener({ source ->
+                if (finished.get()) return@setOnImageAvailableListener
                 val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
                 try {
                     val plane = image.planes[0]
@@ -111,9 +115,11 @@ class OneShotProjectionService : Service() {
 
     private fun finish(bytes: ByteArray?, error: String?) {
         if (!finished.compareAndSet(false, true)) return
-        onCapture?.invoke(bytes, error)
+        val callback = onCapture
         onCapture = null
+        runCatching { callback?.invoke(bytes, error) }
         runCatching { display?.release() }
+        runCatching { reader?.setOnImageAvailableListener(null, null) }
         runCatching { reader?.close() }
         runCatching { projection?.stop() }
         runCatching { thread?.quitSafely() }
