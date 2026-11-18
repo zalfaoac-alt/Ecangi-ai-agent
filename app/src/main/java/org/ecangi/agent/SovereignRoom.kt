@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 import org.ecangi.agent.security.IgnacioEncryptedRoom
+import org.ecangi.agent.cognitive.SemanticMemoryVector
 import org.ecangi.agent.execution.UnifiedTaskDao
 import org.ecangi.agent.execution.UnifiedTaskEntity
 import org.ecangi.agent.execution.UnifiedApprovalEntity
@@ -127,6 +128,11 @@ data class SwarmCheckpointEntity(
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertNote(item: NoteEntity)
 
     @Upsert suspend fun upsertMemory(entity: MemoryEntity)
+    @Upsert suspend fun upsertSemanticVector(entity: SemanticMemoryVector)
+    @Query("SELECT * FROM semantic_memory_vectors ORDER BY updatedAt DESC LIMIT :limit")
+    suspend fun recentSemanticVectors(limit: Int): List<SemanticMemoryVector>
+    @Query("SELECT * FROM semantic_memory_vectors WHERE key = :key LIMIT 1")
+    suspend fun semanticVector(key: String): SemanticMemoryVector?
     @Query("SELECT * FROM memories WHERE id = :id") suspend fun memory(id: String): MemoryEntity?
     @Query("SELECT * FROM memories WHERE content LIKE '%' || :query || '%' ORDER BY createdAt DESC LIMIT :limit")
     suspend fun search(query: String, limit: Int): List<MemoryEntity>
@@ -151,7 +157,7 @@ data class SwarmCheckpointEntity(
     @Query("SELECT * FROM task_states ORDER BY createdAt") fun allTasks(): Flow<List<TaskStateEntity>>
 }
 @Database(entities = [MemoryEntity::class, TaskStateEntity::class, TaskEventEntity::class,
-    MigrationMarkerEntity::class, ConversationEntity::class, ChatLineEntity::class, NoteEntity::class, ExecutedActionEntity::class, ApprovalPlanEntity::class, ReflectionMemory::class, TaskSummaryEntity::class, SwarmCheckpointEntity::class, UnifiedTaskEntity::class, UnifiedApprovalEntity::class], version = 8, exportSchema = false)
+    MigrationMarkerEntity::class, ConversationEntity::class, ChatLineEntity::class, NoteEntity::class, ExecutedActionEntity::class, ApprovalPlanEntity::class, ReflectionMemory::class, TaskSummaryEntity::class, SwarmCheckpointEntity::class, UnifiedTaskEntity::class, UnifiedApprovalEntity::class, SemanticMemoryVector::class], version = 9, exportSchema = false)
 abstract class SovereignDatabase : RoomDatabase() {
     abstract fun dao(): SovereignDao
     abstract fun unifiedTasks(): UnifiedTaskDao
@@ -207,6 +213,10 @@ abstract class SovereignDatabase : RoomDatabase() {
                             db.execSQL("CREATE TABLE IF NOT EXISTS unified_tasks (id TEXT NOT NULL PRIMARY KEY, chatId TEXT NOT NULL, prompt TEXT NOT NULL, route TEXT NOT NULL, state TEXT NOT NULL, result TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, error TEXT NOT NULL)")
                             db.execSQL("CREATE INDEX IF NOT EXISTS index_unified_tasks_updatedAt ON unified_tasks (updatedAt)")
                             db.execSQL("CREATE TABLE IF NOT EXISTS unified_approvals (taskId TEXT NOT NULL PRIMARY KEY, callId TEXT NOT NULL, tool TEXT NOT NULL, arguments TEXT NOT NULL, description TEXT NOT NULL, state TEXT NOT NULL, createdAt INTEGER NOT NULL, result TEXT NOT NULL)")
+                        }
+                    }, object : androidx.room.migration.Migration(8, 9) {
+                        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            db.execSQL("CREATE TABLE IF NOT EXISTS semantic_memory_vectors (key TEXT NOT NULL PRIMARY KEY, model TEXT NOT NULL, dimensions INTEGER NOT NULL, vector BLOB NOT NULL, textSha256 TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
                         }
                     })
                     if (!testing) builder.openHelperFactory(IgnacioEncryptedRoom.factory(app, "sovereign"))
