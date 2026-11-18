@@ -31,7 +31,9 @@ object LocalDocumentExporter {
     fun csvCell(value: String): String {
         // Protect spreadsheets against formula injection on opened CSVs.
         val cell = value.trim()
-        val safe = if (cell.firstOrNull() in listOf('=', '+', '-', '@')) "'" + cell else cell
+        val risk = cell.isNotEmpty() && cell[0] in setOf('=', '+', '@') ||
+            (cell.startsWith("-") && !cell.matches(Regex("-[0-9]+(\\.[0-9]+)?")))
+        val safe = if (risk) "'" + cell else cell
         return "\"" + safe.replace("\"", "\"\"") + "\""
     }
 
