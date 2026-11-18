@@ -36,6 +36,8 @@ import org.ecangi.agent.iaaa.PhotoAccessPlugin
 import org.ecangi.agent.iaaa.EmailAccessPlugin
 import org.ecangi.agent.iaaa.SettingsAccessPlugin
 import org.ecangi.agent.iaaa.OpenSystemSettingsPlugin
+import org.ecangi.agent.iaaa.NotificationInboxPlugin
+import org.ecangi.agent.iaaa.NotificationPermissionPlugin
 
 data class CleanChatState(
     val lines: List<ChatLine> = emptyList(),
@@ -52,7 +54,7 @@ class CleanChatViewModel @JvmOverloads constructor(
     application: Application,
     private val repository: RoomChatRepository = RoomChatRepository(application),
     val approvals: SessionToolApproval = SessionToolApproval(
-        setOf("device_photo_access", "device_email_access", "device_settings_access", "device_open_settings")
+        setOf("device_photo_access", "device_email_access", "device_settings_access", "device_open_settings", "device_notifications", "device_notification_permission")
     ),
     private val responder: suspend (String, List<ChatLine>) -> String = { prompt, history ->
         val arithmetic = ArithmeticNativeTool()
@@ -66,7 +68,9 @@ class CleanChatViewModel @JvmOverloads constructor(
             PhotoAccessPlugin(application),
             EmailAccessPlugin(),
             SettingsAccessPlugin(application),
-            OpenSystemSettingsPlugin(application)
+            OpenSystemSettingsPlugin(application),
+            NotificationInboxPlugin(),
+            NotificationPermissionPlugin(application)
         )
         val registry = PluginRegistry(
             plugins,
@@ -74,7 +78,9 @@ class CleanChatViewModel @JvmOverloads constructor(
                 "device_photo_access" to org.ecangi.agent.iaaa.PluginAccess.SENSITIVE_READ,
                 "device_email_access" to org.ecangi.agent.iaaa.PluginAccess.SENSITIVE_READ,
                 "device_settings_access" to org.ecangi.agent.iaaa.PluginAccess.SENSITIVE_READ,
-                "device_open_settings" to org.ecangi.agent.iaaa.PluginAccess.DEVICE_WRITE
+                "device_open_settings" to org.ecangi.agent.iaaa.PluginAccess.DEVICE_WRITE,
+                "device_notifications" to org.ecangi.agent.iaaa.PluginAccess.SENSITIVE_READ,
+                "device_notification_permission" to org.ecangi.agent.iaaa.PluginAccess.DEVICE_WRITE
             ),
             approvals
         )
