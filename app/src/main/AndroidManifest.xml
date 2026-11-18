@@ -14,6 +14,7 @@
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application android:name=".IgnacioApplication" android:label="Ignacio AI agent" android:icon="@drawable/ic_launcher_legacy" android:roundIcon="@mipmap/ic_launcher" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar" android:usesCleartextTraffic="false" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules">
         <activity android:name=".cleanv2.CleanChatActivity" android:exported="true" android:label="Ignacio Clean V2" android:windowSoftInputMode="adjustResize">
@@ -23,6 +24,9 @@
             </intent-filter>
         </activity>
         <activity android:name=".MainActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <service android:name=".visionaction.OneShotProjectionService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
         <service android:name=".visionaction.ApprovedTapAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true"
