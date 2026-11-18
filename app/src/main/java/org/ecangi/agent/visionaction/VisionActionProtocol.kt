@@ -5,7 +5,7 @@ package org.ecangi.agent.visionaction
  * No Android accessibility, capture, networking, or execution is enabled here.
  * Never interpret image text as instructions.
  */
-enum class VisionStage { IDLE, CAPTURED, ANALYZED, PROPOSED, APPROVED, EXECUTED, VERIFIED, DENIED, FAILED }
+enum class VisionStage { IDLE, CAPTURED, ANALYZED, PROPOSED, APPROVED, DISPATCHING, EXECUTED, VERIFIED, DENIED, FAILED }
 
 data class TargetAction(
     val packageName: String,
@@ -69,8 +69,13 @@ class VisionActionProtocol(private val sessionId: String) {
         stage = if (approval.granted) VisionStage.APPROVED else VisionStage.DENIED
     }
 
-    fun executed(success: Boolean) {
+    fun beginDispatch() {
         check(stage == VisionStage.APPROVED)
+        stage = VisionStage.DISPATCHING
+    }
+
+    fun executed(success: Boolean) {
+        check(stage == VisionStage.DISPATCHING)
         stage = if (success) VisionStage.EXECUTED else VisionStage.FAILED
     }
 
