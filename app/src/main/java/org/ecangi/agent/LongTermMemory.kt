@@ -68,7 +68,7 @@ class LongTermMemory(private val dao: SovereignDao) {
                          taskId: String = UUID.randomUUID().toString()) {
         if (goal.isBlank() || answer.isBlank()) return
         val record = TaskSummaryEntity(taskId, conversationId, goal,
-            answer, "COMPLETED", System.currentTimeMillis())
+            answer, "CONVERSATION", System.currentTimeMillis())
         dao.upsertTaskSummary(record)
         check(dao.hasTaskSummary(record.id)) {
             "READ_AFTER_WRITE_FAILED: task summary"
