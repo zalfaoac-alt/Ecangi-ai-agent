@@ -10,6 +10,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import org.ecangi.agent.security.IgnacioEncryptedRoom
 import kotlinx.coroutines.flow.Flow
 
 /** Separate checkpoint database: does not alter SovereignDatabase or its migrations. */
@@ -39,9 +40,18 @@ abstract class TaskCheckpointDatabase : RoomDatabase() {
         @Volatile private var instance: TaskCheckpointDatabase? = null
         fun get(context: Context): TaskCheckpointDatabase =
             instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(context.applicationContext,
-                    TaskCheckpointDatabase::class.java, "clean_v2_task_checkpoints.db")
-                    .build().also { instance = it }
+                instance ?: run {
+                    val app = context.applicationContext
+                    val testing = IgnacioEncryptedRoom.isRobolectric()
+                    if (!testing) check(!app.getDatabasePath("clean_v2_task_checkpoints.db").exists()) {
+                        "LEGACY_TASK_DATABASE_REQUIRES_EXPLICIT_MIGRATION_OR_CLEAN_INSTALL"
+                    }
+                    val builder = Room.databaseBuilder(app, TaskCheckpointDatabase::class.java,
+                        if (testing) "clean_v2_task_checkpoints.db"
+                        else "clean_v2_task_checkpoints_encrypted.db")
+                    if (!testing) builder.openHelperFactory(IgnacioEncryptedRoom.factory(app, "checkpoints"))
+                    builder.build().also { instance = it }
+                }
             }
     }
 }
