@@ -70,7 +70,7 @@ data class SwarmCheckpointEntity(
     @Query("SELECT * FROM chat_lines ORDER BY rowid DESC")
     suspend fun allChatLines(): List<ChatLineEntity>
     // SQL-side filtering prevents loading the complete archive into Android heap.
-    @Query("SELECT * FROM task_summaries WHERE status = 'COMPLETED' AND (goal LIKE '%' || :term || '%' OR summary LIKE '%' || :term || '%') ORDER BY updatedAt DESC LIMIT :limit")
+    @Query("SELECT * FROM task_summaries WHERE status IN ('COMPLETED', 'CONVERSATION') AND (goal LIKE '%' || :term || '%' OR summary LIKE '%' || :term || '%') ORDER BY updatedAt DESC LIMIT :limit")
     suspend fun searchTaskSummaries(term: String, limit: Int): List<TaskSummaryEntity>
     @Query("SELECT * FROM chat_lines WHERE content LIKE '%' || :term || '%' ORDER BY rowid DESC LIMIT :limit")
     suspend fun searchChatLines(term: String, limit: Int): List<ChatLineEntity>
@@ -84,7 +84,7 @@ data class SwarmCheckpointEntity(
     @Query("SELECT substr(content, 1, 500) FROM chat_lines WHERE role = 'user' ORDER BY rowid DESC LIMIT 24")
     suspend fun recentUserExcerpts(): List<String>
 
-    @Query("SELECT substr(goal, 1, 500) || ': ' || substr(summary, 1, 900) FROM task_summaries WHERE status = 'COMPLETED' ORDER BY updatedAt DESC LIMIT 8")
+    @Query("SELECT substr(goal, 1, 500) || ': ' || substr(summary, 1, 900) FROM task_summaries WHERE status IN ('COMPLETED', 'CONVERSATION') ORDER BY updatedAt DESC LIMIT 8")
     suspend fun recentProjectExcerpts(): List<String>
     @Upsert suspend fun upsertSwarmCheckpoint(entity: SwarmCheckpointEntity)
     @Query("SELECT * FROM swarm_checkpoints WHERE taskId = :taskId")
