@@ -15,6 +15,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import org.ecangi.agent.execution.TaskExecutionEngine
+import org.ecangi.agent.execution.TaskExecutionWorker
 
 /** Native MediaStore scanning screen. Does not delete or mutate user content. */
 class DuplicateScanActivity : ComponentActivity() {
@@ -41,6 +46,8 @@ private fun DuplicateScanPanel(activity: DuplicateScanActivity) {
             else "Permission denied. You can grant photo access in Android Settings."
     }
     var scanJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var backgroundJob by remember { mutableStateOf<java.util.UUID?>(null) }
+    var backgroundStatus by remember { mutableStateOf("") }
     DisposableEffect(Unit) { onDispose { scanJob?.cancel() } }
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -72,6 +79,38 @@ private fun DuplicateScanPanel(activity: DuplicateScanActivity) {
             if (running) {
                 TextButton(onClick = { scanJob?.cancel() }) { Text("Cancel") }
             }
+        }
+        Button(onClick = {
+            val id = TaskExecutionEngine(activity).enqueue("scan duplicate images")
+            if (id == null) {
+                backgroundStatus = "Command not supported"
+            } else {
+                backgroundJob = id
+                backgroundStatus = "Background scan queued: $id"
+                scope.launch {
+                    WorkManager.getInstance(activity).getWorkInfoByIdFlow(id).collect { info ->
+                        if (info != null) {
+                            backgroundStatus = when (info.state) {
+                                WorkInfo.State.SUCCEEDED -> {
+                                    val data = info.outputData
+                                    "Background scan finished: indexed ${data.getInt(TaskExecutionWorker.KEY_INDEXED, 0)}, " +
+                                    "duplicates ${data.getInt(TaskExecutionWorker.KEY_DUPLICATES, 0)}, " +
+                                    "redundant bytes ${data.getLong(TaskExecutionWorker.KEY_REDUNDANT_BYTES, 0)}"
+                                }
+                                WorkInfo.State.FAILED -> "Background scan failed: ${info.outputData.getString(TaskExecutionWorker.KEY_ERROR)}"
+                                else -> "Background scan: ${info.state}"
+                            }
+                        }
+                    }
+                }
+            }
+        }, enabled = !running) { Text("Run background scan") }
+        if (backgroundJob != null) {
+            Text(backgroundStatus)
+            TextButton(onClick = {
+                backgroundJob?.let { TaskExecutionEngine(activity).cancel(it) }
+                backgroundStatus = "Cancellation requested"
+            }) { Text("Cancel background task") }
         }
         Text(status)
         if (running) {
