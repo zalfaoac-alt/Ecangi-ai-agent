@@ -7,7 +7,7 @@ plugins {
 }
 android {
     namespace = "org.ecangi.agent"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "org.ignacio.aiagent"
         minSdk = 26
