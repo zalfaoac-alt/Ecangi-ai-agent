@@ -302,7 +302,7 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                                 voiceLauncher.launch(intent)
                             }.onFailure { taskError = "Speech recognition unavailable" }
                         }, enabled = !state.busy) { Text("Voice") }
-                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
                         TextButton(
                             onClick = {
                                 scope.launch {
