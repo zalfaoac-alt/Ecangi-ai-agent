@@ -107,6 +107,7 @@ data class SwarmCheckpointEntity(
     @Upsert suspend fun upsertApprovalPlan(plan: ApprovalPlanEntity)
     @Query("SELECT * FROM memories ORDER BY createdAt") suspend fun allMemories(): List<MemoryEntity>
     @Query("SELECT * FROM memories WHERE kind = 'fact' ORDER BY createdAt DESC LIMIT 20") suspend fun recentFacts(): List<MemoryEntity>
+    @Query("SELECT * FROM memories WHERE kind = 'approved_fact' ORDER BY createdAt DESC LIMIT :limit") suspend fun recentApprovedFacts(limit: Int): List<MemoryEntity>
     @Query("SELECT * FROM task_events ORDER BY taskId, ordinal") suspend fun allTaskEvents(): List<TaskEventEntity>
     @Query("SELECT * FROM conversations ORDER BY updatedAt DESC") fun allConversations(): Flow<List<ConversationEntity>>
     @Query("SELECT * FROM conversations WHERE id = :id") suspend fun conversation(id: String): ConversationEntity?
