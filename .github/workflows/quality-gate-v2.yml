@@ -170,6 +170,9 @@ jobs:
           # Runner has ~6.7 GB free after SDK images; default userdata needs 7.3 GB.
           # Explicitly provision 3 GB to prevent emulator startup FATAL / boot timeout.
           disk-size: 3G
+          # Force the emulator's userdata image size at launch; the AVD config alone
+          # was ignored by the API 35 image in run 44366892428 (still requested 7.3 GB).
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -partition-size 3072
           disable-animations: true
           script: gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.security.SqlCipherRuntimeInstrumentedTest
       - name: Upload Android instrumented test evidence
