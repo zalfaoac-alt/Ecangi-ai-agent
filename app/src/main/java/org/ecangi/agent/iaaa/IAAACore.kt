@@ -22,6 +22,9 @@ interface LLMProvider {
     suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn
 }
 
+/** Marker for provider requests that must not be replayed after an uncertain timeout. */
+interface NonIdempotentModelProvider : LLMProvider
+
 interface NativeTool {
     val definition: ToolDefinition
     /** A tool implementation must validate its own argument schema and inputs. */
@@ -153,13 +156,28 @@ class NativeToolOrchestrator(
     }
 
     /**
-     * Inference POSTs are metered and non-idempotent. Retrying an ambiguous
-     * timeout can charge the owner twice. Read-only search retries at transport
-     * level; model completion attempts are intentionally issued once.
+     * Paid cloud calls are non-idempotent. Never repeat them on ambiguous IO
+     * failures; other explicitly non-metered/test providers preserve the
+     * existing bounded retry behavior for transient network faults.
      */
     private suspend fun completeWithRetry(messages: JSONArray, definitions: JSONArray,
-                                          choice: String): ModelTurn =
-        provider.complete(messages, definitions, choice)
+                                          choice: String): ModelTurn {
+        if (provider is NonIdempotentModelProvider)
+            return provider.complete(messages, definitions, choice)
+        var attempt = 0
+        while (true) {
+            try {
+                return provider.complete(messages, definitions, choice)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                attempt++
+                if (attempt >= 3 || Regex("HTTP (400|401|403|404|422|429)")
+                        .containsMatchIn(e.message.orEmpty())) throw e
+                delay(350L * attempt)
+            }
+        }
+    }
 
     /** Preserve evidence without presenting raw tool output as a verified research conclusion. */
     private fun partialAnswer(

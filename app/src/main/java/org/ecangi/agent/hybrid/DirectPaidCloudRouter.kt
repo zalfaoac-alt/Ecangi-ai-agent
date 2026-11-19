@@ -3,7 +3,7 @@ package org.ecangi.agent.hybrid
 import android.content.Context
 import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.GroqKeyStore
-import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.NonIdempotentModelProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.json.JSONArray
 
@@ -14,7 +14,7 @@ import org.json.JSONArray
 class DirectPaidCloudRouter(
     private val context: Context,
     private val service: CloudService
-) : LLMProvider {
+) : NonIdempotentModelProvider {
     override suspend fun complete(messages: JSONArray, tools: JSONArray,
                                   toolChoice: String): ModelTurn {
         val settings = MeteredCloudSettings(context)

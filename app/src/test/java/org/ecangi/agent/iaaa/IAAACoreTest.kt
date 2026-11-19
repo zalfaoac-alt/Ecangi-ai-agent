@@ -133,6 +133,22 @@ class IAAACoreTest {
         assertEquals("Verified synthesis with citations", result.text)
     }
 
+    @Test fun meteredProviderIsNotRetriedAfterUncertainNetworkFailure() = runBlocking {
+        val provider = object : NonIdempotentModelProvider {
+            var calls = 0
+            override suspend fun complete(messages: JSONArray, tools: JSONArray,
+                                          toolChoice: String): ModelTurn {
+                calls++
+                throw java.io.IOException("temporary timeout after transmission")
+            }
+        }
+        try {
+            NativeToolOrchestrator(provider, emptyList(), emptyMap()).run("Summarize a document")
+            fail("IOException expected")
+        } catch (_: java.io.IOException) { }
+        assertEquals(1, provider.calls)
+    }
+
     @Test fun networkFailureAfterEvidenceReturnsPartialReport() = runBlocking {
         val research = object : NativeTool {
             override val definition = ToolDefinition("web_search", "Search", JSONObject("""{"type":"object"}"""))
