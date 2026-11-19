@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
@@ -20,6 +21,7 @@ import com.google.android.gms.common.api.Scope
 @Composable
 fun GmailConnectionPanel(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val scope = remember { Scope("https://www.googleapis.com/auth/gmail.modify") }
     var status by remember { mutableStateOf(
         if (GmailSession.connected()) "Gmail linked for this session."
@@ -33,8 +35,22 @@ fun GmailConnectionPanel(onDismiss: () -> Unit) {
             }
             val key = result.accessToken.orEmpty()
             GmailSession.connect(key)
-            connected = true
-            status = "Gmail connected. Search/read/labels are available with owner safeguards."
+            status = "Google consent granted; verifying Gmail account…"
+            coroutineScope.launch {
+                try {
+                    val profile = GmailApi().get("/profile")
+                    val address = profile.optString("emailAddress")
+                    GmailSession.markVerifiedAccount(address)
+                    connected = true
+                    status = "Verified Gmail account: " + address +
+                        ". Search/read enabled. Label writes require two confirmations."
+                } catch (_: Exception) {
+                    GmailSession.disconnect()
+                    connected = false
+                    status = "Google consent received, but Gmail API profile could not be verified. " +
+                        "Check Gmail API enablement and Google Cloud OAuth configuration."
+                }
+            }
         } catch (_: Exception) {
             GmailSession.disconnect()
             connected = false

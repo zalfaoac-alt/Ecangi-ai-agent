@@ -148,12 +148,15 @@ private fun DuplicateScanPanel(activity: DuplicateScanActivity) {
                     Button(enabled = !running && Build.VERSION.SDK_INT >= 30,
                         onClick = {
                             try {
-                                check(Build.VERSION.SDK_INT >= 30)
-                                actionKind = "trash"
-                                val pending = MediaStore.createTrashRequest(
-                                    activity.contentResolver, redundant, true)
-                                androidMediaRequest.launch(IntentSenderRequest.Builder(
-                                    pending.intentSender).build())
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                    actionKind = "trash"
+                                    val pending = MediaStore.createTrashRequest(
+                                        activity.contentResolver, redundant.toMutableList(), true)
+                                    androidMediaRequest.launch(IntentSenderRequest.Builder(
+                                        pending.intentSender).build())
+                                } else {
+                                    status = "Android 11 or later is needed to move other apps' photos to Trash."
+                                }
                             } catch (e: Exception) {
                                 status = "Unable to request Trash: ${e.javaClass.simpleName}"
                             }
@@ -161,12 +164,15 @@ private fun DuplicateScanPanel(activity: DuplicateScanActivity) {
                     OutlinedButton(enabled = !running && Build.VERSION.SDK_INT >= 30,
                         onClick = {
                             try {
-                                check(Build.VERSION.SDK_INT >= 30)
-                                actionKind = "permanent delete"
-                                val pending = MediaStore.createDeleteRequest(
-                                    activity.contentResolver, redundant)
-                                androidMediaRequest.launch(IntentSenderRequest.Builder(
-                                    pending.intentSender).build())
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                    actionKind = "permanent delete"
+                                    val pending = MediaStore.createDeleteRequest(
+                                        activity.contentResolver, redundant.toMutableList())
+                                    androidMediaRequest.launch(IntentSenderRequest.Builder(
+                                        pending.intentSender).build())
+                                } else {
+                                    status = "Android 11 or later is needed for batch photo deletion."
+                                }
                             } catch (e: Exception) {
                                 status = "Unable to request deletion: ${e.javaClass.simpleName}"
                             }

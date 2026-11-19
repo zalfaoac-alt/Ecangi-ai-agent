@@ -127,6 +127,7 @@ class DurableOwnerApproval(
         dao.propose(UnifiedApprovalEntity(
             taskId, call.id, call.name, args,
             "Review exact proposed operation: " + call.name + " (" + args.take(800) + ")" +
+                (if (call.name.startsWith("gmail_")) " Account: " + GmailSession.account() else "") +
                 when (call.name) {
                     "remember_approved_fact" ->
                         " This approved fact will be indexed locally; no cloud request will be made."
