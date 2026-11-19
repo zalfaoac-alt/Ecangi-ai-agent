@@ -292,7 +292,7 @@ class CleanChatViewModel @JvmOverloads constructor(
                 val selected = existing.firstOrNull { it.id == remembered }
                     ?: existing.firstOrNull { it.title == "Clean V2" }
                     ?: existing.firstOrNull()
-                    ?: repository.create("New chat")
+                    ?: repository.create("Clean V2")
                 activateChat(selected.id)
                 repository.list().collect { mutableChats.value = it }
             } catch (e: Exception) {
