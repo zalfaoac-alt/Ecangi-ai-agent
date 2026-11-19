@@ -58,12 +58,14 @@ class OpenAiCompatibleNativeProvider(
             }
             require(HybridSettings.validEndpoint(endpoint)) { "Invalid cloud endpoint" }
             val body = JSONObject()
-                .put("model", settings.model(service))
+                .put("model", FreeEconomyPolicy.fixedFreeModel(service)
+                    ?: settings.model(service))
                 .put("messages", messages)
                 .put("max_tokens", 1400)
             if (tools.length() > 0 && toolChoice != "none") {
                 body.put("tools", tools).put("tool_choice", toolChoice)
             } else if (toolChoice == "required") error("No registered tools available")
+            // No paid model IDs or vendor-defined fallback arrays on any free route.
             val request = Request.Builder()
                 .url(endpoint.trimEnd('/') + "/chat/completions")
                 .header("Authorization", "Bearer $secret")

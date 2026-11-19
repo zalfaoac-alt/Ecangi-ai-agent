@@ -16,6 +16,7 @@ import org.ecangi.agent.cognitive.CognitiveResultAuditor
 import org.ecangi.agent.cognitive.CognitiveOutcome
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
 import org.ecangi.agent.hybrid.HybridBrainRouter
+import org.ecangi.agent.hybrid.NoFreeCapacityException
 import org.ecangi.agent.hybrid.HybridEngine
 import org.ecangi.agent.local.LocalGgufProvider
 import org.ecangi.agent.iaaa.DeepSeekNativeProvider
@@ -59,6 +60,11 @@ class AutonomousTaskWorker(context: Context, params: WorkerParameters) : Corouti
                 result = CognitiveResultAuditor.report(answer).take(12000),
                 updatedAt = System.currentTimeMillis()))
             if (audit.outcome == CognitiveOutcome.TOOL_FAILED) Result.failure() else Result.success()
+        } catch (e: NoFreeCapacityException) {
+            dao.upsert(saved.copy(state = "REPORTED",
+                result = e.message.orEmpty().take(12000),
+                updatedAt = System.currentTimeMillis()))
+            Result.success()
         } catch (e: kotlinx.coroutines.CancellationException) {
             dao.upsert(saved.copy(state = "CANCELLED", result = "Task cancelled",
                 updatedAt = System.currentTimeMillis()))

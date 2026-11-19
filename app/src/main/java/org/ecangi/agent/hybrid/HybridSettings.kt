@@ -8,7 +8,9 @@ enum class HybridMode { AUTO, ONLINE, OFFLINE }
 enum class CloudService(val keyStoreId: String, val defaultModel: String, val baseUrl: String) {
     GEMINI("gemini", "gemini-2.5-flash", "https://generativelanguage.googleapis.com/v1beta/openai"),
     DEEPSEEK("deepseek", "deepseek-chat", "https://api.deepseek.com/v1"),
-    OPENAI("openai", "gpt-4.1-mini", "https://api.openai.com/v1")
+    OPENAI("openai", "gpt-4.1-mini", "https://api.openai.com/v1"),
+    OPENROUTER_FREE("openrouter", "openrouter/free", "https://openrouter.ai/api/v1"),
+    GROQ_FREE("groq", "openai/gpt-oss-120b", "https://api.groq.com/openai/v1")
 }
 enum class HybridEngine { CLOUD, LOCAL }
 
@@ -61,8 +63,8 @@ class HybridSettings(context: Context) {
     }
 
     fun service(): CloudService = runCatching {
-        CloudService.valueOf(prefs.getString("service", CloudService.DEEPSEEK.name)
-            ?: CloudService.DEEPSEEK.name)
+        CloudService.valueOf(prefs.getString("service", CloudService.OPENROUTER_FREE.name)
+            ?: CloudService.OPENROUTER_FREE.name)
     }.getOrDefault(CloudService.DEEPSEEK)
 
     fun setService(value: CloudService) {

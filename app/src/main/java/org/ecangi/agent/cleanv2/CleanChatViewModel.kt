@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import java.io.IOException
 import org.ecangi.agent.hybrid.HybridBrainRouter
+import org.ecangi.agent.hybrid.NoFreeCapacityException
 import org.ecangi.agent.hybrid.HybridEngine
 import org.ecangi.agent.hybrid.HybridMode
 import org.ecangi.agent.hybrid.HybridSettings
@@ -432,6 +433,15 @@ class CleanChatViewModel @JvmOverloads constructor(
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
+            } catch (e: NoFreeCapacityException) {
+                // Keep recommended financial options user-facing even if
+                // an injected (non-WorkManager) responder is selected.
+                val current = chatId
+                if (current != null) {
+                    repository.append(current,
+                        ChatLine("assistant", e.message.orEmpty().take(12000)))
+                } else mutableState.value = mutableState.value.copy(
+                    error = "Free options unavailable. Check Settings.")
             } catch (e: Exception) {
                 // Log the full exception locally; never log prompts, responses or API credentials.
                 Log.e("IgnacioCleanV2", "Chat request failed: ${e.javaClass.simpleName}", e)

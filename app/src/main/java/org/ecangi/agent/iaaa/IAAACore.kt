@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.CancellationException
+import org.ecangi.agent.hybrid.NoFreeCapacityException
 import org.ecangi.agent.cognitive.IgnacioCapabilityManifest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -98,6 +99,8 @@ class NativeToolOrchestrator(
             val reply = try {
                 completeWithRetry(messages, definitions, choice)
             } catch (e: CancellationException) {
+                throw e
+            } catch (e: NoFreeCapacityException) {
                 throw e
             } catch (e: Exception) {
                 if (observations.isEmpty()) throw e

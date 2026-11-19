@@ -26,51 +26,51 @@ object HybridNetwork {
     }
 }
 
-data class HybridDecision(val mode: HybridMode, val engine: HybridEngine,
-                          val service: CloudService)
+data class HybridDecision(
+    val mode: HybridMode,
+    val engine: HybridEngine,
+    val service: CloudService,
+    val noChargeProviders: List<CloudService> = emptyList()
+)
 
 /**
- * Snapshot routing once per task so explicit ONLINE never unexpectedly sends
- * the same request to another provider. AUTO can recover locally only if the
- * network is actually lost while a cloud completion is in flight.
+ * A payment-capable API key never authorizes API expenditure. In AUTO and
+ * ONLINE, only owner-attested zero-charge services may be called.
+ *
+ * OFFLINE is fully isolated. LOCAL is initialized lazily when chosen.
+ * If no free cloud routes are ready, AUTO chooses installed local GGUF;
+ * ONLINE returns a no-spend recommendation instead of starting billing.
  */
 object HybridBrainRouter {
     fun decide(context: Context): HybridDecision {
-        val config = HybridSettings(context)
-        val service = config.service()
-        val keyPresent = if (config.mode() == HybridMode.OFFLINE) false else
-            GroqKeyStore(context, service.keyStoreId).read().isNotBlank()
-        val localPresent = LocalModelStore(context).installed() != null
-        val engine = HybridPolicy.select(config.mode(), HybridNetwork.connected(context),
-            keyPresent, localPresent)
-        return HybridDecision(config.mode(), engine, service)
-    }
-
-    fun provider(context: Context, decision: HybridDecision): LLMProvider = when (decision.engine) {
-        HybridEngine.LOCAL -> LocalGgufProvider(context)
-        HybridEngine.CLOUD -> HybridCloudWithLossFallback(context, decision)
-    }
-}
-
-private class HybridCloudWithLossFallback(
-    private val context: Context, private val decision: HybridDecision
-) : LLMProvider {
-    private val cloud = OpenAiCompatibleNativeProvider(
-        key = { GroqKeyStore(context, decision.service.keyStoreId).read() },
-        service = decision.service,
-        settings = HybridSettings(context)
-    )
-    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
-        return try {
-            cloud.complete(messages, tools, toolChoice)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            // Never downgrade to local on auth, billing, quota or provider errors.
-            // Only a genuine loss of Android's validated network permits AUTO fallback.
-            if (decision.mode != HybridMode.AUTO || HybridNetwork.connected(context) ||
-                LocalModelStore(context).installed() == null) throw e
-            LocalGgufProvider(context).complete(messages, JSONArray(), "none")
+        val settings = HybridSettings(context)
+        val mode = settings.mode()
+        val selected = settings.service()
+        if (mode == HybridMode.OFFLINE) {
+            check(LocalModelStore(context).installed() != null) {
+                "LOCAL_GGUF_NOT_INSTALLED"
+            }
+            return HybridDecision(mode, HybridEngine.LOCAL, selected)
         }
+        val online = HybridNetwork.connected(context)
+        val free = FreeEconomySettings(context).candidates(selected, online)
+        if (free.isNotEmpty()) {
+            return HybridDecision(mode, HybridEngine.CLOUD, free.first(), free)
+        }
+        if (mode == HybridMode.AUTO && LocalModelStore(context).installed() != null) {
+            return HybridDecision(mode, HybridEngine.LOCAL, selected)
+        }
+        throw NoFreeCapacityException(
+            if (!online) "No validated internet connection or local GGUF installed."
+            else "Configure a free plan in Settings or import GGUF. " +
+                "No paid API was automatically contacted.")
     }
+
+    fun provider(context: Context, decision: HybridDecision): LLMProvider =
+        when (decision.engine) {
+            HybridEngine.LOCAL -> LocalGgufProvider(context)
+            HybridEngine.CLOUD -> FreeCloudRouter(
+                context, decision.noChargeProviders,
+                allowLocalFallback = decision.mode == HybridMode.AUTO)
+        }
 }

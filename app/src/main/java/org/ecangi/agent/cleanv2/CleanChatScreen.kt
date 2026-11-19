@@ -45,6 +45,8 @@ import org.ecangi.agent.cognitive.AuthorizedFolderBridge
 import org.ecangi.agent.hybrid.HybridSettings
 import org.ecangi.agent.hybrid.HybridMode
 import org.ecangi.agent.hybrid.CloudService
+import org.ecangi.agent.hybrid.FreeEconomyPolicy
+import org.ecangi.agent.hybrid.FreeEconomySettings
 import org.ecangi.agent.web.SearxngConfiguration
 import org.ecangi.agent.free.WorkflowProfile
 import org.ecangi.agent.export.LocalDocumentExporter
@@ -111,6 +113,9 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val context = LocalContext.current
     var hybridMode by remember(context) { mutableStateOf(HybridSettings(context).mode()) }
     var selectedCloud by remember(context) { mutableStateOf(HybridSettings(context).service()) }
+    var freeOptInDraft by remember(context) {
+        mutableStateOf(FreeEconomySettings(context).enabled(HybridSettings(context).service()))
+    }
     var cloudModelDraft by remember(context) { mutableStateOf(HybridSettings(context).model()) }
     var endpointDraft by remember(context) { mutableStateOf(HybridSettings(context).endpoint()) }
     var taskError by remember { mutableStateOf("") }
@@ -231,7 +236,9 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
         val config = HybridSettings(context)
         hybridMode = config.mode()
         selectedCloud = config.service()
-        cloudModelDraft = config.model(selectedCloud)
+        cloudModelDraft = FreeEconomyPolicy.fixedFreeModel(selectedCloud)
+            ?: config.model(selectedCloud)
+        freeOptInDraft = FreeEconomySettings(context).enabled(selectedCloud)
         endpointDraft = config.endpoint()
         keyDraft = ""
         searxngDraft = SearxngConfiguration(context).endpoint()
@@ -297,9 +304,10 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                                     style = MaterialTheme.typography.labelSmall) })
                         }
                     }
-                    Text("Auto uses the selected cloud provider when connected; " +
-                        "falls back to local GGUF without internet. Online requires cloud. " +
-                        "Offline is isolated with no registered execution tools.",
+                    Text("Auto tries only explicitly enabled free-plan AI providers; " +
+                        "if they fail, it tries other enabled free options, then local GGUF. " +
+                        "Online uses no-charge cloud only; it never silently calls paid APIs. " +
+                        "Offline runs GGUF without cloud tools.",
                         style = MaterialTheme.typography.bodySmall)
                     Divider()
                     Text("Cloud provider", style = MaterialTheme.typography.titleSmall)
@@ -309,7 +317,9 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             FilterChip(selected = selectedCloud == cloud,
                                 onClick = {
                                     selectedCloud = cloud
-                                    cloudModelDraft = HybridSettings(context).model(cloud)
+                                    cloudModelDraft = FreeEconomyPolicy.fixedFreeModel(cloud)
+                                        ?: HybridSettings(context).model(cloud)
+                                    freeOptInDraft = FreeEconomySettings(context).enabled(cloud)
                                     keyDraft = ""
                                 },
                                 label = { Text(cloud.name, style = MaterialTheme.typography.labelSmall) })
@@ -330,18 +340,44 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     TextButton(onClick = {
                         try {
                             GroqKeyStore(context, selectedCloud.keyStoreId).clear()
+                            if (FreeEconomyPolicy.allowed(selectedCloud)) {
+                                FreeEconomySettings(context).setEnabled(selectedCloud, false)
+                                freeOptInDraft = false
+                            }
                             keyDraft = ""
                             settingsError = "Saved key deleted for " + selectedCloud.name
                         } catch (_: Exception) {
                             settingsError = "Could not delete the selected encrypted key."
                         }
                     }) { Text("Remove saved " + selectedCloud.name + " key") }
-                    OutlinedTextField(
-                        value = cloudModelDraft,
-                        onValueChange = { cloudModelDraft = it.take(96) },
-                        label = { Text("Cloud model identifier") },
-                        singleLine = true, modifier = Modifier.fillMaxWidth()
-                    )
+                    if (FreeEconomyPolicy.allowed(selectedCloud)) {
+                        Text("Free-plan model locked to: " +
+                            FreeEconomyPolicy.fixedFreeModel(selectedCloud),
+                            style = MaterialTheme.typography.bodySmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = freeOptInDraft,
+                                onCheckedChange = { freeOptInDraft = it })
+                            Text("I confirmed this account has an unbilled free tier " +
+                                "and authorize my prompts/context to this provider.",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("A stored API key alone never activates AI calls. " +
+                            "Free-plan selection is not a vendor-side spend limit; " +
+                            "check that the provider cannot auto-charge your account. " +
+                            "Other enabled free providers are used automatically on quota errors.",
+                            style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text("Paid/metered provider: saved for reference only. " +
+                            "Automatic API calls are BLOCKED; no paid activation is supported.",
+                            style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(
+                            value = cloudModelDraft,
+                            onValueChange = { cloudModelDraft = it.take(96) },
+                            label = { Text("Paid model identifier (not auto-invoked)") },
+                            singleLine = true, modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     if (selectedCloud == CloudService.OPENAI) {
                         OutlinedTextField(
                             value = endpointDraft,
@@ -395,12 +431,22 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             }
                         }
                         val config = HybridSettings(context)
+                        // Do not allow opting into a free route without a saved key.
+                        if (freeOptInDraft && FreeEconomyPolicy.allowed(selectedCloud)) {
+                            require(keyDraft.isNotBlank() ||
+                                GroqKeyStore(context, selectedCloud.keyStoreId).read().isNotBlank()) {
+                                "Save a provider API key before enabling its free route"
+                            }
+                        }
                         // Save nonsecret settings; store a new key ONLY after owner taps Save.
                         if (keyDraft.isNotBlank()) {
                             GroqKeyStore(context, selectedCloud.keyStoreId).save(keyDraft.trim())
                         }
                         config.setModel(selectedCloud, cloudModelDraft)
                         if (selectedCloud == CloudService.OPENAI) config.setEndpoint(endpointDraft)
+                        if (FreeEconomyPolicy.allowed(selectedCloud)) {
+                            FreeEconomySettings(context).setEnabled(selectedCloud, freeOptInDraft)
+                        }
                         config.setService(selectedCloud)
                         config.setMode(hybridMode)
                         SearxngConfiguration(context).setEndpoint(searxngDraft)
