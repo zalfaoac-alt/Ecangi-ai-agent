@@ -29,7 +29,15 @@ class SearxngConfiguration(private val context: Context) {
     private val prefs get() =
         context.getSharedPreferences("ignacio_public_search", Context.MODE_PRIVATE)
 
+    /** Built-in candidates are publicly listed but JSON API availability is not guaranteed. */
     fun endpoint(): String = prefs.getString("searxng", "").orEmpty()
+        .ifBlank { DEFAULT_HOSTS.first() }
+
+    fun candidates(): List<String> {
+        val override = prefs.getString("searxng", "").orEmpty().trim().trimEnd('/')
+        return (listOfNotNull(override.takeIf { it.isNotBlank() }) + DEFAULT_HOSTS)
+            .distinct().filter(::isSafeEndpoint)
+    }
 
     fun setEndpoint(value: String) {
         val sanitized = value.trim().trimEnd('/')
@@ -42,6 +50,7 @@ class SearxngConfiguration(private val context: Context) {
     }
 
     companion object {
+        val DEFAULT_HOSTS = listOf("https://searx.be", "https://search.ononoki.org")
         fun isSafeEndpoint(value: String): Boolean {
             return try {
                 val uri = URI(value)
@@ -87,11 +96,11 @@ class OpenSearxResearchTool(
             }
         })
         .followRedirects(false).followSslRedirects(false)
-        .callTimeout(18, TimeUnit.SECONDS).build()
+        .callTimeout(10, TimeUnit.SECONDS).build()
 
     override val definition = ToolDefinition(
         "search_and_index_public_web",
-        "Search public web sources through an owner-configured SearXNG HTTPS JSON API (or keyless public search); read up to three source pages and store unverified excerpts in local encrypted searchable memory. Internet connection required.",
+        "Search public sources through built-in SearXNG candidates or a custom HTTPS host. Try a bounded failover, then independent keyless search. Read up to three source pages, cross-reference text and index excerpts in encrypted Room. Public websites may refuse JSON API access.",
         JSONObject("""{"type":"object","properties":{"query":{"type":"string"},"max_sources":{"type":"integer","minimum":1,"maximum":3}},"required":["query"],"additionalProperties":false}""")
     )
 
@@ -100,16 +109,7 @@ class OpenSearxResearchTool(
         val count = arguments.optInt("max_sources", 3)
         require(arguments.has("query") && arguments.length() in 1..2 &&
             query.length in 3..200 && count in 1..3)
-        val configured = endpointConfig.endpoint()
-        val result = if (configured.isNotBlank()) {
-            try { searchSearxng(configured, query) }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) {
-                // Never represent a SearXNG failure as success.
-                JSONObject(publicSearch.execute(JSONObject().put("query", query)))
-                    .put("note", "Configured SearXNG unavailable; public search fallback used")
-            }
-        } else JSONObject(publicSearch.execute(JSONObject().put("query", query)))
+        val result = searchWithFailover(query)
         val sources = result.optJSONArray("results") ?: JSONArray()
         val inspected = JSONArray()
         val errors = JSONArray()
@@ -146,6 +146,31 @@ class OpenSearxResearchTool(
             .put("failedSources", errors)
             .put("note", "Only fetched public-page excerpts are indexed; neither search results nor page content are fact-checked.")
             .toString()
+    }
+
+    /** Fixed candidate order: owner's HTTPS host first, then public inventory hosts. */
+    private suspend fun searchWithFailover(query: String): JSONObject {
+        val errors = JSONArray()
+        for (host in endpointConfig.candidates()) {
+            try {
+                val search = searchSearxng(host, query)
+                if ((search.optJSONArray("results")?.length() ?: 0) > 0)
+                    return search.put("instance", host)
+                errors.put(JSONObject().put("host", host).put("reason", "NO_RESULTS"))
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                val http = Regex("SearXNG HTTP (\\d{3})").find(e.message.orEmpty())
+                    ?.groupValues?.getOrNull(1)?.toIntOrNull()
+                errors.put(JSONObject().put("host", host).put("reason",
+                    if (http != null) "HTTP $http" else e.javaClass.simpleName))
+                // 429 is a rate-limit signal, not permission to evade throttling.
+                if (http == 429) break
+            }
+        }
+        val alternate = JSONObject(publicSearch.execute(JSONObject().put("query", query)))
+        alternate.put("searxngFailures", errors)
+        return alternate.put("note", "SearXNG unavailable or JSON API not allowed; " +
+            "independent keyless search used. No CAPTCHA or rate limits were bypassed.")
     }
 
     private fun searchSearxng(base: String, query: String): JSONObject {

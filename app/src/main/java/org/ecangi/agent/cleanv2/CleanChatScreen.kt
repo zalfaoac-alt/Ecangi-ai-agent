@@ -47,6 +47,8 @@ import org.ecangi.agent.hybrid.HybridMode
 import org.ecangi.agent.hybrid.CloudService
 import org.ecangi.agent.hybrid.FreeEconomyPolicy
 import org.ecangi.agent.hybrid.FreeEconomySettings
+import org.ecangi.agent.hybrid.MeteredCloudSettings
+import org.ecangi.agent.hybrid.MeteredCloudPolicy
 import org.ecangi.agent.web.SearxngConfiguration
 import org.ecangi.agent.free.WorkflowProfile
 import org.ecangi.agent.export.LocalDocumentExporter
@@ -58,6 +60,7 @@ import org.ecangi.agent.SovereignDatabase
 import org.ecangi.agent.execution.UnifiedTaskEngine
 import org.ecangi.agent.gmail.GmailConnectionPanel
 import org.ecangi.agent.media.DuplicateScanActivity
+import org.ecangi.agent.media.MediaReviewActivity
 
 class CleanChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -113,9 +116,13 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val context = LocalContext.current
     var hybridMode by remember(context) { mutableStateOf(HybridSettings(context).mode()) }
     var selectedCloud by remember(context) { mutableStateOf(HybridSettings(context).service()) }
-    var freeOptInDraft by remember(context) {
-        mutableStateOf(FreeEconomySettings(context).enabled(HybridSettings(context).service()))
+    var paidConsentDraft by remember(context) {
+        mutableStateOf(MeteredCloudSettings(context).authorized(HybridSettings(context).service()))
     }
+    var dailyLimitDraft by remember(context) {
+        mutableIntStateOf(MeteredCloudSettings(context).dailyCallLimit(HybridSettings(context).service()))
+    }
+    var showPaidConfirm by remember { mutableStateOf(false) }
     var cloudModelDraft by remember(context) { mutableStateOf(HybridSettings(context).model()) }
     var endpointDraft by remember(context) { mutableStateOf(HybridSettings(context).endpoint()) }
     var taskError by remember { mutableStateOf("") }
@@ -236,9 +243,9 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
         val config = HybridSettings(context)
         hybridMode = config.mode()
         selectedCloud = config.service()
-        cloudModelDraft = FreeEconomyPolicy.fixedFreeModel(selectedCloud)
-            ?: config.model(selectedCloud)
-        freeOptInDraft = FreeEconomySettings(context).enabled(selectedCloud)
+        cloudModelDraft = config.model(selectedCloud)
+        paidConsentDraft = MeteredCloudSettings(context).authorized(selectedCloud)
+        dailyLimitDraft = MeteredCloudSettings(context).dailyCallLimit(selectedCloud)
         endpointDraft = config.endpoint()
         keyDraft = ""
         searxngDraft = SearxngConfiguration(context).endpoint()
@@ -295,31 +302,22 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
             text = {
                 Column(Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Mode", style = MaterialTheme.typography.titleSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        HybridMode.entries.forEach { choice ->
-                            FilterChip(selected = hybridMode == choice,
-                                onClick = { hybridMode = choice },
-                                label = { Text(choice.name.lowercase().replaceFirstChar { it.uppercase() },
-                                    style = MaterialTheme.typography.labelSmall) })
-                        }
-                    }
-                    Text("Auto tries only explicitly enabled free-plan AI providers; " +
-                        "if they fail, it tries other enabled free options, then local GGUF. " +
-                        "Online uses no-charge cloud only; it never silently calls paid APIs. " +
-                        "Offline runs GGUF without cloud tools.",
+                    Text("Paid Cloud Direct — Online only",
+                        style = MaterialTheme.typography.titleSmall)
+                    Text("Cloud-only preview: no free-provider rotation and no GGUF loading. " +
+                        "API calls may incur charges; explicitly authorize the selected metered account.",
                         style = MaterialTheme.typography.bodySmall)
                     Divider()
                     Text("Cloud provider", style = MaterialTheme.typography.titleSmall)
                     Row(Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        CloudService.entries.forEach { cloud ->
+                        MeteredCloudPolicy.services.forEach { cloud ->
                             FilterChip(selected = selectedCloud == cloud,
                                 onClick = {
                                     selectedCloud = cloud
-                                    cloudModelDraft = FreeEconomyPolicy.fixedFreeModel(cloud)
-                                        ?: HybridSettings(context).model(cloud)
-                                    freeOptInDraft = FreeEconomySettings(context).enabled(cloud)
+                                    cloudModelDraft = HybridSettings(context).model(cloud)
+                                    paidConsentDraft = MeteredCloudSettings(context).authorized(cloud)
+                                    dailyLimitDraft = MeteredCloudSettings(context).dailyCallLimit(cloud)
                                     keyDraft = ""
                                 },
                                 label = { Text(cloud.name, style = MaterialTheme.typography.labelSmall) })
@@ -340,44 +338,37 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     TextButton(onClick = {
                         try {
                             GroqKeyStore(context, selectedCloud.keyStoreId).clear()
-                            if (FreeEconomyPolicy.allowed(selectedCloud)) {
-                                FreeEconomySettings(context).setEnabled(selectedCloud, false)
-                                freeOptInDraft = false
-                            }
+                            MeteredCloudSettings(context)
+                                .setAuthorization(selectedCloud, false, dailyLimitDraft)
+                            paidConsentDraft = false
                             keyDraft = ""
                             settingsError = "Saved key deleted for " + selectedCloud.name
                         } catch (_: Exception) {
                             settingsError = "Could not delete the selected encrypted key."
                         }
                     }) { Text("Remove saved " + selectedCloud.name + " key") }
-                    if (FreeEconomyPolicy.allowed(selectedCloud)) {
-                        Text("Free-plan model locked to: " +
-                            FreeEconomyPolicy.fixedFreeModel(selectedCloud),
+                    OutlinedTextField(value = cloudModelDraft,
+                        onValueChange = { cloudModelDraft = it.take(96) },
+                        label = { Text("Paid model identifier") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = paidConsentDraft,
+                            onCheckedChange = { paidConsentDraft = it })
+                        Text("I request access to metered API calls for this provider.",
                             style = MaterialTheme.typography.bodySmall)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = freeOptInDraft,
-                                onCheckedChange = { freeOptInDraft = it })
-                            Text("I confirmed this account has an unbilled free tier " +
-                                "and authorize my prompts/context to this provider.",
-                                style = MaterialTheme.typography.bodySmall)
-                        }
-                        Text("A stored API key alone never activates AI calls. " +
-                            "Free-plan selection is not a vendor-side spend limit; " +
-                            "check that the provider cannot auto-charge your account. " +
-                            "Other enabled free providers are used automatically on quota errors.",
-                            style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        Text("Paid/metered provider: saved for reference only. " +
-                            "Automatic API calls are BLOCKED; no paid activation is supported.",
-                            style = MaterialTheme.typography.bodySmall)
-                        OutlinedTextField(
-                            value = cloudModelDraft,
-                            onValueChange = { cloudModelDraft = it.take(96) },
-                            label = { Text("Paid model identifier (not auto-invoked)") },
-                            singleLine = true, modifier = Modifier.fillMaxWidth()
-                        )
                     }
+                    Text("Local per-provider UTC daily request allowance (not USD):",
+                        style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(5, 10, 20, 50).forEach { value ->
+                            FilterChip(selected = dailyLimitDraft == value,
+                                onClick = { dailyLimitDraft = value },
+                                label = { Text(value.toString()) })
+                        }
+                    }
+                    Text("Set a hard vendor-side spend limit. An app call-count " +
+                        "limit is NOT a financial ceiling because token and tool costs vary.",
+                        style = MaterialTheme.typography.bodySmall)
                     if (selectedCloud == CloudService.OPENAI) {
                         OutlinedTextField(
                             value = endpointDraft,
@@ -391,78 +382,83 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         "Android encrypted preferences; never inside the APK.",
                         style = MaterialTheme.typography.bodySmall)
                     Divider()
-                    Text("Offline llama.cpp / GGUF",
-                        style = MaterialTheme.typography.titleSmall)
-                    Text(localStatus, style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = {
-                        modelPicker.launch(arrayOf("*/*"))
-                    }) { Text("Import local .gguf model") }
-                    TextButton(onClick = {
-                        context.startActivity(Intent(Intent.ACTION_VIEW,
-                            Uri.parse("https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF")))
-                    }) { Text("Small GGUF model reference") }
-                    Text("The GGUF model is selected manually, remains in private storage, " +
-                        "and runs on CPU without cloud. It is not bundled with the APK.",
-                        style = MaterialTheme.typography.bodySmall)
-                    Divider()
                     OutlinedTextField(
                         value = searxngDraft,
                         onValueChange = { searxngDraft = it.take(400) },
-                        label = { Text("Public HTTPS SearXNG URL (optional)") },
+                        label = { Text("Custom SearXNG (optional; built-in fallback enabled)") },
                         singleLine = true, modifier = Modifier.fillMaxWidth()
                     )
-                    Text("Web search contacts public sites; only fetched page extracts are " +
-                        "indexed in local encrypted Room. Offline mode performs no web searches.",
+                    Text("Built-in public SearXNG addresses are tried with bounded failover. " +
+                        "They can refuse scripted JSON queries. Extracted pages are " +
+                        "saved to encrypted Room.",
                         style = MaterialTheme.typography.bodySmall)
                     if (settingsError.isNotBlank()) {
                         Text(settingsError, color = MaterialTheme.colorScheme.error)
                     }
                 }
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    try {
-                        require(HybridSettings.validModel(cloudModelDraft)) {
-                            "Enter a valid model name"
-                        }
-                        if (selectedCloud == CloudService.OPENAI) {
-                            require(HybridSettings.validEndpoint(endpointDraft)) {
-                                "Enter a public HTTPS endpoint"
-                            }
-                        }
+            confirmButton = { TextButton(onClick = {
+                try {
+                    require(MeteredCloudPolicy.eligible(selectedCloud))
+                    require(HybridSettings.validModel(cloudModelDraft))
+                    if (selectedCloud == CloudService.OPENAI)
+                        require(HybridSettings.validEndpoint(endpointDraft))
+                    if (paidConsentDraft) showPaidConfirm = true
+                    else {
+                        MeteredCloudSettings(context)
+                            .setAuthorization(selectedCloud, false, dailyLimitDraft)
+                        if (keyDraft.isNotBlank()) GroqKeyStore(context, selectedCloud.keyStoreId)
+                            .save(keyDraft.trim())
                         val config = HybridSettings(context)
-                        // Do not allow opting into a free route without a saved key.
-                        if (freeOptInDraft && FreeEconomyPolicy.allowed(selectedCloud)) {
-                            require(keyDraft.isNotBlank() ||
-                                GroqKeyStore(context, selectedCloud.keyStoreId).read().isNotBlank()) {
-                                "Save a provider API key before enabling its free route"
-                            }
-                        }
-                        // Save nonsecret settings; store a new key ONLY after owner taps Save.
-                        if (keyDraft.isNotBlank()) {
-                            GroqKeyStore(context, selectedCloud.keyStoreId).save(keyDraft.trim())
-                        }
-                        config.setModel(selectedCloud, cloudModelDraft)
-                        if (selectedCloud == CloudService.OPENAI) config.setEndpoint(endpointDraft)
-                        if (FreeEconomyPolicy.allowed(selectedCloud)) {
-                            FreeEconomySettings(context).setEnabled(selectedCloud, freeOptInDraft)
-                        }
                         config.setService(selectedCloud)
-                        config.setMode(hybridMode)
+                        config.setModel(selectedCloud, cloudModelDraft)
+                        config.setMode(HybridMode.ONLINE)
+                        if (selectedCloud == CloudService.OPENAI) config.setEndpoint(endpointDraft)
                         SearxngConfiguration(context).setEndpoint(searxngDraft)
                         keyDraft = ""
-                        settingsError = ""
                         showSettings = false
-                    } catch (e: Exception) {
-                        settingsError = e.message.orEmpty().take(160)
                     }
-                }) { Text("Save") }
-            },
+                } catch (e: Exception) { settingsError = e.message.orEmpty().take(180) }
+            }) { Text("Save settings") } },
             dismissButton = {
                 TextButton(onClick = { keyDraft = ""; showSettings = false }) {
                     Text("Cancel")
                 }
             }
+        )
+    }
+    if (showPaidConfirm) {
+        AlertDialog(
+            onDismissRequest = { showPaidConfirm = false },
+            title = { Text("Final confirmation — paid API") },
+            text = { Text("Authorize metered API requests to " + selectedCloud.name +
+                " / " + cloudModelDraft + " with a local allowance of " +
+                dailyLimitDraft + " calls per UTC day? This is not a USD spend cap. " +
+                "Your provider may bill separately; configure an actual account-side " +
+                "budget before authorizing. No payment or purchase is initiated here.") },
+            confirmButton = { TextButton(onClick = {
+                try {
+                    if (keyDraft.isNotBlank()) GroqKeyStore(context, selectedCloud.keyStoreId)
+                        .save(keyDraft.trim())
+                    val config = HybridSettings(context)
+                    config.setService(selectedCloud)
+                    config.setModel(selectedCloud, cloudModelDraft)
+                    config.setMode(HybridMode.ONLINE)
+                    if (selectedCloud == CloudService.OPENAI) config.setEndpoint(endpointDraft)
+                    SearxngConfiguration(context).setEndpoint(searxngDraft)
+                    MeteredCloudSettings(context).setAuthorization(
+                        selectedCloud, true, dailyLimitDraft)
+                    keyDraft = ""
+                    showPaidConfirm = false
+                    showSettings = false
+                    settingsError = ""
+                } catch (e: Exception) {
+                    settingsError = e.message.orEmpty().take(180)
+                    showPaidConfirm = false
+                }
+            }) { Text("Authorize metered calls") } },
+            dismissButton = { TextButton(onClick = { showPaidConfirm = false }) {
+                Text("Cancel") } }
         )
     }
     if (showGmailDialog) {
@@ -487,25 +483,8 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             color = MaterialTheme.colorScheme.primary)
                         Text("AI agent", style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            HybridMode.entries.forEach { choice ->
-                                FilterChip(selected = hybridMode == choice,
-                                    onClick = {
-                                        try {
-                                            HybridSettings(context).setMode(choice)
-                                            hybridMode = choice
-                                            taskError = ""
-                                        } catch (_: Exception) {
-                                            taskError = "Could not update routing mode."
-                                        }
-                                    },
-                                    label = {
-                                        Text(choice.name.lowercase().replaceFirstChar { it.uppercase() },
-                                            style = MaterialTheme.typography.labelSmall)
-                                    },
-                                    modifier = Modifier.height(32.dp))
-                            }
-                        }
+                        Text("Paid cloud · " + selectedCloud.name,
+                            style = MaterialTheme.typography.labelSmall)
                     }
                     Box {
                         IconButton(onClick = { overflowOpen = true },
@@ -520,6 +499,11 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                                 onClick = { overflowOpen = false; showPluginHub = true })
                             DropdownMenuItem(text = { Text("Connect Gmail (OAuth2)") },
                                 onClick = { overflowOpen = false; showGmailDialog = true })
+                            DropdownMenuItem(text = { Text("Review large photos and videos") },
+                                onClick = {
+                                    overflowOpen = false
+                                    context.startActivity(Intent(context, MediaReviewActivity::class.java))
+                                })
                             DropdownMenuItem(text = { Text("Manage duplicate photos") },
                                 onClick = {
                                     overflowOpen = false

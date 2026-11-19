@@ -28,8 +28,13 @@ object ChatPresentation {
         "(?i)Tool receipts?\\s*:\\s*\\d+\\s+(?:successful|completed)" +
             "[^\\n]*")
 
+    private val thinkingBlocks = Regex("(?is)<think>.*?</think>")
+    private val protocolFragments = Regex("(?m)^\\s*(?:<\\|im_start\\|>|<\\|im_end\\|>|" +
+        "<\\|assistant\\|>|<\\|end\\|>).*?$")
+
     fun visible(raw: String): String {
-        val filtered = raw.lineSequence()
+        val sanitized = raw.replace(thinkingBlocks, "").replace(protocolFragments, "")
+        val filtered = sanitized.lineSequence()
             .filterNot(::isTechnicalLine)
             .joinToString("\n")
             .replace(inlineReceipt, "")

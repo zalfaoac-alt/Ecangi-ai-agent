@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.graphics.Rect
+import android.os.Bundle
 import org.json.JSONArray
 import org.json.JSONObject
 import java.lang.ref.WeakReference
@@ -21,11 +22,25 @@ object AccessibilityNodePrivacy {
 }
 
 class SovereignAccessibilityService : AccessibilityService() {
+    @Volatile private var ownerTouchDetected: Boolean = false
+
     companion object {
         @Volatile private var active: WeakReference<SovereignAccessibilityService> =
             WeakReference(null)
 
         /** Must be called on the Android main thread after tool authorization. */
+        /**
+         * Execute one specific accessibility node action. No stealth monitoring or
+         * multi-action script; user touch interaction events abort the active step
+         * when Android delivers them. Device-dependent event delivery MUST be tested.
+         */
+        fun performOne(packageName: String, locator: String,
+                       action: String, value: String = ""): JSONObject {
+            val service = active.get() ?: return JSONObject()
+                .put("status", "ACCESSIBILITY_NOT_ENABLED")
+            return service.performTarget(packageName, locator, action, value)
+        }
+
         fun snapshotOnce(maxNodes: Int = 120): JSONObject {
             require(maxNodes in 1..200)
             val service = active.get() ?: return JSONObject()
@@ -75,9 +90,70 @@ class SovereignAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         active = WeakReference(this)
+        ownerTouchDetected = false
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    private fun performTarget(packageName: String, locator: String,
+                              action: String, value: String): JSONObject {
+        require(packageName.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")))
+        require(locator.length in 2..160 && !locator.contains('\n'))
+        require(action in setOf("click", "scroll_forward", "scroll_backward", "type_text"))
+        require(value.length <= 500)
+        check(!ownerTouchDetected) {
+            "OWNER_TOUCH_INTERRUPTED_AUTOMATION: restart Accessibility service before another action"
+        }
+        val root = rootInActiveWindow ?: return JSONObject().put("status", "NO_ACTIVE_WINDOW")
+        if (root.packageName?.toString() != packageName) {
+            return JSONObject().put("status", "ACTIVE_APP_MISMATCH")
+                .put("expected", packageName)
+                .put("active", root.packageName?.toString().orEmpty().take(120))
+        }
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var inspected = 0
+        while (queue.isNotEmpty() && inspected < 180) {
+            if (ownerTouchDetected) return JSONObject().put("status", "OWNER_TOUCH_ABORTED")
+            val node = queue.removeFirst()
+            inspected++
+            if (node.isVisibleToUser && !node.isPassword) {
+                val matches = node.viewIdResourceName == locator ||
+                    node.text?.toString() == locator ||
+                    node.contentDescription?.toString() == locator
+                if (matches) {
+                    val okay = when (action) {
+                        "click" -> node.isClickable && node.performAction(
+                            AccessibilityNodeInfo.ACTION_CLICK)
+                        "scroll_forward" -> node.isScrollable && node.performAction(
+                            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                        "scroll_backward" -> node.isScrollable && node.performAction(
+                            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+                        "type_text" -> node.isEditable && value.isNotBlank() &&
+                            node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,
+                                Bundle().apply {
+                                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                                })
+                        else -> false
+                    }
+                    return JSONObject().put("status", if (okay) "ANDROID_ACTION_DISPATCHED"
+                        else "ANDROID_ACTION_REJECTED")
+                        .put("package", packageName).put("locator", locator)
+                        .put("action", action)
+                        .put("result_verified", false)
+                }
+            }
+            for (i in 0 until node.childCount) {
+                if (queue.size + inspected >= 360) break
+                node.getChild(i)?.let(queue::addLast)
+            }
+        }
+        return JSONObject().put("status", "TARGET_NOT_FOUND")
+            .put("inspected", inspected)
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START)
+            ownerTouchDetected = true
+    }
     override fun onInterrupt() = Unit
     override fun onDestroy() {
         if (active.get() === this) active.clear()

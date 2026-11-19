@@ -3,27 +3,18 @@ package org.ecangi.agent.hybrid
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import kotlinx.coroutines.CancellationException
-import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.iaaa.LLMProvider
-import org.ecangi.agent.iaaa.ModelTurn
-import org.ecangi.agent.local.LocalGgufProvider
-import org.ecangi.agent.local.LocalModelStore
-import org.json.JSONArray
-import java.io.IOException
 
-/** Network validation is advisory, not a guarantee a provider is reachable. */
+/** Validated connectivity does not guarantee a particular API will respond. */
 object HybridNetwork {
-    fun connected(context: Context): Boolean {
-        return try {
-            val service = context.getSystemService(ConnectivityManager::class.java)
-            val current = service.activeNetwork
-            val capability = if (current == null) null else service.getNetworkCapabilities(current)
-            capability != null &&
-                capability.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                capability.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        } catch (_: Exception) { false }
-    }
+    fun connected(context: Context): Boolean = try {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        val active = cm.activeNetwork
+        val caps = if (active == null) null else cm.getNetworkCapabilities(active)
+        caps != null &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    } catch (_: Exception) { false }
 }
 
 data class HybridDecision(
@@ -33,44 +24,21 @@ data class HybridDecision(
     val noChargeProviders: List<CloudService> = emptyList()
 )
 
-/**
- * A payment-capable API key never authorizes API expenditure. In AUTO and
- * ONLINE, only owner-attested zero-charge services may be called.
- *
- * OFFLINE is fully isolated. LOCAL is initialized lazily when chosen.
- * If no free cloud routes are ready, AUTO chooses installed local GGUF;
- * ONLINE returns a no-spend recommendation instead of starting billing.
- */
+/** Paid-cloud-only preview. The previous GGUF and free source remain in the repo, unused. */
 object HybridBrainRouter {
     fun decide(context: Context): HybridDecision {
-        val settings = HybridSettings(context)
-        val mode = settings.mode()
-        val selected = settings.service()
-        if (mode == HybridMode.OFFLINE) {
-            check(LocalModelStore(context).installed() != null) {
-                "LOCAL_GGUF_NOT_INSTALLED"
-            }
-            return HybridDecision(mode, HybridEngine.LOCAL, selected)
+        val service = HybridSettings(context).service()
+        check(MeteredCloudPolicy.eligible(service)) {
+            "Select Gemini, DeepSeek or OpenAI in Settings (free routes paused)"
         }
-        val online = HybridNetwork.connected(context)
-        val free = FreeEconomySettings(context).candidates(selected, online)
-        if (free.isNotEmpty()) {
-            return HybridDecision(mode, HybridEngine.CLOUD, free.first(), free)
-        }
-        if (mode == HybridMode.AUTO && LocalModelStore(context).installed() != null) {
-            return HybridDecision(mode, HybridEngine.LOCAL, selected)
-        }
-        throw NoFreeCapacityException(
-            if (!online) "No validated internet connection or local GGUF installed."
-            else "Configure a free plan in Settings or import GGUF. " +
-                "No paid API was automatically contacted.")
+        MeteredCloudSettings(context).checkReady(service)
+        check(HybridNetwork.connected(context)) { "CLOUD_NETWORK_UNAVAILABLE" }
+        return HybridDecision(HybridMode.ONLINE, HybridEngine.CLOUD, service)
     }
 
-    fun provider(context: Context, decision: HybridDecision): LLMProvider =
-        when (decision.engine) {
-            HybridEngine.LOCAL -> LocalGgufProvider(context)
-            HybridEngine.CLOUD -> FreeCloudRouter(
-                context, decision.noChargeProviders,
-                allowLocalFallback = decision.mode == HybridMode.AUTO)
-        }
+    fun provider(context: Context, decision: HybridDecision): LLMProvider {
+        check(decision.engine == HybridEngine.CLOUD &&
+            MeteredCloudPolicy.eligible(decision.service))
+        return DirectPaidCloudRouter(context, decision.service)
+    }
 }

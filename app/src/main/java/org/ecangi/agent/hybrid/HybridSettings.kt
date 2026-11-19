@@ -1,6 +1,7 @@
 package org.ecangi.agent.hybrid
 
 import android.content.Context
+import org.ecangi.agent.GroqKeyStore
 import java.net.URI
 
 /** Owner-controlled persisted preferences, never API secrets. */
@@ -49,12 +50,12 @@ object HybridPolicy {
  * existing Android Keystore-backed GroqKeyStore, never in this preferences file.
  */
 class HybridSettings(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs = context.applicationContext.getSharedPreferences(
         "ignacio_hybrid_v1", Context.MODE_PRIVATE)
 
-    fun mode(): HybridMode = runCatching {
-        HybridMode.valueOf(prefs.getString("mode", HybridMode.AUTO.name) ?: "AUTO")
-    }.getOrDefault(HybridMode.AUTO)
+    // Cloud-only execution until the owner re-enables hybrid inference.
+    fun mode(): HybridMode = HybridMode.ONLINE
 
     fun setMode(value: HybridMode) {
         check(prefs.edit().putString("mode", value.name).commit()) {
@@ -62,10 +63,18 @@ class HybridSettings(context: Context) {
         }
     }
 
-    fun service(): CloudService = runCatching {
-        CloudService.valueOf(prefs.getString("service", CloudService.OPENROUTER_FREE.name)
-            ?: CloudService.OPENROUTER_FREE.name)
-    }.getOrDefault(CloudService.DEEPSEEK)
+    fun service(): CloudService {
+        val chosen = runCatching {
+            CloudService.valueOf(prefs.getString("service", CloudService.DEEPSEEK.name)
+                ?: CloudService.DEEPSEEK.name)
+        }.getOrDefault(CloudService.DEEPSEEK)
+        if (MeteredCloudPolicy.eligible(chosen)) return chosen
+        // A legacy FREE provider must never enter the paid-only route.
+        return MeteredCloudPolicy.services.firstOrNull { provider ->
+            runCatching { GroqKeyStore(appContext, provider.keyStoreId)
+                .read().isNotBlank() }.getOrDefault(false)
+        } ?: CloudService.DEEPSEEK
+    }
 
     fun setService(value: CloudService) {
         check(prefs.edit().putString("service", value.name).commit()) {

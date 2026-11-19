@@ -17,6 +17,9 @@ object OwnerIntentPolicy {
     private val memory = Regex("(?i)\\b(remember|memorize)\\b|تذكّر|تذكر|احفظ المعلومة")
     private val folderNoun = Regex("(?i)\\b(folder|file|document|photo|picture|image)\\b|مجلد|ملف|مستند|صور|صورة")
     private val explicitSafScope = Regex("(?i)\\b(folder|file|document|directory)\\b|مجلد|ملف|مستند")
+    private val navigate = Regex("(?i)\\b(open|launch|navigate|go to)\\b|افتح|أفتح|اذهب|روح|ادخل")
+    private val uiAction = Regex("(?i)\\b(click|tap|type|scroll|press|select)\\b|اضغط|انقر|أكتب|اكتب|مرر|اختار")
+    private val screen = Regex("(?i)\\b(screen|display|interface)\\b|شاشة|واجهه|واجهة")
 
     private val finance = Regex(
         "(?i)\\b(payment|pay|purchase|invoice|billing|subscription|bank|transfer|investment|financial|contract|agreement|signature)\\b|" +
@@ -41,7 +44,10 @@ object OwnerIntentPolicy {
     fun canExecuteInternal(command: String, call: NativeToolCall,
                            arguments: JSONObject): Boolean {
         val text = command.take(4000)
-        if (requiresTwoStep(text, call.name)) return false
+        // Labelled finance/third-party UI controls are consequential actions.
+        if (requiresTwoStep(text +
+            (if (call.name == "accessibility_one_action") " " + arguments.toString() else ""),
+            call.name)) return false
         if (text.isBlank()) return false
         return when (call.name) {
             "save_to_file", "export_local_document" -> save.containsMatchIn(text)
@@ -54,6 +60,12 @@ object OwnerIntentPolicy {
                 folderOrganize.containsMatchIn(text) && folderNoun.containsMatchIn(text)
             "delete_authorized_documents" ->
                 removal.containsMatchIn(text) && explicitSafScope.containsMatchIn(text)
+            "navigate_device" -> navigate.containsMatchIn(text)
+            "read_active_screen_tree" -> screen.containsMatchIn(text) &&
+                Regex("(?i)\\b(read|inspect|show|scan)\\b|اقرأ|افحص|اعرض|شوف").containsMatchIn(text)
+            "accessibility_one_action" -> uiAction.containsMatchIn(text) &&
+                (arguments.optString("action") != "type_text" ||
+                    arguments.optString("value").isNotBlank())
             "delete_saved_file" ->
                 removal.containsMatchIn(text) &&
                     arguments.optString("filename").takeIf { it.isNotBlank() }

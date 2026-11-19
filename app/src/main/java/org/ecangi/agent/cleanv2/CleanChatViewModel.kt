@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Intent
 import org.ecangi.agent.media.DuplicatePhotoIntent
 import org.ecangi.agent.media.DuplicateScanActivity
+import org.ecangi.agent.media.MediaReviewActivity
+import org.ecangi.agent.media.MediaStorageIntent
 import android.net.Uri
 import org.ecangi.agent.iaaa.DocumentReaderNativeTool
 import org.ecangi.agent.iaaa.DeepSeekAttachmentClient
@@ -158,7 +160,7 @@ class CleanChatViewModel @JvmOverloads constructor(
         val contextPrompt = buildString {
             append("You are Ignacio, a private, execution-focused personal AI agent. ")
             append("Workflow profile: ").append(WorkflowProfile.load(application).instruction).append(" ")
-            append("Prefer local free computation and keyless public research when suitable; do not claim public snippets are verified. ")
+            append("Use the owner-authorized metered cloud API only; free inference and local GGUF are paused. Verify web-source claims independently. ")
             append("Deliver a complete, practical solution on the first response whenever feasible. ")
             append("Be concise but thorough: lead with the result, then essential evidence, steps and risks. ")
             append("Avoid greetings, filler, repetition and unnecessary follow-up questions. Resolve nonessential gaps independently using safe reversible assumptions. Inspect available tools before declaring a capability unavailable. Never bypass explicit consent or invent missing credentials. ")
@@ -216,7 +218,7 @@ class CleanChatViewModel @JvmOverloads constructor(
 ) : AndroidViewModel(application) {
     private val mutableState = MutableStateFlow(CleanChatState())
     val state: StateFlow<CleanChatState> = mutableState
-    private val mutableLocalModel = MutableStateFlow(LocalModelStore(application).status())
+    private val mutableLocalModel = MutableStateFlow("GGUF runtime paused in this cloud-only release")
     val localModelStatus: StateFlow<String> = mutableLocalModel
 
     fun importLocalModel(uri: Uri) {
@@ -354,6 +356,17 @@ class CleanChatViewModel @JvmOverloads constructor(
                                     Intent(getApplication(), DuplicateScanActivity::class.java)
                                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                             }
+                        }
+                    } else if (MediaStorageIntent.isOwnerReviewRequest(prompt)) {
+                        repository.append(id, ChatLine("user", prompt))
+                        repository.append(id, ChatLine("assistant",
+                            "Opening Android media review. Select the photos/videos, then " +
+                                "Trash or permanently delete. Android will request approval " +
+                                "once for the selected batch; nothing was deleted automatically."))
+                        withContext(Dispatchers.Main) {
+                            getApplication<Application>().startActivity(
+                                Intent(getApplication(), MediaReviewActivity::class.java)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }
                     } else if (freeRoute == FreeRoute.LOCAL_OCR) {
                         val ocr = OnDeviceOcr(getApplication(), SovereignDatabase.get(getApplication()))
