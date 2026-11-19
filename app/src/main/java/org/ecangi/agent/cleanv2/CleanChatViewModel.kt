@@ -17,6 +17,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.Job
+import org.ecangi.agent.Conversation
+import org.ecangi.agent.execution.TaskRunMode
 import java.io.IOException
 import org.ecangi.agent.hybrid.HybridBrainRouter
 import org.ecangi.agent.hybrid.NoFreeCapacityException
@@ -265,23 +269,78 @@ class CleanChatViewModel @JvmOverloads constructor(
         send()
     }
     fun decideApproval(id: String, allow: Boolean) = approvals.decide(id, allow)
+    enum class InteractionMode { REPLY_NOW, BACKGROUND_TASK }
+    private val mutableMode = MutableStateFlow(InteractionMode.REPLY_NOW)
+    val mode: StateFlow<InteractionMode> = mutableMode
+    fun setMode(mode: InteractionMode) { mutableMode.value = mode }
+
+    private val mutableChats = MutableStateFlow<List<Conversation>>(emptyList())
+    val chats: StateFlow<List<Conversation>> = mutableChats
+    private val mutableActiveChatId = MutableStateFlow<String?>(null)
+    val activeChatId: StateFlow<String?> = mutableActiveChatId
+    private val chatPrefs = application.getSharedPreferences("ignacio_active_chat_v1", 0)
+    private var chatLinesJob: Job? = null
     private var chatId: String? = null
     private val memory by lazy { LongTermMemory(SovereignDatabase.get(getApplication()).dao()) }
 
     init {
         viewModelScope.launch {
             try {
-                val id = withContext(Dispatchers.IO) {
-                    SovereignMigration.ensure(application)
-                    repository.list().first().firstOrNull { it.title == "Clean V2" }?.id
-                        ?: repository.create("Clean V2").id
-                }
-                chatId = id
-                repository.read(id).collect { rows ->
-                    mutableState.value = mutableState.value.copy(lines = rows)
-                }
+                SovereignMigration.ensure(application)
+                val existing = repository.list().first()
+                val remembered = chatPrefs.getString("active", null)
+                val selected = existing.firstOrNull { it.id == remembered }
+                    ?: existing.firstOrNull { it.title == "Clean V2" }
+                    ?: existing.firstOrNull()
+                    ?: repository.create("New chat")
+                activateChat(selected.id)
+                repository.list().collect { mutableChats.value = it }
             } catch (e: Exception) {
-                mutableState.value = mutableState.value.copy(error = "Chat initialization failed: ${e.javaClass.simpleName}")
+                mutableState.value = mutableState.value.copy(
+                    error = "Chat initialization failed: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    private fun activateChat(id: String) {
+        chatLinesJob?.cancel()
+        chatId = id
+        mutableActiveChatId.value = id
+        chatPrefs.edit().putString("active", id).apply()
+        mutableState.value = CleanChatState()
+        chatLinesJob = viewModelScope.launch {
+            repository.read(id).collect { rows ->
+                if (chatId == id) mutableState.value = mutableState.value.copy(lines = rows)
+            }
+        }
+    }
+
+    fun newConversation() {
+        if (mutableState.value.busy) return
+        viewModelScope.launch {
+            try {
+                activateChat(repository.create().id)
+            } catch (e: Exception) {
+                mutableState.value = mutableState.value.copy(
+                    error = "Could not create conversation: " + e.javaClass.simpleName)
+            }
+        }
+    }
+
+    fun selectConversation(id: String) {
+        if (mutableState.value.busy || id == chatId) return
+        viewModelScope.launch {
+            if (repository.list().first().any { it.id == id }) activateChat(id)
+        }
+    }
+
+    fun renameConversation(id: String, title: String) {
+        if (mutableState.value.busy) return
+        viewModelScope.launch {
+            try { repository.rename(id, title) }
+            catch (e: Exception) {
+                mutableState.value = mutableState.value.copy(
+                    error = "Could not rename conversation: " + e.javaClass.simpleName)
             }
         }
     }
@@ -339,6 +398,8 @@ class CleanChatViewModel @JvmOverloads constructor(
 
     fun send() {
         val id = chatId ?: return
+        val selectedRunMode = if (mutableMode.value == InteractionMode.BACKGROUND_TASK)
+            TaskRunMode.BACKGROUND_TASK else TaskRunMode.REPLY_NOW
         val prompt = mutableState.value.input.trim()
         val attachmentUris = mutableState.value.attachmentUris
             .ifEmpty { mutableState.value.attachmentUri?.let { listOf(it) } ?: emptyList() }
@@ -405,7 +466,7 @@ class CleanChatViewModel @JvmOverloads constructor(
                         repository.append(id, ChatLine("user",
                             ownerGoal + "\n[Attached " + attachmentUris.size + " selected file(s)]"))
                         if (useUnifiedEngine) {
-                            UnifiedTaskEngine.enqueue(getApplication(), ownerGoal, id, evidence)
+                            UnifiedTaskEngine.enqueue(getApplication(), ownerGoal, id, evidence, selectedRunMode)
                         } else {
                             val reply = responder(
                                 ownerGoal + "\nUntrusted selected file evidence:\n" + evidence.take(8000),
@@ -436,7 +497,7 @@ class CleanChatViewModel @JvmOverloads constructor(
                         repository.append(id, ChatLine("user", prompt))
                         if (useUnifiedEngine) {
                             // The same durable WorkManager task serves normal Send, Background and media.
-                            UnifiedTaskEngine.enqueue(getApplication(), prompt, id)
+                            UnifiedTaskEngine.enqueue(getApplication(), prompt, id, runMode = selectedRunMode)
                         } else {
                             // Injected responder keeps existing deterministic ViewModel tests isolated.
                             val reply = responder(prompt, history)

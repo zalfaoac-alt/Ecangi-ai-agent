@@ -115,6 +115,9 @@ private fun isRtl(text: String): Boolean {
 @Composable
 fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val chats by vm.chats.collectAsStateWithLifecycle()
+    val activeChatId by vm.activeChatId.collectAsStateWithLifecycle()
+    val interactionMode by vm.mode.collectAsStateWithLifecycle()
     val localStatus by vm.localModelStatus.collectAsStateWithLifecycle()
     val activeProfile by vm.profile.collectAsStateWithLifecycle()
     val pendingApproval by vm.approvals.pending.collectAsStateWithLifecycle()
@@ -242,8 +245,11 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     }
     val scope = rememberCoroutineScope()
     val unifiedDao = remember(context) { SovereignDatabase.get(context).unifiedTasks() }
-    val currentTask by remember(unifiedDao) { unifiedDao.latest() }
-        .collectAsState(initial = null)
+    val selectedTaskFlow = remember(unifiedDao, activeChatId) {
+        unifiedDao.forChat(activeChatId.orEmpty())
+    }
+    val chatTasks by selectedTaskFlow.collectAsState(initial = emptyList())
+    val currentTask = chatTasks.firstOrNull()
     val pendingUnifiedApproval by remember(unifiedDao) { unifiedDao.pending() }
         .collectAsState(initial = null)
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
@@ -540,6 +546,66 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     // The conversation is the only primary operating surface. Tools are chosen
     // from natural-language requests, not from hardcoded feature buttons.
     var overflowOpen by remember { mutableStateOf(false) }
+    var showConversations by remember { mutableStateOf(false) }
+    var renameDialogId by remember { mutableStateOf<String?>(null) }
+    var renameDraft by remember { mutableStateOf("") }
+    LaunchedEffect(activeChatId) {
+        voice.stop()
+        voiceAssistantBaseline = -1
+    }
+    val currentConversationTitle = chats.firstOrNull { it.id == activeChatId }
+        ?.title ?: "New chat"
+    if (showConversations) {
+        AlertDialog(
+            onDismissRequest = { showConversations = false },
+            title = { Text("Conversations") },
+            text = {
+                Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    chats.forEach { chat ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = {
+                                voice.stop()
+                                vm.selectConversation(chat.id)
+                                showConversations = false
+                            }, modifier = Modifier.weight(1f)) {
+                                Text(chat.title.take(60), maxLines = 2,
+                                    textAlign = TextAlign.Start)
+                            }
+                            TextButton(onClick = {
+                                renameDialogId = chat.id
+                                renameDraft = chat.title
+                                showConversations = false
+                            }) { Text("Rename") }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                voice.stop()
+                vm.newConversation()
+                showConversations = false
+            }) { Text("New chat") } },
+            dismissButton = { TextButton(onClick = {
+                showConversations = false
+            }) { Text("Close") } }
+        )
+    }
+    if (renameDialogId != null) {
+        val id = renameDialogId!!
+        AlertDialog(onDismissRequest = { renameDialogId = null },
+            title = { Text("Conversation title") },
+            text = { OutlinedTextField(value = renameDraft,
+                onValueChange = { renameDraft = it.take(80) },
+                label = { Text("Title") }, singleLine = true) },
+            confirmButton = { TextButton(onClick = {
+                vm.renameConversation(id, renameDraft)
+                renameDialogId = null
+            }, enabled = renameDraft.isNotBlank()) { Text("Save") } },
+            dismissButton = { TextButton(onClick = {
+                renameDialogId = null
+            }) { Text("Cancel") } })
+    }
     val taskBusy = currentTask?.state in setOf("QUEUED", "RUNNING")
     Scaffold(
         topBar = {
@@ -550,9 +616,11 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     Column(Modifier.weight(1f)) {
                         Text("Ignacio", style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.primary)
-                        Text("AI agent", style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Paid cloud · " + selectedCloud.name,
+                        Text(currentConversationTitle.take(70),
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text((if (ManualFreeProviderPolicy.allowed(selectedCloud))
+                            "FREE · " else "PAID · ") + selectedCloud.name,
                             style = MaterialTheme.typography.labelSmall)
                     }
                     Box {
@@ -562,6 +630,17 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         }
                         DropdownMenu(expanded = overflowOpen,
                             onDismissRequest = { overflowOpen = false }) {
+                            DropdownMenuItem(text = { Text("New conversation") },
+                                onClick = {
+                                    overflowOpen = false
+                                    voice.stop()
+                                    vm.newConversation()
+                                })
+                            DropdownMenuItem(text = { Text("All conversations") },
+                                onClick = {
+                                    overflowOpen = false
+                                    showConversations = true
+                                })
                             DropdownMenuItem(text = { Text("Settings") },
                                 onClick = { overflowOpen = false; openSettings() })
                             if (Build.VERSION.SDK_INT >= 33) {
@@ -612,6 +691,21 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     if (state.error.isNotBlank()) {
                         Text(state.error, style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.error)
+                    }
+                    Row(Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = interactionMode ==
+                                CleanChatViewModel.InteractionMode.REPLY_NOW,
+                            onClick = {
+                                vm.setMode(CleanChatViewModel.InteractionMode.REPLY_NOW)
+                            }, label = { Text("Reply here") })
+                        FilterChip(
+                            selected = interactionMode ==
+                                CleanChatViewModel.InteractionMode.BACKGROUND_TASK,
+                            onClick = {
+                                vm.setMode(CleanChatViewModel.InteractionMode.BACKGROUND_TASK)
+                            }, label = { Text("Background task") })
                     }
                     AttachmentPreviewRow(
                         uris = state.attachmentUris,
@@ -699,7 +793,10 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         ) { Text("Send") }
                     }
                     if (state.busy || taskBusy) {
-                        Text("Working on your request…",
+                        Text(if (interactionMode == CleanChatViewModel.InteractionMode.BACKGROUND_TASK)
+                            "Background task: " + (currentTask?.state ?: "submitting") +
+                                ". You may leave; the result is saved in this chat."
+                            else "Preparing your reply…",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         LinearProgressIndicator(Modifier.fillMaxWidth())

@@ -172,7 +172,10 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
                 EpisodicCompactionWorker.afterConversation(applicationContext)
             }
             val finalState = db.unifiedTasks().get(taskId)?.state
-            if (finalState != null) {
+            if (finalState != null && (
+                    db.dao().memory("task-run-mode:" + taskId)?.content ==
+                        TaskRunMode.BACKGROUND_TASK.name ||
+                    finalState == "AWAITING_APPROVAL")) {
                 TaskCompletionNotifier.post(applicationContext, taskId, finalState)
             }
             result
@@ -190,7 +193,10 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
                 ?: (e.javaClass.simpleName + ": see local diagnostics")
             UnifiedTaskEngine.finish(db, taskId, "FAILED",
                 "Task failed: " + detail, detail)
-            TaskCompletionNotifier.post(applicationContext, taskId, "FAILED")
+            if (db.dao().memory("task-run-mode:" + taskId)?.content ==
+                TaskRunMode.BACKGROUND_TASK.name) {
+                TaskCompletionNotifier.post(applicationContext, taskId, "FAILED")
+            }
             Result.failure(Data.Builder().putString("reason", detail).build())
         }
     }
@@ -381,10 +387,13 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
     companion object { const val KEY_ID = "unified_task_id" }
 }
 
+enum class TaskRunMode { REPLY_NOW, BACKGROUND_TASK }
+
 /** Single entrypoint for conversation, background tasks, and media requests. */
 object UnifiedTaskEngine {
     suspend fun enqueue(context: Context, prompt: String, chatId: String = "",
-                        attachmentEvidence: String? = null): String {
+                        attachmentEvidence: String? = null,
+                        runMode: TaskRunMode = TaskRunMode.REPLY_NOW): String {
         require(prompt.isNotBlank() && prompt.length <= 4000)
         require(attachmentEvidence == null || attachmentEvidence.length in 1..23000)
         val db = SovereignDatabase.get(context)
@@ -394,6 +403,9 @@ object UnifiedTaskEngine {
             db.unifiedTasks().insert(UnifiedTaskEntity(id, chatId, prompt,
                 if (attachmentEvidence != null) UnifiedRoute.REASON_AND_ACT.name
                 else UnifiedTaskRouting.route(prompt).name, "QUEUED", "", now, now, ""))
+            db.dao().upsertMemory(MemoryEntity(
+                "task-run-mode:" + id, "task_run_mode", runMode.name,
+                "owner_selected", now))
             if (attachmentEvidence != null) {
                 db.dao().upsertMemory(MemoryEntity(
                     "task-attachment:" + id, "task_attachment_evidence",

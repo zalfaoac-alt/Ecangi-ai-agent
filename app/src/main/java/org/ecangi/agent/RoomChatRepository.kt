@@ -19,6 +19,14 @@ class RoomChatRepository(context: Context, private val db: SovereignDatabase = S
         dao.insertConversation(entity)
         Conversation(entity.id, entity.title, entity.updatedAt)
     }
+    suspend fun rename(id: String, title: String) = withContext(Dispatchers.IO) {
+        val clean = title.trim().take(80)
+        require(clean.isNotEmpty()) { "Conversation title is required" }
+        val old = dao.conversation(id) ?: error("Conversation not found")
+        dao.updateConversation(old.copy(title = clean,
+            updatedAt = System.currentTimeMillis()))
+    }
+
     fun read(id: String): Flow<List<ChatLine>> = dao.chatLines(id).map { rows -> rows.map { ChatLine(it.role, it.content) } }
     suspend fun append(id: String, line: ChatLine) = withContext(Dispatchers.IO) {
         require(line.role == "user" || line.role == "assistant")
