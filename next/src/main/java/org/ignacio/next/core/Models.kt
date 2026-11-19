@@ -56,18 +56,19 @@ data class StoredTask(val id: String, val chatId: String, val prompt: String,
                 TaskStatus.QUEUED, "", System.currentTimeMillis())
     }
 }
-data class ApprovalRequest(val id: String, val chatId: String, val packageName: String,
+data class ApprovalRequest(val id: String, val taskId: String, val chatId: String, val packageName: String,
     val action: String, val target: String, val description: String, val created: Long) {
-    fun json(): JSONObject = JSONObject().put("id", id).put("chatId", chatId)
-        .put("package", packageName).put("action", action).put("target", target)
+    fun json(): JSONObject = JSONObject().put("id", id).put("taskId", taskId)
+        .put("chatId", chatId).put("package", packageName).put("action", action).put("target", target)
         .put("description", description).put("created", created)
     companion object {
-        fun from(x: JSONObject) = ApprovalRequest(x.getString("id"), x.getString("chatId"),
+        fun from(x: JSONObject) = ApprovalRequest(x.getString("id"), x.getString("taskId"),
+            x.getString("chatId"),
             x.getString("package"), x.getString("action"), x.getString("target"),
             x.getString("description"), x.getLong("created"))
-        fun new(chatId: String, pkg: String, action: String, target: String,
-            description: String) = ApprovalRequest(UUID.randomUUID().toString(), chatId,
-                pkg, action, target, description, System.currentTimeMillis())
+        fun new(taskId: String, chatId: String, pkg: String, action: String, target: String,
+            description: String) = ApprovalRequest(UUID.randomUUID().toString(), taskId,
+                chatId, pkg, action, target, description, System.currentTimeMillis())
     }
 }
 data class UserConfig(val provider: Provider, val deepSeekKey: String,

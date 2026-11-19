@@ -41,8 +41,10 @@ class GmailBridge {
 
     suspend fun verifyOAuth(accessToken: String): GmailResult = withContext(Dispatchers.IO) {
         disconnect()
-        if (accessToken.isBlank() || accessToken.length > 8192) return@withContext
-            GmailResult(false, "Google authorization did not provide a valid token")
+        if (accessToken.isBlank() || accessToken.length > 8192) {
+            return@withContext GmailResult(false,
+                "Google authorization did not provide a valid token")
+        }
         try {
             val profile = get(accessToken,
                 "https://gmail.googleapis.com/gmail/v1/users/me/profile")

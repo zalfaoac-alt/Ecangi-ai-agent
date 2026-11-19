@@ -137,8 +137,17 @@ class EncryptedRepository(context: Context) {
         change { it.copy(approvals = listOf(request) + it.approvals) }
     }
 
-    fun clearApproval(id: String) {
-        change { it.copy(approvals = it.approvals.filterNot { req -> req.id == id }) }
+    /**
+     * Atomic one-time claim: two approval clicks cannot execute the same action twice.
+     * The request is removed durably BEFORE dispatch to Android.
+     */
+    @Synchronized fun consumeApproval(id: String): ApprovalRequest? {
+        val request = stateFlow.value.approvals.firstOrNull { it.id == id }
+            ?: return null
+        change { snap ->
+            snap.copy(approvals = snap.approvals.filterNot { it.id == id })
+        }
+        return request
     }
 
     fun saveConfig(config: UserConfig) {

@@ -113,7 +113,7 @@ class AgentEngine(private val context: Context, private val store: EncryptedRepo
             "No connected foreground app. Open an app and enable Accessibility.",
             TaskStatus.FAILED)
         if (SensitiveAction.needsConfirmation(action, target, packageName)) {
-            val approval = ApprovalRequest.new(task.chatId, packageName, action, target,
+            val approval = ApprovalRequest.new(task.id, task.chatId, packageName, action, target,
                 "${action.uppercase()}: ${target.take(100)}\nApp: ${packageName}\n" +
                 "Approve this exact operation, or Deny. A model response cannot approve it.")
             store.addApproval(approval)
@@ -127,11 +127,11 @@ class AgentEngine(private val context: Context, private val store: EncryptedRepo
     }
 
     suspend fun decide(approvalId: String, allow: Boolean): String {
-        val request = store.snapshot().approvals.firstOrNull { it.id == approvalId }
+        val request = store.consumeApproval(approvalId)
             ?: return "Approval already handled or not found."
-        store.clearApproval(approvalId)
         val related = store.snapshot().tasks.firstOrNull {
-            it.chatId == request.chatId && it.state == TaskStatus.NEEDS_APPROVAL
+            it.id == request.taskId && it.chatId == request.chatId &&
+                it.state == TaskStatus.NEEDS_APPROVAL
         }
         if (!allow) {
             related?.let { store.updateTask(it.id, TaskStatus.CANCELLED, "Denied by owner") }

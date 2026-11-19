@@ -14,7 +14,8 @@ class SnapshotCodecTest {
                 two.copy(messages =
                     listOf(Message.make("user", "Separate second chat")))),
             tasks = listOf(StoredTask.make(one.id, "Hello", WorkMode.BACKGROUND)),
-            approvals = listOf(ApprovalRequest.new(two.id, "com.photos", "tap",
+            approvals = listOf(ApprovalRequest.new("task-for-second-chat", two.id,
+                "com.photos", "tap",
                 "Delete", "Sensitive exact action")),
             config = UserConfig(Provider.OPENROUTER_FREE,
                 "deep-placeholder", "free-placeholder", true)
