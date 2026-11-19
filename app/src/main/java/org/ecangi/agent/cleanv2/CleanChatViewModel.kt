@@ -289,10 +289,13 @@ class CleanChatViewModel @JvmOverloads constructor(
                 SovereignMigration.ensure(application)
                 val existing = repository.list().first()
                 val remembered = chatPrefs.getString("active", null)
-                val selected = existing.firstOrNull { it.id == remembered }
-                    ?: existing.firstOrNull { it.title == "Clean V2" }
-                    ?: existing.firstOrNull()
+                // Preserve the original Clean V2 conversation contract even if
+                // a previous test/session created unrelated named conversations.
+                // The selected owner conversation remains authoritative.
+                val legacyChat = existing.firstOrNull { it.title == "Clean V2" }
                     ?: repository.create("Clean V2")
+                val selected = existing.firstOrNull { it.id == remembered }
+                    ?: legacyChat
                 activateChat(selected.id)
                 repository.list().collect { mutableChats.value = it }
             } catch (e: Exception) {
