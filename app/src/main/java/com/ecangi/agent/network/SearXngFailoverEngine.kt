@@ -2,9 +2,6 @@ package com.ecangi.agent.network
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
@@ -57,6 +54,9 @@ class SearXngFailoverEngine(
         }
     }
 
+    private val resilient = ResilientNetworkClient(connectTimeoutMs = CONNECT_TIMEOUT_MS,
+        readTimeoutMs = READ_TIMEOUT_MS, maxRetries = 1, maxBodyChars = MAX_CONTENT_CHARS)
+
     @Volatile
     private var currentIndex: Int = 0
 
@@ -97,16 +97,15 @@ class SearXngFailoverEngine(
             repeat(attempts) {
                 val base = getActiveSearxngUrl()
                 val jsonOutcome = performHttpGet("$base/search?q=$encoded&format=json")
-                if (jsonOutcome.success && jsonOutcome.content.isNotBlank()) {
-                    return@withContext jsonOutcome
-                }
+                // A 2xx HTML challenge or homepage is not a successful search API result.
+                val validJson = jsonOutcome.success && runCatching {
+                    org.json.JSONObject(jsonOutcome.content).optJSONArray("results") != null
+                }.getOrDefault(false)
+                if (validJson) return@withContext jsonOutcome
 
-                val htmlOutcome = performHttpGet("$base/search?q=$encoded")
-                if (htmlOutcome.success && htmlOutcome.content.isNotBlank()) {
-                    return@withContext htmlOutcome
-                }
-
-                lastError = htmlOutcome
+                lastError = if (jsonOutcome.success)
+                    jsonOutcome.copy(success = false, failureReason = "NOT_SEARXNG_JSON_RESULTS")
+                else jsonOutcome
                 rotateInstance()
             }
 
@@ -142,17 +141,11 @@ class SearXngFailoverEngine(
             }
         }
 
-    /**
-     * Complete missing source-tail implementation. Neither website uptime nor
-     * a 2xx HTML response certifies that the SearXNG JSON API is available.
-     * Enforce finite timeouts, bounded content and no redirects. The owner may
-     * add public HTTPS instances; internal / local destinations are rejected.
-     */
-    private fun performHttpGet(rawUrl: String): SearXngFetchResult {
-        var connection: HttpURLConnection? = null
-        return try {
-            val url = URL(rawUrl)
-            val uri = url.toURI()
+    /** Public-host validation occurs before every bounded request. */
+    private suspend fun performHttpGet(rawUrl: String): SearXngFetchResult {
+        val url = try {
+            val parsed = URL(rawUrl)
+            val uri = parsed.toURI()
             val host = uri.host ?: throw IllegalArgumentException("missing_host")
             if (uri.scheme !in setOf("https", "http") ||
                 uri.userInfo != null || uri.port != -1 ||
@@ -166,41 +159,18 @@ class SearXngFailoverEngine(
             if (addresses.isEmpty() || addresses.any(::isForbiddenAddress)) {
                 return SearXngFetchResult(rawUrl, false, -1, "", "non_public_address")
             }
-            connection = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                instanceFollowRedirects = false
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "IgnacioAI/7.1 (Android research)")
-                setRequestProperty("Accept", "application/json,text/html,text/plain")
-                setRequestProperty("Accept-Encoding", "identity")
-            }
-            val code = connection.responseCode
-            val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
-                ?.let { stream ->
-                    BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { reader ->
-                        val output = StringBuilder()
-                        val buffer = CharArray(2048)
-                        while (output.length < MAX_CONTENT_CHARS) {
-                            val read = reader.read(buffer, 0,
-                                minOf(buffer.size, MAX_CONTENT_CHARS - output.length))
-                            if (read <= 0) break
-                            output.append(buffer, 0, read)
-                        }
-                        output.toString()
-                    }
-                }.orEmpty()
-            val success = code in 200..299 && body.isNotBlank()
-            SearXngFetchResult(rawUrl, success, code, body,
-                if (success) null else "http_$code")
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            SearXngFetchResult(rawUrl, false, -1, "",
-                e.javaClass.simpleName.take(80))
-        } finally {
-            connection?.disconnect()
+            parsed
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+          catch (e: Exception) {
+            return SearXngFetchResult(rawUrl, false, -1, "",
+                NetworkDiagnostics.diagnostic(NetworkDiagnostics.category(e), -1))
         }
+        val outcome = resilient.get(url.toString(), mapOf(
+            "Accept" to "application/json,text/html,text/plain"
+        ))
+        return SearXngFetchResult(rawUrl, outcome.ok && outcome.body.isNotBlank(),
+            outcome.statusCode, outcome.body,
+            if (outcome.ok && outcome.body.isNotBlank()) null else outcome.diagnosticMessage)
     }
 
     private fun isForbiddenAddress(address: java.net.InetAddress): Boolean {

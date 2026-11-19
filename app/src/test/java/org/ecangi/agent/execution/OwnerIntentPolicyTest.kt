@@ -22,13 +22,22 @@ class OwnerIntentPolicyTest {
             "Check my photos", call("delete_authorized_documents"), JSONObject()))
     }
 
-    @Test fun financialAndExternalGatesAreNeverAutoGranted() {
+    @Test fun paymentAndExternalCommitmentsAreGatedButResearchAndLocalReportsAreNot() {
         assertTrue(OwnerIntentPolicy.requiresTwoStep(
-            "Please pay this invoice", "save_to_file"))
+            "Please pay this invoice", "financial_transaction"))
         assertTrue(OwnerIntentPolicy.requiresTwoStep(
-            "Categorize my mail", "gmail_modify_labels"))
-        assertFalse(OwnerIntentPolicy.canExecuteInternal(
+            "Send this message", "send_sms"))
+        assertTrue(OwnerIntentPolicy.requiresTwoStep(
+            "Draft an external letter", "draft_email"))
+        assertFalse(OwnerIntentPolicy.requiresTwoStep(
+            "Analyze investment opportunities", "save_to_file"))
+        assertTrue(OwnerIntentPolicy.canExecuteInternal(
             "احفظ الفاتورة المالية", call("save_to_file"), JSONObject()))
+        assertTrue(OwnerIntentPolicy.canExecuteInternal(
+            "Categorize my mail by labels", call("gmail_modify_labels"), JSONObject()))
+        assertFalse(OwnerIntentPolicy.canExecuteInternal(
+            "Buy and pay", call("accessibility_one_action"),
+            JSONObject().put("action", "click").put("locator", "Pay now")))
     }
 
     @Test fun deletingOneFileBindsToExactFilename() {

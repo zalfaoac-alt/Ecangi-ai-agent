@@ -196,11 +196,19 @@ class OpenSearxResearchTool(
                 }
             }
         }
-        val fallback = JSONObject(publicSearch.execute(JSONObject().put("query", query)))
+        val fallback = try {
+            JSONObject(publicSearch.execute(JSONObject().put("query", query)))
+        } catch (e: CancellationException) { throw e }
+          catch (e: Exception) {
+            JSONObject().put("source", "no_search_provider_available")
+                .put("results", JSONArray())
+                .put("fallbackError", e.javaClass.simpleName)
+        }
         fallback.put("searxngStatus", JSONObject().put("url", outcome.sourceUrl)
             .put("httpCode", outcome.httpCode)
             .put("failure", outcome.failureReason ?: "UNPARSEABLE_RESPONSE"))
-        return fallback.put("note", "SearXNG results unavailable, unparseable, or blocked. " +
-            "Public search fallback used; source pages must be independently inspected.")
+        return fallback.put("note", if ((fallback.optJSONArray("results")?.length() ?: 0) > 0)
+            "SearXNG unavailable; independent public search provided leads for verification."
+        else "No search providers returned usable leads. Report this source limitation without failing other task steps.")
     }
 }

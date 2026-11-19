@@ -1,5 +1,8 @@
 package org.ecangi.agent.hybrid
 
+import com.ecangi.agent.network.NetworkDiagnostics
+import com.ecangi.agent.network.NetworkErrorCategory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Dns
@@ -72,7 +75,8 @@ class OpenAiCompatibleNativeProvider(
                 .header("Accept", "application/json")
                 .post(body.toString().toRequestBody("application/json".toMediaType()))
                 .build()
-            client.newCall(request).execute().use { response ->
+            try {
+                client.newCall(request).execute().use { response ->
                 if (response.code !in 200..299)
                     throw IOException("Cloud provider HTTP " + response.code)
                 val raw = response.body?.string()
@@ -95,6 +99,16 @@ class OpenAiCompatibleNativeProvider(
                     reasoningContent = message.optString("reasoning_content")
                         .takeIf { it.isNotBlank() }
                 )
+                }
+            } catch (e: CancellationException) { throw e }
+              catch (e: IOException) {
+                // Do not include response bodies, URLs, prompt text or API keys in diagnostics.
+                val code = Regex("HTTP\\s+(\\d{3})").find(e.message.orEmpty())
+                    ?.groupValues?.getOrNull(1)?.toIntOrNull() ?: -1
+                val category = if (code in 400..599)
+                    NetworkErrorCategory.HTTP_CLIENT_OR_SERVER_ERROR else NetworkDiagnostics.category(e)
+                throw IOException("CLOUD_PROVIDER_${service.name}: " +
+                    NetworkDiagnostics.diagnostic(category, code), e)
             }
         }
 }

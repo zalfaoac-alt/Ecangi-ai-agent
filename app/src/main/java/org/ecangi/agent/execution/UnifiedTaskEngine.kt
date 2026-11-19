@@ -173,9 +173,13 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
             UnifiedTaskEngine.finish(db, taskId, "CANCELLED", "Task cancelled before completion")
             throw e
         } catch (e: Exception) {
+            val providerDiagnostic = e.message.orEmpty().takeIf {
+                it.startsWith("CLOUD_PROVIDER_")
+            }?.take(240)
+            val detail = providerDiagnostic ?: e.javaClass.simpleName
             UnifiedTaskEngine.finish(db, taskId, "FAILED",
-                "Task failed: " + e.javaClass.simpleName, e.javaClass.simpleName)
-            Result.failure(Data.Builder().putString("reason", e.javaClass.simpleName).build())
+                "Task failed: " + detail, detail)
+            Result.failure(Data.Builder().putString("reason", detail).build())
         }
     }
 
@@ -259,15 +263,15 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
                 "Hybrid brain unavailable: " + e.message.orEmpty(),
                 userFacingText = when (e.message) {
                     "CLOUD_API_KEY_NOT_CONFIGURED" ->
-                        "Online mode needs an API key. Add it in Settings, or select Auto/Offline."
+                        "Selected cloud provider has no saved API key. Add the key in Settings."
                     "CLOUD_NETWORK_UNAVAILABLE" ->
-                        "Online mode needs internet. Select Auto to use a local GGUF model when offline."
+                        "Network unavailable. Check Android connectivity and the selected provider status."
                     "PAID_API_CONSENT_REQUIRED" ->
                         "Open Settings, select a metered provider and approve its paid API usage."
                     "DAILY_METERED_API_CALL_LIMIT_REACHED" ->
                         "The configured daily paid API allowance has been reached. No additional request was sent."
                     else ->
-                        "Configure a cloud API key or import a local GGUF model in Settings."
+                        "Select DeepSeek, Gemini or OpenAI, save its key, and authorize metered requests in Settings."
                 })
             return Result.success()
         }

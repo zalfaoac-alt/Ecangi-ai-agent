@@ -152,22 +152,14 @@ class NativeToolOrchestrator(
         return partialAnswer(observations, maxRounds, "Research reached its tool-round limit")
     }
 
-    /** Retry transient transport errors; cancellation and non-transport failures are not retried. */
-    private suspend fun completeWithRetry(messages: JSONArray, definitions: JSONArray, choice: String): ModelTurn {
-        var attempt = 0
-        while (true) {
-            try {
-                return provider.complete(messages, definitions, choice)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: IOException) {
-                attempt++
-                if (attempt >= 3 || Regex("HTTP (400|401|403|404|422|429)").containsMatchIn(e.message.orEmpty()))
-                    throw e
-                delay(350L * attempt)
-            }
-        }
-    }
+    /**
+     * Inference POSTs are metered and non-idempotent. Retrying an ambiguous
+     * timeout can charge the owner twice. Read-only search retries at transport
+     * level; model completion attempts are intentionally issued once.
+     */
+    private suspend fun completeWithRetry(messages: JSONArray, definitions: JSONArray,
+                                          choice: String): ModelTurn =
+        provider.complete(messages, definitions, choice)
 
     /** Preserve evidence without presenting raw tool output as a verified research conclusion. */
     private fun partialAnswer(

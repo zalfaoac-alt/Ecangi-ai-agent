@@ -14,13 +14,13 @@ android {
         targetSdk = 35
         ndk { abiFilters += "arm64-v8a" }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 47
-        versionName = "7.1.1"
+        versionCode = 48
+        versionName = "7.1.2"
         buildConfigField("boolean", "FEATURE_AUTONOMY_L0", "true")
         buildConfigField("boolean", "FEATURE_AUTONOMY_L1", "true")
         buildConfigField("boolean", "FEATURE_AUTONOMY_L2", "true")
-        buildConfigField("boolean", "FEATURE_AUTONOMY_L3", "false")
-        buildConfigField("boolean", "FEATURE_AUTONOMY_L4", "false")
+        buildConfigField("boolean", "FEATURE_AUTONOMY_L3", "true")
+        buildConfigField("boolean", "FEATURE_AUTONOMY_L4", "true")
         // API keys are user-managed and must never be compiled into an APK.
         buildConfigField("String", "GROQ_API_KEY", "\"\"")
     }
