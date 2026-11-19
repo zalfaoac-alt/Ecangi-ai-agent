@@ -54,6 +54,7 @@ import org.ecangi.agent.hybrid.CloudService
 import org.ecangi.agent.hybrid.FreeEconomyPolicy
 import org.ecangi.agent.hybrid.FreeEconomySettings
 import org.ecangi.agent.hybrid.MeteredCloudSettings
+import org.ecangi.agent.hybrid.ManualFreeProviderPolicy
 import org.ecangi.agent.hybrid.MeteredCloudPolicy
 import org.ecangi.agent.web.SearxngConfiguration
 import org.ecangi.agent.free.WorkflowProfile
@@ -343,22 +344,25 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
             text = {
                 Column(Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Paid Cloud Direct — Online only",
+                    Text("Choose AI provider — paid or manual free",
                         style = MaterialTheme.typography.titleSmall)
-                    Text("Cloud-only preview: no free-provider rotation and no GGUF loading. " +
-                        "API calls may incur charges; explicitly authorize the selected metered account.",
+                    Text("DeepSeek is primary. OpenRouter Free is a manual, zero-price " +
+                        "alternative with daily limits. No automatic paid fallback.",
                         style = MaterialTheme.typography.bodySmall)
                     Divider()
                     Text("Cloud provider", style = MaterialTheme.typography.titleSmall)
                     Row(Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        MeteredCloudPolicy.services.forEach { cloud ->
+                        (listOf(CloudService.DEEPSEEK, CloudService.OPENROUTER_FREE,
+                            CloudService.GEMINI, CloudService.OPENAI)).forEach { cloud ->
                             FilterChip(selected = selectedCloud == cloud,
                                 onClick = {
                                     selectedCloud = cloud
                                     cloudModelDraft = HybridSettings(context).model(cloud)
-                                    paidConsentDraft = MeteredCloudSettings(context).authorized(cloud)
-                                    dailyLimitDraft = MeteredCloudSettings(context).dailyCallLimit(cloud)
+                                    paidConsentDraft = if (ManualFreeProviderPolicy.allowed(cloud)) false
+                                        else MeteredCloudSettings(context).authorized(cloud)
+                                    dailyLimitDraft = if (ManualFreeProviderPolicy.allowed(cloud)) 50
+                                        else MeteredCloudSettings(context).dailyCallLimit(cloud)
                                     keyDraft = ""
                                 },
                                 label = { Text(cloud.name, style = MaterialTheme.typography.labelSmall) })
@@ -379,8 +383,9 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     TextButton(onClick = {
                         try {
                             GroqKeyStore(context, selectedCloud.keyStoreId).clear()
-                            MeteredCloudSettings(context)
-                                .setAuthorization(selectedCloud, false, dailyLimitDraft)
+                            if (MeteredCloudPolicy.eligible(selectedCloud))
+                                MeteredCloudSettings(context)
+                                    .setAuthorization(selectedCloud, false, dailyLimitDraft)
                             paidConsentDraft = false
                             keyDraft = ""
                             settingsError = "Saved key deleted for " + selectedCloud.name
@@ -390,8 +395,11 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     }) { Text("Remove saved " + selectedCloud.name + " key") }
                     OutlinedTextField(value = cloudModelDraft,
                         onValueChange = { cloudModelDraft = it.take(96) },
-                        label = { Text("Paid model identifier") },
+                        label = { Text(if (ManualFreeProviderPolicy.allowed(selectedCloud))
+                            "Free fixed model (no paid substitution)" else "Model identifier") },
+                        enabled = !ManualFreeProviderPolicy.allowed(selectedCloud),
                         singleLine = true, modifier = Modifier.fillMaxWidth())
+                    if (!ManualFreeProviderPolicy.allowed(selectedCloud)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = paidConsentDraft,
                             onCheckedChange = { paidConsentDraft = it })
@@ -410,6 +418,13 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                     Text("Set a hard vendor-side spend limit. An app call-count " +
                         "limit is NOT a financial ceiling because token and tool costs vary.",
                         style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (ManualFreeProviderPolicy.allowed(selectedCloud)) {
+                        Text("Free OpenRouter router: 50 attempts per UTC day on a free account. " +
+                            "Requests are sent only when you select this provider. " +
+                            "No automatic switching or paid model fallback.",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                     if (selectedCloud == CloudService.OPENAI) {
                         OutlinedTextField(
                             value = endpointDraft,
@@ -450,14 +465,17 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
             },
             confirmButton = { TextButton(onClick = {
                 try {
-                    require(MeteredCloudPolicy.eligible(selectedCloud))
+                    require(MeteredCloudPolicy.eligible(selectedCloud) ||
+                        ManualFreeProviderPolicy.allowed(selectedCloud))
                     require(HybridSettings.validModel(cloudModelDraft))
                     if (selectedCloud == CloudService.OPENAI)
                         require(HybridSettings.validEndpoint(endpointDraft))
-                    if (paidConsentDraft) showPaidConfirm = true
+                    if (paidConsentDraft && MeteredCloudPolicy.eligible(selectedCloud))
+                        showPaidConfirm = true
                     else {
-                        MeteredCloudSettings(context)
-                            .setAuthorization(selectedCloud, false, dailyLimitDraft)
+                        if (MeteredCloudPolicy.eligible(selectedCloud))
+                            MeteredCloudSettings(context)
+                                .setAuthorization(selectedCloud, false, dailyLimitDraft)
                         if (keyDraft.isNotBlank()) GroqKeyStore(context, selectedCloud.keyStoreId)
                             .save(keyDraft.trim())
                         val config = HybridSettings(context)

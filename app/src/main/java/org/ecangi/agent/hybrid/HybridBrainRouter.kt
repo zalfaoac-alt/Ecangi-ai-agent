@@ -24,21 +24,23 @@ data class HybridDecision(
     val noChargeProviders: List<CloudService> = emptyList()
 )
 
-/** Paid-cloud-only preview. The previous GGUF and free source remain in the repo, unused. */
+/** Owner-selected cloud routing. Manual free mode never escalates to paid accounts. */
 object HybridBrainRouter {
     fun decide(context: Context): HybridDecision {
         val service = HybridSettings(context).service()
-        check(MeteredCloudPolicy.eligible(service)) {
-            "Select Gemini, DeepSeek or OpenAI in Settings (free routes paused)"
+        if (ManualFreeProviderPolicy.allowed(service)) {
+            ManualFreeProviderPolicy.checkReady(context, service)
+        } else {
+            MeteredCloudSettings(context).checkReady(service)
         }
-        MeteredCloudSettings(context).checkReady(service)
         check(HybridNetwork.connected(context)) { "CLOUD_NETWORK_UNAVAILABLE" }
         return HybridDecision(HybridMode.ONLINE, HybridEngine.CLOUD, service)
     }
 
     fun provider(context: Context, decision: HybridDecision): LLMProvider {
-        check(decision.engine == HybridEngine.CLOUD &&
-            MeteredCloudPolicy.eligible(decision.service))
-        return DirectPaidCloudRouter(context, decision.service)
+        check(decision.engine == HybridEngine.CLOUD)
+        return if (ManualFreeProviderPolicy.allowed(decision.service))
+            ManualFreeCloudRouter(context, decision.service)
+        else DirectPaidCloudRouter(context, decision.service)
     }
 }

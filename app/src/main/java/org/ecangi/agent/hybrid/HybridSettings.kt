@@ -8,7 +8,7 @@ import java.net.URI
 enum class HybridMode { AUTO, ONLINE, OFFLINE }
 enum class CloudService(val keyStoreId: String, val defaultModel: String, val baseUrl: String) {
     GEMINI("gemini", "gemini-3.5-flash-lite", "https://generativelanguage.googleapis.com/v1beta/openai"),
-    DEEPSEEK("deepseek", "deepseek-chat", "https://api.deepseek.com/v1"),
+    DEEPSEEK("deepseek", "deepseek-flash", "https://api.deepseek.com/v1"),
     OPENAI("openai", "gpt-4.1-mini", "https://api.openai.com/v1"),
     OPENROUTER_FREE("openrouter", "openrouter/free", "https://openrouter.ai/api/v1"),
     GROQ_FREE("groq", "openai/gpt-oss-120b", "https://api.groq.com/openai/v1")
@@ -68,12 +68,9 @@ class HybridSettings(context: Context) {
             CloudService.valueOf(prefs.getString("service", CloudService.DEEPSEEK.name)
                 ?: CloudService.DEEPSEEK.name)
         }.getOrDefault(CloudService.DEEPSEEK)
-        if (MeteredCloudPolicy.eligible(chosen)) return chosen
-        // A legacy FREE provider must never enter the paid-only route.
-        return MeteredCloudPolicy.services.firstOrNull { provider ->
-            runCatching { GroqKeyStore(appContext, provider.keyStoreId)
-                .read().isNotBlank() }.getOrDefault(false)
-        } ?: CloudService.DEEPSEEK
+        // No automatic provider rotation: selected provider remains authoritative.
+        return if (MeteredCloudPolicy.eligible(chosen) ||
+            ManualFreeProviderPolicy.allowed(chosen)) chosen else CloudService.DEEPSEEK
     }
 
     fun setService(value: CloudService) {
@@ -87,6 +84,11 @@ class HybridSettings(context: Context) {
             .orEmpty().ifBlank { service.defaultModel }
         // Legacy builds saved 2.5 defaults that Google may reject for new projects.
         // Migrate only these two old built-in Gemini defaults; preserve other owner IDs.
+        if (ManualFreeProviderPolicy.allowed(service))
+            return ManualFreeProviderPolicy.fixedModel(service)
+        if (service == CloudService.DEEPSEEK &&
+            stored in setOf("deepseek-chat", "deepseek-reasoner"))
+            return CloudService.DEEPSEEK.defaultModel
         return if (service == CloudService.GEMINI &&
             stored in setOf("gemini-2.5-flash", "gemini-2.5-flash-lite"))
             CloudService.GEMINI.defaultModel else stored
@@ -94,6 +96,11 @@ class HybridSettings(context: Context) {
 
     fun setModel(service: CloudService, model: String) {
         require(validModel(model)) { "Invalid model identifier" }
+        if (ManualFreeProviderPolicy.allowed(service)) {
+            require(model == ManualFreeProviderPolicy.fixedModel(service)) {
+                "Free provider is locked to the published zero-price model."
+            }
+        }
         check(prefs.edit().putString("model_" + service.name, model.trim()).commit()) {
             "Unable to save cloud model"
         }

@@ -61,9 +61,18 @@ class OpenAiCompatibleNativeProvider(
             }
             require(HybridSettings.validEndpoint(endpoint)) { "Invalid cloud endpoint" }
             val body = JSONObject()
-                .put("model", settings.model(service))
+                .put("model", if (ManualFreeProviderPolicy.allowed(service))
+                    ManualFreeProviderPolicy.fixedModel(service) else settings.model(service))
                 .put("messages", messages)
-                .put("max_tokens", 4096)
+                .put("max_tokens", if (service == CloudService.DEEPSEEK) 8192 else 4096)
+            if (service == CloudService.DEEPSEEK) {
+                // DeepSeek thinking mode rejects tool_choice=required (HTTP 400).
+                // Required research calls use non-thinking mode; the subsequent
+                // analysis and tool rounds use high-effort reasoning.
+                body.put("thinking", JSONObject().put("type",
+                    if (toolChoice == "required") "disabled" else "enabled"))
+                if (toolChoice != "required") body.put("reasoning_effort", "high")
+            }
             if (tools.length() > 0 && toolChoice != "none") {
                 body.put("tools", tools).put("tool_choice", toolChoice)
             } else if (toolChoice == "required") error("No registered tools available")

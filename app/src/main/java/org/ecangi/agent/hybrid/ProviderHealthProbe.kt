@@ -27,6 +27,7 @@ object ProviderHealthProbe {
             CloudService.GEMINI -> "https://generativelanguage.googleapis.com/v1beta/models"
             CloudService.DEEPSEEK -> "https://api.deepseek.com/models"
             CloudService.OPENAI -> "https://api.openai.com/v1/models"
+            CloudService.OPENROUTER_FREE -> "https://openrouter.ai/api/v1/models"
             else -> return@withContext Result(false, "Unsupported provider")
         }
         try {
@@ -38,6 +39,11 @@ object ProviderHealthProbe {
                 if (!response.isSuccessful) return@withContext Result(false,
                     "${service.name} model catalog HTTP ${response.code}; " +
                         NetworkDiagnostics.diagnostic(NetworkErrorCategory.HTTP_CLIENT_OR_SERVER_ERROR, response.code))
+                // The free router is a documented virtual model. A catalog GET
+                // verifies authentication/HTTPS only; no completion is charged.
+                if (service == CloudService.OPENROUTER_FREE) return@withContext Result(true,
+                    "OpenRouter API reachable. Manual free router: openrouter/free; " +
+                    "50 local daily attempts max. Inference/tool support not yet verified.")
                 val root = JSONObject(response.body?.string()?.take(200_000).orEmpty())
                 val models = root.optJSONArray(if (service == CloudService.GEMINI) "models" else "data")
                     ?: return@withContext Result(false, "Provider returned no model catalog")
