@@ -32,6 +32,11 @@ jobs:
         run: gradle --no-daemon :next:lintDebug
       - name: Build clean APK (mandatory)
         run: gradle --no-daemon :next:assembleDebug
+      - name: Free unrelated runner disk space before Android emulator
+        run: |
+          df -h .
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/powershell
+          df -h .
       - name: Enable hardware acceleration for emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -45,6 +50,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          disk-size: 2048M
+          ram-size: 2048M
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
           disable-animations: true
           script: bash ci/ignacio-next-startup-smoke.sh
