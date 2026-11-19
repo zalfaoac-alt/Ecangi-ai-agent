@@ -40,6 +40,14 @@ import org.ecangi.agent.cognitive.CreateAuthorizedSubfolderTool
 import org.ecangi.agent.cognitive.ListAuthorizedFolderTool
 import org.ecangi.agent.cognitive.PlanAuthorizedFolderTool
 import org.ecangi.agent.cognitive.MoveAuthorizedDocumentTool
+import org.ecangi.agent.cognitive.OrganizeAuthorizedFolderTool
+import org.ecangi.agent.cognitive.DeleteAuthorizedDocumentsTool
+import org.ecangi.agent.gmail.GmailSession
+import org.ecangi.agent.gmail.GmailSearchTool
+import org.ecangi.agent.gmail.GmailListLabelsTool
+import org.ecangi.agent.gmail.GmailReadMessageTool
+import org.ecangi.agent.gmail.GmailModifyLabelsTool
+import org.ecangi.agent.cleanv2.ChatPresentation
 import org.ecangi.agent.cognitive.RecallApprovedFactsTool
 import org.ecangi.agent.cognitive.RememberApprovedFactTool
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
@@ -51,6 +59,7 @@ import org.ecangi.agent.hybrid.HybridMode
 import org.ecangi.agent.local.LocalGgufProvider
 import org.ecangi.agent.local.LocalModelStore
 import org.ecangi.agent.web.OpenSearxResearchTool
+import org.ecangi.agent.web.IndexPublicWebUrlTool
 import org.ecangi.agent.iaaa.DeepSeekNativeProvider
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
@@ -101,13 +110,20 @@ object UnifiedTaskRouting {
  */
 class DurableOwnerApproval(
     private val taskId: String,
-    private val dao: UnifiedTaskDao
+    private val dao: UnifiedTaskDao,
+    private val ownerCommand: String = ""
 ) : ToolAuthorization {
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
-        val permitted = setOf("save_to_file", "remember_approved_fact", "create_authorized_subfolder", "move_authorized_document", "export_local_document")
+        val permitted = setOf("save_to_file", "remember_approved_fact", "create_authorized_subfolder",
+            "move_authorized_document", "organize_authorized_folder", "delete_authorized_documents",
+            "export_local_document", "gmail_modify_labels")
         if (call.name !in permitted) return false
         val args = arguments.toString()
         if (args.length > 12000) return false
+        if (OwnerIntentPolicy.canExecuteInternal(ownerCommand, call, arguments)) return true
+        // Consequential external actions and financial records must be reviewed
+        // separately; UI requires review followed by an explicit final confirm.
+        if (!OwnerIntentPolicy.requiresTwoStep(ownerCommand, call.name)) return false
         dao.propose(UnifiedApprovalEntity(
             taskId, call.id, call.name, args,
             "Review exact proposed operation: " + call.name + " (" + args.take(800) + ")" +
@@ -194,6 +210,7 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         val clock = ClockNativeTool()
         val search = WebSearchNativeTool()
         val openResearch = OpenSearxResearchTool(applicationContext, db, search)
+        val indexWebUrl = IndexPublicWebUrlTool(applicationContext)
         val page = WebPageReaderNativeTool()
         val reader = ReadFileNativeTool(applicationContext)
         val save = SaveToFileNativeTool(applicationContext)
@@ -208,6 +225,11 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         val research = DeepWebResearchNativeTool(search, page)
         val planFolder = PlanAuthorizedFolderTool(applicationContext)
         val moveFile = MoveAuthorizedDocumentTool(applicationContext)
+        val organizeFolder = OrganizeAuthorizedFolderTool(applicationContext)
+        val deleteDocuments = DeleteAuthorizedDocumentsTool(applicationContext)
+        val gmailTools = if (GmailSession.connected()) listOf(
+            GmailSearchTool(), GmailReadMessageTool(), GmailListLabelsTool(),
+            GmailModifyLabelsTool()) else emptyList()
         val screenReadiness = DeviceScreenReadinessTool()
         val decision = try {
             HybridBrainRouter.decide(applicationContext)
@@ -229,18 +251,21 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         // Only CLOUD may invoke registered tools. LOCAL (explicit or fallback)
         // receives zero registered tools; owner approvals still guard writes.
         val tools = if (decision.engine == HybridEngine.CLOUD)
-            listOf(arithmetic, clock, search, page, research, openResearch, reader, save, recall, remember, list,
-                create, planFolder, moveFile, screenReadiness, photos, crypto, inspectVectors, documentExport)
+            listOf(arithmetic, clock, search, page, research, openResearch, indexWebUrl,
+                reader, save, recall, remember, list,
+                create, planFolder, moveFile, organizeFolder, deleteDocuments,
+                screenReadiness, photos, crypto, inspectVectors, documentExport) + gmailTools
             else emptyList()
         val permissions = tools.associate { it.definition.name to when (it.definition.name) {
             "save_to_file", "remember_approved_fact", "create_authorized_subfolder",
-            "move_authorized_document", "export_local_document" ->
+            "move_authorized_document", "organize_authorized_folder",
+            "delete_authorized_documents", "gmail_modify_labels", "export_local_document" ->
                 ToolPermission.APPROVAL_REQUIRED
             else -> ToolPermission.READ_ONLY
         } }
         val response = NativeToolOrchestrator(
             HybridBrainRouter.provider(applicationContext, decision),
-            tools, permissions, DurableOwnerApproval(task.id, db.unifiedTasks())
+            tools, permissions, DurableOwnerApproval(task.id, db.unifiedTasks(), task.prompt)
         ).run(
             "SYSTEM IDENTITY: " + IgnacioCapabilityManifest.evidenceText() +
                 "\nWorkflow profile: " + WorkflowProfile.load(applicationContext).instruction +
@@ -354,7 +379,7 @@ object UnifiedTaskEngine {
                 val chat = db.dao().conversation(existing.chatId)
                 if (chat != null) {
                     db.dao().insertChatLine(ChatLineEntity(chat.id, db.dao().chatCount(chat.id) + 1,
-                        "assistant", (userFacingText ?: result).take(12000)))
+                        "assistant", ChatPresentation.visible(userFacingText ?: result).take(12000)))
                     db.dao().updateConversation(chat.copy(updatedAt = System.currentTimeMillis()))
                 }
             }
@@ -379,6 +404,9 @@ object UnifiedTaskEngine {
                 "remember_approved_fact" -> RememberApprovedFactTool(db)
                 "create_authorized_subfolder" -> CreateAuthorizedSubfolderTool(context)
                 "move_authorized_document" -> MoveAuthorizedDocumentTool(context)
+                "organize_authorized_folder" -> OrganizeAuthorizedFolderTool(context)
+                "delete_authorized_documents" -> DeleteAuthorizedDocumentsTool(context)
+                "gmail_modify_labels" -> GmailModifyLabelsTool()
                 else -> null
             }
             if (tool == null) {
@@ -401,7 +429,8 @@ object UnifiedTaskEngine {
                 val responseStatus = runCatching { JSONObject(output).optString("status") }
                     .getOrDefault("")
                 val verified = responseStatus in setOf("SAVED_AND_READ_BACK",
-                    "CREATED_AND_VERIFIED", "INDEXED_AND_READ_BACK", "MOVED_AND_VERIFIED")
+                    "CREATED_AND_VERIFIED", "INDEXED_AND_READ_BACK", "MOVED_AND_VERIFIED",
+                    "GMAIL_LABELS_MODIFIED")
                 val state = if (verified) "VERIFIED_LOCAL" else "EXECUTED_UNVERIFIED"
                 dao.resolve(taskId, "EXECUTED", (output + "; " + semanticReceipt).take(8000))
                 finish(db, taskId, state, "Approved operation " + proposal.tool +

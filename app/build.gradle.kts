@@ -14,8 +14,8 @@ android {
         targetSdk = 35
         ndk { abiFilters += "arm64-v8a" }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 43
-        versionName = "6.8.0"
+        versionCode = 44
+        versionName = "6.9.0"
         buildConfigField("boolean", "FEATURE_AUTONOMY_L0", "true")
         buildConfigField("boolean", "FEATURE_AUTONOMY_L1", "true")
         buildConfigField("boolean", "FEATURE_AUTONOMY_L2", "true")
@@ -78,6 +78,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    // Android Google Identity Services authorization client (OAuth2, owner consent).
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("androidx.compose.material3:material3")

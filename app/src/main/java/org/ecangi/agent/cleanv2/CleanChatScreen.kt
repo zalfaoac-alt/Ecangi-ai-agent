@@ -54,6 +54,8 @@ import kotlinx.coroutines.withContext
 import org.ecangi.agent.cognitive.SemanticCloudConsent
 import org.ecangi.agent.SovereignDatabase
 import org.ecangi.agent.execution.UnifiedTaskEngine
+import org.ecangi.agent.gmail.GmailConnectionPanel
+import org.ecangi.agent.media.DuplicateScanActivity
 
 class CleanChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -193,6 +195,8 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
     val geminiKeyStore = remember(context) { GroqKeyStore(context, "gemini") }
     var showSettings by remember { mutableStateOf(false) }
+    var showGmailDialog by remember { mutableStateOf(false) }
+    var reviewedExternalAction by remember { mutableStateOf<String?>(null) }
     var showPluginHub by remember { mutableStateOf(false) }
     var toolsExpanded by remember { mutableStateOf(false) }
     var keyDraft by remember { mutableStateOf("") }
@@ -241,19 +245,28 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
         val request = pendingUnifiedApproval!!
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("Approve background action?") },
+            title = { Text(if (reviewedExternalAction == request.taskId)
+                "Final confirmation required" else "Review consequential action") },
             text = {
                 Column {
                     Text(request.description.take(1300))
-                    Text("Only this exact proposed operation will execute if approved.")
+                    Text("First review this exact action, then confirm. No operation " +
+                        "executes before the second confirmation.")
                 }
             },
             confirmButton = { TextButton(onClick = {
-                scope.launch {
-                    taskError = UnifiedTaskEngine.decide(context, request.taskId, true)
+                if (reviewedExternalAction != request.taskId) {
+                    reviewedExternalAction = request.taskId
+                } else {
+                    reviewedExternalAction = null
+                    scope.launch {
+                        taskError = UnifiedTaskEngine.decide(context, request.taskId, true)
+                    }
                 }
-            }) { Text("Approve this action") } },
+            }) { Text(if (reviewedExternalAction == request.taskId)
+                "Confirm this exact operation" else "Review and continue") } },
             dismissButton = { TextButton(onClick = {
+                reviewedExternalAction = null
                 scope.launch {
                     taskError = UnifiedTaskEngine.decide(context, request.taskId, false)
                 }
@@ -406,6 +419,9 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
             }
         )
     }
+    if (showGmailDialog) {
+        GmailConnectionPanel { showGmailDialog = false }
+    }
     if (showPluginHub) {
         PluginManagementHub(context) { showPluginHub = false }
         return
@@ -446,13 +462,23 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         }
                     }
                     Box {
-                        TextButton(onClick = { overflowOpen = true }) { Text("⋮") }
+                        IconButton(onClick = { overflowOpen = true },
+                            modifier = Modifier.size(52.dp)) {
+                            Text("☰", style = MaterialTheme.typography.headlineMedium)
+                        }
                         DropdownMenu(expanded = overflowOpen,
                             onDismissRequest = { overflowOpen = false }) {
                             DropdownMenuItem(text = { Text("Settings") },
                                 onClick = { overflowOpen = false; openSettings() })
                             DropdownMenuItem(text = { Text("Connections and tools") },
                                 onClick = { overflowOpen = false; showPluginHub = true })
+                            DropdownMenuItem(text = { Text("Connect Gmail (OAuth2)") },
+                                onClick = { overflowOpen = false; showGmailDialog = true })
+                            DropdownMenuItem(text = { Text("Manage duplicate photos") },
+                                onClick = {
+                                    overflowOpen = false
+                                    context.startActivity(Intent(context, DuplicateScanActivity::class.java))
+                                })
                             DropdownMenuItem(text = { Text("Choose a folder") },
                                 onClick = {
                                     overflowOpen = false

@@ -1,6 +1,9 @@
 package org.ecangi.agent.cleanv2
 
 import android.app.Application
+import android.content.Intent
+import org.ecangi.agent.media.DuplicatePhotoIntent
+import org.ecangi.agent.media.DuplicateScanActivity
 import android.net.Uri
 import org.ecangi.agent.iaaa.DocumentReaderNativeTool
 import org.ecangi.agent.iaaa.DeepSeekAttachmentClient
@@ -334,7 +337,24 @@ class CleanChatViewModel @JvmOverloads constructor(
                 withContext(Dispatchers.IO) {
                     val history = repository.read(id).first()
                     val freeRoute = FreeTierRouter.route(prompt, attachmentUris.isNotEmpty())
-                    if (freeRoute == FreeRoute.LOCAL_OCR) {
+                    if (DuplicatePhotoIntent.isOwnerCleanupRequest(prompt)) {
+                        repository.append(id, ChatLine("user", prompt))
+                        if (HybridSettings(getApplication()).mode() == HybridMode.OFFLINE) {
+                            repository.append(id, ChatLine("assistant",
+                                "Offline mode is isolated from device tools. Switch to Auto or " +
+                                    "Online to open the authorized duplicate-photo manager."))
+                        } else {
+                            repository.append(id, ChatLine("assistant",
+                                "Opened the exact-duplicate photo manager. Tap Scan to verify " +
+                                    "the redundant copies, then choose Trash or Delete. " +
+                                    "Android will request system approval for those images."))
+                            withContext(Dispatchers.Main) {
+                                getApplication<Application>().startActivity(
+                                    Intent(getApplication(), DuplicateScanActivity::class.java)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }
+                    } else if (freeRoute == FreeRoute.LOCAL_OCR) {
                         val ocr = OnDeviceOcr(getApplication(), SovereignDatabase.get(getApplication()))
                         val reports = attachmentUris.mapIndexed { index, uri ->
                             try {
