@@ -25,6 +25,7 @@ class SovereignAccessibilityService : AccessibilityService() {
     @Volatile private var ownerTouchDetected: Boolean = false
 
     companion object {
+        fun available(): Boolean = active.get() != null
         @Volatile private var active: WeakReference<SovereignAccessibilityService> =
             WeakReference(null)
 

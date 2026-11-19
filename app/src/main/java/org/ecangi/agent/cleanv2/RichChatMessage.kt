@@ -124,8 +124,8 @@ internal fun RichChatMessage(content: String) {
     val blocks = remember(content) { RichMarkdownParser.parse(content) }
     val colors = MaterialTheme.colorScheme
     val openUri = LocalUriHandler.current
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
         blocks.forEach { block ->
             if (block.kind == "divider") {
                 androidx.compose.material3.HorizontalDivider()
@@ -137,8 +137,8 @@ internal fun RichChatMessage(content: String) {
                             row.forEach { cell ->
                                 Surface(color = if (rowIndex == 0) colors.primaryContainer
                                     else colors.surface, tonalElevation = 1.dp) {
-                                    Text(cell, Modifier.widthIn(min = 120.dp, max = 210.dp)
-                                        .padding(8.dp),
+                                    Text(cell, Modifier.widthIn(min = 96.dp, max = 155.dp)
+                                        .padding(6.dp),
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = if (rowIndex == 0) FontWeight.Bold else FontWeight.Normal)
                                 }
@@ -149,17 +149,19 @@ internal fun RichChatMessage(content: String) {
             } else {
                 val rtl = block.content.any { it in '\u0600'..'\u06FF' }
                 val base = when (block.kind) {
-                    "title" -> MaterialTheme.typography.titleLarge
-                    "heading" -> MaterialTheme.typography.titleMedium
+                    "title" -> MaterialTheme.typography.titleMedium
+                    "heading" -> MaterialTheme.typography.titleSmall
                     "code" -> MaterialTheme.typography.bodySmall
-                    else -> MaterialTheme.typography.bodyLarge
+                    else -> MaterialTheme.typography.bodyMedium
                 }
                 val style = base.merge(TextStyle(
                     textDirection = if (rtl) TextDirection.Rtl else TextDirection.Ltr,
                     textAlign = if (rtl) TextAlign.Right else TextAlign.Left))
                 if (block.kind == "code") {
                     Surface(color = colors.surface, tonalElevation = 1.dp) {
-                        Text(block.content, Modifier.fillMaxWidth().padding(8.dp), style = style)
+                        Text(block.content, Modifier.fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()).padding(7.dp),
+                            style = style)
                     }
                 } else {
                     val annotated = remember(block.content, colors.primary) {

@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa
 
 import org.ecangi.agent.visionaction.ApprovedTapAccessibilityService
+import org.ecangi.agent.SovereignAccessibilityService
 import org.json.JSONObject
 
 /** No window contents or screenshots leave the device in this check. */
@@ -13,10 +14,12 @@ class DeviceScreenReadinessTool : NativeTool {
     override suspend fun execute(arguments: JSONObject): String {
         require(arguments.length() == 0)
         return JSONObject().put("accessibility_connected",
-                ApprovedTapAccessibilityService.available())
+                SovereignAccessibilityService.available())
+            .put("screen_reader_connected", SovereignAccessibilityService.available())
+            .put("approved_tap_connected", ApprovedTapAccessibilityService.available())
             .put("screenshot_captured", false)
             .put("tap_dispatched", false)
-            .put("user_action", "Open Vision in Ignacio, consent to one screenshot, review the proposed target and approve one tap.")
+            .put("user_action", "In Ignacio choose Phone access; enable screen reading and approved tap in Android Accessibility settings. Then return and check connection.")
             .toString()
     }
 }

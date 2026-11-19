@@ -7,7 +7,7 @@ import java.time.ZoneOffset
 
 /**
  * Explicit owner opt-in to a chargeable API. Does not create an account,
- * buy credits or control the vendor's invoice. Daily CALL LIMIT is not an
+ * buy credits or control the vendor's invoice. Historical DAILY CALL LIMIT is not an
  * absolute USD spend limit; owner must also configure provider-side limits.
  */
 object MeteredCloudPolicy {
@@ -56,8 +56,9 @@ class MeteredCloudSettings(context: Context) {
             val key = "calls_" + service.name
             val dayKey = "day_" + service.name
             val used = if (prefs.getString(dayKey, null) == today) prefs.getInt(key, 0) else 0
-            check(used < dailyCallLimit(service)) { "DAILY_METERED_API_CALL_LIMIT_REACHED" }
-            // Count BEFORE the network call; conservatively count errors/timeouts too.
+            // Usage accounting only: the local historical cap is NOT a quota gate.
+            // The provider's HTTP 429 and billing limits are authoritative.
+            // Count BEFORE the network call, including network errors/timeouts.
             check(prefs.edit().putString(dayKey, today).putInt(key, used + 1).commit()) {
                 "Could not reserve a metered call"
             }

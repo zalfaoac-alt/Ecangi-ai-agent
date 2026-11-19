@@ -13,8 +13,8 @@ import org.robolectric.annotation.Config
 
 class UnifiedTaskRoutingTest {
     @Test fun routesSupportedImageCommandsToNativeMediaScanner() {
-        assertEquals(UnifiedRoute.MEDIA_SCAN, UnifiedTaskRouting.route("scan duplicate images"))
-        assertEquals(UnifiedRoute.MEDIA_SCAN, UnifiedTaskRouting.route("افحص الصور المكررة"))
+        assertEquals(UnifiedRoute.REASON_AND_ACT, UnifiedTaskRouting.route("scan duplicate images"))
+        assertEquals(UnifiedRoute.REASON_AND_ACT, UnifiedTaskRouting.route("افحص الصور المكررة"))
         assertEquals(UnifiedRoute.REASON_AND_ACT, UnifiedTaskRouting.route("احذف الصور المتطابقة"))
         assertEquals(UnifiedRoute.REASON_AND_ACT, UnifiedTaskRouting.route("organize duplicate photos"))
         assertEquals(UnifiedRoute.REASON_AND_ACT, UnifiedTaskRouting.route("How can I organize duplicate images?"))

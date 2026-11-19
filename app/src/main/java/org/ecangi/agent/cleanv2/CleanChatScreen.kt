@@ -11,6 +11,9 @@ import android.net.Uri
 import android.content.Intent
 import android.content.Context
 import android.content.ContentValues
+import android.provider.Settings
+import org.ecangi.agent.SovereignAccessibilityService
+import org.ecangi.agent.visionaction.ApprovedTapAccessibilityService
 import android.provider.MediaStore
 import android.os.Environment
 import android.os.Build
@@ -66,8 +69,6 @@ import org.ecangi.agent.cognitive.SemanticCloudConsent
 import org.ecangi.agent.SovereignDatabase
 import org.ecangi.agent.execution.UnifiedTaskEngine
 import org.ecangi.agent.gmail.GmailConnectionPanel
-import org.ecangi.agent.media.DuplicateScanActivity
-import org.ecangi.agent.media.MediaReviewActivity
 
 class CleanChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -305,19 +306,23 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     }
     if (pendingUnifiedApproval != null) {
         val request = pendingUnifiedApproval!!
+        val consequential = request.description.startsWith("CONSEQUENTIAL ACTION:") ||
+            request.description.startsWith("Review exact proposed operation:")
         AlertDialog(
             onDismissRequest = {},
-            title = { Text(if (reviewedExternalAction == request.taskId)
-                "Final confirmation required" else "Review consequential action") },
+            title = { Text(if (consequential && reviewedExternalAction == request.taskId)
+                "Final confirmation required" else "Approve requested action?") },
             text = {
                 Column {
-                    Text(request.description.take(1300))
-                    Text("First review this exact action, then confirm. No operation " +
-                        "executes before the second confirmation.")
+                    Text(request.description.take(1300),
+                        style = MaterialTheme.typography.bodyMedium)
+                    if (consequential) Text("External communication, financial or " +
+                        "sensitive controls need a second confirmation.",
+                        style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = { TextButton(onClick = {
-                if (reviewedExternalAction != request.taskId) {
+                if (consequential && reviewedExternalAction != request.taskId) {
                     reviewedExternalAction = request.taskId
                 } else {
                     reviewedExternalAction = null
@@ -325,8 +330,8 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         taskError = UnifiedTaskEngine.decide(context, request.taskId, true)
                     }
                 }
-            }) { Text(if (reviewedExternalAction == request.taskId)
-                "Confirm this exact operation" else "Review and continue") } },
+            }) { Text(if (consequential && reviewedExternalAction != request.taskId)
+                "Review and continue" else if (consequential) "Confirm" else "Approve") } },
             dismissButton = { TextButton(onClick = {
                 reviewedExternalAction = null
                 scope.launch {
@@ -412,17 +417,14 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         Text("I request access to metered API calls for this provider.",
                             style = MaterialTheme.typography.bodySmall)
                     }
-                    Text("Local per-provider UTC daily request allowance (not USD):",
+                    Text("No local daily request cutoff. Provider HTTP 429 and " +
+                        "your provider-side budget control actual availability and spend.",
                         style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf(5, 10, 20, 50).forEach { value ->
-                            FilterChip(selected = dailyLimitDraft == value,
-                                onClick = { dailyLimitDraft = value },
-                                label = { Text(value.toString()) })
-                        }
-                    }
-                    Text("Set a hard vendor-side spend limit. An app call-count " +
-                        "limit is NOT a financial ceiling because token and tool costs vary.",
+                    Text("Calls logged today (informational): " +
+                        MeteredCloudSettings(context).usedToday(selectedCloud),
+                        style = MaterialTheme.typography.bodySmall)
+                    Text("Set a hard spending limit with your API provider. " +
+                        "Requests can incur charges based on model usage.",
                         style = MaterialTheme.typography.bodySmall)
                     }
                     if (ManualFreeProviderPolicy.allowed(selectedCloud)) {
@@ -507,10 +509,9 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
             onDismissRequest = { showPaidConfirm = false },
             title = { Text("Final confirmation — paid API") },
             text = { Text("Authorize metered API requests to " + selectedCloud.name +
-                " / " + cloudModelDraft + " with a local allowance of " +
-                dailyLimitDraft + " calls per UTC day? This is not a USD spend cap. " +
-                "Your provider may bill separately; configure an actual account-side " +
-                "budget before authorizing. No payment or purchase is initiated here.") },
+                " / " + cloudModelDraft + "? There is NO local daily request cutoff. " +
+                "The provider may bill per token. Configure an actual account-side " +
+                "spending limit before authorizing. No payment or purchase is initiated here.") },
             confirmButton = { TextButton(onClick = {
                 try {
                     if (keyDraft.isNotBlank()) GroqKeyStore(context, selectedCloud.keyStoreId)
@@ -546,6 +547,11 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     // The conversation is the only primary operating surface. Tools are chosen
     // from natural-language requests, not from hardcoded feature buttons.
     var overflowOpen by remember { mutableStateOf(false) }
+    var phoneAccessOpen by remember { mutableStateOf(false) }
+    var screenAccessConnected by remember { mutableStateOf(
+        SovereignAccessibilityService.available()) }
+    var tapAccessConnected by remember { mutableStateOf(
+        ApprovedTapAccessibilityService.available()) }
     var showConversations by remember { mutableStateOf(false) }
     var renameDialogId by remember { mutableStateOf<String?>(null) }
     var renameDraft by remember { mutableStateOf("") }
@@ -606,6 +612,41 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                 renameDialogId = null
             }) { Text("Cancel") } })
     }
+    if (phoneAccessOpen) {
+        AlertDialog(
+            onDismissRequest = { phoneAccessOpen = false },
+            title = { Text("Phone access — all installed apps") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Ignacio opens apps by name, reads their visible screens and " +
+                        "performs requested actions. Android requires you to enable " +
+                        "the two Ignacio Accessibility services yourself.",
+                        style = MaterialTheme.typography.bodyMedium)
+                    Text("Screen reading: " + (if (screenAccessConnected) "Connected" else "Not connected"),
+                        style = MaterialTheme.typography.bodyMedium)
+                    Text("Approved taps: " + (if (tapAccessConnected) "Connected" else "Not connected"),
+                        style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = {
+                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    }) { Text("Open Android Accessibility settings") }
+                    Text("Enable 'Ignacio UI tree (on-demand)' and " +
+                        "'Ignacio approved single-tap (opt-in)' in Android settings. " +
+                        "Return here and select Check connection. " +
+                        "Some apps or protected screens restrict automation.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                screenAccessConnected = SovereignAccessibilityService.available()
+                tapAccessConnected = ApprovedTapAccessibilityService.available()
+                taskError = if (screenAccessConnected && tapAccessConnected)
+                    "Phone access connected: read screen and approved tap available."
+                else "Phone access incomplete: check both services in Android settings."
+            }) { Text("Check connection") } },
+            dismissButton = { TextButton(onClick = { phoneAccessOpen = false }) {
+                Text("Close") } }
+        )
+    }
     val taskBusy = currentTask?.state in setOf("QUEUED", "RUNNING")
     Scaffold(
         topBar = {
@@ -655,15 +696,12 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                                 onClick = { overflowOpen = false; showPluginHub = true })
                             DropdownMenuItem(text = { Text("Connect Gmail (OAuth2)") },
                                 onClick = { overflowOpen = false; showGmailDialog = true })
-                            DropdownMenuItem(text = { Text("Review large photos and videos") },
+                            DropdownMenuItem(text = { Text("Phone access — all apps") },
                                 onClick = {
                                     overflowOpen = false
-                                    context.startActivity(Intent(context, MediaReviewActivity::class.java))
-                                })
-                            DropdownMenuItem(text = { Text("Manage duplicate photos") },
-                                onClick = {
-                                    overflowOpen = false
-                                    context.startActivity(Intent(context, DuplicateScanActivity::class.java))
+                                    screenAccessConnected = SovereignAccessibilityService.available()
+                                    tapAccessConnected = ApprovedTapAccessibilityService.available()
+                                    phoneAccessOpen = true
                                 })
                             DropdownMenuItem(text = { Text("Choose a folder") },
                                 onClick = {
