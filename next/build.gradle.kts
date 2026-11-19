@@ -11,8 +11,8 @@ android {
         applicationId = "org.ignacio.aiagent.next"
         minSdk = 26
         targetSdk = 35
-        versionCode = 80
-        versionName = "8.0.0-rc1"
+        versionCode = 81
+        versionName = "8.0.0-rc2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {

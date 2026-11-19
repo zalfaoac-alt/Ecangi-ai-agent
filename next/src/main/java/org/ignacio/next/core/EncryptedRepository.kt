@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
 import java.io.File
 import java.security.KeyStore
-import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -23,7 +22,6 @@ import javax.crypto.spec.GCMParameterSpec
 class EncryptedRepository(context: Context) {
     private val atomicFile = AtomicFile(File(context.filesDir, "ignacio-next-state.enc"))
     private val alias = "ignacio-next-aes-v1"
-    private val random = SecureRandom()
     private val stateFlow = MutableStateFlow(load())
     val changes: StateFlow<Snapshot> = stateFlow
 
@@ -62,11 +60,21 @@ class EncryptedRepository(context: Context) {
         }
     }
 
+    /**
+     * Android Keystore keys with randomized encryption required must create
+     * their own IV. Passing a caller-supplied IV to ENCRYPT_MODE causes a
+     * runtime InvalidAlgorithmParameterException on actual Android devices.
+     * Keep the same [12-byte IV | GCM ciphertext + tag] envelope on disk.
+     */
     private fun encrypt(snapshot: Snapshot): ByteArray {
-        val nonce = ByteArray(12).also { random.nextBytes(it) }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key(), GCMParameterSpec(128, nonce))
-        return nonce + cipher.doFinal(snapshot.json().toString().toByteArray(Charsets.UTF_8))
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val nonce = cipher.iv
+        check(nonce != null && nonce.size == 12) {
+            "Android Keystore returned an invalid AES-GCM IV"
+        }
+        val ciphertext = cipher.doFinal(snapshot.json().toString().toByteArray(Charsets.UTF_8))
+        return nonce + ciphertext
     }
 
     @Synchronized fun snapshot(): Snapshot = stateFlow.value

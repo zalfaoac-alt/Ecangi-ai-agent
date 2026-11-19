@@ -90,7 +90,15 @@ private fun IgnacioHome(app: IgnacioApp) {
 
     LaunchedEffect(state.conversations.size) {
         if (state.conversations.isEmpty()) {
-            activeId = app.repository.createConversation().id
+            runCatching { app.repository.createConversation() }
+                .onSuccess { activeId = it.id }
+                .onFailure { failure ->
+                    // A persistent-storage failure is displayed, never silently
+                    // retried or allowed to crash the Activity's main coroutine.
+                    info = "Encrypted storage initialization failed: " +
+                        failure.javaClass.simpleName +
+                        ". Existing app data has not been cleared."
+                }
         } else if (state.conversations.none { it.id == activeId }) {
             activeId = state.conversations.first().id
         }
