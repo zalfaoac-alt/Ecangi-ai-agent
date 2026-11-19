@@ -66,6 +66,7 @@ import org.ecangi.agent.hybrid.HybridMode
 import org.ecangi.agent.local.LocalGgufProvider
 import org.ecangi.agent.local.LocalModelStore
 import org.ecangi.agent.web.OpenSearxResearchTool
+import org.ecangi.agent.web.FetchRawPublicPageTool
 import org.ecangi.agent.web.IndexPublicWebUrlTool
 import org.ecangi.agent.iaaa.DeepSeekNativeProvider
 import org.ecangi.agent.iaaa.NativeToolCall
@@ -222,6 +223,7 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         val openResearch = OpenSearxResearchTool(applicationContext, db, search)
         val indexWebUrl = IndexPublicWebUrlTool(applicationContext)
         val page = WebPageReaderNativeTool()
+        val rawPage = FetchRawPublicPageTool()
         val reader = ReadFileNativeTool(applicationContext)
         val save = SaveToFileNativeTool(applicationContext)
         val documentExport = LocalDocumentExportTool(applicationContext)
@@ -272,7 +274,7 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         // Only CLOUD may invoke registered tools. LOCAL (explicit or fallback)
         // receives zero registered tools; owner approvals still guard writes.
         val tools = if (decision.engine == HybridEngine.CLOUD)
-            listOf(arithmetic, clock, search, page, research, openResearch, indexWebUrl,
+            listOf(arithmetic, clock, search, page, rawPage, research, openResearch, indexWebUrl,
                 reader, save, recall, remember, list,
                 create, planFolder, moveFile, organizeFolder, deleteDocuments,
                 inspectMedia, inspectFolder, navigateDevice, readScreen, actionScreen,

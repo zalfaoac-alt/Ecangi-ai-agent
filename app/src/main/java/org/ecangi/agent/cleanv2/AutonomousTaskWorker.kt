@@ -24,6 +24,7 @@ import org.ecangi.agent.iaaa.DenyAllAuthorizations
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.WebSearchNativeTool
+import org.ecangi.agent.web.FetchRawPublicPageTool
 import org.ecangi.agent.iaaa.SaveToFileNativeTool
 import java.util.UUID
 
@@ -45,7 +46,7 @@ class AutonomousTaskWorker(context: Context, params: WorkerParameters) : Corouti
             val save = SaveToFileNativeTool(applicationContext)
             val decision = HybridBrainRouter.decide(applicationContext)
             val selectedTools = if (decision.engine == HybridEngine.CLOUD)
-                listOf(arithmetic, search, save) else emptyList()
+                listOf(arithmetic, search, FetchRawPublicPageTool(), save) else emptyList()
             val policy = selectedTools.associate { tool ->
                 tool.definition.name to if (tool.definition.name == "save_to_file")
                     ToolPermission.APPROVAL_REQUIRED else ToolPermission.READ_ONLY

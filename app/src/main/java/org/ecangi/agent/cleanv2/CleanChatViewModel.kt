@@ -25,6 +25,7 @@ import org.ecangi.agent.hybrid.HybridMode
 import org.ecangi.agent.hybrid.HybridSettings
 import org.ecangi.agent.local.LocalModelStore
 import org.ecangi.agent.web.OpenSearxResearchTool
+import org.ecangi.agent.web.FetchRawPublicPageTool
 import org.ecangi.agent.iaaa.WebSearchNativeTool
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -106,6 +107,7 @@ class CleanChatViewModel @JvmOverloads constructor(
         val clock = ClockNativeTool()
         val reader = ReadFileNativeTool(application)
         val pageReader = WebPageReaderNativeTool()
+        val rawPage = FetchRawPublicPageTool()
         val delete = DeleteFileNativeTool(application)
         val plugins = listOf(
             PhotoAccessPlugin(application),
@@ -191,7 +193,7 @@ class CleanChatViewModel @JvmOverloads constructor(
         }
         val decision = HybridBrainRouter.decide(application)
         val tools = if (decision.engine == HybridEngine.CLOUD)
-            listOf(arithmetic, search, save, clock, reader, pageReader, delete,
+            listOf(arithmetic, search, save, clock, reader, pageReader, rawPage, delete,
                 recallFactsTool, rememberFactTool, folderListTool, folderCreateTool,
                 screenTreeTool, exporter)
             else emptyList()

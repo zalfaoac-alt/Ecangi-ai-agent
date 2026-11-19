@@ -1,6 +1,7 @@
 package org.ecangi.agent.web
 
 import android.content.Context
+import com.ecangi.agent.network.SearXngFailoverEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,6 +34,10 @@ class SearxngConfiguration(private val context: Context) {
     fun endpoint(): String = prefs.getString("searxng", "").orEmpty()
         .ifBlank { DEFAULT_HOSTS.first() }
 
+    /** Return null when no manual URL was saved; don't misclassify the default as an override. */
+    fun customEndpoint(): String? = prefs.getString("searxng", "").orEmpty()
+        .trim().takeIf { it.isNotBlank() }
+
     fun candidates(): List<String> {
         val override = prefs.getString("searxng", "").orEmpty().trim().trimEnd('/')
         return (listOfNotNull(override.takeIf { it.isNotBlank() }) + DEFAULT_HOSTS)
@@ -50,7 +55,19 @@ class SearxngConfiguration(private val context: Context) {
     }
 
     companion object {
-        val DEFAULT_HOSTS = listOf("https://searx.be", "https://search.ononoki.org")
+        val DEFAULT_HOSTS = SearXngFailoverEngine.DEFAULT_STRONG_SEARXNG_INSTANCES
+        fun isSafePublicResultUrl(value: String): Boolean {
+            return try {
+                val uri = URI(value)
+                val host = uri.host ?: return false
+                uri.scheme.equals("https", true) && uri.userInfo == null &&
+                    uri.port == -1 && host.matches(Regex("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+")) &&
+                    !host.endsWith(".local", true) &&
+                    !host.endsWith(".internal", true) &&
+                    !host.endsWith(".localhost", true)
+            } catch (_: Exception) { false }
+        }
+
         fun isSafeEndpoint(value: String): Boolean {
             return try {
                 val uri = URI(value)
@@ -73,6 +90,7 @@ class OpenSearxResearchTool(
     private val reader: NativeTool = WebPageReaderNativeTool()
 ) : NativeTool {
     private val endpointConfig = SearxngConfiguration(context)
+    private val failoverEngine by lazy { SearXngFailoverEngine(endpointConfig.customEndpoint()) }
     private val client = OkHttpClient.Builder()
         .dns(object : Dns {
             override fun lookup(hostname: String): List<InetAddress> {
@@ -148,66 +166,41 @@ class OpenSearxResearchTool(
             .toString()
     }
 
-    /** Fixed candidate order: owner's HTTPS host first, then public inventory hosts. */
+    /**
+     * Integrates the owner-supplied SearXNG engine as the first search tier.
+     * Its returned HTML may be an interactive homepage or a CAPTCHA. HTML is
+     * never presented as structured search evidence until results are parsed.
+     */
     private suspend fun searchWithFailover(query: String): JSONObject {
-        val errors = JSONArray()
-        for (host in endpointConfig.candidates()) {
-            try {
-                val search = searchSearxng(host, query)
-                if ((search.optJSONArray("results")?.length() ?: 0) > 0)
-                    return search.put("instance", host)
-                errors.put(JSONObject().put("host", host).put("reason", "NO_RESULTS"))
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) {
-                val http = Regex("SearXNG HTTP (\\d{3})").find(e.message.orEmpty())
-                    ?.groupValues?.getOrNull(1)?.toIntOrNull()
-                errors.put(JSONObject().put("host", host).put("reason",
-                    if (http != null) "HTTP $http" else e.javaClass.simpleName))
-                // 429 is a rate-limit signal, not permission to evade throttling.
-                if (http == 429) break
-            }
-        }
-        val alternate = JSONObject(publicSearch.execute(JSONObject().put("query", query)))
-        alternate.put("searxngFailures", errors)
-        return alternate.put("note", "SearXNG unavailable or JSON API not allowed; " +
-            "independent keyless search used. No CAPTCHA or rate limits were bypassed.")
-    }
-
-    private fun searchSearxng(base: String, query: String): JSONObject {
-        require(SearxngConfiguration.isSafeEndpoint(base))
-        val url = base + "/search?q=" + URLEncoder.encode(query, "UTF-8") +
-            "&format=json&categories=general"
-        val request = Request.Builder().url(url)
-            .header("Accept", "application/json")
-            .header("User-Agent", "IgnacioLocal/1.0")
-            .get().build()
-        client.newCall(request).execute().use { response ->
-            check(response.isSuccessful) { "SearXNG HTTP " + response.code }
-            require(response.header("Content-Type").orEmpty()
-                .lowercase().contains("json")) { "SearXNG did not return JSON" }
-            val data = response.body?.byteStream()?.use { input ->
-                val out = java.io.ByteArrayOutputStream()
-                val buf = ByteArray(8192)
-                while (out.size() < 200_000) {
-                    val length = input.read(buf, 0, minOf(buf.size, 200_000 - out.size()))
-                    if (length < 0) break
-                    out.write(buf, 0, length)
+        val outcome = failoverEngine.search(query, maxRetries = 4)
+        if (outcome.success) {
+            val json = runCatching { JSONObject(outcome.content) }.getOrNull()
+            val rows = json?.optJSONArray("results")
+            if (rows != null && rows.length() > 0) {
+                val hits = JSONArray()
+                for (i in 0 until minOf(rows.length(), 8)) {
+                    val row = rows.optJSONObject(i) ?: continue
+                    val link = row.optString("url").take(1800)
+                    if (!link.startsWith("https://") || !SearxngConfiguration.isSafePublicResultUrl(link))
+                        continue
+                    hits.put(JSONObject()
+                        .put("url", link)
+                        .put("title", row.optString("title").take(250))
+                        .put("snippet", row.optString("content").take(500)))
                 }
-                out.toByteArray().toString(Charsets.UTF_8)
-            } ?: error("SearXNG response empty")
-            val json = JSONObject(data)
-            val sourceRows = json.optJSONArray("results") ?: JSONArray()
-            val hits = JSONArray()
-            for (i in 0 until minOf(sourceRows.length(), 8)) {
-                val item = sourceRows.optJSONObject(i) ?: continue
-                val urlValue = item.optString("url")
-                if (!urlValue.startsWith("https://")) continue
-                hits.put(JSONObject()
-                    .put("url", urlValue.take(1800))
-                    .put("title", item.optString("title").take(250)))
+                if (hits.length() > 0) {
+                    return JSONObject().put("source", "searxng")
+                        .put("instance", outcome.sourceUrl.substringBefore("/search"))
+                        .put("results", hits)
+                        .put("note", "Unverified search leads. Fetch sources before citing.")
+                }
             }
-            return JSONObject().put("source", "searxng")
-                .put("results", hits)
         }
+        val fallback = JSONObject(publicSearch.execute(JSONObject().put("query", query)))
+        fallback.put("searxngStatus", JSONObject().put("url", outcome.sourceUrl)
+            .put("httpCode", outcome.httpCode)
+            .put("failure", outcome.failureReason ?: "UNPARSEABLE_RESPONSE"))
+        return fallback.put("note", "SearXNG results unavailable, unparseable, or blocked. " +
+            "Public search fallback used; source pages must be independently inspected.")
     }
 }

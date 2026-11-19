@@ -35,7 +35,7 @@ object OwnerIntentPolicy {
             finance.containsMatchIn(command) ||
             (external.containsMatchIn(command) && toolName !in
                 setOf("gmail_search", "gmail_read_message", "web_search", "read_web_page",
-                    "search_and_index_public_web"))
+                    "fetch_raw_public_page", "search_and_index_public_web"))
 
     /**
      * The owner must identify the action and resource type. A generic 'help'
