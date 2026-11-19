@@ -7,7 +7,7 @@ import java.net.URI
 /** Owner-controlled persisted preferences, never API secrets. */
 enum class HybridMode { AUTO, ONLINE, OFFLINE }
 enum class CloudService(val keyStoreId: String, val defaultModel: String, val baseUrl: String) {
-    GEMINI("gemini", "gemini-2.5-flash", "https://generativelanguage.googleapis.com/v1beta/openai"),
+    GEMINI("gemini", "gemini-3.5-flash-lite", "https://generativelanguage.googleapis.com/v1beta/openai"),
     DEEPSEEK("deepseek", "deepseek-chat", "https://api.deepseek.com/v1"),
     OPENAI("openai", "gpt-4.1-mini", "https://api.openai.com/v1"),
     OPENROUTER_FREE("openrouter", "openrouter/free", "https://openrouter.ai/api/v1"),
@@ -82,9 +82,15 @@ class HybridSettings(context: Context) {
         }
     }
 
-    fun model(service: CloudService = service()): String =
-        prefs.getString("model_" + service.name, service.defaultModel)
+    fun model(service: CloudService = service()): String {
+        val stored = prefs.getString("model_" + service.name, service.defaultModel)
             .orEmpty().ifBlank { service.defaultModel }
+        // Legacy builds saved 2.5 defaults that Google may reject for new projects.
+        // Migrate only these two old built-in Gemini defaults; preserve other owner IDs.
+        return if (service == CloudService.GEMINI &&
+            stored in setOf("gemini-2.5-flash", "gemini-2.5-flash-lite"))
+            CloudService.GEMINI.defaultModel else stored
+    }
 
     fun setModel(service: CloudService, model: String) {
         require(validModel(model)) { "Invalid model identifier" }

@@ -45,7 +45,7 @@ class GeminiImageReader(private val context: Context, private val apiKey: () -> 
                 .put("mime_type", mime).put("data", Base64.getEncoder().encodeToString(bytes))))
         val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", parts)))
         val request = Request.Builder()
-            .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent")
+            .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
             .header("x-goog-api-key", key)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()

@@ -16,7 +16,12 @@ object ResearchSynthesisPolicy {
         "(4) Non-obvious actionable opportunity or hypothesis; (5) Validation tests, " +
         "risks and remaining uncertainties. Separate SOURCE FACT from INFERENCE and " +
         "UNVERIFIED IDEA. Never describe an opportunity as proven profitability. " +
-        "If sources are missing or inaccessible, state insufficient evidence. " +
+        "Before recommending any commerce or investment platform, verify legal/technical " +
+        "eligibility for the owner's country, actual payment settlement availability, " +
+        "vendor fees and current demand; unresolved eligibility blocks a definitive recommendation. " +
+        "For every major claim, link the exact retrieved source and flag third-party estimates. " +
+        "If sources are missing or inaccessible, state insufficient evidence, not 'no risk'. " +
+        "Prefer a concise decision memo to repetitive caveat lists. Show arithmetic assumptions. " +
         "Write the conclusion first; use tables only if they improve comprehension. " +
         "No greetings, filler, raw tool receipts, hidden analysis tags or invented citations."
 }

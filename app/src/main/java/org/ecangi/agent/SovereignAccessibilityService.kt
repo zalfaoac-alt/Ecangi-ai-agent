@@ -151,8 +151,10 @@ class SovereignAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START)
-            ownerTouchDetected = true
+        when (event?.eventType) {
+            AccessibilityEvent.TYPE_TOUCH_INTERACTION_START -> ownerTouchDetected = true
+            AccessibilityEvent.TYPE_TOUCH_INTERACTION_END -> ownerTouchDetected = false
+        }
     }
     override fun onInterrupt() = Unit
     override fun onDestroy() {

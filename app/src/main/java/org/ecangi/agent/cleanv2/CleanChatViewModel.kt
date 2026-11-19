@@ -41,6 +41,7 @@ import org.ecangi.agent.iaaa.DeepSeekNativeProvider
 import org.ecangi.agent.iaaa.DenyAllAuthorizations
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.ToolPolicy
 import org.ecangi.agent.iaaa.SaveToFileNativeTool
 import org.ecangi.agent.iaaa.ClockNativeTool
 import org.ecangi.agent.iaaa.ReadFileNativeTool
@@ -197,13 +198,8 @@ class CleanChatViewModel @JvmOverloads constructor(
                 recallFactsTool, rememberFactTool, folderListTool, folderCreateTool,
                 screenTreeTool, exporter)
             else emptyList()
-        val permissions = tools.associate { tool -> tool.definition.name to
-            when (tool.definition.name) {
-                "save_to_file", "delete_saved_file", "remember_approved_fact",
-                "create_authorized_subfolder", "read_active_screen_tree",
-                "export_local_document" -> ToolPermission.APPROVAL_REQUIRED
-                else -> ToolPermission.READ_ONLY
-            }
+        val permissions = tools.associate { tool ->
+            tool.definition.name to ToolPolicy.permissionFor(tool.definition.name)
         }
         val answer = NativeToolOrchestrator(
             HybridBrainRouter.provider(application, decision),

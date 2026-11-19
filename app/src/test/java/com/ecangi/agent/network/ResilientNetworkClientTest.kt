@@ -32,6 +32,13 @@ class ResilientNetworkClientTest {
             assertFalse(NetworkDiagnostics.shouldRetry(code))
     }
 
+    @Test fun rejectsPrivateDnsDestinations() {
+        assertFalse(PublicEndpointDns.isPublic(java.net.InetAddress.getByName("127.0.0.1")))
+        assertFalse(PublicEndpointDns.isPublic(java.net.InetAddress.getByName("192.168.1.1")))
+        assertFalse(PublicEndpointDns.isPublic(java.net.InetAddress.getByName("10.0.0.2")))
+        assertTrue(PublicEndpointDns.isPublic(java.net.InetAddress.getByName("8.8.8.8")))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun transportDisallowsUnboundedRetries() {
         ResilientNetworkClient(maxRetries = 30)

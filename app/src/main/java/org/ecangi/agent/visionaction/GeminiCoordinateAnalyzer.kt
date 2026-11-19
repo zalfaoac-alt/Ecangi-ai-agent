@@ -37,7 +37,7 @@ class GeminiCoordinateAnalyzer(private val context: Context) {
                     .put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP)))))))
                 .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
             val request = Request.Builder()
-                .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent")
+                .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
                 .header("x-goog-api-key", key)
                 .post(payload.toString().toRequestBody("application/json".toMediaType())).build()
             val raw = http.newCall(request).execute().use { response ->

@@ -238,7 +238,9 @@ class NativeToolOrchestrator(
         if (permission == ToolPermission.APPROVAL_REQUIRED && !authorization.approved(call, args))
             return ToolExecutionRecord(call.id, call.name, false, "APPROVAL_REQUIRED_OR_DENIED")
         return try {
-            ToolExecutionRecord(call.id, call.name, true, tool.execute(args))
+            val output = tool.execute(args)
+            ToolExecutionRecord(call.id, call.name,
+                !ToolReceiptPolicy.isFailure(call.name, output), output)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

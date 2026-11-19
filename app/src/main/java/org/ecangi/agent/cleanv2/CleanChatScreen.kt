@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.IgnacioTheme
 import org.ecangi.agent.cognitive.AuthorizedFolderBridge
+import org.ecangi.agent.hybrid.ProviderHealthProbe
 import org.ecangi.agent.hybrid.HybridSettings
 import org.ecangi.agent.hybrid.HybridMode
 import org.ecangi.agent.hybrid.CloudService
@@ -377,6 +378,16 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             singleLine = true, modifier = Modifier.fillMaxWidth()
                         )
                     }
+                    TextButton(onClick = {
+                        scope.launch {
+                            settingsError = "Checking the selected model catalog…"
+                            val status = ProviderHealthProbe.inspect(context, selectedCloud)
+                            settingsError = status.details
+                        }
+                    }) { Text("Test selected provider and model (read-only)") }
+                    Text("A successful catalog check does not prove the model will accept " +
+                        "a completion request or that billing is free.",
+                        style = MaterialTheme.typography.bodySmall)
                     Text("Cloud requests send the prompt, selected document extracts and " +
                         "relevant saved context to the chosen provider. API keys stay in " +
                         "Android encrypted preferences; never inside the APK.",
@@ -609,11 +620,12 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             else MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         CompositionLocalProvider(LocalLayoutDirection provides direction) {
-                            Text(content,
+                            if (user) Text(content,
                                 Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     textDirection = if (rtl) TextDirection.Rtl else TextDirection.Ltr,
                                     textAlign = if (rtl) TextAlign.Right else TextAlign.Left))
+                            else RichChatMessage(content)
                         }
                     }
                     if (!user) {

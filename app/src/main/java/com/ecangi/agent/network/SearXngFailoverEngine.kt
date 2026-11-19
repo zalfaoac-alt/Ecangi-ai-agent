@@ -155,10 +155,8 @@ class SearXngFailoverEngine(
                 host.lowercase().endsWith(".example.org")) {
                 return SearXngFetchResult(rawUrl, false, -1, "", "unsafe_url")
             }
-            val addresses = java.net.InetAddress.getAllByName(host)
-            if (addresses.isEmpty() || addresses.any(::isForbiddenAddress)) {
-                return SearXngFetchResult(rawUrl, false, -1, "", "non_public_address")
-            }
+            // The HTTP client's PublicEndpointDns validates the actual connection
+            // destination; DNS preflight here would create a rebinding window.
             parsed
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
           catch (e: Exception) {
@@ -173,20 +171,4 @@ class SearXngFailoverEngine(
             if (outcome.ok && outcome.body.isNotBlank()) null else outcome.diagnosticMessage)
     }
 
-    private fun isForbiddenAddress(address: java.net.InetAddress): Boolean {
-        if (address.isAnyLocalAddress || address.isLoopbackAddress ||
-            address.isLinkLocalAddress || address.isSiteLocalAddress ||
-            address.isMulticastAddress) return true
-        val bytes = address.address
-        if (bytes.size == 4) {
-            val a = bytes[0].toInt() and 255
-            val b = bytes[1].toInt() and 255
-            return a !in 1..223 || a in listOf(0, 10, 127) ||
-                (a == 100 && b in 64..127) || (a == 169 && b == 254) ||
-                (a == 192 && b == 0) || (a == 198 && b in 18..19)
-        }
-        // Exclude IPv6 Unique Local addresses (fc00::/7).
-        if (bytes.size == 16) return (bytes[0].toInt() and 254) == 252
-        return true
-    }
 }

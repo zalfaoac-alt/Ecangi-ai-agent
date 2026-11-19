@@ -61,10 +61,9 @@ class OpenAiCompatibleNativeProvider(
             }
             require(HybridSettings.validEndpoint(endpoint)) { "Invalid cloud endpoint" }
             val body = JSONObject()
-                .put("model", FreeEconomyPolicy.fixedFreeModel(service)
-                    ?: settings.model(service))
+                .put("model", settings.model(service))
                 .put("messages", messages)
-                .put("max_tokens", 1400)
+                .put("max_tokens", 4096)
             if (tools.length() > 0 && toolChoice != "none") {
                 body.put("tools", tools).put("tool_choice", toolChoice)
             } else if (toolChoice == "required") error("No registered tools available")
@@ -84,6 +83,10 @@ class OpenAiCompatibleNativeProvider(
                 if (raw.length > 2_000_000) throw IOException("Cloud response exceeds size limit")
                 val choice = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
                 val message = choice.getJSONObject("message")
+                val finishReason = choice.optString("finish_reason")
+                if (finishReason == "length") {
+                    throw IOException("CLOUD_OUTPUT_TRUNCATED: increase model output limit or divide the task")
+                }
                 val calls = message.optJSONArray("tool_calls") ?: JSONArray()
                 val parsed = (0 until minOf(calls.length(), 8)).map { index ->
                     val call = calls.getJSONObject(index)
@@ -108,7 +111,9 @@ class OpenAiCompatibleNativeProvider(
                 val category = if (code in 400..599)
                     NetworkErrorCategory.HTTP_CLIENT_OR_SERVER_ERROR else NetworkDiagnostics.category(e)
                 throw IOException("CLOUD_PROVIDER_${service.name}: " +
-                    NetworkDiagnostics.diagnostic(category, code), e)
+                    if (e.message.orEmpty().startsWith("CLOUD_OUTPUT_TRUNCATED"))
+                        "OUTPUT_TRUNCATED: response hit provider output limit" else
+                        NetworkDiagnostics.diagnostic(category, code), e)
             }
         }
 }
