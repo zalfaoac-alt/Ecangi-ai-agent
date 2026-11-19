@@ -1,9 +1,14 @@
 package org.ecangi.agent.cleanv2
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.net.Uri
 import android.content.Intent
-import android.speech.RecognizerIntent
 import android.content.Context
 import android.content.ContentValues
 import android.provider.MediaStore
@@ -114,7 +119,53 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     val pendingApproval by vm.approvals.pending.collectAsStateWithLifecycle()
     val scroll = rememberLazyListState()
     val clipboard = LocalClipboardManager.current
+    var taskError by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val voice = remember(context) { VoiceConversationController(context) }
+    var voiceLanguage by remember { mutableStateOf("ar-LB") }
+    var voiceLanguageMenu by remember { mutableStateOf(false) }
+    var voiceAssistantBaseline by remember { mutableIntStateOf(-1) }
+    val requestVoicePermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { allowed ->
+        if (allowed) voice.start(voiceLanguage)
+        else taskError = "Microphone permission declined; typed chat remains available."
+    }
+    val requestTaskNotifications = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { allowed ->
+        taskError = if (allowed) "Task outcome notifications enabled."
+            else "Task notifications disabled. Task results are still saved in chat."
+    }
+    voice.onFinalTranscript = { transcript ->
+        val oldCount = state.lines.count { it.role == "assistant" }
+        if (vm.submitVoiceTranscript(transcript)) {
+            voiceAssistantBaseline = oldCount
+        } else {
+            voice.stop()
+            taskError = "Complete the current draft or task before starting another voice request."
+        }
+    }
+    DisposableEffect(voice, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) voice.stop()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            voice.shutdown()
+        }
+    }
+    LaunchedEffect(state.lines.size, voiceAssistantBaseline) {
+        if (voiceAssistantBaseline >= 0) {
+            val replies = state.lines.filter { it.role == "assistant" }
+            if (replies.size > voiceAssistantBaseline) {
+                voiceAssistantBaseline = -1
+                if (voice.active) voice.speakAnswer(replies.last().content)
+            }
+        }
+    }
     var hybridMode by remember(context) { mutableStateOf(HybridSettings(context).mode()) }
     var selectedCloud by remember(context) { mutableStateOf(HybridSettings(context).service()) }
     var paidConsentDraft by remember(context) {
@@ -126,7 +177,6 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
     var showPaidConfirm by remember { mutableStateOf(false) }
     var cloudModelDraft by remember(context) { mutableStateOf(HybridSettings(context).model()) }
     var endpointDraft by remember(context) { mutableStateOf(HybridSettings(context).endpoint()) }
-    var taskError by remember { mutableStateOf("") }
     var exportFile by remember { mutableStateOf<File?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = if (result.resultCode == android.app.Activity.RESULT_OK) result.data?.data else null
@@ -187,16 +237,6 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
             }
         } else {
             taskError = "Folder selection cancelled"
-        }
-    }
-    val voiceLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            val recognized = result.data
-                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                ?.firstOrNull().orEmpty().take(2000)
-            if (recognized.isNotBlank()) vm.input(recognized)
         }
     }
     val scope = rememberCoroutineScope()
@@ -506,6 +546,14 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                             onDismissRequest = { overflowOpen = false }) {
                             DropdownMenuItem(text = { Text("Settings") },
                                 onClick = { overflowOpen = false; openSettings() })
+                            if (Build.VERSION.SDK_INT >= 33) {
+                                DropdownMenuItem(text = { Text("Enable task alerts") },
+                                    onClick = {
+                                        overflowOpen = false
+                                        requestTaskNotifications.launch(
+                                            Manifest.permission.POST_NOTIFICATIONS)
+                                    })
+                            }
                             DropdownMenuItem(text = { Text("Connections and tools") },
                                 onClick = { overflowOpen = false; showPluginHub = true })
                             DropdownMenuItem(text = { Text("Connect Gmail (OAuth2)") },
@@ -552,6 +600,62 @@ fun CleanChatScreen(vm: CleanChatViewModel = viewModel()) {
                         enabled = !state.busy,
                         onRemove = vm::removeAttachment
                     )
+                    Row(Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        TextButton(onClick = {
+                            if (voice.active) {
+                                voice.resume()
+                            } else if (ContextCompat.checkSelfPermission(
+                                    context, Manifest.permission.RECORD_AUDIO) ==
+                                    PackageManager.PERMISSION_GRANTED) {
+                                voice.start(voiceLanguage)
+                            } else {
+                                requestVoicePermission.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        }, enabled = !state.busy &&
+                            voice.phase != VoiceConversationController.Phase.LISTENING &&
+                            voice.phase != VoiceConversationController.Phase.THINKING) {
+                            Text(when (voice.phase) {
+                                VoiceConversationController.Phase.SPEAKING -> "Interrupt"
+                                VoiceConversationController.Phase.LISTENING -> "Listening…"
+                                VoiceConversationController.Phase.THINKING -> "Working…"
+                                VoiceConversationController.Phase.READY -> "Speak"
+                                VoiceConversationController.Phase.OFF -> "Talk to Ignacio"
+                            })
+                        }
+                        if (voice.active) TextButton(onClick = {
+                            voice.stop()
+                            voiceAssistantBaseline = -1
+                        }) { Text("End") }
+                        Box {
+                            TextButton(onClick = { voiceLanguageMenu = true }) {
+                                Text(voiceLanguage.substringBefore("-").uppercase())
+                            }
+                            DropdownMenu(expanded = voiceLanguageMenu,
+                                onDismissRequest = { voiceLanguageMenu = false }) {
+                                listOf("ar-LB", "en-US", "fr-FR").forEach { code ->
+                                    DropdownMenuItem(
+                                        text = { Text(code) },
+                                        onClick = {
+                                            voiceLanguage = code
+                                            voiceLanguageMenu = false
+                                            if (voice.active) {
+                                                voice.stop()
+                                                voiceAssistantBaseline = -1
+                                                voice.start(code)
+                                            }
+                                        })
+                                }
+                            }
+                        }
+                    }
+                    if (voice.active || voice.status != "Voice is off") {
+                        Text(voice.status,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2)
+                    }
                     Row(Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.Bottom,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {

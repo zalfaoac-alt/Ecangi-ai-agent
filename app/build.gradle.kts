@@ -14,8 +14,8 @@ android {
         targetSdk = 35
         ndk { abiFilters += "arm64-v8a" }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 49
-        versionName = "7.1.3"
+        versionCode = 50
+        versionName = "7.2.0"
         buildConfigField("boolean", "FEATURE_AUTONOMY_L0", "true")
         buildConfigField("boolean", "FEATURE_AUTONOMY_L1", "true")
         buildConfigField("boolean", "FEATURE_AUTONOMY_L2", "true")

@@ -164,14 +164,18 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
         return try {
             // Offline isolation: no direct MediaStore scan or registered tools.
             val route = UnifiedRoute.valueOf(task.route)
-            when (route) {
+            val result = when (route) {
                 UnifiedRoute.MEDIA_SCAN -> scanPhotos(db, task)
                 UnifiedRoute.REASON_AND_ACT -> reasonAndExecute(db, task)
-            }.also { result ->
-                if (result == Result.success()) runCatching {
-                    EpisodicCompactionWorker.afterConversation(applicationContext)
-                }
             }
+            if (result == Result.success()) runCatching {
+                EpisodicCompactionWorker.afterConversation(applicationContext)
+            }
+            val finalState = db.unifiedTasks().get(taskId)?.state
+            if (finalState != null) {
+                TaskCompletionNotifier.post(applicationContext, taskId, finalState)
+            }
+            result
         } catch (e: CancellationException) {
             UnifiedTaskEngine.finish(db, taskId, "CANCELLED", "Task cancelled before completion")
             throw e
@@ -186,6 +190,7 @@ class UnifiedTaskWorker(context: Context, params: WorkerParameters) : CoroutineW
                 ?: (e.javaClass.simpleName + ": see local diagnostics")
             UnifiedTaskEngine.finish(db, taskId, "FAILED",
                 "Task failed: " + detail, detail)
+            TaskCompletionNotifier.post(applicationContext, taskId, "FAILED")
             Result.failure(Data.Builder().putString("reason", detail).build())
         }
     }

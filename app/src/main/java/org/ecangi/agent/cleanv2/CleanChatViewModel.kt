@@ -326,6 +326,17 @@ class CleanChatViewModel @JvmOverloads constructor(
             attachmentType = "", attachment = "")
     }
 
+    /** Spoken owner intent uses the identical task, memory and approval path as typing. */
+    fun submitVoiceTranscript(transcript: String): Boolean {
+        val clean = transcript.trim()
+        if (clean.isBlank() || clean.length > 3500 ||
+            mutableState.value.busy || mutableState.value.input.isNotBlank() ||
+            mutableState.value.attachmentUris.isNotEmpty()) return false
+        mutableState.value = mutableState.value.copy(input = clean)
+        send()
+        return true
+    }
+
     fun send() {
         val id = chatId ?: return
         val prompt = mutableState.value.input.trim()
