@@ -28,6 +28,7 @@ import java.util.UUID
 class CleanChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        runCatching { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext) }
         setContent { MaterialTheme { CleanChatScreen() } }
     }
 }
@@ -47,6 +48,7 @@ fun CleanChatScreen() {
     }
 
     var input by remember { mutableStateOf("") }
+    var selectedAttachment by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
@@ -98,7 +100,7 @@ fun CleanChatScreen() {
             val name = withContext(Dispatchers.IO) {
                 FilePickerHelper.copyUriToDocuments(context, uri)
             }
-            if (name != null) input = "اقرأ الملف: $name"
+            if (name != null) { selectedAttachment = name; input = if (FilePickerHelper.isImage(name)) "حلّل الصورة: $name" else "اقرأ الملف: $name" }
             else error = "File import failed"
         }
     }
@@ -115,6 +117,8 @@ fun CleanChatScreen() {
         val prompt = input.trim()
         if (prompt.isEmpty() || busy) return
         val previous = messages.takeLast(10)
+        val attachment = selectedAttachment
+        selectedAttachment = null
         input = ""
         error = ""
         busy = true
@@ -152,7 +156,7 @@ fun CleanChatScreen() {
                             clock.definition.name to ToolPermission.READ_ONLY
                         ),
                         approvals
-                    ).run(prompt, previous.map { it.role to it.content }).text
+                    ).run(FilePickerHelper.preparePrompt(context, prompt, attachment), previous.map { it.role to it.content }).text
                 }
                 check(currentSessionId == sessionId) { "Session changed during request" }
                 val finalSnapshot = upsertMessages(
@@ -162,12 +166,13 @@ fun CleanChatScreen() {
                     ChatHistoryManager.saveSessions(context, finalSnapshot)
                 }
             } catch (e: Exception) {
+                if (attachment != null) { selectedAttachment = attachment; input = prompt }
                 error = when {
                     e.message?.contains("API key missing") == true ->
                         "Set your DeepSeek API key in Settings."
                     e.message?.contains("HTTP 401") == true ->
                         "DeepSeek rejected the API key (401)."
-                    else -> "Request failed: " + e.javaClass.simpleName
+                    else -> "Request failed: " + (e.message ?: e.javaClass.simpleName).take(140)
                 }
             } finally {
                 busy = false
@@ -189,6 +194,7 @@ fun CleanChatScreen() {
                         currentSessionId = UUID.randomUUID().toString()
                         messages = emptyList()
                         input = ""
+                        selectedAttachment = null
                         error = ""
                     }
                 },
@@ -259,6 +265,7 @@ fun CleanChatScreen() {
                 currentSessionId = chosen.id
                 messages = chosen.messages
                 input = ""
+                selectedAttachment = null
                 error = ""
                 showHistory = false
             }

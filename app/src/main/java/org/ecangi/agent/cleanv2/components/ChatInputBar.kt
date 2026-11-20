@@ -3,7 +3,7 @@ package org.ecangi.agent.cleanv2.components
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.*
@@ -33,7 +33,7 @@ fun ChatInputBar(
                 onClick = onAttach,
                 enabled = !busy,
                 modifier = Modifier.padding(bottom = 4.dp)
-            ) { Icon(Icons.Default.Add, contentDescription = "Attach file") }
+            ) { Icon(Icons.Default.AttachFile, contentDescription = "Attach image or PDF") }
 
             OutlinedTextField(
                 value = input,

@@ -6,6 +6,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.LocalContext
+import org.ecangi.agent.GroqKeyStore
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.PendingToolApproval
@@ -44,11 +48,15 @@ fun ChatSettingsDialog(
     onSave: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current.applicationContext
+    val geminiStore = remember(context) { GroqKeyStore(context, "gemini") }
+    var geminiDraft by remember { mutableStateOf("") }
+    var geminiStatus by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("DeepSeek API key") },
+        title = { Text("API keys") },
         text = {
-            Column {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 Text(if (keyPresent) "A key is stored. Enter a replacement."
                      else "Enter your DeepSeek API key.")
                 OutlinedTextField(
@@ -60,6 +68,29 @@ fun ChatSettingsDialog(
                 )
                 if (settingsError.isNotBlank())
                     Text(settingsError, color = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.height(12.dp))
+                Text("Gemini Vision — required only for image analysis")
+                OutlinedTextField(
+                    value = geminiDraft,
+                    onValueChange = { geminiDraft = it; geminiStatus = "" },
+                    label = { Text("Gemini API key") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true
+                )
+                TextButton(onClick = {
+                    try {
+                        require(geminiDraft.isNotBlank()) { "Enter Gemini API key" }
+                        val key = geminiDraft.trim()
+                        geminiStore.save(key)
+                        check(geminiStore.read() == key) { "Key verification failed" }
+                        geminiDraft = ""
+                        geminiStatus = "Gemini key saved securely"
+                    } catch (e: Exception) {
+                        geminiStatus = "Gemini key save failed: " + e.javaClass.simpleName
+                    }
+                }) { Text("Save Gemini key") }
+                if (geminiStatus.isNotBlank()) Text(geminiStatus)
+                Text("Images are analyzed by Gemini; descriptions are sent to DeepSeek.")
             }
         },
         confirmButton = { TextButton(onClick = onSave) { Text("Save") } },
