@@ -144,7 +144,7 @@ object FilePickerHelper {
         val parts = candidates.getJSONObject(0).optJSONObject("content")
             ?.optJSONArray("parts") ?: return ""
         return (0 until parts.length()).mapNotNull { index ->
-            parts.optJSONObject(index)?.optString("text")?.takeIf { it.isNotBlank() }
+            parts.optJSONObject(index)?.optString("text")?.trim()?.takeIf { it.isNotBlank() }
         }.joinToString("\n").trim()
     }
 
