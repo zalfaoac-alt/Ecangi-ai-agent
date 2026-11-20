@@ -141,9 +141,10 @@ fun CleanChatScreen() {
                         File(context.filesDir, "documents").also { it.mkdirs() }
                     )
                     val clock = ClockNativeTool()
+                    val readWeb = ReadWebPageNativeTool()
                     NativeToolOrchestrator(
                         DeepSeekNativeProvider({ keyStore.read() }),
-                        listOf(arithmetic, web, read, save, remember, recall, forget, readDoc, clock),
+                        listOf(arithmetic, web, readWeb, read, save, remember, recall, forget, readDoc, clock),
                         mapOf(
                             arithmetic.definition.name to ToolPermission.READ_ONLY,
                             web.definition.name to ToolPermission.READ_ONLY,
@@ -153,7 +154,8 @@ fun CleanChatScreen() {
                             recall.definition.name to ToolPermission.READ_ONLY,
                             forget.definition.name to ToolPermission.APPROVAL_REQUIRED,
                             readDoc.definition.name to ToolPermission.READ_ONLY,
-                            clock.definition.name to ToolPermission.READ_ONLY
+                            clock.definition.name to ToolPermission.READ_ONLY,
+                            readWeb.definition.name to ToolPermission.READ_ONLY
                         ),
                         approvals
                     ).run(FilePickerHelper.preparePrompt(context, prompt, attachment), previous.map { it.role to it.content }).text
