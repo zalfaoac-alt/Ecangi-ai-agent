@@ -1,10 +1,15 @@
 package org.ecangi.agent.cleanv2.components
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.PendingToolApproval
+import org.ecangi.agent.iaaa.SovereignMemory
 
 internal fun approvalTitle(tool: String): String =
     if (tool == "forget") "Approve deleting memory?" else "Approve saving a file?"
@@ -59,5 +64,37 @@ fun ChatSettingsDialog(
         },
         confirmButton = { TextButton(onClick = onSave) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+fun MemoryDialog(memory: SovereignMemory, onDismiss: () -> Unit) {
+    var entries by remember(memory) { mutableStateOf<List<SovereignMemory.Entry>>(emptyList()) }
+    var loadError by remember(memory) { mutableStateOf<String?>(null) }
+    LaunchedEffect(memory) {
+        try {
+            entries = memory.recallAll()
+        } catch (e: Exception) {
+            loadError = "Could not load memory: " + e.javaClass.simpleName
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Memory") },
+        text = {
+            when {
+                loadError != null -> Text(loadError!!)
+                entries.isEmpty() -> Text("No saved entries.")
+                else -> LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                    items(entries, key = { it.id }) { entry ->
+                        Column(Modifier.padding(vertical = 8.dp)) {
+                            Text(entry.key, style = MaterialTheme.typography.titleSmall)
+                            Text(entry.value, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
 }
