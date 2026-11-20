@@ -7,10 +7,12 @@ import android.speech.tts.TextToSpeech
 import java.util.Locale
 
 object VoiceHelper {
+    internal const val ARABIC_LANGUAGE = "ar"
+
     fun createSpeechIntent(): Intent =
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, ARABIC_LANGUAGE)
             putExtra(RecognizerIntent.EXTRA_PROMPT, "تحدث الآن...")
         }
 
@@ -24,9 +26,12 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            val languageStatus = tts.setLanguage(Locale.getDefault())
-            isReady = languageStatus != TextToSpeech.LANG_MISSING_DATA &&
-                languageStatus != TextToSpeech.LANG_NOT_SUPPORTED
+            val arabic = tts.setLanguage(Locale("ar"))
+            val supported = arabic != TextToSpeech.LANG_MISSING_DATA &&
+                arabic != TextToSpeech.LANG_NOT_SUPPORTED
+            val fallback = if (!supported) tts.setLanguage(Locale.getDefault()) else arabic
+            isReady = fallback != TextToSpeech.LANG_MISSING_DATA &&
+                fallback != TextToSpeech.LANG_NOT_SUPPORTED
         }
     }
 

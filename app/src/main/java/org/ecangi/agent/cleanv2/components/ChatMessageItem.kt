@@ -1,15 +1,21 @@
 package org.ecangi.agent.cleanv2.components
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -21,33 +27,48 @@ internal fun isUserMessage(message: ChatMessage): Boolean = message.role == "use
 
 @Composable
 fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit) {
+    val isUser = isUserMessage(message)
     val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(message.timestamp))
-    if (isUserMessage(message)) {
-        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-            Box(
-                modifier = Modifier.widthIn(max = 300.dp)
-                    .clip(RoundedCornerShape(20.dp, 20.dp, 4.dp, 20.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(16.dp)
-            ) {
-                Text(message.content, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyLarge)
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val copy = {
+        clipboard.setText(AnnotatedString(message.content))
+        Toast.makeText(context, "تم النسخ", Toast.LENGTH_SHORT).show()
+    }
+
+    if (isUser) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+            Box(Modifier.widthIn(max = 300.dp)
+                .clip(RoundedCornerShape(20.dp, 20.dp, 4.dp, 20.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp)) {
+                SelectionContainer {
+                    Text(message.content, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge)
+                }
             }
-            Text(time, style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp, end = 4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(time, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(16.dp))
+                }
+            }
         }
     } else {
-        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-            Text(message.content, color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(vertical = 8.dp))
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+            SelectionContainer {
+                Text(message.content, color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(vertical = 8.dp))
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { onSpeak(message.content) }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.VolumeUp, contentDescription = "Listen",
-                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(16.dp))
                 }
-                Spacer(Modifier.width(4.dp))
+                IconButton(onClick = { onSpeak(message.content) },
+                    modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.VolumeUp, "Listen", Modifier.size(18.dp))
+                }
                 Text(time, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

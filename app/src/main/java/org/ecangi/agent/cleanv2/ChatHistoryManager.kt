@@ -1,0 +1,100 @@
+package org.ecangi.agent.cleanv2
+
+import android.content.Context
+import android.util.AtomicFile
+import org.ecangi.agent.cleanv2.components.ChatMessage
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+
+data class ChatSession(
+    val id: String,
+    val title: String,
+    val messages: List<ChatMessage>,
+    val updatedAt: Long
+)
+
+object ChatHistoryManager {
+    private const val FILE_NAME = "chat_sessions.json"
+
+    internal fun titleFor(messages: List<ChatMessage>): String {
+        val first = messages.firstOrNull { it.role == "user" }?.content?.trim().orEmpty()
+        if (first.isEmpty()) return "محادثة جديدة"
+        return first.take(30) + if (first.length > 30) "..." else ""
+    }
+
+    internal fun upsert(sessions: List<ChatSession>, session: ChatSession): List<ChatSession> =
+        (sessions.filterNot { it.id == session.id } + session).sortedByDescending { it.updatedAt }
+
+    internal fun serialize(sessions: List<ChatSession>): String = JSONArray().apply {
+        sessions.forEach { session ->
+            val messages = JSONArray().apply {
+                session.messages.forEach { msg ->
+                    put(JSONObject().put("role", msg.role).put("content", msg.content)
+                        .put("timestamp", msg.timestamp))
+                }
+            }
+            put(JSONObject().put("id", session.id).put("title", session.title)
+                .put("messages", messages).put("updatedAt", session.updatedAt))
+        }
+    }.toString()
+
+    internal fun deserialize(raw: String): List<ChatSession> {
+        val arr = JSONArray(raw)
+        return (0 until arr.length()).map { index ->
+            val row = arr.getJSONObject(index)
+            val items = row.getJSONArray("messages")
+            val messages = (0 until items.length()).map { i ->
+                val msg = items.getJSONObject(i)
+                ChatMessage(msg.getString("role"), msg.getString("content"),
+                    msg.optLong("timestamp", System.currentTimeMillis()))
+            }.filter { it.role == "user" || it.role == "assistant" }
+            ChatSession(row.getString("id"), row.getString("title"),
+                messages, row.optLong("updatedAt", System.currentTimeMillis()))
+        }.sortedByDescending { it.updatedAt }
+    }
+
+    /** Reads the prior single-chat storage without deleting it. */
+    private fun migrateLegacy(context: Context): List<ChatSession> {
+        val raw = context.getSharedPreferences("ignacio_minimal_chat", Context.MODE_PRIVATE)
+            .getString("messages", "[]") ?: "[]"
+        val arr = JSONArray(raw)
+        val messages = (0 until arr.length()).map { index ->
+            val row = arr.getJSONObject(index)
+            ChatMessage(row.getString("role"), row.getString("content"),
+                row.optLong("timestamp", System.currentTimeMillis()))
+        }.filter { it.role == "user" || it.role == "assistant" }
+        if (messages.isEmpty()) return emptyList()
+        val now = System.currentTimeMillis()
+        return listOf(ChatSession(UUID.randomUUID().toString(),
+            titleFor(messages), messages, now))
+    }
+
+    fun loadSessions(context: Context): List<ChatSession> {
+        val file = File(context.filesDir, FILE_NAME)
+        val store = AtomicFile(file)
+        if (file.exists() || File(file.path + ".bak").exists()) {
+            return store.openRead().bufferedReader(Charsets.UTF_8).use {
+                deserialize(it.readText())
+            }
+        }
+        val legacy = migrateLegacy(context)
+        if (legacy.isNotEmpty()) saveSessions(context, legacy)
+        return legacy
+    }
+
+    fun saveSessions(context: Context, sessions: List<ChatSession>) {
+        val store = AtomicFile(File(context.filesDir, FILE_NAME))
+        val payload = serialize(sessions).toByteArray(Charsets.UTF_8)
+        var output: java.io.FileOutputStream? = null
+        try {
+            output = store.startWrite()
+            output.write(payload)
+            store.finishWrite(output)
+        } catch (e: Exception) {
+            if (output != null) store.failWrite(output)
+            throw e
+        }
+    }
+}

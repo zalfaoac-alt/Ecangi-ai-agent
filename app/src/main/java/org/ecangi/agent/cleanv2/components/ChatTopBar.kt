@@ -1,56 +1,55 @@
 package org.ecangi.agent.cleanv2.components
 
-import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 
-internal const val CHAT_TOP_BAR_TITLE = "Ignacio AI agent"
+internal const val CHAT_TOP_BAR_TITLE = "Ignacio Agent"
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatTopBar(
+    onShowHistory: () -> Unit,
     onNewChat: () -> Unit,
     onShowMemory: () -> Unit,
     onShowSettings: () -> Unit,
     busy: Boolean = false
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(modifier = Modifier.weight(1f)) {
-            TextButton(onClick = { menuExpanded = true }) {
-                Text(CHAT_TOP_BAR_TITLE, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleMedium)
-                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Open menu",
-                    modifier = Modifier.size(18.dp))
+    TopAppBar(
+        navigationIcon = {
+            IconButton(onClick = onShowHistory, enabled = !busy) {
+                Icon(Icons.Default.Menu, contentDescription = "History")
             }
-            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                DropdownMenuItem(text = { Text("New chat") }, enabled = !busy,
-                    onClick = { menuExpanded = false; onNewChat() })
-                DropdownMenuItem(text = { Text("Memory") },
-                    onClick = { menuExpanded = false; onShowMemory() })
-                DropdownMenuItem(text = { Text("Settings") },
-                    onClick = { menuExpanded = false; onShowSettings() })
+        },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(CHAT_TOP_BAR_TITLE, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
+                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
             }
-        }
-        IconButton(onClick = onNewChat, enabled = !busy) {
-            Icon(Icons.Default.Add, contentDescription = "New chat")
-        }
-        IconButton(onClick = onShowMemory) {
-            Icon(Icons.Default.Memory, contentDescription = "Memory")
-        }
-        IconButton(onClick = onShowSettings) {
-            Icon(Icons.Default.Settings, contentDescription = "Settings")
-        }
-    }
+        },
+        actions = {
+            IconButton(onClick = onNewChat, enabled = !busy) {
+                Icon(Icons.Default.Add, contentDescription = "New Chat")
+            }
+            IconButton(onClick = onShowMemory) {
+                Icon(Icons.Default.Info, contentDescription = "Memory")
+            }
+            IconButton(onClick = onShowSettings) {
+                Icon(Icons.Default.Settings, contentDescription = "Settings")
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    )
 }

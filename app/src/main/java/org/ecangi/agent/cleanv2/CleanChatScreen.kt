@@ -1,7 +1,6 @@
 package org.ecangi.agent.cleanv2
 
 import android.app.Activity
-import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,9 +22,8 @@ import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.cleanv2.components.*
 import org.ecangi.agent.iaaa.*
 import org.ecangi.agent.iaaa.tools.*
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
+import java.util.UUID
 
 class CleanChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,34 +32,30 @@ class CleanChatActivity : ComponentActivity() {
     }
 }
 
-private fun loadHistory(context: Context): List<ChatMessage> = try {
-    val raw = context.getSharedPreferences("ignacio_minimal_chat", Context.MODE_PRIVATE)
-        .getString("messages", "[]") ?: "[]"
-    val array = JSONArray(raw)
-    (0 until array.length()).map { index ->
-        val row = array.getJSONObject(index)
-        ChatMessage(row.getString("role"), row.getString("content"),
-            row.optLong("timestamp", System.currentTimeMillis()))
-    }.filter { it.role == "user" || it.role == "assistant" }.takeLast(40)
-} catch (_: Exception) {
-    emptyList()
-}
-
-private fun saveHistory(context: Context, messages: List<ChatMessage>) {
-    val array = JSONArray()
-    messages.takeLast(40).forEach { row ->
-        array.put(JSONObject().put("role", row.role)
-            .put("content", row.content.take(4000)).put("timestamp", row.timestamp))
-    }
-    check(context.getSharedPreferences("ignacio_minimal_chat", Context.MODE_PRIVATE)
-        .edit().putString("messages", array.toString()).commit()) { "History save failed" }
-}
-
 @Composable
 fun CleanChatScreen() {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val scroll = rememberLazyListState()
+    val initialSessions = remember(context) { ChatHistoryManager.loadSessions(context) }
+    var sessions by remember(context) { mutableStateOf(initialSessions) }
+    var currentSessionId by remember(context) {
+        mutableStateOf(initialSessions.firstOrNull()?.id ?: UUID.randomUUID().toString())
+    }
+    var messages by remember(context) {
+        mutableStateOf(initialSessions.firstOrNull()?.messages ?: emptyList<ChatMessage>())
+    }
+
+    var input by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var showSettings by remember { mutableStateOf(false) }
+    var showMemory by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
+    var keyDraft by remember { mutableStateOf("") }
+    var keyPresent by remember { mutableStateOf(false) }
+    var settingsError by remember { mutableStateOf("") }
+    var exportFile by remember { mutableStateOf<File?>(null) }
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
     val approvals = remember { SessionToolApproval() }
     val pending by approvals.pending.collectAsState()
@@ -71,16 +65,13 @@ fun CleanChatScreen() {
     val ttsManager = remember(context) { TtsManager(context) }
     DisposableEffect(ttsManager) { onDispose { ttsManager.shutdown() } }
 
-    var messages by remember(context) { mutableStateOf(loadHistory(context)) }
-    var input by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
-    var showSettings by remember { mutableStateOf(false) }
-    var showMemory by remember { mutableStateOf(false) }
-    var keyDraft by remember { mutableStateOf("") }
-    var keyPresent by remember { mutableStateOf(false) }
-    var settingsError by remember { mutableStateOf("") }
-    var exportFile by remember { mutableStateOf<File?>(null) }
+    fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
+        messages = next
+        val session = ChatSession(currentSessionId,
+            ChatHistoryManager.titleFor(next), next, System.currentTimeMillis())
+        sessions = ChatHistoryManager.upsert(sessions, session)
+        return sessions
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
@@ -100,7 +91,6 @@ fun CleanChatScreen() {
         }
         exportFile = null
     }
-
     val fileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -116,8 +106,8 @@ fun CleanChatScreen() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            val spokenText = VoiceHelper.extractSpeechResult(result.data)
-            if (!spokenText.isNullOrBlank()) input = spokenText
+            val spoken = VoiceHelper.extractSpeechResult(result.data)
+            if (!spoken.isNullOrBlank()) input = spoken
         }
     }
 
@@ -128,10 +118,13 @@ fun CleanChatScreen() {
         input = ""
         error = ""
         busy = true
-        messages = (messages + ChatMessage("user", prompt)).takeLast(40)
+        val sessionId = currentSessionId
+        val firstSnapshot = upsertMessages((messages + ChatMessage("user", prompt)).takeLast(40))
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { saveHistory(context, messages) }
+                withContext(Dispatchers.IO) {
+                    ChatHistoryManager.saveSessions(context, firstSnapshot)
+                }
                 val response = withContext(Dispatchers.IO) {
                     val arithmetic = ArithmeticNativeTool()
                     val web = WebSearchNativeTool()
@@ -161,8 +154,13 @@ fun CleanChatScreen() {
                         approvals
                     ).run(prompt, previous.map { it.role to it.content }).text
                 }
-                messages = (messages + ChatMessage("assistant", response)).takeLast(40)
-                withContext(Dispatchers.IO) { saveHistory(context, messages) }
+                check(currentSessionId == sessionId) { "Session changed during request" }
+                val finalSnapshot = upsertMessages(
+                    (messages + ChatMessage("assistant", response)).takeLast(40)
+                )
+                withContext(Dispatchers.IO) {
+                    ChatHistoryManager.saveSessions(context, finalSnapshot)
+                }
             } catch (e: Exception) {
                 error = when {
                     e.message?.contains("API key missing") == true ->
@@ -177,7 +175,7 @@ fun CleanChatScreen() {
         }
     }
 
-    LaunchedEffect(messages.size, busy) {
+    LaunchedEffect(currentSessionId, messages.size, busy) {
         val total = messages.size + if (busy) 1 else 0
         if (total > 0) scroll.animateScrollToItem(total - 1)
     }
@@ -185,18 +183,13 @@ fun CleanChatScreen() {
     Scaffold(
         topBar = {
             ChatTopBar(
+                onShowHistory = { if (!busy) showHistory = true },
                 onNewChat = {
                     if (!busy) {
+                        currentSessionId = UUID.randomUUID().toString()
                         messages = emptyList()
                         input = ""
                         error = ""
-                        scope.launch {
-                            try {
-                                withContext(Dispatchers.IO) { saveHistory(context, emptyList()) }
-                            } catch (e: Exception) {
-                                error = "New chat failed: " + e.javaClass.simpleName
-                            }
-                        }
                     }
                 },
                 onShowMemory = { showMemory = true },
@@ -215,9 +208,9 @@ fun CleanChatScreen() {
         },
         bottomBar = {
             Column {
-                if (error.isNotBlank())
-                    Text(error, color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = 12.dp))
+                if (error.isNotBlank()) Text(error,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 12.dp))
                 File(context.filesDir, "agent_outputs").listFiles()
                     ?.filter { it.isFile && it.extension == "txt" }
                     ?.sortedByDescending { it.lastModified() }
@@ -243,47 +236,56 @@ fun CleanChatScreen() {
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (messages.isEmpty() && !busy) {
-                ChatEmptyState()
-            } else {
-                LazyColumn(
-                    state = scroll,
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    items(messages) { message ->
-                        ChatMessageItem(message, onSpeak = { ttsManager.speak(it) })
-                    }
-                    if (busy) item { Text("Thinking...", color = MaterialTheme.colorScheme.primary) }
+            if (messages.isEmpty() && !busy) ChatEmptyState()
+            else LazyColumn(
+                state = scroll,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                items(messages) { msg ->
+                    ChatMessageItem(msg, onSpeak = { ttsManager.speak(it) })
                 }
+                if (busy) item { Text("Thinking...",
+                    color = MaterialTheme.colorScheme.primary) }
             }
         }
     }
 
+    if (showHistory) HistoryDialog(
+        sessions = sessions,
+        onSelect = { chosen ->
+            if (!busy) {
+                currentSessionId = chosen.id
+                messages = chosen.messages
+                input = ""
+                error = ""
+                showHistory = false
+            }
+        },
+        onDismiss = { showHistory = false }
+    )
     pending?.let { request ->
         ToolApprovalDialog(request) { id, allowed -> approvals.decide(id, allowed) }
     }
     if (showMemory) MemoryDialog(memory, onDismiss = { showMemory = false })
-    if (showSettings) {
-        ChatSettingsDialog(
-            keyPresent = keyPresent,
-            keyDraft = keyDraft,
-            settingsError = settingsError,
-            onDraftChange = { keyDraft = it },
-            onSave = {
-                if (keyDraft.isBlank()) settingsError = "Enter a key."
-                else try {
-                    val value = keyDraft.trim()
-                    keyStore.save(value)
-                    check(keyStore.read() == value)
-                    keyDraft = ""
-                    showSettings = false
-                } catch (e: Exception) {
-                    settingsError = "Secure key save failed: " + e.javaClass.simpleName
-                }
-            },
-            onDismiss = { showSettings = false }
-        )
-    }
+    if (showSettings) ChatSettingsDialog(
+        keyPresent = keyPresent,
+        keyDraft = keyDraft,
+        settingsError = settingsError,
+        onDraftChange = { keyDraft = it },
+        onSave = {
+            if (keyDraft.isBlank()) settingsError = "Enter a key."
+            else try {
+                val value = keyDraft.trim()
+                keyStore.save(value)
+                check(keyStore.read() == value)
+                keyDraft = ""
+                showSettings = false
+            } catch (e: Exception) {
+                settingsError = "Secure key save failed: " + e.javaClass.simpleName
+            }
+        },
+        onDismiss = { showSettings = false }
+    )
 }

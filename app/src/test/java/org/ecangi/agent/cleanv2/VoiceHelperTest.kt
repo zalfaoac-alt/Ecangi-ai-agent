@@ -7,4 +7,8 @@ class VoiceHelperTest {
     @Test fun absentRecognitionIntentProducesNoTranscript() {
         assertNull(VoiceHelper.extractSpeechResult(null))
     }
+
+    @Test fun recognitionPrefersArabic() {
+        assertEquals("ar", VoiceHelper.ARABIC_LANGUAGE)
+    }
 }
