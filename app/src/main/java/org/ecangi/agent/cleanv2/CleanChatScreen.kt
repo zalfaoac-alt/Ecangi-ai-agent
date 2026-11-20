@@ -33,6 +33,7 @@ import org.ecangi.agent.iaaa.tools.RememberNativeTool
 import org.ecangi.agent.iaaa.tools.RecallNativeTool
 import org.ecangi.agent.iaaa.tools.ForgetNativeTool
 import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
+import org.ecangi.agent.iaaa.tools.ClockNativeTool
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -125,6 +126,7 @@ fun CleanChatScreen() {
                     val remember = RememberNativeTool(memory)
                     val recall = RecallNativeTool(memory)
                     val forget = ForgetNativeTool(memory)
+                    val clock = ClockNativeTool()
                     val readDoc = ReadDocumentNativeTool(
                         File(context.filesDir, "documents").also { it.mkdirs() }
                     )
@@ -132,7 +134,7 @@ fun CleanChatScreen() {
                         DeepSeekNativeProvider({ keyStore.read() }),
                         listOf(
                             arithmetic, web, read, save,
-                            remember, recall, forget, readDoc
+                            remember, recall, forget, readDoc, clock
                         ),
                         mapOf(
                             arithmetic.definition.name to ToolPermission.READ_ONLY,
@@ -142,7 +144,8 @@ fun CleanChatScreen() {
                             remember.definition.name to ToolPermission.READ_ONLY,
                             recall.definition.name to ToolPermission.READ_ONLY,
                             forget.definition.name to ToolPermission.APPROVAL_REQUIRED,
-                            readDoc.definition.name to ToolPermission.READ_ONLY
+                            readDoc.definition.name to ToolPermission.READ_ONLY,
+                            clock.definition.name to ToolPermission.READ_ONLY
                         ),
                         approvals
                     ).run(prompt, previous.map { it.role to it.content }).text
@@ -170,7 +173,7 @@ fun CleanChatScreen() {
         val request = pending!!
         AlertDialog(
             onDismissRequest = { approvals.decide(request.id, false) },
-            title = { Text("Approve saving a text file?") },
+            title = { Text(if (request.tool == "forget") "Approve deleting memory?" else "Approve saving a file?") },
             text = { Column {
                 Text("File: " + request.filename)
                 Text(request.preview)
@@ -252,6 +255,7 @@ fun CleanChatScreen() {
                         }) { Text("Export " + file.name) }
                     }
                 Row(verticalAlignment = Alignment.Bottom) {
+                    FileAttachButton { name -> if (name != null) input = "اقرأ الملف: $name" else error = "File import failed" }
                     OutlinedTextField(
                         value = input,
                         onValueChange = { input = it },
