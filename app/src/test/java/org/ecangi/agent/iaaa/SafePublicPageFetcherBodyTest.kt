@@ -86,4 +86,26 @@ class SafePublicPageFetcherBodyTest {
         assertEquals(0, output.getInt("contentLength"))
         assertFalse(output.getBoolean("truncated"))
     }
+
+    @Test fun readsThreeMiBHtmlWithArticleFollowingLargeHead() = runBlocking {
+        val prefix = "<html><head><script>"
+        val suffix = "</script></head><body><article><p>Article after three MiB head</p></article></body></html>"
+        val size = 3 * 1024 * 1024
+        val html = prefix + "x".repeat(size - prefix.length - suffix.length) + suffix
+        assertEquals(size, html.toByteArray(Charsets.UTF_8).size)
+        val page = fetcher(html.toResponseBody("text/html".toMediaType())).fetch(url)
+        assertTrue(page.success)
+        assertEquals("Article after three MiB head", page.text)
+        assertEquals(page.text.length, page.contentLength)
+        assertFalse(page.truncated)
+    }
+
+    @Test fun rejectsNineMiBHtmlWithResponseTooLarge() = runBlocking {
+        val html = "x".repeat(9 * 1024 * 1024)
+        val page = fetcher(html.toResponseBody("text/html".toMediaType())).fetch(url)
+        assertFalse(page.success)
+        assertEquals("response_too_large", page.failureReason)
+        assertEquals(200, page.httpCode)
+        assertEquals("", page.text)
+    }
 }

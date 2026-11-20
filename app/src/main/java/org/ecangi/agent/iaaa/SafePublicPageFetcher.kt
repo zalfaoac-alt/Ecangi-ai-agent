@@ -44,7 +44,7 @@ class SafePublicPageFetcher(
 
     companion object {
         const val MAX_CHARS = 24_000
-        const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+        const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
         const val MAX_REDIRECTS = 3
         private val HOST_PATTERN = Regex("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+")
         private val TEXT_TYPES = listOf("text/html", "text/plain", "application/xhtml")
@@ -143,7 +143,7 @@ class SafePublicPageFetcher(
         }
     }
 
-    /** Read at most 2 MiB into memory; a further byte rejects the entire response. */
+    /** Read at most 8 MiB into memory; a further byte rejects the entire response. */
     private fun readAtMost(source: InputStream): ByteArray? = source.use { input ->
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
