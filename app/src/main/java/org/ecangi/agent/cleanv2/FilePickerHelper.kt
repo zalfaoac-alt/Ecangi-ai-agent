@@ -152,15 +152,15 @@ object FilePickerHelper {
         val key = GroqKeyStore(context, "gemini").read().trim()
         require(key.isNotBlank()) { "Gemini Vision API key missing. Set it in Settings." }
         val jpeg = jpegForVision(file)
-        val body = JSONObject().put("contents", JSONArray().put(JSONObject()
-            .put("role", "user")
-            .put("parts", JSONArray()
-                .put(JSONObject().put("text", "Examine this image carefully. Describe visible " +
-                    "objects, layout and readable text. Do not invent details; mark uncertainty. " +
-                    "User question: " + question.take(2000)))
-                .put(JSONObject().put("inline_data", JSONObject()
-                    .put("mime_type", "image/jpeg")
-                    .put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP))))))
+        val imagePart = JSONObject().put("inline_data", JSONObject()
+            .put("mime_type", "image/jpeg")
+            .put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP)))
+        val textPart = JSONObject().put("text", "Examine this image carefully. Describe visible " +
+            "objects, layout and readable text. Do not invent details; mark uncertainty. " +
+            "User question: " + question.take(2000))
+        val parts = JSONArray().put(textPart).put(imagePart)
+        val body = JSONObject().put("contents",
+            JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
         val request = Request.Builder()
             .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent")
             .header("x-goog-api-key", key)
