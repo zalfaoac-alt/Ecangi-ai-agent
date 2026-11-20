@@ -123,4 +123,80 @@ class ReadWebPageNativeToolTest {
         assertFalse(result.getBoolean("success"))
         assertEquals("unsupported_content_type", result.getString("failureReason"))
     }
+
+    @Test fun twentyFourThousandCharacterArticleWithQuotesAndNewlinesIsCompleteAndMetadataIsValid() = runBlocking {
+        val article = "a\"b\n".repeat(5_999) + "a\"bc"
+        assertEquals(24_000, article.length)
+
+        suspend fun verifyArticle(rawArticle: String, expectedLength: Int, truncated: Boolean) {
+            val html = "<html><body><article>$rawArticle</article></body></html>"
+            val reader = tool(body = html, contentType = "text/html")
+            val provider = object : LLMProvider {
+                var calls = 0
+                var followup: org.json.JSONArray? = null
+                override suspend fun complete(
+                    messages: org.json.JSONArray,
+                    tools: org.json.JSONArray,
+                    toolChoice: String
+                ): ModelTurn {
+                    calls++
+                    return if (calls == 1) ModelTurn(
+                        null, listOf(NativeToolCall(
+                            "page_call", "read_web_page", JSONObject().put("url", url).toString()
+                        ))
+                    ) else {
+                        followup = org.json.JSONArray(messages.toString())
+                        ModelTurn("received")
+                    }
+                }
+            }
+            val result = NativeToolOrchestrator(
+                provider,
+                listOf(reader),
+                mapOf("read_web_page" to ToolPermission.READ_ONLY)
+            ).run("Read article", requireTool = "read_web_page")
+            assertEquals("received", result.text)
+            assertTrue(result.toolResults.single().success)
+
+            val rawJson = result.toolResults.single().output
+            assertTrue("Tool JSON must fit the 64k pass-through cap", rawJson.length <= 64_000)
+            val metadataKeys = listOf(
+                "url", "success", "httpCode", "failureReason",
+                "contentLength", "truncated", "extractor"
+            )
+            var previousPosition = -1
+            for (key in metadataKeys + "text") {
+                val currentPosition = rawJson.indexOf("\"$key\"")
+                assertTrue("JSON key order: $key", currentPosition > previousPosition)
+                previousPosition = currentPosition
+            }
+            val response = JSONObject(rawJson)
+            assertEquals(url, response.getString("url"))
+            assertTrue(response.getBoolean("success"))
+            assertEquals(200, response.getInt("httpCode"))
+            assertTrue(response.isNull("failureReason"))
+            assertEquals(expectedLength, response.getInt("contentLength"))
+            assertEquals(truncated, response.getBoolean("truncated"))
+            assertEquals("jsoup", response.getString("extractor"))
+            assertEquals(article, response.getString("text"))
+            assertEquals(24_000, response.getString("text").length)
+            assertEquals("PUBLIC_PAGE_UNTRUSTED", response.getString("verification"))
+
+            val followup = provider.followup ?: throw AssertionError("No model follow-up")
+            val modelMessage = followup.getJSONObject(followup.length() - 1)
+            assertEquals("tool", modelMessage.getString("role"))
+            assertEquals("page_call", modelMessage.getString("tool_call_id"))
+            val envelope = JSONObject(modelMessage.getString("content"))
+            assertTrue(envelope.getBoolean("success"))
+            val modelOutput = envelope.getString("output")
+            assertEquals(rawJson, modelOutput)
+            assertEquals(response.getString("text"), JSONObject(modelOutput).getString("text"))
+            assertEquals(expectedLength, JSONObject(modelOutput).getInt("contentLength"))
+            assertEquals(truncated, JSONObject(modelOutput).getBoolean("truncated"))
+        }
+
+        verifyArticle(article, 24_000, false)
+        verifyArticle(article + "TAIL", 24_004, true)
+    }
+
 }

@@ -124,7 +124,7 @@ class NativeToolOrchestrator(
                 totalToolCalls++
                 observations.add(record)
                 if (call.name == requireTool && record.success) requiredSucceeded = true
-                val outputLimit = if (call.name == "read_web_page") 24_000 else 8_000
+                val outputLimit = if (call.name == "read_web_page") 64_000 else 8_000
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.id)
                     .put("content", JSONObject().put("success", record.success)
                         .put("output", record.output.take(outputLimit)).toString()))
