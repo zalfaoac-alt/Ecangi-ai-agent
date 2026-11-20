@@ -75,6 +75,7 @@ class SafePublicPageFetcher(
         val host = uri.host
         val scheme = uri.scheme?.lowercase()
         if (host == null || (scheme != "https" && scheme != "http") ||
+            uri.userInfo != null || uri.port != -1 || !HOST_PATTERN.matches(host) ||
             listOf(".local", ".internal", ".localhost").any { host.endsWith(it, true) }) {
             return Hop(fail(original, "unsafe_url"), null)
         }
