@@ -6,7 +6,9 @@ import kotlinx.coroutines.withContext
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.Reader
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import java.net.InetAddress
 import java.net.URI
 import java.net.UnknownHostException
@@ -29,11 +31,20 @@ class SafePublicPageFetcher(
         .build(),
     private val resolver: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() }
 ) {
-    data class Page(val url: String, val success: Boolean, val httpCode: Int,
-                    val text: String, val failureReason: String? = null)
+    data class Page(
+        val url: String,
+        val success: Boolean,
+        val httpCode: Int,
+        val text: String,
+        val failureReason: String? = null,
+        val contentLength: Int = 0,
+        val extractor: String = "jsoup",
+        val truncated: Boolean = false
+    )
 
     companion object {
         const val MAX_CHARS = 24_000
+        const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
         const val MAX_REDIRECTS = 3
         private val HOST_PATTERN = Regex("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+")
         private val TEXT_TYPES = listOf("text/html", "text/plain", "application/xhtml")
@@ -106,9 +117,24 @@ class SafePublicPageFetcher(
                 if (code !in 200..299) return@use Hop(fail(original, "http_$code", code), null)
                 if (TEXT_TYPES.none { type.startsWith(it) })
                     return@use Hop(fail(original, "unsupported_content_type"), null)
-                val body = response.body?.charStream()?.let(::readBounded).orEmpty()
-                Hop(Page(original, body.isNotBlank(), code, body,
-                    if (body.isBlank()) "empty_body" else null), null)
+                val body = response.body
+                if (body != null && body.contentLength() > MAX_RESPONSE_BYTES) {
+                    return@use Hop(fail(original, "response_too_large", code), null)
+                }
+                val bytes = if (body == null) ByteArray(0) else {
+                    readAtMost(body.byteStream())
+                        ?: return@use Hop(fail(original, "response_too_large", code), null)
+                }
+                val charset = type.toMediaTypeOrNull()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+                val extracted = HtmlTextExtractor.extract(
+                    String(bytes, charset),
+                    type.startsWith("text/html") || type.startsWith("application/xhtml")
+                )
+                Hop(Page(
+                    original, extracted.text.isNotBlank(), code, extracted.text,
+                    if (extracted.text.isBlank()) "empty_body" else null,
+                    extracted.contentLength, "jsoup", extracted.truncated
+                ), null)
             }
         } catch (e: CancellationException) {
             throw e
@@ -117,15 +143,18 @@ class SafePublicPageFetcher(
         }
     }
 
-    private fun readBounded(reader: Reader): String = reader.use { source ->
-        val out = StringBuilder()
-        val buf = CharArray(2048)
-        while (out.length < MAX_CHARS) {
-            val n = source.read(buf, 0, minOf(buf.size, MAX_CHARS - out.length))
-            if (n <= 0) break
-            out.append(buf, 0, n)
+    /** Read at most 2 MiB into memory; a further byte rejects the entire response. */
+    private fun readAtMost(source: InputStream): ByteArray? = source.use { input ->
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            if (read == 0) continue
+            if (output.size() + read > MAX_RESPONSE_BYTES) return@use null
+            output.write(buffer, 0, read)
         }
-        out.toString()
+        output.toByteArray()
     }
 
     private fun fail(url: String, reason: String, code: Int = -1) =
