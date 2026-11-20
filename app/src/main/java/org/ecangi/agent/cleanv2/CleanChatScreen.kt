@@ -28,6 +28,11 @@ import org.ecangi.agent.iaaa.ReadFileNativeTool
 import org.ecangi.agent.iaaa.SaveToFileNativeTool
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.WebSearchNativeTool
+import org.ecangi.agent.iaaa.MemoryProvider
+import org.ecangi.agent.iaaa.tools.RememberNativeTool
+import org.ecangi.agent.iaaa.tools.RecallNativeTool
+import org.ecangi.agent.iaaa.tools.ForgetNativeTool
+import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -110,18 +115,34 @@ fun CleanChatScreen() {
             try {
                 withContext(Dispatchers.IO) { saveHistory(context, messages) }
                 val response = withContext(Dispatchers.IO) {
+                    val memory = MemoryProvider.getOrInit {
+                        File(context.filesDir, "sovereign_memory.json")
+                    }
                     val arithmetic = ArithmeticNativeTool()
                     val web = WebSearchNativeTool()
                     val read = ReadFileNativeTool(context)
                     val save = SaveToFileNativeTool(context)
+                    val remember = RememberNativeTool(memory)
+                    val recall = RecallNativeTool(memory)
+                    val forget = ForgetNativeTool(memory)
+                    val readDoc = ReadDocumentNativeTool(
+                        File(context.filesDir, "documents").also { it.mkdirs() }
+                    )
                     NativeToolOrchestrator(
                         DeepSeekNativeProvider({ keyStore.read() }),
-                        listOf(arithmetic, web, read, save),
+                        listOf(
+                            arithmetic, web, read, save,
+                            remember, recall, forget, readDoc
+                        ),
                         mapOf(
                             arithmetic.definition.name to ToolPermission.READ_ONLY,
                             web.definition.name to ToolPermission.READ_ONLY,
                             read.definition.name to ToolPermission.READ_ONLY,
-                            save.definition.name to ToolPermission.APPROVAL_REQUIRED
+                            save.definition.name to ToolPermission.APPROVAL_REQUIRED,
+                            remember.definition.name to ToolPermission.READ_ONLY,
+                            recall.definition.name to ToolPermission.READ_ONLY,
+                            forget.definition.name to ToolPermission.APPROVAL_REQUIRED,
+                            readDoc.definition.name to ToolPermission.READ_ONLY
                         ),
                         approvals
                     ).run(prompt, previous.map { it.role to it.content }).text
