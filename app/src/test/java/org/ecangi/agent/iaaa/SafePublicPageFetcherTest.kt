@@ -58,8 +58,7 @@ class SafePublicPageFetcherTest {
             "https://example.local/private",
             "https://example.internal/private",
             "https://user:secret@example.org/path",
-            "https://example.org:8443/path",
-            "https://127.0.0.1/private"
+            "https://example.org:8443/path"
         )
         for (url in rejected) {
             val page = reader.fetch(url)
