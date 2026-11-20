@@ -1,7 +1,6 @@
 package org.ecangi.agent.iaaa
 
 import org.json.JSONObject
-import org.json.JSONStringer
 
 /** Reads one public web page chosen from search results. Read-only; page text is untrusted data. */
 class ReadWebPageNativeTool(
@@ -19,18 +18,20 @@ class ReadWebPageNativeTool(
         val url = arguments.getString("url").trim()
         require(url.length in 12..1900) { "url length out of range" }
         val page = fetcher.fetch(url)
-        return JSONStringer()
-            .`object`()
-            .key("url").value(page.url)
-            .key("success").value(page.success)
-            .key("httpCode").value(page.httpCode)
-            .key("failureReason").value(page.failureReason ?: JSONObject.NULL)
-            .key("contentLength").value(page.contentLength)
-            .key("truncated").value(page.truncated)
-            .key("extractor").value(page.extractor)
-            .key("text").value(page.text)
-            .key("verification").value("PUBLIC_PAGE_UNTRUSTED")
-            .endObject()
-            .toString()
+        // Preserve JSON key order without relying on JSONObject's unspecified map iteration order.
+        return buildString {
+            append('{')
+            append("\"url\":").append(JSONObject.quote(page.url))
+            append(",\"success\":").append(page.success)
+            append(",\"httpCode\":").append(page.httpCode)
+            append(",\"failureReason\":")
+                .append(page.failureReason?.let(JSONObject::quote) ?: "null")
+            append(",\"contentLength\":").append(page.contentLength)
+            append(",\"truncated\":").append(page.truncated)
+            append(",\"extractor\":").append(JSONObject.quote(page.extractor))
+            append(",\"text\":").append(JSONObject.quote(page.text))
+            append(",\"verification\":\"PUBLIC_PAGE_UNTRUSTED\"")
+            append('}')
+        }
     }
 }
