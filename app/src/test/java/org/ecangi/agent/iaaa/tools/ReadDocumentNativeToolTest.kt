@@ -7,6 +7,10 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 
 class ReadDocumentNativeToolTest {
     private lateinit var tempDir: File
@@ -64,5 +68,23 @@ class ReadDocumentNativeToolTest {
         f.writeBytes(byteArrayOf(0, 1, 2, 3))
         val out = JSONObject(tool.execute(JSONObject().put("filename", "binary.xyz")))
         assertEquals("error", out.getString("status"))
+    }
+    @Test fun readsPdfFile() = runBlocking {
+        val pdfFile = File(tempDir, "test.pdf")
+        PDDocument().use { doc ->
+            val page = PDPage()
+            doc.addPage(page)
+            val cs = PDPageContentStream(doc, page)
+            cs.beginText()
+            cs.setFont(PDType1Font.HELVETICA, 12f)
+            cs.newLineAtOffset(100f, 700f)
+            cs.showText("Hello PDF World")
+            cs.endText()
+            cs.close()
+            doc.save(pdfFile)
+        }
+        val out = JSONObject(tool.execute(JSONObject().put("filename", "test.pdf")))
+        assertEquals("ok", out.getString("status"))
+        assertTrue(out.getString("text").contains("Hello PDF World"))
     }
 }

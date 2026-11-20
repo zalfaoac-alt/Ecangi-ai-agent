@@ -7,16 +7,20 @@ import org.ecangi.agent.iaaa.tools.formats.TextFormatAdapter
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import org.ecangi.agent.iaaa.tools.formats.PdfFormatAdapter
 
 class ReadDocumentNativeTool(
     private val baseDir: File,
-    private val adapters: List<FileFormatAdapter> = listOf(TextFormatAdapter())
+    private val adapters: List<FileFormatAdapter> = listOf(
+        TextFormatAdapter(),
+        PdfFormatAdapter()
+    )
 ) : NativeTool {
 
     override val definition = ToolDefinition(
         name = "read_document",
         description = "Read a document from the agent's documents folder. " +
-            "Supports: txt, md, csv, tsv, json, xml, html, log, yaml, ini, toml. " +
+            "Supports: txt, md, csv, tsv, json, xml, html, log, yaml, ini, toml, pdf. " +
             "Returns text content (max 100KB per call).",
         parameters = JSONObject().apply {
             put("type", "object")
