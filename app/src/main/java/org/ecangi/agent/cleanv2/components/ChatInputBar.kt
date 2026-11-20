@@ -1,0 +1,89 @@
+package org.ecangi.agent.cleanv2.components
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+
+internal fun showVoiceInput(input: String): Boolean = input.isBlank()
+
+@Composable
+fun ChatInputBar(
+    input: String,
+    onInputChange: (String) -> Unit,
+    busy: Boolean,
+    onSend: () -> Unit,
+    onAttach: () -> Unit,
+    onVoice: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(8.dp).navigationBarsPadding().imePadding(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            IconButton(
+                onClick = onAttach,
+                enabled = !busy,
+                modifier = Modifier.padding(bottom = 4.dp)
+            ) { Icon(Icons.Default.Add, contentDescription = "Attach file") }
+
+            OutlinedTextField(
+                value = input,
+                onValueChange = onInputChange,
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Message Ignacio...") },
+                maxLines = 5,
+                shape = RoundedCornerShape(24.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.outline,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+            Spacer(Modifier.width(8.dp))
+            if (showVoiceInput(input)) {
+                IconButton(
+                    onClick = onVoice,
+                    enabled = !busy,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                ) {
+                    Icon(Icons.Default.Mic, contentDescription = "Voice input",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                IconButton(
+                    onClick = onSend,
+                    enabled = !busy,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                    colors = IconButtonDefaults.iconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.onSurface,
+                        contentColor = MaterialTheme.colorScheme.surface
+                    )
+                ) {
+                    if (busy) CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        strokeWidth = 2.dp
+                    )
+                    else Icon(Icons.Default.ArrowUpward, contentDescription = "Send")
+                }
+            }
+        }
+        Text(
+            "Ignacio can make mistakes. Check important info.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+            textAlign = TextAlign.Center
+        )
+    }
+}

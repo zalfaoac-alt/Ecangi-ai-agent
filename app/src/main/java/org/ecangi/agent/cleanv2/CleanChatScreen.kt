@@ -1,6 +1,11 @@
 package org.ecangi.agent.cleanv2
 
 import android.content.Context
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import org.ecangi.agent.cleanv2.components.*
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -45,15 +50,13 @@ class CleanChatActivity : ComponentActivity() {
     }
 }
 
-private data class ChatMessage(val role: String, val content: String)
-
 private fun loadHistory(context: Context): List<ChatMessage> = try {
     val raw = context.getSharedPreferences("ignacio_minimal_chat", Context.MODE_PRIVATE)
         .getString("messages", "[]") ?: "[]"
     val array = JSONArray(raw)
     (0 until array.length()).map { index ->
         val row = array.getJSONObject(index)
-        ChatMessage(row.getString("role"), row.getString("content"))
+        ChatMessage(row.getString("role"), row.getString("content"), row.optLong("timestamp", System.currentTimeMillis()))
     }.filter { it.role == "user" || it.role == "assistant" }.takeLast(40)
 } catch (_: Exception) {
     emptyList()
@@ -62,7 +65,7 @@ private fun loadHistory(context: Context): List<ChatMessage> = try {
 private fun saveHistory(context: Context, messages: List<ChatMessage>) {
     val array = JSONArray()
     messages.takeLast(40).forEach { row ->
-        array.put(JSONObject().put("role", row.role).put("content", row.content.take(4000)))
+        array.put(JSONObject().put("role", row.role).put("content", row.content.take(4000)).put("timestamp", row.timestamp))
     }
     check(context.getSharedPreferences("ignacio_minimal_chat", Context.MODE_PRIVATE)
         .edit().putString("messages", array.toString()).commit()) { "History save failed" }
@@ -83,6 +86,7 @@ fun CleanChatScreen() {
     var keyPresent by remember { mutableStateOf(false) }
     var settingsError by remember { mutableStateOf("") }
     var exportFile by remember { mutableStateOf<File?>(null) }
+    val scope = rememberCoroutineScope()
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
@@ -101,8 +105,29 @@ fun CleanChatScreen() {
         }
         exportFile = null
     }
-    val scope = rememberCoroutineScope()
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            val name = withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }
+            if (name != null) input = "اقرأ الملف: " + name else error = "File import failed"
+        }
+    }
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull().orEmpty()
+            if (spoken.isNotBlank()) input = spoken
+        }
+    }
     val scroll = rememberLazyListState()
+    fun startVoiceInput() {
+        try {
+            voiceLauncher.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            })
+        } catch (_: ActivityNotFoundException) {
+            error = "Voice input is unavailable on this device."
+        }
+    }
 
     fun sendMessage() {
         val prompt = input.trim()
@@ -169,81 +194,48 @@ fun CleanChatScreen() {
         if (total > 0) scroll.animateScrollToItem(total - 1)
     }
 
-    if (pending != null) {
-        val request = pending!!
-        AlertDialog(
-            onDismissRequest = { approvals.decide(request.id, false) },
-            title = { Text(if (request.tool == "forget") "Approve deleting memory?" else "Approve saving a file?") },
-            text = { Column {
-                Text("File: " + request.filename)
-                Text(request.preview)
-            } },
-            confirmButton = {
-                TextButton(onClick = { approvals.decide(request.id, true) }) { Text("Approve") }
-            },
-            dismissButton = {
-                TextButton(onClick = { approvals.decide(request.id, false) }) { Text("Deny") }
-            }
-        )
+    pending?.let { request ->
+        ToolApprovalDialog(request) { id, allowed -> approvals.decide(id, allowed) }
     }
-
     if (showSettings) {
-        AlertDialog(
-            onDismissRequest = { showSettings = false },
-            title = { Text("DeepSeek API key") },
-            text = { Column {
-                Text(if (keyPresent) "A key is stored. Enter a replacement." else "Enter your DeepSeek API key.")
-                OutlinedTextField(
-                    value = keyDraft,
-                    onValueChange = { keyDraft = it },
-                    label = { Text("API key") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true
-                )
-                if (settingsError.isNotBlank()) Text(settingsError, color = MaterialTheme.colorScheme.error)
-            } },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (keyDraft.isBlank()) {
-                        settingsError = "Enter a key."
-                    } else try {
-                        val newValue = keyDraft.trim()
-                        keyStore.save(newValue)
-                        check(keyStore.read() == newValue)
-                        keyDraft = ""
-                        showSettings = false
-                    } catch (e: Exception) {
-                        settingsError = "Secure key save failed: " + e.javaClass.simpleName
-                    }
-                }) { Text("Save") }
+        ChatSettingsDialog(
+            keyPresent = keyPresent,
+            keyDraft = keyDraft,
+            settingsError = settingsError,
+            onDraftChange = { keyDraft = it },
+            onSave = {
+                if (keyDraft.isBlank()) {
+                    settingsError = "Enter a key."
+                } else try {
+                    val value = keyDraft.trim()
+                    keyStore.save(value)
+                    check(keyStore.read() == value)
+                    keyDraft = ""
+                    showSettings = false
+                } catch (e: Exception) {
+                    settingsError = "Secure key save failed: " + e.javaClass.simpleName
+                }
             },
-            dismissButton = {
-                TextButton(onClick = { showSettings = false }) { Text("Cancel") }
-            }
+            onDismiss = { showSettings = false }
         )
     }
 
     Scaffold(
         topBar = {
-            Row(
-                Modifier.fillMaxWidth().padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Ignacio AI agent", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = {
-                    settingsError = ""
-                    keyDraft = ""
-                    keyPresent = try { keyStore.read().isNotBlank() } catch (e: Exception) {
-                        settingsError = "Secure storage unavailable"
-                        false
-                    }
-                    showSettings = true
-                }) { Text("Settings") }
-            }
+            ChatTopBar(onSettings = {
+                settingsError = ""
+                keyDraft = ""
+                keyPresent = try { keyStore.read().isNotBlank() }
+                    catch (_: Exception) { settingsError = "Secure storage unavailable"; false }
+                showSettings = true
+            })
         },
         bottomBar = {
-            Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(12.dp)) {
-                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            Column {
+                if (error.isNotBlank()) {
+                    Text(error, color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 12.dp))
+                }
                 File(context.filesDir, "agent_outputs").listFiles()
                     ?.filter { it.isFile && it.extension == "txt" }
                     ?.sortedByDescending { it.lastModified() }
@@ -254,44 +246,37 @@ fun CleanChatScreen() {
                             exportLauncher.launch(file.name)
                         }) { Text("Export " + file.name) }
                     }
-                Row(verticalAlignment = Alignment.Bottom) {
-                    FileAttachButton { name -> if (name != null) input = "اقرأ الملف: $name" else error = "File import failed" }
-                    OutlinedTextField(
-                        value = input,
-                        onValueChange = { input = it },
-                        placeholder = { Text("Message / رسالة") },
-                        modifier = Modifier.weight(1f),
-                        maxLines = 4
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Button(onClick = { sendMessage() }, enabled = !busy && input.isNotBlank()) {
-                        Text("Send")
-                    }
-                }
+                ChatInputBar(
+                    input = input,
+                    onInputChange = { input = it },
+                    busy = busy,
+                    onSend = { sendMessage() },
+                    onAttach = { importLauncher.launch("*/*") },
+                    onVoice = { startVoiceInput() }
+                )
             }
         }
     ) { padding ->
-        LazyColumn(
-            state = scroll,
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (messages.isEmpty()) item { Text("Ask Ignacio a question.") }
-            items(messages) { message ->
-                Column(Modifier.fillMaxWidth()) {
-                    Text(
-                        if (message.role == "user") "You" else "Ignacio",
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                    Text(message.content, style = MaterialTheme.typography.bodyLarge)
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            if (messages.isEmpty()) {
+                ChatEmptyState()
+            } else {
+                LazyColumn(
+                    state = scroll,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    items(messages) { message -> ChatMessageItem(message) }
+                    if (busy) item {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Thinking...")
+                        }
+                    }
                 }
             }
-            if (busy) item { Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(8.dp))
-                Text("Thinking...")
-            } }
         }
     }
 }
