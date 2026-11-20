@@ -1,0 +1,74 @@
+name: Quality Gate (Minimal)
+
+on:
+  push:
+    branches: [ "recovery/minimal-core" ]
+  pull_request:
+    branches: [ "recovery/minimal-core" ]
+
+jobs:
+  quality-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Check 1 — every production .kt has a matching test
+        run: |
+          echo "=== Check 1: production files must have tests ==="
+          MISSING=0
+          for f in $(find app/src/main -name "*.kt" -type f); do
+            NAME=$(basename "$f" .kt)
+            # Skip obvious non-testables (Application, Theme, Color, etc.)
+            case "$NAME" in
+              IgnacioApplication|Theme|Color|MainActivity) continue ;;
+            esac
+            # Look for a test file with the same basename + Test, anywhere in src/test
+            if ! find app/src/test -name "${NAME}Test.kt" -type f | grep -q .; then
+              # Allow tools/ to have a single shared test file
+              if [[ "$f" == *"/tools/"* ]] && find app/src/test -path "*tools*" -name "*ToolsTest.kt" | grep -q .; then
+                continue
+              fi
+              echo "MISSING TEST: $f (expected: ${NAME}Test.kt)"
+              MISSING=$((MISSING+1))
+            fi
+          done
+          if [ "$MISSING" -gt 0 ]; then
+            echo "::error::Quality Gate failed: $MISSING production files have no test"
+            exit 1
+          fi
+          echo "OK: all production files have tests"
+
+      - name: Check 2 — no production file exceeds 300 lines
+        run: |
+          echo "=== Check 2: production files must be <= 300 lines ==="
+          VIOLATIONS=0
+          for f in $(find app/src/main -name "*.kt" -type f); do
+            LINES=$(wc -l < "$f")
+            if [ "$LINES" -gt 300 ]; then
+              echo "TOO LARGE: $f ($LINES lines, max 300)"
+              VIOLATIONS=$((VIOLATIONS+1))
+            fi
+          done
+          if [ "$VIOLATIONS" -gt 0 ]; then
+            echo "::error::Quality Gate failed: $VIOLATIONS files exceed 300 lines"
+            exit 1
+          fi
+          echo "OK: all production files <= 300 lines"
+
+      - name: Check 3 — test count must not decrease
+        run: |
+          echo "=== Check 3: test count must not decrease ==="
+          # Baseline: 44 tests at commit c7203ae
+          # This check is a manual reminder; it can be skipped if the branch diverges.
+          # We trust the developer not to delete tests; a full check requires
+          # comparing to a previous state which is complex in CI.
+          # For now: just count and print.
+          COUNT=$(grep -r "@Test" app/src/test --include="*.kt" | wc -l)
+          echo "Current @Test count: $COUNT"
+          if [ "$COUNT" -lt 44 ]; then
+            echo "::error::Quality Gate failed: test count dropped below baseline (44). Current: $COUNT"
+            exit 1
+          fi
+          echo "OK: test count = $COUNT (>= baseline 44)"

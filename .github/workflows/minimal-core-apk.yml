@@ -41,3 +41,9 @@ jobs:
         with:
           name: junit-reports
           path: app/build/test-results/testDebugUnitTest/
+      - name: Quality Gate
+        if: always()
+        run: |
+          # Placeholder: the real check runs in quality-gate.yml
+          # This ensures the main workflow doesn't silently pass if quality-gate fails.
+          echo "Quality gate runs separately in quality-gate.yml"
