@@ -175,4 +175,38 @@ class IAAACoreTest {
         assertEquals("DUPLICATE_READ_CALL", result.toolResults[1].output)
     }
 
+
+    @Test fun readWebPageGetsTwentyThousandCharactersWhileOtherToolsRemainCappedAtEightThousand() = runBlocking {
+        val longResult = "x".repeat(20_000)
+        fun longTool(name: String) = object : NativeTool {
+            override val definition = ToolDefinition(name, "Test-only tool", JSONObject("""{"type":"object"}"""))
+            override suspend fun execute(arguments: JSONObject): String = longResult
+        }
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(
+                NativeToolCall("web_1", "read_web_page", "{}"),
+                NativeToolCall("other_1", "other_read_tool", "{}")
+            )),
+            ModelTurn("done")
+        ))
+        val tools = listOf(longTool("read_web_page"), longTool("other_read_tool"))
+        val permissions = mapOf(
+            "read_web_page" to ToolPermission.READ_ONLY,
+            "other_read_tool" to ToolPermission.READ_ONLY
+        )
+        val answer = core(provider, tools, permissions).run("Research")
+        assertEquals("done", answer.text)
+        assertEquals(2, answer.toolResults.size)
+        assertEquals(20_000, answer.toolResults[0].output.length)
+        assertEquals(20_000, answer.toolResults[1].output.length)
+
+        val followup = provider.observed[1]
+        val webMessage = followup.getJSONObject(followup.length() - 2)
+        val otherMessage = followup.getJSONObject(followup.length() - 1)
+        assertEquals("web_1", webMessage.getString("tool_call_id"))
+        assertEquals("other_1", otherMessage.getString("tool_call_id"))
+        assertEquals(20_000, JSONObject(webMessage.getString("content")).getString("output").length)
+        assertEquals(8_000, JSONObject(otherMessage.getString("content")).getString("output").length)
+    }
+
 }
