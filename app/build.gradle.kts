@@ -33,3 +33,10 @@ dependencies {
     testImplementation("org.json:json:20240303")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
 }
+
+tasks.withType<Test>().configureEach {
+    reports {
+        junitXml.required.set(true)
+        html.required.set(true)
+    }
+}
