@@ -20,7 +20,7 @@ class SessionToolApproval : ToolAuthorization {
     val pending: StateFlow<PendingToolApproval?> = mutablePending
 
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
-        if (call.name != "save_to_file") return false
+        if (call.name !in setOf("save_to_file", "forget")) return false
         val deferred = CompletableDeferred<Boolean>()
         mutex.withLock {
             if (waiting != null) return false
