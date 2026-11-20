@@ -1,7 +1,7 @@
 name: Ignacio Minimal Core APK
 on:
   push:
-    branches: [recovery/minimal-core, "phase*"]
+    branches: [recovery/minimal-core, "phase**"]
   workflow_dispatch:
 permissions:
   contents: read
