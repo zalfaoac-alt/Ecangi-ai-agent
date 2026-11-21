@@ -115,7 +115,7 @@ class NativeToolOrchestrator(
                 val sources = verification.sessionSources(observations)
                 // Old non-JSON tool clients are unchanged; research/JSON answers are verified.
                 val jsonPath = text.contains('[') && text.contains(']') ||
-                    text.trimStart().startsWith("```") || sources.isNotEmpty()
+                    text.trimStart().startsWith("```")
                 if (!jsonPath) return AgentAnswer(text, observations.toList(), round)
                 val checked = verification.verifyWithSingleRetry(text, sources, retry = { reason ->
                     val corrected = JSONArray(messages.toString())
