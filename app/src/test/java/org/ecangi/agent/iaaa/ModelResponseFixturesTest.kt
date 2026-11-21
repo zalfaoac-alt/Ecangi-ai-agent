@@ -177,4 +177,42 @@ class ModelResponseFixturesTest {
         assertTrue(observed.contains("complete"))
         assertTrue(observed.contains("20 characters"))
     }
+
+    /**
+     * Produce a private, reproducible audit attachment from Git-tracked files only.
+     * GitHub Actions already uploads the test-results directory as a private artifact.
+     * Never collect untracked files, build secrets, .git objects, or local.properties.
+     */
+    @Test fun auditArchiveContainsExactlyTrackedSourceFiles() {
+        val cwd = java.io.File(System.getProperty("user.dir")).canonicalFile
+        val root = generateSequence(cwd) { it.parentFile }
+            .firstOrNull { java.io.File(it, ".git").exists() }
+            ?: error("Git checkout unavailable for source audit")
+        val process = ProcessBuilder("git", "ls-files", "-z").directory(root).start()
+        val paths = process.inputStream.readBytes().toString(Charsets.UTF_8)
+            .split('\u0000').filter { it.isNotEmpty() }.sorted()
+        val diagnostic = process.errorStream.readBytes().toString(Charsets.UTF_8)
+        check(process.waitFor() == 0) { "git ls-files failed: $diagnostic" }
+        assertTrue(paths.size >= 75)
+        val reportDir = java.io.File(root, "app/build/test-results/testDebugUnitTest")
+            .apply { mkdirs() }
+        val archive = java.io.File(reportDir, "IGNACIO-FULL-GIT-TRACKED-SOURCE.zip")
+        java.util.zip.ZipOutputStream(archive.outputStream()).use { output ->
+            paths.forEach { name ->
+                val file = java.io.File(root, name).canonicalFile
+                check(file.isFile && file.path.startsWith(root.path + java.io.File.separator))
+                val entry = java.util.zip.ZipEntry("Ecangi-ai-agent/" + name)
+                entry.time = 0L
+                output.putNextEntry(entry)
+                file.inputStream().use { it.copyTo(output) }
+                output.closeEntry()
+            }
+        }
+        java.util.zip.ZipFile(archive).use { verification ->
+            assertEquals(paths.size, verification.size())
+            assertNull(verification.entries().asSequence().firstOrNull { entry ->
+                entry.name.removePrefix("Ecangi-ai-agent/") !in paths
+            })
+        }
+    }
 }
