@@ -56,6 +56,15 @@ class AnswerSourceFlowTest {
         ), lines.map { it.status })
     }
 
+    @Test fun consecutiveTagsAfterPunctuationAttachToThePreviousSentence() {
+        val answer = "Alpha.[source:" + first + "][source:" + second + "] Beta."
+        val lines = flow.evaluate(answer, mapOf(first to "Alpha.", second to "Another fact."))
+        assertEquals(listOf("Alpha.", "Beta."), lines.map { it.text })
+        assertEquals(AnswerSourceFlow.Status.SUPPORTED, lines[0].status)
+        assertEquals(first, lines[0].sourceId)
+        assertEquals(AnswerSourceFlow.Status.UNVERIFIED, lines[1].status)
+    }
+
     @Test fun unknownCitationDoesNotBecomeLinkedFromUnrelatedSources() {
         val answer = "Claim.[source:" + first + "]"
         val lines = flow.evaluate(answer, mapOf(second to "Claim."))

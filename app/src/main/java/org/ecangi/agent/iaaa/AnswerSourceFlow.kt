@@ -45,7 +45,7 @@ class AnswerSourceFlow(
     ): List<Line> {
         ensureRunning()
         if (answer.isBlank()) return emptyList()
-        return linker.link(answer, sourceTexts.keys).map { sentence ->
+        return linker.link(separatePostPunctuationTags(answer), sourceTexts.keys).map { sentence ->
             ensureRunning()
             if (sentence.status != "LINKED") {
                 Line(sentence.text, Status.UNVERIFIED, reason = sentence.reason)
@@ -61,7 +61,17 @@ class AnswerSourceFlow(
         }.also { ensureRunning() }
     }
 
+    /**
+     * The approved linker handles a tag-only segment after punctuation, but
+     * not one followed immediately by another sentence. Insert a boundary
+     * after the whole tag run so tags attach to the preceding sentence.
+     */
+    private fun separatePostPunctuationTags(answer: String): String =
+        POST_PUNCTUATION_TAGS.replace(answer) { it.value + "\n" }
+
     private companion object {
+        val POST_PUNCTUATION_TAGS =
+            Regex("""[.!?؟۔][ \t]*(?:\[source:[^\]\r\n]+][ \t]*)+""")
         val UUID_PATTERN = Regex(
             """[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"""
         )
