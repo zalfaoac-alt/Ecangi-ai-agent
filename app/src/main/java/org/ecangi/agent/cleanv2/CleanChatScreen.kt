@@ -141,7 +141,7 @@ fun CleanChatScreen() {
                         File(context.filesDir, "documents").also { it.mkdirs() }
                     )
                     val clock = ClockNativeTool()
-                    val readWeb = ReadWebPageNativeTool()
+                    val readWeb = ReadWebPageNativeTool(SourceLedger(context.filesDir))
                     NativeToolOrchestrator(
                         DeepSeekNativeProvider({ keyStore.read() }),
                         listOf(arithmetic, web, readWeb, read, save, remember, recall, forget, readDoc, clock),
@@ -277,7 +277,7 @@ fun CleanChatScreen() {
     pending?.let { request ->
         ToolApprovalDialog(request) { id, allowed -> approvals.decide(id, allowed) }
     }
-    if (showMemory) MemoryDialog(memory, onDismiss = { showMemory = false })
+    if (showMemory) MemoryDialog(memory, SourceLedger(context.filesDir), onDismiss = { showMemory = false })
     if (showSettings) ChatSettingsDialog(
         keyPresent = keyPresent,
         keyDraft = keyDraft,

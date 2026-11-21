@@ -1,0 +1,111 @@
+package org.ecangi.agent.iaaa
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.util.UUID
+
+/** Metadata-only ledger. Production callers must pass Context.filesDir, never external storage. */
+class SourceLedger(
+    privateFilesDir: File,
+    private val epochSeconds: () -> Long = { System.currentTimeMillis() / 1000L }
+) {
+    data class Entry(
+        val sourceId: String,
+        val url: String,
+        val fetchedAt: Long,
+        val httpCode: Int,
+        val contentHash: String,
+        val contentLength: Int
+    )
+
+    private val directory = privateFilesDir.canonicalFile
+    private val file = File(directory, "source_ledger.json")
+
+    companion object {
+        // Serialize all ledger operations, including separate readers sharing a directory.
+        private val lock = Any()
+        private const val HEX = "0123456789abcdef"
+
+        internal fun sha256(text: String): String {
+            val bytes = MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
+            return buildString(64) {
+                for (byte in bytes) {
+                    val value = byte.toInt() and 0xff
+                    append(HEX[value ushr 4])
+                    append(HEX[value and 15])
+                }
+            }
+        }
+    }
+
+    /** No file write for a failure. The hash covers the full normalized extracted text, before clipping. */
+    fun record(page: SafePublicPageFetcher.Page): Entry? {
+        if (!page.success) return null
+        return synchronized(lock) {
+            val records = readEntries().toMutableList()
+            val hash = requireNotNull(page.contentHash) { "Missing full extracted content hash" }
+            check(hash.length == 64 && hash.all { it in HEX }) { "Invalid SHA-256" }
+            var id = UUID.randomUUID().toString()
+            while (records.any { it.sourceId == id }) id = UUID.randomUUID().toString()
+            val entry = Entry(id, page.url, epochSeconds(), page.httpCode, hash, page.contentLength)
+            records.add(entry)
+            writeEntries(records)
+            entry
+        }
+    }
+
+    fun list(): List<Entry> = synchronized(lock) { readEntries() }
+
+    fun delete(sourceId: String): Boolean = synchronized(lock) {
+        val records = readEntries()
+        val remaining = records.filterNot { it.sourceId == sourceId }
+        if (remaining.size == records.size) false
+        else {
+            writeEntries(remaining)
+            true
+        }
+    }
+
+    private fun readEntries(): List<Entry> {
+        if (!file.exists()) return emptyList()
+        val json = JSONArray(file.readText(Charsets.UTF_8))
+        return List(json.length()) { index ->
+            val row = json.getJSONObject(index)
+            Entry(
+                row.getString("sourceId"), row.getString("url"), row.getLong("fetchedAt"),
+                row.getInt("httpCode"), row.getString("contentHash"), row.getInt("contentLength")
+            )
+        }
+    }
+
+    /** Commit only complete JSON. Corrupt or unreadable ledgers are not silently overwritten. */
+    private fun writeEntries(entries: List<Entry>) {
+        val json = JSONArray()
+        for (entry in entries) {
+            json.put(JSONObject()
+                .put("sourceId", entry.sourceId)
+                .put("url", entry.url)
+                .put("fetchedAt", entry.fetchedAt)
+                .put("httpCode", entry.httpCode)
+                .put("contentHash", entry.contentHash)
+                .put("contentLength", entry.contentLength))
+        }
+        check(directory.isDirectory) { "App private directory unavailable" }
+        val temporary = File.createTempFile("source-ledger-", ".tmp", directory)
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write(json.toString().toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            Files.move(temporary.toPath(), file.toPath(),
+                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            temporary.delete()
+        }
+    }
+}

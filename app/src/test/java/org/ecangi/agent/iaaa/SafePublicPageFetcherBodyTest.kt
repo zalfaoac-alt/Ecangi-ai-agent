@@ -16,9 +16,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import java.net.InetAddress
 
 class SafePublicPageFetcherBodyTest {
+    @get:Rule val temporary = TemporaryFolder()
     private val publicAddress = InetAddress.getByAddress(byteArrayOf(8, 8, 8, 8))
     private val url = "https://example.org/story"
 
@@ -66,7 +69,7 @@ class SafePublicPageFetcherBodyTest {
     @Test fun structuredToolOutputIncludesExtractorAndTruncation() = runBlocking {
         val content = "A".repeat(SafePublicPageFetcher.MAX_CHARS + 125)
         val html = "<article><p>$content</p></article>"
-        val tool = ReadWebPageNativeTool(fetcher(html.toResponseBody("text/html".toMediaType())))
+        val tool = ReadWebPageNativeTool(SourceLedger(temporary.root), fetcher(html.toResponseBody("text/html".toMediaType())))
         val output = JSONObject(tool.execute(JSONObject().put("url", url)))
         assertTrue(output.getBoolean("success"))
         assertEquals("jsoup", output.getString("extractor"))
@@ -78,7 +81,7 @@ class SafePublicPageFetcherBodyTest {
 
     @Test fun structuredTooLargeFailureHasRequestedReason() = runBlocking {
         val big = "x".repeat(SafePublicPageFetcher.MAX_RESPONSE_BYTES + 1)
-        val tool = ReadWebPageNativeTool(fetcher(big.toResponseBody("text/html".toMediaType())))
+        val tool = ReadWebPageNativeTool(SourceLedger(temporary.root), fetcher(big.toResponseBody("text/html".toMediaType())))
         val output = JSONObject(tool.execute(JSONObject().put("url", url)))
         assertFalse(output.getBoolean("success"))
         assertEquals("response_too_large", output.getString("failureReason"))

@@ -14,6 +14,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.PendingToolApproval
 import org.ecangi.agent.iaaa.SovereignMemory
+import org.ecangi.agent.iaaa.SourceLedger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
 
 internal fun approvalTitle(tool: String): String =
     if (tool == "forget") "Approve deleting memory?" else "Approve saving a file?"
@@ -99,7 +105,12 @@ fun ChatSettingsDialog(
 }
 
 @Composable
-fun MemoryDialog(memory: SovereignMemory, onDismiss: () -> Unit) {
+fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () -> Unit) {
+    var showSources by remember { mutableStateOf(false) }
+    if (showSources) {
+        SourceLedgerDialog(ledger, onDismiss = { showSources = false })
+        return
+    }
     var entries by remember(memory) { mutableStateOf<List<SovereignMemory.Entry>>(emptyList()) }
     var loadError by remember(memory) { mutableStateOf<String?>(null) }
     LaunchedEffect(memory) {
@@ -126,6 +137,79 @@ fun MemoryDialog(memory: SovereignMemory, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = { TextButton(onClick = { showSources = true }) { Text("Sources") } }
     )
+}
+
+@Composable
+private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var entries by remember { mutableStateOf<List<SourceLedger.Entry>>(emptyList()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var selected by remember { mutableStateOf<SourceLedger.Entry?>(null) }
+
+    suspend fun reload() {
+        loading = true
+        error = null
+        try {
+            entries = withContext(Dispatchers.IO) { ledger.list() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = "Could not read sources: " + e.javaClass.simpleName
+        } finally {
+            loading = false
+        }
+    }
+    LaunchedEffect(Unit) { reload() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sources") },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                if (error != null) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                if (loading) Text("Loading sources…")
+                else if (entries.isEmpty()) Text("No saved sources.")
+                else LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(entries.asReversed(), key = { it.sourceId }) { entry ->
+                        Column {
+                            Text(entry.url, style = MaterialTheme.typography.titleSmall)
+                            Text("ID: " + entry.sourceId, style = MaterialTheme.typography.bodySmall)
+                            Text("Fetched: " + Instant.ofEpochSecond(entry.fetchedAt).toString())
+                            Text("HTTP " + entry.httpCode + " · " + entry.contentLength + " characters")
+                            Text("SHA-256: " + entry.contentHash, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { selected = entry }) { Text("Delete source") }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Back") } },
+        dismissButton = { TextButton(onClick = { scope.launch { reload() } }, enabled = !loading) { Text("Refresh") } }
+    )
+    selected?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { selected = null },
+            title = { Text("Delete this source?") },
+            text = { Text(entry.url + "\n" + entry.sourceId) },
+            confirmButton = {
+                TextButton(onClick = {
+                    selected = null
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { ledger.delete(entry.sourceId) }
+                            reload()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            error = "Delete failed: " + e.javaClass.simpleName
+                        }
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { selected = null }) { Text("Cancel") } }
+        )
+    }
 }

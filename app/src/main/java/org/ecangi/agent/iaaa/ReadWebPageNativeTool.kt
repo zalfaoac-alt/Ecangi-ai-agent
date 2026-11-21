@@ -4,6 +4,7 @@ import org.json.JSONObject
 
 /** Reads one public web page chosen from search results. Read-only; page text is untrusted data. */
 class ReadWebPageNativeTool(
+    private val ledger: SourceLedger,
     private val fetcher: SafePublicPageFetcher = SafePublicPageFetcher()
 ) : NativeTool {
     override val definition = ToolDefinition(
@@ -18,6 +19,7 @@ class ReadWebPageNativeTool(
         val url = arguments.getString("url").trim()
         require(url.length in 12..1900) { "url length out of range" }
         val page = fetcher.fetch(url)
+        val sourceId = ledger.record(page)?.sourceId
         // Preserve JSON key order without relying on JSONObject's unspecified map iteration order.
         return buildString {
             append('{')
@@ -29,6 +31,7 @@ class ReadWebPageNativeTool(
             append(",\"contentLength\":").append(page.contentLength)
             append(",\"truncated\":").append(page.truncated)
             append(",\"extractor\":").append(JSONObject.quote(page.extractor))
+            append(",\"sourceId\":").append(sourceId?.let(JSONObject::quote) ?: "null")
             append(",\"text\":").append(JSONObject.quote(page.text))
             append(",\"verification\":\"PUBLIC_PAGE_UNTRUSTED\"")
             append('}')

@@ -12,7 +12,7 @@ import org.jsoup.select.NodeVisitor
  * Never fetches linked resources or executes scripts.
  */
 internal object HtmlTextExtractor {
-    data class Result(val text: String, val contentLength: Int, val truncated: Boolean)
+    data class Result(val text: String, val contentLength: Int, val truncated: Boolean, val contentHash: String)
 
     private val blockTags = setOf(
         "address", "article", "aside", "blockquote", "dd", "div", "dl", "dt",
@@ -27,7 +27,7 @@ internal object HtmlTextExtractor {
     fun extract(source: String, isHtml: Boolean): Result {
         val fullText = if (isHtml) readHtml(source) else normalize(source)
         val limit = SafePublicPageFetcher.MAX_CHARS
-        return Result(fullText.take(limit), fullText.length, fullText.length > limit)
+        return Result(fullText.take(limit), fullText.length, fullText.length > limit, SourceLedger.sha256(fullText))
     }
 
     private fun readHtml(html: String): String {

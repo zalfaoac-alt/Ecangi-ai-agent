@@ -12,9 +12,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import java.net.InetAddress
 
 class ReadWebPageNativeToolTest {
+    @get:Rule val temporary = TemporaryFolder()
     private val url = "https://example.org/article"
 
     private fun tool(
@@ -40,7 +43,7 @@ class ReadWebPageNativeToolTest {
         val resolver: (String) -> List<InetAddress> = {
             listOf(InetAddress.getByAddress(byteArrayOf(8, 8, 8, 8)))
         }
-        return ReadWebPageNativeTool(SafePublicPageFetcher(client, resolver))
+        return ReadWebPageNativeTool(SourceLedger(temporary.root), SafePublicPageFetcher(client, resolver))
     }
 
     @Test fun declaresReadOnlyPageReaderSchema() {
