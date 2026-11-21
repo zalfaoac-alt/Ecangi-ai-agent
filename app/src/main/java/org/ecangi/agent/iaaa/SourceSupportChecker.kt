@@ -1,0 +1,137 @@
+package org.ecangi.agent.iaaa
+
+import java.text.Normalizer
+import java.util.Locale
+
+/**
+ * Checks whether a LINKED sentence is quoted in one of its cited session sources.
+ * The caller supplies source text in memory; this class performs no I/O or persistence.
+ */
+class SourceSupportChecker {
+    data class Result(
+        val status: String,
+        val reason: String?,
+        val sourceId: String?,
+        val quote: String?
+    )
+
+    private data class Normalized(
+        val text: String,
+        val starts: List<Int>,
+        val ends: List<Int>
+    )
+
+    fun check(
+        sentence: SentenceSourceLinker.Sentence,
+        sourceTextsById: Map<String, String>
+    ): Result {
+        val unsupported = Result("UNSUPPORTED", "no_matching_quote", null, null)
+        if (sentence.status != "LINKED" || sentence.sourceIds.isEmpty()) return unsupported
+
+        val target = normalize(sentence.text).text
+        if (target.isEmpty()) return unsupported
+
+        // Never inspect uncited sources, even if they contain an exact quotation.
+        for (citedId in sentence.sourceIds) {
+            val source = sourceTextsById.entries.firstOrNull {
+                it.key.equals(citedId, ignoreCase = true)
+            }?.value ?: continue
+            if (source.isBlank()) continue
+
+            val normalized = normalize(source)
+            var position = normalized.text.indexOf(target)
+            while (position >= 0) {
+                val after = position + target.length
+                // A quote must not be merely a substring inside a longer word.
+                val leftOk = !target.first().isLetterOrDigit() ||
+                    position == 0 || !normalized.text[position - 1].isLetterOrDigit()
+                val rightOk = !target.last().isLetterOrDigit() ||
+                    after == normalized.text.length ||
+                    !normalized.text[after].isLetterOrDigit()
+                if (leftOk && rightOk) {
+                    val originalStart = normalized.starts[position]
+                    val originalEnd = normalized.ends[after - 1]
+                    return Result(
+                        "SUPPORTED", null, citedId,
+                        source.substring(originalStart, originalEnd)
+                    )
+                }
+                position = normalized.text.indexOf(target, position + 1)
+            }
+        }
+        return unsupported
+    }
+
+    /**
+     * Normalize text and keep original UTF-16 offsets, so the returned quote is
+     * the real source excerpt, not reconstructed or normalized text.
+     */
+    private fun normalize(value: String): Normalized {
+        val text = StringBuilder()
+        val starts = mutableListOf<Int>()
+        val ends = mutableListOf<Int>()
+        var offset = 0
+
+        while (offset < value.length) {
+            val originalCodePoint = Character.codePointAt(value, offset)
+            val originalEnd = offset + Character.charCount(originalCodePoint)
+            val decomposed = Normalizer.normalize(
+                String(Character.toChars(originalCodePoint)), Normalizer.Form.NFKD
+            ).lowercase(Locale.ROOT)
+
+            var foldedOffset = 0
+            while (foldedOffset < decomposed.length) {
+                val cp = Character.codePointAt(decomposed, foldedOffset)
+                foldedOffset += Character.charCount(cp)
+
+                if (isMark(cp) || cp == 0x0640) {
+                    // Include trailing marks in the original quoted substring.
+                    if (ends.isNotEmpty()) ends[ends.lastIndex] = originalEnd
+                    continue
+                }
+                if (Character.isWhitespace(cp) || Character.isSpaceChar(cp)) {
+                    if (text.isNotEmpty()) {
+                        if (text.last() == ' ') {
+                            ends[ends.lastIndex] = originalEnd
+                        } else {
+                            text.append(' ')
+                            starts.add(offset)
+                            ends.add(originalEnd)
+                        }
+                    }
+                    continue
+                }
+
+                val digit = Character.digit(cp, 10)
+                val normalizedCharacter = when {
+                    Character.getType(cp) == Character.DECIMAL_DIGIT_NUMBER.toInt() &&
+                        digit in 0..9 -> digit.toString()
+                    cp == 0x0649 || cp == 0x06CC -> "ي" // Alef maqsura / Persian yeh
+                    cp == 0x06A9 -> "ك" // Persian kaf
+                    cp == 0x0671 -> "ا" // Alef wasla
+                    else -> String(Character.toChars(cp))
+                }
+                for (character in normalizedCharacter) {
+                    text.append(character)
+                    starts.add(offset)
+                    ends.add(originalEnd)
+                }
+            }
+            offset = originalEnd
+        }
+
+        if (text.isNotEmpty() && text.last() == ' ') {
+            text.deleteCharAt(text.lastIndex)
+            starts.removeAt(starts.lastIndex)
+            ends.removeAt(ends.lastIndex)
+        }
+        return Normalized(text.toString(), starts, ends)
+    }
+
+    private fun isMark(codePoint: Int): Boolean = when (Character.getType(codePoint)) {
+        Character.NON_SPACING_MARK.toInt(),
+        Character.COMBINING_SPACING_MARK.toInt(),
+        Character.ENCLOSING_MARK.toInt() -> true
+        else -> false
+    }
+}
