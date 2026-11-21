@@ -93,4 +93,40 @@ class SentenceSourceLinkerTest {
         assertEquals("UNVERIFIED", result.single().status)
         assertEquals("unknown_source", result.single().reason)
     }
+    @Test fun sourceTagAfterPeriodLinksPreviousSentence() {
+        val result = linker.link("حقيقة.[source:" + first + "]", setOf(first))
+        assertEquals(1, result.size)
+        assertEquals("حقيقة.", result.single().text)
+        assertEquals(listOf(first), result.single().sourceIds)
+        assertEquals("LINKED", result.single().status)
+        assertNull(result.single().reason)
+    }
+
+    @Test fun unknownSourceTagAfterPeriodMarksPreviousSentenceUnverified() {
+        val result = linker.link("حقيقة.[source:" + unknown + "]", setOf(first))
+        assertEquals(1, result.size)
+        assertEquals("حقيقة.", result.single().text)
+        assertEquals(listOf(unknown), result.single().sourceIds)
+        assertEquals("UNVERIFIED", result.single().status)
+        assertEquals("unknown_source", result.single().reason)
+    }
+
+    @Test fun orphanTagIsRetainedWithoutAVisibleSentence() {
+        val result = linker.link("[source:" + first + "]", setOf(first))
+        assertEquals(1, result.size)
+        assertEquals("", result.single().text)
+        assertEquals(listOf(first), result.single().sourceIds)
+        assertEquals("UNVERIFIED", result.single().status)
+        assertEquals("no_sentence", result.single().reason)
+    }
+
+    @Test fun punctuationInsideUnknownTagDoesNotDropIdentifier() {
+        val result = linker.link("Fact.[source:not.a-uuid]", setOf(first))
+        assertEquals(1, result.size)
+        assertEquals("Fact.", result.single().text)
+        assertEquals(listOf("not.a-uuid"), result.single().sourceIds)
+        assertEquals("UNVERIFIED", result.single().status)
+        assertEquals("unknown_source", result.single().reason)
+    }
+
 }
