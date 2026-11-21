@@ -29,6 +29,17 @@ class IAAACoreTest {
         assertTrue(system.contains("Do not write uncited factual sentences"))
     }
 
+    @Test fun systemPromptDemandsVerbatimQuotationsWithoutParaphrasing() = runBlocking {
+        val provider = ScriptedProvider(listOf(ModelTurn("Acknowledged")))
+        core(provider).run("Check evidence")
+        val instruction = provider.observed.first().getJSONObject(0).getString("content")
+        assertTrue(instruction.contains("copied verbatim from one contiguous span"))
+        assertTrue(instruction.contains("Never paraphrase"))
+        assertTrue(instruction.contains("exactly one idea per sentence"))
+        assertTrue(instruction.contains("no matching verbatim source passage, do not write"))
+        assertTrue(instruction.contains("[source:UUID]"))
+    }
+
     @Test fun twelveTimesEightMinusThirtyFiveEqualsSixtyOneViaTools() = runBlocking {
         val provider = ScriptedProvider(listOf(
             ModelTurn(null, listOf(NativeToolCall("call_1", "arithmetic", """{"operation":"multiply","a":12,"b":8}"""))),

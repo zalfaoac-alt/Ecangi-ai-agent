@@ -31,12 +31,14 @@ internal fun isUserMessage(message: ChatMessage): Boolean = message.role == "use
 fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                     sourceLines: List<AnswerSourceFlow.Line>? = null) {
     val isUser = isUserMessage(message)
+    val visibleContent = if (isUser) message.content else
+        sourceLines?.joinToString("\n") { it.text } ?: AnswerSourceFlow.stripMarkdown(message.content)
     var selectedQuote by remember(message) { mutableStateOf<AnswerSourceFlow.Line?>(null) }
     val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(message.timestamp))
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val copy = {
-        clipboard.setText(AnnotatedString(message.content))
+        clipboard.setText(AnnotatedString(visibleContent))
         Toast.makeText(context, "تم النسخ", Toast.LENGTH_SHORT).show()
     }
 
@@ -62,7 +64,7 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
             if (sourceLines == null) {
                 SelectionContainer {
-                    Text(message.content, color = MaterialTheme.colorScheme.onSurface,
+                    Text(visibleContent, color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.padding(vertical = 8.dp))
                 }
@@ -75,11 +77,14 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                                 modifier = Modifier.clickable { selectedQuote = line }
                                     .padding(vertical = 6.dp))
                         } else {
-                            SelectionContainer {
-                                Text(line.text.ifBlank { "[source]" } + " — غير موثّق",
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    modifier = Modifier.padding(vertical = 6.dp))
+                            Column(Modifier.padding(vertical = 6.dp)) {
+                                SelectionContainer {
+                                    Text(line.text.ifBlank { "[source]" },
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.bodyLarge)
+                                }
+                                Text("غير موثّق", color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -89,7 +94,7 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                 IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(16.dp))
                 }
-                IconButton(onClick = { onSpeak(message.content) },
+                IconButton(onClick = { onSpeak(visibleContent) },
                     modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.VolumeUp, "Listen", Modifier.size(18.dp))
                 }

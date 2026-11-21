@@ -45,17 +45,19 @@ class AnswerSourceFlow(
     ): List<Line> {
         ensureRunning()
         if (answer.isBlank()) return emptyList()
-        return linker.link(separatePostPunctuationTags(answer), sourceTexts.keys).map { sentence ->
+        val cleanedAnswer = stripMarkdown(answer)
+        return linker.link(separatePostPunctuationTags(cleanedAnswer), sourceTexts.keys).map { sentence ->
             ensureRunning()
-            if (sentence.status != "LINKED") {
-                Line(sentence.text, Status.UNVERIFIED, reason = sentence.reason)
+            val clean = sentence.copy(text = stripMarkdown(sentence.text).trim())
+            if (clean.status != "LINKED") {
+                Line(clean.text, Status.UNVERIFIED, reason = clean.reason)
             } else {
-                val match = checker.check(sentence, sourceTexts)
+                val match = checker.check(clean, sourceTexts)
                 if (match.status == "SUPPORTED" && match.sourceId != null &&
                     match.quote != null) {
-                    Line(sentence.text, Status.SUPPORTED, match.sourceId, match.quote)
+                    Line(clean.text, Status.SUPPORTED, match.sourceId, match.quote)
                 } else {
-                    Line(sentence.text, Status.LINKED_UNSUPPORTED, reason = "no_matching_quote")
+                    Line(clean.text, Status.LINKED_UNSUPPORTED, reason = "no_matching_quote")
                 }
             }
         }.also { ensureRunning() }
@@ -69,8 +71,13 @@ class AnswerSourceFlow(
     private fun separatePostPunctuationTags(answer: String): String =
         POST_PUNCTUATION_TAGS.replace(answer) { it.value + "\n" }
 
-    private companion object {
-        val POST_PUNCTUATION_TAGS =
+    companion object {
+        // Formatting-only removal: source IDs and source texts are never rewritten.
+        private val MARKDOWN_HEADING = Regex("""(?m)^[ \\t]{0,3}#{1,6}[ \\t]*""")
+        fun stripMarkdown(text: String): String =
+            text.replace(MARKDOWN_HEADING, "").replace("**", "").replace("`", "")
+
+        private val POST_PUNCTUATION_TAGS =
             Regex("""[.!?؟۔][ \t]*(?:\[source:[^\]\r\n]+][ \t]*)+""")
         val UUID_PATTERN = Regex(
             """[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"""

@@ -65,6 +65,32 @@ class AnswerSourceFlowTest {
         assertEquals(AnswerSourceFlow.Status.UNVERIFIED, lines[1].status)
     }
 
+    @Test fun markdownMarkersAreRemovedBeforeSplittingAndNeverDisplayed() {
+        val answer = "## **Confirmed.**[source:" + first + "]\n## `Missing.`"
+        val lines = flow.evaluate(answer, mapOf(first to "Confirmed."))
+        assertEquals(listOf("Confirmed.", "Missing."), lines.map { it.text })
+        assertEquals(AnswerSourceFlow.Status.SUPPORTED, lines[0].status)
+        assertEquals(AnswerSourceFlow.Status.UNVERIFIED, lines[1].status)
+        assertTrue(lines.none { it.text.contains("##") || it.text.contains("**") ||
+            it.text.contains('`') })
+    }
+
+    @Test fun decoratedVerbatimSentenceIsSupportedWithOriginalSourceQuote() {
+        val original = "The shipment arrived safely."
+        val answer = "### **`" + original + "`**[source:" + first + "]"
+        val result = flow.evaluate(answer, mapOf(first to "Report: " + original + " End."))
+        assertEquals(1, result.size)
+        assertEquals(original, result.single().text)
+        assertEquals(AnswerSourceFlow.Status.SUPPORTED, result.single().status)
+        assertEquals(first, result.single().sourceId)
+        assertEquals(original, result.single().quote)
+    }
+
+    @Test fun plainDisplayCleaningPreservesSentenceAndRemovesFormatting() {
+        val result = AnswerSourceFlow.stripMarkdown("## **First fact.**\n### `Second fact.`")
+        assertEquals("First fact.\nSecond fact.", result)
+    }
+
     @Test fun unknownCitationDoesNotBecomeLinkedFromUnrelatedSources() {
         val answer = "Claim.[source:" + first + "]"
         val lines = flow.evaluate(answer, mapOf(second to "Claim."))

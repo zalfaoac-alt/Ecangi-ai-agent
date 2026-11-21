@@ -66,8 +66,12 @@ class NativeToolOrchestrator(
             "Only cite URLs actually returned by tools; search snippets are leads, not independent verification. " +
             "If evidence is insufficient, state UNVERIFIED and explain the gap. " +
             "Every factual sentence must end with [source:UUID] using only the sourceId returned " +
-            "by read_web_page for the source that supports it. Do not write uncited factual sentences. " +
-            "If no such source exists, say that the claim is unverified rather than asserting it as fact. " +
+            "by read_web_page for its own exact quotation. Every factual sentence must be copied " +
+            "verbatim from one contiguous span of that source text before appending [source:UUID]. " +
+            "Never paraphrase, translate, summarize, combine quotes, or change the wording. " +
+            "Use short sentences, exactly one idea per sentence, with no Markdown formatting. " +
+            "If there is no matching verbatim source passage, do not write the factual sentence. " +
+            "Do not write uncited factual sentences. " +
             "Do not perform external actions or modify user data without approval."))
         context.takeLast(10).forEach { (role, content) ->
             require(role == "user" || role == "assistant")
