@@ -25,6 +25,27 @@ class AnswerSourceFlow(
     )
 
     data class StructuredResult(val lines: List<Line>?, val displayText: String)
+    data class RetryResult(val raw: String, val result: StructuredResult, val retries: Int)
+
+    /**
+     * Exactly one validation-driven model retry; the callback receives only a reason code.
+     * The raw final output stays internal so the caller can verify it at display time.
+     */
+    suspend fun verifyWithSingleRetry(
+        raw: String,
+        sources: Map<String, String>,
+        retry: suspend (String) -> String,
+        ensureRunning: () -> Unit = {}
+    ): RetryResult {
+        val initial = verifyClaims(raw, sources, ensureRunning)
+        if (initial.lines != null) return RetryResult(raw, initial, 0)
+        val reason = initial.displayText.substringAfter("(السبب: ", "json_parse_failed")
+            .substringBefore(')')
+        ensureRunning()
+        val revised = retry(reason)
+        ensureRunning()
+        return RetryResult(revised, verifyClaims(revised, sources, ensureRunning), 1)
+    }
 
     private fun reject(reason: String): StructuredResult =
         StructuredResult(null, "تعذّر التحقق من الإجابة (السبب: $reason)")
@@ -89,7 +110,8 @@ class AnswerSourceFlow(
                     Line(text, Status.UNVERIFIED, reason = "missing_source_id")
                 !UUID_PATTERN.matches(id) || !sources.containsKey(id) ->
                     Line(text, Status.UNVERIFIED, reason = "unknown_source")
-                !checker.textContainsQuote(text, quote) ->
+                !checker.textContainsQuote(text, quote) &&
+                    !checker.textContainsQuote(text.replace('ة', 'ه'), quote.replace('ة', 'ه')) ->
                     Line(text, Status.UNVERIFIED, reason = "text_not_quote")
                 else -> {
                     val result = checker.checkLiteralQuote(id, quote, sources)

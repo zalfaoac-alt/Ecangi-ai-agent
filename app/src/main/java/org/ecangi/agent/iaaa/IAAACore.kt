@@ -71,7 +71,11 @@ class NativeToolOrchestrator(
             "When there is no supporting verbatim quotation, use " +
             "{\"text\":\"unverified statement\",\"quote\":null,\"sourceId\":null}. " +
             "Copy quote verbatim from one contiguous span of the read_web_page full source text; " +
-            "never paraphrase, translate, or edit quote. Use only a sourceId actually supplied " +
+            "never paraphrase, translate, or edit quote. Each non-null quote MUST be a complete " +
+            "sentence, not a clipped phrase or fragment, and must be at least 20 characters " +
+            "AFTER normalization. For a supported claim, text MUST be character-for-character " +
+            "identical to quote; copy the same exact complete source sentence into both fields. " +
+            "Use only a sourceId actually supplied " +
             "by read_web_page in this request. Each text is one short claim or one bibliographic entry. " +
             "Do not add [source:UUID] tags, Markdown, code fences, explanations, or any text outside JSON. " +
             "Do not perform external actions or modify user data without approval."))
@@ -107,7 +111,32 @@ class NativeToolOrchestrator(
                 }
                 val text = reply.content?.trim().orEmpty()
                 if (text.isEmpty()) return partialAnswer(observations, round, "The model returned an empty response")
-                return AgentAnswer(text, observations.toList(), round)
+                val verification = AnswerSourceFlow()
+                val sources = verification.sessionSources(observations)
+                // Old non-JSON tool clients are unchanged; research/JSON answers are verified.
+                val jsonPath = text.contains('[') && text.contains(']') ||
+                    text.trimStart().startsWith("```") || sources.isNotEmpty()
+                if (!jsonPath) return AgentAnswer(text, observations.toList(), round)
+                val checked = verification.verifyWithSingleRetry(text, sources, retry = { reason ->
+                    val corrected = JSONArray(messages.toString())
+                    corrected.put(JSONObject().put("role", "assistant").put("content", text))
+                    corrected.put(JSONObject().put("role", "user").put("content",
+                        "Your last JSON answer failed verification (reason: $reason). " +
+                        "Retry exactly once. Return only corrected JSON using the existing " +
+                        "read_web_page observations; text must be identical to quote for " +
+                        "supported claims, and quote must be one complete source sentence."))
+                    // Corrective retry is exactly one provider call: no tools, no transport retry.
+                    val revision = try {
+                        provider.complete(corrected, JSONArray(), "none")
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        ModelTurn(text)
+                    }
+                    if (revision.toolCalls.isNotEmpty()) "" else revision.content?.trim().orEmpty()
+                })
+                return AgentAnswer(checked.raw, observations.toList(),
+                    round + checked.retries)
             }
             if (reply.toolCalls.size > maxCallsPerRound || totalToolCalls + reply.toolCalls.size > maxTotalToolCalls)
                 return partialAnswer(observations, round, "Research reached its safe tool-call budget")
