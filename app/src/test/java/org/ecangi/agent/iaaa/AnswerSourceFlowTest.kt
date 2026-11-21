@@ -128,23 +128,26 @@ class AnswerSourceFlowTest {
     }
 
     @Test fun structuredExactQuoteIsSupported() {
-        val json = """[{"text":"Updated fact.","quote":"Temperature rose.","sourceId":"$first"}]"""
-        val result = flow.verifyClaims(json, mapOf(first to "Report: Temperature rose."))
-        assertEquals("Updated fact.", result.displayText)
+        val quote = "Temperature rose throughout the last decade."
+        val json = """[{"text":"Updated fact: $quote","quote":"$quote","sourceId":"$first"}]"""
+        val result = flow.verifyClaims(json, mapOf(first to "Report: " + quote))
+        assertEquals("Updated fact: $quote", result.displayText)
         assertEquals(AnswerSourceFlow.Status.SUPPORTED, result.lines!!.single().status)
-        assertEquals("Temperature rose.", result.lines!!.single().quote)
+        assertEquals(quote, result.lines!!.single().quote)
     }
 
     @Test fun structuredMissingQuotationFailsClosed() {
-        val json = """[{"text":"Claim.","quote":"Not in page.","sourceId":"$first"}]"""
+        val quote = "This full claim cannot be found in the original page."
+        val json = """[{"text":"$quote","quote":"$quote","sourceId":"$first"}]"""
         val result = flow.verifyClaims(json, mapOf(first to "Different page text."))
         assertEquals(AnswerSourceFlow.Status.UNVERIFIED, result.lines!!.single().status)
         assertEquals("no_matching_quote", result.lines!!.single().reason)
     }
 
     @Test fun structuredUnknownSourceIdFailsClosedEvenIfOtherPageHasQuote() {
-        val json = """[{"text":"Claim.","quote":"Found here.","sourceId":"$second"}]"""
-        val result = flow.verifyClaims(json, mapOf(first to "Found here."))
+        val quote = "A longer claim that only the other page contains."
+        val json = """[{"text":"$quote","quote":"$quote","sourceId":"$second"}]"""
+        val result = flow.verifyClaims(json, mapOf(first to quote))
         assertEquals(AnswerSourceFlow.Status.UNVERIFIED, result.lines!!.single().status)
         assertEquals("unknown_source", result.lines!!.single().reason)
     }
@@ -157,11 +160,12 @@ class AnswerSourceFlowTest {
         assertFalse(result.displayText.contains("Sensitive"))
     }
 
-    @Test fun trailingNonJsonTextIsRejected() {
-        val result = flow.verifyClaims("""[{"text":"Fact.","quote":null,"sourceId":null}] extra""",
+    @Test fun surroundingProseIsTrimmedToJsonArray() {
+        val result = flow.verifyClaims("""Before: [{"text":"Fact.","quote":null,"sourceId":null}] After.""",
             emptyMap())
-        assertNull(result.lines)
-        assertEquals("تعذّر التحقق من الإجابة", result.displayText)
+        assertEquals(1, result.lines!!.size)
+        assertEquals("Fact.", result.displayText)
+        assertEquals(AnswerSourceFlow.Status.UNVERIFIED, result.lines!!.single().status)
     }
 
     @Test fun bibliographyWithPeriodsAndUrlsRemainsSingleClaim() {
@@ -205,6 +209,50 @@ class AnswerSourceFlowTest {
         assertEquals(1, result.lines!!.size)
         assertEquals(text, result.lines!!.single().text)
         assertEquals(AnswerSourceFlow.Status.UNVERIFIED, result.lines!!.single().status)
+    }
+
+    @Test fun structuredQuoteTooShortIsUnverified() {
+        val quote = "Very short text."
+        val json = """[{"text":"$quote","quote":"$quote","sourceId":"$first"}]"""
+        val result = flow.verifyClaims(json, mapOf(first to quote))
+        assertEquals(AnswerSourceFlow.Status.UNVERIFIED, result.lines!!.single().status)
+        assertEquals("quote_too_short", result.lines!!.single().reason)
+    }
+
+    @Test fun structuredTextMustContainNormalizedQuotation() {
+        val quote = "Climate change is significantly altering the planet."
+        val json = """[{"text":"Unrelated conclusion.","quote":"$quote","sourceId":"$first"}]"""
+        val result = flow.verifyClaims(json, mapOf(first to quote))
+        assertEquals(AnswerSourceFlow.Status.UNVERIFIED, result.lines!!.single().status)
+        assertEquals("text_not_quote", result.lines!!.single().reason)
+    }
+
+    @Test fun structuredArabicQuoteNormalizesBeforeTextAndSourceMatching() {
+        val quote = "إِنَّ الإنسان يؤثّر على المناخ بدرجة كبيرة."
+        val original = "ان الانسان يؤثر علي المناخ بدرجة كبيرة."
+        val json = org.json.JSONArray().put(org.json.JSONObject()
+            .put("text", "يقول البحث: " + original).put("quote", quote)
+            .put("sourceId", first)).toString()
+        val result = flow.verifyClaims(json, mapOf(first to "المصدر: " + original))
+        assertEquals(AnswerSourceFlow.Status.SUPPORTED, result.lines!!.single().status)
+        assertEquals(original, result.lines!!.single().quote)
+    }
+
+    @Test fun fencedJsonAndUnlabeledFencesAreAccepted() {
+        val json = """[{"text":"Evidence pending.","quote":null,"sourceId":null}]"""
+        for (fence in listOf("```json", "```")) {
+            val result = flow.verifyClaims(fence + "\n" + json + "\n```", emptyMap())
+            assertEquals("Evidence pending.", result.displayText)
+            assertEquals(AnswerSourceFlow.Status.UNVERIFIED, result.lines!!.single().status)
+        }
+    }
+
+    @Test fun unparseableJsonNeverReturnsRawModelText() {
+        val raw = "```json\n[{bad-model-secret}]\n```"
+        val result = flow.verifyClaims(raw, emptyMap())
+        assertNull(result.lines)
+        assertEquals("تعذّر التحقق من الإجابة", result.displayText)
+        assertFalse(result.displayText.contains("bad-model-secret"))
     }
 
     @Test fun emptySourceTextLeavesCitationUnsupported() {

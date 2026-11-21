@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelAndJoin
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -10,6 +13,10 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 class WebSearchNativeToolTest {
     private fun client(handler: (String) -> Pair<Int, String>): OkHttpClient =
@@ -18,6 +25,29 @@ class WebSearchNativeToolTest {
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                 .code(code).message("mock").body(body.toResponseBody()).build()
         }).build()
+
+    @Test fun cancellationCancelsInFlightSearchCall() = runBlocking {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val observed = AtomicReference<okhttp3.Call>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            observed.set(chain.call())
+            entered.countDown()
+            release.await(5, TimeUnit.SECONDS)
+            throw IOException("test call released")
+        }.build()
+        val tool = WebSearchNativeTool(client)
+        val job = launch(Dispatchers.Default) {
+            tool.execute(JSONObject().put("query", "climate report"))
+        }
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            job.cancelAndJoin()
+            assertTrue("Search HTTP Call must be cancelled", observed.get().isCanceled())
+        } finally {
+            release.countDown()
+        }
+    }
 
     @Test fun duckDuckGoResultsAreReturned() = runBlocking {
         val tool = WebSearchNativeTool(client {

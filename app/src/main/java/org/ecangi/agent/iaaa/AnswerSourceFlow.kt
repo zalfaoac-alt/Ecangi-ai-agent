@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.util.logging.Logger
 
 /**
  * Read-only, in-memory evidence pipeline for the current model answer.
@@ -25,7 +26,11 @@ class AnswerSourceFlow(
 
     data class StructuredResult(val lines: List<Line>?, val displayText: String)
 
-    private fun invalidJson() = StructuredResult(null, "تعذّر التحقق من الإجابة")
+    private fun invalidJson(length: Int): StructuredResult {
+        // Never log the original model response, only its character count.
+        Logger.getLogger("AnswerSourceFlow").warning("invalid_claim_json_length=$length")
+        return StructuredResult(null, "تعذّر التحقق من الإجابة")
+    }
 
     /**
      * JSON claims are atomic, regardless of punctuation, URLs or line breaks.
@@ -37,32 +42,39 @@ class AnswerSourceFlow(
         ensureRunning: () -> Unit = {}
     ): StructuredResult {
         ensureRunning()
+        val unwrapped = raw.trim().removePrefix("```json").removePrefix("```")
+            .removeSuffix("```").trim()
+        val start = unwrapped.indexOf('[')
+        val end = unwrapped.lastIndexOf(']')
+        if (start < 0 || end < start) return invalidJson(raw.length)
+        val payload = unwrapped.substring(start, end + 1)
         val claims = try {
-            val tokener = JSONTokener(raw)
-            val array = tokener.nextValue() as? JSONArray ?: return invalidJson()
-            if (tokener.nextClean() != '\u0000' || array.length() == 0) return invalidJson()
+            val tokener = JSONTokener(payload)
+            val array = tokener.nextValue() as? JSONArray ?: return invalidJson(raw.length)
+            if (tokener.nextClean() != '\u0000' || array.length() == 0)
+                return invalidJson(raw.length)
             (0 until array.length()).map { index ->
-                val item = array.optJSONObject(index) ?: return invalidJson()
+                val item = array.optJSONObject(index) ?: return invalidJson(raw.length)
                 if (item.length() != 3 || !item.has("text") ||
-                    !item.has("quote") || !item.has("sourceId")) return invalidJson()
-                val text = item.get("text") as? String ?: return invalidJson()
-                if (text.isBlank()) return invalidJson()
+                    !item.has("quote") || !item.has("sourceId")) return invalidJson(raw.length)
+                val text = item.get("text") as? String ?: return invalidJson(raw.length)
+                if (text.isBlank()) return invalidJson(raw.length)
                 val rawQuote = item.get("quote")
                 val quote = when (rawQuote) {
                     JSONObject.NULL -> null
                     is String -> rawQuote
-                    else -> return invalidJson()
+                    else -> return invalidJson(raw.length)
                 }
                 val rawId = item.get("sourceId")
                 val id = when (rawId) {
                     JSONObject.NULL -> null
                     is String -> rawId
-                    else -> return invalidJson()
+                    else -> return invalidJson(raw.length)
                 }
                 Triple(stripMarkdown(text), quote, id)
             }
         } catch (_: JSONException) {
-            return invalidJson()
+            return invalidJson(raw.length)
         }
 
         val lines = claims.map { (text, quote, id) ->
@@ -74,6 +86,8 @@ class AnswerSourceFlow(
                     Line(text, Status.UNVERIFIED, reason = "missing_source_id")
                 !UUID_PATTERN.matches(id) || !sources.containsKey(id) ->
                     Line(text, Status.UNVERIFIED, reason = "unknown_source")
+                !checker.textContainsQuote(text, quote) ->
+                    Line(text, Status.UNVERIFIED, reason = "text_not_quote")
                 else -> {
                     val result = checker.checkLiteralQuote(id, quote, sources)
                     if (result.status == "SUPPORTED") {

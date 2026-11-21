@@ -66,14 +66,14 @@ class WebSearchNativeTool(
         }
     }
 
-    private fun fetch(url: String): String {
+    private suspend fun fetch(url: String): String {
         val request = Request.Builder().url(url)
             .header("User-Agent", "IgnacioAI/1.0 (Android search client)")
             .header("Accept", "text/html,application/json")
             .get().build()
-        client.newCall(request).execute().use { response ->
+        return client.awaitCancellable(request) { response ->
             check(response.isSuccessful) { "Search HTTP ${response.code}" }
-            return response.body?.string().orEmpty().take(250_000)
+            response.body?.string().orEmpty().take(250_000)
         }
     }
 

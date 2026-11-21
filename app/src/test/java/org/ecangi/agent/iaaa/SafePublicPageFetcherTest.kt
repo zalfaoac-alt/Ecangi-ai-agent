@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelAndJoin
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -12,6 +15,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetAddress
 import java.net.UnknownHostException
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 class SafePublicPageFetcherTest {
     private data class Stub(
@@ -45,6 +52,27 @@ class SafePublicPageFetcherTest {
         reply: (String) -> Stub,
         resolve: (String) -> List<InetAddress> = { listOf(publicAddress) }
     ) = SafePublicPageFetcher(client(reply), resolve)
+
+    @Test fun cancellingReadWebPageCancelsItsUnderlyingOkHttpCall() = runBlocking {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val call = AtomicReference<okhttp3.Call>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            call.set(chain.call())
+            entered.countDown()
+            release.await(5, TimeUnit.SECONDS)
+            throw IOException("test call released")
+        }.build()
+        val reader = SafePublicPageFetcher(client) { listOf(publicAddress) }
+        val job = launch(Dispatchers.Default) { reader.fetch("https://example.org/page") }
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            job.cancelAndJoin()
+            assertTrue("The network Call must be cancelled", call.get().isCanceled())
+        } finally {
+            release.countDown()
+        }
+    }
 
     @Test fun rejectsUnsafeUrlsBeforeDns() = runBlocking {
         var resolutions = 0

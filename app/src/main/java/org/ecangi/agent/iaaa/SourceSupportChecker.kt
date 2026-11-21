@@ -15,19 +15,28 @@ class SourceSupportChecker {
         val quote: String?
     )
 
-    /** Strict byte-for-byte quotation check for structured claims; no normalization. */
+    /** A normalized match returns the actual source excerpt, not rewritten text. */
     fun checkLiteralQuote(
         sourceId: String,
         quote: String,
         sourceTextsById: Map<String, String>
     ): Result {
+        if (quote.isBlank()) return Result("UNSUPPORTED", "missing_quote", null, null)
+        val target = normalize(quote).text
+        if (target.length < 20) return Result("UNSUPPORTED", "quote_too_short", null, null)
         val source = sourceTextsById[sourceId]
             ?: return Result("UNSUPPORTED", "unknown_source", null, null)
-        if (quote.isBlank()) return Result("UNSUPPORTED", "missing_quote", null, null)
-        if (!source.contains(quote)) {
-            return Result("UNSUPPORTED", "no_matching_quote", null, null)
-        }
-        return Result("SUPPORTED", null, sourceId, quote)
+        val normalized = normalize(source)
+        val at = normalized.text.indexOf(target)
+        if (at < 0) return Result("UNSUPPORTED", "no_matching_quote", null, null)
+        val original = source.substring(normalized.starts[at], normalized.ends[at + target.length - 1])
+        return Result("SUPPORTED", null, sourceId, original)
+    }
+
+    /** The same existing normalization applies to claim text and citation. */
+    fun textContainsQuote(text: String, quote: String): Boolean {
+        val needle = normalize(quote).text
+        return needle.isNotEmpty() && normalize(text).text.contains(needle)
     }
 
     private data class Normalized(

@@ -12,25 +12,50 @@ class SourceSupportCheckerTest {
         SentenceSourceLinker.Sentence(text, ids.toList(), "LINKED", null)
 
     @Test fun literalQuoteChecksExactOriginalSourceText() {
-        val result = checker.checkLiteralQuote(first, "Climate changed.", mapOf(
-            first to "A report says: Climate changed."))
+        val quote = "Climate changed throughout the last century."
+        val result = checker.checkLiteralQuote(first, quote,
+            mapOf(first to "A report says: " + quote))
         assertEquals("SUPPORTED", result.status)
-        assertEquals("Climate changed.", result.quote)
+        assertEquals(quote, result.quote)
         assertEquals(first, result.sourceId)
     }
 
-    @Test fun literalQuoteDoesNotNormalizeCaseOrDigits() {
-        val result = checker.checkLiteralQuote(first, "climate changed.", mapOf(
-            first to "Climate changed."))
-        assertEquals("UNSUPPORTED", result.status)
-        assertEquals("no_matching_quote", result.reason)
+    @Test fun literalQuoteNormalizesCaseAndDigits() {
+        val quote = "global warming has increased in ٢٠٢٦."
+        val source = "Global warming has increased in 2026."
+        val result = checker.checkLiteralQuote(first, quote, mapOf(first to source))
+        assertEquals("SUPPORTED", result.status)
+        assertEquals(source, result.quote)
     }
 
     @Test fun literalQuoteDoesNotConsultUncitedSources() {
-        val result = checker.checkLiteralQuote(first, "A fact.", mapOf(
-            second to "A fact."))
+        val quote = "A different source records this longer claim."
+        val result = checker.checkLiteralQuote(first, quote, mapOf(second to quote))
         assertEquals("UNSUPPORTED", result.status)
         assertEquals("unknown_source", result.reason)
+    }
+
+    @Test fun shortCitationAfterNormalizationIsRejected() {
+        val quote = "أَ".repeat(19)
+        val result = checker.checkLiteralQuote(first, quote, mapOf(first to quote))
+        assertEquals("UNSUPPORTED", result.status)
+        assertEquals("quote_too_short", result.reason)
+    }
+
+    @Test fun exactlyTwentyNormalizedCharactersCanMatch() {
+        val quote = "a".repeat(20)
+        val result = checker.checkLiteralQuote(first, quote, mapOf(first to quote))
+        assertEquals("SUPPORTED", result.status)
+        assertEquals(quote, result.quote)
+    }
+
+    @Test fun arabicHamzasAndDiacriticsNormalizeToSourceExcerpt() {
+        val quote = "إِنَّ الإنسان يؤثّر على المناخ بدرجة كبيرة."
+        val source = "ان الانسان يؤثر علي المناخ بدرجة كبيرة."
+        val result = checker.checkLiteralQuote(first, quote, mapOf(first to source))
+        assertEquals("SUPPORTED", result.status)
+        assertEquals(source, result.quote)
+        assertTrue(checker.textContainsQuote("يوضح التقرير: " + source, quote))
     }
 
     @Test fun exactLiteralQuoteIsSupported() {

@@ -80,7 +80,7 @@ class SafePublicPageFetcher(
 
     private data class Hop(val page: Page?, val redirectTo: String?)
 
-    private fun fetchOnce(url: String, original: String): Hop {
+    private suspend fun fetchOnce(url: String, original: String): Hop {
         val uri = try { URI(url) } catch (_: Exception) {
             return Hop(fail(original, "invalid_url"), null)
         }
@@ -107,24 +107,24 @@ class SafePublicPageFetcher(
             .header("Accept-Encoding", "identity")
             .build()
         return try {
-            pinned.newCall(request).execute().use { response ->
+            pinned.awaitCancellable(request) { response ->
                 val code = response.code
                 if (code in 300..399) {
                     val location = response.header("Location")
-                        ?: return@use Hop(fail(original, "redirect_without_location"), null)
-                    return@use Hop(null, uri.resolve(location).toString())
+                        ?: return@awaitCancellable Hop(fail(original, "redirect_without_location"), null)
+                    return@awaitCancellable Hop(null, uri.resolve(location).toString())
                 }
                 val type = response.header("Content-Type").orEmpty().lowercase()
-                if (code !in 200..299) return@use Hop(fail(original, "http_$code", code), null)
+                if (code !in 200..299) return@awaitCancellable Hop(fail(original, "http_$code", code), null)
                 if (TEXT_TYPES.none { type.startsWith(it) })
-                    return@use Hop(fail(original, "unsupported_content_type"), null)
+                    return@awaitCancellable Hop(fail(original, "unsupported_content_type"), null)
                 val body = response.body
                 if (body != null && body.contentLength() > MAX_RESPONSE_BYTES) {
-                    return@use Hop(fail(original, "response_too_large", code), null)
+                    return@awaitCancellable Hop(fail(original, "response_too_large", code), null)
                 }
                 val bytes = if (body == null) ByteArray(0) else {
                     readAtMost(body.byteStream())
-                        ?: return@use Hop(fail(original, "response_too_large", code), null)
+                        ?: return@awaitCancellable Hop(fail(original, "response_too_large", code), null)
                 }
                 val charset = type.toMediaTypeOrNull()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
                 val extracted = HtmlTextExtractor.extract(
