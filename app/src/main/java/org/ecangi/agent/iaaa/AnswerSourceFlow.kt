@@ -73,7 +73,7 @@ class AnswerSourceFlow(
 
     companion object {
         // Formatting-only removal: source IDs and source texts are never rewritten.
-        private val MARKDOWN_HEADING = Regex("""(?m)^[ \\t]{0,3}#{1,6}[ \\t]*""")
+        private val MARKDOWN_HEADING = Regex("""(?m)^[ \t]{0,3}#{1,6}[ \t]*""")
         fun stripMarkdown(text: String): String =
             text.replace(MARKDOWN_HEADING, "").replace("**", "").replace("`", "")
 
