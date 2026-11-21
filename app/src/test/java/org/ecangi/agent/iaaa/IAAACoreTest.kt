@@ -21,6 +21,14 @@ class IAAACoreTest {
                      authorization: ToolAuthorization = DenyAllAuthorizations(), maxRounds: Int = 6) =
         NativeToolOrchestrator(provider, tools, permissions, authorization, maxRounds)
 
+    @Test fun systemPromptRequiresCitedFactualSentences() = runBlocking {
+        val provider = ScriptedProvider(listOf(ModelTurn("Acknowledged")))
+        core(provider).run("Hello")
+        val system = provider.observed.first().getJSONObject(0).getString("content")
+        assertTrue(system.contains("Every factual sentence must end with [source:UUID]"))
+        assertTrue(system.contains("Do not write uncited factual sentences"))
+    }
+
     @Test fun twelveTimesEightMinusThirtyFiveEqualsSixtyOneViaTools() = runBlocking {
         val provider = ScriptedProvider(listOf(
             ModelTurn(null, listOf(NativeToolCall("call_1", "arithmetic", """{"operation":"multiply","a":12,"b":8}"""))),

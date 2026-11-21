@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -21,6 +22,7 @@ fun ChatInputBar(
     onInputChange: (String) -> Unit,
     busy: Boolean,
     onSend: () -> Unit,
+    onStop: () -> Unit,
     onAttach: () -> Unit,
     onVoice: () -> Unit
 ) {
@@ -50,7 +52,11 @@ fun ChatInputBar(
                 )
             )
             Spacer(Modifier.width(8.dp))
-            if (showVoiceInput(input)) {
+            if (busy) {
+                IconButton(onClick = onStop, modifier = Modifier.padding(bottom = 4.dp)) {
+                    Icon(Icons.Default.Stop, contentDescription = "Stop response")
+                }
+            } else if (showVoiceInput(input)) {
                 IconButton(
                     onClick = onVoice,
                     enabled = !busy,

@@ -1,5 +1,4 @@
 package org.ecangi.agent.cleanv2
-
 import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,16 +14,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.cleanv2.components.*
 import org.ecangi.agent.iaaa.*
 import org.ecangi.agent.iaaa.tools.*
 import java.io.File
 import java.util.UUID
-
 class CleanChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,7 +28,6 @@ class CleanChatActivity : ComponentActivity() {
         setContent { MaterialTheme { CleanChatScreen() } }
     }
 }
-
 @Composable
 fun CleanChatScreen() {
     val context = LocalContext.current.applicationContext
@@ -40,16 +35,16 @@ fun CleanChatScreen() {
     val scroll = rememberLazyListState()
     val initialSessions = remember(context) { ChatHistoryManager.loadSessions(context) }
     var sessions by remember(context) { mutableStateOf(initialSessions) }
-    var currentSessionId by remember(context) {
-        mutableStateOf(initialSessions.firstOrNull()?.id ?: UUID.randomUUID().toString())
-    }
-    var messages by remember(context) {
-        mutableStateOf(initialSessions.firstOrNull()?.messages ?: emptyList<ChatMessage>())
-    }
-
+    var currentSessionId by remember(context) { mutableStateOf(
+        initialSessions.firstOrNull()?.id ?: UUID.randomUUID().toString()) }
+    var messages by remember(context) { mutableStateOf(
+        initialSessions.firstOrNull()?.messages ?: emptyList<ChatMessage>()) }
     var input by remember { mutableStateOf("") }
     var selectedAttachment by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var runningJob by remember { mutableStateOf<Job?>(null) }
+    val sourceFlow = remember { AnswerSourceFlow() }
+    val sourceLines = remember { mutableStateMapOf<ChatMessage, List<AnswerSourceFlow.Line>>() }
     var error by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
@@ -61,20 +56,17 @@ fun CleanChatScreen() {
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
     val approvals = remember { SessionToolApproval() }
     val pending by approvals.pending.collectAsState()
-    val memory = remember(context) {
-        MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
-    }
+    val memory = remember(context) { MemoryProvider.getOrInit {
+        File(context.filesDir, "sovereign_memory.json") } }
     val ttsManager = remember(context) { TtsManager(context) }
     DisposableEffect(ttsManager) { onDispose { ttsManager.shutdown() } }
-
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
         messages = next
-        val session = ChatSession(currentSessionId,
-            ChatHistoryManager.titleFor(next), next, System.currentTimeMillis())
+        val session = ChatSession(currentSessionId, ChatHistoryManager.titleFor(next),
+            next, System.currentTimeMillis())
         sessions = ChatHistoryManager.upsert(sessions, session)
         return sessions
     }
-
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
@@ -112,7 +104,6 @@ fun CleanChatScreen() {
             if (!spoken.isNullOrBlank()) input = spoken
         }
     }
-
     fun sendMessage() {
         val prompt = input.trim()
         if (prompt.isEmpty() || busy) return
@@ -124,7 +115,7 @@ fun CleanChatScreen() {
         busy = true
         val sessionId = currentSessionId
         val firstSnapshot = upsertMessages((messages + ChatMessage("user", prompt)).takeLast(40))
-        scope.launch {
+        runningJob = scope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     ChatHistoryManager.saveSessions(context, firstSnapshot)
@@ -158,15 +149,19 @@ fun CleanChatScreen() {
                             readWeb.definition.name to ToolPermission.READ_ONLY
                         ),
                         approvals
-                    ).run(FilePickerHelper.preparePrompt(context, prompt, attachment), previous.map { it.role to it.content }).text
+                    ).run(FilePickerHelper.preparePrompt(context, prompt, attachment), previous.map { it.role to it.content })
+                }
+                val examined = withContext(Dispatchers.Default) {
+                    val sources = sourceFlow.sessionSources(response.toolResults)
+                    sourceFlow.evaluate(response.text, sources) { coroutineContext.ensureActive() }
                 }
                 check(currentSessionId == sessionId) { "Session changed during request" }
-                val finalSnapshot = upsertMessages(
-                    (messages + ChatMessage("assistant", response)).takeLast(40)
-                )
-                withContext(Dispatchers.IO) {
-                    ChatHistoryManager.saveSessions(context, finalSnapshot)
-                }
+                val assistant = ChatMessage("assistant", response.text)
+                sourceLines[assistant] = examined
+                val finalSnapshot = upsertMessages((messages + assistant).takeLast(40))
+                withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
+            } catch (e: CancellationException) {
+                error = "تم إيقاف الطلب"
             } catch (e: Exception) {
                 if (attachment != null) { selectedAttachment = attachment; input = prompt }
                 error = when {
@@ -177,16 +172,15 @@ fun CleanChatScreen() {
                     else -> "Request failed: " + (e.message ?: e.javaClass.simpleName).take(140)
                 }
             } finally {
+                runningJob = null
                 busy = false
             }
         }
     }
-
     LaunchedEffect(currentSessionId, messages.size, busy) {
         val total = messages.size + if (busy) 1 else 0
         if (total > 0) scroll.animateScrollToItem(total - 1)
     }
-
     Scaffold(
         topBar = {
             ChatTopBar(
@@ -195,6 +189,7 @@ fun CleanChatScreen() {
                     if (!busy) {
                         currentSessionId = UUID.randomUUID().toString()
                         messages = emptyList()
+                        sourceLines.clear()
                         input = ""
                         selectedAttachment = null
                         error = ""
@@ -234,6 +229,7 @@ fun CleanChatScreen() {
                     onInputChange = { input = it },
                     busy = busy,
                     onSend = { sendMessage() },
+                    onStop = { runningJob?.cancel() },
                     onAttach = { fileLauncher.launch("*/*") },
                     onVoice = {
                         try { voiceLauncher.launch(VoiceHelper.createSpeechIntent()) }
@@ -252,20 +248,22 @@ fun CleanChatScreen() {
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 items(messages) { msg ->
-                    ChatMessageItem(msg, onSpeak = { ttsManager.speak(it) })
+                    ChatMessageItem(msg, onSpeak = { ttsManager.speak(it) },
+                        sourceLines = if (msg.role == "assistant")
+                            sourceLines[msg] ?: sourceFlow.evaluate(msg.content, emptyMap())
+                        else null)
                 }
-                if (busy) item { Text("Thinking...",
-                    color = MaterialTheme.colorScheme.primary) }
+                if (busy) item { Text("Thinking...", color = MaterialTheme.colorScheme.primary) }
             }
         }
     }
-
     if (showHistory) HistoryDialog(
         sessions = sessions,
         onSelect = { chosen ->
             if (!busy) {
                 currentSessionId = chosen.id
                 messages = chosen.messages
+                sourceLines.clear()
                 input = ""
                 selectedAttachment = null
                 error = ""

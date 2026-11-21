@@ -2,6 +2,7 @@ package org.ecangi.agent.cleanv2.components
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -9,7 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,14 +21,17 @@ import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.ecangi.agent.iaaa.AnswerSourceFlow
 
 data class ChatMessage(val role: String, val content: String, val timestamp: Long = System.currentTimeMillis())
 
 internal fun isUserMessage(message: ChatMessage): Boolean = message.role == "user"
 
 @Composable
-fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit) {
+fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
+                    sourceLines: List<AnswerSourceFlow.Line>? = null) {
     val isUser = isUserMessage(message)
+    var selectedQuote by remember(message) { mutableStateOf<AnswerSourceFlow.Line?>(null) }
     val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(message.timestamp))
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -56,10 +60,30 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit) {
         }
     } else {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-            SelectionContainer {
-                Text(message.content, color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(vertical = 8.dp))
+            if (sourceLines == null) {
+                SelectionContainer {
+                    Text(message.content, color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(vertical = 8.dp))
+                }
+            } else {
+                Column {
+                    sourceLines.forEach { line ->
+                        if (line.status == AnswerSourceFlow.Status.SUPPORTED) {
+                            Text(line.text, color = MaterialTheme.colorScheme.onSurface,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.clickable { selectedQuote = line }
+                                    .padding(vertical = 6.dp))
+                        } else {
+                            SelectionContainer {
+                                Text(line.text.ifBlank { "[source]" } + " — غير موثّق",
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.padding(vertical = 6.dp))
+                            }
+                        }
+                    }
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
@@ -73,5 +97,15 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+    selectedQuote?.let { source ->
+        AlertDialog(
+            onDismissRequest = { selectedQuote = null },
+            title = { Text("اقتباس من المصدر") },
+            text = { Text("المصدر: " + source.sourceId + "\n" + source.quote) },
+            confirmButton = {
+                TextButton(onClick = { selectedQuote = null }) { Text("إغلاق") }
+            }
+        )
     }
 }

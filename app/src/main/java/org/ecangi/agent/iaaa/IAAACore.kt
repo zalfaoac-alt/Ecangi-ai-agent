@@ -65,6 +65,9 @@ class NativeToolOrchestrator(
             "Never invent citations, URLs, source titles, publication dates or verification status. " +
             "Only cite URLs actually returned by tools; search snippets are leads, not independent verification. " +
             "If evidence is insufficient, state UNVERIFIED and explain the gap. " +
+            "Every factual sentence must end with [source:UUID] using only the sourceId returned " +
+            "by read_web_page for the source that supports it. Do not write uncited factual sentences. " +
+            "If no such source exists, say that the claim is unverified rather than asserting it as fact. " +
             "Do not perform external actions or modify user data without approval."))
         context.takeLast(10).forEach { (role, content) ->
             require(role == "user" || role == "assistant")
