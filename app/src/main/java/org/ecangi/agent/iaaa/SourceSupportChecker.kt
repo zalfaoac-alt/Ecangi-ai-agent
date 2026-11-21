@@ -15,6 +15,21 @@ class SourceSupportChecker {
         val quote: String?
     )
 
+    /** Strict byte-for-byte quotation check for structured claims; no normalization. */
+    fun checkLiteralQuote(
+        sourceId: String,
+        quote: String,
+        sourceTextsById: Map<String, String>
+    ): Result {
+        val source = sourceTextsById[sourceId]
+            ?: return Result("UNSUPPORTED", "unknown_source", null, null)
+        if (quote.isBlank()) return Result("UNSUPPORTED", "missing_quote", null, null)
+        if (!source.contains(quote)) {
+            return Result("UNSUPPORTED", "no_matching_quote", null, null)
+        }
+        return Result("SUPPORTED", null, sourceId, quote)
+    }
+
     private data class Normalized(
         val text: String,
         val starts: List<Int>,

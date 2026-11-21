@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa
 
+import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
+import org.json.JSONTokener
 
 /**
  * Read-only, in-memory evidence pipeline for the current model answer.
@@ -19,6 +22,71 @@ class AnswerSourceFlow(
         val quote: String? = null,
         val reason: String? = null
     )
+
+    data class StructuredResult(val lines: List<Line>?, val displayText: String)
+
+    private fun invalidJson() = StructuredResult(null, "تعذّر التحقق من الإجابة")
+
+    /**
+     * JSON claims are atomic, regardless of punctuation, URLs or line breaks.
+     * Never return raw JSON, including when parsing or schema validation fails.
+     */
+    fun verifyClaims(
+        raw: String,
+        sources: Map<String, String>,
+        ensureRunning: () -> Unit = {}
+    ): StructuredResult {
+        ensureRunning()
+        val claims = try {
+            val tokener = JSONTokener(raw)
+            val array = tokener.nextValue() as? JSONArray ?: return invalidJson()
+            if (tokener.nextClean() != '\u0000' || array.length() == 0) return invalidJson()
+            (0 until array.length()).map { index ->
+                val item = array.optJSONObject(index) ?: return invalidJson()
+                if (item.length() != 3 || !item.has("text") ||
+                    !item.has("quote") || !item.has("sourceId")) return invalidJson()
+                val text = item.get("text") as? String ?: return invalidJson()
+                if (text.isBlank()) return invalidJson()
+                val rawQuote = item.get("quote")
+                val quote = when (rawQuote) {
+                    JSONObject.NULL -> null
+                    is String -> rawQuote
+                    else -> return invalidJson()
+                }
+                val rawId = item.get("sourceId")
+                val id = when (rawId) {
+                    JSONObject.NULL -> null
+                    is String -> rawId
+                    else -> return invalidJson()
+                }
+                Triple(stripMarkdown(text), quote, id)
+            }
+        } catch (_: JSONException) {
+            return invalidJson()
+        }
+
+        val lines = claims.map { (text, quote, id) ->
+            ensureRunning()
+            when {
+                quote.isNullOrBlank() ->
+                    Line(text, Status.UNVERIFIED, reason = "missing_quote")
+                id.isNullOrBlank() ->
+                    Line(text, Status.UNVERIFIED, reason = "missing_source_id")
+                !UUID_PATTERN.matches(id) || !sources.containsKey(id) ->
+                    Line(text, Status.UNVERIFIED, reason = "unknown_source")
+                else -> {
+                    val result = checker.checkLiteralQuote(id, quote, sources)
+                    if (result.status == "SUPPORTED") {
+                        Line(text, Status.SUPPORTED, result.sourceId, result.quote)
+                    } else {
+                        Line(text, Status.UNVERIFIED, reason = result.reason)
+                    }
+                }
+            }
+        }
+        ensureRunning()
+        return StructuredResult(lines, lines.joinToString("\n") { it.text })
+    }
 
     /** Includes only successful read_web_page observations from this one request. */
     fun sessionSources(records: List<ToolExecutionRecord>): Map<String, String> {

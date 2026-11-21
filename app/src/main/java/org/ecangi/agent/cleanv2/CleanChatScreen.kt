@@ -153,11 +153,11 @@ fun CleanChatScreen() {
                 }
                 val examined = withContext(Dispatchers.Default) {
                     val sources = sourceFlow.sessionSources(response.toolResults)
-                    sourceFlow.evaluate(response.text, sources) { coroutineContext.ensureActive() }
+                    sourceFlow.verifyClaims(response.text, sources) { coroutineContext.ensureActive() }
                 }
                 check(currentSessionId == sessionId) { "Session changed during request" }
-                val assistant = ChatMessage("assistant", response.text)
-                sourceLines[assistant] = examined
+                val assistant = ChatMessage("assistant", examined.displayText)
+                examined.lines?.let { sourceLines[assistant] = it }
                 val finalSnapshot = upsertMessages((messages + assistant).takeLast(40))
                 withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
             } catch (e: CancellationException) {
@@ -249,9 +249,7 @@ fun CleanChatScreen() {
             ) {
                 items(messages) { msg ->
                     ChatMessageItem(msg, onSpeak = { ttsManager.speak(it) },
-                        sourceLines = if (msg.role == "assistant")
-                            sourceLines[msg] ?: sourceFlow.evaluate(msg.content, emptyMap())
-                        else null)
+                        sourceLines = if (msg.role == "assistant") sourceLines[msg] else null)
                 }
                 if (busy) item { Text("Thinking...", color = MaterialTheme.colorScheme.primary) }
             }

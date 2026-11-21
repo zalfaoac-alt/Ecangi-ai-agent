@@ -64,14 +64,16 @@ class NativeToolOrchestrator(
             "For research, distinguish source-supported facts from unverified claims and estimates. " +
             "Never invent citations, URLs, source titles, publication dates or verification status. " +
             "Only cite URLs actually returned by tools; search snippets are leads, not independent verification. " +
-            "If evidence is insufficient, state UNVERIFIED and explain the gap. " +
-            "Every factual sentence must end with [source:UUID] using only the sourceId returned " +
-            "by read_web_page for its own exact quotation. Every factual sentence must be copied " +
-            "verbatim from one contiguous span of that source text before appending [source:UUID]. " +
-            "Never paraphrase, translate, summarize, combine quotes, or change the wording. " +
-            "Use short sentences, exactly one idea per sentence, with no Markdown formatting. " +
-            "If there is no matching verbatim source passage, do not write the factual sentence. " +
-            "Do not write uncited factual sentences. " +
+            "If evidence is insufficient, use null quote and null sourceId for that claim. " +
+            "The final answer MUST be ONLY a JSON array of objects: " +
+            "{\"text\":\"displayed statement\",\"quote\":\"exact contiguous source quotation\",\"sourceId\":\"UUID\"}. " +
+            "Each object must contain exactly text, quote, sourceId. " +
+            "When there is no supporting verbatim quotation, use " +
+            "{\"text\":\"unverified statement\",\"quote\":null,\"sourceId\":null}. " +
+            "Copy quote verbatim from one contiguous span of the read_web_page full source text; " +
+            "never paraphrase, translate, or edit quote. Use only a sourceId actually supplied " +
+            "by read_web_page in this request. Each text is one short claim or one bibliographic entry. " +
+            "Do not add [source:UUID] tags, Markdown, code fences, explanations, or any text outside JSON. " +
             "Do not perform external actions or modify user data without approval."))
         context.takeLast(10).forEach { (role, content) ->
             require(role == "user" || role == "assistant")

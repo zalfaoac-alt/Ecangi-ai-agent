@@ -21,23 +21,24 @@ class IAAACoreTest {
                      authorization: ToolAuthorization = DenyAllAuthorizations(), maxRounds: Int = 6) =
         NativeToolOrchestrator(provider, tools, permissions, authorization, maxRounds)
 
-    @Test fun systemPromptRequiresCitedFactualSentences() = runBlocking {
+    @Test fun systemPromptRequiresJsonArrayOfThreeFields() = runBlocking {
         val provider = ScriptedProvider(listOf(ModelTurn("Acknowledged")))
         core(provider).run("Hello")
         val system = provider.observed.first().getJSONObject(0).getString("content")
-        assertTrue(system.contains("Every factual sentence must end with [source:UUID]"))
-        assertTrue(system.contains("Do not write uncited factual sentences"))
+        assertTrue(system.contains("ONLY a JSON array of objects"))
+        assertTrue(system.contains("exactly text, quote, sourceId"))
+        assertTrue(system.contains("\"quote\":null"))
+        assertTrue(system.contains("\"sourceId\":null"))
     }
 
-    @Test fun systemPromptDemandsVerbatimQuotationsWithoutParaphrasing() = runBlocking {
+    @Test fun systemPromptDemandsExactCitationAndNoRawMarkdown() = runBlocking {
         val provider = ScriptedProvider(listOf(ModelTurn("Acknowledged")))
         core(provider).run("Check evidence")
         val instruction = provider.observed.first().getJSONObject(0).getString("content")
-        assertTrue(instruction.contains("copied verbatim from one contiguous span"))
-        assertTrue(instruction.contains("Never paraphrase"))
-        assertTrue(instruction.contains("exactly one idea per sentence"))
-        assertTrue(instruction.contains("no matching verbatim source passage, do not write"))
-        assertTrue(instruction.contains("[source:UUID]"))
+        assertTrue(instruction.contains("Copy quote verbatim from one contiguous span"))
+        assertTrue(instruction.contains("never paraphrase, translate, or edit quote"))
+        assertTrue(instruction.contains("Do not add [source:UUID] tags"))
+        assertTrue(instruction.contains("outside JSON"))
     }
 
     @Test fun twelveTimesEightMinusThirtyFiveEqualsSixtyOneViaTools() = runBlocking {

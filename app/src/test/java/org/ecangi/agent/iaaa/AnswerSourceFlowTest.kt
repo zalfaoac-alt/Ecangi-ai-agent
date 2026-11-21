@@ -127,6 +127,86 @@ class AnswerSourceFlowTest {
         } catch (_: CancellationException) { }
     }
 
+    @Test fun structuredExactQuoteIsSupported() {
+        val json = """[{"text":"Updated fact.","quote":"Temperature rose.","sourceId":"$first"}]"""
+        val result = flow.verifyClaims(json, mapOf(first to "Report: Temperature rose."))
+        assertEquals("Updated fact.", result.displayText)
+        assertEquals(AnswerSourceFlow.Status.SUPPORTED, result.lines!!.single().status)
+        assertEquals("Temperature rose.", result.lines!!.single().quote)
+    }
+
+    @Test fun structuredMissingQuotationFailsClosed() {
+        val json = """[{"text":"Claim.","quote":"Not in page.","sourceId":"$first"}]"""
+        val result = flow.verifyClaims(json, mapOf(first to "Different page text."))
+        assertEquals(AnswerSourceFlow.Status.UNVERIFIED, result.lines!!.single().status)
+        assertEquals("no_matching_quote", result.lines!!.single().reason)
+    }
+
+    @Test fun structuredUnknownSourceIdFailsClosedEvenIfOtherPageHasQuote() {
+        val json = """[{"text":"Claim.","quote":"Found here.","sourceId":"$second"}]"""
+        val result = flow.verifyClaims(json, mapOf(first to "Found here."))
+        assertEquals(AnswerSourceFlow.Status.UNVERIFIED, result.lines!!.single().status)
+        assertEquals("unknown_source", result.lines!!.single().reason)
+    }
+
+    @Test fun malformedJsonNeverExposesRawModelText() {
+        val bad = """[{"text":"Sensitive raw <data>","quote":"p","sourceId":"$first"}"""
+        val result = flow.verifyClaims(bad, emptyMap())
+        assertNull(result.lines)
+        assertEquals("تعذّر التحقق من الإجابة", result.displayText)
+        assertFalse(result.displayText.contains("Sensitive"))
+    }
+
+    @Test fun trailingNonJsonTextIsRejected() {
+        val result = flow.verifyClaims("""[{"text":"Fact.","quote":null,"sourceId":null}] extra""",
+            emptyMap())
+        assertNull(result.lines)
+        assertEquals("تعذّر التحقق من الإجابة", result.displayText)
+    }
+
+    @Test fun bibliographyWithPeriodsAndUrlsRemainsSingleClaim() {
+        val cite = "Author A. (2026). Article v2. https://example.org/a.b?q=1.2"
+        val json = org.json.JSONArray().put(org.json.JSONObject()
+            .put("text", cite).put("quote", cite).put("sourceId", first)).toString()
+        val result = flow.verifyClaims(json, mapOf(first to "Bibliography: " + cite))
+        assertEquals(1, result.lines!!.size)
+        assertEquals(cite, result.lines!!.single().text)
+        assertEquals(AnswerSourceFlow.Status.SUPPORTED, result.lines!!.single().status)
+    }
+
+    @Test fun nullQuoteAndSourceRemainVisibleAsUnverified() {
+        val result = flow.verifyClaims("""[{"text":"No evidence.","quote":null,"sourceId":null}]""",
+            emptyMap())
+        assertEquals("No evidence.", result.displayText)
+        assertEquals(AnswerSourceFlow.Status.UNVERIFIED, result.lines!!.single().status)
+        assertEquals("missing_quote", result.lines!!.single().reason)
+    }
+
+    @Test fun emptyStringQuoteIsUnverified() {
+        val json = """[{"text":"Unbacked.","quote":"","sourceId":"$first"}]"""
+        val result = flow.verifyClaims(json, mapOf(first to "Unbacked."))
+        assertEquals(AnswerSourceFlow.Status.UNVERIFIED, result.lines!!.single().status)
+        assertEquals("missing_quote", result.lines!!.single().reason)
+    }
+
+    @Test fun malformedClaimSchemaFailsWithoutRawText() {
+        val json = """[{"text":"Internal data","quote":"word"}]"""
+        val result = flow.verifyClaims(json, mapOf(first to "word"))
+        assertNull(result.lines)
+        assertEquals("تعذّر التحقق من الإجابة", result.displayText)
+    }
+
+    @Test fun claimWithUrlIsNotSplitEvenWhenUnverified() {
+        val text = "DOI:10.5555/a.b. https://example.org/v.1"
+        val json = org.json.JSONArray().put(org.json.JSONObject()
+            .put("text", text).put("quote", org.json.JSONObject.NULL)
+            .put("sourceId", org.json.JSONObject.NULL)).toString()
+        val result = flow.verifyClaims(json, emptyMap())
+        assertEquals(1, result.lines!!.size)
+        assertEquals(text, result.lines!!.single().text)
+        assertEquals(AnswerSourceFlow.Status.UNVERIFIED, result.lines!!.single().status)
+    }
+
     @Test fun emptySourceTextLeavesCitationUnsupported() {
         val result = flow.evaluate("Claim.[source:" + first + "]", mapOf(first to ""))
         assertEquals(AnswerSourceFlow.Status.LINKED_UNSUPPORTED, result.single().status)

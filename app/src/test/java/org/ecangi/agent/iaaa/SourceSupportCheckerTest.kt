@@ -11,6 +11,28 @@ class SourceSupportCheckerTest {
     private fun linked(text: String, vararg ids: String) =
         SentenceSourceLinker.Sentence(text, ids.toList(), "LINKED", null)
 
+    @Test fun literalQuoteChecksExactOriginalSourceText() {
+        val result = checker.checkLiteralQuote(first, "Climate changed.", mapOf(
+            first to "A report says: Climate changed."))
+        assertEquals("SUPPORTED", result.status)
+        assertEquals("Climate changed.", result.quote)
+        assertEquals(first, result.sourceId)
+    }
+
+    @Test fun literalQuoteDoesNotNormalizeCaseOrDigits() {
+        val result = checker.checkLiteralQuote(first, "climate changed.", mapOf(
+            first to "Climate changed."))
+        assertEquals("UNSUPPORTED", result.status)
+        assertEquals("no_matching_quote", result.reason)
+    }
+
+    @Test fun literalQuoteDoesNotConsultUncitedSources() {
+        val result = checker.checkLiteralQuote(first, "A fact.", mapOf(
+            second to "A fact."))
+        assertEquals("UNSUPPORTED", result.status)
+        assertEquals("unknown_source", result.reason)
+    }
+
     @Test fun exactLiteralQuoteIsSupported() {
         val result = checker.check(
             linked("The result was confirmed.", first),
