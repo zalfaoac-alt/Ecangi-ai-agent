@@ -81,11 +81,32 @@ class SourceLedgerTest {
         assertTrue(a.getBoolean("truncated"))
         assertEquals(24_001, a.getInt("contentLength"))
         val records = ledger().list()
-        assertEquals(3, records.map { it.sourceId }.toSet().size)
-        assertEquals(records[0].contentHash, records[1].contentHash)
-        assertNotEquals(records[0].contentHash, records[2].contentHash)
+        assertEquals(2, records.size)
+        assertEquals(a.getString("sourceId"), b.getString("sourceId"))
+        assertNotEquals(a.getString("sourceId"), c.getString("sourceId"))
+        assertNotEquals(records[0].contentHash, records[1].contentHash)
         assertEquals(24_001, records[0].contentLength)
-        assertEquals(b.getString("sourceId"), records[1].sourceId)
+    }
+
+    @Test fun sameUrlAndContentReuseSourceIdAfterReload() = runBlocking {
+        val first = read(ledger(), "Repeated article body.").getString("sourceId")
+        val again = read(ledger(), "Repeated article body.").getString("sourceId")
+        assertEquals(first, again)
+        assertEquals(first, ledger().list().single().sourceId)
+        assertEquals(1, JSONArray(File(temporary.root, "source_ledger.json").readText()).length())
+    }
+
+    @Test fun sameHashOnDifferentUrlCreatesDifferentSourceId() = runBlocking {
+        val first = read(ledger(), "Identical article.").getString("sourceId")
+        val entry = ledger().list().single()
+        val different = SafePublicPageFetcher.Page(
+            url = "https://other.example.org/article", success = true,
+            httpCode = 200, text = "Identical article.",
+            contentLength = entry.contentLength, contentHash = entry.contentHash
+        )
+        val second = requireNotNull(ledger().record(different)).sourceId
+        assertNotEquals(first, second)
+        assertEquals(2, ledger().list().size)
     }
 
     @Test fun deletionRemovesOnlyTheRequestedRecordPersistently() = runBlocking {

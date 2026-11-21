@@ -26,10 +26,13 @@ class AnswerSourceFlow(
 
     data class StructuredResult(val lines: List<Line>?, val displayText: String)
 
+    private fun reject(reason: String): StructuredResult =
+        StructuredResult(null, "تعذّر التحقق من الإجابة (السبب: $reason)")
+
     private fun invalidJson(length: Int): StructuredResult {
         // Never log the original model response, only its character count.
         Logger.getLogger("AnswerSourceFlow").warning("invalid_claim_json_length=$length")
-        return StructuredResult(null, "تعذّر التحقق من الإجابة")
+        return reject("json_parse_failed")
     }
 
     /**
@@ -99,6 +102,14 @@ class AnswerSourceFlow(
             }
         }
         ensureRunning()
+        // Reject the entire answer on an evidence mismatch: never show the model claim.
+        val failed = lines.firstOrNull {
+            it.reason == "no_matching_quote" || it.reason == "text_not_quote" ||
+                it.reason == "quote_too_short"
+        }
+        if (failed != null) {
+            return reject(if (failed.reason == "no_matching_quote") "quote_not_found" else failed.reason!!)
+        }
         return StructuredResult(lines, lines.joinToString("\n") { it.text })
     }
 

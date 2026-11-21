@@ -50,6 +50,10 @@ class SourceLedger(
             val records = readEntries().toMutableList()
             val hash = requireNotNull(page.contentHash) { "Missing full extracted content hash" }
             check(hash.length == 64 && hash.all { it in HEX }) { "Invalid SHA-256" }
+            // Identical URL and full content keep the existing ID and metadata.
+            records.firstOrNull { it.url == page.url && it.contentHash == hash }?.let {
+                return@synchronized it
+            }
             var id = UUID.randomUUID().toString()
             while (records.any { it.sourceId == id }) id = UUID.randomUUID().toString()
             val entry = Entry(id, page.url, epochSeconds(), page.httpCode, hash, page.contentLength)
