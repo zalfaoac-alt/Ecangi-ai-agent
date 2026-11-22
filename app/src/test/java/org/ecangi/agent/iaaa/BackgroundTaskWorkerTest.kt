@@ -62,4 +62,16 @@ class BackgroundTaskWorkerTest {
             .put("quote", quote).put("sourceId", id)).toString()
         assertEquals(quote, BackgroundTaskWorker.verifiedFinal(json, mapOf(id to quote)))
     }
+
+    @Test fun nextStepReceivesOnlyVerifiedCheckpointAnswersAsContext() {
+        val task = store().create(listOf("Read first", "Synthesize next"))
+        val first = requireNotNull(store().begin(task.id, "w1"))
+        assertTrue(store().complete(task.id, "w1", first.id, "Verified final answer."))
+        val next = BackgroundTaskWorker.promptWithCheckpoints(
+            requireNotNull(store().get(task.id)), "Synthesize next")
+        assertTrue(next.contains("Verified final answer."))
+        assertTrue(next.contains("Synthesize next"))
+        assertTrue(next.contains("Reread original sources"))
+        assertFalse(next.contains("SYNTHETIC_RAW_PAGE_BODY"))
+    }
 }

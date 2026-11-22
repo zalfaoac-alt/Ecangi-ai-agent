@@ -31,6 +31,15 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
                 Outcome.FINISHED else Outcome.CHECKPOINTED
         }
 
+        /** Compose from durable verified answers, never from cached raw page text. */
+        fun promptWithCheckpoints(task: BackgroundTaskStore.Task, instruction: String): String {
+            val previous = task.steps.take(task.next).mapNotNull { it.answer }
+            if (previous.isEmpty()) return instruction
+            return "Previously verified step answers (context only, not fresh citations):\n" +
+                previous.joinToString("\n") +
+                "\nReread original sources before citing any new claim.\nCurrent step: " + instruction
+        }
+
         /** A self-reported check is not proof of a source read. */
         fun selfVerificationClaim(text: String): Boolean = Regex(
             "(?iu)(تحققت(?:ُ| فعلياً| فعليا)?|تحققنا|راجعت(?:ُ| المصدر| الصفحة)?|" +
@@ -59,7 +68,8 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
         return try {
             val outcome = advanceOne(store, taskId, lease) { prompt ->
                 currentCoroutineContext().ensureActive()
-                executeVerifiedResearch(prompt)
+                val task = requireNotNull(store.get(taskId))
+                executeVerifiedResearch(promptWithCheckpoints(task, prompt))
             }
             if (outcome == Outcome.CHECKPOINTED) {
                 BackgroundTaskController(applicationContext).scheduleNext(taskId)
