@@ -8,17 +8,33 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
 
-/** Durable task checkpoints. Never persists tool results or fetched page bodies. */
+/** Checkpoints store supported sentences, not fetched page bodies or raw model answers. */
 class BackgroundTaskStore(privateFilesDir: File) {
     enum class State { QUEUED, RUNNING, PAUSED, COMPLETED, CANCELLED }
     enum class StepState { PENDING, RUNNING, COMPLETED }
 
+    data class Citation(val text: String, val quote: String, val sourceId: String) {
+        init {
+            require(text == quote && text.isNotBlank()) { "text_not_quote" }
+            require(sourceId.isNotBlank()) { "unknown_source" }
+        }
+    }
+    data class Verified(val citations: List<Citation>, val discarded: Int) {
+        init {
+            require(citations.isNotEmpty()) { "unverified_claim" }
+            require(discarded >= 0)
+        }
+    }
     data class Step(
         val id: String,
         val instruction: String,
         val state: StepState = StepState.PENDING,
-        val answer: String? = null
-    )
+        val citations: List<Citation> = emptyList(),
+        val discarded: Int = 0
+    ) {
+        val answer: String? get() = citations.takeIf { it.isNotEmpty() }
+            ?.joinToString("\n") { it.text }
+    }
     data class Task(
         val id: String,
         val state: State,
@@ -30,10 +46,15 @@ class BackgroundTaskStore(privateFilesDir: File) {
 
     private val folder = privateFilesDir.canonicalFile
     private val file = File(folder, "background_tasks.json")
-
     companion object {
         private val lock = Any()
         const val MAX_STEPS = 12
+        fun plan(text: String): List<String> {
+            val steps = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+            require(steps.size in 1..MAX_STEPS) { "المهمة تحتاج بين 1 و12 سطراً غير فارغ؛ الحد الأقصى 12 خطوة" }
+            require(steps.all { it.length <= 4000 }) { "كل خطوة يجب ألا تتجاوز 4000 حرف" }
+            return steps
+        }
     }
 
     fun create(instructions: List<String>): Task = synchronized(lock) {
@@ -46,57 +67,58 @@ class BackgroundTaskStore(privateFilesDir: File) {
         save(tasks)
         task
     }
-
     fun list(): List<Task> = synchronized(lock) { load() }
     fun get(id: String): Task? = synchronized(lock) { load().firstOrNull { it.id == id } }
     fun resumable(): List<Task> = list().filter {
         it.state == State.PAUSED || it.state == State.QUEUED || it.state == State.RUNNING
     }
 
-    /** One WorkRequest owns the current step; a restarted request may reclaim its own lease. */
     fun begin(id: String, workId: String): Step? = update(id) { task ->
         if (task.state == State.CANCELLED || task.state == State.COMPLETED ||
-            task.state == State.PAUSED || task.next !in task.steps.indices) return@update task to null
-        if (task.lease != null && task.lease != workId) return@update task to null
-        val step = task.steps[task.next]
-        val revised = task.steps.toMutableList()
-        revised[task.next] = step.copy(state = StepState.RUNNING)
-        task.copy(state = State.RUNNING, steps = revised, lease = workId) to step
+            task.state == State.PAUSED || task.next !in task.steps.indices ||
+            (task.lease != null && task.lease != workId)) return@update task to null
+        val steps = task.steps.toMutableList()
+        steps[task.next] = steps[task.next].copy(state = StepState.RUNNING)
+        task.copy(state = State.RUNNING, steps = steps, lease = workId) to steps[task.next]
     }
 
-    /** A checkpoint is committed atomically before the next step can be scheduled. */
-    fun complete(id: String, workId: String, stepId: String, verifiedAnswer: String): Boolean =
-        (update(id) { task ->
+    /** Only verified, explicitly delimited sentence fields are durably persisted. */
+    fun complete(id: String, workId: String, stepId: String, result: Verified): Boolean =
+        update(id) { task ->
             if (task.state != State.RUNNING || task.lease != workId ||
                 task.next !in task.steps.indices || task.steps[task.next].id != stepId ||
-                task.steps[task.next].state != StepState.RUNNING) {
-                return@update task to false
-            }
+                task.steps[task.next].state != StepState.RUNNING) return@update task to false
             val steps = task.steps.toMutableList()
             steps[task.next] = steps[task.next].copy(
-                state = StepState.COMPLETED, answer = verifiedAnswer)
+                state = StepState.COMPLETED, citations = result.citations, discarded = result.discarded)
             val next = task.next + 1
             task.copy(steps = steps, next = next, lease = null, errorCode = null,
                 state = if (next == steps.size) State.COMPLETED else State.QUEUED) to true
-        } ?: false)
+        } ?: false
 
-    fun pause(id: String, workId: String, code: String): Boolean = (update(id) { task ->
+    fun pause(id: String, workId: String, code: String): Boolean = update(id) { task ->
         if (task.state != State.RUNNING || task.lease != workId) return@update task to false
         task.copy(state = State.PAUSED, lease = null,
             errorCode = code.take(80)) to true
-    } ?: false)
+    } ?: false
 
-    fun resume(id: String): Boolean = (update(id) { task ->
+    fun resume(id: String): Boolean = update(id) { task ->
         if (task.state != State.PAUSED) return@update task to false
-        // Retain completed checkpoints; re-run only the unfinished step.
         task.copy(state = State.QUEUED, lease = null, errorCode = null) to true
-    } ?: false)
+    } ?: false
 
-    fun cancel(id: String): Boolean = (update(id) { task ->
+    /** Called only after Scheduler.isActive reports no active unique WorkManager work. */
+    fun reclaimDeadLease(id: String, expectedLease: String?): Boolean = update(id) { task ->
+        if (task.state != State.RUNNING || task.lease != expectedLease)
+            return@update task to false
+        task.copy(state = State.QUEUED, lease = null, errorCode = null) to true
+    } ?: false
+
+    fun cancel(id: String): Boolean = update(id) { task ->
         if (task.state == State.CANCELLED || task.state == State.COMPLETED)
             return@update task to false
         task.copy(state = State.CANCELLED, lease = null) to true
-    } ?: false)
+    } ?: false
 
     fun delete(id: String): Boolean = synchronized(lock) {
         val before = load()
@@ -109,10 +131,7 @@ class BackgroundTaskStore(privateFilesDir: File) {
         val index = tasks.indexOfFirst { it.id == id }
         if (index < 0) return@synchronized null
         val (changed, value) = modify(tasks[index])
-        if (changed != tasks[index]) {
-            tasks[index] = changed
-            save(tasks)
-        }
+        if (changed != tasks[index]) { tasks[index] = changed; save(tasks) }
         value
     }
 
@@ -124,9 +143,14 @@ class BackgroundTaskStore(privateFilesDir: File) {
             val rows = obj.getJSONArray("steps")
             val steps = (0 until rows.length()).map { j ->
                 val row = rows.getJSONObject(j)
+                val citations = row.optJSONArray("citations") ?: JSONArray()
                 Step(row.getString("id"), row.getString("instruction"),
                     StepState.valueOf(row.getString("state")),
-                    row.optString("answer").takeIf { !row.isNull("answer") })
+                    (0 until citations.length()).map { k ->
+                        val item = citations.getJSONObject(k)
+                        Citation(item.getString("text"), item.getString("quote"),
+                            item.getString("sourceId"))
+                    }, row.optInt("discarded", 0))
             }
             Task(obj.getString("id"), State.valueOf(obj.getString("state")), steps,
                 obj.getInt("next"), obj.optString("lease").takeIf { !obj.isNull("lease") },
@@ -141,11 +165,18 @@ class BackgroundTaskStore(privateFilesDir: File) {
             json.put(JSONObject().put("id", task.id).put("state", task.state.name)
                 .put("next", task.next).put("lease", task.lease)
                 .put("errorCode", task.errorCode)
-                .put("steps", JSONArray().also { arr ->
+                .put("steps", JSONArray().also { rows ->
                     task.steps.forEach { step ->
-                        arr.put(JSONObject().put("id", step.id)
+                        rows.put(JSONObject().put("id", step.id)
                             .put("instruction", step.instruction).put("state", step.state.name)
-                            .put("answer", step.answer))
+                            .put("discarded", step.discarded)
+                            .put("citations", JSONArray().also { verified ->
+                                step.citations.forEach { sentence ->
+                                    verified.put(JSONObject().put("text", sentence.text)
+                                        .put("quote", sentence.quote)
+                                        .put("sourceId", sentence.sourceId))
+                                }
+                            }))
                     }
                 }))
         }
@@ -157,8 +188,6 @@ class BackgroundTaskStore(privateFilesDir: File) {
             }
             Files.move(temp.toPath(), file.toPath(),
                 StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } finally {
-            temp.delete()
-        }
+        } finally { temp.delete() }
     }
 }

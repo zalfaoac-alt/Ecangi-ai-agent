@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:label="Ignacio AI agent"
         android:allowBackup="false"
@@ -14,5 +15,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver android:name="org.ecangi.agent.iaaa.BackgroundTaskStopReceiver"
+            android:exported="false" />
     </application>
 </manifest>

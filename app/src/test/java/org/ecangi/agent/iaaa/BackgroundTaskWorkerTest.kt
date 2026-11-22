@@ -11,15 +11,21 @@ import org.junit.rules.TemporaryFolder
 class BackgroundTaskWorkerTest {
     @get:Rule val temp = TemporaryFolder()
     private fun store() = BackgroundTaskStore(temp.root)
+    private val id = "123e4567-e89b-12d3-a456-426614174000"
+    private fun proof(text: String) = BackgroundTaskStore.Verified(
+        listOf(BackgroundTaskStore.Citation(text, text, id)), 0)
+    private fun claim(text: String, quote: String? = text, sourceId: String? = id) =
+        JSONObject().put("text", text)
+            .put("quote", quote ?: JSONObject.NULL).put("sourceId", sourceId ?: JSONObject.NULL)
 
     @Test fun workerAdvancesOneCheckpointAtATime() = runBlocking {
         val task = store().create(listOf("one", "two", "three"))
         val seen = mutableListOf<String>()
         for (i in 1..3) {
-            val outcome = BackgroundTaskWorker.advanceOne(store(), task.id, "w$i") {
+            val outcome = BackgroundTaskWorker.advanceOne(store(), task.id, "w$i", execute = {
                 seen.add(it)
-                "verified $it"
-            }
+                proof("verified $it")
+            })
             assertEquals(if (i == 3) BackgroundTaskWorker.Companion.Outcome.FINISHED
                 else BackgroundTaskWorker.Companion.Outcome.CHECKPOINTED, outcome)
         }
@@ -29,11 +35,11 @@ class BackgroundTaskWorkerTest {
 
     @Test fun cancellationDuringExecutionDoesNotCommitOrAdvance() = runBlocking {
         val task = store().create(listOf("one", "two", "three"))
-        BackgroundTaskWorker.advanceOne(store(), task.id, "w1") { "first result" }
+        BackgroundTaskWorker.advanceOne(store(), task.id, "w1") { proof("first result") }
         val result = BackgroundTaskWorker.advanceOne(store(), task.id, "w2") {
             assertEquals("two", it)
             store().cancel(task.id)
-            "late result"
+            proof("late result")
         }
         assertEquals(BackgroundTaskWorker.Companion.Outcome.SKIPPED, result)
         assertEquals(1, store().get(task.id)!!.next)
@@ -45,33 +51,71 @@ class BackgroundTaskWorkerTest {
         assertTrue(BackgroundTaskWorker.selfVerificationClaim(self))
         assertTrue(BackgroundTaskWorker.selfVerificationClaim("راجعت المصدر بنفسي"))
         assertFalse(BackgroundTaskWorker.selfVerificationClaim("المحصول ارتفع سنة 2025"))
-        val id = "123e4567-e89b-12d3-a456-426614174000"
-        val page = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
-        val raw = JSONArray().put(JSONObject().put("text", self)
-            .put("quote", JSONObject.NULL).put("sourceId", JSONObject.NULL)).toString()
-        try {
-            BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to page))
-            fail("Self-verification must not be displayed as verified")
-        } catch (_: IllegalArgumentException) { }
+        val raw = JSONArray().put(claim(self, null, null)).toString()
+        try { BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to "example")); fail("Must not store") }
+        catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
+            assertEquals("unverified_claim", e.code)
+        }
     }
 
     @Test fun validSourceQuotationIsAcceptedByExistingPhaseThreeChecker() {
-        val id = "123e4567-e89b-12d3-a456-426614174000"
         val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
-        val json = JSONArray().put(JSONObject().put("text", quote)
-            .put("quote", quote).put("sourceId", id)).toString()
-        assertEquals(quote, BackgroundTaskWorker.verifiedFinal(json, mapOf(id to quote)))
+        val result = BackgroundTaskWorker.verifiedFinal(
+            JSONArray().put(claim(quote)).toString(), mapOf(id to quote))
+        assertEquals(quote, result.citations.single().text)
+        assertEquals(quote, result.citations.single().quote)
+        assertEquals(id, result.citations.single().sourceId)
+    }
+
+    @Test fun mixedSupportedAndUnverifiedIsPartiallySaved() {
+        val quote = "A synthetic irrigation study measured soil moisture over time."
+        val raw = JSONArray().put(claim(quote)).put(claim("Source description is not backed", null, null)).toString()
+        val result = BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to quote))
+        assertEquals(1, result.citations.size)
+        assertEquals(1, result.discarded)
+        assertEquals(quote, result.citations.single().text)
+        assertFalse(result.citations.any { it.text.contains("Source description") })
+    }
+
+    @Test fun unsupportedCitationFromPreviousStepIsRejectedAsUnknownSource() {
+        val quote = "The previous investigation reported an experimental outcome."
+        val oldSource = "123e4567-e89b-12d3-a456-426614174001"
+        val raw = JSONArray().put(claim(quote, quote, oldSource)).toString()
+        try { BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to quote)); fail("Old source must fail") }
+        catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
+            assertEquals("unknown_source", e.code)
+        }
+    }
+
+    @Test fun verificationFailureRetainsPreciseReason() {
+        try { BackgroundTaskWorker.verifiedFinal("not json", emptyMap()); fail("Must reject") }
+        catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
+            assertEquals("verification_failed", e.code)
+        }
+        val raw = JSONArray().put(claim("Some unsupported conclusion.", null, null)).toString()
+        try { BackgroundTaskWorker.verifiedFinal(raw, emptyMap()); fail("Must reject") }
+        catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
+            assertEquals("unverified_claim", e.code)
+        }
+    }
+
+    @Test fun shortQuotationStoresActualFailureCode() {
+        val raw = JSONArray().put(claim("Short quote.")).toString()
+        try { BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to "Short quote.")); fail("Must reject") }
+        catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
+            assertEquals("quote_too_short", e.code)
+        }
     }
 
     @Test fun nextStepReceivesOnlyVerifiedCheckpointAnswersAsContext() {
         val task = store().create(listOf("Read first", "Synthesize next"))
         val first = requireNotNull(store().begin(task.id, "w1"))
-        assertTrue(store().complete(task.id, "w1", first.id, "Verified final answer."))
+        assertTrue(store().complete(task.id, "w1", first.id, proof("Verified synthetic final answer.")))
         val next = BackgroundTaskWorker.promptWithCheckpoints(
             requireNotNull(store().get(task.id)), "Synthesize next")
-        assertTrue(next.contains("Verified final answer."))
+        assertTrue(next.contains("Verified synthetic final answer."))
         assertTrue(next.contains("Synthesize next"))
-        assertTrue(next.contains("Reread original sources"))
+        assertTrue(next.contains("reread original pages"))
         assertFalse(next.contains("SYNTHETIC_RAW_PAGE_BODY"))
     }
 }

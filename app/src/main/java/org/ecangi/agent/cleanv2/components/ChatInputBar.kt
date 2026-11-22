@@ -15,6 +15,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 internal fun showVoiceInput(input: String): Boolean = input.isBlank()
+internal fun showBackgroundTaskButton(input: String, busy: Boolean) = !busy && input.isNotBlank()
 
 @Composable
 fun ChatInputBar(
@@ -24,7 +25,8 @@ fun ChatInputBar(
     onSend: () -> Unit,
     onStop: () -> Unit,
     onAttach: () -> Unit,
-    onVoice: () -> Unit
+    onVoice: () -> Unit,
+    onBackgroundTask: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(8.dp).navigationBarsPadding().imePadding(),
@@ -83,6 +85,9 @@ fun ChatInputBar(
                     else Icon(Icons.Default.ArrowUpward, contentDescription = "Send")
                 }
             }
+        }
+        if (showBackgroundTaskButton(input, busy)) TextButton(onClick = onBackgroundTask) {
+            Text("مهمة خلفية")
         }
         Text(
             "Ignacio can make mistakes. Check important info.",

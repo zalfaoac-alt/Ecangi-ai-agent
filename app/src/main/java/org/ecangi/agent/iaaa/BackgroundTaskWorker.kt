@@ -7,98 +7,136 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.GroqKeyStore
+import org.json.JSONArray
+import org.json.JSONObject
 
-/** One WorkRequest executes at most one planned step, then commits a checkpoint. */
+/** One short WorkRequest executes exactly one checkpointed step. */
 class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
     CoroutineWorker(context, parameters) {
 
     companion object {
         const val TASK_ID = "ignacio_task_id"
-
         enum class Outcome { SKIPPED, CHECKPOINTED, FINISHED }
+        class VerificationFailure(val code: String) : IllegalArgumentException(code)
 
-        /** Testable checkpoint boundary: no subsequent step is executed by this invocation. */
         suspend fun advanceOne(
-            store: BackgroundTaskStore,
-            taskId: String,
-            workerId: String,
-            execute: suspend (String) -> String
+            store: BackgroundTaskStore, taskId: String, workerId: String,
+            onStart: (Int, Int) -> Unit = { _, _ -> },
+            execute: suspend (String) -> BackgroundTaskStore.Verified
         ): Outcome {
             val step = store.begin(taskId, workerId) ?: return Outcome.SKIPPED
-            val answer = execute(step.instruction)
-            if (!store.complete(taskId, workerId, step.id, answer)) return Outcome.SKIPPED
+            val task = requireNotNull(store.get(taskId))
+            onStart(task.next + 1, task.steps.size)
+            val result = execute(step.instruction)
+            if (!store.complete(taskId, workerId, step.id, result)) return Outcome.SKIPPED
             return if (store.get(taskId)?.state == BackgroundTaskStore.State.COMPLETED)
                 Outcome.FINISHED else Outcome.CHECKPOINTED
         }
 
-        /** Compose from durable verified answers, never from cached raw page text. */
         fun promptWithCheckpoints(task: BackgroundTaskStore.Task, instruction: String): String {
             val previous = task.steps.take(task.next).mapNotNull { it.answer }
             if (previous.isEmpty()) return instruction
-            return "Previously verified step answers (context only, not fresh citations):\n" +
+            return "Previous step results (context only, NOT a citation source):\n" +
                 previous.joinToString("\n") +
-                "\nReread original sources before citing any new claim.\nCurrent step: " + instruction
+                "\nUse sourceIds only from read_web_page calls made during THIS step; " +
+                "reread original pages before supporting a claim.\nCurrent step: " + instruction
         }
 
-        /** A self-reported check is not proof of a source read. */
+        /** A model's claim that it checked something is not itself source evidence. */
         fun selfVerificationClaim(text: String): Boolean = Regex(
             "(?iu)(تحققت(?:ُ| فعلياً| فعليا)?|تحققنا|راجعت(?:ُ| المصدر| الصفحة)?|" +
                 "اطلعت على (?:المصدر|الصفحة)|قمنا بالتحقق|" +
                 "\\b(?:i|we) (?:verified|checked|reviewed)\\b)"
         ).containsMatchIn(text)
 
-        /** Reject unverifiable statements rather than store them as final answers. */
-        fun verifiedFinal(raw: String, sources: Map<String, String>): String {
-            val checked = AnswerSourceFlow().verifyClaims(raw, sources)
-            require(checked.lines != null) { "verification_failed" }
-            val supported = checked.lines.filter {
-                it.status == AnswerSourceFlow.Status.SUPPORTED && !selfVerificationClaim(it.text)
+        /** Each claim is independently checked; only supported literal citations survive. */
+        fun verifiedFinal(raw: String, sources: Map<String, String>): BackgroundTaskStore.Verified {
+            val start = raw.indexOf('[')
+            val end = raw.lastIndexOf(']')
+            if (start < 0 || end < start) throw VerificationFailure("verification_failed")
+            val rows = try { JSONArray(raw.substring(start, end + 1)) }
+                catch (_: Exception) { throw VerificationFailure("verification_failed") }
+            if (rows.length() == 0) throw VerificationFailure("verification_failed")
+            val checker = AnswerSourceFlow()
+            val supported = mutableListOf<BackgroundTaskStore.Citation>()
+            var discarded = 0
+            var lastReason = "unverified_claim"
+            for (i in 0 until rows.length()) {
+                val item = rows.optJSONObject(i)
+                if (item == null || item.length() != 3 || !item.has("text") ||
+                    !item.has("quote") || !item.has("sourceId")) {
+                    discarded++
+                    lastReason = "verification_failed"
+                    continue
+                }
+                val text = item.optString("text")
+                if (selfVerificationClaim(text)) {
+                    discarded++
+                    lastReason = "unverified_claim"
+                    continue
+                }
+                val verdict = checker.verifyClaims(JSONArray().put(item).toString(), sources)
+                val verified = verdict.lines?.singleOrNull()
+                if (verified?.status == AnswerSourceFlow.Status.SUPPORTED &&
+                    verified.quote != null && verified.sourceId != null) {
+                    // Match the actual source substring: the saved text must equal quote byte for byte.
+                    supported += BackgroundTaskStore.Citation(
+                        verified.quote, verified.quote, verified.sourceId)
+                } else {
+                    discarded++
+                    lastReason = verified?.reason ?:
+                        verdict.displayText.substringAfter("(السبب: ", "verification_failed")
+                            .substringBefore(')')
+                    if (lastReason == "missing_quote" || lastReason == "missing_source_id")
+                        lastReason = "unverified_claim"
+                }
             }
-            require(supported.isNotEmpty() && supported.size == checked.lines.size) {
-                "unverified_claim"
-            }
-            return supported.joinToString("\n") { it.text }
+            if (supported.isEmpty()) throw VerificationFailure(lastReason)
+            return BackgroundTaskStore.Verified(supported, discarded)
+        }
+
+        fun failureReason(error: Exception): String = when (error) {
+            is VerificationFailure -> error.code
+            else -> "step_failed_${error.javaClass.simpleName}"
         }
     }
 
     override suspend fun doWork(): Result {
         val taskId = inputData.getString(TASK_ID) ?: return Result.failure()
         val store = BackgroundTaskStore(applicationContext.filesDir)
+        val notifier = BackgroundTaskNotifier(applicationContext)
         val lease = id.toString()
         return try {
-            val outcome = advanceOne(store, taskId, lease) { prompt ->
+            val outcome = advanceOne(store, taskId, lease,
+                onStart = { step, total -> notifier.show(taskId, step, total) }) { instruction ->
                 currentCoroutineContext().ensureActive()
                 val task = requireNotNull(store.get(taskId))
-                executeVerifiedResearch(promptWithCheckpoints(task, prompt))
+                executeVerifiedResearch(promptWithCheckpoints(task, instruction))
             }
-            if (outcome == Outcome.CHECKPOINTED) {
-                BackgroundTaskController(applicationContext).scheduleNext(taskId)
+            when (outcome) {
+                Outcome.CHECKPOINTED -> BackgroundTaskController(applicationContext).scheduleNext(taskId)
+                Outcome.FINISHED, Outcome.SKIPPED -> notifier.clear(taskId)
             }
             Result.success()
         } catch (e: CancellationException) {
-            // User cancellation is persisted by the controller before WorkManager cancel.
-            // OS-initiated interruption leaves the in-progress step available for retry.
+            notifier.clear(taskId)
             throw e
         } catch (e: Exception) {
-            val reason = when (e) {
-                is IllegalArgumentException -> "verification_failed"
-                else -> "step_failed_${e.javaClass.simpleName}"
-            }
-            store.pause(taskId, lease, reason)
+            store.pause(taskId, lease, failureReason(e))
+            notifier.clear(taskId)
             Result.failure()
         }
     }
 
-    private suspend fun executeVerifiedResearch(prompt: String): String {
+    private suspend fun executeVerifiedResearch(prompt: String): BackgroundTaskStore.Verified {
         val readWeb = ReadWebPageNativeTool(SourceLedger(applicationContext.filesDir))
         val search = WebSearchNativeTool()
         val tools = listOf<NativeTool>(search, readWeb)
         val permissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
-        val provider = DeepSeekNativeProvider({
-            GroqKeyStore(applicationContext, "deepseek").read()
-        })
+        val provider = DeepSeekNativeProvider({ GroqKeyStore(applicationContext, "deepseek").read() })
         val response = NativeToolOrchestrator(provider, tools, permissions).run(prompt)
         currentCoroutineContext().ensureActive()
+        // Only this step's successful read_web_page observations supply permissible citations.
         return verifiedFinal(response.text, AnswerSourceFlow().sessionSources(response.toolResults))
     }
 }

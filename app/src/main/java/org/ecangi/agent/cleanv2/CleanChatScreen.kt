@@ -224,18 +224,15 @@ fun CleanChatScreen() {
                             exportLauncher.launch(file.name)
                         }) { Text("Export " + file.name) }
                     }
-                ChatInputBar(
-                    input = input,
-                    onInputChange = { input = it },
-                    busy = busy,
-                    onSend = { sendMessage() },
-                    onStop = { runningJob?.cancel() },
+                BackgroundTaskInputs(
+                    input = input, onInputChange = { input = it }, busy = busy,
+                    onSend = { sendMessage() }, onNormalStop = { runningJob?.cancel() },
                     onAttach = { fileLauncher.launch("*/*") },
                     onVoice = {
                         try { voiceLauncher.launch(VoiceHelper.createSpeechIntent()) }
                         catch (_: Exception) { error = "Voice input is unavailable." }
-                    }
-                )
+                    },
+                    onError = { error = it })
             }
         }
     ) { padding ->

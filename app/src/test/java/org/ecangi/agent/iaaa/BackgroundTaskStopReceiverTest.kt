@@ -1,0 +1,25 @@
+package org.ecangi.agent.iaaa
+
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class BackgroundTaskStopReceiverTest {
+    @get:Rule val folder = TemporaryFolder()
+    @Test fun notificationStopPersistsCancellationAndCancelsWorkManagerScheduler() {
+        val store = BackgroundTaskStore(folder.root)
+        val scheduler = object : BackgroundTaskController.Scheduler {
+            var cancelled = false
+            override fun enqueue(taskId: String, append: Boolean) { }
+            override fun cancel(taskId: String) { cancelled = true }
+            override fun isActive(taskId: String) = true
+        }
+        val controller = BackgroundTaskController(store, scheduler)
+        val task = controller.create("a synthetic background step")
+        assertTrue(BackgroundTaskStopReceiver.stopTask(controller, task.id))
+        assertTrue(scheduler.cancelled)
+        assertEquals(BackgroundTaskStore.State.CANCELLED, store.get(task.id)!!.state)
+        assertFalse(controller.resume(task.id))
+    }
+}
