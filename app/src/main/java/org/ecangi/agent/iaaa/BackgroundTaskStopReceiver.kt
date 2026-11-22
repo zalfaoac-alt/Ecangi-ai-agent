@@ -12,6 +12,15 @@ class BackgroundTaskStopReceiver : BroadcastReceiver() {
     companion object {
         fun stopTask(controller: BackgroundTaskController, taskId: String): Boolean =
             controller.stop(taskId)
+
+        /** Only a confirmed, persisted cancellation may trigger the confirmation. */
+        fun stopAndConfirm(
+            controller: BackgroundTaskController, taskId: String, onStopped: () -> Unit
+        ): Boolean {
+            val stopped = stopTask(controller, taskId)
+            if (BackgroundTaskNotifier.shouldConfirmStop(stopped)) onStopped()
+            return stopped
+        }
     }
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != BackgroundTaskNotifier.STOP_ACTION) return
@@ -21,8 +30,10 @@ class BackgroundTaskStopReceiver : BroadcastReceiver() {
         val app = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                stopTask(BackgroundTaskController(app), taskId)
-                BackgroundTaskNotifier(app).clear(taskId)
+                val notifier = BackgroundTaskNotifier(app)
+                if (!stopAndConfirm(BackgroundTaskController(app), taskId, {
+                    notifier.showStopped(taskId)
+                })) notifier.clear(taskId)
             } finally { async.finish() }
         }
     }

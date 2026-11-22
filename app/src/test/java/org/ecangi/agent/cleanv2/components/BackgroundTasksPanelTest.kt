@@ -17,6 +17,7 @@ class BackgroundTasksPanelTest {
         assertEquals(setOf("QUEUED", "RUNNING", "PAUSED"),
             incompleteTasks(list).map { it.id }.toSet())
         assertEquals(listOf("COMPLETED"), completedTasks(list).map { it.id })
+        assertEquals(listOf("CANCELLED"), cancelledTasks(list).map { it.id })
     }
 
     @Test fun deletionRequiresExplicitConfirmation() {
@@ -25,7 +26,7 @@ class BackgroundTasksPanelTest {
         assertEquals("task-1", approvedDeletionId("task-1", true))
     }
 
-    @Test fun screenStopCancelsRunningBackgroundTask() {
+    @Test fun backgroundWorkNeverLocksConversationInputOrNormalStop() {
         val store = BackgroundTaskStore(folder.root)
         val cancelled = mutableListOf<String>()
         val scheduler = object : BackgroundTaskController.Scheduler {
@@ -36,9 +37,46 @@ class BackgroundTasksPanelTest {
         val controller = BackgroundTaskController(store, scheduler)
         val task = controller.create("step one\nstep two")
         requireNotNull(store.begin(task.id, "worker-1"))
-        assertEquals(1, stopActiveTasks(controller, controller.all()))
-        assertEquals(listOf(task.id), cancelled)
-        assertEquals(BackgroundTaskStore.State.CANCELLED, store.get(task.id)!!.state)
-        assertEquals(0, stopActiveTasks(controller, controller.all()))
+        assertFalse(conversationBusy(false, controller.all()))
+        assertTrue(conversationBusy(true, controller.all()))
+        var normalStops = 0
+        stopNormalConversation { normalStops++ }
+        assertEquals(1, normalStops)
+        assertTrue(cancelled.isEmpty())
+        assertEquals(BackgroundTaskStore.State.RUNNING, store.get(task.id)!!.state)
+    }
+
+    @Test fun cancelledTasksAreListedSeparatelyWithSavedCompletedSteps() {
+        val store = BackgroundTaskStore(folder.root) { 1_700_000_000_000L }
+        val task = store.create(listOf("original first line", "original second line"))
+        val first = requireNotNull(store.begin(task.id, "worker-1"))
+        val verified = BackgroundTaskStore.Verified(listOf(BackgroundTaskStore.Citation(
+            "First synthetic evidence statement.", "First synthetic evidence statement.",
+            "123e4567-e89b-12d3-a456-426614174000")), 0)
+        assertTrue(store.complete(task.id, "worker-1", first.id, verified))
+        requireNotNull(store.begin(task.id, "worker-2"))
+        assertTrue(store.cancel(task.id))
+        val persisted = BackgroundTaskStore(folder.root).list()
+        assertEquals(1, cancelledTasks(persisted).size)
+        assertTrue(incompleteTasks(persisted).isEmpty())
+        val saved = cancelledTasks(persisted).single()
+        assertEquals("original first line", saved.steps[0].instruction)
+        assertEquals("First synthetic evidence statement.", saved.steps[0].answer)
+        assertEquals(1_700_000_000_000L, saved.steps[0].completedAt)
+        assertEquals("original second line", saved.steps[1].instruction)
+        assertNull(saved.steps[1].answer)
+    }
+
+    @Test fun stopFeedbackOnlyAppearsAfterSuccessfulStop() {
+        assertNull(stopFeedback(false))
+        assertEquals("تم إيقاف المهمة", stopFeedback(true))
+    }
+
+    @Test fun timestampLabelUsesStoredCompletionNotCurrentTime() {
+        val first = completedAtLabel(1_700_000_000_000L)
+        assertNotNull(first)
+        assertEquals(first, completedAtLabel(1_700_000_000_000L))
+        assertNotEquals(first, completedAtLabel(1_700_000_600_000L))
+        assertNull(completedAtLabel(null))
     }
 }

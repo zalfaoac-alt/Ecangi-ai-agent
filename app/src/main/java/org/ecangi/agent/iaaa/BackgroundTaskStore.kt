@@ -9,7 +9,10 @@ import java.nio.file.StandardCopyOption
 import java.util.UUID
 
 /** Checkpoints store supported sentences, not fetched page bodies or raw model answers. */
-class BackgroundTaskStore(privateFilesDir: File) {
+class BackgroundTaskStore(
+    privateFilesDir: File,
+    private val nowMillis: () -> Long = System::currentTimeMillis
+) {
     enum class State { QUEUED, RUNNING, PAUSED, COMPLETED, CANCELLED }
     enum class StepState { PENDING, RUNNING, COMPLETED }
 
@@ -30,7 +33,8 @@ class BackgroundTaskStore(privateFilesDir: File) {
         val instruction: String,
         val state: StepState = StepState.PENDING,
         val citations: List<Citation> = emptyList(),
-        val discarded: Int = 0
+        val discarded: Int = 0,
+        val completedAt: Long? = null
     ) {
         val answer: String? get() = citations.takeIf { it.isNotEmpty() }
             ?.joinToString("\n") { it.text }
@@ -92,7 +96,8 @@ class BackgroundTaskStore(privateFilesDir: File) {
                 task.steps[task.next].state != StepState.RUNNING) return@update task to false
             val steps = task.steps.toMutableList()
             steps[task.next] = steps[task.next].copy(
-                state = StepState.COMPLETED, citations = result.citations, discarded = result.discarded)
+                state = StepState.COMPLETED, citations = result.citations,
+                discarded = result.discarded, completedAt = nowMillis())
             val next = task.next + 1
             task.copy(steps = steps, next = next, lease = null, errorCode = null,
                 state = if (next == steps.size) State.COMPLETED else State.QUEUED) to true
@@ -152,7 +157,9 @@ class BackgroundTaskStore(privateFilesDir: File) {
                         val item = citations.getJSONObject(k)
                         Citation(item.getString("text"), item.getString("quote"),
                             item.getString("sourceId"))
-                    }, row.optInt("discarded", 0))
+                    }, row.optInt("discarded", 0),
+                    if (row.has("completedAt") && !row.isNull("completedAt"))
+                        row.getLong("completedAt") else null)
             }
             Task(obj.getString("id"), State.valueOf(obj.getString("state")), steps,
                 obj.getInt("next"), obj.optString("lease").takeIf { !obj.isNull("lease") },
@@ -172,6 +179,7 @@ class BackgroundTaskStore(privateFilesDir: File) {
                         rows.put(JSONObject().put("id", step.id)
                             .put("instruction", step.instruction).put("state", step.state.name)
                             .put("discarded", step.discarded)
+                            .put("completedAt", step.completedAt)
                             .put("citations", JSONArray().also { verified ->
                                 step.citations.forEach { sentence ->
                                     verified.put(JSONObject().put("text", sentence.text)

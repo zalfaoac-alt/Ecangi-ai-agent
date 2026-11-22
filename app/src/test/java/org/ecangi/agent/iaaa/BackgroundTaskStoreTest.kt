@@ -131,6 +131,52 @@ class BackgroundTaskStoreTest {
         assertEquals("first verified", store().get(task.id)!!.steps[0].answer)
     }
 
+    @Test fun completedAtIsCheckpointedAndDoesNotChangeOnReload() {
+        var clock = 1_700_000_000_000L
+        val store = BackgroundTaskStore(temp.root) { clock }
+        val task = store.create(listOf("first", "second"))
+        val first = requireNotNull(store.begin(task.id, "worker-1"))
+        assertNull(store.get(task.id)!!.steps[0].completedAt)
+        assertTrue(store.complete(task.id, "worker-1", first.id, verified("Verified first.")))
+        assertEquals(clock, store.get(task.id)!!.steps[0].completedAt)
+        clock += 600_000L
+        val reloaded = BackgroundTaskStore(temp.root) { clock }
+        assertEquals(1_700_000_000_000L, reloaded.get(task.id)!!.steps[0].completedAt)
+        assertNull(reloaded.get(task.id)!!.steps[1].completedAt)
+        val persisted = File(temp.root, "background_tasks.json").readText()
+        assertTrue(persisted.contains("\"completedAt\":1700000000000"))
+        val next = requireNotNull(reloaded.begin(task.id, "worker-2"))
+        assertTrue(reloaded.complete(task.id, "worker-2", next.id, verified("Verified second.")))
+        assertEquals(1_700_000_600_000L, store.get(task.id)!!.steps[1].completedAt)
+        assertEquals(1_700_000_000_000L, store.get(task.id)!!.steps[0].completedAt)
+    }
+
+    @Test fun cancelledTaskKeepsCompletedStepResultsAndCompletionTime() {
+        val clock = 1_700_000_000_000L
+        val store = BackgroundTaskStore(temp.root) { clock }
+        val task = store.create(listOf("first", "second", "third"))
+        val first = requireNotNull(store.begin(task.id, "worker-1"))
+        assertTrue(store.complete(task.id, "worker-1", first.id, verified("Verified first.")))
+        requireNotNull(store.begin(task.id, "worker-2"))
+        assertTrue(store.cancel(task.id))
+        val persisted = BackgroundTaskStore(temp.root).get(task.id)!!
+        assertEquals(BackgroundTaskStore.State.CANCELLED, persisted.state)
+        assertEquals("Verified first.", persisted.steps[0].answer)
+        assertEquals(clock, persisted.steps[0].completedAt)
+        assertNull(persisted.steps[1].completedAt)
+        assertEquals(1, persisted.next)
+    }
+
+    @Test fun loadingOldCheckpointWithoutCompletedAtStillSucceeds() {
+        val task = store().create(listOf("legacy"))
+        val file = File(temp.root, "background_tasks.json")
+        val rows = JSONArray(file.readText())
+        rows.getJSONObject(0).getJSONArray("steps").getJSONObject(0)
+            .remove("completedAt")
+        file.writeText(rows.toString())
+        assertNull(store().get(task.id)!!.steps.single().completedAt)
+    }
+
     @Test fun deletionRemovesTaskWithoutModifyingOtherTasks() {
         val first = store().create(listOf("one"))
         val other = store().create(listOf("two"))

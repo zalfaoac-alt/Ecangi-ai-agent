@@ -17,7 +17,15 @@ class BackgroundTaskStopReceiverTest {
         }
         val controller = BackgroundTaskController(store, scheduler)
         val task = controller.create("a synthetic background step")
-        assertTrue(BackgroundTaskStopReceiver.stopTask(controller, task.id))
+        var confirmations = 0
+        assertTrue(BackgroundTaskStopReceiver.stopAndConfirm(controller, task.id) {
+            confirmations++
+        })
+        assertEquals(1, confirmations)
+        assertFalse(BackgroundTaskStopReceiver.stopAndConfirm(controller, task.id) {
+            confirmations++
+        })
+        assertEquals(1, confirmations)
         assertTrue(scheduler.cancelled)
         assertEquals(BackgroundTaskStore.State.CANCELLED, store.get(task.id)!!.state)
         assertFalse(controller.resume(task.id))

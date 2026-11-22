@@ -22,6 +22,19 @@ class BackgroundTaskNotifierTest {
         assertEquals(BackgroundTaskStore.State.QUEUED, store.get(task.id)!!.state)
     }
 
+    @Test fun stoppedConfirmationExpiresAfterFiveSecondsAndUsesDistinctId() {
+        val id = "123e4567-e89b-12d3-a456-426614174000"
+        assertEquals(5_000L, BackgroundTaskNotifier.STOPPED_TIMEOUT_MILLIS)
+        assertNotEquals(BackgroundTaskNotifier.identifier(id),
+            BackgroundTaskNotifier.stoppedIdentifier(id))
+        assertEquals(BackgroundTaskNotifier.stoppedIdentifier(id),
+            BackgroundTaskNotifier.stoppedIdentifier(id))
+        assertNotEquals(BackgroundTaskNotifier.stoppedIdentifier(id),
+            BackgroundTaskNotifier.stoppedIdentifier("123e4567-e89b-12d3-a456-426614174001"))
+        assertFalse(BackgroundTaskNotifier.shouldConfirmStop(false))
+        assertTrue(BackgroundTaskNotifier.shouldConfirmStop(true))
+    }
+
     @Test fun idForTaskIsStableAcrossCalls() {
         val id = "123e4567-e89b-12d3-a456-426614174000"
         assertEquals(BackgroundTaskNotifier.identifier(id), BackgroundTaskNotifier.identifier(id))

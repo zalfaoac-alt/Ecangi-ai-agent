@@ -17,6 +17,9 @@ class BackgroundTaskNotifier(private val context: Context) {
         const val CHANNEL = "ignacio_background_tasks"
         const val STOP_ACTION = "org.ignacio.aiagent.STOP_BACKGROUND_TASK"
         const val EXTRA_TASK_ID = "background_task_id"
+        const val STOPPED_TIMEOUT_MILLIS = 5_000L
+        fun stoppedIdentifier(taskId: String): Int = identifier(taskId + ":stopped")
+        fun shouldConfirmStop(stopped: Boolean) = stopped
         fun canNotify(permissionGranted: Boolean) = permissionGranted
         fun identifier(taskId: String): Int = taskId.hashCode() and Int.MAX_VALUE
     }
@@ -45,5 +48,25 @@ class BackgroundTaskNotifier(private val context: Context) {
         manager.notify(identifier(taskId), notification)
         return true
     }
+    /** Separate ID prevents a late Worker's clear() from erasing the stop confirmation. */
+    fun showStopped(taskId: String): Boolean {
+        val permissionGranted = Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        if (!canNotify(permissionGranted)) return false
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Ignacio tasks",
+            NotificationManager.IMPORTANCE_LOW))
+        manager.cancel(identifier(taskId))
+        val notification = Notification.Builder(context, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_popup_sync)
+            .setContentTitle("Ignacio")
+            .setContentText("تم إيقاف المهمة الخلفية")
+            .setAutoCancel(true)
+            .setTimeoutAfter(STOPPED_TIMEOUT_MILLIS)
+            .build()
+        manager.notify(stoppedIdentifier(taskId), notification)
+        return true
+    }
+
     fun clear(taskId: String) { manager.cancel(identifier(taskId)) }
 }
