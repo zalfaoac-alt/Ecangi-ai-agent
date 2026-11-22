@@ -30,7 +30,14 @@ internal fun incompleteTasks(tasks: List<BackgroundTaskStore.Task>) = tasks.filt
 internal fun completedTasks(tasks: List<BackgroundTaskStore.Task>) = tasks.filter {
     it.state == BackgroundTaskStore.State.COMPLETED
 }
-internal fun requiresDeleteConfirmation(approved: Boolean) = approved
+internal fun approvedDeletionId(target: String?, confirmed: Boolean): String? =
+    target?.takeIf { confirmed }
+internal fun stopActiveTasks(
+    controller: BackgroundTaskController, tasks: List<BackgroundTaskStore.Task>
+): Int = tasks.filter {
+    it.state == BackgroundTaskStore.State.RUNNING ||
+        it.state == BackgroundTaskStore.State.QUEUED
+}.count { controller.stop(it.id) }
 
 /** UI ownership stays here so CleanChatScreen remains under 300 lines. */
 @Composable
@@ -96,7 +103,7 @@ fun BackgroundTaskInputs(
                 onNormalStop()
                 scope.launch {
                     withContext(Dispatchers.IO) {
-                        active.forEach { controller.stop(it.id) }
+                        stopActiveTasks(controller, active)
                     }
                     refresh()
                 }
@@ -176,7 +183,7 @@ fun BackgroundTasksPanel(
             title = { Text("تأكيد حذف المهمة") },
             text = { Text("حذف المهمة ونتائجها المحفوظة؟") },
             confirmButton = { TextButton(onClick = {
-                if (requiresDeleteConfirmation(true)) onDelete(id)
+                approvedDeletionId(deleteTarget, true)?.let(onDelete)
                 deleteTarget = null
             }) { Text("حذف") } },
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("إلغاء") } })
