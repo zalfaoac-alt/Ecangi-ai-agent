@@ -266,4 +266,35 @@ class AnalysisClaimCheckerTest {
         assertEquals("analysis_unsupported_basis", rows[2].reason)
     }
 
+
+    @Test fun feminineAgreementFromSingleSourceRejectsComparison() {
+        val lines = check(fact(a, first), fact(a, first),
+            analysis("تتفق الصفحتان على التقدير 500.", 0, 1)).lines!!
+        assertEquals("analysis_single_source_comparison", lines[2].reason)
+    }
+
+    @Test fun addedArabicComparisonConjugationsAllRequireIndependentSources() {
+        val forms = listOf("تتفق", "يتفقان", "تتفقان", "اتفاق", "تختلف", "يختلفان",
+            "تختلفان", "اختلاف", "يتشابه", "تتشابه", "تشابه", "تتباين", "يتباين", "تباين")
+        forms.forEach { form ->
+            val result = check(fact(a, first), analysis("$form الصفحتان عند 500.", 0)).lines!!
+            assertEquals(form, "analysis_single_source_comparison", result[1].reason)
+        }
+    }
+
+    @Test fun squareBracketCitationNumbersDoNotBecomeNumericEvidence() {
+        val q = "The research note [2] identifies significant changes in climate trends."
+        val lines = check(fact(a, q), analysis("القيمة 2 موجودة في المصدر.", 0),
+            evidence = mapOf(a to q)).lines!!
+        assertEquals("number_not_in_basis", lines[1].reason)
+        assertTrue(AnalysisClaimChecker.numbersInQuote("See [2] and [39] and [أ] here.").isEmpty())
+    }
+
+    @Test fun legitimateNumberOutsideCitationStillQualifies() {
+        val q = "The validated paper [39] reports 500 measured units in the sample."
+        val lines = check(fact(a, q), analysis("المجموع 500 وحدة.", 0),
+            analysis("المجموع 39 وحدة.", 0), evidence = mapOf(a to q)).lines!!
+        assertEquals(AnswerSourceFlow.Status.SUPPORTED, lines[1].status)
+        assertEquals("number_not_in_basis", lines[2].reason)
+    }
 }

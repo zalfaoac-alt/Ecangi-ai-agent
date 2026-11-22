@@ -299,4 +299,103 @@ class IAAACoreTest {
             AnswerSourceFlow().verifyClaims(answer.text, emptyMap()).displayText)
         assertTrue(answer.toolResults.isEmpty())
     }
+
+    private class ModuleForCoreTest : org.ecangi.agent.iaaa.modules.AgentModule {
+        override val id = "module_test"
+        override val name = "Test module"
+        override val description = "Only an example tool"
+        override val risk = org.ecangi.agent.iaaa.modules.ModuleRisk.LOW
+        override val androidPermissions = emptyList<String>()
+        var executed = 0
+        override val tools = listOf(object : NativeTool {
+            override val definition = ToolDefinition("module_example", "Demo", JSONObject())
+            override suspend fun execute(arguments: JSONObject): String {
+                executed++
+                return "done"
+            }
+        })
+        override val toolPermissions = mapOf("module_example" to ToolPermission.READ_ONLY)
+        override fun start() {}
+        override fun stop() {}
+    }
+
+    @Test fun disabledModuleToolsAreAbsentAndBaseToolRemains() = runBlocking {
+        val folder = java.nio.file.Files.createTempDirectory("core-registry").toFile()
+        val registry = org.ecangi.agent.iaaa.modules.ModuleRegistry(
+            java.io.File(folder, "state.json"),
+            org.ecangi.agent.iaaa.modules.ModuleAuditLog(java.io.File(folder, "audit.jsonl")))
+        val module = ModuleForCoreTest()
+        registry.register(module)
+        val provider = object : LLMProvider {
+            val definitions = mutableListOf<JSONArray>()
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                definitions += JSONArray(tools.toString())
+                return ModelTurn("done")
+            }
+        }
+        fun runner() = NativeToolOrchestrator(provider, listOf(arithmetic),
+            mapOf("arithmetic" to ToolPermission.READ_ONLY), moduleRegistry = registry)
+        runner().run("before enable")
+        assertFalse(provider.definitions.last().toString().contains("module_example"))
+        assertTrue(provider.definitions.last().toString().contains("arithmetic"))
+        assertTrue(registry.setEnabled(module.id, true))
+        runner().run("after enable")
+        assertTrue(provider.definitions.last().toString().contains("module_example"))
+        assertTrue(registry.setEnabled(module.id, false))
+        runner().run("after disable")
+        assertFalse(provider.definitions.last().toString().contains("module_example"))
+        assertTrue(provider.definitions.last().toString().contains("arithmetic"))
+    }
+
+    @Test fun disabledModuleCannotExecutePreviouslySuggestedToolCall() = runBlocking {
+        val folder = java.nio.file.Files.createTempDirectory("core-disable").toFile()
+        val registry = org.ecangi.agent.iaaa.modules.ModuleRegistry(
+            java.io.File(folder, "state.json"),
+            org.ecangi.agent.iaaa.modules.ModuleAuditLog(java.io.File(folder, "audit.jsonl")))
+        val module = ModuleForCoreTest()
+        registry.register(module); registry.setEnabled(module.id, true)
+        var calls = 0
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                calls++
+                return if (calls == 1) {
+                    registry.setEnabled(module.id, false)
+                    ModelTurn(null, listOf(NativeToolCall("stale", "module_example", "{}")))
+                } else ModelTurn("done")
+            }
+        }
+        val output = NativeToolOrchestrator(provider, listOf(arithmetic),
+            mapOf("arithmetic" to ToolPermission.READ_ONLY), moduleRegistry = registry).run("test")
+        assertEquals(0, module.executed)
+        assertEquals("UNKNOWN_TOOL", output.toolResults.first().output)
+    }
+
+    @Test fun moduleOwnedHighImpactToolsRemainApprovalGated() = runBlocking {
+        val folder = java.nio.file.Files.createTempDirectory("core-approval").toFile()
+        val registry = org.ecangi.agent.iaaa.modules.ModuleRegistry(
+            java.io.File(folder, "state.json"),
+            org.ecangi.agent.iaaa.modules.ModuleAuditLog(java.io.File(folder, "audit.jsonl")))
+        val module = object : org.ecangi.agent.iaaa.modules.AgentModule {
+            override val id = "action_module"
+            override val name = "Action"
+            override val description = "Would change data"
+            override val risk = org.ecangi.agent.iaaa.modules.ModuleRisk.HIGH
+            override val androidPermissions = emptyList<String>()
+            var executed = false
+            override val tools = listOf(object : NativeTool {
+                override val definition = ToolDefinition("module_action", "Action", JSONObject())
+                override suspend fun execute(arguments: JSONObject): String { executed = true; return "changed" }
+            })
+            override val toolPermissions = mapOf("module_action" to ToolPermission.APPROVAL_REQUIRED)
+            override fun start() {}
+            override fun stop() {}
+        }
+        registry.register(module); registry.setEnabled(module.id, true, confirmed = true)
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("action", "module_action", "{}"))), ModelTurn("done")))
+        val result = NativeToolOrchestrator(provider, listOf(arithmetic),
+            mapOf("arithmetic" to ToolPermission.READ_ONLY), moduleRegistry = registry).run("Action")
+        assertFalse(module.executed)
+        assertEquals("APPROVAL_REQUIRED_OR_DENIED", result.toolResults.single().output)
+    }
 }

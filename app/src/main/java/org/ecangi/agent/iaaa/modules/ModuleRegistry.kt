@@ -1,0 +1,146 @@
+package org.ecangi.agent.iaaa.modules
+
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.work.WorkManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.ToolPermission
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+
+/** Isolated modules: every new id starts disabled, and only enabled tools are exported. */
+class ModuleRegistry(
+    private val stateFile: File,
+    val audit: ModuleAuditLog,
+    private val cancelTag: (String) -> Unit = {},
+    private val permissionGranted: (String) -> Boolean = { true }
+) {
+    data class Row(val id: String, val name: String, val description: String,
+                   val risk: ModuleRisk, val permissions: List<String>, val enabled: Boolean)
+    data class BoundTool(val moduleId: String, val tool: NativeTool, val permission: ToolPermission)
+    private val modules = linkedMapOf<String, AgentModule>()
+    private val saved = readState()
+    private val state = MutableStateFlow<List<Row>>(emptyList())
+    val rows: StateFlow<List<Row>> = state
+
+    @Synchronized fun register(module: AgentModule) {
+        require(module.id.matches(Regex("[a-zA-Z0-9_.-]{1,64}")))
+        require(module.id !in modules) { "Duplicate module id" }
+        val names = module.tools.map { it.definition.name }
+        require(names.size == names.toSet().size)
+        require(names.toSet() == module.toolPermissions.keys)
+        require(names.all { it.matches(Regex("[a-zA-Z0-9_]{1,80}")) })
+        require(modules.values.none { other ->
+            other.tools.any { it.definition.name in names }
+        }) { "Duplicate module tool" }
+        modules[module.id] = module
+        // Persisted permission never bypasses revoked Android permissions or a failing start.
+        if (saved[module.id] == true && permissionAllowed(module)) {
+            try { module.start() } catch (_: Exception) { saved[module.id] = false }
+        } else saved[module.id] = false
+        persist()
+        publish()
+        audit.append(module.id, "register", ModuleAuditLog.Outcome.SUCCESS)
+    }
+
+    @Synchronized fun setEnabled(id: String, enabled: Boolean, confirmed: Boolean = false): Boolean {
+        val module = modules[id] ?: return false
+        if (enabled) {
+            if (saved[id] == true) return true
+            if ((module.risk != ModuleRisk.LOW && !confirmed) || !permissionAllowed(module)) {
+                audit.append(id, "enable", ModuleAuditLog.Outcome.DENIED)
+                return false
+            }
+            return try {
+                module.start()
+                saved[id] = true
+                persist(); publish()
+                audit.append(id, "enable", ModuleAuditLog.Outcome.SUCCESS)
+                true
+            } catch (_: Exception) {
+                saved[id] = false
+                audit.append(id, "enable", ModuleAuditLog.Outcome.FAILED)
+                false
+            }
+        }
+        saved[id] = false // Reject new calls synchronously before stopping workers.
+        persist(); publish()
+        var success = true
+        try { cancelTag(module.workTag) } catch (_: Exception) { success = false }
+        try { module.stop() } catch (_: Exception) { success = false }
+        audit.append(id, "disable", if (success) ModuleAuditLog.Outcome.SUCCESS
+            else ModuleAuditLog.Outcome.FAILED)
+        return success
+    }
+
+    @Synchronized fun stopAll(): Boolean {
+        modules.keys.forEach { saved[it] = false }
+        persist(); publish() // Fail closed before any cleanup begins.
+        var success = true
+        modules.values.forEach { module ->
+            try { cancelTag(module.workTag) } catch (_: Exception) { success = false }
+            try { module.stop() } catch (_: Exception) { success = false }
+        }
+        audit.append("all", "stop_all", if (success) ModuleAuditLog.Outcome.SUCCESS
+            else ModuleAuditLog.Outcome.FAILED)
+        return success
+    }
+
+    @Synchronized fun isEnabled(id: String): Boolean = saved[id] == true && id in modules
+    @Synchronized fun ownerOfTool(name: String): String? = modules.values.firstOrNull {
+        module -> module.tools.any { it.definition.name == name }
+    }?.id
+    fun recordToolAction(moduleId: String, success: Boolean, denied: Boolean = false) {
+        audit.append(moduleId, "tool", when {
+            denied -> ModuleAuditLog.Outcome.DENIED
+            success -> ModuleAuditLog.Outcome.SUCCESS
+            else -> ModuleAuditLog.Outcome.FAILED
+        })
+    }
+    @Synchronized fun enabledTools(): List<BoundTool> = modules.values.filter { isEnabled(it.id) }
+        .flatMap { module -> module.tools.map { tool ->
+            BoundTool(module.id, tool, module.toolPermissions.getValue(tool.definition.name))
+        } }
+
+    private fun permissionAllowed(module: AgentModule): Boolean =
+        module.androidPermissions.all(permissionGranted)
+
+    private fun publish() { state.value = modules.values.map { module ->
+        Row(module.id, module.name, module.description, module.risk,
+            module.androidPermissions.toList(), saved[module.id] == true)
+    } }
+
+    private fun readState(): MutableMap<String, Boolean> {
+        val result = mutableMapOf<String, Boolean>()
+        if (!stateFile.isFile) return result
+        try { val root = JSONObject(stateFile.readText())
+            root.keys().forEach { key -> if (root.optBoolean(key, false)) result[key] = true }
+        } catch (_: Exception) { /* Corrupt state defaults disabled. */ }
+        return result
+    }
+
+    private fun persist() {
+        stateFile.parentFile?.mkdirs()
+        val obj = JSONObject().also { root -> saved.forEach { (k, v) -> root.put(k, v) } }
+        val tmp = File(stateFile.parentFile, stateFile.name + ".tmp")
+        FileOutputStream(tmp).use { out ->
+            out.write(obj.toString().toByteArray(Charsets.UTF_8)); out.fd.sync()
+        }
+        check(tmp.renameTo(stateFile)) { "Cannot persist module state" }
+    }
+
+    companion object {
+        @Volatile private var shared: ModuleRegistry? = null
+        fun activeOrNull(): ModuleRegistry? = shared
+        @Synchronized fun forApp(context: Context): ModuleRegistry {
+            return shared ?: ModuleRegistry(File(context.filesDir, "agent_modules.json"),
+                ModuleAuditLog(File(context.filesDir, "agent_modules_audit.jsonl")),
+                cancelTag = { WorkManager.getInstance(context).cancelAllWorkByTag(it) },
+                permissionGranted = { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+            ).also { shared = it }
+        }
+    }
+}

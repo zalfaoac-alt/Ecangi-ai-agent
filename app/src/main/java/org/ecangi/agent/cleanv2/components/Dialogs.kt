@@ -58,6 +58,8 @@ fun ChatSettingsDialog(
     val geminiStore = remember(context) { GroqKeyStore(context, "gemini") }
     var geminiDraft by remember { mutableStateOf("") }
     var geminiStatus by remember { mutableStateOf("") }
+    var showModules by remember { mutableStateOf(false) }
+    if (showModules) { ModulesScreen(onDismiss = { showModules = false }); return }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("API keys") },
@@ -97,6 +99,7 @@ fun ChatSettingsDialog(
                 }) { Text("Save Gemini key") }
                 if (geminiStatus.isNotBlank()) Text(geminiStatus)
                 Text("Images are analyzed by Gemini; descriptions are sent to DeepSeek.")
+                TextButton(onClick = { showModules = true }) { Text("الوحدات / Modules") }
             }
         },
         confirmButton = { TextButton(onClick = onSave) { Text("Save") } },

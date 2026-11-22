@@ -89,7 +89,7 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
             kotlin.math.abs(recomputed - result) <= 1e-9 * maxOf(1.0, kotlin.math.abs(recomputed))
         val approved = available.filter { it.supported }.flatMap { row ->
             when (row.type) {
-                "fact" -> numberTokens(row.quote.orEmpty())
+                "fact" -> numbersInQuote(row.quote.orEmpty())
                 "calc" -> numberTokens(plainResult(row.result!!))
                 else -> emptyList()
             }
@@ -135,7 +135,7 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
 
     private fun numbersInBasis(text: String, basis: List<Verdict>): Boolean {
         val approved = basis.flatMap { row ->
-            if (row.type == "fact") numberTokens(row.quote.orEmpty())
+            if (row.type == "fact") numbersInQuote(row.quote.orEmpty())
             else numberTokens(row.result?.let(::plainResult).orEmpty())
         }.toSet()
         return numberTokens(text).all { it in approved }
@@ -143,7 +143,8 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
 
     companion object {
         private val COMPARISON = Regex(
-            "(?iu)(بينما|مقارنة|يختلف|يتفق|أكثر\\s+من|أقل\\s+من|" +
+            "(?iu)(بينما|مقارنة|يختلف|يتفق|تتفق|يتفقان|تتفقان|اتفاق|" +
+                "تختلف|يختلفان|تختلفان|اختلاف|يتشابه|تتشابه|تشابه|تتباين|يتباين|تباين|أكثر\\s+من|أقل\\s+من|" +
                 "أكبر|أصغر|أعلى|أدنى|أكثر|أقل|يفوق|تفوق|مقابل|في حين|على عكس|بخلاف|" +
                 "\\b(?:compared|whereas|more than|less than|unlike|higher|lower|greater|fewer)\\b)"
         )
@@ -155,6 +156,11 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
                 "(?:[.,٫][\\p{Nd}]+)?(?:[/⁄][\\p{Nd}]+(?:[.,٫][\\p{Nd}]+)?)?\\s*[%٪]?"
         )
         private val GROUPED = Regex("[0-9]{1,3}(?:[,٬][0-9]{3})+(?:[.٫][0-9]+)?")
+
+        // Bracketed citation markers do not supply numeric evidence.
+        private val INLINE_CITATION = Regex("\\[[^]\\r\\n]+]")
+        fun numbersInQuote(text: String): List<String> =
+            numberTokens(INLINE_CITATION.replace(text, ""))
 
         fun selfVerificationClaim(text: String) = SELF_CHECK.containsMatchIn(text)
         fun isComparison(text: String) = COMPARISON.containsMatchIn(text)
