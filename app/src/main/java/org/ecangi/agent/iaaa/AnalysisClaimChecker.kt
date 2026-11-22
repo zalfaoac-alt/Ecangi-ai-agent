@@ -19,10 +19,16 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
         val objects = (0 until items.length()).map {
             items.optJSONObject(it) ?: throw JSONException("Object required")
         }
-        val prelim = objects.map { obj ->
-            when (val type = if (obj.has("type")) obj.optString("type") else "fact") {
-                "fact" -> fact(obj, sources)
-                "calc" -> calc(obj)
+        // Facts may appear anywhere in this answer; calculated values require earlier calcs.
+        val facts = objects.map { obj ->
+            if ((if (obj.has("type")) obj.optString("type") else "fact") == "fact")
+                fact(obj, sources) else null
+        }
+        val prelim = mutableListOf<Verdict>()
+        objects.forEachIndexed { index, obj ->
+            prelim += when (val type = if (obj.has("type")) obj.optString("type") else "fact") {
+                "fact" -> facts[index]!!
+                "calc" -> calc(obj, facts.filterNotNull() + prelim)
                 "analysis" -> analysisShape(obj)
                 else -> throw JSONException("Unsupported type: $type")
             }
@@ -72,17 +78,30 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
         else Verdict("fact", text, false, result.reason)
     }
 
-    private fun calc(obj: JSONObject): Verdict {
+    private fun calc(obj: JSONObject, available: List<Verdict>): Verdict {
         exactKeys(obj, "type", "expression", "result")
         val expression = obj.get("expression") as? String ?: throw JSONException("Bad expression")
         val numeric = obj.get("result") as? Number ?: throw JSONException("Bad result")
         val result = numeric.toDouble()
-        val recomputed = try { Arithmetic(expression).calculate() } catch (_: Exception) { null }
+        val arithmetic = Arithmetic(expression)
+        val recomputed = try { arithmetic.calculate() } catch (_: Exception) { null }
         val matches = result.isFinite() && recomputed != null &&
             kotlin.math.abs(recomputed - result) <= 1e-9 * maxOf(1.0, kotlin.math.abs(recomputed))
-        return Verdict("calc", "$expression = $numeric", matches,
-            reason = if (matches) null else "calc_mismatch", expression = expression,
-            result = result)
+        val approved = available.filter { it.supported }.flatMap { row ->
+            when (row.type) {
+                "fact" -> numberTokens(row.quote.orEmpty())
+                "calc" -> numberTokens(plainResult(row.result!!))
+                else -> emptyList()
+            }
+        }.toSet() + setOf("100", "1000")
+        val operandsSupported = matches && arithmetic.operands.all { it in approved }
+        val reason = when {
+            !matches -> "calc_mismatch"
+            !operandsSupported -> "calc_unsupported_operand"
+            else -> null
+        }
+        return Verdict("calc", "$expression = $numeric", reason == null,
+            reason = reason, expression = expression, result = result)
     }
 
     private fun analysisShape(obj: JSONObject): Verdict {
@@ -117,19 +136,25 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
     private fun numbersInBasis(text: String, basis: List<Verdict>): Boolean {
         val approved = basis.flatMap { row ->
             if (row.type == "fact") numberTokens(row.quote.orEmpty())
-            else numberTokens(row.result?.toString().orEmpty())
+            else numberTokens(row.result?.let(::plainResult).orEmpty())
         }.toSet()
         return numberTokens(text).all { it in approved }
     }
 
     companion object {
         private val COMPARISON = Regex(
-            "(?iu)(بينما|مقارنة|يختلف|يتفق|أكثر\\s+من|أقل\\s+من|\\b(?:compared|whereas|more than|less than|unlike)\\b)"
+            "(?iu)(بينما|مقارنة|يختلف|يتفق|أكثر\\s+من|أقل\\s+من|" +
+                "أكبر|أصغر|أعلى|أدنى|أكثر|أقل|يفوق|تفوق|مقابل|في حين|على عكس|بخلاف|" +
+                "\\b(?:compared|whereas|more than|less than|unlike|higher|lower|greater|fewer)\\b)"
         )
         private val SELF_CHECK = Regex(
             "(?iu)(تحققت|تحققنا|راجعت|راجعنا|اطلعت|فحصت|قمنا بالتحقق|\\b(?:i|we) (?:verified|checked|reviewed)\\b)"
         )
-        private val NUMBERS = Regex("[+-]?[\\p{Nd}]+(?:[.,٫][\\p{Nd}]+)?(?:[/⁄][\\p{Nd}]+(?:[.,٫][\\p{Nd}]+)?)?[%٪]?")
+        private val NUMBERS = Regex(
+            "[+-]?(?:[\\p{Nd}]{1,3}(?:[,٬][\\p{Nd}]{3})+|[\\p{Nd}]+)" +
+                "(?:[.,٫][\\p{Nd}]+)?(?:[/⁄][\\p{Nd}]+(?:[.,٫][\\p{Nd}]+)?)?\\s*[%٪]?"
+        )
+        private val GROUPED = Regex("[0-9]{1,3}(?:[,٬][0-9]{3})+(?:[.٫][0-9]+)?")
 
         fun selfVerificationClaim(text: String) = SELF_CHECK.containsMatchIn(text)
         fun isComparison(text: String) = COMPARISON.containsMatchIn(text)
@@ -137,29 +162,33 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
             canonicalNumber(it.value)
         }.toList()
 
+        private fun plainResult(value: Double): String =
+            BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+
         private fun canonicalNumber(raw: String): String? = try {
-            val digits = buildString {
-                for (c in raw) append(when {
-                    Character.digit(c, 10) in 0..9 -> Character.digit(c, 10).toString()
-                    c == '٫' || c == ',' -> "."
-                    c == '⁄' -> "/"
-                    c == '٪' -> "%"
-                    else -> c.toString()
-                })
+            val ascii = buildString {
+                for (c in raw.trim().removeSuffix("%").removeSuffix("٪").trimEnd())
+                    append(when {
+                        Character.digit(c, 10) in 0..9 -> Character.digit(c, 10).toString()
+                        c == '⁄' -> "/"
+                        else -> c.toString()
+                    })
             }
-            val percent = digits.endsWith('%')
-            val value = digits.removeSuffix("%")
-            val pieces = value.split('/')
-            val number = if (pieces.size == 2) BigDecimal(pieces[0]).divide(
-                BigDecimal(pieces[1]), MathContext.DECIMAL64) else BigDecimal(value)
-            val adjusted = if (percent) number.divide(BigDecimal(100)) else number
-            adjusted.stripTrailingZeros().toPlainString()
+            val normalized = ascii.split('/').map { part ->
+                (if (GROUPED.matches(part)) part.replace(",", "").replace("٬", "")
+                 else part.replace("٬", "").replace(",", ".")).replace('٫', '.')
+            }
+            val value = if (normalized.size == 2) BigDecimal(normalized[0]).divide(
+                BigDecimal(normalized[1]), MathContext.DECIMAL64)
+            else BigDecimal(normalized.single())
+            value.stripTrailingZeros().toPlainString()
         } catch (_: Exception) { null }
     }
 
     /** Basic arithmetic grammar, using exactly the four operations of ArithmeticNativeTool. */
     private class Arithmetic(private val source: String) {
         private var position = 0
+        val operands = mutableListOf<String>()
         private fun skip() { while (position < source.length && source[position].isWhitespace()) position++ }
         private fun consume(c: Char): Boolean {
             skip()
@@ -190,14 +219,24 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
         }
         private fun factor(): Double {
             skip()
-            if (consume('+')) return factor()
-            if (consume('-')) return -factor()
-            if (consume('(')) { val result = sum(); require(consume(')')); return result }
+            var sign = 1
+            while (true) {
+                when {
+                    consume('+') -> Unit
+                    consume('-') -> sign = -sign
+                    else -> break
+                }
+            }
+            if (consume('(')) { val value = sum(); require(consume(')')); return sign * value }
+            skip()
             val start = position
-            while (position < source.length && (source[position].isDigit() || source[position] == '.'))
-                position++
+            while (position < source.length && (source[position].isDigit() ||
+                    source[position] in charArrayOf('.', ',', '٬', '٫'))) position++
             require(position > start)
-            return source.substring(start, position).toDouble().also { require(it.isFinite()) }
+            val token = (if (sign < 0) "-" else "") + source.substring(start, position)
+            val normalized = canonicalNumber(token) ?: error("Invalid number")
+            operands += normalized
+            return normalized.toDouble().also { require(it.isFinite()) }
         }
         private fun operate(op: String, a: Double, b: Double): Double {
             require(a.isFinite() && b.isFinite())
