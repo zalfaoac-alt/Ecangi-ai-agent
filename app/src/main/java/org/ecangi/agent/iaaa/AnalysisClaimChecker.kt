@@ -1,0 +1,215 @@
+package org.ecangi.agent.iaaa
+
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.math.BigDecimal
+import java.math.MathContext
+
+/** Checks evidence dependencies in one answer; no page text is stored or fetched here. */
+class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = SourceSupportChecker()) {
+    data class Verdict(
+        val type: String, val text: String, val supported: Boolean,
+        val reason: String? = null, val quote: String? = null,
+        val sourceId: String? = null, val basis: List<Int> = emptyList(),
+        val expression: String? = null, val result: Double? = null
+    )
+
+    fun verify(items: JSONArray, sources: Map<String, String>): List<Verdict> {
+        val objects = (0 until items.length()).map {
+            items.optJSONObject(it) ?: throw JSONException("Object required")
+        }
+        val prelim = objects.map { obj ->
+            when (val type = if (obj.has("type")) obj.optString("type") else "fact") {
+                "fact" -> fact(obj, sources)
+                "calc" -> calc(obj)
+                "analysis" -> analysisShape(obj)
+                else -> throw JSONException("Unsupported type: $type")
+            }
+        }
+        return prelim.mapIndexed { index, row ->
+            if (row.type != "analysis") row else verifyAnalysis(row, index, prelim)
+        }
+    }
+
+    private fun exactKeys(obj: JSONObject, vararg names: String) {
+        if (obj.length() != names.size || names.any { !obj.has(it) })
+            throw JSONException("Unexpected fields")
+    }
+
+    private fun fact(obj: JSONObject, sources: Map<String, String>): Verdict {
+        if (obj.has("type")) exactKeys(obj, "type", "text", "quote", "sourceId")
+        else exactKeys(obj, "text", "quote", "sourceId")
+        val text = obj.get("text") as? String ?: throw JSONException("text must be string")
+        if (text.isBlank()) throw JSONException("Blank fact")
+        val quote = when (val value = obj.get("quote")) {
+            JSONObject.NULL -> null
+            is String -> value
+            else -> throw JSONException("Bad quote")
+        }
+        val id = when (val value = obj.get("sourceId")) {
+            JSONObject.NULL -> null
+            is String -> value
+            else -> throw JSONException("Bad sourceId")
+        }
+        val reason = when {
+            selfVerificationClaim(text) -> "unverified_claim"
+            quote.isNullOrBlank() -> "missing_quote"
+            id.isNullOrBlank() -> "missing_source_id"
+            !AnswerSourceFlow.UUID_PATTERN.matches(id) || !sources.containsKey(id) -> "unknown_source"
+            // Explicitly typed facts obey the new byte-for-byte contract.
+            obj.has("type") && text != quote -> "text_not_quote"
+            // Older untyped facts retain the legacy normalized-containing-quote behavior.
+            !sourceChecker.textContainsQuote(text, quote) &&
+                !sourceChecker.textContainsQuote(text.replace('ة', 'ه'), quote.replace('ة', 'ه')) ->
+                    "text_not_quote"
+            else -> null
+        }
+        if (reason != null) return Verdict("fact", text, false, reason)
+        val result = sourceChecker.checkLiteralQuote(id!!, quote!!, sources)
+        return if (result.status == "SUPPORTED") Verdict("fact", text, true,
+            quote = result.quote, sourceId = result.sourceId)
+        else Verdict("fact", text, false, result.reason)
+    }
+
+    private fun calc(obj: JSONObject): Verdict {
+        exactKeys(obj, "type", "expression", "result")
+        val expression = obj.get("expression") as? String ?: throw JSONException("Bad expression")
+        val numeric = obj.get("result") as? Number ?: throw JSONException("Bad result")
+        val result = numeric.toDouble()
+        val recomputed = try { Arithmetic(expression).calculate() } catch (_: Exception) { null }
+        val matches = result.isFinite() && recomputed != null &&
+            kotlin.math.abs(recomputed - result) <= 1e-9 * maxOf(1.0, kotlin.math.abs(recomputed))
+        return Verdict("calc", "$expression = $numeric", matches,
+            reason = if (matches) null else "calc_mismatch", expression = expression,
+            result = result)
+    }
+
+    private fun analysisShape(obj: JSONObject): Verdict {
+        exactKeys(obj, "type", "text", "basis")
+        val text = obj.get("text") as? String ?: throw JSONException("Bad analysis text")
+        if (text.isBlank()) throw JSONException("Blank analysis")
+        val array = obj.get("basis") as? JSONArray ?: throw JSONException("Bad basis")
+        val indices = (0 until array.length()).map { at ->
+            val number = array.get(at)
+            if (number !is Int || number < 0) throw JSONException("Basis index is not an integer")
+            number
+        }
+        return Verdict("analysis", text, false, basis = indices)
+    }
+
+    private fun verifyAnalysis(row: Verdict, position: Int, all: List<Verdict>): Verdict {
+        val basis = row.basis.mapNotNull { all.getOrNull(it) }
+        val reason = when {
+            row.basis.isEmpty() || basis.size != row.basis.size ||
+                row.basis.any { it == position || it >= all.size } ||
+                basis.any { it.type == "analysis" || !it.supported } -> "analysis_unsupported_basis"
+            selfVerificationClaim(row.text) -> "unverified_claim"
+            isComparison(row.text) && basis.filter { it.type == "fact" }
+                .mapNotNull { it.sourceId }.distinct().size < 2 ->
+                    "analysis_single_source_comparison"
+            !numbersInBasis(row.text, basis) -> "number_not_in_basis"
+            else -> null
+        }
+        return row.copy(supported = reason == null, reason = reason)
+    }
+
+    private fun numbersInBasis(text: String, basis: List<Verdict>): Boolean {
+        val approved = basis.flatMap { row ->
+            if (row.type == "fact") numberTokens(row.quote.orEmpty())
+            else numberTokens(row.result?.toString().orEmpty())
+        }.toSet()
+        return numberTokens(text).all { it in approved }
+    }
+
+    companion object {
+        private val COMPARISON = Regex(
+            "(?iu)(بينما|مقارنة|يختلف|يتفق|أكثر\\s+من|أقل\\s+من|\\b(?:compared|whereas|more than|less than|unlike)\\b)"
+        )
+        private val SELF_CHECK = Regex(
+            "(?iu)(تحققت|تحققنا|راجعت|راجعنا|اطلعت|فحصت|قمنا بالتحقق|\\b(?:i|we) (?:verified|checked|reviewed)\\b)"
+        )
+        private val NUMBERS = Regex("[+-]?[\\p{Nd}]+(?:[.,٫][\\p{Nd}]+)?(?:[/⁄][\\p{Nd}]+(?:[.,٫][\\p{Nd}]+)?)?[%٪]?")
+
+        fun selfVerificationClaim(text: String) = SELF_CHECK.containsMatchIn(text)
+        fun isComparison(text: String) = COMPARISON.containsMatchIn(text)
+        fun numberTokens(text: String): List<String> = NUMBERS.findAll(text).mapNotNull {
+            canonicalNumber(it.value)
+        }.toList()
+
+        private fun canonicalNumber(raw: String): String? = try {
+            val digits = buildString {
+                for (c in raw) append(when {
+                    Character.digit(c, 10) in 0..9 -> Character.digit(c, 10).toString()
+                    c == '٫' || c == ',' -> "."
+                    c == '⁄' -> "/"
+                    c == '٪' -> "%"
+                    else -> c.toString()
+                })
+            }
+            val percent = digits.endsWith('%')
+            val value = digits.removeSuffix("%")
+            val pieces = value.split('/')
+            val number = if (pieces.size == 2) BigDecimal(pieces[0]).divide(
+                BigDecimal(pieces[1]), MathContext.DECIMAL64) else BigDecimal(value)
+            val adjusted = if (percent) number.divide(BigDecimal(100)) else number
+            adjusted.stripTrailingZeros().toPlainString()
+        } catch (_: Exception) { null }
+    }
+
+    /** Basic arithmetic grammar, using exactly the four operations of ArithmeticNativeTool. */
+    private class Arithmetic(private val source: String) {
+        private var position = 0
+        private fun skip() { while (position < source.length && source[position].isWhitespace()) position++ }
+        private fun consume(c: Char): Boolean {
+            skip()
+            if (position < source.length && source[position] == c) { position++; return true }
+            return false
+        }
+        fun calculate(): Double {
+            val value = sum()
+            skip()
+            require(position == source.length && value.isFinite())
+            return value
+        }
+        private fun sum(): Double {
+            var value = term()
+            while (true) value = when {
+                consume('+') -> operate("add", value, term())
+                consume('-') -> operate("subtract", value, term())
+                else -> return value
+            }
+        }
+        private fun term(): Double {
+            var value = factor()
+            while (true) value = when {
+                consume('*') || consume('×') -> operate("multiply", value, factor())
+                consume('/') || consume('÷') -> operate("divide", value, factor())
+                else -> return value
+            }
+        }
+        private fun factor(): Double {
+            skip()
+            if (consume('+')) return factor()
+            if (consume('-')) return -factor()
+            if (consume('(')) { val result = sum(); require(consume(')')); return result }
+            val start = position
+            while (position < source.length && (source[position].isDigit() || source[position] == '.'))
+                position++
+            require(position > start)
+            return source.substring(start, position).toDouble().also { require(it.isFinite()) }
+        }
+        private fun operate(op: String, a: Double, b: Double): Double {
+            require(a.isFinite() && b.isFinite())
+            val result = when (op) {
+                "add" -> a + b
+                "subtract" -> a - b
+                "multiply" -> a * b
+                "divide" -> { require(b != 0.0); a / b }
+                else -> error("Unsupported operation")
+            }
+            require(result.isFinite())
+            return result
+        }
+    }
+}

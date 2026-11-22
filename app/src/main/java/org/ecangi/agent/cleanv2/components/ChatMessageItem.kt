@@ -4,8 +4,10 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.VolumeUp
@@ -22,24 +24,60 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import org.ecangi.agent.iaaa.AnswerSourceFlow
+import org.ecangi.agent.iaaa.SourceLedger
 
 data class ChatMessage(val role: String, val content: String, val timestamp: Long = System.currentTimeMillis())
 
 internal fun isUserMessage(message: ChatMessage): Boolean = message.role == "user"
+internal fun shouldShowTimestamp(allowed: Boolean) = allowed
+internal fun visibleEvidence(lines: List<AnswerSourceFlow.Line>) = lines
+    .filter { it.type != "calc" }.joinToString("\n") { it.text }
+
+/** Export includes only ledger URLs, never model-invented links or fetched page bodies. */
+internal fun buildEvidenceExport(
+    lines: List<AnswerSourceFlow.Line>?, fallback: String,
+    urls: Map<String, String>
+): String {
+    if (lines == null) return "النوع: غير موثّق\nالنص: $fallback\nالسبب: no_structured_evidence"
+    return lines.mapIndexed { index, line ->
+        buildString {
+            append("#${index + 1}\nالنوع: ${line.type}\n")
+            append("النص: ${line.text}\n")
+            append("الحالة: ${if (line.status == AnswerSourceFlow.Status.SUPPORTED) "مدعوم" else "غير موثّق"}\n")
+            append("الاقتباس: ${line.quote ?: "غير متوفر"}\n")
+            append("المصدر: ${line.sourceId ?: "غير متوفر"}\n")
+            append("الرابط: ${line.sourceId?.let { urls[it] } ?: "غير متوفر"}\n")
+            if (line.type == "calc") append("العملية: ${line.expression}\nالنتيجة: ${line.result}\n")
+            if (line.type == "analysis") append("basis (0-based): ${line.basis.joinToString(", ")}\n")
+            append("سبب الرفض: ${line.reason ?: "لا يوجد"}")
+        }
+    }.joinToString("\n\n")
+}
 
 @Composable
 fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
-                    sourceLines: List<AnswerSourceFlow.Line>? = null) {
+                    sourceLines: List<AnswerSourceFlow.Line>? = null,
+                    showTimestamp: Boolean = true) {
     val isUser = isUserMessage(message)
     val visibleContent = if (isUser) message.content else
-        sourceLines?.joinToString("\n") { it.text } ?: AnswerSourceFlow.stripMarkdown(message.content)
+        sourceLines?.let(::visibleEvidence) ?: AnswerSourceFlow.stripMarkdown(message.content)
     var selectedQuote by remember(message) { mutableStateOf<AnswerSourceFlow.Line?>(null) }
+    var selectedAnalysis by remember(message) { mutableStateOf<AnswerSourceFlow.Line?>(null) }
     val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(message.timestamp))
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    val copy = {
+    val urls = remember(context, sourceLines) {
+        if (sourceLines == null) emptyMap() else runCatching {
+            SourceLedger(context.applicationContext.filesDir).list().associate { it.sourceId to it.url }
+        }.getOrDefault(emptyMap())
+    }
+    val copy: () -> Unit = {
         clipboard.setText(AnnotatedString(visibleContent))
         Toast.makeText(context, "تم النسخ", Toast.LENGTH_SHORT).show()
+    }
+    val copyEvidence: () -> Unit = {
+        clipboard.setText(AnnotatedString(buildEvidenceExport(sourceLines, visibleContent, urls)))
+        Toast.makeText(context, "تم النسخ مع المصادر", Toast.LENGTH_SHORT).show()
     }
 
     if (isUser) {
@@ -53,7 +91,8 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(time, style = MaterialTheme.typography.labelSmall,
+                if (shouldShowTimestamp(showTimestamp)) Text(time,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(16.dp))
@@ -62,30 +101,37 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
         }
     } else {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-            if (sourceLines == null) {
-                SelectionContainer {
-                    Text(visibleContent, color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(vertical = 8.dp))
-                }
-            } else {
-                Column {
-                    sourceLines.forEach { line ->
-                        if (line.status == AnswerSourceFlow.Status.SUPPORTED) {
+            if (sourceLines == null) SelectionContainer {
+                Text(visibleContent, color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(vertical = 8.dp))
+            } else Column {
+                sourceLines.filter { it.type != "calc" }.forEach { line ->
+                    when {
+                        line.type == "analysis" && line.status == AnswerSourceFlow.Status.SUPPORTED -> {
+                            Column(Modifier.clickable { selectedAnalysis = line }.padding(vertical = 6.dp)) {
+                                Surface(color = MaterialTheme.colorScheme.tertiaryContainer,
+                                    shape = RoundedCornerShape(6.dp)) {
+                                    Text("تحليل", modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text(line.text, style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                        line.type == "fact" && line.status == AnswerSourceFlow.Status.SUPPORTED ->
                             Text(line.text, color = MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.bodyLarge,
                                 modifier = Modifier.clickable { selectedQuote = line }
                                     .padding(vertical = 6.dp))
-                        } else {
-                            Column(Modifier.padding(vertical = 6.dp)) {
-                                SelectionContainer {
-                                    Text(line.text.ifBlank { "[source]" },
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        style = MaterialTheme.typography.bodyLarge)
-                                }
-                                Text("غير موثّق", color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.labelSmall)
+                        else -> Column(Modifier.padding(vertical = 6.dp)) {
+                            SelectionContainer {
+                                Text(line.text.ifBlank { "[source]" },
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    style = MaterialTheme.typography.bodyLarge)
                             }
+                            Text("غير موثّق", color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -94,23 +140,41 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                 IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(16.dp))
                 }
-                IconButton(onClick = { onSpeak(visibleContent) },
-                    modifier = Modifier.size(36.dp)) {
+                TextButton(onClick = copyEvidence) { Text("نسخ مع المصادر") }
+                IconButton(onClick = { onSpeak(visibleContent) }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.VolumeUp, "Listen", Modifier.size(18.dp))
                 }
-                Text(time, style = MaterialTheme.typography.labelSmall,
+                if (shouldShowTimestamp(showTimestamp)) Text(time,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
     selectedQuote?.let { source ->
-        AlertDialog(
-            onDismissRequest = { selectedQuote = null },
+        AlertDialog(onDismissRequest = { selectedQuote = null },
             title = { Text("اقتباس من المصدر") },
-            text = { Text("المصدر: " + source.sourceId + "\n" + source.quote) },
-            confirmButton = {
-                TextButton(onClick = { selectedQuote = null }) { Text("إغلاق") }
-            }
-        )
+            text = { Text("المصدر: ${source.sourceId}\n${source.quote}\n${source.sourceId?.let { urls[it] } ?: ""}") },
+            confirmButton = { TextButton(onClick = { selectedQuote = null }) { Text("إغلاق") } })
+    }
+    selectedAnalysis?.let { analysis ->
+        AlertDialog(onDismissRequest = { selectedAnalysis = null },
+            title = { Text("أساس التحليل") },
+            text = { Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                analysis.basis.forEach { index ->
+                    val item = sourceLines?.getOrNull(index)
+                    if (item != null) {
+                        Text("#${index + 1} · ${if (item.type == "calc") "حساب" else "حقيقة"}",
+                            style = MaterialTheme.typography.titleSmall)
+                        if (item.type == "calc") Text("${item.expression} = ${item.result}")
+                        else {
+                            Text(item.quote.orEmpty())
+                            Text(item.sourceId?.let { urls[it] } ?: item.sourceId.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
+            } },
+            confirmButton = { TextButton(onClick = { selectedAnalysis = null }) { Text("إغلاق") } })
     }
 }

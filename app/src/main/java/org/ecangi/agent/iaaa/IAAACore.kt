@@ -67,7 +67,22 @@ class NativeToolOrchestrator(
             "If evidence is insufficient, use null quote and null sourceId for that claim. " +
             "The final answer MUST be ONLY a JSON array of objects: " +
             "{\"text\":\"displayed statement\",\"quote\":\"exact contiguous source quotation\",\"sourceId\":\"UUID\"}. " +
-            "Each object must contain exactly text, quote, sourceId. " +
+            "Legacy fact objects each contain exactly text, quote, sourceId. " +
+            "New objects use exactly one of three types: " +
+            "{\"type\":\"fact\",\"text\":...,\"quote\":...,\"sourceId\":...}, " +
+            "{\"type\":\"calc\",\"expression\":...,\"result\":number}, " +
+            "{\"type\":\"analysis\",\"text\":...,\"basis\":[0-based indexes]}. " +
+            "For supported typed facts text equals quote character-for-character. " +
+            "Analysis basis must reference supported fact or correct calc elements within this array, " +
+            "never an analysis. Comparisons need at least two facts with different sourceIds. " +
+            "Every analysis number must be present in its basis source quotes or calc results. " +
+            "For every calculation use the arithmetic tool and represent the expression and " +
+            "numerical result in a calc element. Decompose research into subquestions first. " +
+            "For important or disputed claims read at least two independent primary sources. " +
+            "If sources conflict, create an analysis supported by both conflicting facts; " +
+            "never silently choose a side. Include the counterargument when sources provide it. " +
+            "If evidence is insufficient, state the limitation in an analysis based only on " +
+            "the evidence actually obtained; never fill gaps from memory. " +
             "When there is no supporting verbatim quotation, use " +
             "{\"text\":\"unverified statement\",\"quote\":null,\"sourceId\":null}. " +
             "Copy quote verbatim from one contiguous span of the read_web_page full source text; " +
@@ -124,7 +139,10 @@ class NativeToolOrchestrator(
                         "Your last JSON answer failed verification (reason: $reason). " +
                         "Retry exactly once. Return only corrected JSON using the existing " +
                         "read_web_page observations; text must be identical to quote for " +
-                        "supported claims, and quote must be one complete source sentence."))
+                        "supported claims, and quote must be one complete source sentence. " +
+                        "For calc recalculate the expression; for analysis provide valid 0-based " +
+                        "basis indexes, two independent sources for comparisons and only numbers " +
+                        "in the basis. Do not make self-verification claims."))
                     // Corrective retry is exactly one provider call: no tools, no transport retry.
                     val revision = try {
                         provider.complete(corrected, JSONArray(), "none")

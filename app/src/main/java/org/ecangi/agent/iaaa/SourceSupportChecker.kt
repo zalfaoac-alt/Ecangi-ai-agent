@@ -22,6 +22,8 @@ class SourceSupportChecker {
         sourceTextsById: Map<String, String>
     ): Result {
         if (quote.isBlank()) return Result("UNSUPPORTED", "missing_quote", null, null)
+        if (quote.trimEnd().endsWith(':') || quote.trimEnd().endsWith('：'))
+            return Result("UNSUPPORTED", "quote_incomplete", null, null)
         val target = normalize(quote).text
         if (target.length < 20) return Result("UNSUPPORTED", "quote_too_short", null, null)
         val source = sourceTextsById[sourceId]

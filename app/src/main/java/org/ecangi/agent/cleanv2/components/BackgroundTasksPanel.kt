@@ -36,6 +36,9 @@ internal fun completedTasks(tasks: List<BackgroundTaskStore.Task>) = tasks.filte
 internal fun cancelledTasks(tasks: List<BackgroundTaskStore.Task>) = tasks.filter {
     it.state == BackgroundTaskStore.State.CANCELLED
 }
+internal fun taskTitle(task: BackgroundTaskStore.Task): String =
+    task.steps.firstOrNull()?.instruction.orEmpty()
+internal fun checkpointShowsChatTimestamp() = false
 internal fun approvedDeletionId(target: String?, confirmed: Boolean): String? =
     target?.takeIf { confirmed }
 /** Input busy state belongs exclusively to normal conversation, never WorkManager. */
@@ -149,8 +152,7 @@ fun BackgroundTasksPanel(
                     }
                     items(incompleteTasks(tasks), key = { it.id }) { task ->
                         Column(Modifier.padding(bottom = 12.dp)) {
-                            Text(task.steps.firstOrNull()?.instruction.orEmpty(),
-                                style = MaterialTheme.typography.titleSmall)
+                            Text(taskTitle(task), style = MaterialTheme.typography.titleSmall)
                             Text("${task.state.name} · الخطوة ${task.next + 1} من ${task.steps.size}")
                             task.errorCode?.let { Text("السبب: $it") }
                             Row {
@@ -173,6 +175,7 @@ fun BackgroundTasksPanel(
                     }
                     items(cancelledTasks(tasks), key = { it.id }) { task ->
                         Column(Modifier.padding(bottom = 12.dp)) {
+                            Text(taskTitle(task), style = MaterialTheme.typography.titleSmall)
                             Text("أُوقفت · ${task.next} من ${task.steps.size} خطوات",
                                 style = MaterialTheme.typography.titleSmall)
                             StepCheckpoints(task)
@@ -184,6 +187,7 @@ fun BackgroundTasksPanel(
                     }
                     items(completedTasks(tasks), key = { it.id }) { task ->
                         Column(Modifier.padding(bottom = 12.dp)) {
+                            Text(taskTitle(task), style = MaterialTheme.typography.titleSmall)
                             Text("مكتملة · ${task.steps.size} خطوات",
                                 style = MaterialTheme.typography.titleSmall)
                             StepCheckpoints(task)
@@ -219,7 +223,7 @@ private fun StepCheckpoints(task: BackgroundTaskStore.Task) {
         }
         if (lines.isNotEmpty()) ChatMessageItem(
             ChatMessage("assistant", step.answer.orEmpty()),
-            onSpeak = {}, sourceLines = lines
+            onSpeak = {}, sourceLines = lines, showTimestamp = checkpointShowsChatTimestamp()
         )
         if (step.discarded > 0) Text("حُذفت ${step.discarded} جمل غير موثّقة")
         Spacer(Modifier.height(8.dp))

@@ -228,4 +228,26 @@ class ModelResponseFixturesTest {
             fail("Unverified self-claim must never appear as a verified result")
         } catch (_: IllegalArgumentException) { }
     }
+
+    @Test fun incompleteColonQuoteReturnsSpecificReason() {
+        val text = "The detailed report lists its primary findings:"
+        val json = JSONArray().put(JSONObject().put("text", text).put("quote", text)
+            .put("sourceId", id)).toString()
+        val outcome = flow.verifyClaims(json, mapOf(id to text))
+        assertNull(outcome.lines)
+        assertTrue(outcome.displayText.contains("quote_incomplete"))
+    }
+
+    @Test fun typedFactAndAnalysisArrayPreservesBasisIndexes() {
+        val raw = JSONArray().put(JSONObject().put("type", "fact")
+            .put("text", quote).put("quote", quote).put("sourceId", id))
+            .put(JSONObject().put("type", "analysis")
+                .put("text", "الاستنتاج مرتبط بالمصدر.")
+                .put("basis", JSONArray().put(0))).toString()
+        val lines = flow.verifyClaims(raw, sources).lines!!
+        assertEquals(2, lines.size)
+        assertEquals(AnswerSourceFlow.Status.SUPPORTED, lines[0].status)
+        assertEquals(AnswerSourceFlow.Status.SUPPORTED, lines[1].status)
+        assertEquals(listOf(0), lines[1].basis)
+    }
 }

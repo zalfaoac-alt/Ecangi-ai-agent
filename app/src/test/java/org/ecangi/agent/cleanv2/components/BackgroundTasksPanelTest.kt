@@ -79,4 +79,20 @@ class BackgroundTasksPanelTest {
         assertNotEquals(first, completedAtLabel(1_700_000_600_000L))
         assertNull(completedAtLabel(null))
     }
+
+    @Test fun cancelledTaskHasTitleEvenBeforeAnyStepCompletes() {
+        val task = BackgroundTaskStore.Task("id", BackgroundTaskStore.State.CANCELLED,
+            listOf(BackgroundTaskStore.Step("s1", "First line of planned task"),
+                BackgroundTaskStore.Step("s2", "Second line")))
+        assertEquals("First line of planned task", taskTitle(task))
+        assertEquals(listOf(task), cancelledTasks(listOf(task)))
+        assertEquals(0, task.next)
+        assertTrue(task.steps.all { it.state == BackgroundTaskStore.StepState.PENDING })
+    }
+
+    @Test fun checkpointRendersCompletionTimeButNotChatTimestamp() {
+        assertFalse(checkpointShowsChatTimestamp())
+        assertFalse(shouldShowTimestamp(checkpointShowsChatTimestamp()))
+        assertNotNull(completedAtLabel(1_700_000_000_000L))
+    }
 }

@@ -229,4 +229,17 @@ class IAAACoreTest {
         assertEquals(8_000, JSONObject(otherMessage.getString("content")).getString("output").length)
     }
 
+
+    @Test fun promptRequiresThreeTypedRowsAndEvidenceBasedAnalysis() = runBlocking {
+        val provider = ScriptedProvider(listOf(ModelTurn("Acknowledged")))
+        core(provider).run("Please research competing explanations")
+        val system = provider.observed.first().getJSONObject(0).getString("content")
+        assertTrue(system.contains("\"type\":\"fact\""))
+        assertTrue(system.contains("\"type\":\"analysis\""))
+        assertTrue(system.contains("\"type\":\"calc\""))
+        assertTrue(system.contains("0-based indexes"))
+        assertTrue(system.contains("two independent primary sources"))
+        assertTrue(system.contains("never silently choose a side"))
+        assertTrue(system.contains("use the arithmetic tool"))
+    }
 }

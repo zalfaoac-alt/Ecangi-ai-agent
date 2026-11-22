@@ -14,4 +14,43 @@ class ChatMessageItemTest {
     @Test fun assistantMessageIsNotOutgoing() {
         assertFalse(isUserMessage(ChatMessage("assistant", "Answer", 25L)))
     }
+
+    @Test fun evidenceExportShowsTypesQuotesLinksBasisAndReasons() {
+        val id = "123e4567-e89b-12d3-a456-426614174000"
+        val lines = listOf(
+            org.ecangi.agent.iaaa.AnswerSourceFlow.Line(
+                "The data are publicly available.",
+                org.ecangi.agent.iaaa.AnswerSourceFlow.Status.SUPPORTED,
+                id, "The data are publicly available."),
+            org.ecangi.agent.iaaa.AnswerSourceFlow.Line(
+                "2 * 3 = 6", org.ecangi.agent.iaaa.AnswerSourceFlow.Status.SUPPORTED,
+                type = "calc", expression = "2 * 3", result = 6.0),
+            org.ecangi.agent.iaaa.AnswerSourceFlow.Line(
+                "Analysis is supported.",
+                org.ecangi.agent.iaaa.AnswerSourceFlow.Status.SUPPORTED,
+                type = "analysis", basis = listOf(0, 1)),
+            org.ecangi.agent.iaaa.AnswerSourceFlow.Line(
+                "An unsupported conclusion.",
+                org.ecangi.agent.iaaa.AnswerSourceFlow.Status.UNVERIFIED,
+                reason = "number_not_in_basis", type = "analysis")
+        )
+        val exported = buildEvidenceExport(lines, "fallback", mapOf(id to "https://example.org/page"))
+        org.junit.Assert.assertTrue(exported.contains("https://example.org/page"))
+        org.junit.Assert.assertTrue(exported.contains("basis (0-based): 0, 1"))
+        org.junit.Assert.assertTrue(exported.contains("الاقتباس: The data"))
+        org.junit.Assert.assertTrue(exported.contains("النوع: calc"))
+        org.junit.Assert.assertTrue(exported.contains("number_not_in_basis"))
+        org.junit.Assert.assertTrue(exported.contains("العملية: 2 * 3"))
+    }
+
+    @Test fun onlyAnalysisAndFactsAppearInVisibleMessage() {
+        val lines = listOf(
+            org.ecangi.agent.iaaa.AnswerSourceFlow.Line("hidden calculation",
+                org.ecangi.agent.iaaa.AnswerSourceFlow.Status.SUPPORTED, type = "calc"),
+            org.ecangi.agent.iaaa.AnswerSourceFlow.Line("visible analysis",
+                org.ecangi.agent.iaaa.AnswerSourceFlow.Status.SUPPORTED, type = "analysis"))
+        org.junit.Assert.assertEquals("visible analysis", visibleEvidence(lines))
+        org.junit.Assert.assertFalse(shouldShowTimestamp(false))
+        org.junit.Assert.assertTrue(shouldShowTimestamp(true))
+    }
 }

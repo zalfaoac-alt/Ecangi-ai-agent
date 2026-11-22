@@ -174,4 +174,17 @@ class SourceSupportCheckerTest {
         assertEquals("no_matching_quote", blank.reason)
         assertEquals("no_matching_quote", noIds.reason)
     }
+
+    @Test fun quoteEndingWithColonIsIncomplete() {
+        val quote = "The official report introduces the following findings:"
+        val result = checker.checkLiteralQuote(first, quote, mapOf(first to quote))
+        assertEquals("UNSUPPORTED", result.status)
+        assertEquals("quote_incomplete", result.reason)
+    }
+
+    @Test fun completeQuoteWithColonInsideIsAccepted() {
+        val quote = "Report summary: temperatures increased throughout the decade."
+        val result = checker.checkLiteralQuote(first, quote, mapOf(first to quote))
+        assertEquals("SUPPORTED", result.status)
+    }
 }

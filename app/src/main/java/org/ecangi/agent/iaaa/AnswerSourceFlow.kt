@@ -21,7 +21,11 @@ class AnswerSourceFlow(
         val status: Status,
         val sourceId: String? = null,
         val quote: String? = null,
-        val reason: String? = null
+        val reason: String? = null,
+        val type: String = "fact",
+        val basis: List<Int> = emptyList(),
+        val expression: String? = null,
+        val result: Double? = null
     )
 
     data class StructuredResult(val lines: List<Line>?, val displayText: String)
@@ -38,9 +42,13 @@ class AnswerSourceFlow(
         ensureRunning: () -> Unit = {}
     ): RetryResult {
         val initial = verifyClaims(raw, sources, ensureRunning)
-        if (initial.lines != null) return RetryResult(raw, initial, 0)
-        val reason = initial.displayText.substringAfter("(السبب: ", "json_parse_failed")
-            .substringBefore(')')
+        val reason = if (initial.lines == null)
+            initial.displayText.substringAfter("(السبب: ", "json_parse_failed").substringBefore(')')
+        else initial.lines.firstOrNull {
+            it.reason in setOf("analysis_unsupported_basis", "analysis_single_source_comparison",
+                "number_not_in_basis", "calc_mismatch", "quote_incomplete", "unverified_claim")
+        }?.reason
+        if (reason == null) return RetryResult(raw, initial, 0)
         ensureRunning()
         val revised = retry(reason)
         ensureRunning()
@@ -72,67 +80,32 @@ class AnswerSourceFlow(
         val end = unwrapped.lastIndexOf(']')
         if (start < 0 || end < start) return invalidJson(raw.length)
         val payload = unwrapped.substring(start, end + 1)
-        val claims = try {
+        val verdicts = try {
             val tokener = JSONTokener(payload)
             val array = tokener.nextValue() as? JSONArray ?: return invalidJson(raw.length)
             if (tokener.nextClean() != '\u0000' || array.length() == 0)
                 return invalidJson(raw.length)
-            (0 until array.length()).map { index ->
-                val item = array.optJSONObject(index) ?: return invalidJson(raw.length)
-                if (item.length() != 3 || !item.has("text") ||
-                    !item.has("quote") || !item.has("sourceId")) return invalidJson(raw.length)
-                val text = item.get("text") as? String ?: return invalidJson(raw.length)
-                if (text.isBlank()) return invalidJson(raw.length)
-                val rawQuote = item.get("quote")
-                val quote = when (rawQuote) {
-                    JSONObject.NULL -> null
-                    is String -> rawQuote
-                    else -> return invalidJson(raw.length)
-                }
-                val rawId = item.get("sourceId")
-                val id = when (rawId) {
-                    JSONObject.NULL -> null
-                    is String -> rawId
-                    else -> return invalidJson(raw.length)
-                }
-                Triple(stripMarkdown(text), quote, id)
-            }
+            AnalysisClaimChecker(checker).verify(array, sources)
         } catch (_: JSONException) {
             return invalidJson(raw.length)
         }
-
-        val lines = claims.map { (text, quote, id) ->
+        val lines = verdicts.map { row ->
             ensureRunning()
-            when {
-                quote.isNullOrBlank() ->
-                    Line(text, Status.UNVERIFIED, reason = "missing_quote")
-                id.isNullOrBlank() ->
-                    Line(text, Status.UNVERIFIED, reason = "missing_source_id")
-                !UUID_PATTERN.matches(id) || !sources.containsKey(id) ->
-                    Line(text, Status.UNVERIFIED, reason = "unknown_source")
-                !checker.textContainsQuote(text, quote) &&
-                    !checker.textContainsQuote(text.replace('ة', 'ه'), quote.replace('ة', 'ه')) ->
-                    Line(text, Status.UNVERIFIED, reason = "text_not_quote")
-                else -> {
-                    val result = checker.checkLiteralQuote(id, quote, sources)
-                    if (result.status == "SUPPORTED") {
-                        Line(text, Status.SUPPORTED, result.sourceId, result.quote)
-                    } else {
-                        Line(text, Status.UNVERIFIED, reason = result.reason)
-                    }
-                }
-            }
+            Line(stripMarkdown(row.text),
+                if (row.supported) Status.SUPPORTED else Status.UNVERIFIED,
+                row.sourceId, row.quote, row.reason, row.type,
+                row.basis, row.expression, row.result)
         }
         ensureRunning()
-        // Reject the entire answer on an evidence mismatch: never show the model claim.
-        val failed = lines.firstOrNull {
-            it.reason == "no_matching_quote" || it.reason == "text_not_quote" ||
-                it.reason == "quote_too_short"
+        // Preserve the existing fail-closed contract for invalid literal quotations.
+        val fatal = lines.firstOrNull {
+            it.reason in setOf("no_matching_quote", "text_not_quote", "quote_too_short",
+                "quote_incomplete")
         }
-        if (failed != null) {
-            return reject(if (failed.reason == "no_matching_quote") "quote_not_found" else failed.reason!!)
-        }
-        return StructuredResult(lines, lines.joinToString("\n") { it.text })
+        if (fatal != null) return reject(if (fatal.reason == "no_matching_quote")
+            "quote_not_found" else fatal.reason!!)
+        val visible = lines.filter { it.type != "calc" }.joinToString("\n") { it.text }
+        return StructuredResult(lines, visible)
     }
 
     /** Includes only successful read_web_page observations from this one request. */
