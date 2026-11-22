@@ -74,6 +74,7 @@ class AnswerSourceFlow(
         ensureRunning: () -> Unit = {}
     ): StructuredResult {
         ensureRunning()
+        if (raw == RESPONSE_TRUNCATED_MARKER) return reject("response_truncated")
         val unwrapped = raw.trim().removePrefix("```json").removePrefix("```")
             .removeSuffix("```").trim()
         val start = unwrapped.indexOf('[')
@@ -160,6 +161,7 @@ class AnswerSourceFlow(
         POST_PUNCTUATION_TAGS.replace(answer) { it.value + "\n" }
 
     companion object {
+        internal const val RESPONSE_TRUNCATED_MARKER = "\u0000IGNACIO_RESPONSE_TRUNCATED\u0000"
         // Formatting-only removal: source IDs and source texts are never rewritten.
         private val MARKDOWN_HEADING = Regex("""(?m)^[ \t]{0,3}#{1,6}[ \t]*""")
         fun stripMarkdown(text: String): String =

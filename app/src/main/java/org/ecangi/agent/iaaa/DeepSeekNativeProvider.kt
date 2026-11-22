@@ -31,7 +31,7 @@ class DeepSeekNativeProvider(
             val key = apiKey().trim()
             require(key.isNotBlank()) { "DeepSeek API key missing" }
             val body = JSONObject().put("model", model).put("messages", messages)
-                .put("max_tokens", 2048)
+                .put("max_tokens", 8192)
             if (tools.length() > 0) {
                 body.put("tools", tools)
                 body.put("tool_choice", toolChoice)
@@ -47,7 +47,10 @@ class DeepSeekNativeProvider(
                 val raw = response.body?.string() ?: throw IOException("Empty HTTP body")
                 val choice = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
                 val message = choice.getJSONObject("message")
-                val calls = message.optJSONArray("tool_calls") ?: JSONArray()
+                val finishReason = choice.optString("finish_reason").takeIf { it.isNotBlank() }
+                // A truncated tool-call payload is not safe to execute.
+                val calls = if (finishReason == "length") JSONArray()
+                    else message.optJSONArray("tool_calls") ?: JSONArray()
                 val parsed = (0 until calls.length()).map { index ->
                     val call = calls.getJSONObject(index)
                     require(call.getString("type") == "function")
@@ -59,7 +62,8 @@ class DeepSeekNativeProvider(
                     content = if (message.isNull("content")) null else message.optString("content", ""),
                     toolCalls = parsed,
                     reasoningContent = if (message.isNull("reasoning_content")) null
-                        else message.optString("reasoning_content", "")
+                        else message.optString("reasoning_content", ""),
+                    finishReason = finishReason
                 )
             }
         }

@@ -242,4 +242,61 @@ class IAAACoreTest {
         assertTrue(system.contains("never silently choose a side"))
         assertTrue(system.contains("use the arithmetic tool"))
     }
+
+    @Test fun truncatedResponseRequestsOneConciseCorrectionWithEvidenceRulesIntact() = runBlocking {
+        val concise = """[{"text":"Evidence not yet confirmed.","quote":null,"sourceId":null}]"""
+        val provider = ScriptedProvider(listOf(
+            ModelTurn("[{\"text\":", finishReason = "length"),
+            ModelTurn(concise, finishReason = "stop")))
+        val result = core(provider).run("Compare two primary sources")
+        assertEquals(2, provider.count)
+        assertEquals(concise, result.text)
+        assertEquals(2, result.modelRounds)
+        val correction = provider.observed[1].getJSONObject(provider.observed[1].length() - 1)
+            .getString("content")
+        assertTrue(correction.contains("fewer facts"))
+        assertTrue(correction.contains("shorter COMPLETE verbatim source sentences"))
+        assertTrue(correction.contains("Do not clip quotes or relax"))
+    }
+
+    @Test fun repeatedTruncationDisplaysResponseTruncatedInsteadOfJsonParseFailed() = runBlocking {
+        val provider = ScriptedProvider(listOf(
+            ModelTurn("[partial initial", finishReason = "length"),
+            ModelTurn("[partial retry", finishReason = "length")))
+        val answer = core(provider).run("Compare articles")
+        val display = AnswerSourceFlow().verifyClaims(answer.text, emptyMap())
+        assertEquals(2, provider.count)
+        assertEquals("تعذّر التحقق من الإجابة (السبب: response_truncated)", display.displayText)
+        assertFalse(display.displayText.contains("json_parse_failed"))
+        assertFalse(display.displayText.contains("partial"))
+    }
+
+    @Test fun truncationDuringNormalJsonCorrectionAlsoDisplaysSpecificReason() = runBlocking {
+        val provider = ScriptedProvider(listOf(
+            ModelTurn("[{bad json}]", finishReason = "stop"),
+            ModelTurn("[{\"text\":", finishReason = "length")))
+        val result = core(provider).run("Verify sources")
+        assertEquals(2, provider.count)
+        assertEquals("تعذّر التحقق من الإجابة (السبب: response_truncated)",
+            AnswerSourceFlow().verifyClaims(result.text, emptyMap()).displayText)
+    }
+
+    @Test fun stopFinishReasonDoesNotTriggerTruncationRetry() = runBlocking {
+        val valid = """[{"text":"Unverified.","quote":null,"sourceId":null}]"""
+        val provider = ScriptedProvider(listOf(ModelTurn(valid, finishReason = "stop")))
+        val result = core(provider).run("Investigate")
+        assertEquals(1, provider.count)
+        assertEquals(valid, result.text)
+    }
+
+    @Test fun truncatedCorrectionMustNotRunTools() = runBlocking {
+        val provider = ScriptedProvider(listOf(
+            ModelTurn("[partial", finishReason = "length"),
+            ModelTurn(null, listOf(NativeToolCall("x", "arithmetic", "{}")), finishReason = "tool_calls")))
+        val answer = core(provider).run("Research")
+        assertEquals(2, provider.count)
+        assertEquals("تعذّر التحقق من الإجابة (السبب: response_truncated)",
+            AnswerSourceFlow().verifyClaims(answer.text, emptyMap()).displayText)
+        assertTrue(answer.toolResults.isEmpty())
+    }
 }

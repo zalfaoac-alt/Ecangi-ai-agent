@@ -6,11 +6,10 @@ import org.json.JSONObject
 import java.time.ZonedDateTime
 import java.io.IOException
 import kotlinx.coroutines.delay
-
 /** New internal protocol. Does not depend on legacy ChatTransport or swarm classes. */
 data class NativeToolCall(val id: String, val name: String, val arguments: String)
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
-                     val reasoningContent: String? = null)
+                     val reasoningContent: String? = null, val finishReason: String? = null)
 data class ToolDefinition(val name: String, val description: String, val parameters: JSONObject)
 data class AgentAnswer(val text: String, val toolResults: List<ToolExecutionRecord>, val modelRounds: Int)
 data class ToolExecutionRecord(val id: String, val name: String, val success: Boolean, val output: String)
@@ -120,6 +119,22 @@ class NativeToolOrchestrator(
                 if (observations.isEmpty()) throw e
                 return partialAnswer(observations, round, "Model request failed: ${e.javaClass.simpleName}")
             }
+            if (reply.finishReason == "length") {
+                if (requireTool != null && !requiredSucceeded)
+                    throw IllegalStateException("Required tool was not executed: $requireTool")
+                val shorter = JSONArray(messages.toString()).put(JSONObject().put("role", "user")
+                    .put("content", "Your previous answer was truncated. Retry exactly once as " +
+                        "JSON only: fewer facts and shorter COMPLETE verbatim source sentences " +
+                        "(at least 20 normalized characters). Do not clip quotes or relax " +
+                        "source verification, calculation, or comparison rules."))
+                val revision = try { provider.complete(shorter, JSONArray(), "none") }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { ModelTurn(null, finishReason = "length") }
+                val revised = revision.content?.trim().orEmpty()
+                val safe = if (revision.finishReason == "length" || revision.toolCalls.isNotEmpty() ||
+                    revised.isEmpty()) AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER else revised
+                return AgentAnswer(safe, observations.toList(), round + 1)
+            }
             if (reply.toolCalls.isEmpty()) {
                 if (requireTool != null && !requiredSucceeded) {
                     throw IllegalStateException("Required tool was not executed: $requireTool")
@@ -151,7 +166,8 @@ class NativeToolOrchestrator(
                     } catch (_: Exception) {
                         ModelTurn(text)
                     }
-                    if (revision.toolCalls.isNotEmpty()) "" else revision.content?.trim().orEmpty()
+                    if (revision.finishReason == "length") AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER
+                    else if (revision.toolCalls.isNotEmpty()) "" else revision.content?.trim().orEmpty()
                 })
                 return AgentAnswer(checked.raw, observations.toList(),
                     round + checked.retries)
@@ -188,7 +204,6 @@ class NativeToolOrchestrator(
         }
         return partialAnswer(observations, maxRounds, "Research reached its tool-round limit")
     }
-
     /** Retry transient transport errors; cancellation and non-transport failures are not retried. */
     private suspend fun completeWithRetry(messages: JSONArray, definitions: JSONArray, choice: String): ModelTurn {
         var attempt = 0
@@ -205,7 +220,6 @@ class NativeToolOrchestrator(
             }
         }
     }
-
     /** Preserve evidence without presenting raw tool output as a verified research conclusion. */
     private fun partialAnswer(
         observations: List<ToolExecutionRecord>,

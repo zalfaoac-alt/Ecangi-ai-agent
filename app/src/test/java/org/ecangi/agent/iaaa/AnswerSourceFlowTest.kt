@@ -278,4 +278,10 @@ class AnswerSourceFlowTest {
         assertEquals(AnswerSourceFlow.Status.LINKED_UNSUPPORTED, result.single().status)
         assertEquals("no_matching_quote", result.single().reason)
     }
+
+    @Test fun reservedTruncationMarkerBecomesSafeExplicitDisplayReason() {
+        val verified = flow.verifyClaims(AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER, emptyMap())
+        assertNull(verified.lines)
+        assertEquals("تعذّر التحقق من الإجابة (السبب: response_truncated)", verified.displayText)
+    }
 }
