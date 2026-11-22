@@ -33,6 +33,24 @@ class BackgroundTaskWorkerTest {
         assertNull(store().begin(task.id, "w4"))
     }
 
+    @Test fun restartedOldWorkRequestCannotExecuteNextCheckpoint() = runBlocking {
+        val task = store().create(listOf("one", "two"))
+        val expected = task.steps[0].id
+        val first = BackgroundTaskWorker.advanceOne(store(), task.id, "w1",
+            expectedStepId = expected) { proof("first verified") }
+        assertEquals(BackgroundTaskWorker.Companion.Outcome.CHECKPOINTED, first)
+        var executed = false
+        val replay = BackgroundTaskWorker.advanceOne(store(), task.id, "w1-restarted",
+            expectedStepId = expected) {
+            executed = true
+            proof("would violate once-per-step")
+        }
+        assertEquals(BackgroundTaskWorker.Companion.Outcome.SKIPPED, replay)
+        assertFalse(executed)
+        assertEquals(1, store().get(task.id)!!.next)
+        assertEquals("first verified", store().get(task.id)!!.steps.first().answer)
+    }
+
     @Test fun cancellationDuringExecutionDoesNotCommitOrAdvance() = runBlocking {
         val task = store().create(listOf("one", "two", "three"))
         BackgroundTaskWorker.advanceOne(store(), task.id, "w1") { proof("first result") }

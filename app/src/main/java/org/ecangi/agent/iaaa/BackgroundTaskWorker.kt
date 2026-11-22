@@ -16,15 +16,17 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
 
     companion object {
         const val TASK_ID = "ignacio_task_id"
+        const val EXPECTED_STEP_ID = "ignacio_expected_step_id"
         enum class Outcome { SKIPPED, CHECKPOINTED, FINISHED }
         class VerificationFailure(val code: String) : IllegalArgumentException(code)
 
         suspend fun advanceOne(
             store: BackgroundTaskStore, taskId: String, workerId: String,
+            expectedStepId: String? = null,
             onStart: (Int, Int) -> Unit = { _, _ -> },
             execute: suspend (String) -> BackgroundTaskStore.Verified
         ): Outcome {
-            val step = store.begin(taskId, workerId) ?: return Outcome.SKIPPED
+            val step = store.begin(taskId, workerId, expectedStepId) ?: return Outcome.SKIPPED
             val task = requireNotNull(store.get(taskId))
             onStart(task.next + 1, task.steps.size)
             val result = execute(step.instruction)
@@ -103,11 +105,12 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
 
     override suspend fun doWork(): Result {
         val taskId = inputData.getString(TASK_ID) ?: return Result.failure()
+        val expectedStepId = inputData.getString(EXPECTED_STEP_ID) ?: return Result.failure()
         val store = BackgroundTaskStore(applicationContext.filesDir)
         val notifier = BackgroundTaskNotifier(applicationContext)
         val lease = id.toString()
         return try {
-            val outcome = advanceOne(store, taskId, lease,
+            val outcome = advanceOne(store, taskId, lease, expectedStepId,
                 onStart = { step, total -> notifier.show(taskId, step, total) }) { instruction ->
                 currentCoroutineContext().ensureActive()
                 val task = requireNotNull(store.get(taskId))

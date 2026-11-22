@@ -73,10 +73,12 @@ class BackgroundTaskStore(privateFilesDir: File) {
         it.state == State.PAUSED || it.state == State.QUEUED || it.state == State.RUNNING
     }
 
-    fun begin(id: String, workId: String): Step? = update(id) { task ->
+    fun begin(id: String, workId: String, expectedStepId: String? = null): Step? = update(id) { task ->
         if (task.state == State.CANCELLED || task.state == State.COMPLETED ||
             task.state == State.PAUSED || task.next !in task.steps.indices ||
             (task.lease != null && task.lease != workId)) return@update task to null
+        if (expectedStepId != null && task.steps[task.next].id != expectedStepId)
+            return@update task to null
         val steps = task.steps.toMutableList()
         steps[task.next] = steps[task.next].copy(state = StepState.RUNNING)
         task.copy(state = State.RUNNING, steps = steps, lease = workId) to steps[task.next]

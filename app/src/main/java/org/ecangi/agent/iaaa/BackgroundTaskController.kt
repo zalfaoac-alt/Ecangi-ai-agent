@@ -81,10 +81,14 @@ class BackgroundTaskController(
 
     private class AndroidScheduler(context: Context) : Scheduler {
         private val work = WorkManager.getInstance(context)
+        private val store = BackgroundTaskStore(context.filesDir)
         private fun key(taskId: String) = "ignacio-bg:$taskId"
         override fun enqueue(taskId: String, append: Boolean) {
+            val task = store.get(taskId) ?: return
+            val stepId = task.steps.getOrNull(task.next)?.id ?: return
             val request = OneTimeWorkRequestBuilder<BackgroundTaskWorker>()
-                .setInputData(Data.Builder().putString(BackgroundTaskWorker.TASK_ID, taskId).build())
+                .setInputData(Data.Builder().putString(BackgroundTaskWorker.TASK_ID, taskId)
+                    .putString(BackgroundTaskWorker.EXPECTED_STEP_ID, stepId).build())
                 .addTag(key(taskId)).build()
             work.enqueueUniqueWork(key(taskId),
                 if (append) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE,
