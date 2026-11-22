@@ -132,11 +132,11 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
     }
 
     private suspend fun executeVerifiedResearch(prompt: String): BackgroundTaskStore.Verified {
-        val readWeb = ReadWebPageNativeTool(SourceLedger(applicationContext.filesDir))
+        val readWeb = ModelProviderFactory.createReadWebTool(SourceLedger(applicationContext.filesDir))
         val search = WebSearchNativeTool()
         val tools = listOf<NativeTool>(search, readWeb)
         val permissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
-        val provider = DeepSeekNativeProvider({ GroqKeyStore(applicationContext, "deepseek").read() })
+        val provider = ModelProviderFactory.create(applicationContext)
         val response = NativeToolOrchestrator(provider, tools, permissions).run(prompt)
         currentCoroutineContext().ensureActive()
         // Only this step's successful read_web_page observations supply permissible citations.

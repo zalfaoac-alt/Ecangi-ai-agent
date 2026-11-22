@@ -132,9 +132,9 @@ fun CleanChatScreen() {
                         File(context.filesDir, "documents").also { it.mkdirs() }
                     )
                     val clock = ClockNativeTool()
-                    val readWeb = ReadWebPageNativeTool(SourceLedger(context.filesDir))
+                    val readWeb = org.ecangi.agent.iaaa.ModelProviderFactory.createReadWebTool(SourceLedger(context.filesDir))
                     NativeToolOrchestrator(
-                        DeepSeekNativeProvider({ keyStore.read() }),
+                        org.ecangi.agent.iaaa.ModelProviderFactory.create(context),
                         listOf(arithmetic, web, readWeb, read, save, remember, recall, forget, readDoc, clock),
                         mapOf(
                             arithmetic.definition.name to ToolPermission.READ_ONLY,

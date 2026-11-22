@@ -1,0 +1,89 @@
+package org.ecangi.agent.e2e
+
+import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ChatEndToEndTest : InstrumentationBase() {
+    @get:org.junit.Rule val compose = createAndroidComposeRule<CleanChatActivity>()
+
+    private fun awaitText(text: String, timeout: Long = 45_000L) {
+        compose.waitUntil(timeout) {
+            compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+    private fun send(question: String) {
+        compose.onNodeWithText("Message Ignacio...").performTextInput(question)
+        EmulatorEvidence.capture("01_question_entered")
+        compose.onNodeWithContentDescription("Send").performClick()
+        EmulatorEvidence.capture("02_request_sent")
+    }
+
+    @Test fun supportedFactHasClickableQuoteAndRealLedgerUrl() {
+        useFake(FakeModelProvider.Mode.FACT)
+        send("Read the first sample page")
+        awaitText(FakeReadWebTool.TEXT_A)
+        EmulatorEvidence.capture("03_supported_fact_displayed")
+        compose.onNodeWithText("غير موثّق").assertDoesNotExist()
+        compose.onNodeWithText(FakeReadWebTool.TEXT_A).performClick()
+        awaitText("اقتباس من المصدر")
+        awaitText(FakeReadWebTool.URL_A)
+        EmulatorEvidence.capture("04_quote_dialog_with_url")
+        compose.onNodeWithText("إغلاق").performClick()
+        EmulatorEvidence.capture("05_quote_closed")
+    }
+
+    @Test fun supportedAnalysisShowsBasisDialog() {
+        useFake(FakeModelProvider.Mode.ANALYSIS)
+        send("Compare both independent reports")
+        awaitText("بينما سجل المصدر الأول 500")
+        EmulatorEvidence.capture("03_supported_analysis_displayed")
+        compose.onNodeWithText("تحليل").assertIsDisplayed()
+        compose.onNodeWithText("بينما سجل المصدر الأول 500", substring = true).performClick()
+        awaitText("أساس التحليل")
+        awaitText(FakeReadWebTool.TEXT_A)
+        awaitText(FakeReadWebTool.TEXT_B)
+        EmulatorEvidence.capture("04_analysis_basis_dialog")
+    }
+
+    @Test fun malformedModelResponseNeverLeaksRawText() {
+        useFake(FakeModelProvider.Mode.INVALID)
+        send("Check malformed output")
+        awaitText("json_parse_failed")
+        EmulatorEvidence.capture("03_rejection_reason_visible")
+        compose.onNodeWithText("[{broken-json]", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("غير موثّق").assertDoesNotExist()
+    }
+
+    @Test fun twoTruncatedResponsesShowResponseTruncated() {
+        useFake(FakeModelProvider.Mode.TRUNCATED)
+        send("Compare the source pages")
+        awaitText("response_truncated")
+        EmulatorEvidence.capture("03_response_truncated_visible")
+        compose.onNodeWithText("json_parse_failed", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun stopDuringPendingModelRequestNeverShowsLaterAnswer() {
+        useFake(FakeModelProvider.Mode.WAIT_FOR_STOP)
+        send("Start a long processing task")
+        awaitText("Thinking...")
+        EmulatorEvidence.capture("03_processing_in_progress")
+        compose.onNodeWithContentDescription("Stop response").performClick()
+        awaitText("تم إيقاف الطلب")
+        EmulatorEvidence.capture("04_stop_confirmed")
+        compose.onNodeWithText(FakeReadWebTool.TEXT_A).assertDoesNotExist()
+        compose.onNodeWithText("Thinking...").assertDoesNotExist()
+        EmulatorEvidence.capture("05_no_late_response")
+    }
+}

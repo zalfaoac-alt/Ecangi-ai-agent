@@ -1,0 +1,115 @@
+package org.ecangi.agent.e2e
+
+import androidx.compose.ui.test.assertAll
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onAllNodes
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.iaaa.BackgroundTaskStore
+import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.modules.AgentModule
+import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.modules.ModuleRisk
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ModulesEndToEndTest : InstrumentationBase() {
+    @get:org.junit.Rule val compose = createAndroidComposeRule<CleanChatActivity>()
+
+    private fun fixtureModule(id: String) = object : AgentModule {
+        override val id = id
+        override val name = "Test HIGH module $id"
+        override val description = "Local test fixture operations only"
+        override val risk = ModuleRisk.HIGH
+        override val androidPermissions = emptyList<String>()
+        override val tools = emptyList<NativeTool>()
+        override val toolPermissions = emptyMap<String, ToolPermission>()
+        var started = false
+        override fun start() { started = true }
+        override fun stop() { started = false }
+    }
+    private fun registry() = ModuleRegistry.forApp(InstrumentationRegistry.getInstrumentation()
+        .targetContext.applicationContext)
+    private fun awaitText(text: String) {
+        compose.waitUntil(30_000L) {
+            compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+    private fun openModules() {
+        compose.onNodeWithContentDescription("Settings").performClick()
+        EmulatorEvidence.capture("01_settings_open")
+        compose.onNodeWithText("الوحدات / Modules").performClick()
+        awaitText("إيقاف كل الوحدات")
+        EmulatorEvidence.capture("02_modules_open")
+    }
+
+    @Test fun highRiskModuleRequiresConfirmationAndStopAllAppearsInAudit() {
+        val id = "fixture.high.${System.nanoTime()}"
+        val module = fixtureModule(id)
+        registry().register(module)
+        openModules()
+        compose.onAllNodes(isToggleable()).onLast().assertIsOff()
+        compose.onAllNodes(isToggleable()).onLast().performClick()
+        awaitText("تأكيد تفعيل")
+        EmulatorEvidence.capture("03_high_risk_confirmation_prompt")
+        assertFalse(registry().isEnabled(id))
+        compose.onNodeWithText("إلغاء").performClick()
+        assertFalse(registry().isEnabled(id))
+        EmulatorEvidence.capture("04_activation_cancelled")
+        compose.onAllNodes(isToggleable()).onLast().performClick()
+        awaitText("تأكيد تفعيل")
+        compose.onNodeWithText("موافق").performClick()
+        awaitText("إيقاف كل الوحدات")
+        assertTrue(registry().isEnabled(id))
+        EmulatorEvidence.capture("05_activated_after_confirmation")
+        compose.onNodeWithText("إيقاف كل الوحدات").performClick()
+        assertFalse(registry().isEnabled(id))
+        compose.onAllNodes(isToggleable()).onLast().assertIsOff()
+        EmulatorEvidence.capture("06_all_modules_disabled")
+        compose.onNodeWithText("سجل الإجراءات").performClick()
+        awaitText("stop_all")
+        EmulatorEvidence.capture("07_audit_stop_all_visible")
+    }
+
+    @Test fun activityRecreatePreservesModuleSettingsAndStoredTask() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        val id = "fixture.persist.${System.nanoTime()}"
+        registry().register(fixtureModule(id))
+        assertTrue(registry().setEnabled(id, true, confirmed = true))
+        val store = BackgroundTaskStore(app.filesDir)
+        val unique = "PERSIST-${System.nanoTime()}"
+        val task = store.create(listOf("$unique: verify checkpoint"))
+        val step = requireNotNull(store.begin(task.id, "fixture-worker"))
+        val citation = BackgroundTaskStore.Citation(FakeReadWebTool.TEXT_A,
+            FakeReadWebTool.TEXT_A, "123e4567-e89b-12d3-a456-426614174000")
+        assertTrue(store.complete(task.id, "fixture-worker", step.id,
+            BackgroundTaskStore.Verified(listOf(citation), 0)))
+        openModules()
+        assertTrue(registry().isEnabled(id))
+        EmulatorEvidence.capture("03_state_before_recreate")
+        compose.activityRule.scenario.recreate()
+        assertTrue(registry().isEnabled(id))
+        assertEquals(BackgroundTaskStore.State.COMPLETED, store.get(task.id)?.state)
+        EmulatorEvidence.capture("04_activity_recreated")
+        openModules()
+        assertTrue(registry().isEnabled(id))
+        EmulatorEvidence.capture("05_module_state_after_recreate")
+        compose.onNodeWithText("إغلاق").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("المهام الخلفية", substring = true).performClick()
+        awaitText(unique)
+        awaitText("المهام المكتملة")
+        EmulatorEvidence.capture("06_completed_task_after_recreate")
+    }
+}
