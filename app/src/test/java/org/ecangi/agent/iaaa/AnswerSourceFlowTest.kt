@@ -273,6 +273,77 @@ class AnswerSourceFlowTest {
         assertEquals(1, "السبب:".toRegex().findAll(result.displayText).count())
     }
 
+
+    @Test fun mixedTypedFactsKeepSupportedAndMarkMismatchedQuoteUnverified() {
+        val quote = "The first independent report records 500 units in its verified sample."
+        val mismatch = "Ignacio fixture paraphrase that is not the quote."
+        val payload = org.json.JSONArray()
+            .put(org.json.JSONObject().put("type", "fact").put("text", quote)
+                .put("quote", quote).put("sourceId", first))
+            .put(org.json.JSONObject().put("type", "fact").put("text", mismatch)
+                .put("quote", quote).put("sourceId", first)).toString()
+        val result = flow.verifyClaims(payload, mapOf(first to quote))
+        val lines = requireNotNull(result.lines)
+        assertEquals(2, lines.size)
+        assertEquals(AnswerSourceFlow.Status.SUPPORTED, lines[0].status)
+        assertEquals(AnswerSourceFlow.Status.UNVERIFIED, lines[1].status)
+        assertEquals("text_not_quote", lines[1].reason)
+        assertTrue(result.displayText.contains(quote))
+        assertTrue(result.displayText.contains(mismatch))
+        assertFalse(result.displayText.contains("تعذّر التحقق"))
+    }
+
+    @Test fun allDisplayedInvalidQuotesRejectWithFirstReason() {
+        val quote = "The first independent report records 500 units in its verified sample."
+        val short = "Short quote."
+        val payload = org.json.JSONArray()
+            .put(org.json.JSONObject().put("type", "fact")
+                .put("text", "Paraphrase that is not equal to its quote.")
+                .put("quote", quote).put("sourceId", first))
+            .put(org.json.JSONObject().put("type", "fact")
+                .put("text", short).put("quote", short).put("sourceId", first)).toString()
+        val result = flow.verifyClaims(payload, mapOf(first to "$quote $short"))
+        assertNull(result.lines)
+        assertEquals("تعذّر التحقق من الإجابة (السبب: text_not_quote)", result.displayText)
+    }
+
+    @Test fun analysisDependingOnUnverifiedFactDoesNotBecomeSupported() {
+        val quote = "The first independent report records 500 units in its verified sample."
+        val mismatch = "Ignacio fixture paraphrase that is not the quote."
+        val analysis = "This analysis depends on an unverified premise."
+        val payload = org.json.JSONArray()
+            .put(org.json.JSONObject().put("type", "fact").put("text", quote)
+                .put("quote", quote).put("sourceId", first))
+            .put(org.json.JSONObject().put("type", "fact").put("text", mismatch)
+                .put("quote", quote).put("sourceId", first))
+            .put(org.json.JSONObject().put("type", "analysis").put("text", analysis)
+                .put("basis", org.json.JSONArray().put(1))).toString()
+        val result = flow.verifyClaims(payload, mapOf(first to quote))
+        val lines = requireNotNull(result.lines)
+        assertEquals(3, lines.size)
+        assertEquals(AnswerSourceFlow.Status.SUPPORTED, lines[0].status)
+        assertEquals(AnswerSourceFlow.Status.UNVERIFIED, lines[1].status)
+        assertEquals("text_not_quote", lines[1].reason)
+        assertEquals("analysis", lines[2].type)
+        assertEquals(AnswerSourceFlow.Status.UNVERIFIED, lines[2].status)
+        assertEquals("analysis_unsupported_basis", lines[2].reason)
+        assertTrue(result.displayText.contains(analysis))
+        assertFalse(result.displayText.contains("تعذّر التحقق"))
+    }
+
+    @Test fun supportedCalcDoesNotPreventRejectionOfOnlyDisplayedInvalidFact() {
+        val quote = "The first independent report records 500 units in its verified sample."
+        val payload = org.json.JSONArray()
+            .put(org.json.JSONObject().put("type", "calc").put("expression", "100+100")
+                .put("result", 200))
+            .put(org.json.JSONObject().put("type", "fact")
+                .put("text", "Ignacio fixture paraphrase that is not the quote.")
+                .put("quote", quote).put("sourceId", first)).toString()
+        val result = flow.verifyClaims(payload, mapOf(first to quote))
+        assertNull(result.lines)
+        assertEquals("تعذّر التحقق من الإجابة (السبب: text_not_quote)", result.displayText)
+    }
+
     @Test fun emptySourceTextLeavesCitationUnsupported() {
         val result = flow.evaluate("Claim.[source:" + first + "]", mapOf(first to ""))
         assertEquals(AnswerSourceFlow.Status.LINKED_UNSUPPORTED, result.single().status)

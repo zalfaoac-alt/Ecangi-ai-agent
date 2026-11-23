@@ -43,6 +43,19 @@ class ChatEndToEndTest : InstrumentationBase() {
         EmulatorEvidence.capture("05_quote_closed")
     }
 
+    @Test fun mixedAnswerShowsSupportedFactAndLabelsOnlyTheBadLine() {
+        useFake(FakeModelProvider.Mode.MIXED)
+        send("Read the first sample page and test partial citation validity")
+        awaitText(FakeReadWebTool.TEXT_A)
+        awaitText("Ignacio fixture paraphrase")
+        awaitText("غير موثّق")
+        compose.onNodeWithText("تعذّر التحقق", substring = true).assertDoesNotExist()
+        EmulatorEvidence.capture("03_mixed_answer_visible")
+        compose.onNodeWithText(FakeReadWebTool.TEXT_A).performClick()
+        awaitText("اقتباس من المصدر")
+        EmulatorEvidence.capture("04_supported_line_still_clickable")
+    }
+
     @Test fun supportedAnalysisShowsBasisDialog() {
         useFake(FakeModelProvider.Mode.ANALYSIS)
         send("Compare both independent reports")

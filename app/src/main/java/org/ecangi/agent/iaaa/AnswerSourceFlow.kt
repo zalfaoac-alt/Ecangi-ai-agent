@@ -99,10 +99,11 @@ class AnswerSourceFlow(
         }
         ensureRunning()
         // Preserve the existing fail-closed contract for invalid literal quotations.
-        val fatal = lines.firstOrNull {
-            it.reason in setOf("no_matching_quote", "text_not_quote", "quote_too_short",
-                "quote_incomplete")
-        }
+        val invalidQuote = setOf("no_matching_quote", "text_not_quote", "quote_too_short", "quote_incomplete")
+        val shown = lines.filter { it.type != "calc" }
+        // Fail closed only when every displayed line has an invalid literal quotation;
+        // otherwise such lines stay visible as UNVERIFIED (labelled «غير موثّق»), never as supported.
+        val fatal = if (shown.isNotEmpty() && shown.all { it.reason in invalidQuote }) shown.first() else null
         if (fatal != null) return reject(if (fatal.reason == "no_matching_quote")
             "quote_not_found" else fatal.reason!!)
         val visible = lines.filter { it.type != "calc" }.joinToString("\n") { it.text }

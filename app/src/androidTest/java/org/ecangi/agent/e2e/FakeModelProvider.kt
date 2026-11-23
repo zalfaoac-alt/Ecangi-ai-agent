@@ -9,7 +9,7 @@ import org.json.JSONObject
 
 /** Instrumentation-only scripted model. Never calls a remote API. */
 class FakeModelProvider(private val mode: Mode) : LLMProvider {
-    enum class Mode { FACT, ANALYSIS, INVALID, TRUNCATED, WAIT_FOR_STOP }
+    enum class Mode { FACT, MIXED, ANALYSIS, INVALID, TRUNCATED, WAIT_FOR_STOP }
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
         when (mode) {
@@ -37,6 +37,11 @@ class FakeModelProvider(private val mode: Mode) : LLMProvider {
             .put("sourceId", source.getString("sourceId"))
         }
         val answer = JSONArray().also { arr -> facts.forEach { arr.put(it) } }
+        if (mode == Mode.MIXED) answer.put(JSONObject()
+            .put("type", "fact")
+            .put("text", "Ignacio fixture paraphrase that is not the quote.")
+            .put("quote", toolResults.first().getString("text"))
+            .put("sourceId", toolResults.first().getString("sourceId")))
         if (mode == Mode.ANALYSIS) answer.put(JSONObject()
             .put("type", "analysis")
             .put("text", "بينما سجل المصدر الأول 500 وحدة، سجل المصدر الثاني 450 وحدة.")
