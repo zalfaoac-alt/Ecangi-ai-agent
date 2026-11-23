@@ -1,0 +1,200 @@
+package org.ecangi.agent.cleanv2.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import org.ecangi.agent.R
+import org.ecangi.agent.iaaa.cite.AnswerAnnotator
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
+import org.ecangi.agent.iaaa.cite.MarkdownLite
+import org.ecangi.agent.iaaa.cite.SourceGroups
+
+// pure:start
+/** One styled range of a laid-out line. Kept free of Compose types so it is unit-tested on the JVM. */
+internal enum class RunKind { BOLD, ITALIC, CODE, CITE, UNVERIFIED, DERIVED }
+internal data class InlineRun(val start: Int, val end: Int, val kind: RunKind, val n: Int = 0)
+internal data class LaidText(val text: String, val runs: List<InlineRun>)
+
+/** Flattens MarkdownLite inlines into display text plus style runs; flags become visible labels. */
+internal fun layoutInlines(inlines: List<MarkdownLite.Inline>, unverifiedLabel: String, derivedLabel: String): LaidText {
+    val sb = StringBuilder()
+    val runs = mutableListOf<InlineRun>()
+    fun walk(nodes: List<MarkdownLite.Inline>) {
+        nodes.forEach { node ->
+            val start = sb.length
+            when (node) {
+                is MarkdownLite.Text -> sb.append(node.text)
+                is MarkdownLite.Bold -> { walk(node.children); runs += InlineRun(start, sb.length, RunKind.BOLD) }
+                is MarkdownLite.Italic -> { walk(node.children); runs += InlineRun(start, sb.length, RunKind.ITALIC) }
+                is MarkdownLite.Code -> { sb.append(node.text); runs += InlineRun(start, sb.length, RunKind.CODE) }
+                is MarkdownLite.Cite -> { sb.append("[${node.n}]"); runs += InlineRun(start, sb.length, RunKind.CITE, node.n) }
+                is MarkdownLite.Flag -> {
+                    if (sb.isNotEmpty() && !sb.last().isWhitespace()) sb.append(' ')
+                    val s = sb.length
+                    sb.append(if (node.derived) "↑ $derivedLabel" else "⚠ $unverifiedLabel")
+                    runs += InlineRun(s, sb.length, if (node.derived) RunKind.DERIVED else RunKind.UNVERIFIED)
+                }
+            }
+        }
+    }
+    walk(inlines)
+    return LaidText(sb.toString(), runs)
+}
+
+/** Column widths in dp so every row of a table lines up; long cells wrap inside their width. */
+internal fun tableColumnWidthsDp(table: MarkdownLite.Table): List<Int> =
+    table.header.indices.map { col ->
+        val longest = (listOf(table.header) + table.rows).maxOf { row -> MarkdownLite.plain(row.getOrNull(col) ?: emptyList()).length }
+        (longest * 8 + 24).coerceIn(64, 240)
+    }
+
+internal fun sourceLineText(group: SourceGroups.Group): String =
+    group.numbers.joinToString("") { "[$it]" } + " " + SourceGroups.display(group.url)
+// pure:end
+
+private data class InlineColors(val cite: Color, val error: Color, val muted: Color, val codeBg: Color)
+
+private fun annotated(laid: LaidText, colors: InlineColors, clickable: Set<Int>, onCite: (Int) -> Unit): AnnotatedString =
+    buildAnnotatedString {
+        append(laid.text)
+        laid.runs.forEach { r ->
+            when (r.kind) {
+                RunKind.BOLD -> addStyle(SpanStyle(fontWeight = FontWeight.Bold), r.start, r.end)
+                RunKind.ITALIC -> addStyle(SpanStyle(fontStyle = FontStyle.Italic), r.start, r.end)
+                RunKind.CODE -> addStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = colors.codeBg), r.start, r.end)
+                RunKind.CITE -> {
+                    val active = r.n in clickable
+                    addStyle(SpanStyle(color = if (active) colors.cite else colors.muted, fontSize = 0.85.em,
+                        fontWeight = FontWeight.Medium), r.start, r.end)
+                    if (active) addLink(LinkAnnotation.Clickable(tag = "cite:${r.n}", styles = null,
+                        linkInteractionListener = LinkInteractionListener { onCite(r.n) }), r.start, r.end)
+                }
+                RunKind.UNVERIFIED -> addStyle(SpanStyle(color = colors.error, fontSize = 0.8.em), r.start, r.end)
+                RunKind.DERIVED -> addStyle(SpanStyle(color = colors.muted, fontSize = 0.8.em), r.start, r.end)
+            }
+        }
+    }
+
+/** Draws the Markdown subset: headings, paragraphs, lists, tables, code, rules, inline [n] and flags. */
+@Composable
+internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), onCite: (Int) -> Unit = {}) {
+    val scheme = MaterialTheme.colorScheme
+    val colors = InlineColors(scheme.primary, scheme.error, scheme.onSurfaceVariant, scheme.surfaceVariant)
+    val unverified = stringResource(R.string.label_not_verified)
+    val derived = stringResource(R.string.label_derived)
+    val blocks = remember(markdown) { MarkdownLite.parse(markdown) }
+    val text: (List<MarkdownLite.Inline>) -> AnnotatedString = { annotated(layoutInlines(it, unverified, derived), colors, clickable, onCite) }
+    val body = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface)
+    SelectionContainer {
+        Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            blocks.forEach { block ->
+                when (block) {
+                    is MarkdownLite.Heading -> Text(text(block.inlines), style = (if (block.level <= 2)
+                        MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall)
+                        .copy(fontWeight = FontWeight.Bold, color = scheme.onSurface))
+                    is MarkdownLite.Paragraph -> Text(text(block.inlines), style = body)
+                    is MarkdownLite.BulletList -> block.items.forEach { item -> ListRow("•", text(item), body) }
+                    is MarkdownLite.OrderedList -> block.items.forEachIndexed { k, item -> ListRow("${block.start + k}.", text(item), body) }
+                    is MarkdownLite.Table -> TableView(block, text)
+                    is MarkdownLite.CodeBlock -> Surface(color = scheme.surfaceVariant, shape = RoundedCornerShape(6.dp)) {
+                        Text(block.text, Modifier.horizontalScroll(rememberScrollState()).padding(8.dp),
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+                    }
+                    MarkdownLite.Rule -> HorizontalDivider()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListRow(bullet: String, content: AnnotatedString, style: TextStyle) {
+    Row(Modifier.padding(start = 4.dp)) {
+        Text(bullet, style = style, modifier = Modifier.width(24.dp))
+        Text(content, style = style)
+    }
+}
+
+@Composable
+private fun TableView(table: MarkdownLite.Table, text: (List<MarkdownLite.Inline>) -> AnnotatedString) {
+    val widths = remember(table) { tableColumnWidthsDp(table) }
+    val line = MaterialTheme.colorScheme.outlineVariant
+    val style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
+    Column(Modifier.horizontalScroll(rememberScrollState()).border(1.dp, line, RoundedCornerShape(4.dp))) {
+        (listOf(table.header) + table.rows).forEachIndexed { r, row ->
+            Row(Modifier.height(IntrinsicSize.Min)
+                .background(if (r == 0) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)) {
+                widths.forEachIndexed { c, w ->
+                    Box(Modifier.width(w.dp).fillMaxHeight().border(0.5.dp, line).padding(horizontal = 8.dp, vertical = 6.dp)) {
+                        Text(text(row.getOrNull(c) ?: emptyList()),
+                            style = if (r == 0) style.copy(fontWeight = FontWeight.Bold) else style)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A verified envelope answer: rich text, inline [n] and flags, coverage line, grouped sources and quotes. */
+@Composable
+internal fun CitedAnswerView(cited: CitedAnswerVerifier.Result, urls: Map<String, String>) {
+    val research = cited.mode == CitedAnswerVerifier.Mode.RESEARCH
+    val groups = remember(cited, urls) { SourceGroups.build(cited.validCitations, urls) }
+    var open by remember(cited) { mutableStateOf<SourceGroups.Group?>(null) }
+    val markdown = remember(cited) {
+        if (research && cited.answer.isNotBlank()) AnswerAnnotator.annotate(cited) else cited.plainText
+    }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column {
+        RichMarkdown(markdown, cited.validCitations.keys) { n -> open = groups.firstOrNull { n in it.numbers } }
+        if (!research) Text(stringResource(R.string.label_general_answer), color = muted,
+            style = MaterialTheme.typography.labelSmall)
+        else {
+            if (cited.factualCount > 0) Text(stringResource(R.string.source_coverage, cited.supportedCount, cited.factualCount),
+                color = muted, style = MaterialTheme.typography.labelSmall)
+            if (groups.isNotEmpty()) {
+                Text(stringResource(R.string.sources_title), style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 8.dp))
+                groups.forEach { g ->
+                    Text(sourceLineText(g), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { open = g }.padding(vertical = 4.dp))
+                }
+            }
+        }
+    }
+    open?.let { g ->
+        AlertDialog(onDismissRequest = { open = null },
+            title = { Text(stringResource(R.string.quote_dialog_title)) },
+            text = { Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                g.numbers.forEach { n ->
+                    Text("[$n] " + cited.validCitations[n]?.quote.orEmpty())
+                    Spacer(Modifier.height(8.dp))
+                }
+                Text(g.url, style = MaterialTheme.typography.bodySmall)
+            } },
+            confirmButton = { TextButton(onClick = { open = null }) { Text(stringResource(R.string.action_close)) } })
+    }
+}

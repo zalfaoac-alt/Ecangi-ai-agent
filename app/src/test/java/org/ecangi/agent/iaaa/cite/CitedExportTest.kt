@@ -13,7 +13,7 @@ class CitedExportTest {
             "Greater Beirut has 2.4 million people [1]. It has 9 districts.",
             listOf(CitedAnswerVerifier.Citation(1, id, quote)), check)
         assertEquals(
-            "Type: research (1 of 2 sentences source-backed)\n\n" +
+            "Type: research (1 of 2 factual statements source-backed)\n\n" +
                 "Greater Beirut has 2.4 million people. [1] [supported]\n" +
                 "It has 9 districts. [not verified: uncited_number]\n\n" +
                 "Sources:\n[1] \"$quote\" - https://en.wikipedia.org/wiki/Beirut",

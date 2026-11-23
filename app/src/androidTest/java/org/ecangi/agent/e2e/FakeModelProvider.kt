@@ -9,7 +9,7 @@ import org.json.JSONObject
 
 /** Instrumentation-only scripted model. Never calls a remote API. */
 class FakeModelProvider(private val mode: Mode) : LLMProvider {
-    enum class Mode { FACT, MIXED, ANALYSIS, INVALID, TRUNCATED, WAIT_FOR_STOP, ENVELOPE_CHAT, ENVELOPE_RESEARCH, PLAIN_PROSE }
+    enum class Mode { FACT, MIXED, ANALYSIS, INVALID, TRUNCATED, WAIT_FOR_STOP, ENVELOPE_CHAT, ENVELOPE_RESEARCH, PLAIN_PROSE, ENVELOPE_RICH }
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
         when (mode) {
@@ -34,10 +34,11 @@ class FakeModelProvider(private val mode: Mode) : LLMProvider {
                 NativeToolCall("fixture-$i", "read_web_page", JSONObject().put("url", url).toString())
             }, finishReason = "tool_calls")
         }
-        if (mode == Mode.ENVELOPE_RESEARCH) {
+        if (mode == Mode.ENVELOPE_RESEARCH || mode == Mode.ENVELOPE_RICH) {
             val source = toolResults.first()
             return ModelTurn(JSONObject().put("mode", "research")
-                .put("answer", "According to the first report, its verified sample has 500 units [1]. " +
+                .put("answer", if (mode == Mode.ENVELOPE_RICH) RICH_ANSWER else
+                    "According to the first report, its verified sample has 500 units [1]. " +
                     "A later page claims 900 units [1].")
                 .put("citations", JSONArray().put(JSONObject().put("n", 1)
                     .put("sourceId", source.getString("sourceId"))
@@ -61,5 +62,12 @@ class FakeModelProvider(private val mode: Mode) : LLMProvider {
             .put("text", "بينما سجل المصدر الأول 500 وحدة، سجل المصدر الثاني 450 وحدة.")
             .put("basis", JSONArray().put(0).put(1)))
         return ModelTurn(answer.toString(), finishReason = "stop")
+    }
+
+    companion object {
+        /** Bold, a GFM table with an in-cell citation, an uncited cell and a summary of a cited figure. */
+        const val RICH_ANSWER = "**Summary**: the first report counts 500 units [1].\n\n" +
+            "| Report | Units |\n|---|---|\n| First | 500 [1] |\n| Later page | 900 |\n\n" +
+            "Overall the first report lists 500 units."
     }
 }

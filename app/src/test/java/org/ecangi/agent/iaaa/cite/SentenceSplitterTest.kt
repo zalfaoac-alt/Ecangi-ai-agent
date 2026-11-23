@@ -24,6 +24,19 @@ class SentenceSplitterTest {
             SentenceSplitter.split("1. First point.\n2. Second point."))
     }
 
+    @Test fun tableRowIsOneStatementAndSeparatorIsDropped() {
+        assertEquals(listOf("| A. B | 2.4 |", "| C | 3. 5 |"),
+            SentenceSplitter.split("| A. B | 2.4 |\n|---|---|\n| C | 3. 5 |"))
+    }
+
+    @Test fun fencedCodeIsNotChecked() {
+        assertEquals(listOf("Run this.", "Done."), SentenceSplitter.split("Run this.\n```\nx = 42. y = 7.\n```\nDone."))
+    }
+
+    @Test fun boldClosingAfterFullStopSplits() {
+        assertEquals(listOf("**Note.**", "Next part."), SentenceSplitter.split("**Note.** Next part."))
+    }
+
     @Test fun punctuationOnlyFragmentsAreDropped() {
         assertEquals(listOf("Hello."), SentenceSplitter.split("Hello.\n\n---\n"))
     }

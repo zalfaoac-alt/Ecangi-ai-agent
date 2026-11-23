@@ -5,11 +5,12 @@ object CitedExport {
     fun build(result: CitedAnswerVerifier.Result, urlsBySourceId: Map<String, String>): String {
         val out = StringBuilder()
         out.append(if (result.mode == CitedAnswerVerifier.Mode.CHAT) "Type: general answer (no sources)\n"
-            else "Type: research (${result.supportedCount} of ${result.segments.size} sentences source-backed)\n")
+            else "Type: research (${result.supportedCount} of ${result.factualCount} factual statements source-backed)\n")
         out.append('\n')
         result.segments.forEach { s ->
             val tag = when (s.status) {
                 CitedAnswerVerifier.Status.SUPPORTED -> "[supported]"
+                CitedAnswerVerifier.Status.DERIVED -> "[from cited sources above]"
                 CitedAnswerVerifier.Status.UNVERIFIED -> "[not verified: ${s.reason}]"
                 CitedAnswerVerifier.Status.PLAIN -> ""
             }

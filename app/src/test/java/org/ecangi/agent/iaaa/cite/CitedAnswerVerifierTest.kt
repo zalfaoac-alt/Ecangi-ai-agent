@@ -66,6 +66,27 @@ class CitedAnswerVerifierTest {
         assertEquals("uncited_number", r.segments[1].reason)
     }
 
+    @Test fun summaryOfCitedFiguresIsDerivedNotUnverified() {
+        val r = verify("Greater Beirut has 2.4 million people [1]. So in 2025 it held 2.4 million.",
+            listOf(Citation(1, sourceA, quoteA)))
+        assertEquals(listOf(Status.SUPPORTED, Status.DERIVED), r.segments.map { it.status })
+        assertEquals(2, r.factualCount)
+        assertEquals(1, r.supportedCount)
+    }
+
+    @Test fun summaryWithANewNumberStaysUnverified() {
+        val r = verify("Greater Beirut has 2.4 million people [1]. So it doubled to 4.8 million.",
+            listOf(Citation(1, sourceA, quoteA)))
+        assertEquals(Status.UNVERIFIED, r.segments[1].status)
+        assertEquals("uncited_number", r.segments[1].reason)
+    }
+
+    @Test fun tableRowsAreCheckedLikeSentences() {
+        val r = verify("| City | People |\n|---|---|\n| Beirut | 2.4 million [1] |\n| Tripoli | 0.7 million |",
+            listOf(Citation(1, sourceA, quoteA)))
+        assertEquals(listOf(Status.PLAIN, Status.SUPPORTED, Status.UNVERIFIED), r.segments.map { it.status })
+    }
+
     @Test fun arithmeticResultMayAppearWithoutQuote() {
         val r = verify("That is 4.8 million for two such cities [1].", listOf(Citation(1, sourceA, quoteA)),
             computed = setOf("4.8"))

@@ -2,6 +2,7 @@ package org.ecangi.agent.e2e
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -12,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.iaaa.cite.SourceGroups
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,14 +61,36 @@ class ChatEndToEndTest : InstrumentationBase() {
         send("How many units are in the first report?")
         awaitText("According to the first report")
         awaitText("A later page claims 900 units")
-        compose.onAllNodesWithText(ctx.getString(R.string.label_not_verified)).assertCountEquals(1)
+        compose.onAllNodesWithText(ctx.getString(R.string.label_not_verified), substring = true).assertCountEquals(1)
         awaitText(ctx.getString(R.string.source_coverage, 1, 2))
         EmulatorEvidence.capture("03_research_answer")
-        compose.onAllNodesWithText("[1]")[0].performClick()
+        compose.onNodeWithText(SourceGroups.display(FakeReadWebTool.URL_A), substring = true).performClick()
         awaitText(ctx.getString(R.string.quote_dialog_title))
         awaitText(FakeReadWebTool.TEXT_A)
         awaitText(FakeReadWebTool.URL_A)
         EmulatorEvidence.capture("04_citation_dialog")
+        compose.onNodeWithText(ctx.getString(R.string.action_close)).performClick()
+    }
+
+    @Test fun richAnswerDrawsTableBoldAndFlagsEachStatement() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        useFake(FakeModelProvider.Mode.ENVELOPE_RICH)
+        send("Compare the reports in a table")
+        awaitText("Summary: the first report counts 500 units")
+        awaitText("Later page")
+        awaitText(ctx.getString(R.string.source_coverage, 2, 4))
+        compose.onNodeWithText("**", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("|---", substring = true).assertDoesNotExist()
+        compose.onAllNodesWithText("Units").assertCountEquals(1)
+        compose.onAllNodesWithText(ctx.getString(R.string.label_not_verified), substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText("900", substring = true)[0]
+            .assertTextContains(ctx.getString(R.string.label_not_verified), substring = true)
+        compose.onAllNodesWithText(ctx.getString(R.string.label_derived), substring = true).assertCountEquals(1)
+        EmulatorEvidence.capture("03_rich_answer_table")
+        compose.onNodeWithText(SourceGroups.display(FakeReadWebTool.URL_A), substring = true).performClick()
+        awaitText(ctx.getString(R.string.quote_dialog_title))
+        awaitText(FakeReadWebTool.TEXT_A)
+        EmulatorEvidence.capture("04_sources_dialog")
         compose.onNodeWithText(ctx.getString(R.string.action_close)).performClick()
     }
 

@@ -1,15 +1,22 @@
 package org.ecangi.agent.iaaa.cite
 
-/** Splits prose into display sentences; citation markers after a full stop stay with their sentence. */
+/**
+ * Splits Markdown prose into checkable statements. Citation markers after a full stop stay with their
+ * sentence; a table row is one statement; fenced code is never checked.
+ */
 object SentenceSplitter {
     private val MARKERS_AFTER = Regex("^(?:\\s*\\[\\d{1,2}])+")
     private val LIST_NUMBER_ONLY = Regex("^\\s*\\d{1,2}$")
-    private const val TERMINATORS = ".!?\u061F"
-    private const val CLOSERS = ".!?\u061F\"'\u201D\u2019)\u00BB"
+    private const val TERMINATORS = ".!?؟"
+    private const val CLOSERS = ".!?؟\"'”’)»*_"
 
     fun split(text: String): List<String> {
         val out = mutableListOf<String>()
+        var inFence = false
         for (line in text.replace("\r\n", "\n").split('\n')) {
+            if (line.trimStart().startsWith("```")) { inFence = !inFence; continue }
+            if (inFence) continue
+            if (line.trimStart().startsWith("|")) { add(out, line); continue }
             var start = 0
             var i = 0
             while (i < line.length) {

@@ -4,11 +4,13 @@ package org.ecangi.agent.iaaa.cite
  * Industry pattern (Claude, ChatGPT, Perplexity): prose answer with [n] markers plus a separate
  * citation list. Ignacio is stricter: a cited sentence is SUPPORTED only when every cited quote is
  * verbatim in a source read in this request AND every number in the sentence appears in its quotes
- * (or in an arithmetic-tool result). Research sentences with uncited numbers are UNVERIFIED.
+ * (or in an arithmetic-tool result). A research sentence without markers whose numbers all appear in
+ * this answer's verified quotes is DERIVED (a summary of cited figures); any other uncited number is
+ * UNVERIFIED.
  */
 object CitedAnswerVerifier {
     enum class Mode { CHAT, RESEARCH }
-    enum class Status { SUPPORTED, UNVERIFIED, PLAIN }
+    enum class Status { SUPPORTED, DERIVED, UNVERIFIED, PLAIN }
 
     data class Citation(val n: Int, val sourceId: String?, val quote: String?)
     data class Segment(val text: String, val status: Status, val markers: List<Int>, val reason: String?)
@@ -22,6 +24,8 @@ object CitedAnswerVerifier {
     ) {
         val supportedCount: Int get() = segments.count { it.status == Status.SUPPORTED }
         val unverifiedCount: Int get() = segments.count { it.status == Status.UNVERIFIED }
+        /** Statements that carry facts (everything except plain connective prose). */
+        val factualCount: Int get() = segments.count { it.status != Status.PLAIN }
         /** Prose without markers, line breaks kept; used for history, copy, read-aloud and chat display. */
         val plainText: String get() =
             if (answer.isBlank()) segments.joinToString(" ") { stripMarkers(it.text) }
@@ -68,6 +72,7 @@ object CitedAnswerVerifier {
             if (reason == null) valid[c.n] = c else failures[c.n] = reason
         }
         val computed = computedNumbers.mapNotNull { NumberTokens.canonical(it) }.toSet()
+        val allQuoted = valid.values.flatMap { NumberTokens.extract(it.quote.orEmpty()) }.toSet()
         val segments = SentenceSplitter.split(answer).map { sentence ->
             val markers = MARKER.findAll(sentence).map { it.groupValues[1].toInt() }.distinct().toList()
             val numbers = NumberTokens.extract(NumberTokens.stripListPrefix(MARKER.replace(sentence, " ")))
@@ -87,7 +92,9 @@ object CitedAnswerVerifier {
                     }
                 }
                 mode == Mode.RESEARCH && numbers.isNotEmpty() ->
-                    Segment(sentence, Status.UNVERIFIED, markers, "uncited_number")
+                    if (numbers.all { it in allQuoted || it in computed })
+                        Segment(sentence, Status.DERIVED, markers, "derived_from_cited")
+                    else Segment(sentence, Status.UNVERIFIED, markers, "uncited_number")
                 else -> Segment(sentence, Status.PLAIN, markers, null)
             }
         }

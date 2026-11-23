@@ -29,6 +29,7 @@ import org.ecangi.agent.R
 import androidx.compose.ui.res.stringResource
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.iaaa.cite.CitedExport
+import org.ecangi.agent.iaaa.cite.MarkdownLite
 
 data class ChatMessage(val role: String, val content: String, val timestamp: Long = System.currentTimeMillis())
 
@@ -65,10 +66,9 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                     showTimestamp: Boolean = true) {
     val isUser = isUserMessage(message)
     val visibleContent = if (isUser) message.content else
-        sourceLines?.let(::visibleEvidence) ?: AnswerSourceFlow.stripMarkdown(message.content)
+        sourceLines?.let(::visibleEvidence) ?: MarkdownLite.plain(message.content)
     var selectedQuote by remember(message) { mutableStateOf<AnswerSourceFlow.Line?>(null) }
     var selectedAnalysis by remember(message) { mutableStateOf<AnswerSourceFlow.Line?>(null) }
-    var selectedCitation by remember(message) { mutableStateOf<CitedAnswerVerifier.Citation?>(null) }
     val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(message.timestamp))
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -108,64 +108,10 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
         }
     } else {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-            if (cited != null && cited.mode == CitedAnswerVerifier.Mode.CHAT) Column {
-                // A general answer is one natural text block, never split sentence by sentence.
-                SelectionContainer {
-                    Text(cited.plainText, color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(vertical = 8.dp))
-                }
-                Text(stringResource(R.string.label_general_answer),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall)
-            } else if (cited != null) Column {
-                cited.segments.forEach { seg ->
-                    Column(Modifier.padding(vertical = 4.dp)) {
-                        SelectionContainer {
-                            Text(CitedAnswerVerifier.stripMarkers(seg.text),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                style = MaterialTheme.typography.bodyLarge)
-                        }
-                        if (seg.markers.isNotEmpty() || seg.status == CitedAnswerVerifier.Status.UNVERIFIED)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                seg.markers.forEach { n ->
-                                    val c = cited.validCitations[n]
-                                    TextButton(onClick = { if (c != null) selectedCitation = c },
-                                        enabled = c != null,
-                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                                        modifier = Modifier.height(28.dp)) { Text("[$n]", style = MaterialTheme.typography.labelMedium) }
-                                }
-                                if (seg.status == CitedAnswerVerifier.Status.UNVERIFIED)
-                                    Text(stringResource(R.string.label_not_verified),
-                                        color = MaterialTheme.colorScheme.error,
-                                        style = MaterialTheme.typography.labelSmall)
-                            }
-                    }
-                }
-                if (cited.mode == CitedAnswerVerifier.Mode.CHAT)
-                    Text(stringResource(R.string.label_general_answer),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall)
-                else {
-                    Text(stringResource(R.string.source_coverage, cited.supportedCount, cited.segments.size),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall)
-                    if (cited.validCitations.isNotEmpty()) {
-                        Text(stringResource(R.string.sources_title), style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.padding(top = 8.dp))
-                        cited.validCitations.toSortedMap().forEach { (n, c) ->
-                            Text("[$n] " + (c.sourceId?.let { urls[it] } ?: c.sourceId.orEmpty()),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.clickable { selectedCitation = c }.padding(vertical = 2.dp))
-                        }
-                    }
-                }
-            } else if (sourceLines == null) SelectionContainer {
-                Text(visibleContent, color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(vertical = 8.dp))
-            } else Column {
+            // Envelope answers and plain replies are drawn as Markdown: tables, lists, bold, inline [n].
+            if (cited != null) CitedAnswerView(cited, urls)
+            else if (sourceLines == null) RichMarkdown(message.content)
+            else Column {
                 sourceLines.filter { it.type != "calc" }.forEach { line ->
                     when {
                         line.type == "analysis" && line.status == AnswerSourceFlow.Status.SUPPORTED -> {
@@ -236,15 +182,5 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                 }
             } },
             confirmButton = { TextButton(onClick = { selectedAnalysis = null }) { Text("إغلاق") } })
-    }
-    selectedCitation?.let { c ->
-        AlertDialog(onDismissRequest = { selectedCitation = null },
-            title = { Text(stringResource(R.string.quote_dialog_title)) },
-            text = { Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                Text(c.quote.orEmpty())
-                Spacer(Modifier.height(8.dp))
-                Text(c.sourceId?.let { urls[it] } ?: c.sourceId.orEmpty(), style = MaterialTheme.typography.bodySmall)
-            } },
-            confirmButton = { TextButton(onClick = { selectedCitation = null }) { Text(stringResource(R.string.action_close)) } })
     }
 }
