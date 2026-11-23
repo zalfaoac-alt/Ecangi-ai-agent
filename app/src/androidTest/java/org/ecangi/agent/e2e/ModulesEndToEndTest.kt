@@ -5,7 +5,6 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.isToggleable
-import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -26,6 +25,13 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ModulesEndToEndTest : InstrumentationBase() {
     @get:org.junit.Rule val compose = createAndroidComposeRule<CleanChatActivity>()
+
+    private fun lastToggle(): androidx.compose.ui.test.SemanticsNodeInteraction {
+        val all = compose.onAllNodes(isToggleable())
+        val count = all.fetchSemanticsNodes().size
+        check(count > 0) { "No toggleable node found" }
+        return all[count - 1]
+    }
 
     private fun fixtureModule(id: String) = object : AgentModule {
         override val id = id
@@ -59,15 +65,15 @@ class ModulesEndToEndTest : InstrumentationBase() {
         val module = fixtureModule(id)
         registry().register(module)
         openModules()
-        compose.onAllNodes(isToggleable()).onLast().assertIsOff()
-        compose.onAllNodes(isToggleable()).onLast().performClick()
+        lastToggle().assertIsOff()
+        lastToggle().performClick()
         awaitText("تأكيد تفعيل")
         EmulatorEvidence.capture("03_high_risk_confirmation_prompt")
         assertFalse(registry().isEnabled(id))
         compose.onNodeWithText("إلغاء").performClick()
         assertFalse(registry().isEnabled(id))
         EmulatorEvidence.capture("04_activation_cancelled")
-        compose.onAllNodes(isToggleable()).onLast().performClick()
+        lastToggle().performClick()
         awaitText("تأكيد تفعيل")
         compose.onNodeWithText("موافق").performClick()
         awaitText("إيقاف كل الوحدات")
@@ -75,7 +81,7 @@ class ModulesEndToEndTest : InstrumentationBase() {
         EmulatorEvidence.capture("05_activated_after_confirmation")
         compose.onNodeWithText("إيقاف كل الوحدات").performClick()
         assertFalse(registry().isEnabled(id))
-        compose.onAllNodes(isToggleable()).onLast().assertIsOff()
+        lastToggle().assertIsOff()
         EmulatorEvidence.capture("06_all_modules_disabled")
         compose.onNodeWithText("سجل الإجراءات").performClick()
         awaitText("stop_all")

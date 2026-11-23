@@ -56,7 +56,7 @@ class SourceContractInstrumentationTest : InstrumentationBase() {
         fun orderedKeys(raw: String) = keyPattern.findAll(raw).map { it.groupValues[1] }.toList()
         assertEquals(FakeReadWebTool.OUTPUT_KEYS, orderedKeys(realOutput))
         assertEquals(orderedKeys(realOutput), orderedKeys(fakeOutput))
-        assertEquals(JSONObject(realOutput).keySet(), JSONObject(fakeOutput).keySet())
+        assertEquals(JSONObject(realOutput).keys().asSequence().toSet(), JSONObject(fakeOutput).keys().asSequence().toSet())
         assertTrue(JSONObject(fakeOutput).getString("sourceId").isNotBlank())
         assertEquals(1, SourceLedger(fakeDir).list().size)
         EmulatorEvidence.capture("02_ordered_fields_match_real_reader")
