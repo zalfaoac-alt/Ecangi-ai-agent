@@ -35,11 +35,16 @@ class BackgroundTaskEndToEndTest : InstrumentationBase() {
         createFromUi("$unique A\n$unique B\n$unique C")
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
         val store = BackgroundTaskStore(app.filesDir)
-        compose.waitUntil(150_000L) {
-            store.list().any { task -> task.steps.size == 3 &&
-                task.steps.first().instruction.startsWith(unique) &&
-                task.state == BackgroundTaskStore.State.COMPLETED &&
-                task.steps.all { it.completedAt != null && it.citations.isNotEmpty() } }
+        try {
+            compose.waitUntil(150_000L) {
+                store.list().any { task -> task.steps.size == 3 &&
+                    task.steps.first().instruction.startsWith(unique) &&
+                    task.state == BackgroundTaskStore.State.COMPLETED &&
+                    task.steps.all { it.completedAt != null && it.citations.isNotEmpty() } }
+            }
+        } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            throw AssertionError("Task state at timeout: " +
+                store.list().filter { it.steps.firstOrNull()?.instruction?.startsWith(unique) == true }, e)
         }
         EmulatorEvidence.capture("03_all_three_checkpoints_completed")
         // Panel refreshes every 1.5 sec, then the actual UI must display timestamps.

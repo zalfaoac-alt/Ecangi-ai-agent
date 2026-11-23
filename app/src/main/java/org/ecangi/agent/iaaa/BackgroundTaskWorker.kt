@@ -51,6 +51,18 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
                 "\\b(?:i|we) (?:verified|checked|reviewed)\\b)"
         ).containsMatchIn(text)
 
+        /** Accept a legacy fact {text,quote,sourceId} or a typed fact {type:"fact",text,quote,sourceId}; nothing else. */
+        fun normalizedFactClaim(item: JSONObject?): JSONObject? {
+            if (item == null) return null
+            val typed = item.has("type")
+            if (typed && item.optString("type") != "fact") return null
+            val expected = if (typed) 4 else 3
+            if (item.length() != expected || !item.has("text") ||
+                !item.has("quote") || !item.has("sourceId")) return null
+            return JSONObject().put("text", item.opt("text"))
+                .put("quote", item.opt("quote")).put("sourceId", item.opt("sourceId"))
+        }
+
         /** Each claim is independently checked; only supported literal citations survive. */
         fun verifiedFinal(raw: String, sources: Map<String, String>): BackgroundTaskStore.Verified {
             val start = raw.indexOf('[')
@@ -64,20 +76,19 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
             var discarded = 0
             var lastReason = "unverified_claim"
             for (i in 0 until rows.length()) {
-                val item = rows.optJSONObject(i)
-                if (item == null || item.length() != 3 || !item.has("text") ||
-                    !item.has("quote") || !item.has("sourceId")) {
+                val claim = normalizedFactClaim(rows.optJSONObject(i))
+                if (claim == null) {
                     discarded++
                     lastReason = "verification_failed"
                     continue
                 }
-                val text = item.optString("text")
+                val text = claim.optString("text")
                 if (selfVerificationClaim(text)) {
                     discarded++
                     lastReason = "unverified_claim"
                     continue
                 }
-                val verdict = checker.verifyClaims(JSONArray().put(item).toString(), sources)
+                val verdict = checker.verifyClaims(JSONArray().put(claim).toString(), sources)
                 val verified = verdict.lines?.singleOrNull()
                 if (verified?.status == AnswerSourceFlow.Status.SUPPORTED &&
                     verified.quote != null && verified.sourceId != null) {

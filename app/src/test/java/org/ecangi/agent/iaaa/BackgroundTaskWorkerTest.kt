@@ -85,6 +85,60 @@ class BackgroundTaskWorkerTest {
         assertEquals(id, result.citations.single().sourceId)
     }
 
+
+    @Test fun typedFactWithFourExactKeysIsSupportedWithoutDiscard() {
+        val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
+        val typed = claim(quote).put("type", "fact")
+        val result = BackgroundTaskWorker.verifiedFinal(
+            JSONArray().put(typed).toString(), mapOf(id to quote))
+        assertEquals(1, result.citations.size)
+        assertEquals(0, result.discarded)
+        assertEquals(quote, result.citations.single().quote)
+        assertEquals(id, result.citations.single().sourceId)
+    }
+
+    @Test fun legacyAndTypedFactsBothProduceCitationsWithoutDiscard() {
+        val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
+        val raw = JSONArray().put(claim(quote)).put(claim(quote).put("type", "fact"))
+        val result = BackgroundTaskWorker.verifiedFinal(raw.toString(), mapOf(id to quote))
+        assertEquals(2, result.citations.size)
+        assertEquals(0, result.discarded)
+        assertTrue(result.citations.all { it.quote == quote && it.sourceId == id })
+    }
+
+    @Test fun typedFactAndAnalysisKeepOnlyFactAndCountDiscard() {
+        val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
+        val analysis = claim(quote).put("type", "analysis")
+        val raw = JSONArray().put(claim(quote).put("type", "fact")).put(analysis)
+        val result = BackgroundTaskWorker.verifiedFinal(raw.toString(), mapOf(id to quote))
+        assertEquals(1, result.citations.size)
+        assertEquals(1, result.discarded)
+        assertEquals(quote, result.citations.single().quote)
+    }
+
+    @Test fun calcClaimAloneThrowsVerificationFailure() {
+        val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
+        val raw = JSONArray().put(claim(quote).put("type", "calc")).toString()
+        try {
+            BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to quote))
+            fail("Calc-only result must be rejected")
+        } catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
+            assertEquals("verification_failed", e.code)
+        }
+    }
+
+    @Test fun typedFactWithFifthExtraKeyThrowsVerificationFailure() {
+        val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
+        val extra = claim(quote).put("type", "fact").put("unexpected", true)
+        val raw = JSONArray().put(extra).toString()
+        try {
+            BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to quote))
+            fail("A typed claim with an extra key must not produce citations")
+        } catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
+            assertEquals("verification_failed", e.code)
+        }
+    }
+
     @Test fun mixedSupportedAndUnverifiedIsPartiallySaved() {
         val quote = "A synthetic irrigation study measured soil moisture over time."
         val raw = JSONArray().put(claim(quote)).put(claim("Source description is not backed", null, null)).toString()

@@ -42,6 +42,11 @@ class ResetAppStateRule : org.junit.rules.ExternalResource() {
         // Must match ChatHistoryManager.FILE_NAME; the check below fails loudly if it changes.
         listOf("chat_sessions.json", "chat_sessions.json.bak", "chat_sessions.json.new")
             .forEach { java.io.File(app.filesDir, it).delete() }
+        listOf("background_tasks.json", "background_tasks.json.bak")
+            .forEach { java.io.File(app.filesDir, it).delete() }
+        check(org.ecangi.agent.iaaa.BackgroundTaskStore(app.filesDir).list().isEmpty()) {
+            "Background tasks were not reset before the test"
+        }
         app.getSharedPreferences("ignacio_minimal_chat", 0).edit().clear().commit()
         check(org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(app).isEmpty()) {
             "Chat history was not reset before the test"
