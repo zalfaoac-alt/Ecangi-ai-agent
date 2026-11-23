@@ -1,0 +1,97 @@
+package org.ecangi.agent.iaaa.cite
+
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Citation
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Mode
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Status
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class CitedAnswerVerifierTest {
+    private val sourceA = "11111111-1111-4111-8111-111111111111"
+    private val quoteA = "As of 2025, Greater Beirut has a population of 2.4 million."
+    private val sources = mapOf(sourceA to "Intro. $quoteA More text.")
+    /** Test double: verbatim containment, mirroring SourceSupportChecker's contract. */
+    private val check = CitedAnswerVerifier.QuoteCheck { id, quote ->
+        val text = sources[id] ?: return@QuoteCheck "unknown_source"
+        if (text.contains(quote)) null else "no_matching_quote"
+    }
+
+    private fun verify(answer: String, citations: List<Citation>, tools: Boolean = true,
+                       mode: Mode = Mode.RESEARCH, computed: Set<String> = emptySet()) =
+        CitedAnswerVerifier.verify(mode, tools, answer, citations, check, computed)
+
+    @Test fun translatedSentenceWithMatchingNumbersIsSupported() {
+        val r = verify("يبلغ عدد سكان بيروت الكبرى 2.4 مليون عام 2025 [1].",
+            listOf(Citation(1, sourceA, quoteA)))
+        assertEquals(Status.SUPPORTED, r.segments.single().status)
+        assertEquals(1, r.supportedCount)
+    }
+
+    @Test fun numberAbsentFromQuoteIsUnverified() {
+        val r = verify("Greater Beirut has 3.5 million people [1].", listOf(Citation(1, sourceA, quoteA)))
+        assertEquals(Status.UNVERIFIED, r.segments.single().status)
+        assertEquals("number_not_in_quote", r.segments.single().reason)
+    }
+
+    @Test fun fabricatedQuoteMakesItsSentenceUnverifiedOnly() {
+        val r = verify("Beirut is large [1]. It is old [2].",
+            listOf(Citation(1, sourceA, quoteA), Citation(2, sourceA, "Beirut was founded five thousand years ago.")))
+        assertEquals(listOf(Status.SUPPORTED, Status.UNVERIFIED), r.segments.map { it.status })
+        assertEquals("no_matching_quote", r.segments[1].reason)
+    }
+
+    @Test fun sourceFromAnotherRequestIsRejected() {
+        val r = verify("Beirut is large [1].", listOf(Citation(1, "22222222-2222-4222-8222-222222222222", quoteA)))
+        assertEquals("unknown_source", r.segments.single().reason)
+    }
+
+    @Test fun markerWithoutCitationIsUnverified() {
+        assertEquals("unknown_citation", verify("Beirut is large [3].", emptyList()).segments.single().reason)
+    }
+
+    @Test fun duplicateCitationNumberInvalidatesBoth() {
+        val r = verify("Beirut is large [1].", listOf(Citation(1, sourceA, quoteA), Citation(1, sourceA, quoteA)))
+        assertEquals("duplicate_citation", r.segments.single().reason)
+    }
+
+    @Test fun missingQuoteOrSourceIsReported() {
+        assertEquals("missing_quote", verify("A [1].", listOf(Citation(1, sourceA, null))).segments.single().reason)
+        assertEquals("missing_source_id", verify("A [1].", listOf(Citation(1, " ", quoteA))).segments.single().reason)
+    }
+
+    @Test fun uncitedNumberInResearchIsUnverifiedButConnectiveProseIsPlain() {
+        val r = verify("Here is what I found. The city has 9 districts.", emptyList())
+        assertEquals(listOf(Status.PLAIN, Status.UNVERIFIED), r.segments.map { it.status })
+        assertEquals("uncited_number", r.segments[1].reason)
+    }
+
+    @Test fun arithmeticResultMayAppearWithoutQuote() {
+        val r = verify("That is 4.8 million for two such cities [1].", listOf(Citation(1, sourceA, quoteA)),
+            computed = setOf("4.8"))
+        assertEquals(Status.SUPPORTED, r.segments.single().status)
+    }
+
+    @Test fun chatWithoutToolsIsPlainEvenWithNumbers() {
+        val r = verify("I can help with 3 kinds of tasks.", emptyList(), tools = false, mode = Mode.CHAT)
+        assertEquals(Mode.CHAT, r.mode)
+        assertEquals(Status.PLAIN, r.segments.single().status)
+    }
+
+    @Test fun chatDeclaredButToolsUsedIsTreatedAsResearch() {
+        val r = verify("The city has 9 districts.", emptyList(), tools = true, mode = Mode.CHAT)
+        assertEquals(Mode.RESEARCH, r.mode)
+        assertEquals(Status.UNVERIFIED, r.segments.single().status)
+    }
+
+    @Test fun listNumberingIsNotTreatedAsAFact() {
+        val r = verify("1. Beirut is the capital [1].", listOf(Citation(1, sourceA, quoteA)))
+        assertEquals(Status.SUPPORTED, r.segments.single().status)
+        assertNull(r.segments.single().reason)
+    }
+
+    @Test fun plainTextRemovesMarkers() {
+        val r = verify("Beirut is large [1]. Yes.", listOf(Citation(1, sourceA, quoteA)))
+        assertEquals("Beirut is large. Yes.", r.plainText)
+    }
+}

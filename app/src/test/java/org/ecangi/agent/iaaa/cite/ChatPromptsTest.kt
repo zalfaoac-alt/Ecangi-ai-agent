@@ -1,0 +1,18 @@
+package org.ecangi.agent.iaaa.cite
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ChatPromptsTest {
+    @Test fun systemPromptCarriesRulesCapabilitiesAndFormat() {
+        val p = ChatPrompts.system("CAPS-LINE", "2026-11-23", "Asia/Beirut")
+        assertTrue(p.contains("Today's date is 2026-11-23. Device timezone: Asia/Beirut."))
+        assertTrue(p.contains("CAPS-LINE"))
+        assertTrue(p.contains("Never search for small talk."))
+        assertTrue(p.contains("in the language of the user's latest message"))
+        assertTrue(p.contains("{\"mode\":\"chat\",\"answer\":\"...\",\"citations\":[]}"))
+        assertTrue(p.contains("sourceIds from earlier messages are not valid in this request."))
+        assertFalse(p.contains("MUST be ONLY a JSON array"))
+    }
+}

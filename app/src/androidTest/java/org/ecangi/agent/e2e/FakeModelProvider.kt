@@ -9,10 +9,14 @@ import org.json.JSONObject
 
 /** Instrumentation-only scripted model. Never calls a remote API. */
 class FakeModelProvider(private val mode: Mode) : LLMProvider {
-    enum class Mode { FACT, MIXED, ANALYSIS, INVALID, TRUNCATED, WAIT_FOR_STOP }
+    enum class Mode { FACT, MIXED, ANALYSIS, INVALID, TRUNCATED, WAIT_FOR_STOP, ENVELOPE_CHAT, ENVELOPE_RESEARCH, PLAIN_PROSE }
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
         when (mode) {
+            Mode.ENVELOPE_CHAT -> return ModelTurn(JSONObject().put("mode", "chat")
+                .put("answer", "Hello! I can search the web, read pages and verify quotes for you.")
+                .put("citations", JSONArray()).toString(), finishReason = "stop")
+            Mode.PLAIN_PROSE -> return ModelTurn("Hello there, how can I help you today?", finishReason = "stop")
             Mode.WAIT_FOR_STOP -> awaitCancellation()
             Mode.TRUNCATED -> return ModelTurn("[{\"type\":\"fact\",", finishReason = "length")
             Mode.INVALID -> return ModelTurn("[{broken-json]", finishReason = "stop")
@@ -29,6 +33,16 @@ class FakeModelProvider(private val mode: Mode) : LLMProvider {
             return ModelTurn(null, toolCalls = urls.mapIndexed { i, url ->
                 NativeToolCall("fixture-$i", "read_web_page", JSONObject().put("url", url).toString())
             }, finishReason = "tool_calls")
+        }
+        if (mode == Mode.ENVELOPE_RESEARCH) {
+            val source = toolResults.first()
+            return ModelTurn(JSONObject().put("mode", "research")
+                .put("answer", "According to the first report, its verified sample has 500 units [1]. " +
+                    "A later page claims 900 units [1].")
+                .put("citations", JSONArray().put(JSONObject().put("n", 1)
+                    .put("sourceId", source.getString("sourceId"))
+                    .put("quote", source.getString("text"))))
+                .toString(), finishReason = "stop")
         }
         val facts = toolResults.map { source -> JSONObject()
             .put("type", "fact")

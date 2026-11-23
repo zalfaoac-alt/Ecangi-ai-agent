@@ -1,0 +1,74 @@
+package org.ecangi.agent.cleanv2
+
+import org.ecangi.agent.iaaa.AgentAnswer
+import org.ecangi.agent.iaaa.AnswerSourceFlow
+import org.ecangi.agent.iaaa.ToolExecutionRecord
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ChatTurnTest {
+    private val id = "11111111-1111-4111-8111-111111111111"
+    private val quote = "The first independent report records 500 units in its verified sample."
+    private val readRecord = ToolExecutionRecord("r1", "read_web_page", true, JSONObject()
+        .put("success", true).put("sourceId", id).put("text", "Intro. $quote End.").toString())
+    private fun reply(text: String, records: List<ToolExecutionRecord> = emptyList()) =
+        ChatTurn.reply(AgentAnswer(text, records, 1), AnswerSourceFlow(), { code -> "FAILED:$code" })
+
+    @Test fun systemMessagesCarryCapabilitiesAndDate() {
+        val arr = ChatTurn.systemMessages(listOf("web_search" to "Search"), listOf("Files"), "2026-11-23", "Asia/Beirut")
+        assertEquals(1, arr.length())
+        val content = arr.getJSONObject(0).getString("content")
+        assertEquals("system", arr.getJSONObject(0).getString("role"))
+        assertTrue(content.contains("- web_search: Search"))
+        assertTrue(content.contains("Enabled phone modules: Files."))
+        assertTrue(content.contains("Today's date is 2026-11-23."))
+    }
+
+    @Test fun chatEnvelopeBecomesGeneralAnswer() {
+        val r = reply("""{"mode":"chat","answer":"Hello! I can help.","citations":[]}""")
+        assertEquals("Hello! I can help.", r.message.content)
+        assertEquals("assistant", r.message.role)
+        assertEquals(CitedAnswerVerifier.Mode.CHAT, r.cited!!.mode)
+        assertNull(r.lines)
+    }
+
+    @Test fun researchEnvelopeIsVerifiedAgainstTheReadPage() {
+        val r = reply("""{"mode":"research","answer":"The report counts 500 units [1]. Another says 900 units [1].",""" +
+            """"citations":[{"n":1,"sourceId":"$id","quote":"$quote"}]}""", listOf(readRecord))
+        val cited = r.cited!!
+        assertEquals(listOf(CitedAnswerVerifier.Status.SUPPORTED, CitedAnswerVerifier.Status.UNVERIFIED),
+            cited.segments.map { it.status })
+        assertEquals("The report counts 500 units. Another says 900 units.", r.message.content)
+    }
+
+    @Test fun legacyArrayKeepsExistingPath() {
+        val r = reply("[{broken-json]")
+        assertNull(r.cited)
+        assertTrue(r.message.content.contains("json_parse_failed"))
+    }
+
+    @Test fun truncationMarkerKeepsExistingRejection() {
+        val r = reply(AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER)
+        assertNull(r.cited)
+        assertTrue(r.message.content.contains("response_truncated"))
+    }
+
+    @Test fun brokenEnvelopeShowsFriendlyFailureNeverRawJson() {
+        val r = reply("{\"mode\":\"chat\",\"answer\":")
+        assertEquals("FAILED:json_parse_failed", r.message.content)
+        assertFalse(r.message.content.contains("{"))
+        assertNull(r.cited)
+    }
+
+    @Test fun plainProseIsShownAsGeneralAnswer() {
+        val r = reply("Hello there, how can I help you today?")
+        assertNotNull(r.cited)
+        assertEquals("Hello there, how can I help you today?", r.message.content)
+    }
+}

@@ -6,6 +6,8 @@ import org.json.JSONObject
 import java.io.IOException
 import kotlinx.coroutines.delay
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
+import org.ecangi.agent.iaaa.cite.ChatPrompts
 /** New internal protocol. Does not depend on legacy ChatTransport or swarm classes. */
 data class NativeToolCall(val id: String, val name: String, val arguments: String)
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
@@ -64,10 +66,12 @@ class NativeToolOrchestrator(
     }
 
     suspend fun run(prompt: String, context: List<Pair<String, String>> = emptyList(),
-                    requireTool: String? = null): AgentAnswer {
+                    requireTool: String? = null,
+                    systemMessages: JSONArray = IAAAPrompts.systemMessages(),
+                    envelopeMode: Boolean = false): AgentAnswer {
         require(prompt.isNotBlank())
         require(requireTool == null || (requireTool in activeTools() && permissionFor(requireTool) == ToolPermission.READ_ONLY))
-        val messages = IAAAPrompts.systemMessages()
+        val messages = JSONArray(systemMessages.toString())
         context.takeLast(10).forEach { (role, content) ->
             require(role == "user" || role == "assistant")
             messages.put(JSONObject().put("role", role).put("content", content.take(4000)))
@@ -99,7 +103,7 @@ class NativeToolOrchestrator(
                 if (requireTool != null && !requiredSucceeded)
                     throw IllegalStateException("Required tool was not executed: $requireTool")
                 val shorter = JSONArray(messages.toString()).put(JSONObject().put("role", "user")
-                    .put("content", IAAAPrompts.truncatedReply()))
+                    .put("content", if (envelopeMode) ChatPrompts.truncatedRetry() else IAAAPrompts.truncatedReply()))
                 val revision = try { provider.complete(shorter, JSONArray(), "none") }
                     catch (e: CancellationException) { throw e }
                     catch (_: Exception) { ModelTurn(null, finishReason = "length") }
@@ -114,6 +118,10 @@ class NativeToolOrchestrator(
                 }
                 val text = reply.content?.trim().orEmpty()
                 if (text.isEmpty()) return partialAnswer(observations, round, "The model returned an empty response")
+                if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {
+                    val kept = EnvelopeReplyGuard.ensure(provider, messages, text)
+                    return AgentAnswer(kept.text, observations.toList(), round + kept.extraRounds)
+                }
                 val verification = AnswerSourceFlow()
                 val sources = verification.sessionSources(observations)
                 // Old non-JSON tool clients are unchanged; research/JSON answers are verified.

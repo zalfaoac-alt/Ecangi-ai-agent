@@ -16,6 +16,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.R
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.cleanv2.components.*
 import org.ecangi.agent.iaaa.*
 import org.ecangi.agent.iaaa.tools.*
@@ -45,6 +47,7 @@ fun CleanChatScreen() {
     var runningJob by remember { mutableStateOf<Job?>(null) }
     val sourceFlow = remember { AnswerSourceFlow() }
     val sourceLines = remember { mutableStateMapOf<ChatMessage, List<AnswerSourceFlow.Line>>() }
+    val citedAnswers = remember { mutableStateMapOf<ChatMessage, CitedAnswerVerifier.Result>() }
     var error by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
@@ -121,43 +124,18 @@ fun CleanChatScreen() {
                     ChatHistoryManager.saveSessions(context, firstSnapshot)
                 }
                 val response = withContext(Dispatchers.IO) {
-                    val arithmetic = ArithmeticNativeTool()
-                    val web = WebSearchNativeTool()
-                    val read = ReadFileNativeTool(context)
-                    val save = SaveToFileNativeTool(context)
-                    val remember = RememberNativeTool(memory)
-                    val recall = RecallNativeTool(memory)
-                    val forget = ForgetNativeTool(memory)
-                    val readDoc = ReadDocumentNativeTool(
-                        File(context.filesDir, "documents").also { it.mkdirs() }
-                    )
-                    val clock = ClockNativeTool()
-                    val readWeb = org.ecangi.agent.iaaa.ModelProviderFactory.createReadWebTool(SourceLedger(context.filesDir))
-                    NativeToolOrchestrator(
-                        org.ecangi.agent.iaaa.ModelProviderFactory.create(context),
-                        listOf(arithmetic, web, readWeb, read, save, remember, recall, forget, readDoc, clock),
-                        mapOf(
-                            arithmetic.definition.name to ToolPermission.READ_ONLY,
-                            web.definition.name to ToolPermission.READ_ONLY,
-                            read.definition.name to ToolPermission.READ_ONLY,
-                            save.definition.name to ToolPermission.APPROVAL_REQUIRED,
-                            remember.definition.name to ToolPermission.READ_ONLY,
-                            recall.definition.name to ToolPermission.READ_ONLY,
-                            forget.definition.name to ToolPermission.APPROVAL_REQUIRED,
-                            readDoc.definition.name to ToolPermission.READ_ONLY,
-                            clock.definition.name to ToolPermission.READ_ONLY,
-                            readWeb.definition.name to ToolPermission.READ_ONLY
-                        ),
-                        approvals
-                    ).run(FilePickerHelper.preparePrompt(context, prompt, attachment), previous.map { it.role to it.content })
+                    ChatTurn.run(context, memory, approvals,
+                        FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
                 }
-                val examined = withContext(Dispatchers.Default) {
-                    val sources = sourceFlow.sessionSources(response.toolResults)
-                    sourceFlow.verifyClaims(response.text, sources) { coroutineContext.ensureActive() }
+                val reply = withContext(Dispatchers.Default) {
+                    ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }) {
+                        coroutineContext.ensureActive()
+                    }
                 }
                 check(currentSessionId == sessionId) { "Session changed during request" }
-                val assistant = ChatMessage("assistant", examined.displayText)
-                examined.lines?.let { sourceLines[assistant] = it }
+                val assistant = reply.message
+                reply.lines?.let { sourceLines[assistant] = it }
+                reply.cited?.let { citedAnswers[assistant] = it }
                 val finalSnapshot = upsertMessages((messages + assistant).takeLast(40))
                 withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
             } catch (e: CancellationException) {
@@ -190,6 +168,7 @@ fun CleanChatScreen() {
                         currentSessionId = UUID.randomUUID().toString()
                         messages = emptyList()
                         sourceLines.clear()
+                        citedAnswers.clear()
                         input = ""
                         selectedAttachment = null
                         error = ""
@@ -246,7 +225,8 @@ fun CleanChatScreen() {
             ) {
                 items(messages) { msg ->
                     ChatMessageItem(msg, onSpeak = { ttsManager.speak(it) },
-                        sourceLines = if (msg.role == "assistant") sourceLines[msg] else null)
+                        sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
+                        cited = if (msg.role == "assistant") citedAnswers[msg] else null)
                 }
                 if (busy) item { Text("Thinking...", color = MaterialTheme.colorScheme.primary) }
             }
@@ -259,6 +239,7 @@ fun CleanChatScreen() {
                 currentSessionId = chosen.id
                 messages = chosen.messages
                 sourceLines.clear()
+                citedAnswers.clear()
                 input = ""
                 selectedAttachment = null
                 error = ""

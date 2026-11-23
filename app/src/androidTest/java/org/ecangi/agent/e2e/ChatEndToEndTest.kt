@@ -1,6 +1,7 @@
 package org.ecangi.agent.e2e
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -8,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.CleanChatActivity
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -27,6 +30,44 @@ class ChatEndToEndTest : InstrumentationBase() {
         EmulatorEvidence.capture("01_question_entered")
         compose.onNodeWithContentDescription("Send").performClick()
         EmulatorEvidence.capture("02_request_sent")
+    }
+
+    @Test fun greetingIsAnsweredNaturallyWithGeneralLabel() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        useFake(FakeModelProvider.Mode.ENVELOPE_CHAT)
+        send("hello")
+        awaitText("Hello! I can search the web")
+        awaitText(ctx.getString(R.string.label_general_answer))
+        compose.onNodeWithText("json_parse_failed", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("{\"mode\"", substring = true).assertDoesNotExist()
+        EmulatorEvidence.capture("03_general_answer")
+    }
+
+    @Test fun plainProseIsShownNotRejected() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        useFake(FakeModelProvider.Mode.PLAIN_PROSE)
+        send("hello")
+        awaitText("Hello there, how can I help you today?")
+        awaitText(ctx.getString(R.string.label_general_answer))
+        compose.onNodeWithText("json_parse_failed", substring = true).assertDoesNotExist()
+        EmulatorEvidence.capture("03_plain_prose_shown")
+    }
+
+    @Test fun researchAnswerShowsCitationAndLabelsOnlyUnsupportedNumber() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        useFake(FakeModelProvider.Mode.ENVELOPE_RESEARCH)
+        send("How many units are in the first report?")
+        awaitText("According to the first report")
+        awaitText("A later page claims 900 units")
+        compose.onAllNodesWithText(ctx.getString(R.string.label_not_verified)).assertCountEquals(1)
+        awaitText(ctx.getString(R.string.source_coverage, 1, 2))
+        EmulatorEvidence.capture("03_research_answer")
+        compose.onAllNodesWithText("[1]")[0].performClick()
+        awaitText(ctx.getString(R.string.quote_dialog_title))
+        awaitText(FakeReadWebTool.TEXT_A)
+        awaitText(FakeReadWebTool.URL_A)
+        EmulatorEvidence.capture("04_citation_dialog")
+        compose.onNodeWithText(ctx.getString(R.string.action_close)).performClick()
     }
 
     @Test fun supportedFactHasClickableQuoteAndRealLedgerUrl() {

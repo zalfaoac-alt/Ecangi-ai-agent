@@ -1,0 +1,31 @@
+package org.ecangi.agent.iaaa.cite
+
+/** "Copy with sources": URLs come only from the source ledger, never from model text. */
+object CitedExport {
+    fun build(result: CitedAnswerVerifier.Result, urlsBySourceId: Map<String, String>): String {
+        val out = StringBuilder()
+        out.append(if (result.mode == CitedAnswerVerifier.Mode.CHAT) "Type: general answer (no sources)\n"
+            else "Type: research (${result.supportedCount} of ${result.segments.size} sentences source-backed)\n")
+        out.append('\n')
+        result.segments.forEach { s ->
+            val tag = when (s.status) {
+                CitedAnswerVerifier.Status.SUPPORTED -> "[supported]"
+                CitedAnswerVerifier.Status.UNVERIFIED -> "[not verified: ${s.reason}]"
+                CitedAnswerVerifier.Status.PLAIN -> ""
+            }
+            out.append(CitedAnswerVerifier.stripMarkers(s.text))
+            if (s.markers.isNotEmpty()) out.append(' ').append(s.markers.joinToString("") { "[$it]" })
+            if (tag.isNotEmpty()) out.append(' ').append(tag)
+            out.append('\n')
+        }
+        if (result.validCitations.isNotEmpty()) {
+            out.append("\nSources:\n")
+            result.validCitations.toSortedMap().forEach { (n, c) ->
+                out.append("[$n] \"").append(c.quote).append("\"")
+                urlsBySourceId[c.sourceId]?.let { out.append(" - ").append(it) }
+                out.append('\n')
+            }
+        }
+        return out.toString().trimEnd()
+    }
+}
