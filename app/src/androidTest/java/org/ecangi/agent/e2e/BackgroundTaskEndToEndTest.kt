@@ -15,7 +15,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BackgroundTaskEndToEndTest : InstrumentationBase() {
-    @get:org.junit.Rule val compose = createAndroidComposeRule<CleanChatActivity>()
+    @get:org.junit.Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
 
     private fun awaitText(text: String, timeout: Long = 120_000L) {
         compose.waitUntil(timeout) {

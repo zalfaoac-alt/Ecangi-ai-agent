@@ -44,21 +44,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           disk-size: 4096M
-          script: |
-            echo "sdk.dir=$ANDROID_HOME" > local.properties
-            set +e
-            df -h / ; adb shell df -h /data || true
-            gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --stacktrace
-            test_status=$?
-            mkdir -p emulator-evidence/screenshots
-            adb pull /sdcard/Android/data/org.ignacio.aiagent/files/ignacio-ui-screenshots emulator-evidence/screenshots/ || true
-            find emulator-evidence/screenshots -type f -name '*.png' -print | sort > emulator-evidence/screenshots-list.txt
-            if [ -s emulator-evidence/screenshots-list.txt ]; then
-              (cd emulator-evidence/screenshots && zip -r ../screenshots-all.zip .)
-            else
-              echo 'No emulator screenshot was captured' > emulator-evidence/no-screenshots.txt
-            fi
-            exit "$test_status"
+          script: bash .github/scripts/emulator-run.sh
       - name: Upload instrumented JUnit XML
         if: always()
         uses: actions/upload-artifact@v4

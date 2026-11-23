@@ -17,9 +17,14 @@ object EmulatorEvidence {
         val dir = requireNotNull(context.getExternalFilesDir("ignacio-ui-screenshots"))
         check(dir.isDirectory || dir.mkdirs())
         val label = step.replace(Regex("[^A-Za-z0-9_-]"), "_")
-        val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot()) {
-            "Emulator screenshot capture failed"
+        var shot: Bitmap? = null
+        for (attempt in 1..3) {
+            instrumentation.waitForIdleSync()
+            shot = instrumentation.uiAutomation.takeScreenshot()
+            if (shot != null) break
+            Thread.sleep(500L)
         }
+        val bitmap = requireNotNull(shot) { "Emulator screenshot capture failed after 3 attempts: $label" }
         try {
             FileOutputStream(File(dir, "${current}_${label}.png")).use { out ->
                 check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out))
