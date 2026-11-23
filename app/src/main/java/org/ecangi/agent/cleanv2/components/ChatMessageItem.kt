@@ -108,7 +108,17 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
         }
     } else {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-            if (cited != null) Column {
+            if (cited != null && cited.mode == CitedAnswerVerifier.Mode.CHAT) Column {
+                // A general answer is one natural text block, never split sentence by sentence.
+                SelectionContainer {
+                    Text(cited.plainText, color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(vertical = 8.dp))
+                }
+                Text(stringResource(R.string.label_general_answer),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall)
+            } else if (cited != null) Column {
                 cited.segments.forEach { seg ->
                     Column(Modifier.padding(vertical = 4.dp)) {
                         SelectionContainer {

@@ -16,12 +16,17 @@ object CitedAnswerVerifier {
         val mode: Mode,
         val segments: List<Segment>,
         val validCitations: Map<Int, Citation>,
-        val citationFailures: Map<Int, String>
+        val citationFailures: Map<Int, String>,
+        /** The model's answer as written, markers included; empty only for hand-built results. */
+        val answer: String = ""
     ) {
         val supportedCount: Int get() = segments.count { it.status == Status.SUPPORTED }
         val unverifiedCount: Int get() = segments.count { it.status == Status.UNVERIFIED }
-        /** Prose without markers, used for history, copy and read-aloud. */
-        val plainText: String get() = segments.joinToString(" ") { stripMarkers(it.text) }
+        /** Prose without markers, line breaks kept; used for history, copy, read-aloud and chat display. */
+        val plainText: String get() =
+            if (answer.isBlank()) segments.joinToString(" ") { stripMarkers(it.text) }
+            else answer.replace("\r\n", "\n").split('\n').joinToString("\n") { stripMarkers(it) }
+                .replace(Regex("\n{3,}"), "\n\n").trim()
     }
 
     /** Returns null when the quote is verbatim in that source, otherwise a reason code. */
@@ -86,6 +91,6 @@ object CitedAnswerVerifier {
                 else -> Segment(sentence, Status.PLAIN, markers, null)
             }
         }
-        return Result(mode, segments, valid, failures)
+        return Result(mode, segments, valid, failures, answer)
     }
 }

@@ -90,6 +90,11 @@ class CitedAnswerVerifierTest {
         assertNull(r.segments.single().reason)
     }
 
+    @Test fun plainTextKeepsParagraphsAndListLines() {
+        val r = verify("Hello! I can help.\n\n- Search the web [1].\n- Read pages.", listOf(Citation(1, sourceA, quoteA)))
+        assertEquals("Hello! I can help.\n\n- Search the web.\n- Read pages.", r.plainText)
+    }
+
     @Test fun plainTextRemovesMarkers() {
         val r = verify("Beirut is large [1]. Yes.", listOf(Citation(1, sourceA, quoteA)))
         assertEquals("Beirut is large. Yes.", r.plainText)
