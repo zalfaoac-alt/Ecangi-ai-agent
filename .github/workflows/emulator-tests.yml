@@ -11,6 +11,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
+      - name: Free runner disk space
+        run: |
+          echo "=== BEFORE ==="; df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force || true
+          echo "=== AFTER ==="; df -h /
       - name: Checkout
         uses: actions/checkout@v4
       - name: Java 17
@@ -37,9 +43,11 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-boot-timeout: 900
+          disk-size: 4096M
           script: |
             echo "sdk.dir=$ANDROID_HOME" > local.properties
             set +e
+            df -h / ; adb shell df -h /data || true
             gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace
             test_status=$?
             mkdir -p emulator-evidence/screenshots
