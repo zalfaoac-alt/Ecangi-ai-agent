@@ -20,7 +20,9 @@ object CitedAnswerVerifier {
         val validCitations: Map<Int, Citation>,
         val citationFailures: Map<Int, String>,
         /** The model's answer as written, markers included; empty only for hand-built results. */
-        val answer: String = ""
+        val answer: String = "",
+        /** Citations that failed, exactly as the model gave them; shown by "Copy with sources". */
+        val rejected: Map<Int, Citation> = emptyMap()
     ) {
         val supportedCount: Int get() = segments.count { it.status == Status.SUPPORTED }
         val unverifiedCount: Int get() = segments.count { it.status == Status.UNVERIFIED }
@@ -36,6 +38,12 @@ object CitedAnswerVerifier {
     /** Returns null when the quote is verbatim in that source, otherwise a reason code. */
     fun interface QuoteCheck {
         fun reasonOrNull(sourceId: String, quote: String): String?
+
+        /**
+         * The sourceId is only a pointer; the evidence is the verbatim quote. When the pointer is missing
+         * or wrong, the page read in this request that contains the quote verbatim is returned, else null.
+         */
+        fun sourceFor(quote: String): String? = null
     }
 
     private val MARKER = Regex("\\[(\\d{1,2})]")
@@ -55,21 +63,29 @@ object CitedAnswerVerifier {
         val mode = if (toolsUsed || citations.isNotEmpty() || hasMarkers) Mode.RESEARCH else declaredMode
         val valid = linkedMapOf<Int, Citation>()
         val failures = linkedMapOf<Int, String>()
+        val rejected = linkedMapOf<Int, Citation>()
         for (c in citations) {
             if (c.n in valid || c.n in failures) {
                 valid.remove(c.n)
                 failures[c.n] = "duplicate_citation"
+                rejected[c.n] = c
                 continue
             }
             val id = c.sourceId?.trim().orEmpty()
             val quote = c.quote?.trim().orEmpty()
             val reason = when {
                 c.n !in 1..99 -> "bad_citation_number"
-                id.isEmpty() -> "missing_source_id"
                 quote.isEmpty() -> "missing_quote"
+                id.isEmpty() -> "missing_source_id"
                 else -> quoteCheck.reasonOrNull(id, quote)
             }
-            if (reason == null) valid[c.n] = c else failures[c.n] = reason
+            val resolved = if (reason == null || c.n !in 1..99 || quote.isEmpty()) null
+                else quoteCheck.sourceFor(quote)?.takeIf { quoteCheck.reasonOrNull(it, quote) == null }
+            when {
+                reason == null -> valid[c.n] = c
+                resolved != null -> valid[c.n] = c.copy(sourceId = resolved)
+                else -> { failures[c.n] = reason; rejected[c.n] = c }
+            }
         }
         val computed = computedNumbers.mapNotNull { NumberTokens.canonical(it) }.toSet()
         val allQuoted = valid.values.flatMap { NumberTokens.extract(it.quote.orEmpty()) }.toSet()
@@ -98,6 +114,6 @@ object CitedAnswerVerifier {
                 else -> Segment(sentence, Status.PLAIN, markers, null)
             }
         }
-        return Result(mode, segments, valid, failures, answer)
+        return Result(mode, segments, valid, failures, answer, rejected)
     }
 }

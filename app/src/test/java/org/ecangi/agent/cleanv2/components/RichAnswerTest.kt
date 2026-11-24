@@ -28,6 +28,11 @@ class RichAnswerTest {
         assertEquals(240, tableColumnWidthsDp(MarkdownLite.parse("| ${"x".repeat(90)} |\n|---|").single() as MarkdownLite.Table).single())
     }
 
+    @Test fun aFlaggedCellIsWideEnoughForItsLabel() {
+        val table = MarkdownLite.parse("| City | People |\n|---|---|\n| Tyre ${MarkdownLite.FLAG_UNVERIFIED} | 2 |").single() as MarkdownLite.Table
+        assertEquals((4 + FLAG_LABEL_CHARS) * 8 + 24, tableColumnWidthsDp(table)[0])
+    }
+
     @Test fun sourceLineListsAllNumbersThenShortUrl() {
         assertEquals("[1][2] en.wikipedia.org/wiki/Lebanon",
             sourceLineText(SourceGroups.Group("https://en.wikipedia.org/wiki/Lebanon", listOf(1, 2))))

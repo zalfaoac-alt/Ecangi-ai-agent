@@ -3,6 +3,8 @@
     <string name="label_general_answer">إجابة عامة — لم يُتحقق منها من مصادر</string>
     <string name="label_not_verified">غير موثّق</string>
     <string name="source_coverage">%1$d من %2$d عبارات واقعية مستندة إلى مصادر</string>
+    <string name="label_verification_unavailable">تفاصيل التحقق غير متاحة — اعتبر هذا الجواب غير موثّق</string>
+    <string name="table_scroll_hint">اسحب الجدول جانباً لرؤية كل الأعمدة</string>
     <string name="label_derived">مستخلص من المصادر أعلاه</string>
     <string name="sources_title">المصادر</string>
     <string name="quote_dialog_title">اقتباس من المصدر</string>

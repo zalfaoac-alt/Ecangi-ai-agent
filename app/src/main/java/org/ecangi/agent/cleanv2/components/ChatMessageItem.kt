@@ -30,8 +30,11 @@ import androidx.compose.ui.res.stringResource
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.iaaa.cite.CitedExport
 import org.ecangi.agent.iaaa.cite.MarkdownLite
+import org.ecangi.agent.iaaa.cite.VerificationCodec
 
-data class ChatMessage(val role: String, val content: String, val timestamp: Long = System.currentTimeMillis())
+/** verification: the encoded check result of a research answer (VerificationCodec); kept with the message. */
+data class ChatMessage(val role: String, val content: String, val timestamp: Long = System.currentTimeMillis(),
+                       val verification: String? = null)
 
 internal fun isUserMessage(message: ChatMessage): Boolean = message.role == "user"
 internal fun shouldShowTimestamp(allowed: Boolean) = allowed
@@ -65,6 +68,10 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                     cited: CitedAnswerVerifier.Result? = null,
                     showTimestamp: Boolean = true) {
     val isUser = isUserMessage(message)
+    // Labels must survive a screen rebuild: fall back to the result saved with the message.
+    val saved = remember(message) { if (cited == null) VerificationCodec.decode(message.verification) else null }
+    val shown = cited ?: saved
+    val verificationLost = !isUser && shown == null && message.verification != null
     val visibleContent = if (isUser) message.content else
         sourceLines?.let(::visibleEvidence) ?: MarkdownLite.plain(message.content)
     var selectedQuote by remember(message) { mutableStateOf<AnswerSourceFlow.Line?>(null) }
@@ -72,8 +79,8 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
     val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(message.timestamp))
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    val urls = remember(context, sourceLines, cited) {
-        if (sourceLines == null && cited == null) emptyMap() else runCatching {
+    val urls = remember(context, sourceLines, shown) {
+        if (sourceLines == null && shown == null) emptyMap() else runCatching {
             SourceLedger(context.applicationContext.filesDir).list().associate { it.sourceId to it.url }
         }.getOrDefault(emptyMap())
     }
@@ -82,7 +89,7 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
         Toast.makeText(context, "تم النسخ", Toast.LENGTH_SHORT).show()
     }
     val copyEvidence: () -> Unit = {
-        clipboard.setText(AnnotatedString(if (cited != null) CitedExport.build(cited, urls)
+        clipboard.setText(AnnotatedString(if (shown != null) CitedExport.build(shown, urls)
             else buildEvidenceExport(sourceLines, visibleContent, urls)))
         Toast.makeText(context, "تم النسخ مع المصادر", Toast.LENGTH_SHORT).show()
     }
@@ -109,8 +116,12 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
     } else {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
             // Envelope answers and plain replies are drawn as Markdown: tables, lists, bold, inline [n].
-            if (cited != null) CitedAnswerView(cited, urls)
-            else if (sourceLines == null) RichMarkdown(message.content)
+            if (shown != null) CitedAnswerView(shown, urls)
+            else if (sourceLines == null) {
+                RichMarkdown(message.content)
+                if (verificationLost) Text(stringResource(R.string.label_verification_unavailable),
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+            }
             else Column {
                 sourceLines.filter { it.type != "calc" }.forEach { line ->
                     when {

@@ -66,9 +66,15 @@ internal fun layoutInlines(inlines: List<MarkdownLite.Inline>, unverifiedLabel: 
 /** Column widths in dp so every row of a table lines up; long cells wrap inside their width. */
 internal fun tableColumnWidthsDp(table: MarkdownLite.Table): List<Int> =
     table.header.indices.map { col ->
-        val longest = (listOf(table.header) + table.rows).maxOf { row -> MarkdownLite.plain(row.getOrNull(col) ?: emptyList()).length }
+        val longest = (listOf(table.header) + table.rows).maxOf { row ->
+            val cell = row.getOrNull(col) ?: emptyList()
+            // A status label ("Not verified") is drawn in the cell, so it needs room too.
+            MarkdownLite.plain(cell).length + cell.count { it is MarkdownLite.Flag } * FLAG_LABEL_CHARS
+        }
         (longest * 8 + 24).coerceIn(64, 240)
     }
+
+internal const val FLAG_LABEL_CHARS = 16
 
 internal fun sourceLineText(group: SourceGroups.Group): String =
     group.numbers.joinToString("") { "[$it]" } + " " + SourceGroups.display(group.url)
@@ -142,6 +148,10 @@ private fun TableView(table: MarkdownLite.Table, text: (List<MarkdownLite.Inline
     val widths = remember(table) { tableColumnWidthsDp(table) }
     val line = MaterialTheme.colorScheme.outlineVariant
     val style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
+    BoxWithConstraints {
+        if (widths.sum() > maxWidth.value) Text(stringResource(R.string.table_scroll_hint),
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     Column(Modifier.horizontalScroll(rememberScrollState()).border(1.dp, line, RoundedCornerShape(4.dp))) {
         (listOf(table.header) + table.rows).forEachIndexed { r, row ->
             Row(Modifier.height(IntrinsicSize.Min)

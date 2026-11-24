@@ -5,6 +5,7 @@ import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Mode
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Status
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CitedAnswerVerifierTest {
@@ -64,6 +65,28 @@ class CitedAnswerVerifierTest {
         val r = verify("Here is what I found. The city has 9 districts.", emptyList())
         assertEquals(listOf(Status.PLAIN, Status.UNVERIFIED), r.segments.map { it.status })
         assertEquals("uncited_number", r.segments[1].reason)
+    }
+
+    private val resolving = object : CitedAnswerVerifier.QuoteCheck {
+        override fun reasonOrNull(sourceId: String, quote: String) = check.reasonOrNull(sourceId, quote)
+        override fun sourceFor(quote: String) = sources.keys.firstOrNull { sources.getValue(it).contains(quote) }
+    }
+
+    @Test fun missingSourceIdIsResolvedFromTheVerbatimQuote() {
+        val r = CitedAnswerVerifier.verify(Mode.RESEARCH, true, "Greater Beirut has 2.4 million people [1].",
+            listOf(Citation(1, null, quoteA)), resolving)
+        assertEquals(Status.SUPPORTED, r.segments.single().status)
+        assertEquals(sourceA, r.validCitations.getValue(1).sourceId)
+        assertTrue(r.rejected.isEmpty())
+    }
+
+    @Test fun wrongSourceIdIsResolvedButAnInventedQuoteIsStillRejected() {
+        val r = CitedAnswerVerifier.verify(Mode.RESEARCH, true, "Beirut has 2.4 million [1]. It is old [2].",
+            listOf(Citation(1, "not-a-page", quoteA), Citation(2, null, "Beirut was founded long ago by sailors.")), resolving)
+        assertEquals(listOf(Status.SUPPORTED, Status.UNVERIFIED), r.segments.map { it.status })
+        assertEquals(sourceA, r.validCitations.getValue(1).sourceId)
+        assertEquals("missing_source_id", r.citationFailures.getValue(2))
+        assertEquals(Citation(2, null, "Beirut was founded long ago by sailors."), r.rejected.getValue(2))
     }
 
     @Test fun summaryOfCitedFiguresIsDerivedNotUnverified() {

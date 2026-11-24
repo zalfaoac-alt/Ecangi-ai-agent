@@ -21,11 +21,11 @@ class AnswerAnnotatorTest {
             annotate("It has 500 units [1]. Another says 900 units [1]. Overall 500 units."))
     }
 
-    @Test fun tableRowFlagGoesInsideLastCell() {
+    @Test fun tableRowFlagGoesInTheFirstCell() {
         val md = "| Report | Units |\n|---|---|\n| First | 500 [1] |\n| Later | 900 |"
-        assertEquals("| Report | Units |\n|---|---|\n| First | 500 [1] |\n| Later | 900 $U |", annotate(md))
+        assertEquals("| Report | Units |\n|---|---|\n| First | 500 [1] |\n| Later $U | 900 |", annotate(md))
         val table = MarkdownLite.parse(annotate(md)).single() as MarkdownLite.Table
-        assertEquals(listOf(MarkdownLite.Text("900 "), MarkdownLite.Flag(false)), table.rows[1][1])
+        assertEquals(listOf(MarkdownLite.Text("Later "), MarkdownLite.Flag(false)), table.rows[1][0])
     }
 
     @Test fun repeatedSentenceTextIsFlaggedAtTheRightOccurrence() {
@@ -53,7 +53,7 @@ class AnswerAnnotatorTest {
         val annotated = AnswerAnnotator.annotate(r)
         assertEquals(1, annotated.count { it == U })
         assertEquals(1, annotated.count { it == D })
-        assertTrue(annotated.contains("| Later page | 900 $U |"))
+        assertTrue(annotated.contains("| Later page $U | 900 |"))
     }
 
     @Test fun chatAnswerIsUnchanged() {

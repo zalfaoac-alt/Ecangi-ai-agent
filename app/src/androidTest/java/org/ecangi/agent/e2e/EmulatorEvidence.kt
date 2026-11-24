@@ -20,6 +20,9 @@ object EmulatorEvidence {
         var shot: Bitmap? = null
         for (attempt in 1..3) {
             instrumentation.waitForIdleSync()
+            // The app may be idle before the new frame reaches the screen; wait for the display too.
+            runCatching { instrumentation.uiAutomation.waitForIdle(300L, 3_000L) }
+            Thread.sleep(250L)
             shot = instrumentation.uiAutomation.takeScreenshot()
             if (shot != null) break
             Thread.sleep(500L)

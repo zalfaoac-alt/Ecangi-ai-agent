@@ -18,9 +18,9 @@ object AnswerAnnotator {
             if (at < 0) { if (flag == MarkdownLite.FLAG_UNVERIFIED) missed = true; continue }
             cursor = at + seg.text.length
             if (flag == null) continue
-            // In a table row the flag goes inside the last cell, before the closing pipe.
+            // In a table row the flag goes in the first cell (the row's name), so it is seen without scrolling.
             val row = seg.text.startsWith("|") && seg.text.endsWith("|") && seg.text.length > 1
-            inserts += if (row) Triple(cursor - 1, flag, true) else Triple(cursor, flag, false)
+            inserts += if (row) Triple(at + seg.text.indexOf('|', 1), flag, true) else Triple(cursor, flag, false)
         }
         val out = StringBuilder(text)
         inserts.sortedByDescending { it.first }.forEach { (pos, flag, row) -> out.insert(pos, if (row) "$flag " else " $flag") }

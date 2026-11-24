@@ -47,6 +47,19 @@ class ChatTurnTest {
         assertEquals("The report counts 500 units. Another says 900 units.", r.message.content)
     }
 
+    @Test fun citationWithoutSourceIdIsMatchedToThePageReadInThisRequest() {
+        val r = reply("""{"mode":"research","answer":"The report counts 500 units [1].",""" +
+            """"citations":[{"n":1,"quote":"$quote"}]}""", listOf(readRecord))
+        assertEquals(CitedAnswerVerifier.Status.SUPPORTED, r.cited!!.segments.single().status)
+        assertEquals(id, r.cited!!.validCitations.getValue(1).sourceId)
+    }
+
+    @Test fun verificationIsStoredWithTheAssistantMessage() {
+        val r = reply("""{"mode":"research","answer":"The report counts 500 units [1]. Another says 900 units.",""" +
+            """"citations":[{"n":1,"sourceId":"$id","quote":"$quote"}]}""", listOf(readRecord))
+        assertEquals(r.cited, org.ecangi.agent.iaaa.cite.VerificationCodec.decode(r.message.verification))
+    }
+
     @Test fun legacyArrayKeepsExistingPath() {
         val r = reply("[{broken-json]")
         assertNull(r.cited)

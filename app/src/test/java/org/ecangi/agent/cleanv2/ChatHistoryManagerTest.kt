@@ -18,6 +18,17 @@ class ChatHistoryManagerTest {
         assertEquals(500L, restored.last().updatedAt)
     }
 
+    @Test fun verificationIsSavedWithTheMessageAndOldFilesStillLoad() {
+        val s = ChatSession("a", "t", listOf(ChatMessage("assistant", "A", 1L, "{\"v\":1}"),
+            ChatMessage("assistant", "B", 2L)), 3L)
+        val restored = ChatHistoryManager.deserialize(ChatHistoryManager.serialize(listOf(s))).single().messages
+        assertEquals("{\"v\":1}", restored[0].verification)
+        assertNull(restored[1].verification)
+        val old = ChatHistoryManager.deserialize(
+            "[{\"id\":\"x\",\"title\":\"t\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\",\"timestamp\":5}],\"updatedAt\":6}]")
+        assertNull(old.single().messages.single().verification)
+    }
+
     @Test fun upsertDoesNotDestroyUnrelatedConversations() {
         val a = ChatSession("a", "A", listOf(ChatMessage("user", "one", 1L)), 1L)
         val b = ChatSession("b", "B", listOf(ChatMessage("user", "two", 2L)), 2L)

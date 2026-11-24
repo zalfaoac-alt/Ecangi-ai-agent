@@ -20,6 +20,15 @@ class CitedExportTest {
             CitedExport.build(r, mapOf(id to "https://en.wikipedia.org/wiki/Beirut")))
     }
 
+    @Test fun rejectedCitationsAreListedWithReasonAndRawValues() {
+        val r = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true, "Beirut has 2.4 million [1].",
+            listOf(CitedAnswerVerifier.Citation(1, null, "Beirut has 2.4 million.")), check)
+        assertEquals("Type: research (0 of 1 factual statements source-backed)\n\n" +
+            "Beirut has 2.4 million. [1] [not verified: missing_source_id]\n\n" +
+            "Rejected citations:\n[1] missing_source_id | sourceId: (none) | quote: \"Beirut has 2.4 million.\"",
+            CitedExport.build(r, emptyMap()))
+    }
+
     @Test fun chatExportHasNoSourcesSection() {
         val r = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.CHAT, false, "Hello!", emptyList(), check)
         assertEquals("Type: general answer (no sources)\n\nHello!", CitedExport.build(r, emptyMap()))

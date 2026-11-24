@@ -23,6 +23,12 @@ class AnswerEnvelopeParserTest {
         assertEquals(CitedAnswerVerifier.Citation(1, "x", "q"), e.citations.single())
     }
 
+    @Test fun renamedSourceIdKeysAreRead() {
+        val e = ok("""{"mode":"research","answer":"A [1][2][3].","citations":[{"n":1,"source_id":"a","quote":"q"},""" +
+            """{"n":2,"sourceID":"b","quote":"q"},{"n":3,"quote":"q"}]}""")
+        assertEquals(listOf("a", "b", null), e.citations.map { it.sourceId })
+    }
+
     @Test fun missingOrNullCitationsMeanNone() {
         assertTrue(ok("""{"mode":"chat","answer":"Hi"}""").citations.isEmpty())
         assertTrue(ok("""{"mode":"chat","answer":"Hi","citations":null}""").citations.isEmpty())

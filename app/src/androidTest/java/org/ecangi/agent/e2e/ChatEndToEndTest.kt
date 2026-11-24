@@ -83,7 +83,7 @@ class ChatEndToEndTest : InstrumentationBase() {
         compose.onNodeWithText("|---", substring = true).assertDoesNotExist()
         compose.onAllNodesWithText("Units").assertCountEquals(1)
         compose.onAllNodesWithText(ctx.getString(R.string.label_not_verified), substring = true).assertCountEquals(1)
-        compose.onAllNodesWithText("900", substring = true)[0]
+        compose.onAllNodesWithText("Later page", substring = true)[0]
             .assertTextContains(ctx.getString(R.string.label_not_verified), substring = true)
         compose.onAllNodesWithText(ctx.getString(R.string.label_derived), substring = true).assertCountEquals(1)
         EmulatorEvidence.capture("03_rich_answer_table")
@@ -92,6 +92,14 @@ class ChatEndToEndTest : InstrumentationBase() {
         awaitText(FakeReadWebTool.TEXT_A)
         EmulatorEvidence.capture("04_sources_dialog")
         compose.onNodeWithText(ctx.getString(R.string.action_close)).performClick()
+        // Leaving and coming back rebuilds the screen: every label must still be there.
+        compose.activityRule.scenario.recreate()
+        awaitText("Later page")
+        awaitText(ctx.getString(R.string.source_coverage, 2, 4))
+        compose.onAllNodesWithText(ctx.getString(R.string.label_not_verified), substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText(ctx.getString(R.string.label_derived), substring = true).assertCountEquals(1)
+        compose.onNodeWithText(ctx.getString(R.string.label_verification_unavailable)).assertDoesNotExist()
+        EmulatorEvidence.capture("05_labels_after_recreate")
     }
 
     @Test fun supportedFactHasClickableQuoteAndRealLedgerUrl() {

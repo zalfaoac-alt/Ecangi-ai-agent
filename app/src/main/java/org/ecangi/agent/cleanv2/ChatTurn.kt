@@ -8,6 +8,7 @@ import org.ecangi.agent.iaaa.cite.CapabilityManifest
 import org.ecangi.agent.iaaa.cite.ChatAnswerAssembler
 import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
+import org.ecangi.agent.iaaa.cite.VerificationCodec
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.tools.*
 import org.json.JSONArray
@@ -75,9 +76,14 @@ object ChatTurn {
             .mapNotNull { runCatching { JSONObject(it.output).get("result").toString() }.getOrNull() }
             .toSet()
         val checker = SourceSupportChecker()
-        val quoteCheck = CitedAnswerVerifier.QuoteCheck { id, quote ->
-            val r = checker.checkLiteralQuote(id, quote, sources)
-            if (r.status == "SUPPORTED") null else (r.reason ?: "no_matching_quote")
+        val quoteCheck = object : CitedAnswerVerifier.QuoteCheck {
+            override fun reasonOrNull(sourceId: String, quote: String): String? {
+                val r = checker.checkLiteralQuote(sourceId, quote, sources)
+                return if (r.status == "SUPPORTED") null else (r.reason ?: "no_matching_quote")
+            }
+            // Only pages read in this request are searched; the quote must still be verbatim.
+            override fun sourceFor(quote: String): String? =
+                sources.keys.firstOrNull { reasonOrNull(it, quote) == null }
         }
         val outcome = if (response.text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER)
             ChatAnswerAssembler.Outcome.Legacy(response.text)
@@ -88,7 +94,8 @@ object ChatTurn {
                 Reply(ChatMessage("assistant", examined.displayText), examined.lines, null)
             }
             is ChatAnswerAssembler.Outcome.Verified ->
-                Reply(ChatMessage("assistant", outcome.result.plainText), null, outcome.result)
+                Reply(ChatMessage("assistant", outcome.result.plainText,
+                    verification = VerificationCodec.encode(outcome.result)), null, outcome.result)
             is ChatAnswerAssembler.Outcome.Failed ->
                 Reply(ChatMessage("assistant", failedText(outcome.code)), null, null)
         }

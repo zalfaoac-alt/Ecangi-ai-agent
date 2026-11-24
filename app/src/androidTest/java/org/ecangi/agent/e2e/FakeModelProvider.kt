@@ -40,8 +40,10 @@ class FakeModelProvider(private val mode: Mode) : LLMProvider {
                 .put("answer", if (mode == Mode.ENVELOPE_RICH) RICH_ANSWER else
                     "According to the first report, its verified sample has 500 units [1]. " +
                     "A later page claims 900 units [1].")
+                // The rich answer omits sourceId, as DeepSeek did on the phone: the app must find the page
+                // from the verbatim quote among pages read in this request.
                 .put("citations", JSONArray().put(JSONObject().put("n", 1)
-                    .put("sourceId", source.getString("sourceId"))
+                    .apply { if (mode != Mode.ENVELOPE_RICH) put("sourceId", source.getString("sourceId")) }
                     .put("quote", source.getString("text"))))
                 .toString(), finishReason = "stop")
         }

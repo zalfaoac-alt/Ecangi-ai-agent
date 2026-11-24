@@ -16,6 +16,8 @@ object AnswerEnvelopeParser {
         data class Invalid(val reason: String) : Parsed
     }
 
+    private val ID_KEYS = listOf("sourceId", "source_id", "sourceID", "source")
+
     fun isLegacyClaimsArray(raw: String): Boolean = unfence(raw).startsWith("[")
 
     fun looksLikeJson(raw: String): Boolean {
@@ -42,9 +44,11 @@ object AnswerEnvelopeParser {
         val citations = ArrayList<CitedAnswerVerifier.Citation>(array.length())
         for (i in 0 until array.length()) {
             val c = array.optJSONObject(i) ?: return Parsed.Invalid("bad_citation")
+            // Models sometimes rename the key; the value is still checked against pages read in this request.
+            val idKey = ID_KEYS.firstOrNull { !c.isNull(it) }
             citations += CitedAnswerVerifier.Citation(
                 n = c.optInt("n", -1),
-                sourceId = if (c.isNull("sourceId")) null else c.optString("sourceId"),
+                sourceId = idKey?.let { c.optString(it) },
                 quote = if (c.isNull("quote")) null else c.optString("quote")
             )
         }

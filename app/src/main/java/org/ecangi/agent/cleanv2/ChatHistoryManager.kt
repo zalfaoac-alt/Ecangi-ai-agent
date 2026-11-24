@@ -32,7 +32,8 @@ object ChatHistoryManager {
             val messages = JSONArray().apply {
                 session.messages.forEach { msg ->
                     put(JSONObject().put("role", msg.role).put("content", msg.content)
-                        .put("timestamp", msg.timestamp))
+                        .put("timestamp", msg.timestamp)
+                        .apply { msg.verification?.let { put("verification", it) } })
                 }
             }
             put(JSONObject().put("id", session.id).put("title", session.title)
@@ -48,7 +49,8 @@ object ChatHistoryManager {
             val messages = (0 until items.length()).map { i ->
                 val msg = items.getJSONObject(i)
                 ChatMessage(msg.getString("role"), msg.getString("content"),
-                    msg.optLong("timestamp", System.currentTimeMillis()))
+                    msg.optLong("timestamp", System.currentTimeMillis()),
+                    if (msg.isNull("verification")) null else msg.getString("verification"))
             }.filter { it.role == "user" || it.role == "assistant" }
             ChatSession(row.getString("id"), row.getString("title"),
                 messages, row.optLong("updatedAt", System.currentTimeMillis()))

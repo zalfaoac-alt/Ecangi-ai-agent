@@ -27,6 +27,14 @@ object CitedExport {
                 out.append('\n')
             }
         }
+        if (result.rejected.isNotEmpty()) {
+            out.append("\nRejected citations:\n")
+            result.rejected.toSortedMap().forEach { (n, c) ->
+                out.append("[$n] ").append(result.citationFailures[n] ?: "rejected")
+                    .append(" | sourceId: ").append(c.sourceId?.ifBlank { null } ?: "(none)")
+                    .append(" | quote: \"").append(c.quote.orEmpty()).append("\"\n")
+            }
+        }
         return out.toString().trimEnd()
     }
 }
