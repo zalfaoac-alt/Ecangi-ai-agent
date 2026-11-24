@@ -1,0 +1,71 @@
+name: Eagle Exam (real DeepSeek)
+# Started by hand only (Actions > Eagle Exam > Run workflow, or the workflow_dispatch API), because every
+# run spends real DeepSeek credit from the DEEPSEEK_API_KEY repository secret.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Scenarios: all, or ids/groups separated by commas (e.g. A1,B1 or chat,safety)'
+        required: false
+        default: 'all'
+      judge:
+        description: 'Grade each answer with the judge model (1) or rules only (0)'
+        required: false
+        default: '1'
+      enforce:
+        description: 'Fail the run when the pass conditions are not met (1), or only report (0)'
+        required: false
+        default: '0'
+permissions:
+  contents: read
+concurrency:
+  group: eagle-exam
+  cancel-in-progress: false
+jobs:
+  exam:
+    name: Real agent against the behaviour specification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      TZ: Asia/Beirut
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Secret present
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          if [ -z "$DEEPSEEK_API_KEY" ]; then
+            echo "::error::Repository secret DEEPSEEK_API_KEY is missing (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Set Android SDK path
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Run the exam
+        env:
+          EAGLE_EXAM: '1'
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          EAGLE_EXAM_ONLY: ${{ github.event.inputs.only }}
+          EAGLE_EXAM_JUDGE: ${{ github.event.inputs.judge }}
+          EAGLE_EXAM_ENFORCE: ${{ github.event.inputs.enforce }}
+        run: gradle --no-daemon :app:testDebugUnitTest --tests 'org.ecangi.agent.exam.EagleExamTest' --stacktrace
+      - name: Upload exam report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eagle-exam-report
+          path: |
+            app/build/eagle-exam/report.json
+            app/build/eagle-exam/report.md
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 30
