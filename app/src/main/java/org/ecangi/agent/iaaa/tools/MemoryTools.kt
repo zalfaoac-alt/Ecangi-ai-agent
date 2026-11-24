@@ -8,7 +8,8 @@ import org.json.JSONObject
 
 /**
  * Three memory tools implementing NativeTool (the interface from IAAACore.kt).
- * All are pure READ-side on the brain: they do not touch user files or network.
+ * remember writes and forget moves entries to the trash; both are approval-gated in ChatTurn (forget always,
+ * remember unless the owner asked for it). None of them touches user files or the network.
  */
 
 class RememberNativeTool(private val memory: SovereignMemory) : NativeTool {
@@ -74,7 +75,7 @@ class RecallNativeTool(private val memory: SovereignMemory) : NativeTool {
 class ForgetNativeTool(private val memory: SovereignMemory) : NativeTool {
     override val definition = ToolDefinition(
         name = "forget",
-        description = "Remove memory entries by id or key.",
+        description = "Move memory entries, by id or key, to the trash (the owner can restore them).",
         parameters = JSONObject().apply {
             put("type", "object")
             put("properties", JSONObject().apply {

@@ -3,6 +3,7 @@ package org.ecangi.agent.cleanv2
 import android.content.Context
 import android.util.AtomicFile
 import org.ecangi.agent.cleanv2.components.ChatMessage
+import org.ecangi.agent.iaaa.StorageRecovery
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -77,8 +78,12 @@ object ChatHistoryManager {
         val file = File(context.filesDir, FILE_NAME)
         val store = AtomicFile(file)
         if (file.exists() || File(file.path + ".bak").exists()) {
-            return store.openRead().bufferedReader(Charsets.UTF_8).use {
-                deserialize(it.readText())
+            return try {
+                store.openRead().bufferedReader(Charsets.UTF_8).use { deserialize(it.readText()) }
+            } catch (e: Exception) {
+                // Never crash on every launch and never overwrite: keep the damaged file, start fresh.
+                StorageRecovery.moveAside(file, "The chat history file")
+                emptyList()
             }
         }
         val legacy = migrateLegacy(context)

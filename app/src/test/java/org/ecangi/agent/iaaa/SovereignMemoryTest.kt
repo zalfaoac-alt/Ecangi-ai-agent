@@ -8,22 +8,27 @@ import org.junit.Test
 import java.io.File
 
 class SovereignMemoryTest {
+    private val CUT = """[{"id":"1","key":"k","value":"""
 
     private lateinit var tempFile: File
     private lateinit var store: MemoryStore
     private lateinit var memory: SovereignMemory
+    private lateinit var trashFile: File
 
     @Before
     fun setup() {
         tempFile = File.createTempFile("memory_test", ".json")
         tempFile.delete()
         store = MemoryStore(tempFile)
-        memory = SovereignMemory(store, maxEntries = 5)
+        trashFile = File.createTempFile("memory_trash", ".json").also { it.delete() }
+        memory = SovereignMemory(store, MemoryStore(trashFile))
     }
 
     @After
     fun teardown() {
         tempFile.delete()
+        trashFile.delete()
+        tempFile.parentFile.listFiles()?.filter { it.name.startsWith(tempFile.name + ".damaged-") }?.forEach { it.delete() }
     }
 
     @Test
@@ -68,11 +73,43 @@ class SovereignMemoryTest {
     }
 
     @Test
-    fun maxEntriesEvictsOldest() = runBlocking {
-        for (i in 1..7) memory.remember("k$i", "v$i")
-        assertEquals(5, memory.count())
-        assertTrue(memory.recall("k1").isEmpty())
-        assertEquals(1, memory.recall("k7").size)
+    fun nothingIsEvictedSilently() = runBlocking {
+        for (i in 1..1_200) memory.remember("k$i", "v$i")
+        assertEquals(1_200, memory.count())
+        assertEquals(1, memory.recall("k1").size)
+    }
+
+    @Test
+    fun forgetMovesToTrashAndRestoreBringsItBack() = runBlocking {
+        val entry = memory.remember("family", "Sara")
+        assertTrue(memory.forget(entry.id))
+        assertEquals(listOf(entry), memory.trashed())
+        val reloaded = SovereignMemory(MemoryStore(tempFile), MemoryStore(trashFile))
+        assertEquals(listOf(entry), reloaded.trashed())
+        assertTrue(reloaded.restore(entry.id))
+        assertEquals(listOf(entry), reloaded.recall("family"))
+        assertTrue(reloaded.trashed().isEmpty())
+    }
+
+    @Test
+    fun onlyEmptyTrashDeletesForGood() = runBlocking {
+        memory.remember("a", "1"); memory.remember("b", "2")
+        assertEquals(2, memory.clear())
+        assertEquals(2, memory.trashed().size)
+        assertEquals(2, memory.emptyTrash())
+        assertTrue(SovereignMemory(MemoryStore(tempFile), MemoryStore(trashFile)).trashed().isEmpty())
+    }
+
+    @Test
+    fun damagedFileIsSetAsideNotOverwritten() = runBlocking {
+        tempFile.writeText(CUT) // cut off mid-write
+        StorageRecovery.takeNotes()
+        val fresh = SovereignMemory(MemoryStore(tempFile), MemoryStore(trashFile))
+        assertEquals(0, fresh.count())
+        fresh.remember("new", "entry")
+        val kept = tempFile.parentFile.listFiles()!!.single { it.name.startsWith(tempFile.name + ".damaged-") }
+        assertEquals(CUT, kept.readText())
+        assertTrue(StorageRecovery.takeNotes().single().contains("memory file"))
     }
 
     @Test

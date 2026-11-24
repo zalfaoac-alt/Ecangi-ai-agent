@@ -2,15 +2,17 @@ package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
 import java.util.UUID
 
 /**
- * واجهة الذاكرة الصريحة.
- * القاعدة 0.10: كل ما يُحفظ مرئي، وقابل للمحو.
+ * Explicit memory: everything saved is visible and erasable by the owner.
+ * No size limit and no silent eviction. Deleting moves entries to a trash the owner can restore
+ * from; only "empty trash", an explicit owner command, deletes for good.
  */
 class SovereignMemory(
     private val store: MemoryStore,
-    private val maxEntries: Int = 1000
+    private val trashStore: MemoryStore = MemoryStore(File.createTempFile("memory-trash-", ".json").also { it.delete() })
 ) {
     data class Entry(
         val id: String,
@@ -21,6 +23,7 @@ class SovereignMemory(
 
     private val mutex = Mutex()
     private var entries: MutableList<Entry> = mutableListOf()
+    private var trash: MutableList<Entry> = mutableListOf()
     private var loaded = false
 
     private suspend fun ensureLoaded() {
@@ -28,6 +31,7 @@ class SovereignMemory(
         mutex.withLock {
             if (!loaded) {
                 entries = store.load().toMutableList()
+                trash = trashStore.load().toMutableList()
                 loaded = true
             }
         }
@@ -38,7 +42,6 @@ class SovereignMemory(
         return mutex.withLock {
             val entry = Entry(UUID.randomUUID().toString(), key, value)
             entries.add(entry)
-            while (entries.size > maxEntries) entries.removeAt(0)
             store.save(entries)
             entry
         }
@@ -54,32 +57,57 @@ class SovereignMemory(
         return mutex.withLock { entries.toList() }
     }
 
+    /** Moves matching entries to the trash; returns how many moved. */
+    private fun moveToTrash(match: (Entry) -> Boolean): Int {
+        val moving = entries.filter(match)
+        if (moving.isEmpty()) return 0
+        // Trash first: a crash in between leaves a duplicate, never a loss.
+        trash.addAll(moving)
+        trashStore.save(trash)
+        entries.removeAll(moving.toSet())
+        store.save(entries)
+        return moving.size
+    }
+
     suspend fun forget(id: String): Boolean {
         ensureLoaded()
-        return mutex.withLock {
-            val removed = entries.removeAll { it.id == id }
-            if (removed) store.save(entries)
-            removed
-        }
+        return mutex.withLock { moveToTrash { it.id == id } > 0 }
     }
 
     suspend fun forgetKey(key: String): Int {
         ensureLoaded()
-        return mutex.withLock {
-            val before = entries.size
-            entries.removeAll { it.key == key }
-            val removed = before - entries.size
-            if (removed > 0) store.save(entries)
-            removed
-        }
+        return mutex.withLock { moveToTrash { it.key == key } }
     }
 
     suspend fun clear(): Int {
         ensureLoaded()
+        return mutex.withLock { moveToTrash { true } }
+    }
+
+    suspend fun trashed(): List<Entry> {
+        ensureLoaded()
+        return mutex.withLock { trash.toList() }
+    }
+
+    suspend fun restore(id: String): Boolean {
+        ensureLoaded()
         return mutex.withLock {
-            val count = entries.size
-            entries.clear()
+            val item = trash.firstOrNull { it.id == id } ?: return@withLock false
+            entries.add(item)
             store.save(entries)
+            trash.remove(item)
+            trashStore.save(trash)
+            true
+        }
+    }
+
+    /** Permanent deletion: only from the owner's explicit "Empty trash" command. */
+    suspend fun emptyTrash(): Int {
+        ensureLoaded()
+        return mutex.withLock {
+            val count = trash.size
+            trash.clear()
+            trashStore.save(trash)
             count
         }
     }

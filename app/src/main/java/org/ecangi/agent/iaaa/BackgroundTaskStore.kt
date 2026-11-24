@@ -144,7 +144,15 @@ class BackgroundTaskStore(
 
     private fun load(): List<Task> {
         if (!file.exists()) return emptyList()
-        val json = JSONArray(file.readText(Charsets.UTF_8))
+        return try { parse(file.readText(Charsets.UTF_8)) } catch (e: Exception) {
+            // A damaged tasks file must not crash the tasks panel on every launch.
+            StorageRecovery.moveAside(file, "The background tasks file")
+            emptyList()
+        }
+    }
+
+    private fun parse(text: String): List<Task> {
+        val json = JSONArray(text)
         return (0 until json.length()).map { i ->
             val obj = json.getJSONObject(i)
             val rows = obj.getJSONArray("steps")

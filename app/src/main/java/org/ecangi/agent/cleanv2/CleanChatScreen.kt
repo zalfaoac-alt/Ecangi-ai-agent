@@ -48,7 +48,8 @@ fun CleanChatScreen() {
     val sourceFlow = remember { AnswerSourceFlow() }
     val sourceLines = remember { mutableStateMapOf<ChatMessage, List<AnswerSourceFlow.Line>>() }
     val citedAnswers = remember { mutableStateMapOf<ChatMessage, CitedAnswerVerifier.Result>() }
-    var error by remember { mutableStateOf("") }
+    // A damaged data file found while loading is reported once, never hidden.
+    var error by remember { mutableStateOf(StorageRecovery.takeNotes().joinToString(" ")) }
     var showSettings by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
@@ -117,7 +118,7 @@ fun CleanChatScreen() {
         error = ""
         busy = true
         val sessionId = currentSessionId
-        val firstSnapshot = upsertMessages((messages + ChatMessage("user", prompt)).takeLast(40))
+        val firstSnapshot = upsertMessages(messages + ChatMessage("user", prompt))
         runningJob = scope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -136,7 +137,7 @@ fun CleanChatScreen() {
                 val assistant = reply.message
                 reply.lines?.let { sourceLines[assistant] = it }
                 reply.cited?.let { citedAnswers[assistant] = it }
-                val finalSnapshot = upsertMessages((messages + assistant).takeLast(40))
+                val finalSnapshot = upsertMessages(messages + assistant)
                 withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
             } catch (e: CancellationException) {
                 error = "تم إيقاف الطلب"

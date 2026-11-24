@@ -16,7 +16,10 @@ object MemoryProvider {
      */
     fun getOrInit(fileProvider: () -> File): SovereignMemory {
         return instance ?: synchronized(this) {
-            instance ?: SovereignMemory(MemoryStore(fileProvider())).also { instance = it }
+            instance ?: fileProvider().let { file ->
+                SovereignMemory(MemoryStore(file),
+                    MemoryStore(java.io.File(file.parentFile, file.nameWithoutExtension + "_trash.json")))
+            }.also { instance = it }
         }
     }
 

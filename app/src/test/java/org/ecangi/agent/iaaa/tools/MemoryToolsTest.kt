@@ -20,7 +20,7 @@ class MemoryToolsTest {
     @Before fun setup() {
         tempFile = File.createTempFile("tools_test", ".json")
         tempFile.delete()
-        memory = SovereignMemory(MemoryStore(tempFile), maxEntries = 100)
+        memory = SovereignMemory(MemoryStore(tempFile))
         remember = RememberNativeTool(memory)
         recall = RecallNativeTool(memory)
         forget = ForgetNativeTool(memory)

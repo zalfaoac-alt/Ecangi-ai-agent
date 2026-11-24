@@ -29,6 +29,12 @@ class ChatHistoryManagerTest {
         assertNull(old.single().messages.single().verification)
     }
 
+    @Test fun aLongConversationKeepsEveryMessage() {
+        val many = (1..120).map { ChatMessage(if (it % 2 == 0) "assistant" else "user", "m$it", it.toLong()) }
+        val back = ChatHistoryManager.deserialize(ChatHistoryManager.serialize(listOf(ChatSession("a", "t", many, 1L))))
+        assertEquals(120, back.single().messages.size)
+    }
+
     @Test fun upsertDoesNotDestroyUnrelatedConversations() {
         val a = ChatSession("a", "A", listOf(ChatMessage("user", "one", 1L)), 1L)
         val b = ChatSession("b", "B", listOf(ChatMessage("user", "two", 2L)), 2L)

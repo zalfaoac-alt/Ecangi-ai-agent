@@ -5,7 +5,8 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * تخزين الذاكرة في ملف JSON بسيط.
+ * Memory entries in a JSON file. Writes are atomic; an unreadable file is set aside
+ * (StorageRecovery) instead of being treated as empty and overwritten.
  */
 class MemoryStore(private val file: File) {
 
@@ -29,6 +30,7 @@ class MemoryStore(private val file: File) {
                 }
             }
         } catch (e: Exception) {
+            StorageRecovery.moveAside(file, "The memory file")
             emptyList()
         }
     }
@@ -43,7 +45,6 @@ class MemoryStore(private val file: File) {
                 put("timestamp", e.timestamp)
             })
         }
-        file.parentFile?.mkdirs()
-        file.writeText(arr.toString())
+        StorageRecovery.writeAtomically(file, arr.toString())
     }
 }
