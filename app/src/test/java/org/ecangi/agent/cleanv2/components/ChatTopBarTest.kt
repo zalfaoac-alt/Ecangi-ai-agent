@@ -5,6 +5,6 @@ import org.junit.Test
 
 class ChatTopBarTest {
     @Test fun appBarNamesTheCorrectAgent() {
-        assertEquals("Ignacio Agent", CHAT_TOP_BAR_TITLE)
+        assertEquals("Eagle", CHAT_TOP_BAR_TITLE)
     }
 }

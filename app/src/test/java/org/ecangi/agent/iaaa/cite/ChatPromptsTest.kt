@@ -14,6 +14,8 @@ class ChatPromptsTest {
         assertTrue(p.contains("{\"mode\":\"chat\",\"answer\":\"...\",\"citations\":[]}"))
         assertTrue(p.contains("sourceIds from earlier messages are not valid in this request."))
         assertFalse(p.contains("MUST be ONLY a JSON array"))
+        assertTrue(p.contains("You are Eagle"))
+        assertTrue(p.contains("When the user calls you by this name"))
         assertTrue(p.contains("Follow exactly any format the user asks for"))
         assertTrue(p.contains("GitHub pipe table"))
         assertTrue(p.contains("put the marker inside the cell"))

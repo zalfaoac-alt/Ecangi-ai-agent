@@ -23,7 +23,7 @@ class BackgroundTaskEndToEndTest : InstrumentationBase() {
         }
     }
     private fun createFromUi(lines: String) {
-        compose.onNodeWithText("Message Ignacio...").performTextInput(lines)
+        compose.onNodeWithText("Message Eagle...").performTextInput(lines)
         EmulatorEvidence.capture("01_three_line_plan_entered")
         compose.onNodeWithText("مهمة خلفية").performClick()
         EmulatorEvidence.capture("02_task_created")

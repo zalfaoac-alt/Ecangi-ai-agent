@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 
-internal const val CHAT_TOP_BAR_TITLE = "Ignacio Agent"
+internal const val CHAT_TOP_BAR_TITLE = "Eagle"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

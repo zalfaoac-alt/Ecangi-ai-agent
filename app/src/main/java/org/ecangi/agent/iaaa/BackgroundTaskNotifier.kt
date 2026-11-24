@@ -29,7 +29,7 @@ class BackgroundTaskNotifier(private val context: Context) {
         val permissionGranted = Build.VERSION.SDK_INT < 33 ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         if (!canNotify(permissionGranted)) return false
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Ignacio tasks",
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle tasks",
             NotificationManager.IMPORTANCE_LOW))
         val launch = PendingIntent.getActivity(context, identifier(taskId),
             Intent(context, CleanChatActivity::class.java),
@@ -40,7 +40,7 @@ class BackgroundTaskNotifier(private val context: Context) {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_sync)
-            .setContentTitle("Ignacio — المهمة الخلفية")
+            .setContentTitle("Eagle — المهمة الخلفية")
             .setContentText("الخطوة $step من $total")
             .setContentIntent(launch).setOnlyAlertOnce(true).setOngoing(false)
             .addAction(Notification.Action.Builder(null, "إيقاف", stop).build())
@@ -54,12 +54,12 @@ class BackgroundTaskNotifier(private val context: Context) {
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
         if (!canNotify(permissionGranted)) return false
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Ignacio tasks",
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle tasks",
             NotificationManager.IMPORTANCE_LOW))
         manager.cancel(identifier(taskId))
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_sync)
-            .setContentTitle("Ignacio")
+            .setContentTitle("Eagle")
             .setContentText("تم إيقاف المهمة الخلفية")
             .setAutoCancel(true)
             .setTimeoutAfter(STOPPED_TIMEOUT_MILLIS)

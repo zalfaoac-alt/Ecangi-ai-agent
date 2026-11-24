@@ -28,7 +28,7 @@ class ChatEndToEndTest : InstrumentationBase() {
         }
     }
     private fun send(question: String) {
-        compose.onNodeWithText("Message Ignacio...").performTextInput(question)
+        compose.onNodeWithText("Message Eagle...").performTextInput(question)
         EmulatorEvidence.capture("01_question_entered")
         compose.onNodeWithContentDescription("Send").performClick()
         EmulatorEvidence.capture("02_request_sent")

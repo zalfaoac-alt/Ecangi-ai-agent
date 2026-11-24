@@ -43,7 +43,7 @@ fun ChatInputBar(
                 value = input,
                 onValueChange = onInputChange,
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Message Ignacio...") },
+                placeholder = { Text("Message Eagle...") },
                 maxLines = 5,
                 shape = RoundedCornerShape(24.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -90,7 +90,7 @@ fun ChatInputBar(
             Text("مهمة خلفية")
         }
         Text(
-            "Ignacio can make mistakes. Check important info.",
+            "Eagle can make mistakes. Check important info.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),

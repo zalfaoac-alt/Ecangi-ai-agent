@@ -10,7 +10,7 @@ import java.io.File
 class ReadFileNativeTool(context: Context) : NativeTool {
     private val root = File(context.applicationContext.filesDir, "agent_outputs")
     override val definition = ToolDefinition("read_saved_file",
-        "Read an existing UTF-8 text file saved by Ignacio in private app storage.",
+        "Read an existing UTF-8 text file saved by Eagle in private app storage.",
         JSONObject("""{"type":"object","properties":{"filename":{"type":"string"}},"required":["filename"],"additionalProperties":false}"""))
     override suspend fun execute(arguments: JSONObject): String = withContext(Dispatchers.IO) {
         require(arguments.length() == 1 && arguments.has("filename"))
