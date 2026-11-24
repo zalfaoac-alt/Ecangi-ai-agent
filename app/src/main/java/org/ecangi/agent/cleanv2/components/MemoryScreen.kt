@@ -20,7 +20,7 @@ import java.time.Instant
 internal enum class MemoryView { ENTRIES, TRASH }
 
 internal fun memoryTitle(view: MemoryView, entries: Int, trashed: Int): String =
-    if (view == MemoryView.ENTRIES) "Memory ()" else "Trash ()"
+    if (view == MemoryView.ENTRIES) "Memory ($entries)" else "Trash ($trashed)"
 
 /**
  * The owner sees every memory entry and deletes any of them directly (to the trash, restorable).
