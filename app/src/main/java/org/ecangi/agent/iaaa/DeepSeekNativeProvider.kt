@@ -17,21 +17,61 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import java.util.concurrent.TimeUnit
 
-/** Native tool-calling adapter. No legacy JSON final/tool envelope and no SmartRouter. */
+/**
+ * Native tool-calling adapter. No legacy JSON final/tool envelope and no SmartRouter.
+ * DeepSeek announced the retirement of "deepseek-chat" (api-docs.deepseek.com/updates, 2026-04-24), so the
+ * current name is tried first with thinking disabled (same behaviour and price as before); if DeepSeek
+ * says that model does not exist, the next name is tried once and remembered for later calls.
+ */
 class DeepSeekNativeProvider(
     private val apiKey: () -> String,
-    private val model: String = "deepseek-chat",
+    private val models: List<String> = DEFAULT_MODELS,
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS)
         .callTimeout(120, TimeUnit.SECONDS).build()
 ) : LLMProvider {
-    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+    companion object {
+        val DEFAULT_MODELS = listOf("deepseek-flash", "deepseek-chat")
+        /** Index into the model list that last worked; shared by chat and background work. */
+        @Volatile internal var preferred = 0
+
+        /**
+         * HTTP 400/404 naming the model (or the thinking switch, which only the new name receives) means
+         * "this model setup is not accepted", so the next name is tried; any other error is reported as is.
+         */
+        internal fun isUnknownModel(code: Int, body: String): Boolean =
+            (code == 400 || code == 404) &&
+                (body.contains("model", ignoreCase = true) || body.contains("thinking", ignoreCase = true))
+    }
+
+    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+        require(models.isNotEmpty())
+        val start = preferred.coerceIn(0, models.lastIndex)
+        var lastError: IOException? = null
+        for (index in start..models.lastIndex) {
+            try {
+                val turn = completeWith(models[index], messages, tools, toolChoice)
+                preferred = index
+                return turn
+            } catch (e: UnknownModelException) {
+                lastError = e
+            }
+        }
+        throw lastError ?: IOException("DeepSeek model unavailable")
+    }
+
+    private class UnknownModelException(message: String) : IOException(message)
+
+    private suspend fun completeWith(model: String, messages: JSONArray, tools: JSONArray,
+                                     toolChoice: String): ModelTurn =
         withContext(Dispatchers.IO) {
             require(toolChoice in setOf("auto", "none", "required"))
             val key = apiKey().trim()
             require(key.isNotBlank()) { "DeepSeek API key missing" }
             val body = JSONObject().put("model", model).put("messages", messages)
                 .put("max_tokens", 8192)
+            // Legacy names never think; the current name thinks by default, so it is switched off.
+            if (model != "deepseek-chat") body.put("thinking", JSONObject().put("type", "disabled"))
             if (tools.length() > 0) {
                 body.put("tools", tools)
                 body.put("tool_choice", toolChoice)
@@ -43,7 +83,14 @@ class DeepSeekNativeProvider(
                 .post(body.toString().toRequestBody("application/json".toMediaType()))
                 .build()
             client.awaitCancellable(request) { response ->
-                if (!response.isSuccessful) throw IOException("DeepSeek HTTP ${response.code}")
+                if (!response.isSuccessful) {
+                    // The error body never contains the key; a short excerpt makes failures understandable.
+                    val detail = runCatching { response.body?.string().orEmpty() }.getOrDefault("")
+                        .replace(Regex("\\s+"), " ").take(160)
+                    if (isUnknownModel(response.code, detail))
+                        throw UnknownModelException("DeepSeek HTTP ${response.code} (model $model): $detail")
+                    throw IOException("DeepSeek HTTP ${response.code}" + if (detail.isBlank()) "" else ": $detail")
+                }
                 val raw = response.body?.string() ?: throw IOException("Empty HTTP body")
                 val choice = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
                 val message = choice.getJSONObject("message")

@@ -75,11 +75,57 @@ class DeepSeekNativeProviderTest {
         assertEquals("[]", result.content)
     }
 
-    @Test fun requestUses8192TokensAndExistingDeepSeekChatModel() = runBlocking {
+    @Test fun requestUsesCurrentModelWithThinkingDisabledAnd8192Tokens() = runBlocking {
+        DeepSeekNativeProvider.preferred = 0
         val request = AtomicReference<JSONObject>()
         DeepSeekNativeProvider({ "test-key" }, client = fakeResponse("stop", request))
             .complete(JSONArray(), JSONArray(), "none")
         assertEquals(8192, request.get().getInt("max_tokens"))
-        assertEquals("deepseek-chat", request.get().getString("model"))
+        assertEquals("deepseek-flash", request.get().getString("model"))
+        assertEquals("disabled", request.get().getJSONObject("thinking").getString("type"))
+    }
+
+    /** First answer: unknown model (or any given code/body); then a normal completion. */
+    private fun firstFails(code: Int, body: String, seen: MutableList<JSONObject>): OkHttpClient =
+        OkHttpClient.Builder().addInterceptor { chain ->
+            val buffer = Buffer()
+            chain.request().body!!.writeTo(buffer)
+            seen += JSONObject(buffer.readUtf8())
+            val ok = JSONObject().put("choices", JSONArray().put(JSONObject()
+                .put("finish_reason", "stop").put("message", JSONObject().put("content", "fine"))))
+            val (status, text) = if (seen.size == 1) code to body else 200 to ok.toString()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(status).message("x")
+                .body(text.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+
+    @Test fun unknownModelFallsBackOnceAndIsRemembered() = runBlocking {
+        DeepSeekNativeProvider.preferred = 0
+        val seen = mutableListOf<JSONObject>()
+        val provider = DeepSeekNativeProvider({ "test-key" },
+            client = firstFails(400, "{\"error\":{\"message\":\"Model Not Exist\"}}", seen))
+        assertEquals("fine", provider.complete(JSONArray(), JSONArray(), "none").content)
+        assertEquals(listOf("deepseek-flash", "deepseek-chat"), seen.map { it.getString("model") })
+        assertTrue(!seen[1].has("thinking"))
+        provider.complete(JSONArray(), JSONArray(), "none")
+        assertEquals("deepseek-chat", seen[2].getString("model"))
+        DeepSeekNativeProvider.preferred = 0
+    }
+
+    @Test fun otherErrorsAreNotRetriedAndKeepTheirCode() = runBlocking {
+        DeepSeekNativeProvider.preferred = 0
+        val seen = mutableListOf<JSONObject>()
+        val provider = DeepSeekNativeProvider({ "test-key" },
+            client = firstFails(401, "{\"error\":{\"message\":\"Authentication Fails\"}}", seen))
+        val error = runCatching { provider.complete(JSONArray(), JSONArray(), "none") }.exceptionOrNull()
+        assertTrue(error is IOException && error.message!!.startsWith("DeepSeek HTTP 401"))
+        assertEquals(1, seen.size)
+    }
+
+    @Test fun unknownModelDetectionNeedsTheWordModel() {
+        assertTrue(DeepSeekNativeProvider.isUnknownModel(400, "Model Not Exist"))
+        assertTrue(DeepSeekNativeProvider.isUnknownModel(400, "unknown parameter: thinking"))
+        assertTrue(!DeepSeekNativeProvider.isUnknownModel(400, "Invalid request: messages"))
+        assertTrue(!DeepSeekNativeProvider.isUnknownModel(401, "model"))
     }
 }
