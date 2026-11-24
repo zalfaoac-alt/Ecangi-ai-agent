@@ -57,10 +57,10 @@ fun CleanChatScreen() {
     var settingsError by remember { mutableStateOf("") }
     var exportFile by remember { mutableStateOf<File?>(null) }
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
-    val approvals = remember { SessionToolApproval() }
-    val pending by approvals.pending.collectAsState()
     val memory = remember(context) { MemoryProvider.getOrInit {
         File(context.filesDir, "sovereign_memory.json") } }
+    val approvals = remember { SessionToolApproval { args -> forgetPreview(memory, args) } }
+    val pending by approvals.pending.collectAsState()
     val ttsManager = remember(context) { TtsManager(context) }
     DisposableEffect(ttsManager) { onDispose { ttsManager.shutdown() } }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
@@ -249,7 +249,8 @@ fun CleanChatScreen() {
         onDismiss = { showHistory = false }
     )
     pending?.let { request ->
-        ToolApprovalDialog(request) { id, allowed -> approvals.decide(id, allowed) }
+        ToolApprovalDialog(request, { id, allowed -> approvals.decide(id, allowed) },
+            onStop = { runningJob?.cancel() })
     }
     if (showMemory) MemoryDialog(memory, SourceLedger(context.filesDir), onDismiss = { showMemory = false })
     if (showSettings) ChatSettingsDialog(

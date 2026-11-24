@@ -58,6 +58,20 @@ class WebSearchNativeToolTest {
         assertEquals("Example result", output.getJSONArray("results").getJSONObject(0).getString("title"))
     }
 
+    @Test fun realDuckDuckGoRedirectLinksAreDecodedAndAdsSkipped() = runBlocking {
+        val html = """
+            <a rel="nofollow" class="result__a" href="//duckduckgo.com/y.js?ad_domain=shop.example&amp;ad_provider=b">Ad</a>
+            <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FBeirut&amp;rut=abc">Beirut - Wikipedia</a>
+            <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fa%3Fx%3D1%26y%3D2&amp;rut=def">With query</a>
+            <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=http%3A%2F%2Fplain.example%2F&amp;rut=ghi">Plain http</a>
+        """.trimIndent()
+        val tool = WebSearchNativeTool(client { 200 to html })
+        val rows = JSONObject(tool.execute(JSONObject().put("query", "beirut population"))).getJSONArray("results")
+        assertEquals(2, rows.length())
+        assertEquals("https://en.wikipedia.org/wiki/Beirut", rows.getJSONObject(0).getString("url"))
+        assertEquals("https://example.org/a?x=1&y=2", rows.getJSONObject(1).getString("url"))
+    }
+
     @Test fun blockedPrimaryFallsBackToWikipedia() = runBlocking {
         val tool = WebSearchNativeTool(client { host ->
             if (host.contains("duckduckgo")) 403 to "blocked"

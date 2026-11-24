@@ -21,27 +21,43 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 
-internal fun approvalTitle(tool: String): String =
-    if (tool == "forget") "Approve deleting memory?" else "Approve saving a file?"
+internal fun approvalTitle(tool: String): String = when (tool) {
+    "forget" -> "Approve deleting memory?"
+    "remember" -> "Approve saving to memory?"
+    "read_web_page" -> "Approve opening this page?"
+    else -> "Approve saving a file?"
+}
 
+internal fun approvalExplanation(tool: String): String = when (tool) {
+    "forget" -> "These memory entries will be deleted:"
+    "remember" -> "The agent wants to keep this in its long-term memory. It may come from a page or " +
+        "document it read, so check that it is really yours:"
+    "read_web_page" -> "This address was not written by you and did not come from a search result. " +
+        "Opening it could send information to that site. Address:"
+    else -> "This text will be saved as a file:"
+}
+
+/** Approve, Deny, or Deny and stop the whole request (the owner can stop at any moment). */
 @Composable
-fun ToolApprovalDialog(request: PendingToolApproval, onDecision: (String, Boolean) -> Unit) {
+fun ToolApprovalDialog(request: PendingToolApproval, onDecision: (String, Boolean) -> Unit, onStop: () -> Unit) {
     AlertDialog(
         onDismissRequest = { onDecision(request.id, false) },
         title = { Text(approvalTitle(request.tool)) },
         text = {
-            Column {
-                if (request.tool == "forget") {
-                    Text("This permanently deletes the selected memory entries.")
-                    if (request.filename.isNotBlank()) Text("Target: " + request.filename)
-                } else {
-                    Text("File: " + request.filename)
-                    Text(request.preview)
-                }
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Text(approvalExplanation(request.tool))
+                if (request.target.isNotBlank()) Text(request.target, style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(vertical = 6.dp))
+                if (request.preview.isNotBlank()) Text(request.preview, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = { TextButton(onClick = { onDecision(request.id, true) }) { Text("Approve") } },
-        dismissButton = { TextButton(onClick = { onDecision(request.id, false) }) { Text("Deny") } }
+        dismissButton = {
+            Row {
+                TextButton(onClick = { onDecision(request.id, false); onStop() }) { Text("Deny and stop") }
+                TextButton(onClick = { onDecision(request.id, false) }) { Text("Deny") }
+            }
+        }
     )
 }
 

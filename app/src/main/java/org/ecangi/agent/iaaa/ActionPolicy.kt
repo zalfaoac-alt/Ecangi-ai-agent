@@ -1,0 +1,85 @@
+package org.ecangi.agent.iaaa
+
+import org.json.JSONObject
+import java.net.URI
+
+/**
+ * The owner's rules that depend on what happened earlier in the same request.
+ * - Leaks: once private data is in play (recalled memory, a saved file, a document or image the owner
+ *   attached), read_web_page may open without asking only an address it was given: written in the owner's
+ *   question, returned by web_search, or present in a page read in this request. An address the model
+ *   builds itself could carry that private data to a website, so the owner sees it in full and decides.
+ * - Memory: "remember" saves without a dialog only when the owner's own question asks to remember and
+ *   nothing untrusted (web pages, search results, documents, saved files, recalled memory) was read before;
+ *   otherwise the owner sees the exact text and approves or denies.
+ */
+class RunPolicy(prompt: String) {
+    private val question = ActionPolicy.userQuestion(prompt)
+    private val allowed = ActionPolicy.urlsIn(question).map(ActionPolicy::normalize).toMutableSet()
+    private val askedToRemember = ActionPolicy.asksToRemember(question)
+    /** An attached document or image description is both private and untrusted from the first round. */
+    private val attachment = question.length != prompt.length
+    private var untrusted = attachment
+    private var privateData = attachment
+
+    fun observe(name: String, record: ToolExecutionRecord) {
+        if (!record.success) return
+        if (name in ActionPolicy.UNTRUSTED_TOOLS) untrusted = true
+        if (name in ActionPolicy.PRIVATE_TOOLS) privateData = true
+        allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)
+    }
+
+    fun autoApproves(name: String): Boolean = name == "remember" && askedToRemember && !untrusted
+
+    fun urlNeedsApproval(name: String, arguments: JSONObject): Boolean =
+        name == "read_web_page" && privateData && ActionPolicy.normalize(arguments.optString("url")) !in allowed
+}
+
+object ActionPolicy {
+    val UNTRUSTED_TOOLS = setOf("web_search", "read_web_page", "read_document", "read_saved_file", "recall")
+    val PRIVATE_TOOLS = setOf("recall", "read_document", "read_saved_file")
+    const val URL_NOT_ALLOWED = "URL_NOT_FROM_SEARCH_OR_USER_DENIED"
+
+    private val REMEMBER = Regex(
+        "(?iu)\\b(remember|memori[sz]e|keep in mind|save (this|that|it) (to|in) (your )?memory)\\b|" +
+            "تذكّ?ر(?!ة)|احفظ (هذا|هذه|ذلك|في ذاكرتك)|خزّ?ن (هذا|هذه|ذلك|في ذاكرتك)|" +
+            "souviens|rappelle-toi|retiens|m[ée]morise|garde en m[ée]moire")
+    private val URL = Regex("https?://[^\\s<>\"'()\\[\\]]+")
+
+    /** FilePickerHelper puts "User question: ..." first and the attachment text after it. */
+    fun userQuestion(prompt: String): String =
+        if (prompt.startsWith("User question: ")) prompt.removePrefix("User question: ").substringBefore('\n')
+        else prompt
+
+    fun asksToRemember(question: String): Boolean = REMEMBER.containsMatchIn(question)
+
+    fun urlsIn(text: String): List<String> = URL.findAll(text).map { it.value.trimEnd('.', ',', ';', ':', '!', '?') }.toList()
+
+    /** Addresses a tool result handed over: search result links, and links written in a page's text. */
+    fun givenUrls(name: String, output: String): List<String> = when (name) {
+        "web_search" -> searchResultUrls(output)
+        "read_web_page" -> try { urlsIn(JSONObject(output).optString("text")) } catch (_: Exception) { emptyList() }
+        else -> emptyList()
+    }
+
+    fun searchResultUrls(output: String): List<String> = try {
+        val rows = JSONObject(output).optJSONArray("results")
+        if (rows == null) emptyList() else (0 until rows.length()).mapNotNull { i ->
+            rows.optJSONObject(i)?.optString("url")?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+        }
+    } catch (_: Exception) { emptyList() }
+
+    /** Same page despite cosmetic differences: scheme/host case, fragment, one trailing slash. */
+    fun normalize(url: String): String {
+        val trimmed = url.trim()
+        return try {
+            val u = URI(trimmed)
+            val scheme = u.scheme?.lowercase() ?: return trimmed
+            val host = u.host?.lowercase() ?: return trimmed
+            val path = (u.rawPath ?: "").let { if (it.length > 1) it.trimEnd('/') else "" }
+            val query = u.rawQuery?.let { "?$it" } ?: ""
+            val port = if (u.port == -1) "" else ":" + u.port
+            "$scheme://$host$port$path$query"
+        } catch (_: Exception) { trimmed }
+    }
+}

@@ -34,9 +34,10 @@ class WebSearchNativeTool(
             val hits = JSONArray()
             val pattern = Regex("""<a[^>]*class=["'][^"']*result__a[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>(.*?)</a>""",
                 setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-            pattern.findAll(html).take(5).forEach { match ->
-                val title = clean(match.groupValues[2]).take(250)
-                val url = match.groupValues[1].replace("&amp;", "&")
+            pattern.findAll(html).mapNotNull { match ->
+                val url = resultUrl(match.groupValues[1]) ?: return@mapNotNull null
+                clean(match.groupValues[2]).take(250) to url
+            }.take(5).forEach { (title, url) ->
                 hits.put(JSONObject().put("title", title).put("url", url.take(1000)))
             }
             if (hits.length() > 0) return@withContext result(query, "duckduckgo", hits, "")
@@ -74,6 +75,25 @@ class WebSearchNativeTool(
         return client.awaitCancellable(request) { response ->
             check(response.isSuccessful) { "Search HTTP ${response.code}" }
             response.body?.string().orEmpty().take(250_000)
+        }
+    }
+
+    companion object {
+        /**
+         * DuckDuckGo HTML results link through a redirect: //duckduckgo.com/l/?uddg=<encoded target>&rut=...
+         * The real https target is decoded (split on & first, then decoded); ads (y.js) and anything that
+         * is not a plain https page are dropped.
+         */
+        fun resultUrl(raw: String): String? {
+            val href = raw.replace("&amp;", "&").trim()
+            val target = if (href.contains("uddg=")) {
+                val encoded = href.substringAfter("uddg=").substringBefore('&')
+                try { java.net.URLDecoder.decode(encoded, "UTF-8") } catch (_: Exception) { return null }
+            } else href
+            if (!target.startsWith("https://")) return null
+            val host = try { java.net.URI(target).host?.lowercase() } catch (_: Exception) { null } ?: return null
+            if (host == "duckduckgo.com" || host.endsWith(".duckduckgo.com")) return null
+            return target
         }
     }
 

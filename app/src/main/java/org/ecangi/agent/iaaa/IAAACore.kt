@@ -78,6 +78,7 @@ class NativeToolOrchestrator(
         }
         messages.put(JSONObject().put("role", "user").put("content", prompt))
         val observations = mutableListOf<ToolExecutionRecord>()
+        val policy = RunPolicy(prompt)
         val seenCallIds = mutableSetOf<String>()
         val seenReadCalls = mutableSetOf<String>()
         var totalToolCalls = 0
@@ -167,9 +168,10 @@ class NativeToolOrchestrator(
                     !seenReadCalls.add(fingerprint)
                 val record = if (repeatedRead)
                     ToolExecutionRecord(call.id, call.name, false, "DUPLICATE_READ_CALL")
-                else executeOne(call)
+                else executeOne(call, policy)
                 totalToolCalls++
                 observations.add(record)
+                policy.observe(call.name, record)
                 if (call.name == requireTool && record.success) requiredSucceeded = true
                 val outputLimit = if (call.name == "read_web_page") 64_000 else 8_000
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.id)
@@ -239,17 +241,17 @@ class NativeToolOrchestrator(
         return AgentAnswer(body, observations.toList(), rounds)
     }
 
-    private suspend fun executeOne(call: NativeToolCall): ToolExecutionRecord {
+    private suspend fun executeOne(call: NativeToolCall, policy: RunPolicy): ToolExecutionRecord {
         val registry = activeModules()
         val owner = registry?.ownerOfTool(call.name)
-        val record = executeAuthorizedTool(call)
+        val record = executeAuthorizedTool(call, policy)
         if (owner != null) registry.recordToolAction(owner, record.success,
             denied = record.output in setOf("FORBIDDEN", "UNKNOWN_TOOL", "MODULE_DISABLED",
-                "APPROVAL_REQUIRED_OR_DENIED"))
+                "APPROVAL_REQUIRED_OR_DENIED", ActionPolicy.URL_NOT_ALLOWED))
         return record
     }
 
-    private suspend fun executeAuthorizedTool(call: NativeToolCall): ToolExecutionRecord {
+    private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy): ToolExecutionRecord {
         val tool = activeTools()[call.name]
             ?: return ToolExecutionRecord(call.id, call.name, false, "UNKNOWN_TOOL")
         val permission = permissionFor(call.name)
@@ -257,8 +259,12 @@ class NativeToolOrchestrator(
             return ToolExecutionRecord(call.id, call.name, false, "FORBIDDEN")
         val args = try { JSONObject(call.arguments) }
                    catch (_: Exception) { return ToolExecutionRecord(call.id, call.name, false, "INVALID_ARGUMENT_JSON") }
-        if (permission == ToolPermission.APPROVAL_REQUIRED && !authorization.approved(call, args))
+        if (permission == ToolPermission.APPROVAL_REQUIRED && !policy.autoApproves(call.name) &&
+            !authorization.approved(call, args))
             return ToolExecutionRecord(call.id, call.name, false, "APPROVAL_REQUIRED_OR_DENIED")
+        // A page URL the owner did not write and search did not return could carry private data out.
+        if (policy.urlNeedsApproval(call.name, args) && !authorization.approved(call, args))
+            return ToolExecutionRecord(call.id, call.name, false, ActionPolicy.URL_NOT_ALLOWED)
         return try {
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
@@ -268,20 +274,5 @@ class NativeToolOrchestrator(
         } catch (e: Exception) {
             ToolExecutionRecord(call.id, call.name, false, "TOOL_FAILED:${e.javaClass.simpleName}")
         }
-    }
-}
-
-enum class TaskRoute { FAST, REASON, ACTION }
-class AdaptiveTaskController(private val orchestrator: NativeToolOrchestrator) {
-    /** Conservative routing: only explicit, easily recognized patterns bypass model tool choice. */
-    fun route(prompt: String): TaskRoute = when {
-        Regex("(?i)^(hello|hi|مرحبا|أهلا)[!؟?. ]*$").matches(prompt.trim()) -> TaskRoute.FAST
-        Regex("(?i)\\b(calculate|compute|search|latest|today)\\b|احسب|ابحث|اليوم|آخر الأخبار").containsMatchIn(prompt) -> TaskRoute.ACTION
-        else -> TaskRoute.REASON
-    }
-    suspend fun respond(prompt: String, context: List<Pair<String, String>> = emptyList(),
-                        mandatoryTool: String? = null): AgentAnswer {
-        // No automatic mandatory search based only on a keyword: policy integration is Phase 2.
-        return orchestrator.run(prompt, context, mandatoryTool)
     }
 }
