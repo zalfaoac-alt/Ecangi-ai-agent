@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -148,10 +149,9 @@ private fun TableView(table: MarkdownLite.Table, text: (List<MarkdownLite.Inline
     val widths = remember(table) { tableColumnWidthsDp(table) }
     val line = MaterialTheme.colorScheme.outlineVariant
     val style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
-    BoxWithConstraints {
-        if (widths.sum() > maxWidth.value) Text(stringResource(R.string.table_scroll_hint),
-            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    // Screen width, not BoxWithConstraints: no subcomposition inside the chat list.
+    if (widths.sum() > LocalConfiguration.current.screenWidthDp - 32) Text(stringResource(R.string.table_scroll_hint),
+        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Column(Modifier.horizontalScroll(rememberScrollState()).border(1.dp, line, RoundedCornerShape(4.dp))) {
         (listOf(table.header) + table.rows).forEachIndexed { r, row ->
             Row(Modifier.height(IntrinsicSize.Min)

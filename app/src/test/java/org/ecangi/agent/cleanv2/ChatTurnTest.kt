@@ -66,6 +66,15 @@ class ChatTurnTest {
         assertTrue(r.message.content.contains("json_parse_failed"))
     }
 
+    @Test fun oldFormatCheckedAnswerCanNeverReappearWithoutItsLabels() {
+        val r = reply("""[{"type":"fact","text":"$quote","quote":"$quote","sourceId":"$id"}]""",
+            listOf(readRecord))
+        assertNotNull(r.lines)
+        assertEquals(ChatTurn.LEGACY_VERIFICATION, r.message.verification)
+        assertNull(org.ecangi.agent.iaaa.cite.VerificationCodec.decode(r.message.verification))
+        assertNull(reply("[{broken-json]").message.verification)
+    }
+
     @Test fun truncationMarkerKeepsExistingRejection() {
         val r = reply(AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER)
         assertNull(r.cited)

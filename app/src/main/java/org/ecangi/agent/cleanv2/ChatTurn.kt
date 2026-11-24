@@ -16,6 +16,9 @@ import org.json.JSONObject
 
 /** One chat turn: tools, capability-aware system prompt, the model run, and how the reply is shown. */
 object ChatTurn {
+    /** Stored for old-format checked answers; VerificationCodec cannot read it, so labels never vanish. */
+    const val LEGACY_VERIFICATION = "legacy-lines"
+
     data class Reply(
         val message: ChatMessage,
         val lines: List<AnswerSourceFlow.Line>?,
@@ -91,7 +94,10 @@ object ChatTurn {
         return when (outcome) {
             is ChatAnswerAssembler.Outcome.Legacy -> {
                 val examined = sourceFlow.verifyClaims(outcome.raw, sources, ensureRunning)
-                Reply(ChatMessage("assistant", examined.displayText), examined.lines, null)
+                // Legacy lines live only in screen memory; the marker makes a rebuilt screen show
+                // "verification details unavailable" instead of a clean-looking answer.
+                Reply(ChatMessage("assistant", examined.displayText,
+                    verification = if (examined.lines != null) LEGACY_VERIFICATION else null), examined.lines, null)
             }
             is ChatAnswerAssembler.Outcome.Verified ->
                 Reply(ChatMessage("assistant", outcome.result.plainText,
