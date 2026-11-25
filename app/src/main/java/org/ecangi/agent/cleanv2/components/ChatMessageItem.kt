@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
@@ -114,6 +116,9 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
             }
         }
     } else {
+        // An Arabic answer is laid out right to left as a whole: text, lists, tables, sources and buttons.
+        val rtl = remember(message.content) { isRightToLeft(message.content) }
+        CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
             // Envelope answers and plain replies are drawn as Markdown: tables, lists, bold, inline [n].
             if (shown != null) CitedAnswerView(shown, urls)
@@ -165,6 +170,7 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
         }
     }
     selectedQuote?.let { source ->

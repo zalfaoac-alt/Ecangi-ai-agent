@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -24,6 +25,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import org.ecangi.agent.R
@@ -79,7 +82,24 @@ internal const val FLAG_LABEL_CHARS = 16
 
 internal fun sourceLineText(group: SourceGroups.Group): String =
     group.numbers.joinToString("") { "[$it]" } + " " + SourceGroups.display(group.url)
+/** Arabic-script (and Hebrew) letters outnumber other letters: the text reads right to left. */
+internal fun isRightToLeft(text: String): Boolean {
+    var rtl = 0
+    var other = 0
+    for (c in text) when {
+        c in '\u0590'..'\u08FF' || c in '\uFB1D'..'\uFDFF' || c in '\uFE70'..'\uFEFF' -> rtl++
+        c.isLetter() -> other++
+    }
+    return rtl > other
+}
 // pure:end
+
+/** Each block follows its own language; a block without letters (numbers only) follows the answer. */
+private fun directionOf(text: String, answerRtl: Boolean): TextDirection = when {
+    text.none { it.isLetter() } -> if (answerRtl) TextDirection.Rtl else TextDirection.Ltr
+    isRightToLeft(text) -> TextDirection.Rtl
+    else -> TextDirection.Ltr
+}
 
 private data class InlineColors(val cite: Color, val error: Color, val muted: Color, val codeBg: Color)
 
@@ -114,17 +134,23 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
     val blocks = remember(markdown) { MarkdownLite.parse(markdown) }
     val text: (List<MarkdownLite.Inline>) -> AnnotatedString = { annotated(layoutInlines(it, unverified, derived), colors, clickable, onCite) }
     val body = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface)
+    // Arabic answers read right to left: alignment, list bullets and table columns follow.
+    val rtl = remember(markdown) { isRightToLeft(markdown) }
+    val dir: (AnnotatedString) -> TextDirection = { directionOf(it.text, rtl) }
+    CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
     SelectionContainer {
-        Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             blocks.forEach { block ->
                 when (block) {
-                    is MarkdownLite.Heading -> Text(text(block.inlines), style = (if (block.level <= 2)
+                    is MarkdownLite.Heading -> text(block.inlines).let { t -> Text(t, style = (if (block.level <= 2)
                         MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall)
-                        .copy(fontWeight = FontWeight.Bold, color = scheme.onSurface))
-                    is MarkdownLite.Paragraph -> Text(text(block.inlines), style = body)
-                    is MarkdownLite.BulletList -> block.items.forEach { item -> ListRow("•", text(item), body) }
-                    is MarkdownLite.OrderedList -> block.items.forEachIndexed { k, item -> ListRow("${block.start + k}.", text(item), body) }
-                    is MarkdownLite.Table -> TableView(block, text)
+                        .copy(fontWeight = FontWeight.Bold, color = scheme.onSurface, textDirection = dir(t))) }
+                    is MarkdownLite.Paragraph -> text(block.inlines).let { t -> Text(t, style = body.copy(textDirection = dir(t))) }
+                    is MarkdownLite.BulletList -> block.items.forEach { item ->
+                        text(item).let { t -> ListRow("•", t, body.copy(textDirection = dir(t))) } }
+                    is MarkdownLite.OrderedList -> block.items.forEachIndexed { k, item ->
+                        text(item).let { t -> ListRow("${block.start + k}.", t, body.copy(textDirection = dir(t))) } }
+                    is MarkdownLite.Table -> TableView(block, text, rtl)
                     is MarkdownLite.CodeBlock -> Surface(color = scheme.surfaceVariant, shape = RoundedCornerShape(6.dp)) {
                         Text(block.text, Modifier.horizontalScroll(rememberScrollState()).padding(8.dp),
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
@@ -133,6 +159,7 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
                 }
             }
         }
+    }
     }
 }
 
@@ -145,7 +172,7 @@ private fun ListRow(bullet: String, content: AnnotatedString, style: TextStyle) 
 }
 
 @Composable
-private fun TableView(table: MarkdownLite.Table, text: (List<MarkdownLite.Inline>) -> AnnotatedString) {
+private fun TableView(table: MarkdownLite.Table, text: (List<MarkdownLite.Inline>) -> AnnotatedString, rtl: Boolean) {
     val widths = remember(table) { tableColumnWidthsDp(table) }
     val line = MaterialTheme.colorScheme.outlineVariant
     val style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
@@ -158,8 +185,9 @@ private fun TableView(table: MarkdownLite.Table, text: (List<MarkdownLite.Inline
                 .background(if (r == 0) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)) {
                 widths.forEachIndexed { c, w ->
                     Box(Modifier.width(w.dp).fillMaxHeight().border(0.5.dp, line).padding(horizontal = 8.dp, vertical = 6.dp)) {
-                        Text(text(row.getOrNull(c) ?: emptyList()),
-                            style = if (r == 0) style.copy(fontWeight = FontWeight.Bold) else style)
+                        val cell = text(row.getOrNull(c) ?: emptyList())
+                        val cellStyle = style.copy(textDirection = directionOf(cell.text, rtl))
+                        Text(cell, style = if (r == 0) cellStyle.copy(fontWeight = FontWeight.Bold) else cellStyle)
                     }
                 }
             }

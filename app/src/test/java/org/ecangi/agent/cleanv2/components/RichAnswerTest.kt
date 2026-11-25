@@ -37,4 +37,16 @@ class RichAnswerTest {
         assertEquals("[1][2] en.wikipedia.org/wiki/Lebanon",
             sourceLineText(SourceGroups.Group("https://en.wikipedia.org/wiki/Lebanon", listOf(1, 2))))
     }
+
+    @Test fun arabicAnswersReadRightToLeftEvenWhenALineStartsWithLatinOrDigits() {
+        assertEquals(true, isRightToLeft("**Ottawa** هي عاصمة كندا [1]."))
+        assertEquals(true, isRightToLeft("2024: بلغ عدد السكان 5.8 مليون نسمة"))
+        assertEquals(true, isRightToLeft("| البلد | السكان |\n|---|---|\n| لبنان | 5.8 M |"))
+    }
+
+    @Test fun englishAndFrenchAnswersAndNumbersAloneReadLeftToRight() {
+        assertEquals(false, isRightToLeft("Ottawa is the capital of Canada (أوتاوا)."))
+        assertEquals(false, isRightToLeft("La capitale du Canada est Ottawa."))
+        assertEquals(false, isRightToLeft("5,800,000 | 10,452"))
+    }
 }
