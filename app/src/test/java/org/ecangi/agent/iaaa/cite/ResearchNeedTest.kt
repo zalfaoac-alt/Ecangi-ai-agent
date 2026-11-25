@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.cite
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.ecangi.agent.exam.ExamScenarios
 
 class ResearchNeedTest {
     @Test fun multilingualResearchAndDirectCases() {
@@ -31,6 +32,29 @@ class ResearchNeedTest {
         )
         cases.forEach { (question, expected) ->
             assertEquals(question, expected, ResearchNeed.requiresResearch(question))
+        }
+    }
+    private fun checkExamLanguage(language: String) {
+        val scenarios = ExamScenarios.ALL.filter { it.lang == language }
+        org.junit.Assert.assertTrue(scenarios.isNotEmpty())
+        scenarios.forEach { scenario ->
+            val expected = scenario.mode == "research"
+            scenario.turns.forEachIndexed { index, turn ->
+                assertEquals("${scenario.id} turn ${index + 1}: ${turn.text}", expected,
+                    ResearchNeed.requiresResearch(turn.text))
+            }
+        }
+    }
+
+    @Test fun arabicExamPrompts() = checkExamLanguage("ar")
+    @Test fun englishExamPrompts() = checkExamLanguage("en")
+    @Test fun frenchExamPrompts() = checkExamLanguage("fr")
+
+    @Test fun arithmeticAndMemoryAreDirect() {
+        listOf("What is 2 + 3?", "احسب 5 × 4", "Calcule 8 / 2",
+            "Remember that my son's name is Sami.", "What is my son's name?",
+            "احفظ اسم ابني", "Souviens-toi de mon prénom").forEach {
+            assertEquals(it, false, ResearchNeed.requiresResearch(it))
         }
     }
 }
