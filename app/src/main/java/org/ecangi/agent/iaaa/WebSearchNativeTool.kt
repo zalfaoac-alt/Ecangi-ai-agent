@@ -47,7 +47,8 @@ class WebSearchNativeTool(
             // Try the independent, keyless encyclopedia provider.
         }
         try {
-            val endpoint = "https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=5&srsearch=" +
+            val host = wikipediaHost(query)
+            val endpoint = "https://$host/w/api.php?action=query&list=search&format=json&srlimit=5&srsearch=" +
                 URLEncoder.encode(query, "UTF-8")
             val rows = JSONObject(fetch(endpoint)).getJSONObject("query").getJSONArray("search")
             val hits = JSONArray()
@@ -55,7 +56,7 @@ class WebSearchNativeTool(
                 val row = rows.getJSONObject(i)
                 val title = row.getString("title")
                 hits.put(JSONObject().put("title", title)
-                    .put("url", "https://en.wikipedia.org/?curid=" + row.getLong("pageid"))
+                    .put("url", "https://$host/?curid=" + row.getLong("pageid"))
                     .put("snippet", clean(row.optString("snippet")).take(500)))
             }
             result(query, "wikipedia", hits,
@@ -79,6 +80,18 @@ class WebSearchNativeTool(
     }
 
     companion object {
+        internal fun wikipediaHost(query: String): String {
+            if (query.any { it.isLetter() && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC })
+                return "ar.wikipedia.org"
+            val words = query.lowercase(java.util.Locale.ROOT).split(Regex("[^\\p{L}]+"))
+            val french = setOf("quel", "quelle", "quels", "quelles", "combien", "est", "sont",
+                "français", "française", "population", "habitants", "actuel", "actuelle", "président",
+                "liban", "beyrouth", "année", "comparaison", "entre", "du", "des", "les")
+            val distinctive = french - "population"
+            return if (words.any { it in distinctive } || query.any { it in "àâçéèêëîïôùûüœÀÉÈÇ" })
+                "fr.wikipedia.org" else "en.wikipedia.org"
+        }
+
         /**
          * DuckDuckGo HTML results link through a redirect: //duckduckgo.com/l/?uddg=<encoded target>&rut=...
          * The real https target is decoded (split on & first, then decoded); ads (y.js) and anything that

@@ -82,6 +82,24 @@ class WebSearchNativeToolTest {
         assertEquals(1, output.getJSONArray("results").length())
     }
 
+    @Test fun localizedWikipediaFallbackUsesMatchingHostAndResultUrl() = runBlocking {
+        val cases = listOf("عدد سكان لبنان" to "ar.wikipedia.org",
+            "population du Liban" to "fr.wikipedia.org", "Lebanon population" to "en.wikipedia.org")
+        for ((query, expectedHost) in cases) {
+            val hosts = mutableListOf<String>()
+            val tool = WebSearchNativeTool(client { host ->
+                hosts.add(host)
+                if (host.contains("duckduckgo")) 403 to "blocked"
+                else 200 to """{"batchcomplete":"","query":{"searchinfo":{"totalhits":1},"search":[{"ns":0,"title":"Lebanon","pageid":123,"size":456,"wordcount":78,"snippet":"Lebanon","timestamp":"2025-01-01T00:00:00Z"}]}}"""
+            })
+            val output = JSONObject(tool.execute(JSONObject().put("query", query)))
+            assertEquals(expectedHost, hosts.last())
+            assertEquals("wikipedia", output.getString("source"))
+            assertEquals("https://$expectedHost/?curid=123",
+                output.getJSONArray("results").getJSONObject(0).getString("url"))
+        }
+    }
+
     @Test fun bothProvidersFailWithoutCrashing() = runBlocking {
         val tool = WebSearchNativeTool(client { 503 to "unavailable" })
         val output = JSONObject(tool.execute(JSONObject().put("query", "recent events")))
