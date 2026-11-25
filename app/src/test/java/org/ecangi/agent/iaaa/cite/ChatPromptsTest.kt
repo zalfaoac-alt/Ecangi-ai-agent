@@ -45,4 +45,9 @@ class ChatPromptsTest {
         assertTrue(p.contains("Re-read historical source pages before citing them"))
         assertTrue(p.contains("use only sourceIds and verbatim quotes obtained in the current request"))
     }
+
+    @Test fun eachQuoteHasItsOwnCitationNumber() {
+        val p = ChatPrompts.system("CAPS", "2026-11-25", "Asia/Beirut")
+        assertTrue(p.contains("Give each quote its own citation number, even when several quotes come from the same page: [1], [2], [3]... Never reuse a number for a different quote. Quotes stay in the page's original language, copied exactly, never translated."))
+    }
 }
