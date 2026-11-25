@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2
-import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,7 +33,6 @@ class CleanChatActivity : ComponentActivity() {
 }
 @Composable
 fun CleanChatScreen() {
-    val activity = LocalContext.current as? Activity
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val scroll = rememberLazyListState()
@@ -104,16 +104,11 @@ fun CleanChatScreen() {
             else error = "File import failed"
         }
     }
-    val voiceLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val accept = voiceActive
-        voiceActive = false
-        stopController.remove("voice")
-        if (accept && result.resultCode == Activity.RESULT_OK) {
-            val spoken = VoiceHelper.extractSpeechResult(result.data)
-            if (!spoken.isNullOrBlank()) input = spoken
-        }
+    val voiceSession = remember(context) { VoiceInputSession(context, stopController) }
+    fun startVoice() = voiceSession.start({ voiceActive = it }, { input = it },
+        { error = "تعذّر الإدخال الصوتي" })
+    val voicePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (it) startVoice() else error = "إذن الميكروفون مطلوب"
     }
     fun sendMessage() {
         val prompt = input.trim()
@@ -219,12 +214,9 @@ fun CleanChatScreen() {
                     auxiliaryBusy = voiceActive || speaking,
                     onAttach = { fileLauncher.launch("*/*") },
                     onVoice = {
-                        try {
-                            voiceActive = true
-                            stopController.register("voice") { voiceActive = false; activity?.finishActivity(0) }
-                            voiceLauncher.launch(VoiceHelper.createSpeechIntent())
-                        }
-                        catch (_: Exception) { voiceActive = false; stopController.remove("voice"); error = "Voice input is unavailable." }
+                        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                            startVoice()
+                        else voicePermission.launch(Manifest.permission.RECORD_AUDIO)
                     },
                     onError = { error = it })
             }
