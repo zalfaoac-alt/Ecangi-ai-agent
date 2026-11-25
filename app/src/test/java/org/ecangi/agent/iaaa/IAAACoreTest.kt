@@ -31,6 +31,17 @@ class IAAACoreTest {
         assertTrue(retry.getJSONObject(retry.length() - 1).getString("content").contains("requires research"))
     }
 
+    @Test fun factualResearchEnvelopeWithoutToolsGetsOneCorrection() = runBlocking {
+        val research = """{"mode":"research","answer":"I will research in the next request.","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(research), ModelTurn(research)))
+        val result = core(provider).run("What is the population of Lebanon?", envelopeMode = true)
+        assertEquals(2, provider.count)
+        assertEquals(research, result.text)
+        assertTrue(result.toolResults.isEmpty())
+        val retry = provider.observed[1]
+        assertTrue(retry.getJSONObject(retry.length() - 1).getString("content").contains("requires research"))
+    }
+
     @Test fun greetingEnvelopeDoesNotGetResearchCorrection() = runBlocking {
         val chat = """{"mode":"chat","answer":"Hello","citations":[]}"""
         val provider = ScriptedProvider(listOf(ModelTurn(chat)))

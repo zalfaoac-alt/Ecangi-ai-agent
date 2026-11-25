@@ -9,7 +9,6 @@ import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.cite.ResearchNeed
-import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 /** New internal protocol. Does not depend on legacy ChatTransport or swarm classes. */
 data class NativeToolCall(val id: String, val name: String, val arguments: String)
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
@@ -126,7 +125,6 @@ class NativeToolOrchestrator(
                     val parsed = AnswerEnvelopeParser.parse(text)
                     if (!researchCorrectionSent && observations.isEmpty() && round < maxRounds &&
                         parsed is AnswerEnvelopeParser.Parsed.Ok &&
-                        parsed.envelope.mode == CitedAnswerVerifier.Mode.CHAT &&
                         ResearchNeed.requiresResearch(prompt)) {
                         researchCorrectionSent = true
                         messages.put(JSONObject().put("role", "assistant").put("content", text))
