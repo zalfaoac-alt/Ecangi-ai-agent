@@ -21,5 +21,12 @@ class ChatPromptsTest {
         assertTrue(p.contains("put the marker inside the cell"))
         assertTrue(p.contains("cite all of them, for example [1][2]"))
         assertTrue(p.contains("state the year of every figure"))
+        assertTrue(p.contains("Always research factual requests"))
+        assertTrue(p.contains("Research again when a question is repeated or corrected"))
+        assertTrue(p.contains("never invent a past conversation"))
+        assertTrue(p.contains("one verbatim supporting quote per figure"))
+        assertTrue(p.contains("Each factual table cell must have its own citation marker"))
+        assertTrue(p.contains("Do not end with a question or offer"))
+        assertTrue(p.contains("Never ask permission to research"))
     }
 }
