@@ -652,4 +652,26 @@ class IAAACoreTest {
         assertEquals(listOf("auto", "none", "none"), provider.choices)
         assertEquals(3, result.modelRounds)
     }
+
+    @Test fun frenchE4FollowupRequiresResearchAfterPlainHistory() = runBlocking {
+        val question = "Et celle de Chypre ?"
+        val chat = """{"mode":"chat","answer":"La superficie est inconnue.","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(chat), ModelTurn(chat)))
+        val result = core(provider).run(question, context = listOf(
+            "user" to "Quelle est la superficie du Liban ?",
+            "assistant" to "La superficie du Liban est de 10 452 km²."),
+            envelopeMode = true)
+        assertEquals(listOf("auto", "required"), provider.choices)
+        assertEquals(chat, result.text)
+    }
+
+    @Test fun frenchE4PlainTextAlsoRequiresResearch() = runBlocking {
+        val chat = """{"mode":"chat","answer":"La superficie est inconnue.","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn("La superficie est inconnue."), ModelTurn(chat)))
+        core(provider).run("Et celle de Chypre ?", context = listOf(
+            "user" to "Quelle est la superficie du Liban ?",
+            "assistant" to "La superficie du Liban est de 10 452 km²."),
+            envelopeMode = true)
+        assertEquals(listOf("auto", "required"), provider.choices)
+    }
 }

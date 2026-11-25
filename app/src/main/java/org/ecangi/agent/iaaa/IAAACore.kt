@@ -135,7 +135,6 @@ class NativeToolOrchestrator(
                     }
                     val parsed = AnswerEnvelopeParser.parse(text)
                     if (!researchCorrectionSent && observations.isEmpty() && round < maxRounds &&
-                        parsed is AnswerEnvelopeParser.Parsed.Ok &&
                         ResearchNeed.requiresResearch(prompt)) {
                         researchCorrectionSent = true
                         requireResearchNextRound = true
