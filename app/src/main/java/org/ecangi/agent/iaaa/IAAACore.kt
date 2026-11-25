@@ -84,6 +84,7 @@ class NativeToolOrchestrator(
         var totalToolCalls = 0
         var requiredSucceeded = false
         var researchCorrectionSent = false
+        var requireResearchNextRound = false
         var memoryCorrectionSent = false
         var revisionSent = false
         for (round in 1..maxRounds) {
@@ -94,7 +95,8 @@ class NativeToolOrchestrator(
                         .put("name", tool.definition.name).put("description", tool.definition.description)
                         .put("parameters", tool.definition.parameters)))
                 }
-            val choice = if (requireTool != null && !requiredSucceeded) "required" else "auto"
+            val choice = if (requireResearchNextRound || (requireTool != null && !requiredSucceeded)) "required" else "auto"
+            requireResearchNextRound = false
             val reply = try {
                 ModelTransportRetry.complete(provider, messages, definitions, choice)
             } catch (e: CancellationException) {
@@ -135,6 +137,7 @@ class NativeToolOrchestrator(
                         parsed is AnswerEnvelopeParser.Parsed.Ok &&
                         ResearchNeed.requiresResearch(prompt)) {
                         researchCorrectionSent = true
+                        requireResearchNextRound = true
                         messages.put(JSONObject().put("role", "assistant").put("content", text))
                         messages.put(JSONObject().put("role", "user").put("content",
                             "This factual request requires research. Use web_search and read_web_page now; " +

@@ -10,8 +10,10 @@ class IAAACoreTest {
     private class ScriptedProvider(private val replies: List<ModelTurn>) : LLMProvider {
         var count = 0
         val observed = mutableListOf<JSONArray>()
+        val choices = mutableListOf<String>()
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
             observed.add(JSONArray(messages.toString()))
+            choices.add(toolChoice)
             return replies[count++]
         }
     }
@@ -527,5 +529,28 @@ class IAAACoreTest {
         assertEquals(envelope, runner.run("Hello", envelopeMode = true).text)
         assertEquals(1, reviews)
         assertEquals(1, provider.count)
+    }
+
+    @Test fun researchCorrectionRequiresToolsForExactlyOneRound() = runBlocking {
+        val chat = """{"mode":"chat","answer":"Population unknown","citations":[]}"""
+        val calls = mutableListOf<String>()
+        val search = recordingTool("web_search", """{"results":[]}""", calls)
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(chat),
+            ModelTurn(null, listOf(NativeToolCall("search1", "web_search", """{"query":"Lebanon population"}"""))),
+            ModelTurn(chat)))
+        val result = core(provider, listOf(search), mapOf("web_search" to ToolPermission.READ_ONLY))
+            .run("What is the population of Lebanon?", envelopeMode = true)
+        assertEquals(listOf("auto", "required", "auto"), provider.choices)
+        assertEquals(listOf("web_search"), calls)
+        assertEquals(1, result.toolResults.size)
+        assertTrue(result.toolResults.single().success)
+    }
+
+    @Test fun ordinaryChatDoesNotRequireTools() = runBlocking {
+        val chat = """{"mode":"chat","answer":"Hello","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(chat)))
+        core(provider).run("Hello", envelopeMode = true)
+        assertEquals(listOf("auto"), provider.choices)
     }
 }
