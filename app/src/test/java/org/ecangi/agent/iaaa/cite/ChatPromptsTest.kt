@@ -50,4 +50,10 @@ class ChatPromptsTest {
         val p = ChatPrompts.system("CAPS", "2026-11-25", "Asia/Beirut")
         assertTrue(p.contains("Give each quote its own citation number, even when several quotes come from the same page: [1], [2], [3]... Never reuse a number for a different quote. Quotes stay in the page's original language, copied exactly, never translated."))
     }
+
+    @Test fun quotesRequireFullContextAndFortyCharacters() {
+        val p = ChatPrompts.system("CAPS", "2026-11-25", "Asia/Beirut")
+        assertTrue(p.contains("Each quote must be the full sentence or table row that contains the figure and says what it measures (at least 40 characters), copied exactly. Never quote a number alone."))
+        assertFalse(p.contains("at least 20 characters"))
+    }
 }

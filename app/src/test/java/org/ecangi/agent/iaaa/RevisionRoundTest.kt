@@ -52,4 +52,16 @@ class RevisionRoundTest {
         val message = requireNotNull(RevisionRound.request(Result(Mode.RESEARCH, segments, emptyMap(), emptyMap())))
         assertEquals(listOf("- Missing. (reason: uncited_number)"), message.lines().filter { it.startsWith("- ") })
     }
+
+    @Test fun shortQuoteGetsSpecificRepairInstruction() {
+        val segments = listOf(
+            Segment("Population 4,920,100.", Status.UNVERIFIED, emptyList(), "quote_too_short"),
+            Segment("Another figure.", Status.UNVERIFIED, emptyList(), "number_not_in_quote")
+        )
+        val message = requireNotNull(RevisionRound.request(Result(Mode.RESEARCH, segments, emptyMap(), emptyMap())))
+        assertEquals(listOf(
+            "- Population 4,920,100. (reason: quote too short: copy the whole sentence or table row that contains the figure)",
+            "- Another figure. (reason: number_not_in_quote)"
+        ), message.lines().filter { it.startsWith("- ") })
+    }
 }
