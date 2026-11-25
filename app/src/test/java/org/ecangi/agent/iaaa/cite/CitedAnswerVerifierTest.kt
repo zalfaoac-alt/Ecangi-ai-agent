@@ -11,7 +11,8 @@ import org.junit.Test
 class CitedAnswerVerifierTest {
     private val sourceA = "11111111-1111-4111-8111-111111111111"
     private val quoteA = "As of 2025, Greater Beirut has a population of 2.4 million."
-    private val sources = mapOf(sourceA to "Intro. $quoteA More text.")
+    private val quoteB = "The metropolitan area covers 200 square kilometres."
+    private val sources = mapOf(sourceA to "Intro. $quoteA $quoteB More text.")
     /** Test double: verbatim containment, mirroring SourceSupportChecker's contract. */
     private val check = CitedAnswerVerifier.QuoteCheck { id, quote ->
         val text = sources[id] ?: return@QuoteCheck "unknown_source"
@@ -51,9 +52,11 @@ class CitedAnswerVerifierTest {
         assertEquals("unknown_citation", verify("Beirut is large [3].", emptyList()).segments.single().reason)
     }
 
-    @Test fun duplicateCitationNumberInvalidatesBoth() {
+    @Test fun duplicateCitationNumberRetainsValidQuotes() {
         val r = verify("Beirut is large [1].", listOf(Citation(1, sourceA, quoteA), Citation(1, sourceA, quoteA)))
-        assertEquals("duplicate_citation", r.segments.single().reason)
+        assertEquals(Status.SUPPORTED, r.segments.single().status)
+        assertEquals("$quoteA … $quoteA", r.validCitations.getValue(1).quote)
+        assertTrue(r.citationFailures.isEmpty())
     }
 
     @Test fun missingQuoteOrSourceIsReported() {
@@ -142,5 +145,33 @@ class CitedAnswerVerifierTest {
     @Test fun plainTextRemovesMarkers() {
         val r = verify("Beirut is large [1]. Yes.", listOf(Citation(1, sourceA, quoteA)))
         assertEquals("Beirut is large. Yes.", r.plainText)
+    }
+
+    @Test fun repeatedNumberSupportsDifferentFigures() {
+        val r = verify("Beirut has 2.4 million people [1]. Its area is 200 square kilometres [1].",
+            listOf(Citation(1, sourceA, quoteA), Citation(1, sourceA, quoteB)))
+        assertEquals(listOf(Status.SUPPORTED, Status.SUPPORTED), r.segments.map { it.status })
+        assertEquals(Citation(1, sourceA, "$quoteA … $quoteB"), r.validCitations.getValue(1))
+        assertTrue(r.rejected.isEmpty())
+    }
+
+    @Test fun repeatedNumberIgnoresInventedQuote() {
+        val r = verify("Beirut has 2.4 million people [1]. Its area is 900 square kilometres [1].",
+            listOf(Citation(1, sourceA, "The area is 900 square kilometres."), Citation(1, sourceA, quoteA)))
+        assertEquals(listOf(Status.SUPPORTED, Status.UNVERIFIED), r.segments.map { it.status })
+        assertEquals("number_not_in_quote", r.segments[1].reason)
+        assertEquals(quoteA, r.validCitations.getValue(1).quote)
+        assertTrue(r.citationFailures.isEmpty())
+        assertTrue(r.rejected.isEmpty())
+    }
+
+    @Test fun repeatedNumberWithNoValidQuoteKeepsFirstFailure() {
+        val first = Citation(1, sourceA, "The area is 900 square kilometres.")
+        val r = verify("The area is 900 square kilometres [1].",
+            listOf(first, Citation(1, null, "The population is 8 million.")))
+        assertEquals(Status.UNVERIFIED, r.segments.single().status)
+        assertEquals("no_matching_quote", r.citationFailures.getValue(1))
+        assertEquals(first, r.rejected.getValue(1))
+        assertTrue(r.validCitations.isEmpty())
     }
 }

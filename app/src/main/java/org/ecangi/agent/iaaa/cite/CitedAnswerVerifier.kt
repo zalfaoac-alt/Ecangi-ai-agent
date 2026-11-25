@@ -2,7 +2,7 @@ package org.ecangi.agent.iaaa.cite
 
 /**
  * Industry pattern (Claude, ChatGPT, Perplexity): prose answer with [n] markers plus a separate
- * citation list. Ignacio is stricter: a cited sentence is SUPPORTED only when every cited quote is
+ * citation list. Ignacio is stricter: a cited sentence is SUPPORTED only when every retained quote is
  * verbatim in a source read in this request AND every number in the sentence appears in its quotes
  * (or in an arithmetic-tool result). A research sentence without markers whose numbers all appear in
  * this answer's verified quotes is DERIVED (a summary of cited figures); any other uncited number is
@@ -64,27 +64,31 @@ object CitedAnswerVerifier {
         val valid = linkedMapOf<Int, Citation>()
         val failures = linkedMapOf<Int, String>()
         val rejected = linkedMapOf<Int, Citation>()
-        for (c in citations) {
-            if (c.n in valid || c.n in failures) {
-                valid.remove(c.n)
-                failures[c.n] = "duplicate_citation"
-                rejected[c.n] = c
-                continue
+        for ((n, group) in citations.groupBy { it.n }) {
+            val accepted = mutableListOf<Citation>()
+            var firstReason: String? = null
+            for (c in group) {
+                val id = c.sourceId?.trim().orEmpty()
+                val quote = c.quote?.trim().orEmpty()
+                val reason = when {
+                    c.n !in 1..99 -> "bad_citation_number"
+                    quote.isEmpty() -> "missing_quote"
+                    id.isEmpty() -> "missing_source_id"
+                    else -> quoteCheck.reasonOrNull(id, quote)
+                }
+                val resolved = if (reason == null || c.n !in 1..99 || quote.isEmpty()) null
+                    else quoteCheck.sourceFor(quote)?.takeIf { quoteCheck.reasonOrNull(it, quote) == null }
+                when {
+                    reason == null -> accepted.add(c)
+                    resolved != null -> accepted.add(c.copy(sourceId = resolved))
+                    else -> if (firstReason == null) firstReason = reason
+                }
             }
-            val id = c.sourceId?.trim().orEmpty()
-            val quote = c.quote?.trim().orEmpty()
-            val reason = when {
-                c.n !in 1..99 -> "bad_citation_number"
-                quote.isEmpty() -> "missing_quote"
-                id.isEmpty() -> "missing_source_id"
-                else -> quoteCheck.reasonOrNull(id, quote)
-            }
-            val resolved = if (reason == null || c.n !in 1..99 || quote.isEmpty()) null
-                else quoteCheck.sourceFor(quote)?.takeIf { quoteCheck.reasonOrNull(it, quote) == null }
-            when {
-                reason == null -> valid[c.n] = c
-                resolved != null -> valid[c.n] = c.copy(sourceId = resolved)
-                else -> { failures[c.n] = reason; rejected[c.n] = c }
+            if (accepted.isNotEmpty()) {
+                valid[n] = accepted.first().copy(quote = accepted.joinToString(" … ") { it.quote.orEmpty() })
+            } else {
+                failures[n] = requireNotNull(firstReason)
+                rejected[n] = group.first()
             }
         }
         val computed = computedNumbers.mapNotNull { NumberTokens.canonical(it) }.toSet()
