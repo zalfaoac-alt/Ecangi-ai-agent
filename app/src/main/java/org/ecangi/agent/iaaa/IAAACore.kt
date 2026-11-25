@@ -182,7 +182,7 @@ class NativeToolOrchestrator(
                     round + checked.retries)
             }
             if (reply.toolCalls.size > maxCallsPerRound || totalToolCalls + reply.toolCalls.size > maxTotalToolCalls)
-                return ToolLimitEnding.partialAnswer(observations, round, "Research reached its safe tool-call budget", permissions, ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt)))
+                return finishAtLimit(messages, observations, round, "Research reached its safe tool-call budget", prompt, requireTool == null || requiredSucceeded)
             val assistant = JSONObject().put("role", "assistant")
                 .put("content", reply.content ?: JSONObject.NULL)
                 .put("tool_calls", JSONArray().also { array ->
@@ -212,8 +212,25 @@ class NativeToolOrchestrator(
                         .put("output", record.output.take(outputLimit)).toString()))
             }
         }
-        return ToolLimitEnding.partialAnswer(observations, maxRounds, "Research reached its tool-round limit", permissions, ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt)))
+        return finishAtLimit(messages, observations, maxRounds, "Research reached its tool-round limit", prompt, requireTool == null || requiredSucceeded)
     }
+    private suspend fun finishAtLimit(
+        messages: JSONArray, observations: List<ToolExecutionRecord>, rounds: Int,
+        reason: String, prompt: String, requiredSatisfied: Boolean
+    ): AgentAnswer {
+        val finalMessages = JSONArray(messages.toString()).put(JSONObject().put("role", "user")
+            .put("content", ToolLimitEnding.FINAL_INSTRUCTION))
+        val reply = try { provider.complete(finalMessages, JSONArray(), "none") }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { null }
+        val text = reply?.content?.trim().orEmpty()
+        if (requiredSatisfied && reply != null && reply.finishReason != "length" &&
+            reply.toolCalls.isEmpty() && AnswerEnvelopeParser.parse(text) is AnswerEnvelopeParser.Parsed.Ok)
+            return AgentAnswer(text, observations.toList(), rounds + 1)
+        return ToolLimitEnding.partialAnswer(observations, rounds + 1, reason, permissions,
+            ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt)))
+    }
+
     private suspend fun executeOne(call: NativeToolCall, policy: RunPolicy): ToolExecutionRecord {
         val registry = activeModules()
         val owner = registry?.ownerOfTool(call.name)

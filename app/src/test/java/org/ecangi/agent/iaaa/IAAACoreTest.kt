@@ -553,4 +553,45 @@ class IAAACoreTest {
         core(provider).run("Hello", envelopeMode = true)
         assertEquals(listOf("auto"), provider.choices)
     }
+
+    @Test fun toolRoundLimitRequestsExactlyOneFinalEnvelope() = runBlocking {
+        val final = """{"mode":"research","answer":"Evidence remains incomplete.","citations":[]}"""
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("a", "arithmetic", """{"operation":"add","a":1,"b":2}"""))),
+            ModelTurn(null, listOf(NativeToolCall("b", "arithmetic", """{"operation":"add","a":2,"b":3}"""))),
+            ModelTurn(final)))
+        val result = core(provider, maxRounds = 2).run("Research", envelopeMode = true)
+        assertEquals(final, result.text)
+        assertEquals(3, result.modelRounds)
+        assertEquals(2, result.toolResults.size)
+        assertEquals(listOf("auto", "auto", "none"), provider.choices)
+        val last = provider.observed.last()
+        assertEquals("user", last.getJSONObject(last.length() - 1).getString("role"))
+        assertEquals(ToolLimitEnding.FINAL_INSTRUCTION, last.getJSONObject(last.length() - 1).getString("content"))
+        assertEquals("tool", last.getJSONObject(last.length() - 2).getString("role"))
+    }
+
+    @Test fun toolBudgetRejectsExcessCallsAndFinalToolAttempt() = runBlocking {
+        val call = NativeToolCall("a", "arithmetic", """{"operation":"add","a":1,"b":2}""")
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(call)),
+            ModelTurn(null, listOf(call.copy(id = "b"))),
+            ModelTurn(null, listOf(call.copy(id = "c")))))
+        val runner = NativeToolOrchestrator(provider, listOf(arithmetic),
+            mapOf("arithmetic" to ToolPermission.READ_ONLY), maxTotalToolCalls = 1)
+        val result = runner.run("Research", envelopeMode = true)
+        assertEquals(listOf("auto", "auto", "none"), provider.choices)
+        assertEquals(1, result.toolResults.size)
+        assertTrue(result.text.contains("Partial research only"))
+        assertEquals(3, result.modelRounds)
+    }
+
+    @Test fun invalidFinalEnvelopeFallsBack() = runBlocking {
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("a", "arithmetic", """{"operation":"add","a":1,"b":2}"""))),
+            ModelTurn("not an envelope")))
+        val result = core(provider, maxRounds = 1).run("Research", envelopeMode = true)
+        assertTrue(result.text.contains("Partial research only"))
+        assertEquals(listOf("auto", "none"), provider.choices)
+    }
 }
