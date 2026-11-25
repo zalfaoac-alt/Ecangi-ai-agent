@@ -116,7 +116,8 @@ class NativeToolOrchestrator(
                 val revised = revision.content?.trim().orEmpty()
                 val safe = if (revision.finishReason == "length" || revision.toolCalls.isNotEmpty() ||
                     revised.isEmpty()) AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER else revised
-                return AgentAnswer(safe, observations.toList(), round + 1)
+                return if (envelopeMode) finishLanguage(shorter, prompt, safe, observations, round + 1)
+                else AgentAnswer(safe, observations.toList(), round + 1)
             }
             if (reply.toolCalls.isEmpty()) {
                 if (requireTool != null && !requiredSucceeded) {
@@ -154,7 +155,7 @@ class NativeToolOrchestrator(
                         }
                     }
                     val kept = EnvelopeReplyGuard.ensure(provider, messages, text)
-                    return AgentAnswer(kept.text, observations.toList(), round + kept.extraRounds)
+                    return finishLanguage(messages, prompt, kept.text, observations, round + kept.extraRounds)
                 }
                 val verification = AnswerSourceFlow()
                 val sources = verification.sessionSources(observations)
@@ -226,9 +227,30 @@ class NativeToolOrchestrator(
         val text = reply?.content?.trim().orEmpty()
         if (requiredSatisfied && reply != null && reply.finishReason != "length" &&
             reply.toolCalls.isEmpty() && AnswerEnvelopeParser.parse(text) is AnswerEnvelopeParser.Parsed.Ok)
-            return AgentAnswer(text, observations.toList(), rounds + 1)
+            return finishLanguage(finalMessages, prompt, text, observations, rounds + 1)
         return ToolLimitEnding.partialAnswer(observations, rounds + 1, reason, permissions,
             ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt)))
+    }
+
+    private suspend fun finishLanguage(messages: JSONArray, prompt: String, text: String,
+        observations: List<ToolExecutionRecord>, rounds: Int): AgentAnswer {
+        val parsed = AnswerEnvelopeParser.parse(text) as? AnswerEnvelopeParser.Parsed.Ok
+            ?: return AgentAnswer(text, observations.toList(), rounds)
+        val instruction = AnswerLanguage.correction(ActionPolicy.userQuestion(prompt), parsed.envelope.answer)
+            ?: return AgentAnswer(text, observations.toList(), rounds)
+        val corrected = JSONArray(messages.toString())
+            .put(JSONObject().put("role", "assistant").put("content", text))
+            .put(JSONObject().put("role", "user").put("content", instruction))
+        val reply = try { provider.complete(corrected, JSONArray(), "none") }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { null }
+        val revised = reply?.content?.trim().orEmpty()
+        val candidate = AnswerEnvelopeParser.parse(revised) as? AnswerEnvelopeParser.Parsed.Ok
+        val accepted = reply != null && reply.finishReason != "length" && reply.toolCalls.isEmpty() &&
+            candidate != null && candidate.envelope.mode == parsed.envelope.mode &&
+            candidate.envelope.citations == parsed.envelope.citations &&
+            AnswerLanguage.correction(ActionPolicy.userQuestion(prompt), candidate.envelope.answer) == null
+        return AgentAnswer(if (accepted) revised else text, observations.toList(), rounds + 1)
     }
 
     private suspend fun executeOne(call: NativeToolCall, policy: RunPolicy): ToolExecutionRecord {

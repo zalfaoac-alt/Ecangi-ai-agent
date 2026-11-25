@@ -1,0 +1,54 @@
+package org.ecangi.agent.iaaa
+
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.junit.Assert.*
+import org.junit.Test
+
+class AnswerLanguageTest {
+    @Test fun englishMemoryReplyNeedsCorrection() {
+        assertEquals("Rewrite the whole answer in English. Keep citation numbers and quotes unchanged.",
+            AnswerLanguage.correction("Remember that my son's name is Sami.", "تم الحفظ: اسم ابنك Sami"))
+    }
+
+    @Test fun arabicQuestionNeedsArabicAnswer() {
+        assertEquals("Rewrite the whole answer in Arabic. Keep citation numbers and quotes unchanged.",
+            AnswerLanguage.correction("ما هي عاصمة لبنان؟", "The capital is Beirut."))
+        assertNull(AnswerLanguage.correction("ما هي عاصمة لبنان؟", "العاصمة هي بيروت."))
+    }
+
+    @Test fun frenchQuestionNeedsFrenchCorrectionForArabic() {
+        assertEquals("Rewrite the whole answer in French. Keep citation numbers and quotes unchanged.",
+            AnswerLanguage.correction("Quelle est la capitale du Liban ?", "العاصمة هي بيروت."))
+        assertNull(AnswerLanguage.correction("Quelle est la capitale du Liban ?", "La capitale est Beyrouth."))
+    }
+
+    @Test fun exactThresholdsAndNumbers() {
+        assertNull(AnswerLanguage.correction("What is this?", "abc def g ابج"))
+        assertNull(AnswerLanguage.correction("ما هذا؟", "abc ابج"))
+        assertNull(AnswerLanguage.correction("ما هذا؟", "123"))
+        assertNotNull(AnswerLanguage.correction("What is this?", "abcdef ابجد"))
+        assertNotNull(AnswerLanguage.correction("ما هذا؟", "abcdef ابج"))
+    }
+
+    @Test fun orchestratorCorrectsOnceWithoutTools() = runBlocking {
+        val first = """{"mode":"chat","answer":"تم الحفظ: اسم ابنك Sami","citations":[]}"""
+        val second = """{"mode":"chat","answer":"Your son's name is Sami.","citations":[]}"""
+        val choices = mutableListOf<String>()
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                choices.add(toolChoice)
+                if (choices.size == 1) return ModelTurn(first)
+                assertEquals(0, tools.length())
+                assertEquals("Rewrite the whole answer in English. Keep citation numbers and quotes unchanged.",
+                    messages.getJSONObject(messages.length() - 1).getString("content"))
+                return ModelTurn(second)
+            }
+        }
+        val result = NativeToolOrchestrator(provider, emptyList(), emptyMap())
+            .run("Hello", envelopeMode = true)
+        assertEquals(second, result.text)
+        assertEquals(listOf("auto", "none"), choices)
+        assertEquals(2, result.modelRounds)
+    }
+}
