@@ -44,6 +44,7 @@ object CitedAnswerVerifier {
          * or wrong, the page read in this request that contains the quote verbatim is returned, else null.
          */
         fun sourceFor(quote: String): String? = null
+        fun expand(sourceId: String, quote: String): String = quote
     }
 
     private val MARKER = Regex("\\[(\\d{1,2})]")
@@ -70,17 +71,18 @@ object CitedAnswerVerifier {
             for (c in group) {
                 val id = c.sourceId?.trim().orEmpty()
                 val quote = c.quote?.trim().orEmpty()
+                val expanded = quoteCheck.expand(id, quote)
                 val reason = when {
                     c.n !in 1..99 -> "bad_citation_number"
                     quote.isEmpty() -> "missing_quote"
                     id.isEmpty() -> "missing_source_id"
-                    else -> quoteCheck.reasonOrNull(id, quote)
+                    else -> quoteCheck.reasonOrNull(id, expanded)
                 }
                 val resolved = if (reason == null || c.n !in 1..99 || quote.isEmpty()) null
-                    else quoteCheck.sourceFor(quote)?.takeIf { quoteCheck.reasonOrNull(it, quote) == null }
+                    else quoteCheck.sourceFor(quote)?.takeIf { quoteCheck.reasonOrNull(it, quoteCheck.expand(it, quote)) == null }
                 when {
-                    reason == null -> accepted.add(c)
-                    resolved != null -> accepted.add(c.copy(sourceId = resolved))
+                    reason == null -> accepted.add(c.copy(quote = if (expanded == quote) c.quote else expanded))
+                    resolved != null -> accepted.add(c.copy(sourceId = resolved, quote = quoteCheck.expand(resolved, quote)))
                     else -> if (firstReason == null) firstReason = reason
                 }
             }

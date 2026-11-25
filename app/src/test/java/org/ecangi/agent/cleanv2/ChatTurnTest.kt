@@ -133,4 +133,22 @@ class ChatTurnTest {
         val arithmetic = ToolExecutionRecord("a1", "arithmetic", true, """{"result":900}""")
         assertNull(ChatTurn.review("""{"mode":"research","answer":"The total is 900 units.","citations":[]}""", listOf(arithmetic)))
     }
+
+    @Test fun shortVerbatimQuoteExpandsToOriginalPageLine() {
+        val line = "Greater Amman Municipality population: 4,920,100 (2024)."
+        val record = readRecord.copy(output = JSONObject().put("success", true)
+            .put("sourceId", id).put("text", line).toString())
+        val envelope = """{"mode":"research","answer":"Population is 4,920,100 [1].","citations":[{"n":1,"sourceId":"$id","quote":"4,920,100"}]}"""
+        val result = reply(envelope, listOf(record)).cited!!
+        assertEquals(CitedAnswerVerifier.Status.SUPPORTED, result.segments.single().status)
+        assertEquals(line, result.validCitations.getValue(1).quote)
+    }
+
+    @Test fun absentShortQuoteRemainsRejected() {
+        val envelope = """{"mode":"research","answer":"Population is 4,920,100 [1].","citations":[{"n":1,"sourceId":"$id","quote":"4,920,100"}]}"""
+        val result = reply(envelope, listOf(readRecord)).cited!!
+        assertEquals(CitedAnswerVerifier.Status.UNVERIFIED, result.segments.single().status)
+        assertEquals("quote_too_short", result.citationFailures.getValue(1))
+        assertTrue(result.validCitations.isEmpty())
+    }
 }
