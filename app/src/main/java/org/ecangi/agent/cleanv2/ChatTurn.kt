@@ -187,6 +187,20 @@ object ChatTurn {
                 "fr" -> "Non vérifié"
                 else -> "Not verified"
             }
+            // Ordinary non-numeric prose is not a broken envelope. Keep the original
+            // general-answer renderer; numerical claims, markers and malformed JSON
+            // retain the conservative unverified fallback.
+            if (!AnswerEnvelopeParser.looksLikeJson(raw) &&
+                !raw.any { it.isDigit() } &&
+                response.toolResults.none { it.success && (it.name == "read_web_page" || it.name == "web_search") }) {
+                val ordinary = assemble(raw, response.toolResults, sourceFlow.sessionSources(response.toolResults))
+                if (ordinary is ChatAnswerAssembler.Outcome.Verified &&
+                    ordinary.result.mode == CitedAnswerVerifier.Mode.CHAT &&
+                    ordinary.result.segments.all { it.status == CitedAnswerVerifier.Status.PLAIN }) {
+                    return Reply(ChatMessage("assistant", ordinary.result.plainText,
+                        verification = VerificationCodec.encode(ordinary.result), rawReply = raw), null, ordinary.result)
+                }
+            }
             val result = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.CHAT,
                 listOf(CitedAnswerVerifier.Segment(display, CitedAnswerVerifier.Status.UNVERIFIED,
                     emptyList(), parsed.reason)), emptyMap(), emptyMap(), display)

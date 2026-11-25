@@ -123,7 +123,21 @@ class ChatTurnTest {
         assertNotNull(r.cited)
         assertEquals("Hello there, how can I help you today?", r.message.content)
         assertEquals(r.message.content, r.message.rawReply)
+        assertNull(r.message.unverifiedLabel)
+        assertEquals(CitedAnswerVerifier.Mode.CHAT, r.cited!!.mode)
+        assertTrue(r.cited!!.segments.all { it.status == CitedAnswerVerifier.Status.PLAIN })
+    }
+
+    @Test fun plainNumericClaimRemainsUnverified() {
+        val r = reply("The report counts 500 units.")
         assertEquals("Not verified", r.message.unverifiedLabel)
+        assertEquals(CitedAnswerVerifier.Status.UNVERIFIED, r.cited!!.segments.single().status)
+    }
+
+    @Test fun plainProseAfterWebReadingRemainsUnverified() {
+        val r = reply("The report describes the findings.", listOf(readRecord))
+        assertEquals("Not verified", r.message.unverifiedLabel)
+        assertEquals(CitedAnswerVerifier.Status.UNVERIFIED, r.cited!!.segments.single().status)
     }
 
     @Test fun reviewerUsesSameVerificationAsReply() {
