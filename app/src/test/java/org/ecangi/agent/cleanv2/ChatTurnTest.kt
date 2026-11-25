@@ -97,17 +97,20 @@ class ChatTurnTest {
         assertTrue(r.message.content.contains("response_truncated"))
     }
 
-    @Test fun brokenEnvelopeShowsFriendlyFailureNeverRawJson() {
+    @Test fun brokenEnvelopePreservesRawAndShowsUnverified() {
         val r = reply("{\"mode\":\"chat\",\"answer\":")
-        assertEquals("FAILED:json_parse_failed", r.message.content)
-        assertFalse(r.message.content.contains("{"))
-        assertNull(r.cited)
+        assertFalse(r.message.content.contains("FAILED:"))
+        assertEquals("{\"mode\":\"chat\",\"answer\":", r.message.rawReply)
+        assertEquals("Not verified", r.message.unverifiedLabel)
+        assertEquals(CitedAnswerVerifier.Status.UNVERIFIED, r.cited!!.segments.single().status)
     }
 
     @Test fun plainProseIsShownAsGeneralAnswer() {
         val r = reply("Hello there, how can I help you today?")
         assertNotNull(r.cited)
         assertEquals("Hello there, how can I help you today?", r.message.content)
+        assertEquals(r.message.content, r.message.rawReply)
+        assertEquals("Not verified", r.message.unverifiedLabel)
     }
 
     @Test fun reviewerUsesSameVerificationAsReply() {
@@ -150,5 +153,16 @@ class ChatTurnTest {
         assertEquals(CitedAnswerVerifier.Status.UNVERIFIED, result.segments.single().status)
         assertEquals("quote_too_short", result.citationFailures.getValue(1))
         assertTrue(result.validCitations.isEmpty())
+    }
+
+    @Test fun malformedPlainReplyUsesOwnersLanguageAndRemovesMarkers() {
+        val raw = "The area is 500 [1]."
+        val r = ChatTurn.reply(AgentAnswer(raw, emptyList(), 2), AnswerSourceFlow(),
+            { code -> "FAILED:$code" }, question = "Quelle est la superficie ?")
+        assertEquals("The area is 500.", r.message.content)
+        assertEquals(raw, r.message.rawReply)
+        assertEquals("Non vérifié", r.message.unverifiedLabel)
+        assertEquals(CitedAnswerVerifier.Mode.CHAT, r.cited!!.mode)
+        assertEquals(CitedAnswerVerifier.Status.UNVERIFIED, r.cited!!.segments.single().status)
     }
 }

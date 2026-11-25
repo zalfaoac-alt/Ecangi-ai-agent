@@ -52,4 +52,10 @@ class ChatHistoryManagerTest {
             listOf(ChatMessage("assistant", "AI"), ChatMessage("user", "مرحبا"))
         ))
     }
+
+    @Test fun rawReplyAndWarningSurviveStorage() {
+        val message = ChatMessage("assistant", "Answer", rawReply = "Answer [1]", unverifiedLabel = "Not verified")
+        val session = ChatSession("a", "t", listOf(message), 1L)
+        assertEquals(message, ChatHistoryManager.deserialize(ChatHistoryManager.serialize(listOf(session))).single().messages.single())
+    }
 }

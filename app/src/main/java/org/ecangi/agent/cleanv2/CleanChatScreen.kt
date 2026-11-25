@@ -129,7 +129,7 @@ fun CleanChatScreen() {
                         FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
                 }
                 val reply = withContext(Dispatchers.Default) {
-                    ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }) {
+                    ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) {
                         coroutineContext.ensureActive()
                     }
                 }

@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.File
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.*
+import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.CapabilityManifest
 import org.ecangi.agent.iaaa.cite.ChatAnswerAssembler
 import org.ecangi.agent.iaaa.cite.ChatPrompts
@@ -138,7 +139,24 @@ object ChatTurn {
 
     /** Legacy JSON arrays keep the existing AnswerSourceFlow path; raw JSON is never shown. */
     fun reply(response: AgentAnswer, sourceFlow: AnswerSourceFlow, failedText: (String) -> String,
-              ensureRunning: () -> Unit = {}): Reply {
+              question: String = "", ensureRunning: () -> Unit = {}): Reply {
+        val raw = response.text
+        val parsed = AnswerEnvelopeParser.parse(raw)
+        if (raw.isNotBlank() && raw != AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER &&
+            !AnswerEnvelopeParser.isLegacyClaimsArray(raw) && parsed is AnswerEnvelopeParser.Parsed.Invalid) {
+            val display = raw.lineSequence().filterNot { it.trim().startsWith("```") }
+                .joinToString("\n") { CitedAnswerVerifier.stripMarkers(it) }.trim()
+            val label = when (ToolLimitEnding.languageOf(question.ifBlank { raw })) {
+                "ar" -> "غير موثّق"
+                "fr" -> "Non vérifié"
+                else -> "Not verified"
+            }
+            val result = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.CHAT,
+                listOf(CitedAnswerVerifier.Segment(display, CitedAnswerVerifier.Status.UNVERIFIED,
+                    emptyList(), parsed.reason)), emptyMap(), emptyMap(), display)
+            return Reply(ChatMessage("assistant", display, verification = VerificationCodec.encode(result),
+                rawReply = raw, unverifiedLabel = label), null, result)
+        }
         val sources = sourceFlow.sessionSources(response.toolResults)
         val outcome = assemble(response.text, response.toolResults, sources)
         return when (outcome) {

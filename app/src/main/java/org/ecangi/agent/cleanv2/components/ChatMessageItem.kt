@@ -37,7 +37,8 @@ import org.ecangi.agent.iaaa.cite.VerificationCodec
 
 /** verification: the encoded check result of a research answer (VerificationCodec); kept with the message. */
 data class ChatMessage(val role: String, val content: String, val timestamp: Long = System.currentTimeMillis(),
-                       val verification: String? = null)
+                       val verification: String? = null, val rawReply: String? = null,
+                       val unverifiedLabel: String? = null)
 
 internal fun isUserMessage(message: ChatMessage): Boolean = message.role == "user"
 internal fun shouldShowTimestamp(allowed: Boolean) = allowed
@@ -122,7 +123,11 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
         CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
             // Envelope answers and plain replies are drawn as Markdown: tables, lists, bold, inline [n].
-            if (shown != null) CitedAnswerView(shown, urls)
+            if (message.unverifiedLabel != null) {
+                RichMarkdown(message.content)
+                Text(message.unverifiedLabel, color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.labelSmall)
+            } else if (shown != null) CitedAnswerView(shown, urls)
             else if (sourceLines == null) {
                 RichMarkdown(message.content)
                 if (verificationLost) Text(stringResource(R.string.label_verification_unavailable),
