@@ -594,4 +594,30 @@ class IAAACoreTest {
         assertTrue(result.text.contains("Partial research only"))
         assertEquals(listOf("auto", "none"), provider.choices)
     }
+
+    @Test fun factualCorrectionAfterResearchHistoryRequiresTools() = runBlocking {
+        val question = "No, I think it was 1946."
+        assertTrue(org.ecangi.agent.iaaa.cite.ResearchNeed.requiresResearch(question))
+        val previous = """{"mode":"research","answer":"It was 1945.","citations":[]}"""
+        val chat = """{"mode":"chat","answer":"You may be right.","citations":[]}"""
+        val final = """{"mode":"research","answer":"The date remains unverified.","citations":[]}"""
+        val calls = mutableListOf<String>()
+        val search = recordingTool("web_search", """{"results":[]}""", calls)
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(chat),
+            ModelTurn(null, listOf(NativeToolCall("correction1", "web_search", """{"query":"1946 historical date"}"""))),
+            ModelTurn(final)))
+        val result = core(provider, listOf(search), mapOf("web_search" to ToolPermission.READ_ONLY))
+            .run(question, context = listOf("user" to "When did it happen?", "assistant" to previous),
+                envelopeMode = true)
+        assertEquals(listOf("auto", "required", "auto"), provider.choices)
+        assertEquals(listOf("web_search"), calls)
+        assertTrue(result.toolResults.single().success)
+        assertEquals(final, result.text)
+        val retry = provider.observed[1]
+        assertEquals(previous, retry.getJSONObject(retry.length() - 4).getString("content"))
+        assertEquals(question, retry.getJSONObject(retry.length() - 3).getString("content"))
+        assertEquals(chat, retry.getJSONObject(retry.length() - 2).getString("content"))
+        assertTrue(retry.getJSONObject(retry.length() - 1).getString("content").contains("requires research"))
+    }
 }
