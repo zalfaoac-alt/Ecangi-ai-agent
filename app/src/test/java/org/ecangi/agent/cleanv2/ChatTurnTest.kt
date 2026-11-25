@@ -20,6 +20,22 @@ class ChatTurnTest {
     private fun reply(text: String, records: List<ToolExecutionRecord> = emptyList()) =
         ChatTurn.reply(AgentAnswer(text, records, 1), AnswerSourceFlow(), { code -> "FAILED:$code" })
 
+    @Test fun historyIncludesDateAndOnlyVerifiedEvidenceWithKnownUrl() {
+        val r = reply("""{"mode":"research","answer":"The report counts 500 units [1]. Another says 900 units [2].","citations":[{"n":1,"sourceId":"$id","quote":"$quote"},{"n":2,"sourceId":"$id","quote":"Invented unsupported quotation about 900 units."}]}""", listOf(readRecord))
+        val message = r.message.copy(timestamp = 0L)
+        val user = org.ecangi.agent.cleanv2.components.ChatMessage("user", "Follow up")
+        val history = ChatTurn.historyContext(listOf(message, user), mapOf(id to "https://example.org/report"))
+        val metadata = JSONObject(history.first().second.substringBefore('\n'))
+        assertEquals("1970-01-01", metadata.getString("date_utc"))
+        val sources = metadata.getJSONArray("historical_verified_sources")
+        assertEquals(1, sources.length())
+        assertEquals("https://example.org/report", sources.getJSONObject(0).getString("url"))
+        assertEquals(quote, sources.getJSONObject(0).getString("quote"))
+        assertEquals("user" to "Follow up", history.last())
+        val missing = ChatTurn.historyContext(listOf(message), emptyMap()).single().second
+        assertEquals(0, JSONObject(missing.substringBefore('\n')).getJSONArray("historical_verified_sources").length())
+    }
+
     @Test fun systemMessagesCarryCapabilitiesAndDate() {
         val arr = ChatTurn.systemMessages(listOf("web_search" to "Search"), listOf("Files"), "2026-11-23", "Asia/Beirut")
         assertEquals(1, arr.length())

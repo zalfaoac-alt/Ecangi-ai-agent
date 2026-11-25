@@ -30,6 +30,31 @@ object ChatTurn {
         JSONArray().put(JSONObject().put("role", "system")
             .put("content", ChatPrompts.system(CapabilityManifest.build(tools, modules), today, zone)))
 
+    /** Historical evidence is context only, never a current-request citation. */
+    internal fun historyContext(previous: List<ChatMessage>, sourceUrls: Map<String, String>): List<Pair<String, String>> =
+        previous.map { message ->
+            if (message.role != "assistant") message.role to message.content
+            else {
+                val date = java.time.Instant.ofEpochMilli(message.timestamp)
+                    .atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                val verified = VerificationCodec.decode(message.verification)
+                val supportedMarkers = verified?.segments.orEmpty()
+                    .filter { it.status == CitedAnswerVerifier.Status.SUPPORTED }
+                    .flatMap { it.markers }.toSet()
+                val evidence = JSONArray()
+                verified?.validCitations?.values.orEmpty().filter { it.n in supportedMarkers }.forEach { citation ->
+                    val url = sourceUrls[citation.sourceId]
+                    val quote = citation.quote
+                    if (!url.isNullOrBlank() && !quote.isNullOrBlank())
+                        evidence.put(JSONObject().put("url", url).put("quote", quote))
+                }
+                val metadata = JSONObject().put("date_utc", date.toString())
+                    .put("historical_verified_sources", evidence)
+                    .put("note", "Historical context only; re-read sources for current claims.")
+                message.role to (metadata.toString() + "\n" + message.content)
+            }
+        }
+
     /** Tool list and permissions are unchanged from the previous CleanChatScreen code. */
     suspend fun run(context: Context, memory: SovereignMemory, approvals: ToolAuthorization,
                     prompt: String, previous: List<ChatMessage>): AgentAnswer {
@@ -66,7 +91,7 @@ object ChatTurn {
                 readWeb.definition.name to ToolPermission.READ_ONLY
             ),
             approvals
-        ).run(prompt, previous.map { it.role to it.content }, systemMessages = system, envelopeMode = true)
+        ).run(prompt, historyContext(previous, runCatching { SourceLedger(context.filesDir).list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
     }
 
     /** Legacy JSON arrays keep the existing AnswerSourceFlow path; raw JSON is never shown. */
