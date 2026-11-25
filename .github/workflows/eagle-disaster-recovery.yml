@@ -1,0 +1,49 @@
+name: Eagle Disaster Recovery
+on:
+  push:
+    branches: [recovery/disaster-backup]
+    paths: ['.github/workflows/eagle-disaster-recovery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Mirror and verify recovery
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          git clone --mirror "https://github.com/$GITHUB_REPOSITORY.git" "$RUNNER_TEMP/eagle.git"
+          mkdir -p "$GITHUB_WORKSPACE/recovery-output"
+          cd "$GITHUB_WORKSPACE/recovery-output"
+          git -C "$RUNNER_TEMP/eagle.git" fsck --full
+          git -C "$RUNNER_TEMP/eagle.git" show-ref > refs.txt
+          git -C "$RUNNER_TEMP/eagle.git" bundle create "$PWD/eagle.bundle" --all
+          git -C "$RUNNER_TEMP/eagle.git" bundle verify "$PWD/eagle.bundle"
+          git clone --mirror "$PWD/eagle.bundle" "$RUNNER_TEMP/restored.git"
+          git -C "$RUNNER_TEMP/restored.git" fsck --full
+          git -C "$RUNNER_TEMP/restored.git" show-ref > restored-refs.txt
+          diff -u refs.txt restored-refs.txt
+          for branch in phase8/work phase7/modules main; do
+            sha=$(git -C "$RUNNER_TEMP/restored.git" rev-parse "refs/heads/$branch")
+            git -C "$RUNNER_TEMP/restored.git" archive --format=zip --output="$PWD/source-${branch//\//-}-$sha.zip" "$sha"
+          done
+          git -C "$RUNNER_TEMP/restored.git" log --all --oneline > history.txt
+          printf '%s\n' 'Restore: git clone --mirror eagle.bundle restored.git; git -C restored.git fsck --full' 'Git LFS objects, external secrets, signing keys and CI artifacts are not included.' > RECOVERY.txt
+          sha256sum eagle.bundle source-*.zip refs.txt restored-refs.txt history.txt RECOVERY.txt > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eagle-git-recovery-${{ github.run_id }}
+          path: recovery-output/
+          retention-days: 3
+          if-no-files-found: error
