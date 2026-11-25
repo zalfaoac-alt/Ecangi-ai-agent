@@ -32,4 +32,17 @@ class ChatPromptsTest {
         assertTrue(p.contains("without a successful remember result"))
         assertTrue(p.contains("call recall first"))
     }
+
+    @Test fun promptRequiresCurrentTurnWorkAndFreshEvidence() {
+        val p = ChatPrompts.system("CAPS", "2026-11-25", "Asia/Beirut")
+        assertTrue(p.contains("Complete the requested work in the current turn"))
+        assertTrue(p.contains("Never defer unfinished work to a future request"))
+        assertTrue(p.contains("in the next request"))
+        assertTrue(p.contains("لاحقاً"))
+        assertTrue(p.contains("dans la prochaine"))
+        assertTrue(p.contains("report the verified partial results and the actual limitation now"))
+        assertTrue(p.contains("call web_search and read_web_page again in the current turn"))
+        assertTrue(p.contains("Re-read historical source pages before citing them"))
+        assertTrue(p.contains("use only sourceIds and verbatim quotes obtained in the current request"))
+    }
 }
