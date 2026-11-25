@@ -28,5 +28,8 @@ class ChatPromptsTest {
         assertTrue(p.contains("Each factual table cell must have its own citation marker"))
         assertTrue(p.contains("Do not end with a question or offer"))
         assertTrue(p.contains("Never ask permission to research"))
+        assertTrue(p.contains("call remember in the same turn with a short key and the exact fact"))
+        assertTrue(p.contains("without a successful remember result"))
+        assertTrue(p.contains("call recall first"))
     }
 }

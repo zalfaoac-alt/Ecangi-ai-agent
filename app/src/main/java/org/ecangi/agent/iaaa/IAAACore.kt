@@ -85,6 +85,7 @@ class NativeToolOrchestrator(
         var totalToolCalls = 0
         var requiredSucceeded = false
         var researchCorrectionSent = false
+        var memoryCorrectionSent = false
         for (round in 1..maxRounds) {
             val definitions = JSONArray()
             activeTools().values.filter { permissionFor(it.definition.name) != ToolPermission.FORBIDDEN }
@@ -122,6 +123,13 @@ class NativeToolOrchestrator(
                 val text = reply.content?.trim().orEmpty()
                 if (text.isEmpty()) return partialAnswer(observations, round, "The model returned an empty response")
                 if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {
+                    if (!memoryCorrectionSent && round < maxRounds && ActionPolicy.asksToRemember(ActionPolicy.userQuestion(prompt)) &&
+                        observations.none { it.name == "remember" }) {
+                        memoryCorrectionSent = true
+                        messages.put(JSONObject().put("role", "assistant").put("content", text))
+                        messages.put(JSONObject().put("role", "user").put("content", "Call remember now with the fact the owner asked you to keep."))
+                        continue
+                    }
                     val parsed = AnswerEnvelopeParser.parse(text)
                     if (!researchCorrectionSent && observations.isEmpty() && round < maxRounds &&
                         parsed is AnswerEnvelopeParser.Parsed.Ok &&

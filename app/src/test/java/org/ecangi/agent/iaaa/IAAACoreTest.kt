@@ -42,6 +42,32 @@ class IAAACoreTest {
         assertTrue(retry.getJSONObject(retry.length() - 1).getString("content").contains("requires research"))
     }
 
+    @Test fun rememberRequestCorrectsMissingToolAndExecutesRemember() = runBlocking {
+        val calls = mutableListOf<String>()
+        val remember = recordingTool("remember", """{"status":"saved"}""", calls)
+        val chat = """{"mode":"chat","answer":"Got it, I will remember.","citations":[]}"""
+        val saved = """{"mode":"chat","answer":"Saved.","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(chat),
+            ModelTurn(null, listOf(NativeToolCall("m1", "remember", """{"key":"son","value":"Sami"}"""))),
+            ModelTurn(saved)))
+        val result = core(provider, listOf(remember), mapOf("remember" to ToolPermission.APPROVAL_REQUIRED))
+            .run("Remember that my son's name is Sami.", envelopeMode = true)
+        assertEquals(3, provider.count)
+        assertEquals(listOf("remember"), calls)
+        assertTrue(result.toolResults.single().success)
+        assertEquals(saved, result.text)
+        val retry = provider.observed[1]
+        assertEquals("Call remember now with the fact the owner asked you to keep.",
+            retry.getJSONObject(retry.length() - 1).getString("content"))
+    }
+
+    @Test fun rememberCorrectionOccursAtMostOnce() = runBlocking {
+        val chat = """{"mode":"chat","answer":"I will remember.","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(chat), ModelTurn(chat)))
+        core(provider).run("Remember that my son's name is Sami.", envelopeMode = true)
+        assertEquals(2, provider.count)
+    }
+
     @Test fun greetingEnvelopeDoesNotGetResearchCorrection() = runBlocking {
         val chat = """{"mode":"chat","answer":"Hello","citations":[]}"""
         val provider = ScriptedProvider(listOf(ModelTurn(chat)))
