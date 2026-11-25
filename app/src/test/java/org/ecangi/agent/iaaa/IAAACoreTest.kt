@@ -592,7 +592,7 @@ class IAAACoreTest {
             ModelTurn("not an envelope")))
         val result = core(provider, maxRounds = 1).run("Research", envelopeMode = true)
         assertTrue(result.text.contains("Partial research only"))
-        assertEquals(listOf("auto", "none"), provider.choices)
+        assertEquals(listOf("auto", "none", "none"), provider.choices)
     }
 
     @Test fun factualCorrectionAfterResearchHistoryRequiresTools() = runBlocking {
@@ -619,5 +619,37 @@ class IAAACoreTest {
         assertEquals(question, retry.getJSONObject(retry.length() - 3).getString("content"))
         assertEquals(chat, retry.getJSONObject(retry.length() - 2).getString("content"))
         assertTrue(retry.getJSONObject(retry.length() - 1).getString("content").contains("requires research"))
+    }
+
+    @Test fun toolLimitPlainTextIsRepaired() = runBlocking {
+        val valid = """{"mode":"research","answer":"Evidence is incomplete.","citations":[]}"""
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("a", "arithmetic", """{"operation":"add","a":1,"b":2}"""))),
+            ModelTurn("Evidence is incomplete."), ModelTurn(valid)))
+        val result = core(provider, maxRounds = 1).run("Research", envelopeMode = true)
+        assertEquals(valid, result.text)
+        assertEquals(listOf("auto", "none", "none"), provider.choices)
+        assertEquals(3, result.modelRounds)
+        assertEquals(1, result.toolResults.size)
+    }
+
+    @Test fun researchCorrectionPlainTextIsRepaired() = runBlocking {
+        val chat = """{"mode":"chat","answer":"Unknown.","citations":[]}"""
+        val valid = """{"mode":"research","answer":"Evidence is incomplete.","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(chat), ModelTurn("Evidence is incomplete."), ModelTurn(valid)))
+        val result = core(provider).run("What is the population of Lebanon?", envelopeMode = true)
+        assertEquals(valid, result.text)
+        assertEquals(listOf("auto", "required", "none"), provider.choices)
+        assertEquals(3, result.modelRounds)
+    }
+
+    @Test fun languageCorrectionPlainTextIsRepaired() = runBlocking {
+        val wrong = """{"mode":"chat","answer":"مرحبا بك","citations":[]}"""
+        val valid = """{"mode":"chat","answer":"Hello.","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(wrong), ModelTurn("Hello."), ModelTurn(valid)))
+        val result = core(provider).run("Hello", envelopeMode = true)
+        assertEquals(valid, result.text)
+        assertEquals(listOf("auto", "none", "none"), provider.choices)
+        assertEquals(3, result.modelRounds)
     }
 }
