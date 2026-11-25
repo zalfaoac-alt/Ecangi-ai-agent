@@ -12,6 +12,7 @@ import okhttp3.Request
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.iaaa.awaitCancellable
 import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
 import org.json.JSONArray
 import org.json.JSONObject
@@ -148,7 +149,7 @@ object FilePickerHelper {
         }.joinToString("\n").trim()
     }
 
-    private fun describeImage(context: Context, file: File, question: String): String {
+    private suspend fun describeImage(context: Context, file: File, question: String): String {
         val key = GroqKeyStore(context, "gemini").read().trim()
         require(key.isNotBlank()) { "Gemini Vision API key missing. Set it in Settings." }
         val jpeg = jpegForVision(file)
@@ -166,10 +167,10 @@ object FilePickerHelper {
             .header("x-goog-api-key", key)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
-        geminiClient.newCall(request).execute().use { response ->
+        return geminiClient.awaitCancellable(request) { response ->
             check(response.isSuccessful) { "Gemini Vision HTTP " + response.code }
             val raw = response.body?.string() ?: error("Gemini Vision returned no response")
-            return visionTextFromResponse(raw).takeIf { it.isNotBlank() }
+            visionTextFromResponse(raw).takeIf { it.isNotBlank() }
                 ?: error("Gemini Vision returned no image description")
         }
     }

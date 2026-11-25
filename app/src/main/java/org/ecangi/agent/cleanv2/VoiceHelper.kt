@@ -40,6 +40,8 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ignacio_reply")
     }
 
+    fun stop() { tts.stop() }
+
     fun shutdown() {
         isReady = false
         tts.stop()

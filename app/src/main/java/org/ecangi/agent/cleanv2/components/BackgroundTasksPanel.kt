@@ -63,7 +63,8 @@ fun BackgroundTaskInputs(
     onNormalStop: () -> Unit,
     onAttach: () -> Unit,
     onVoice: () -> Unit,
-    onError: (String) -> Unit
+    onError: (String) -> Unit,
+    auxiliaryBusy: Boolean = false
 ) {
     val context = LocalContext.current
     val app = context.applicationContext
@@ -109,7 +110,7 @@ fun BackgroundTaskInputs(
         TextButton(onClick = { panelOpen = true }) {
             Text("المهام الخلفية (${incompleteTasks(tasks).size})")
         }
-        ChatInputBar(input, onInputChange, conversationBusy(busy, tasks),
+        ChatInputBar(input, onInputChange, conversationBusy(busy, tasks) || auxiliaryBusy,
             onSend = onSend, onStop = { stopNormalConversation(onNormalStop) },
             onAttach = onAttach, onVoice = onVoice,
             onBackgroundTask = { create() })

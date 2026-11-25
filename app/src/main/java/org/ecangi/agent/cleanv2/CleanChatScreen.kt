@@ -32,6 +32,7 @@ class CleanChatActivity : ComponentActivity() {
 }
 @Composable
 fun CleanChatScreen() {
+    val activity = LocalContext.current as? Activity
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val scroll = rememberLazyListState()
@@ -45,6 +46,9 @@ fun CleanChatScreen() {
     var selectedAttachment by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var runningJob by remember { mutableStateOf<Job?>(null) }
+    val stopController = remember { StopController() }
+    var voiceActive by remember { mutableStateOf(false) }
+    var speaking by remember { mutableStateOf(false) }
     val sourceFlow = remember { AnswerSourceFlow() }
     val sourceLines = remember { mutableStateMapOf<ChatMessage, List<AnswerSourceFlow.Line>>() }
     val citedAnswers = remember { mutableStateMapOf<ChatMessage, CitedAnswerVerifier.Result>() }
@@ -63,7 +67,7 @@ fun CleanChatScreen() {
     val approvals = remember { SessionToolApproval { args -> forgetPreview(memory, args) } }
     val pending by approvals.pending.collectAsState()
     val ttsManager = remember(context) { TtsManager(context) }
-    DisposableEffect(ttsManager) { onDispose { ttsManager.shutdown() } }
+    DisposableEffect(ttsManager) { onDispose { stopController.stop(); ttsManager.shutdown() } }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
         messages = next
         val session = ChatSession(currentSessionId, ChatHistoryManager.titleFor(next),
@@ -103,7 +107,10 @@ fun CleanChatScreen() {
     val voiceLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
+        val accept = voiceActive
+        voiceActive = false
+        stopController.remove("voice")
+        if (accept && result.resultCode == Activity.RESULT_OK) {
             val spoken = VoiceHelper.extractSpeechResult(result.data)
             if (!spoken.isNullOrBlank()) input = spoken
         }
@@ -151,10 +158,12 @@ fun CleanChatScreen() {
                     else -> "Request failed: " + (e.message ?: e.javaClass.simpleName).take(140)
                 }
             } finally {
+                stopController.remove("chat")
                 runningJob = null
                 busy = false
             }
         }
+        stopController.register("chat") { runningJob?.cancel() }
     }
     LaunchedEffect(currentSessionId, messages.size, busy) {
         val total = messages.size + if (busy) 1 else 0
@@ -206,11 +215,16 @@ fun CleanChatScreen() {
                     }
                 BackgroundTaskInputs(
                     input = input, onInputChange = { input = it }, busy = busy,
-                    onSend = { sendMessage() }, onNormalStop = { runningJob?.cancel() },
+                    onSend = { sendMessage() }, onNormalStop = { stopController.stop() },
+                    auxiliaryBusy = voiceActive || speaking,
                     onAttach = { fileLauncher.launch("*/*") },
                     onVoice = {
-                        try { voiceLauncher.launch(VoiceHelper.createSpeechIntent()) }
-                        catch (_: Exception) { error = "Voice input is unavailable." }
+                        try {
+                            voiceActive = true
+                            stopController.register("voice") { voiceActive = false; activity?.finishActivity(0) }
+                            voiceLauncher.launch(VoiceHelper.createSpeechIntent())
+                        }
+                        catch (_: Exception) { voiceActive = false; stopController.remove("voice"); error = "Voice input is unavailable." }
                     },
                     onError = { error = it })
             }
@@ -225,7 +239,7 @@ fun CleanChatScreen() {
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 items(messages) { msg ->
-                    ChatMessageItem(msg, onSpeak = { ttsManager.speak(it) },
+                    ChatMessageItem(msg, onSpeak = { speaking = true; stopController.register("tts") { ttsManager.stop(); speaking = false }; ttsManager.speak(it) },
                         sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
                         cited = if (msg.role == "assistant") citedAnswers[msg] else null)
                 }
@@ -251,7 +265,7 @@ fun CleanChatScreen() {
     )
     pending?.let { request ->
         ToolApprovalDialog(request, { id, allowed -> approvals.decide(id, allowed) },
-            onStop = { runningJob?.cancel() })
+            onStop = { stopController.stop() })
     }
     if (showMemory) MemoryDialog(memory, SourceLedger(context.filesDir), onDismiss = { showMemory = false })
     if (showSettings) ChatSettingsDialog(
