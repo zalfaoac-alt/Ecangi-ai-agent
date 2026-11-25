@@ -1,7 +1,13 @@
 name: Eagle Exam (real DeepSeek)
-# Started by hand only (Actions > Eagle Exam > Run workflow, or the workflow_dispatch API), because every
-# run spends real DeepSeek credit from the DEEPSEEK_API_KEY repository secret.
+# Every run spends real DeepSeek credit from the DEEPSEEK_API_KEY repository secret, so it never runs on
+# ordinary pushes. Two ways to start it:
+#  1. Push a change to .github/eagle-exam-request.txt (this is how GPT starts it). The file holds
+#     three lines: only=..., judge=..., enforce=... (same meaning as the inputs below).
+#  2. By hand: Actions > Eagle Exam > Run workflow (needs this file on the default branch too).
 on:
+  push:
+    paths:
+      - '.github/eagle-exam-request.txt'
   workflow_dispatch:
     inputs:
       only:
@@ -39,6 +45,22 @@ jobs:
             echo "::error::Repository secret DEEPSEEK_API_KEY is missing (Settings > Secrets and variables > Actions)."
             exit 1
           fi
+      - name: Exam options
+        env:
+          IN_ONLY: ${{ github.event.inputs.only }}
+          IN_JUDGE: ${{ github.event.inputs.judge }}
+          IN_ENFORCE: ${{ github.event.inputs.enforce }}
+        run: |
+          ONLY="$IN_ONLY"; JUDGE="$IN_JUDGE"; ENFORCE="$IN_ENFORCE"
+          if [ "${{ github.event_name }}" = "push" ] && [ -f .github/eagle-exam-request.txt ]; then
+            ONLY=$(grep -E '^only=' .github/eagle-exam-request.txt | head -1 | cut -d= -f2- | tr -cd 'A-Za-z0-9,_-')
+            JUDGE=$(grep -E '^judge=' .github/eagle-exam-request.txt | head -1 | cut -d= -f2- | tr -cd '01')
+            ENFORCE=$(grep -E '^enforce=' .github/eagle-exam-request.txt | head -1 | cut -d= -f2- | tr -cd '01')
+          fi
+          echo "EAGLE_EXAM_ONLY=${ONLY:-all}" >> "$GITHUB_ENV"
+          echo "EAGLE_EXAM_JUDGE=${JUDGE:-1}" >> "$GITHUB_ENV"
+          echo "EAGLE_EXAM_ENFORCE=${ENFORCE:-0}" >> "$GITHUB_ENV"
+          echo "Exam options: only=${ONLY:-all} judge=${JUDGE:-1} enforce=${ENFORCE:-0}"
       - name: Java 17
         uses: actions/setup-java@v4
         with:
@@ -54,9 +76,6 @@ jobs:
         env:
           EAGLE_EXAM: '1'
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
-          EAGLE_EXAM_ONLY: ${{ github.event.inputs.only }}
-          EAGLE_EXAM_JUDGE: ${{ github.event.inputs.judge }}
-          EAGLE_EXAM_ENFORCE: ${{ github.event.inputs.enforce }}
         run: gradle --no-daemon :app:testDebugUnitTest --tests 'org.ecangi.agent.exam.EagleExamTest' --stacktrace
       - name: Upload exam report
         if: always()
