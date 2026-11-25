@@ -486,4 +486,46 @@ class IAAACoreTest {
         assertEquals(1, calls.size)
         assertEquals("APPROVAL_REQUIRED_OR_DENIED", denied.toolResults.single().output)
     }
+
+    @Test fun reviewerRequestsAtMostOneRevision() = runBlocking {
+        val first = """{"mode":"chat","answer":"First","citations":[]}"""
+        val second = """{"mode":"chat","answer":"Second","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(first), ModelTurn(second)))
+        var reviews = 0
+        val runner = NativeToolOrchestrator(provider, emptyList(), emptyMap(), reviewer = { envelope, records ->
+            assertEquals(first, envelope)
+            assertTrue(records.isEmpty())
+            reviews++
+            "Revise evidence"
+        })
+        val result = runner.run("Hello", envelopeMode = true)
+        assertEquals(second, result.text)
+        assertEquals(2, provider.count)
+        assertEquals(1, reviews)
+        val retry = provider.observed[1]
+        assertEquals("assistant", retry.getJSONObject(retry.length() - 2).getString("role"))
+        assertEquals(first, retry.getJSONObject(retry.length() - 2).getString("content"))
+        assertEquals("user", retry.getJSONObject(retry.length() - 1).getString("role"))
+        assertEquals("Revise evidence", retry.getJSONObject(retry.length() - 1).getString("content"))
+    }
+
+    @Test fun reviewerIsNotCalledWithoutRemainingRound() = runBlocking {
+        val envelope = """{"mode":"chat","answer":"Hello","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(envelope)))
+        val runner = NativeToolOrchestrator(provider, emptyList(), emptyMap(), maxRounds = 1,
+            reviewer = { _, _ -> error("No remaining round") })
+        assertEquals(envelope, runner.run("Hello", envelopeMode = true).text)
+        assertEquals(1, provider.count)
+    }
+
+    @Test fun nullReviewKeepsEnvelope() = runBlocking {
+        val envelope = """{"mode":"chat","answer":"Hello","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(envelope)))
+        var reviews = 0
+        val runner = NativeToolOrchestrator(provider, emptyList(), emptyMap(),
+            reviewer = { _, _ -> reviews++; null })
+        assertEquals(envelope, runner.run("Hello", envelopeMode = true).text)
+        assertEquals(1, reviews)
+        assertEquals(1, provider.count)
+    }
 }

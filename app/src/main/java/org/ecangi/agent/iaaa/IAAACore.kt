@@ -3,8 +3,6 @@ package org.ecangi.agent.iaaa
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.IOException
-import kotlinx.coroutines.delay
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.ChatPrompts
@@ -47,7 +45,8 @@ class NativeToolOrchestrator(
     private val maxRounds: Int = 12,
     private val maxCallsPerRound: Int = 8,
     private val maxTotalToolCalls: Int = 48,
-    private val moduleRegistry: ModuleRegistry? = null
+    private val moduleRegistry: ModuleRegistry? = null,
+    private val reviewer: ((String, List<ToolExecutionRecord>) -> String?)? = null
 ) {
     private val registered = tools.associateBy { it.definition.name }
     private fun activeModules(): ModuleRegistry? = moduleRegistry ?: ModuleRegistry.activeOrNull()
@@ -86,6 +85,7 @@ class NativeToolOrchestrator(
         var requiredSucceeded = false
         var researchCorrectionSent = false
         var memoryCorrectionSent = false
+        var revisionSent = false
         for (round in 1..maxRounds) {
             val definitions = JSONArray()
             activeTools().values.filter { permissionFor(it.definition.name) != ToolPermission.FORBIDDEN }
@@ -96,7 +96,7 @@ class NativeToolOrchestrator(
                 }
             val choice = if (requireTool != null && !requiredSucceeded) "required" else "auto"
             val reply = try {
-                completeWithRetry(messages, definitions, choice)
+                ModelTransportRetry.complete(provider, messages, definitions, choice)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -140,6 +140,15 @@ class NativeToolOrchestrator(
                             "This factual request requires research. Use web_search and read_web_page now; " +
                                 "return sourced research in the original question's language. Do not invent evidence."))
                         continue
+                    }
+                    if (!revisionSent && round < maxRounds && parsed is AnswerEnvelopeParser.Parsed.Ok) {
+                        val revision = reviewer?.invoke(text, observations.toList())
+                        if (revision != null) {
+                            revisionSent = true
+                            messages.put(JSONObject().put("role", "assistant").put("content", text))
+                            messages.put(JSONObject().put("role", "user").put("content", revision))
+                            continue
+                        }
                     }
                     val kept = EnvelopeReplyGuard.ensure(provider, messages, text)
                     return AgentAnswer(kept.text, observations.toList(), round + kept.extraRounds)
@@ -201,22 +210,6 @@ class NativeToolOrchestrator(
             }
         }
         return partialAnswer(observations, maxRounds, "Research reached its tool-round limit")
-    }
-    /** Retry transient transport errors; cancellation and non-transport failures are not retried. */
-    private suspend fun completeWithRetry(messages: JSONArray, definitions: JSONArray, choice: String): ModelTurn {
-        var attempt = 0
-        while (true) {
-            try {
-                return provider.complete(messages, definitions, choice)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: IOException) {
-                attempt++
-                if (attempt >= 3 || Regex("HTTP (400|401|403|404|422|429)").containsMatchIn(e.message.orEmpty()))
-                    throw e
-                delay(350L * attempt)
-            }
-        }
     }
     /** Preserve evidence without presenting raw tool output as a verified research conclusion. */
     private fun partialAnswer(
