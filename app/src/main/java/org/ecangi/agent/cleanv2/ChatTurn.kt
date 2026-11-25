@@ -137,6 +137,34 @@ object ChatTurn {
         else ChatAnswerAssembler.assemble(text, toolsUsed, quoteCheck, computed)
     }
 
+    internal fun recoverAnswer(raw: String): String? {
+        val start = Regex(""""answer"\s*:\s*"""").find(raw)?.range?.last?.plus(1) ?: return null
+        val out = StringBuilder()
+        var i = start
+        while (i < raw.length) {
+            val c = raw[i++]
+            if (c == '"') break
+            if (c != '\\') { out.append(c); continue }
+            if (i == raw.length) break
+            when (val escaped = raw[i++]) {
+                '"', '\\', '/' -> out.append(escaped)
+                'n' -> out.append('\n')
+                'r' -> out.append('\r')
+                't' -> out.append('\t')
+                'b' -> out.append('\b')
+                'f' -> out.append('\u000c')
+                'u' -> {
+                    if (i + 4 > raw.length) break
+                    val code = raw.substring(i, i + 4).toIntOrNull(16) ?: break
+                    out.append(code.toChar())
+                    i += 4
+                }
+                else -> out.append(escaped)
+            }
+        }
+        return out.toString().takeIf { it.isNotBlank() }
+    }
+
     /** Legacy JSON arrays keep the existing AnswerSourceFlow path; raw JSON is never shown. */
     fun reply(response: AgentAnswer, sourceFlow: AnswerSourceFlow, failedText: (String) -> String,
               question: String = "", ensureRunning: () -> Unit = {}): Reply {
@@ -144,7 +172,15 @@ object ChatTurn {
         val parsed = AnswerEnvelopeParser.parse(raw)
         if (raw.isNotBlank() && raw != AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER &&
             !AnswerEnvelopeParser.isLegacyClaimsArray(raw) && parsed is AnswerEnvelopeParser.Parsed.Invalid) {
-            val display = raw.lineSequence().filterNot { it.trim().startsWith("```") }
+            val recovered = recoverAnswer(raw)
+            val plain = recovered ?: raw.lineSequence().filterNot { it.trim().startsWith("```") }.joinToString("\n").trim()
+            val safe = if (recovered == null && (plain.startsWith("{") || plain.startsWith("[")))
+                when (ToolLimitEnding.languageOf(question.ifBlank { raw })) {
+                    "ar" -> "تعذّر استخراج الإجابة."
+                    "fr" -> "Impossible de récupérer la réponse."
+                    else -> "Unable to recover the answer."
+                } else plain
+            val display = safe.lineSequence().filterNot { it.trim().startsWith("```") }
                 .joinToString("\n") { CitedAnswerVerifier.stripMarkers(it) }.trim()
             val label = when (ToolLimitEnding.languageOf(question.ifBlank { raw })) {
                 "ar" -> "غير موثّق"

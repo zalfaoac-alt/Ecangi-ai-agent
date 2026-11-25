@@ -105,6 +105,19 @@ class ChatTurnTest {
         assertEquals(CitedAnswerVerifier.Status.UNVERIFIED, r.cited!!.segments.single().status)
     }
 
+    @Test fun truncatedEnvelopeRecoversUnescapedAnswer() {
+        val raw = """{"mode":"research","answer":"Area: 500 [1].\nHe said \"yes\".","citations":["""
+        val r = reply(raw)
+        assertEquals("Area: 500.\nHe said \"yes\".", r.message.content)
+        assertEquals(raw, r.message.rawReply)
+        assertEquals(CitedAnswerVerifier.Status.UNVERIFIED, r.cited!!.segments.single().status)
+    }
+
+    @Test fun unfinishedAnswerStringRecoversReadablePrefix() {
+        assertEquals("Hello world", ChatTurn.recoverAnswer("""{"answer":"Hello world"""))
+        assertEquals("Unable to recover the answer.", reply("""{"mode":"chat","answer":""").message.content)
+    }
+
     @Test fun plainProseIsShownAsGeneralAnswer() {
         val r = reply("Hello there, how can I help you today?")
         assertNotNull(r.cited)
