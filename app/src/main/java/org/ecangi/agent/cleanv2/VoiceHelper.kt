@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.os.Handler
+import android.os.Looper
 import java.util.Locale
 
 object VoiceHelper {
@@ -21,11 +24,34 @@ object VoiceHelper {
 }
 
 class TtsManager(context: Context) : TextToSpeech.OnInitListener {
+    private val main = Handler(Looper.getMainLooper())
+    private val state = ReadAloudState()
+    private var completion: ((Boolean) -> Unit)? = null
+    private fun finish(id: String, failed: Boolean) {
+        if (state.finish(id)) {
+            val callback = completion
+            completion = null
+            callback?.invoke(failed)
+        }
+    }
     @Volatile private var isReady = false
     private val tts = TextToSpeech(context.applicationContext, this)
 
     override fun onInit(status: Int) {
+        main.post { initialize(status) }
+    }
+
+    private fun initialize(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
+            val listenerStatus = tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String) = Unit
+                override fun onDone(utteranceId: String) { main.post { finish(utteranceId, false) } }
+                override fun onError(utteranceId: String) { main.post { finish(utteranceId, true) } }
+                override fun onStop(utteranceId: String, interrupted: Boolean) {
+                    main.post { finish(utteranceId, false) }
+                }
+            })
+            if (listenerStatus == TextToSpeech.ERROR) return
             val arabic = tts.setLanguage(Locale("ar"))
             val supported = arabic != TextToSpeech.LANG_MISSING_DATA &&
                 arabic != TextToSpeech.LANG_NOT_SUPPORTED
@@ -35,16 +61,33 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         }
     }
 
-    fun speak(text: String) {
-        if (isReady && text.isNotBlank())
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ignacio_reply")
+    fun speak(text: String, onFinished: (Boolean) -> Unit = {}) {
+        val id = state.begin()
+        completion = onFinished
+        if (!isReady || text.isBlank()) { finish(id, true); return }
+        val status = runCatching {
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+        }.getOrDefault(TextToSpeech.ERROR)
+        if (status == TextToSpeech.ERROR) finish(id, true)
     }
 
-    fun stop() { tts.stop() }
+    fun stop() {
+        state.stop()
+        val callback = completion
+        completion = null
+        tts.stop()
+        callback?.invoke(false)
+    }
 
     fun shutdown() {
         isReady = false
-        tts.stop()
+        stop()
         tts.shutdown()
     }
+}
+
+internal fun readAloudError(lang: String): String = when (lang) {
+    "ar" -> "تعذّرت القراءة الصوتية"
+    "fr" -> "Lecture vocale indisponible"
+    else -> "Read-aloud unavailable"
 }

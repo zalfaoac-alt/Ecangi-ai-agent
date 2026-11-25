@@ -239,7 +239,15 @@ fun CleanChatScreen() {
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 items(messages) { msg ->
-                    ChatMessageItem(msg, onSpeak = { speaking = true; stopController.register("tts") { ttsManager.stop(); speaking = false }; ttsManager.speak(it) },
+                    ChatMessageItem(msg, onSpeak = { spoken ->
+                        speaking = true
+                        stopController.register("tts") { ttsManager.stop(); speaking = false }
+                        val lang = ToolLimitEnding.languageOf(messages.lastOrNull { it.role == "user" }?.content ?: spoken)
+                        ttsManager.speak(spoken) { failed ->
+                            speaking = false; stopController.remove("tts")
+                            if (failed) error = readAloudError(lang)
+                        }
+                    },
                         sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
                         cited = if (msg.role == "assistant") citedAnswers[msg] else null)
                 }
