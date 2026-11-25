@@ -90,18 +90,23 @@ object ChatTurn {
                 clock.definition.name to ToolPermission.READ_ONLY,
                 readWeb.definition.name to ToolPermission.READ_ONLY
             ),
-            approvals
+            approvals,
+            reviewer = ::review
         ).run(prompt, historyContext(previous, runCatching { SourceLedger(context.filesDir).list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
     }
 
-    /** Legacy JSON arrays keep the existing AnswerSourceFlow path; raw JSON is never shown. */
-    fun reply(response: AgentAnswer, sourceFlow: AnswerSourceFlow, failedText: (String) -> String,
-              ensureRunning: () -> Unit = {}): Reply {
-        val sources = sourceFlow.sessionSources(response.toolResults)
-        val toolsUsed = response.toolResults.any {
+    internal fun review(text: String, records: List<ToolExecutionRecord>): String? {
+        val outcome = assemble(text, records, AnswerSourceFlow().sessionSources(records))
+        return if (outcome is ChatAnswerAssembler.Outcome.Verified)
+            RevisionRound.request(outcome.result) else null
+    }
+
+    private fun assemble(text: String, records: List<ToolExecutionRecord>,
+                         sources: Map<String, String>): ChatAnswerAssembler.Outcome {
+        val toolsUsed = records.any {
             it.success && (it.name == "read_web_page" || it.name == "web_search")
         }
-        val computed = response.toolResults.filter { it.name == "arithmetic" && it.success }
+        val computed = records.filter { it.name == "arithmetic" && it.success }
             .mapNotNull { runCatching { JSONObject(it.output).get("result").toString() }.getOrNull() }
             .toSet()
         val checker = SourceSupportChecker()
@@ -114,9 +119,16 @@ object ChatTurn {
             override fun sourceFor(quote: String): String? =
                 sources.keys.firstOrNull { reasonOrNull(it, quote) == null }
         }
-        val outcome = if (response.text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER)
-            ChatAnswerAssembler.Outcome.Legacy(response.text)
-        else ChatAnswerAssembler.assemble(response.text, toolsUsed, quoteCheck, computed)
+        return if (text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER)
+            ChatAnswerAssembler.Outcome.Legacy(text)
+        else ChatAnswerAssembler.assemble(text, toolsUsed, quoteCheck, computed)
+    }
+
+    /** Legacy JSON arrays keep the existing AnswerSourceFlow path; raw JSON is never shown. */
+    fun reply(response: AgentAnswer, sourceFlow: AnswerSourceFlow, failedText: (String) -> String,
+              ensureRunning: () -> Unit = {}): Reply {
+        val sources = sourceFlow.sessionSources(response.toolResults)
+        val outcome = assemble(response.text, response.toolResults, sources)
         return when (outcome) {
             is ChatAnswerAssembler.Outcome.Legacy -> {
                 val examined = sourceFlow.verifyClaims(outcome.raw, sources, ensureRunning)

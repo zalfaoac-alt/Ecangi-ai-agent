@@ -109,4 +109,28 @@ class ChatTurnTest {
         assertNotNull(r.cited)
         assertEquals("Hello there, how can I help you today?", r.message.content)
     }
+
+    @Test fun reviewerUsesSameVerificationAsReply() {
+        val envelope = """{"mode":"research","answer":"The report counts 500 units [1]. Another says 900 units [1].","citations":[{"n":1,"sourceId":"$id","quote":"$quote"}]}"""
+        val records = listOf(readRecord)
+        val expected = org.ecangi.agent.iaaa.RevisionRound.request(reply(envelope, records).cited!!)
+        assertNotNull(expected)
+        val revision = ChatTurn.review(envelope, records)
+        assertEquals(expected, revision)
+        assertTrue(revision!!.contains("900 units"))
+        assertTrue(revision.contains("number_not_in_quote"))
+        assertFalse(revision.contains("500 units"))
+    }
+
+    @Test fun reviewerAcceptsCurrentVerbatimEvidenceButNotMissingPage() {
+        val envelope = """{"mode":"research","answer":"The report counts 500 units [1].","citations":[{"n":1,"sourceId":"$id","quote":"$quote"}]}"""
+        assertNull(ChatTurn.review(envelope, listOf(readRecord)))
+        assertNotNull(ChatTurn.review(envelope, emptyList()))
+    }
+
+    @Test fun reviewerAcceptsChatAndComputedNumbers() {
+        assertNull(ChatTurn.review("""{"mode":"chat","answer":"Hello","citations":[]}""", emptyList()))
+        val arithmetic = ToolExecutionRecord("a1", "arithmetic", true, """{"result":900}""")
+        assertNull(ChatTurn.review("""{"mode":"research","answer":"The total is 900 units.","citations":[]}""", listOf(arithmetic)))
+    }
 }
