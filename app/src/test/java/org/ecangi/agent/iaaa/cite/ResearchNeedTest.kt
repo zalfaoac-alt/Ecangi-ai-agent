@@ -57,4 +57,22 @@ class ResearchNeedTest {
             assertEquals(it, false, ResearchNeed.requiresResearch(it))
         }
     }
+
+    @Test fun factualCorrectionsWithoutQuestionsRequireResearch() {
+        listOf("That is wrong", "This is not correct", "That is incorrect",
+            "I think it was earlier", "Actually, it was different",
+            "هذا خطأ", "هذا غير صحيح", "ليس صحيحاً", "أظن أنه مختلف",
+            "C'est faux", "C'est incorrect", "Je pense que c'était avant",
+            "En fait, c'était différent",
+            "هذا الرقم خطأ، مساحة لبنان 20 ألف كيلومتر مربع",
+            "No, I think it was 1946.").forEach {
+            assertEquals(it, true, ResearchNeed.requiresResearch(it))
+        }
+    }
+
+    @Test fun correctionWordsInExplicitWritingOrTranslationStayDirect() {
+        listOf("Translate this: that is wrong", "اكتب قصة عن خطأ", "Traduis ce texte: c'est faux").forEach {
+            assertEquals(it, false, ResearchNeed.requiresResearch(it))
+        }
+    }
 }

@@ -11,9 +11,10 @@ internal object ResearchNeed {
     private val arithmetic = Regex("""^(?:(?:what is|calculate|compute|احسب|كم|calcule|combien font)\s+)?[0-9٠-٩.,٫\s()+*/×÷−%-]+[?؟.!]?$""")
     private val interrogative = Regex("""^(?:what|who|when|where|which|how|why|ما|ماذا|من|متى|أين|كم|كيف|هل|أي|لماذا|que|qui|quand|où|combien|comment|quel|quelle)(?:\s|$)""")
     private val followUp = Regex("""^(?:and|et|وماذا عن|وماذا|و)\s*[^?؟.!]{1,60}[?؟]$""")
+    private val correction = Regex("""\b(?:wrong|not correct|incorrect|i think it was|actually|faux|je pense que|en fait)\b|(?:خطأ|غير صحيح|ليس صحيحاً|ليس صحيحا|أظن أنه)""")
     fun requiresResearch(question: String): Boolean {
         val q = question.trim().lowercase(java.util.Locale.ROOT)
         if (q.isEmpty() || direct.matches(q) || self.matches(q) || stable.matches(q) || creative.containsMatchIn(q) || memory.containsMatchIn(q) || arithmetic.matches(q)) return false
-        return q.endsWith('?') || q.endsWith('؟') || interrogative.containsMatchIn(q) || facts.containsMatchIn(q) || followUp.matches(q) || q.any { it.isDigit() }
+        return correction.containsMatchIn(q) || q.endsWith('?') || q.endsWith('؟') || interrogative.containsMatchIn(q) || facts.containsMatchIn(q) || followUp.matches(q) || q.any { it.isDigit() }
     }
 }
