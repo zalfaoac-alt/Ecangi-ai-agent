@@ -67,7 +67,7 @@ fun CleanChatScreen() {
     val approvals = remember { SessionToolApproval { args -> forgetPreview(memory, args) } }
     val pending by approvals.pending.collectAsState()
     val ttsManager = remember(context) { TtsManager(context) }
-    DisposableEffect(ttsManager) { onDispose { stopController.stop(); ttsManager.shutdown() } }
+    DisposableEffect(ttsManager) { onDispose { stopController.stopAll(); ttsManager.shutdown() } }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
         messages = next
         val session = ChatSession(currentSessionId, ChatHistoryManager.titleFor(next),
@@ -107,8 +107,12 @@ fun CleanChatScreen() {
     val voiceSession = remember(context) { VoiceInputSession(context, stopController) }
     fun startVoice() = voiceSession.start({ voiceActive = it }, { input = it },
         { error = "تعذّر الإدخال الصوتي" })
+    var permissionSession by remember { mutableStateOf<String?>(null) }
     val voicePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) startVoice() else error = "إذن الميكروفون مطلوب"
+        if (permissionSession == currentSessionId) {
+            if (it) startVoice() else error = "إذن الميكروفون مطلوب"
+        }
+        permissionSession = null
     }
     fun sendMessage() {
         val prompt = input.trim()
@@ -170,6 +174,7 @@ fun CleanChatScreen() {
                 onShowHistory = { if (!busy) showHistory = true },
                 onNewChat = {
                     if (!busy) {
+                        stopController.stopAll()
                         currentSessionId = UUID.randomUUID().toString()
                         messages = emptyList()
                         sourceLines.clear()
@@ -210,13 +215,13 @@ fun CleanChatScreen() {
                     }
                 BackgroundTaskInputs(
                     input = input, onInputChange = { input = it }, busy = busy,
-                    onSend = { sendMessage() }, onNormalStop = { stopController.stop() },
+                    onSend = { sendMessage() }, onNormalStop = { stopController.stopAll() },
                     auxiliaryBusy = voiceActive || speaking,
                     onAttach = { fileLauncher.launch("*/*") },
                     onVoice = {
                         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                             startVoice()
-                        else voicePermission.launch(Manifest.permission.RECORD_AUDIO)
+                        else { permissionSession = currentSessionId; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
                     },
                     onError = { error = it })
             }
@@ -251,6 +256,7 @@ fun CleanChatScreen() {
         sessions = sessions,
         onSelect = { chosen ->
             if (!busy) {
+                stopController.stopAll()
                 currentSessionId = chosen.id
                 messages = chosen.messages
                 sourceLines.clear()
@@ -265,7 +271,7 @@ fun CleanChatScreen() {
     )
     pending?.let { request ->
         ToolApprovalDialog(request, { id, allowed -> approvals.decide(id, allowed) },
-            onStop = { stopController.stop() })
+            onStop = { stopController.stopAll() })
     }
     if (showMemory) MemoryDialog(memory, SourceLedger(context.filesDir), onDismiss = { showMemory = false })
     if (showSettings) ChatSettingsDialog(

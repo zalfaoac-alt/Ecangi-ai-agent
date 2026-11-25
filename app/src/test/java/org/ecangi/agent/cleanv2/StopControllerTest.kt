@@ -14,6 +14,19 @@ class StopControllerTest {
         controller.stop()
         assertEquals(listOf("chat", "image", "voice"), stopped)
     }
+    @Test fun conversationStopDoesNotCancelIndependentBackgroundWork() {
+        val controller = StopController()
+        val stopped = mutableListOf<String>()
+        listOf("chat", "image", "tts", "voice").forEach { name ->
+            controller.register(name) { stopped.add(name) }
+        }
+        controller.stopAll()
+        assertEquals(listOf("chat", "image", "tts", "voice"), stopped)
+        controller.register("next") { stopped.add("next") }
+        controller.stopAll()
+        assertEquals("next", stopped.last())
+        assertFalse(stopped.contains("background"))
+    }
     @Test fun failureDoesNotPreventOtherCancellation() {
         val controller = StopController()
         var stopped = false
