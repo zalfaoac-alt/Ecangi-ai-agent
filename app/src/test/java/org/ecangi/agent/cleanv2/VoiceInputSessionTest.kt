@@ -15,4 +15,10 @@ class VoiceInputSessionTest {
         assertFalse(state.finish(old))
         assertTrue(state.finish(next))
     }
+
+    @Test fun unavailableRecognitionSelectsLocalizedMessageInsteadOfStarting() {
+        assertEquals(org.ecangi.agent.R.string.voice_recognition_unavailable,
+            VoiceInputSession.recognitionUnavailable(false))
+        assertNull(VoiceInputSession.recognitionUnavailable(true))
+    }
 }

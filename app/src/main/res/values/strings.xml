@@ -10,4 +10,5 @@
     <string name="quote_dialog_title">Source quote</string>
     <string name="action_close">Close</string>
     <string name="answer_failed">I couldn\'t produce a reliable answer this time. Please try again. (code: %1$s)</string>
+    <string name="voice_recognition_unavailable">Voice recognition is not available on this phone.</string>
 </resources>

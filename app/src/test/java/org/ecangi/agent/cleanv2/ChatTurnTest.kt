@@ -122,22 +122,29 @@ class ChatTurnTest {
         val r = reply("Hello there, how can I help you today?")
         assertNotNull(r.cited)
         assertEquals("Hello there, how can I help you today?", r.message.content)
-        assertEquals(r.message.content, r.message.rawReply)
+        assertNull(r.message.rawReply)
         assertNull(r.message.unverifiedLabel)
         assertEquals(CitedAnswerVerifier.Mode.CHAT, r.cited!!.mode)
         assertTrue(r.cited!!.segments.all { it.status == CitedAnswerVerifier.Status.PLAIN })
     }
 
-    @Test fun plainNumericClaimRemainsUnverified() {
-        val r = reply("The report counts 500 units.")
-        assertEquals("Not verified", r.message.unverifiedLabel)
-        assertEquals(CitedAnswerVerifier.Status.UNVERIFIED, r.cited!!.segments.single().status)
+    @Test fun plainNumericProseWithoutResearchIsGeneralAnswer() {
+        for (raw in listOf("The report counts 500 units.", "I can help in 3 ways: search, read pages and calculate.")) {
+            val r = reply(raw)
+            assertNull(r.message.unverifiedLabel)
+            assertNull(r.message.rawReply)
+            assertEquals(CitedAnswerVerifier.Mode.CHAT, r.cited!!.mode)
+            assertTrue(r.cited!!.segments.all { it.status == CitedAnswerVerifier.Status.PLAIN })
+        }
     }
 
-    @Test fun plainProseAfterWebReadingRemainsUnverified() {
-        val r = reply("The report describes the findings.", listOf(readRecord))
-        assertEquals("Not verified", r.message.unverifiedLabel)
-        assertEquals(CitedAnswerVerifier.Status.UNVERIFIED, r.cited!!.segments.single().status)
+    @Test fun plainProseAfterResearchUsesSentenceVerification() {
+        val r = reply("The report describes the findings. It counts 900 units.", listOf(readRecord))
+        assertNull(r.message.unverifiedLabel)
+        assertNull(r.message.rawReply)
+        assertEquals(CitedAnswerVerifier.Mode.RESEARCH, r.cited!!.mode)
+        assertEquals(listOf(CitedAnswerVerifier.Status.PLAIN, CitedAnswerVerifier.Status.UNVERIFIED),
+            r.cited!!.segments.map { it.status })
     }
 
     @Test fun reviewerUsesSameVerificationAsReply() {
@@ -182,14 +189,37 @@ class ChatTurnTest {
         assertTrue(result.validCitations.isEmpty())
     }
 
-    @Test fun malformedPlainReplyUsesOwnersLanguageAndRemovesMarkers() {
+    @Test fun plainProseWithMarkersIsResearchWithUnknownCitation() {
         val raw = "The area is 500 [1]."
         val r = ChatTurn.reply(AgentAnswer(raw, emptyList(), 2), AnswerSourceFlow(),
             { code -> "FAILED:$code" }, question = "Quelle est la superficie ?")
         assertEquals("The area is 500.", r.message.content)
-        assertEquals(raw, r.message.rawReply)
-        assertEquals("Non vérifié", r.message.unverifiedLabel)
-        assertEquals(CitedAnswerVerifier.Mode.CHAT, r.cited!!.mode)
+        assertNull(r.message.rawReply)
+        assertNull(r.message.unverifiedLabel)
+        assertEquals(CitedAnswerVerifier.Mode.RESEARCH, r.cited!!.mode)
         assertEquals(CitedAnswerVerifier.Status.UNVERIFIED, r.cited!!.segments.single().status)
+        assertEquals("unknown_citation", r.cited!!.segments.single().reason)
+    }
+
+    @Test fun ordinaryCodeAndJsonFragmentRemainProse() {
+        for (raw in listOf("Use {\"a\":1} as an example", "```kotlin\nval x = 1\n```")) {
+            val r = reply(raw)
+            assertEquals(CitedAnswerVerifier.Mode.CHAT, r.cited!!.mode)
+            assertNull(r.message.rawReply)
+            assertNull(r.message.unverifiedLabel)
+        }
+    }
+    @Test fun fencedEnvelopeUsesNormalPath() {
+        val r = reply("```json\n{\"mode\":\"chat\",\"answer\":\"Hello\"}\n```")
+        assertEquals("Hello", r.message.content)
+        assertNull(r.message.rawReply)
+        assertNull(r.message.unverifiedLabel)
+    }
+    @Test fun truncatedResearchEnvelopeRecoversAnswer() {
+        val raw = "{\"mode\":\"research\",\"answer\":\"Lebanon has 5.8 million"
+        val r = reply(raw)
+        assertEquals("Lebanon has 5.8 million", r.message.content)
+        assertEquals(raw, r.message.rawReply)
+        assertEquals("Not verified", r.message.unverifiedLabel)
     }
 }

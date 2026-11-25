@@ -20,6 +20,14 @@ object AnswerEnvelopeParser {
 
     fun isLegacyClaimsArray(raw: String): Boolean = unfence(raw).startsWith("[")
 
+    fun looksLikeEnvelope(raw: String): Boolean {
+        val t = raw.trim()
+        if (t.startsWith("```") && !t.startsWith("```json") &&
+            !t.removePrefix("```").trimStart().startsWith("{")) return false
+        val body = unfence(t)
+        return body.startsWith("{") || body.take(400).contains("\"answer\"")
+    }
+
     fun looksLikeJson(raw: String): Boolean {
         val t = raw.trim()
         return t.startsWith("{") || t.startsWith("[") || t.startsWith("```")

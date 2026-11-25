@@ -171,10 +171,11 @@ object ChatTurn {
         val raw = response.text
         val parsed = AnswerEnvelopeParser.parse(raw)
         if (raw.isNotBlank() && raw != AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER &&
-            !AnswerEnvelopeParser.isLegacyClaimsArray(raw) && parsed is AnswerEnvelopeParser.Parsed.Invalid) {
+            !AnswerEnvelopeParser.isLegacyClaimsArray(raw) && AnswerEnvelopeParser.looksLikeEnvelope(raw) &&
+            parsed is AnswerEnvelopeParser.Parsed.Invalid) {
             val recovered = recoverAnswer(raw)
             val plain = recovered ?: raw.lineSequence().filterNot { it.trim().startsWith("```") }.joinToString("\n").trim()
-            val safe = if (recovered == null && (plain.startsWith("{") || plain.startsWith("[")))
+            val safe = if (recovered == null)
                 when (ToolLimitEnding.languageOf(question.ifBlank { raw })) {
                     "ar" -> "تعذّر استخراج الإجابة."
                     "fr" -> "Impossible de récupérer la réponse."
@@ -186,20 +187,6 @@ object ChatTurn {
                 "ar" -> "غير موثّق"
                 "fr" -> "Non vérifié"
                 else -> "Not verified"
-            }
-            // Ordinary non-numeric prose is not a broken envelope. Keep the original
-            // general-answer renderer; numerical claims, markers and malformed JSON
-            // retain the conservative unverified fallback.
-            if (!AnswerEnvelopeParser.looksLikeJson(raw) &&
-                !raw.any { it.isDigit() } &&
-                response.toolResults.none { it.success && (it.name == "read_web_page" || it.name == "web_search") }) {
-                val ordinary = assemble(raw, response.toolResults, sourceFlow.sessionSources(response.toolResults))
-                if (ordinary is ChatAnswerAssembler.Outcome.Verified &&
-                    ordinary.result.mode == CitedAnswerVerifier.Mode.CHAT &&
-                    ordinary.result.segments.all { it.status == CitedAnswerVerifier.Status.PLAIN }) {
-                    return Reply(ChatMessage("assistant", ordinary.result.plainText,
-                        verification = VerificationCodec.encode(ordinary.result), rawReply = raw), null, ordinary.result)
-                }
             }
             val result = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.CHAT,
                 listOf(CitedAnswerVerifier.Segment(display, CitedAnswerVerifier.Status.UNVERIFIED,

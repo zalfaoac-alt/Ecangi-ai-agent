@@ -53,4 +53,13 @@ class AnswerEnvelopeParserTest {
         assertTrue(AnswerEnvelopeParser.isLegacyClaimsArray("```json\n[{\"text\":\"a\"}]\n```"))
         assertFalse(AnswerEnvelopeParser.isLegacyClaimsArray("""{"mode":"research","answer":"A [1]."}"""))
     }
+
+    @Test fun envelopeShapeIsIndependentOfNumbers() {
+        assertFalse(AnswerEnvelopeParser.looksLikeEnvelope("I can help in 3 ways"))
+        assertFalse(AnswerEnvelopeParser.looksLikeEnvelope("Use {\"a\":1} as an example"))
+        assertFalse(AnswerEnvelopeParser.looksLikeEnvelope("```kotlin\nval x = 1\n```"))
+        assertTrue(AnswerEnvelopeParser.looksLikeEnvelope("```json\n{\"answer\":\"Hi"))
+        assertTrue(AnswerEnvelopeParser.looksLikeEnvelope("prefix \"answer\":\"Hi"))
+        assertFalse(AnswerEnvelopeParser.looksLikeEnvelope("x".repeat(400) + "\"answer\""))
+    }
 }

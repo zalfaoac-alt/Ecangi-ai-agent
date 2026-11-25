@@ -23,7 +23,7 @@ object ChatAnswerAssembler {
                 parsed.envelope.mode, toolsUsed, parsed.envelope.answer, parsed.envelope.citations,
                 quoteCheck, computedNumbers))
             is AnswerEnvelopeParser.Parsed.Invalid ->
-                if (AnswerEnvelopeParser.looksLikeJson(text)) Outcome.Failed(parsed.reason)
+                if (AnswerEnvelopeParser.looksLikeEnvelope(text)) Outcome.Failed(parsed.reason)
                 // Plain prose: shown like any assistant reply; research rules still flag uncited numbers.
                 else Outcome.Verified(CitedAnswerVerifier.verify(
                     CitedAnswerVerifier.Mode.CHAT, toolsUsed, text, emptyList(), quoteCheck, computedNumbers))

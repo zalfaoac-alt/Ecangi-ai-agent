@@ -10,4 +10,5 @@
     <string name="quote_dialog_title">اقتباس من المصدر</string>
     <string name="action_close">إغلاق</string>
     <string name="answer_failed">لم أتمكن من إعداد إجابة موثوقة هذه المرة. يُرجى المحاولة مجدداً. (الرمز: %1$s)</string>
+    <string name="voice_recognition_unavailable">التعرّف الصوتي غير متاح على هذا الهاتف.</string>
 </resources>
