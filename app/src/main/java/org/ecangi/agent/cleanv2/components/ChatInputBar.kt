@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 
 internal fun showVoiceInput(input: String): Boolean = input.isBlank()
@@ -44,6 +45,8 @@ fun ChatInputBar(
                 onValueChange = onInputChange,
                 modifier = Modifier.weight(1f),
                 placeholder = { Text("Message Eagle...") },
+                // What you type follows its own language: Arabic from the right, other languages from the left.
+                textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
                 maxLines = 5,
                 shape = RoundedCornerShape(24.dp),
                 colors = OutlinedTextFieldDefaults.colors(

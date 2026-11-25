@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -103,7 +104,7 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                 .background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp)) {
                 SelectionContainer {
                     Text(message.content, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyLarge)
+                        style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
