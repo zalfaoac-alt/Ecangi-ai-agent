@@ -8,6 +8,8 @@ import kotlinx.coroutines.delay
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.ChatPrompts
+import org.ecangi.agent.iaaa.cite.ResearchNeed
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 /** New internal protocol. Does not depend on legacy ChatTransport or swarm classes. */
 data class NativeToolCall(val id: String, val name: String, val arguments: String)
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
@@ -83,6 +85,7 @@ class NativeToolOrchestrator(
         val seenReadCalls = mutableSetOf<String>()
         var totalToolCalls = 0
         var requiredSucceeded = false
+        var researchCorrectionSent = false
         for (round in 1..maxRounds) {
             val definitions = JSONArray()
             activeTools().values.filter { permissionFor(it.definition.name) != ToolPermission.FORBIDDEN }
@@ -120,6 +123,18 @@ class NativeToolOrchestrator(
                 val text = reply.content?.trim().orEmpty()
                 if (text.isEmpty()) return partialAnswer(observations, round, "The model returned an empty response")
                 if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {
+                    val parsed = AnswerEnvelopeParser.parse(text)
+                    if (!researchCorrectionSent && observations.isEmpty() && round < maxRounds &&
+                        parsed is AnswerEnvelopeParser.Parsed.Ok &&
+                        parsed.envelope.mode == CitedAnswerVerifier.Mode.CHAT &&
+                        ResearchNeed.requiresResearch(prompt)) {
+                        researchCorrectionSent = true
+                        messages.put(JSONObject().put("role", "assistant").put("content", text))
+                        messages.put(JSONObject().put("role", "user").put("content",
+                            "This factual request requires research. Use web_search and read_web_page now; " +
+                                "return sourced research in the original question's language. Do not invent evidence."))
+                        continue
+                    }
                     val kept = EnvelopeReplyGuard.ensure(provider, messages, text)
                     return AgentAnswer(kept.text, observations.toList(), round + kept.extraRounds)
                 }

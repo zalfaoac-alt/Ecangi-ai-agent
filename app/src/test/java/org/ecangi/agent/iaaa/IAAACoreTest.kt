@@ -21,6 +21,23 @@ class IAAACoreTest {
                      authorization: ToolAuthorization = DenyAllAuthorizations(), maxRounds: Int = 6) =
         NativeToolOrchestrator(provider, tools, permissions, authorization, maxRounds)
 
+    @Test fun factualChatEnvelopeGetsOneResearchCorrection() = runBlocking {
+        val chat = """{"mode":"chat","answer":"Population unknown","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(chat), ModelTurn(chat)))
+        val result = core(provider).run("What is the population of Lebanon?", envelopeMode = true)
+        assertEquals(2, provider.count)
+        assertEquals(chat, result.text)
+        val retry = provider.observed[1]
+        assertTrue(retry.getJSONObject(retry.length() - 1).getString("content").contains("requires research"))
+    }
+
+    @Test fun greetingEnvelopeDoesNotGetResearchCorrection() = runBlocking {
+        val chat = """{"mode":"chat","answer":"Hello","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(chat)))
+        core(provider).run("Hello", envelopeMode = true)
+        assertEquals(1, provider.count)
+    }
+
     @Test fun systemPromptRequiresJsonArrayOfThreeFields() = runBlocking {
         val provider = ScriptedProvider(listOf(ModelTurn("Acknowledged")))
         core(provider).run("Hello")
