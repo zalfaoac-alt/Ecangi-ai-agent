@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa
 
-import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.*
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Mode
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Result
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Segment
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Status
 import org.junit.Assert.*
 import org.junit.Test
 
