@@ -49,4 +49,12 @@ class ProviderFailureTest {
         assertFalse(result.text.contains("connection problem"))
         assertTrue(result.text.contains("allowed number of steps"))
     }
+
+    @Test fun failureAnswersBecomeUnavailableErrorsForTheScreen() {
+        val prompt = "ما هي الدولة"
+        val failure = ProviderFailure.answer(prompt, 1)
+        val error = ProviderFailure.unavailableOrNull(failure, prompt)!!
+        assertTrue(error.text.startsWith("تعذّر الوصول"))
+        assertNull(ProviderFailure.unavailableOrNull(AgentAnswer("{\"mode\":\"chat\",\"answer\":\"Hi\",\"citations\":[]}", emptyList(), 1), prompt))
+    }
 }

@@ -15,6 +15,11 @@ object ChatErrorText {
         fun pick(ar: String, en: String, fr: String) = when (lang) { "ar" -> ar; "fr" -> fr; else -> en }
         val message = e.message.orEmpty()
         return when {
+            e is ProviderFailure.Unavailable -> e.text
+            e is java.io.InterruptedIOException && e !is java.net.SocketTimeoutException -> pick(
+                "استغرقت الخدمة وقتاً أطول من المسموح، فأوقفتُ الطلب. حاول مجدداً.",
+                "The service took too long, so the request was stopped. Please try again.",
+                "Le service a mis trop de temps, la demande a été arrêtée. Veuillez réessayer.")
             e is DeepSeekKeyMissing -> pick("أدخل مفتاح DeepSeek في الإعدادات.",
                 "Set your DeepSeek API key in Settings.", "Saisissez votre clé API DeepSeek dans les Réglages.")
             e is GeminiKeyMissing -> pick("تحليل الصور يحتاج إلى مفتاح Gemini: الإعدادات > مفتاح Gemini.",

@@ -79,7 +79,7 @@ object ChatTurn {
             (tools + registry.enabledTools().map { it.tool }).map { it.definition.name to it.definition.description },
             registry.rows.value.filter { it.enabled }.map { it.name },
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id)
-        return NativeToolOrchestrator(
+        val answer = NativeToolOrchestrator(
             ModelProviderFactory.create(context),
             tools,
             mapOf(
@@ -99,6 +99,9 @@ object ChatTurn {
             reviewer = ::review,
             preferOriginal = ::preferOriginal
         ).run(prompt, historyContext(previous, runCatching { SourceLedger(context.filesDir).list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
+        // A provider failure is not an answer: the screen marks the bubble "not sent" and offers Retry.
+        ProviderFailure.unavailableOrNull(answer, prompt)?.let { throw it }
+        return answer
     }
 
     /** Share of factual sentences backed by a quote or derived from quotes; null when nothing is checkable. */

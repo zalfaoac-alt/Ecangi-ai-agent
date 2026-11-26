@@ -38,4 +38,15 @@ class ChatErrorTextTest {
         assertTrue(ChatErrorText.forError(DocumentUnreadable(DocumentUnreadable.Reason.EMPTY), "اقرأ الملف")
             .contains("فارغ"))
     }
+
+    @Test fun providerFailureShowsItsOwnMessage() {
+        val text = "تعذّر الوصول إلى خدمة الذكاء الاصطناعي (مشكلة اتصال)."
+        assertEquals(text, ChatErrorText.forError(org.ecangi.agent.iaaa.ProviderFailure.Unavailable(text), "سؤال"))
+    }
+
+    @Test fun callTimeoutIsExplainedNotShownRaw() {
+        val text = ChatErrorText.forError(java.io.InterruptedIOException("timeout"), "حلّل الصورة")
+        assertTrue(text.contains("وقتاً أطول"))
+        assertFalse(text.contains("timeout"))
+    }
 }

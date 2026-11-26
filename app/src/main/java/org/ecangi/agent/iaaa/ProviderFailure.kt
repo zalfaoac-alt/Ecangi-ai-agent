@@ -6,6 +6,13 @@ import org.json.JSONArray
 object ProviderFailure {
     class Exception : java.io.IOException()
 
+    /** Thrown to the chat screen so a failed send keeps its bubble with Retry; [text] is the owner's message. */
+    class Unavailable(val text: String) : java.io.IOException(text)
+
+    fun unavailableOrNull(response: AgentAnswer, prompt: String): Unavailable? =
+        if (!isFailure(response, prompt)) null
+        else Unavailable(runCatching { JSONObject(response.text).getString("answer") }.getOrDefault(response.text))
+
     /** CONNECTION: the model could not be reached. EMPTY: it answered nothing. INCOMPLETE: the step limit
      *  was reached on a task (an attachment) where partial web extracts must never be shown. */
     enum class Kind { CONNECTION, EMPTY, INCOMPLETE }

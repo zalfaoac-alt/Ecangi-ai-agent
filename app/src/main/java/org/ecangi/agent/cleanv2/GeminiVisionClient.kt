@@ -33,7 +33,8 @@ class GeminiVisionClient(
 
         private val client: OkHttpClient by lazy {
             OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(60, TimeUnit.SECONDS).callTimeout(60, TimeUnit.SECONDS).build()
+                // 1600 px images (and up to 5 scanned pages) need more than 60 s on mobile networks.
+                .readTimeout(120, TimeUnit.SECONDS).callTimeout(150, TimeUnit.SECONDS).build()
         }
 
         private suspend fun http(model: String, key: String, body: String): Pair<Int, String> {
