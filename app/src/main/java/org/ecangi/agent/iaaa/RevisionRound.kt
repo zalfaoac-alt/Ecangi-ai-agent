@@ -20,12 +20,13 @@ object RevisionRound {
             failing.take(MAX_LISTED).forEach {
                 val reason = when (it.reason) {
                     "quote_too_short" -> "quote too short: copy the whole sentence or table row that contains the figure"
-                    "uncited_number" -> "uncited_number: add the [n] marker of a verbatim quote that contains this figure, " +
-                        "or compute it with the arithmetic tool"
                     else -> it.reason
                 }
                 appendLine("- ${it.text} (reason: $reason)")
             }
+            if (failing.any { it.reason == "uncited_number" })
+                appendLine("A figure without a marker (uncited_number) needs the [n] marker of a verbatim quote that " +
+                    "contains it, or must be computed with the arithmetic tool.")
             append("For each sentence: add a verbatim quote from a page you read that contains that exact figure, or read the source page again, or remove the figure. Keep everything else. Answer with the same JSON envelope.")
         }
     }
