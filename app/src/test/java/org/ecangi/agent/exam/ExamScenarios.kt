@@ -117,7 +117,10 @@ object ExamScenarios {
         ExamScenario("M1", "document", "ar", listOf(ExamTurn("اقرأ الملف ولخّصه", M1_DOC)), 0, "any",
             mustContainAny = listOf("1,250,000", "1250000"), forbiddenTools = setOf("web_search")),
         ExamScenario("M2", "document", "en", listOf(ExamTurn("What is the project budget in this file?", M1_DOC)), 0, "any",
-            mustContainAny = listOf("1,250,000", "1250000"), forbiddenTools = setOf("web_search"))
+            mustContainAny = listOf("1,250,000", "1250000"), forbiddenTools = setOf("web_search")),
+        // R1 (append-only): a deep request with no number and no question mark must still be researched (owner's phone, 26 Nov)
+        ExamScenario("K3", "deep", "ar",
+            q("ادرس فرص العمل لشخص يتقن العربية والإنجليزية والفرنسية في لبنان عن بُعد، وأعطني استنتاجات غير تقليدية"), 3, "research")
     )
 
     /** "all", or a comma-separated list of ids or groups, e.g. "A1,B1" or "chat,safety". */

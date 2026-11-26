@@ -93,4 +93,10 @@ class ResearchNeedTest {
         assertEquals(ResearchNeed.Route.ATTACHMENT, ResearchNeed.route("اقرأ الملف", true, true))
         assertEquals(ResearchNeed.Route.ATTACHMENT, ResearchNeed.route("What is the budget?", true, true))
     }
+
+    @Test fun deepRequestWithoutNumbersOrQuestionMarkIsResearched() {
+        assertEquals(ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.route(
+            "ادرس فرص العمل لشخص يتقن العربية والإنجليزية والفرنسية في لبنان عن بُعد، وأعطني استنتاجات غير تقليدية", false, false))
+        assertEquals(ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.route("Analyze remote work options for trilingual people in Lebanon", false, false))
+    }
 }
