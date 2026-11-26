@@ -1,0 +1,82 @@
+package org.ecangi.agent.iaaa.research
+
+import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ModelTurn
+import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.ToolDefinition
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import java.util.UUID
+
+class DeepResearchEngineTest {
+    private val pageText = "Lebanon solar report. Installed solar capacity reached 1,081 MW at the end of 2024. Other text."
+
+    private class Tool(name: String, val handler: (JSONObject) -> String) : NativeTool {
+        val calls = mutableListOf<JSONObject>()
+        override val definition = ToolDefinition(name, name, JSONObject("""{"type":"object"}"""))
+        override suspend fun execute(arguments: JSONObject): String { synchronized(calls) { calls += arguments }; return handler(arguments) }
+    }
+
+    private fun readTool() = Tool("read_web_page") { args ->
+        JSONObject().put("url", args.getString("url")).put("success", true)
+            .put("sourceId", UUID.nameUUIDFromBytes(args.getString("url").toByteArray()).toString()).put("text", pageText).toString()
+    }
+
+    private fun searchTool() = Tool("web_search") { args ->
+        val q = args.getString("query").replace(" ", "-")
+        JSONObject().put("results", JSONArray()
+            .put(JSONObject().put("url", "https://example.org/$q/a")).put(JSONObject().put("url", "http://insecure.org/x"))).toString()
+    }
+
+    private class Script : LLMProvider {
+        var calls = 0
+        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+            calls++
+            val last = messages.getJSONObject(messages.length() - 1).getString("content")
+            return ModelTurn(when {
+                last.contains("Verified learnings") -> {
+                    val id = Regex("sourceId: (\\S+)").find(last)!!.groupValues[1]
+                    JSONObject().put("mode", "research").put("answer", "Solar capacity reached 1,081 MW in 2024 [1].")
+                        .put("citations", JSONArray().put(JSONObject().put("n", 1).put("sourceId", id)
+                            .put("quote", "Installed solar capacity reached 1,081 MW at the end of 2024."))).toString()
+                }
+                last.contains("Extract up to 5 learnings") -> {
+                    val id = Regex("sourceId: (\\S+)").find(last)!!.groupValues[1]
+                    """{"learnings":[{"text":"Solar reached 1,081 MW in 2024","sourceId":"$id","quote":"Installed solar capacity reached 1,081 MW at the end of 2024."},
+                       {"text":"Invented","sourceId":"$id","quote":"This sentence is not on the page at all."}],"followUps":["Who installed it?"]}"""
+                }
+                else -> """{"queries":[{"query":"lebanon solar capacity","goal":"size"},{"query":"lebanon solar policy","goal":"policy"}]}"""
+            })
+        }
+    }
+
+    @Test fun researchesRecursivelyKeepsOnlyQuotedLearningsAndWritesACitedReport() = runBlocking {
+        val search = searchTool()
+        val read = readTool()
+        val engine = DeepResearchEngine(Script(), search, read, breadth = 2, depth = 2)
+        val answer = engine.run("Analyze solar power in Lebanon", JSONArray())!!
+        val envelope = JSONObject(answer.text)
+        assertEquals("research", envelope.getString("mode"))
+        assertTrue(answer.toolResults.any { it.name == "read_web_page" && it.success })
+        assertTrue(search.calls.size >= 3)
+        assertTrue(read.calls.none { it.getString("url").startsWith("http://") })
+        assertEquals(read.calls.size, read.calls.map { it.getString("url") }.toSet().size)
+    }
+
+    @Test fun nothingVerifiableMeansFallback() = runBlocking {
+        val empty = Tool("web_search") { """{"results":[]}""" }
+        assertNull(DeepResearchEngine(Script(), empty, readTool()).run("Analyze X", JSONArray()))
+    }
+
+    @Test fun lenientParsers() {
+        val q = DeepResearchPrompts.parseQueries("Sure! {\"queries\":[{\"query\":\"a b\",\"goal\":\"g\"},{\"query\":\"A B\"},{\"query\":\"c\"}]} done", 3)
+        assertEquals(listOf("a b" to "g"), q)
+        val (found, ups) = DeepResearchPrompts.parseExtract("{\"learnings\":[{\"text\":\"t\",\"sourceId\":\"s\",\"quote\":\"q\"},{\"text\":\"\"}],\"followUps\":[\"f\"]}")
+        assertEquals(1, found.size)
+        assertEquals(listOf("f"), ups)
+        assertTrue(DeepResearchPrompts.parseExtract("no json").first.isEmpty())
+    }
+}

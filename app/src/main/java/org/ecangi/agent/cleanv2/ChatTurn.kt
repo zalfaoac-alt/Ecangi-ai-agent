@@ -10,6 +10,7 @@ import org.ecangi.agent.iaaa.cite.CapabilityManifest
 import org.ecangi.agent.iaaa.cite.ChatAnswerAssembler
 import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.cite.DeepAnalysis
+import org.ecangi.agent.iaaa.research.DeepResearchEngine
 import org.ecangi.agent.iaaa.selfimprove.FailureLog
 import org.ecangi.agent.iaaa.selfimprove.SelfObservation
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
@@ -85,6 +86,15 @@ object ChatTurn {
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json"))
         val question = ActionPolicy.userQuestion(prompt)
+        // R2: an explicit analysis request goes through the in-app deep research engine first.
+        if (DeepAnalysis.isDeep(question) && !prompt.startsWith("User question: ")) {
+            val deep = try { DeepResearchEngine(provider, web, readWeb).run(question, system) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+            if (deep != null) {
+                SelfObservation.observe(improvementLog, question, deep, backedShare(deep.text, deep.toolResults), prompt)
+                return deep
+            }
+        }
         val answer = try { NativeToolOrchestrator(
             provider,
             tools,

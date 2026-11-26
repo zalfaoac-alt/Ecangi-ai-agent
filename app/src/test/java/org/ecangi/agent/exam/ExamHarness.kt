@@ -125,8 +125,12 @@ class ExamHarness(
             val executed = mutableListOf<JSONObject>()
             val (outcome, detail) = try {
                 val response = withTimeout(TURN_TIMEOUT_MS) {
-                    orchestrator(provider, dir, memory, approvals, executed, turn.text).run(prompt(turn), history.takeLast(10),
-                        systemMessages = DeepAnalysis.systemFor(turn.text, systemMessages(dir, memory)), envelopeMode = true)
+                    val system = DeepAnalysis.systemFor(turn.text, systemMessages(dir, memory))
+                    // Mirrors ChatTurn.run: an explicit analysis request uses the in-app deep research engine first.
+                    (if (DeepAnalysis.isDeep(turn.text) && turn.attachment == null) deepEngine(provider, dir, executed)
+                        .run(turn.text, system) else null)
+                        ?: orchestrator(provider, dir, memory, approvals, executed, turn.text).run(prompt(turn), history.takeLast(10),
+                            systemMessages = system, envelopeMode = true)
                 }
                 if (ProviderFailure.isFailure(response, prompt(turn)))
                     throw java.io.IOException("AI provider request failed")
@@ -169,6 +173,10 @@ class ExamHarness(
             pairs.associate { it.first.definition.name to it.second }, approvals,
             reviewer = ChatTurn.reviewerFor(provider, question), preferOriginal = ChatTurn::preferOriginal)
     }
+
+    private fun deepEngine(provider: LLMProvider, dir: File, log: MutableList<JSONObject>) =
+        org.ecangi.agent.iaaa.research.DeepResearchEngine(provider, LoggedTool(WebSearchNativeTool(), log),
+            LoggedTool(ModelProviderFactory.createReadWebTool(SourceLedger(dir)), log))
 
     private fun systemMessages(dir: File, memory: SovereignMemory): JSONArray {
         val zone = java.time.ZoneId.of("Asia/Beirut")
