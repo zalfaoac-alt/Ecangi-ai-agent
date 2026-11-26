@@ -12,7 +12,7 @@ object ModelTransportRetry {
     /** Mobile DNS and connection failures often clear within seconds, so they get longer waits. */
     val NETWORK_DELAYS = listOf(1_000L, 3_000L, 6_000L)
     private val SHORT_DELAYS = listOf(350L, 700L)
-    private val NEVER_RETRY = Regex("HTTP (400|401|403|404|422|429)")
+    private val NEVER_RETRY = Regex("HTTP (400|401|402|403|404|422|429)")
     private val SERVER_ERROR = Regex("HTTP 5\\d\\d")
 
     /** True for failures caused by the network or a busy server, not by the request itself. */

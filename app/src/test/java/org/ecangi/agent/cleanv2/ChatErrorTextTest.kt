@@ -49,4 +49,10 @@ class ChatErrorTextTest {
         assertTrue(text.contains("وقتاً أطول"))
         assertFalse(text.contains("timeout"))
     }
+
+    @Test fun emptyBalanceAndRateLimitAreNamed() {
+        assertTrue(ChatErrorText.forError(IOException("DeepSeek HTTP 402: Insufficient Balance"), "سؤال").contains("رصيد DeepSeek"))
+        assertTrue(ChatErrorText.forError(IOException("DeepSeek HTTP 429"), "question").contains("usage limit"))
+        assertTrue(org.ecangi.agent.iaaa.ProviderErrors.isCredential(IOException("DeepSeek HTTP 402: Insufficient Balance")))
+    }
 }

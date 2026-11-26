@@ -45,6 +45,12 @@ object ChatErrorText {
                 pick("رفضت Gemini المفتاح. تحقق من مفتاح Gemini في الإعدادات.",
                     "Gemini rejected the API key. Check the Gemini key in Settings.",
                     "Gemini a refusé la clé API. Vérifiez la clé Gemini dans les Réglages.")
+            message.contains("DeepSeek HTTP 402") -> pick("رصيد DeepSeek نفد أو لا يكفي. اشحن الرصيد على موقع DeepSeek ثم أعد المحاولة.",
+                "Your DeepSeek balance is empty or too low. Top it up on the DeepSeek website, then retry.",
+                "Votre solde DeepSeek est épuisé ou insuffisant. Rechargez-le sur le site DeepSeek, puis réessayez.")
+            message.contains("DeepSeek HTTP 429") -> pick("بلغت حدّ الاستخدام المسموح لدى DeepSeek مؤقتاً. انتظر قليلاً ثم أعد المحاولة.",
+                "DeepSeek's usage limit was reached for now. Wait a moment, then retry.",
+                "La limite d’utilisation de DeepSeek est atteinte pour l’instant. Patientez un peu, puis réessayez.")
             message.contains("HTTP 401") || message.contains("HTTP 403") ->
                 pick("رفضت DeepSeek المفتاح. تحقق من مفتاح DeepSeek في الإعدادات.",
                     "DeepSeek rejected the API key. Check it in Settings.",

@@ -9,7 +9,7 @@ class GeminiModelUnavailable(detail: String) : IOException("Image analysis model
 class GeminiBusy(code: Int) : IOException("Gemini Vision busy (HTTP $code)")
 
 object ProviderErrors {
-    /** Credential problems must reach the owner as such, never as a connection problem. */
+    /** Key, balance (402) and rate-limit (429) problems must reach the owner as such, never as a connection problem. */
     fun isCredential(e: Throwable): Boolean = e is DeepSeekKeyMissing || e is GeminiKeyMissing ||
-        Regex("HTTP (401|403)").containsMatchIn(e.message.orEmpty())
+        Regex("HTTP (401|402|403|429)").containsMatchIn(e.message.orEmpty())
 }
