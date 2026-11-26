@@ -97,6 +97,10 @@ object ChatTurn {
     }
 
     internal fun review(text: String, records: List<ToolExecutionRecord>): String? {
+        val parsed = AnswerEnvelopeParser.parse(text) as? AnswerEnvelopeParser.Parsed.Ok
+        val researchUsed = records.any { it.name == "web_search" || it.name == "read_web_page" }
+        if (researchUsed && parsed != null && parsed.envelope.citations.isEmpty())
+            return "Research tools were used. Revise the answer in research mode with inline citations and verbatim quotes from pages read. Do not invent evidence; state what could not be verified. Answer with the same JSON envelope."
         val outcome = assemble(text, records, AnswerSourceFlow().sessionSources(records))
         return if (outcome is ChatAnswerAssembler.Outcome.Verified)
             RevisionRound.request(outcome.result) else null

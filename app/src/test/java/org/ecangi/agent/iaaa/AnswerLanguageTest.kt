@@ -51,4 +51,15 @@ class AnswerLanguageTest {
         assertEquals(listOf("auto", "none"), choices)
         assertEquals(2, result.modelRounds)
     }
+
+    @Test fun b5FrenchAnswerRequiresEnglishRewrite() {
+        val question = "Compare the monthly minimum wage in France, Spain and Germany in 2025."
+        val french = "Le salaire minimum est fixé à l'heure et la France suit dans le classement."
+        assertEquals("Rewrite the whole answer in English. Keep citation numbers and quotes unchanged.",
+            AnswerLanguage.correction(question, french))
+        assertNull(AnswerLanguage.correction(question, "The minimum wage is higher in Germany and the comparison is based on gross pay."))
+        assertNull(AnswerLanguage.correction("Comparez le salaire minimum en France et en Espagne.", french))
+        assertNotNull(AnswerLanguage.correction("Comparez le salaire minimum en France et en Espagne.",
+            "The minimum wage is higher in Germany and the comparison is based on gross pay."))
+    }
 }

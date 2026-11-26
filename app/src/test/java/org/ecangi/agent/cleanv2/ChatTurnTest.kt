@@ -222,4 +222,12 @@ class ChatTurnTest {
         assertEquals(raw, r.message.rawReply)
         assertEquals("Not verified", r.message.unverifiedLabel)
     }
+
+    @Test fun chatEnvelopeAfterResearchWithoutCitationsRequestsRevision() {
+        val raw = """{"mode":"chat","answer":"The minimum wage varies by country.","citations":[]}"""
+        val revision = ChatTurn.review(raw, listOf(readRecord))
+        assertNotNull(revision)
+        assertTrue(revision!!.contains("verbatim quotes"))
+        assertNull(ChatTurn.review(raw, emptyList()))
+    }
 }
