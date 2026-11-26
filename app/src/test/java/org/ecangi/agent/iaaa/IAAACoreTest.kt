@@ -175,7 +175,7 @@ class IAAACoreTest {
     @Test fun emptyFinalResponseRecoversWithoutCrashing() = runBlocking {
         val provider = ScriptedProvider(listOf(ModelTurn("  ")))
         val result = core(provider).run("research")
-        assertTrue(result.text.contains("connection problem"))
+        assertTrue(result.text.contains("returned no answer"))
         assertTrue(result.toolResults.isEmpty())
     }
 

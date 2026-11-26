@@ -67,7 +67,7 @@ class DeepSeekNativeProvider(
         withContext(Dispatchers.IO) {
             require(toolChoice in setOf("auto", "none", "required"))
             val key = apiKey().trim()
-            require(key.isNotBlank()) { "DeepSeek API key missing" }
+            if (key.isBlank()) throw DeepSeekKeyMissing()
             val body = JSONObject().put("model", model).put("messages", messages)
                 .put("max_tokens", 8192)
             // Legacy names never think; the current name thinks by default, so it is switched off.

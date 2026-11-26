@@ -108,6 +108,7 @@ class NativeToolOrchestrator(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (ProviderErrors.isCredential(e)) throw e
                 return ProviderFailure.answer(prompt, round)
             }
             if (reply.finishReason == "length") {
@@ -129,7 +130,7 @@ class NativeToolOrchestrator(
                     throw IllegalStateException("Required tool was not executed: $requireTool")
                 }
                 val text = reply.content?.trim().orEmpty()
-                if (text.isEmpty()) return ProviderFailure.answer(prompt, round)
+                if (text.isEmpty()) return ProviderFailure.answer(prompt, round, ProviderFailure.Kind.EMPTY)
                 if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {
                     if (!memoryCorrectionSent && round < maxRounds && ActionPolicy.asksToRemember(ActionPolicy.userQuestion(prompt)) &&
                         observations.none { it.name == "remember" }) {
@@ -224,7 +225,7 @@ class NativeToolOrchestrator(
         messages: JSONArray, observations: List<ToolExecutionRecord>, rounds: Int,
         reason: String, prompt: String, requiredSatisfied: Boolean
     ): AgentAnswer {
-        if (prompt.startsWith("User question: ")) return ProviderFailure.answer(prompt, rounds)
+        if (prompt.startsWith("User question: ")) return ProviderFailure.answer(prompt, rounds, ProviderFailure.Kind.INCOMPLETE)
         val finalMessages = JSONArray(messages.toString()).put(JSONObject().put("role", "user")
             .put("content", ToolLimitEnding.FINAL_INSTRUCTION))
         val reply = try { provider.complete(finalMessages, JSONArray(), "none") }

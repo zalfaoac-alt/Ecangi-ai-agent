@@ -7,18 +7,12 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.util.Base64
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.ecangi.agent.GroqKeyStore
-import org.ecangi.agent.iaaa.awaitCancellable
 import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -134,11 +128,6 @@ object FilePickerHelper {
         }
     }
 
-    private val geminiClient: OkHttpClient by lazy {
-        OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS).callTimeout(60, TimeUnit.SECONDS).build()
-    }
-
     internal fun visionTextFromResponse(raw: String): String {
         val candidates = JSONObject(raw).optJSONArray("candidates") ?: JSONArray()
         if (candidates.length() == 0) return ""
@@ -150,8 +139,7 @@ object FilePickerHelper {
     }
 
     private suspend fun describeImage(context: Context, file: File, question: String): String {
-        val key = GroqKeyStore(context, "gemini").read().trim()
-        require(key.isNotBlank()) { "Gemini Vision API key missing. Set it in Settings." }
+        val client = GeminiVisionClient({ GroqKeyStore(context, "gemini").read() })
         val jpeg = jpegForVision(file)
         val imagePart = JSONObject().put("inline_data", JSONObject()
             .put("mime_type", "image/jpeg")
@@ -162,17 +150,8 @@ object FilePickerHelper {
         val parts = JSONArray().put(textPart).put(imagePart)
         val body = JSONObject().put("contents",
             JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
-        val request = Request.Builder()
-            .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent")
-            .header("x-goog-api-key", key)
-            .post(body.toString().toRequestBody("application/json".toMediaType()))
-            .build()
-        return geminiClient.awaitCancellable(request) { response ->
-            check(response.isSuccessful) { "Gemini Vision HTTP " + response.code }
-            val raw = response.body?.string() ?: error("Gemini Vision returned no response")
-            visionTextFromResponse(raw).takeIf { it.isNotBlank() }
-                ?: error("Gemini Vision returned no image description")
-        }
+        return visionTextFromResponse(client.generate(body.toString())).takeIf { it.isNotBlank() }
+            ?: error("Gemini Vision returned no image description")
     }
 
     /** The selected attachment is explicitly extracted before calling text-only DeepSeek. */

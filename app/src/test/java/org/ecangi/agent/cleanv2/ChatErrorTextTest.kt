@@ -1,0 +1,34 @@
+package org.ecangi.agent.cleanv2
+
+import org.ecangi.agent.iaaa.DeepSeekKeyMissing
+import org.ecangi.agent.iaaa.GeminiBusy
+import org.ecangi.agent.iaaa.GeminiKeyMissing
+import org.ecangi.agent.iaaa.GeminiModelUnavailable
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.IOException
+
+class ChatErrorTextTest {
+    @Test fun missingGeminiKeyIsNotReportedAsDeepSeek() {
+        val text = ChatErrorText.forError(GeminiKeyMissing(), "Analyze the image")
+        assertTrue(text.contains("Gemini"))
+        assertFalse(text.contains("DeepSeek"))
+        assertTrue(ChatErrorText.forError(GeminiKeyMissing(), "حلّل الصورة").contains("Gemini"))
+    }
+
+    @Test fun missingDeepSeekKeyNamesDeepSeek() {
+        assertEquals("Set your DeepSeek API key in Settings.", ChatErrorText.forError(DeepSeekKeyMissing(), "hello"))
+        assertTrue(ChatErrorText.forError(DeepSeekKeyMissing(), "مرحبا").contains("DeepSeek"))
+    }
+
+    @Test fun geminiModelAndBusyStatesAreExplained() {
+        assertTrue(ChatErrorText.forError(GeminiModelUnavailable("x"), "hi").contains("model unavailable"))
+        assertTrue(ChatErrorText.forError(GeminiBusy(503), "bonjour, analyse l'image").contains("occupé"))
+        assertTrue(ChatErrorText.forError(IOException("Gemini Vision HTTP 403"), "hi").contains("Gemini rejected"))
+        assertTrue(ChatErrorText.forError(IOException("DeepSeek HTTP 401"), "hi").contains("DeepSeek rejected"))
+    }
+
+    @Test fun networkFailureUsesConnectionMessage() {
+        assertTrue(ChatErrorText.forError(java.net.UnknownHostException("x"), "hi").contains("connection problem"))
+    }
+}

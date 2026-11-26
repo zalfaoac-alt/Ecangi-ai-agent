@@ -5,16 +5,35 @@ import org.json.JSONArray
 
 object ProviderFailure {
     class Exception : java.io.IOException()
-    fun isFailure(response: AgentAnswer, prompt: String): Boolean =
-        response.toolResults.isEmpty() && response.text == answer(prompt, response.modelRounds).text
 
-    fun answer(prompt: String, rounds: Int): AgentAnswer {
-        val message = when (ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt))) {
+    /** CONNECTION: the model could not be reached. EMPTY: it answered nothing. INCOMPLETE: the step limit
+     *  was reached on a task (an attachment) where partial web extracts must never be shown. */
+    enum class Kind { CONNECTION, EMPTY, INCOMPLETE }
+
+    fun isFailure(response: AgentAnswer, prompt: String): Boolean = response.toolResults.isEmpty() &&
+        Kind.values().any { response.text == answer(prompt, response.modelRounds, it).text }
+
+    fun message(lang: String, kind: Kind): String = when (kind) {
+        Kind.CONNECTION -> when (lang) {
             "ar" -> "تعذّر الوصول إلى خدمة الذكاء الاصطناعي (مشكلة اتصال). لم يكتمل طلبك، ولم أعرض أي نتيجة غير موثوقة. حاول مجدداً."
             "fr" -> "Impossible de joindre le service d’intelligence artificielle (problème de connexion). Votre demande n’a pas été terminée et aucun résultat non fiable n’est affiché. Veuillez réessayer."
             else -> "Could not reach the AI service (connection problem). Your request was not completed and no unreliable result is shown. Please try again."
         }
-        return AgentAnswer(JSONObject().put("mode", "chat").put("answer", message)
+        Kind.EMPTY -> when (lang) {
+            "ar" -> "لم تُرجع خدمة الذكاء الاصطناعي أي إجابة. لم يكتمل طلبك، ولم أعرض أي نتيجة غير موثوقة. حاول مجدداً."
+            "fr" -> "Le service d’intelligence artificielle n’a renvoyé aucune réponse. Votre demande n’a pas été terminée et aucun résultat non fiable n’est affiché. Veuillez réessayer."
+            else -> "The AI service returned no answer. Your request was not completed and no unreliable result is shown. Please try again."
+        }
+        Kind.INCOMPLETE -> when (lang) {
+            "ar" -> "لم أتمكن من إكمال طلبك ضمن عدد الخطوات المسموح، ولم أعرض أي نتيجة غير موثوقة. جرّب طلباً أقصر أو أكثر تحديداً."
+            "fr" -> "Je n’ai pas pu terminer votre demande dans la limite d’étapes autorisée, et aucun résultat non fiable n’est affiché. Essayez une demande plus courte ou plus précise."
+            else -> "I could not complete your request within the allowed number of steps, and no unreliable result is shown. Try a shorter or more specific request."
+        }
+    }
+
+    fun answer(prompt: String, rounds: Int, kind: Kind = Kind.CONNECTION): AgentAnswer {
+        val text = message(ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt)), kind)
+        return AgentAnswer(JSONObject().put("mode", "chat").put("answer", text)
             .put("citations", JSONArray()).toString(), emptyList(), rounds)
     }
 }

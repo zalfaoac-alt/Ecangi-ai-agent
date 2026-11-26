@@ -74,6 +74,7 @@ fun ChatSettingsDialog(
     val geminiStore = remember(context) { GroqKeyStore(context, "gemini") }
     var geminiDraft by remember { mutableStateOf("") }
     var geminiStatus by remember { mutableStateOf("") }
+    var geminiPresent by remember { mutableStateOf(runCatching { geminiStore.read().isNotBlank() }.getOrDefault(false)) }
     var showModules by remember { mutableStateOf(false) }
     if (showModules) { ModulesScreen(onDismiss = { showModules = false }); return }
     AlertDialog(
@@ -81,8 +82,8 @@ fun ChatSettingsDialog(
         title = { Text("API keys") },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                Text(if (keyPresent) "A key is stored. Enter a replacement."
-                     else "Enter your DeepSeek API key.")
+                Text(KeyStatusText.line("DeepSeek", keyPresent))
+                Text(if (keyPresent) "Enter a replacement to change it." else "Enter your DeepSeek API key.")
                 OutlinedTextField(
                     value = keyDraft,
                     onValueChange = onDraftChange,
@@ -94,6 +95,7 @@ fun ChatSettingsDialog(
                     Text(settingsError, color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(12.dp))
                 Text("Gemini Vision — required only for image analysis")
+                Text(KeyStatusText.line("Gemini", geminiPresent))
                 OutlinedTextField(
                     value = geminiDraft,
                     onValueChange = { geminiDraft = it; geminiStatus = "" },
@@ -109,6 +111,7 @@ fun ChatSettingsDialog(
                         check(geminiStore.read() == key) { "Key verification failed" }
                         geminiDraft = ""
                         geminiStatus = "Gemini key saved securely"
+                        geminiPresent = true
                     } catch (e: Exception) {
                         geminiStatus = "Gemini key save failed: " + e.javaClass.simpleName
                     }

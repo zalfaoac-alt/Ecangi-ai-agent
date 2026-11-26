@@ -149,13 +149,7 @@ fun CleanChatScreen() {
                 error = "تم إيقاف الطلب"
             } catch (e: Exception) {
                 if (attachment != null) { selectedAttachment = attachment; input = prompt }
-                error = when {
-                    e.message?.contains("API key missing") == true ->
-                        "Set your DeepSeek API key in Settings."
-                    e.message?.contains("HTTP 401") == true ->
-                        "DeepSeek rejected the API key (401)."
-                    else -> "Request failed: " + (e.message ?: e.javaClass.simpleName).take(140)
-                }
+                error = ChatErrorText.forError(e, prompt)
             } finally {
                 stopController.remove("chat")
                 runningJob = null
