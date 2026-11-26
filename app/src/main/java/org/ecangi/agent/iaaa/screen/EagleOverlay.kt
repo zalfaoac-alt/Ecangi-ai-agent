@@ -21,7 +21,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.ecangi.agent.cleanv2.AnswerSourceFlow
+import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.cleanv2.ChatErrorText
 import org.ecangi.agent.cleanv2.ChatTurn
 import org.ecangi.agent.cleanv2.ContinuousRecognizer
