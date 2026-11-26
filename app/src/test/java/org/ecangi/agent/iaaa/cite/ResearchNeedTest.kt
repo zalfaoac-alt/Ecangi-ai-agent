@@ -40,8 +40,10 @@ class ResearchNeedTest {
         scenarios.forEach { scenario ->
             val expected = scenario.mode == "research"
             scenario.turns.forEachIndexed { index, turn ->
+                // A turn with an attached document is routed as ATTACHMENT, exactly as the orchestrator does.
+                val route = ResearchNeed.route(turn.text, turn.attachment != null, false)
                 assertEquals("${scenario.id} turn ${index + 1}: ${turn.text}", expected,
-                    ResearchNeed.requiresResearch(turn.text))
+                    route == ResearchNeed.Route.RESEARCH_STRONG || route == ResearchNeed.Route.RESEARCH_WEAK)
             }
         }
     }
