@@ -32,7 +32,9 @@ class DeepResearchEngine(
     private val pagesPerQuery: Int = 2,
     private val maxPageChars: Int = 8000,
     /** true when the first report is better backed than the revised one (ChatTurn::preferOriginal). */
-    private val preferOriginal: ((String, String, List<ToolExecutionRecord>) -> Boolean)? = null
+    private val preferOriginal: ((String, String, List<ToolExecutionRecord>) -> Boolean)? = null,
+    /** Off in the app: exam 24 showed the critic round stripping deep reports (judge 0.32-0.40). */
+    private val critic: Boolean = false
 ) {
     data class Learning(val text: String, val sourceId: String, val url: String, val quote: String)
 
@@ -52,7 +54,7 @@ class DeepResearchEngine(
         val draft = complete(messages) ?: return null
         val kept = EnvelopeReplyGuard.finalize(provider, messages, question, draft)
         val all = synchronized(records) { records.toList() }
-        val result = criticRound(messages, question, kept.text, all) ?: kept.text
+        val result = (if (critic) criticRound(messages, question, kept.text, all) else null) ?: kept.text
         return AgentAnswer(result, all, modelCalls.get() + kept.extraRounds)
     }
 

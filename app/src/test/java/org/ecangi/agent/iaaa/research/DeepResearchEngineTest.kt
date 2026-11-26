@@ -85,7 +85,7 @@ class DeepResearchEngineTest {
 
     private fun withCritic(keepOriginal: Boolean): String = runBlocking {
         DeepResearchEngine(Script(critic = true), searchTool(), readTool(), breadth = 1, depth = 1,
-            preferOriginal = { _, _, _ -> keepOriginal }).run("Analyze solar power in Lebanon", JSONArray())!!.text
+            preferOriginal = { _, _, _ -> keepOriginal }, critic = true).run("Analyze solar power in Lebanon", JSONArray())!!.text
     }
 
     @Test fun worseCriticRevisionIsDiscarded() =
