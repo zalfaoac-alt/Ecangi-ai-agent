@@ -64,4 +64,9 @@ class ChatPromptsTest {
         assertTrue(p.contains("For a translation request, introduce the translation"))
         assertTrue(p.contains("Answer from attached content only"))
     }
+
+    @Test fun officialSourcesComeFirst() {
+        val p = ChatPrompts.system("CAPS", "2026-11-26", "Asia/Beirut")
+        assertTrue(p.contains("Prefer official and primary sources"))
+    }
 }

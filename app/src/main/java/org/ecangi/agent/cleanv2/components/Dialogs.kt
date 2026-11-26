@@ -118,10 +118,41 @@ fun ChatSettingsDialog(
                 }) { Text("Save Gemini key") }
                 if (geminiStatus.isNotBlank()) Text(geminiStatus)
                 Text("Images are analyzed by Gemini; descriptions are sent to DeepSeek.")
+                Spacer(Modifier.height(12.dp))
+                OptionalKeyField("Tavily", "Tavily web search — optional, better sources (free plan: tavily.com)")
+                Text("Search words are sent to Tavily when this key is saved.")
                 TextButton(onClick = { showModules = true }) { Text("الوحدات / Modules") }
             }
         },
         confirmButton = { TextButton(onClick = onSave) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
+}
+
+/** One optional provider key: shows saved/missing, never the key itself. */
+@Composable
+private fun OptionalKeyField(provider: String, title: String) {
+    val context = LocalContext.current.applicationContext
+    val store = remember(context) { GroqKeyStore(context, provider.lowercase()) }
+    var draft by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    var present by remember { mutableStateOf(runCatching { store.read().isNotBlank() }.getOrDefault(false)) }
+    Text(title)
+    Text(KeyStatusText.line(provider, present))
+    OutlinedTextField(value = draft, onValueChange = { draft = it; status = "" },
+        label = { Text("$provider API key") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+    TextButton(onClick = {
+        status = try {
+            require(draft.isNotBlank()) { "Enter $provider API key" }
+            val key = draft.trim()
+            store.save(key)
+            check(store.read() == key) { "Key verification failed" }
+            draft = ""
+            present = true
+            "$provider key saved securely"
+        } catch (e: Exception) {
+            "$provider key save failed: " + e.javaClass.simpleName
+        }
+    }) { Text("Save $provider key") }
+    if (status.isNotBlank()) Text(status)
 }

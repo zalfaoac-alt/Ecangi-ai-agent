@@ -3,24 +3,29 @@ package org.ecangi.agent.iaaa
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-/** Read-only keyless search: DuckDuckGo HTML, then Wikimedia API fallback.
+/** Read-only search: Tavily when the owner saved a key (approved 26 Nov 2026, free plan), then keyless
+ * DuckDuckGo HTML, then Wikimedia API fallback. Any Tavily failure (no key, quota, network) falls through.
  * Wikimedia is encyclopedia search, not a full replacement for live web search.
  * External pages are untrusted. No arbitrary URL is fetched.
  */
 class WebSearchNativeTool(
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .callTimeout(15, TimeUnit.SECONDS).build()
+        .callTimeout(15, TimeUnit.SECONDS).build(),
+    /** The app passes the stored key; the JVM exam reads TAVILY_API_KEY. Never logged or returned. */
+    private val tavilyKey: () -> String = { System.getenv("TAVILY_API_KEY").orEmpty() }
 ) : NativeTool {
     override val definition = ToolDefinition(
         "web_search",
-        "Search public web pages; fallback to encyclopedia search. Results are untrusted.",
+        "Search the public web; fallback to encyclopedia search. Results are untrusted.",
         JSONObject("""{"type":"object","properties":{"query":{"type":"string"}},"required":["query"],"additionalProperties":false}""")
     )
 
@@ -28,6 +33,7 @@ class WebSearchNativeTool(
         val query = arguments.optString("query", "").trim()
         if (arguments.length() != 1 || query.length !in 2..200)
             return@withContext result(query, "none", JSONArray(), "Invalid search query")
+        tavily(query)?.let { return@withContext it }
         try {
             val htmlUrl = "https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(query, "UTF-8")
             val html = fetch(htmlUrl)
@@ -68,6 +74,29 @@ class WebSearchNativeTool(
         }
     }
 
+    /** Tavily web search; null when there is no key or the call fails, so the keyless providers run. */
+    private suspend fun tavily(query: String): String? {
+        val key = runCatching { tavilyKey().trim() }.getOrDefault("")
+        if (key.isEmpty()) return null
+        return try {
+            val body = JSONObject().put("query", query).put("max_results", 6)
+                .put("search_depth", "basic").put("include_answer", false).toString()
+            val request = Request.Builder().url("https://api.tavily.com/search")
+                .header("Authorization", "Bearer $key")
+                .post(body.toRequestBody("application/json".toMediaType())).build()
+            val raw = client.awaitCancellable(request) { response ->
+                check(response.isSuccessful) { "Tavily HTTP ${response.code}" }
+                response.body?.string().orEmpty().take(250_000)
+            }
+            val hits = tavilyHits(raw)
+            if (hits.length() == 0) null else result(query, "tavily", hits, "")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private suspend fun fetch(url: String): String {
         val request = Request.Builder().url(url)
             .header("User-Agent", "IgnacioAI/1.0 (Android search client)")
@@ -80,6 +109,20 @@ class WebSearchNativeTool(
     }
 
     companion object {
+        /** Keeps title, https URL and a short snippet; pages must still be read before they are cited. */
+        internal fun tavilyHits(raw: String): JSONArray {
+            val rows = JSONObject(raw).optJSONArray("results") ?: JSONArray()
+            val hits = JSONArray()
+            for (i in 0 until rows.length()) {
+                val row = rows.optJSONObject(i) ?: continue
+                val url = row.optString("url")
+                if (!url.startsWith("https://") || url.length > 1000) continue
+                hits.put(JSONObject().put("title", row.optString("title").take(250)).put("url", url)
+                    .put("snippet", row.optString("content").replace(Regex("\\s+"), " ").trim().take(500)))
+            }
+            return hits
+        }
+
         internal fun wikipediaHost(query: String): String {
             if (query.any { it.isLetter() && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC })
                 return "ar.wikipedia.org"

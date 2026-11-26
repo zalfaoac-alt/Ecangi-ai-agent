@@ -1,6 +1,7 @@
 package org.ecangi.agent.cleanv2
 
 import android.content.Context
+import org.ecangi.agent.GroqKeyStore
 import java.io.File
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.*
@@ -63,7 +64,7 @@ object ChatTurn {
     suspend fun run(context: Context, memory: SovereignMemory, approvals: ToolAuthorization,
                     prompt: String, previous: List<ChatMessage>): AgentAnswer {
         val arithmetic = ArithmeticNativeTool()
-        val web = WebSearchNativeTool()
+        val web = WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() })
         val read = ReadFileNativeTool(context)
         val save = SaveToFileNativeTool(context)
         val remember = RememberNativeTool(memory)

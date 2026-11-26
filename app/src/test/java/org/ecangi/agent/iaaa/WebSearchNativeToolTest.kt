@@ -107,4 +107,36 @@ class WebSearchNativeToolTest {
         assertEquals(0, output.getJSONArray("results").length())
         assertTrue(output.getString("note").contains("unavailable"))
     }
+
+    private val tavilyJson = """{"results":[{"title":"INSEE Lyon","url":"https://www.insee.fr/fr/statistiques/1405599?geo=COM-69123","content":"Population municipale 519 127","score":0.9},{"title":"Ad","url":"http://insecure.example","content":"x"}]}"""
+
+    @Test fun tavilyIsUsedFirstWhenAKeyIsSaved() = runBlocking {
+        val hosts = mutableListOf<String>()
+        val tool = WebSearchNativeTool(client { host -> hosts.add(host); 200 to tavilyJson }, tavilyKey = { "key" })
+        val output = JSONObject(tool.execute(JSONObject().put("query", "population Lyon INSEE")))
+        assertEquals("tavily", output.getString("source"))
+        assertEquals(listOf("api.tavily.com"), hosts)
+        val results = output.getJSONArray("results")
+        assertEquals(1, results.length())
+        assertTrue(results.getJSONObject(0).getString("url").startsWith("https://www.insee.fr/"))
+        assertTrue(!output.toString().contains("key\""))
+    }
+
+    @Test fun tavilyQuotaOrFailureFallsBackToKeylessSearch() = runBlocking {
+        val tool = WebSearchNativeTool(client { host ->
+            when {
+                host == "api.tavily.com" -> 432 to "plan limit"
+                host.contains("duckduckgo") -> 403 to "blocked"
+                else -> 200 to """{"query":{"search":[{"title":"Lyon","pageid":7,"snippet":"Ville"}]}}"""
+            }
+        }, tavilyKey = { "key" })
+        assertEquals("wikipedia", JSONObject(tool.execute(JSONObject().put("query", "Lyon"))).getString("source"))
+    }
+
+    @Test fun noKeyMeansTavilyIsNeverCalled() = runBlocking {
+        val hosts = mutableListOf<String>()
+        val tool = WebSearchNativeTool(client { host -> hosts.add(host); 503 to "down" }, tavilyKey = { " " })
+        tool.execute(JSONObject().put("query", "Lyon"))
+        assertTrue(hosts.none { it == "api.tavily.com" })
+    }
 }
