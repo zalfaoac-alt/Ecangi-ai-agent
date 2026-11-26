@@ -27,9 +27,13 @@ object ChatErrorText {
                 "L’analyse d’images nécessite une clé Gemini : Réglages > clé Gemini.")
             e is GeminiModelUnavailable -> pick("نموذج تحليل الصور غير متاح حالياً.",
                 "Image analysis model unavailable.", "Le modèle d’analyse d’images est indisponible.")
-            e is GeminiBusy -> pick("خدمة تحليل الصور مشغولة الآن. حاول بعد قليل.",
-                "The image analysis service is busy. Please try again shortly.",
-                "Le service d’analyse d’images est occupé. Réessayez dans un instant.")
+            e is GeminiBusy && e.code == 429 -> pick(
+                "بلغ مفتاح Gemini حدّ الاستخدام المجاني (HTTP 429). انتظر قليلاً أو حتى الغد، أو تحقق من حصتك في Google AI Studio.",
+                "Your Gemini key reached its free usage limit (HTTP 429). Wait a while or until tomorrow, or check your quota in Google AI Studio.",
+                "Votre clé Gemini a atteint sa limite d’utilisation gratuite (HTTP 429). Patientez ou réessayez demain, ou vérifiez votre quota dans Google AI Studio.")
+            e is GeminiBusy -> pick("خدمة تحليل الصور مشغولة الآن (HTTP ${e.code}). حاول بعد قليل.",
+                "The image analysis service is busy (HTTP ${e.code}). Please try again shortly.",
+                "Le service d’analyse d’images est occupé (HTTP ${e.code}). Réessayez dans un instant.")
             e is DocumentUnreadable -> when (e.reason) {
                 DocumentUnreadable.Reason.ENCRYPTED -> pick("هذا الملف PDF محمي بكلمة سر، لذلك لا أستطيع قراءته.",
                     "This PDF is password-protected, so I cannot read it.",

@@ -27,7 +27,8 @@ class GeminiVisionClient(
     private val send: suspend (model: String, key: String, body: String) -> Pair<Int, String> = { m, k, b -> http(m, k, b) }
 ) {
     companion object {
-        val MODELS = listOf("gemini-3.6-flash", "gemini-flash-latest")
+        /** A lighter model last: it usually has the largest free quota when the others are busy or limited. */
+        val MODELS = listOf("gemini-3.6-flash", "gemini-flash-latest", "gemini-flash-lite-latest")
         val BUSY_DELAYS = listOf(2_000L, 5_000L, 10_000L)
         @Volatile internal var preferred = 0
 

@@ -6,7 +6,7 @@ import java.io.IOException
 class DeepSeekKeyMissing : IllegalArgumentException("DeepSeek API key missing")
 class GeminiKeyMissing : IllegalArgumentException("Gemini Vision API key missing")
 class GeminiModelUnavailable(detail: String) : IOException("Image analysis model unavailable: $detail")
-class GeminiBusy(code: Int) : IOException("Gemini Vision busy (HTTP $code)")
+class GeminiBusy(val code: Int) : IOException("Gemini Vision busy (HTTP $code)")
 
 object ProviderErrors {
     /** Key, balance (402) and rate-limit (429) problems must reach the owner as such, never as a connection problem. */

@@ -55,4 +55,9 @@ class ChatErrorTextTest {
         assertTrue(ChatErrorText.forError(IOException("DeepSeek HTTP 429"), "question").contains("usage limit"))
         assertTrue(org.ecangi.agent.iaaa.ProviderErrors.isCredential(IOException("DeepSeek HTTP 402: Insufficient Balance")))
     }
+
+    @Test fun geminiQuotaIsNotCalledBusy() {
+        assertTrue(ChatErrorText.forError(GeminiBusy(429), "حلّل الصورة").contains("حدّ الاستخدام"))
+        assertTrue(ChatErrorText.forError(GeminiBusy(503), "حلّل الصورة").contains("مشغولة"))
+    }
 }
