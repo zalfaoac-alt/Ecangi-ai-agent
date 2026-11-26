@@ -207,16 +207,16 @@ internal fun CitedAnswerView(cited: CitedAnswerVerifier.Result, urls: Map<String
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column {
         RichMarkdown(markdown, cited.validCitations.keys) { n -> open = groups.firstOrNull { n in it.numbers } }
-        if (!research) Text(stringResource(R.string.label_general_answer), color = muted,
-            style = MaterialTheme.typography.labelSmall)
+        val label = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Content)
+        if (!research) Text(stringResource(R.string.label_general_answer), color = muted, style = label)
         else {
             if (cited.factualCount > 0) Text(stringResource(R.string.source_coverage, cited.supportedCount, cited.factualCount),
-                color = muted, style = MaterialTheme.typography.labelSmall)
+                color = muted, style = label)
             if (groups.isNotEmpty()) {
                 Text(stringResource(R.string.sources_title), style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(top = 8.dp))
                 groups.forEach { g ->
-                    Text(sourceLineText(g), style = MaterialTheme.typography.bodySmall,
+                    Text(sourceLineText(g), style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.clickable { open = g }.padding(vertical = 4.dp))
                 }

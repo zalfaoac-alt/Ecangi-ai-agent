@@ -44,6 +44,7 @@ fun CleanChatScreen() {
         initialSessions.firstOrNull()?.messages ?: emptyList<ChatMessage>()) }
     var input by remember { mutableStateOf("") }
     var selectedAttachment by remember { mutableStateOf<String?>(null) }
+    var failedSend by remember { mutableStateOf<SendPlan.Failed?>(null) }
     var busy by remember { mutableStateOf(false) }
     var runningJob by remember { mutableStateOf<Job?>(null) }
     val stopController = remember { StopController() }
@@ -114,17 +115,19 @@ fun CleanChatScreen() {
         }
         permissionSession = null
     }
-    fun sendMessage() {
-        val prompt = input.trim()
-        if (prompt.isEmpty() || busy) return
-        val previous = messages.takeLast(10)
-        val attachment = selectedAttachment
-        selectedAttachment = null
-        input = ""
+    fun sendMessage(retry: SendPlan.Failed? = null) {
+        if (busy) return
+        val plan = if (retry != null) SendPlan.retry(messages, retry)
+            else SendPlan.fresh(messages, input, selectedAttachment) ?: return
+        val prompt = plan.prompt
+        val previous = plan.previous
+        val attachment = plan.attachment
+        if (retry == null) { selectedAttachment = null; input = "" }
+        failedSend = null
         error = ""
         busy = true
         val sessionId = currentSessionId
-        val firstSnapshot = upsertMessages(messages + ChatMessage("user", prompt))
+        val firstSnapshot = upsertMessages(plan.messages)
         runningJob = scope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -146,9 +149,10 @@ fun CleanChatScreen() {
                 val finalSnapshot = upsertMessages(messages + assistant)
                 withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
             } catch (e: CancellationException) {
+                if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
                 error = "تم إيقاف الطلب"
             } catch (e: Exception) {
-                if (attachment != null) { selectedAttachment = attachment; input = prompt }
+                if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
                 error = ChatErrorText.forError(e, prompt)
             } finally {
                 stopController.remove("chat")
@@ -175,6 +179,7 @@ fun CleanChatScreen() {
                         citedAnswers.clear()
                         input = ""
                         selectedAttachment = null
+                        failedSend = null
                         error = ""
                     }
                 },
@@ -240,7 +245,8 @@ fun CleanChatScreen() {
                         }
                     },
                         sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
-                        cited = if (msg.role == "assistant") citedAnswers[msg] else null)
+                        cited = if (msg.role == "assistant") citedAnswers[msg] else null,
+                        onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } })
                 }
                 if (busy) item { Text("Thinking...", color = MaterialTheme.colorScheme.primary) }
             }
@@ -257,6 +263,7 @@ fun CleanChatScreen() {
                 citedAnswers.clear()
                 input = ""
                 selectedAttachment = null
+                failedSend = null
                 error = ""
                 showHistory = false
             }

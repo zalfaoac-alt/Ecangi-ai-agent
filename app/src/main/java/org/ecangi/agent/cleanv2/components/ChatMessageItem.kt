@@ -1,5 +1,7 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.SendPlan
+
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -70,7 +72,8 @@ internal fun buildEvidenceExport(
 fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                     sourceLines: List<AnswerSourceFlow.Line>? = null,
                     cited: CitedAnswerVerifier.Result? = null,
-                    showTimestamp: Boolean = true) {
+                    showTimestamp: Boolean = true,
+                    onRetry: (() -> Unit)? = null) {
     val isUser = isUserMessage(message)
     // Labels must survive a screen rebuild: fall back to the result saved with the message.
     val saved = remember(message) { if (cited == null) VerificationCodec.decode(message.verification) else null }
@@ -109,6 +112,11 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onRetry != null) {
+                    Text(SendPlan.notSentLabel(message.content), color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelSmall)
+                    TextButton(onClick = onRetry) { Text(SendPlan.retryLabel(message.content)) }
+                }
                 if (shouldShowTimestamp(showTimestamp)) Text(time,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -126,7 +134,7 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
             if (message.unverifiedLabel != null) {
                 RichMarkdown(message.content)
                 Text(message.unverifiedLabel, color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.labelSmall)
+                    style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Content))
             } else if (shown != null) CitedAnswerView(shown, urls)
             else if (sourceLines == null) {
                 RichMarkdown(message.content)

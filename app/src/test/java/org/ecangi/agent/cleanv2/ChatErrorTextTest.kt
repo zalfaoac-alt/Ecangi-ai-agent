@@ -31,4 +31,11 @@ class ChatErrorTextTest {
     @Test fun networkFailureUsesConnectionMessage() {
         assertTrue(ChatErrorText.forError(java.net.UnknownHostException("x"), "hi").contains("connection problem"))
     }
+
+    @Test fun unreadableDocumentsGetClearMessages() {
+        assertTrue(ChatErrorText.forError(DocumentUnreadable(DocumentUnreadable.Reason.ENCRYPTED), "read it")
+            .contains("password-protected"))
+        assertTrue(ChatErrorText.forError(DocumentUnreadable(DocumentUnreadable.Reason.EMPTY), "اقرأ الملف")
+            .contains("فارغ"))
+    }
 }

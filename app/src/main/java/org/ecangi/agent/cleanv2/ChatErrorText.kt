@@ -25,6 +25,17 @@ object ChatErrorText {
             e is GeminiBusy -> pick("خدمة تحليل الصور مشغولة الآن. حاول بعد قليل.",
                 "The image analysis service is busy. Please try again shortly.",
                 "Le service d’analyse d’images est occupé. Réessayez dans un instant.")
+            e is DocumentUnreadable -> when (e.reason) {
+                DocumentUnreadable.Reason.ENCRYPTED -> pick("هذا الملف PDF محمي بكلمة سر، لذلك لا أستطيع قراءته.",
+                    "This PDF is password-protected, so I cannot read it.",
+                    "Ce PDF est protégé par un mot de passe, je ne peux donc pas le lire.")
+                DocumentUnreadable.Reason.CORRUPT -> pick("الملف تالف أو بصيغة غير مدعومة، لذلك لا أستطيع قراءته.",
+                    "The file is damaged or in an unsupported format, so I cannot read it.",
+                    "Le fichier est endommagé ou dans un format non pris en charge, je ne peux donc pas le lire.")
+                DocumentUnreadable.Reason.EMPTY -> pick("الملف فارغ: لا يحتوي على نص أو صفحات يمكن قراءتها.",
+                    "The file is empty: it has no readable text or pages.",
+                    "Le fichier est vide : il ne contient ni texte ni pages lisibles.")
+            }
             message.contains("Gemini Vision HTTP 401") || message.contains("Gemini Vision HTTP 403") ->
                 pick("رفضت Gemini المفتاح. تحقق من مفتاح Gemini في الإعدادات.",
                     "Gemini rejected the API key. Check the Gemini key in Settings.",

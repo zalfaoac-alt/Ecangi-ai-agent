@@ -86,4 +86,9 @@ class ResearchNeedTest {
         assertEquals(ResearchNeed.Route.RESEARCH_WEAK, ResearchNeed.route("Why do birds migrate?", false, false))
         assertEquals(ResearchNeed.Route.CHAT, ResearchNeed.route("Hello!", false, false))
     }
+
+    @Test fun attachmentAfterNewsResearchStaysAnAttachmentTask() {
+        assertEquals(ResearchNeed.Route.ATTACHMENT, ResearchNeed.route("اقرأ الملف", true, true))
+        assertEquals(ResearchNeed.Route.ATTACHMENT, ResearchNeed.route("What is the budget?", true, true))
+    }
 }

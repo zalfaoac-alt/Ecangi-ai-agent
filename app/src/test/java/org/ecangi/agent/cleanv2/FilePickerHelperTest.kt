@@ -10,9 +10,9 @@ class FilePickerHelperTest {
         assertFalse(FilePickerHelper.isImage("invoice.pdf"))
     }
 
-    @Test fun imageResizeNeverExceeds1024() {
-        assertEquals(1024 to 768, FilePickerHelper.scaledDimensions(4032, 3024))
-        assertEquals(512 to 1024, FilePickerHelper.scaledDimensions(2000, 4000))
+    @Test fun imageResizeNeverExceeds1600() {
+        assertEquals(1600 to 1200, FilePickerHelper.scaledDimensions(4032, 3024))
+        assertEquals(800 to 1600, FilePickerHelper.scaledDimensions(2000, 4000))
         assertEquals(320 to 240, FilePickerHelper.scaledDimensions(320, 240))
     }
 
@@ -28,5 +28,18 @@ class FilePickerHelperTest {
         assertNull(FilePickerHelper.safeFileName("/etc/passwd"))
         assertNull(FilePickerHelper.safeFileName("folder\\file.txt"))
         assertNull(FilePickerHelper.safeFileName(""))
+    }
+
+    @Test fun displayNameIsUrlDecoded() {
+        assertEquals("My file.pdf", FilePickerHelper.displayName("My%20file.pdf"))
+        assertEquals("a+b.pdf", FilePickerHelper.displayName("a+b%20.pdf")?.replace(" ", ""))
+        assertEquals("plain name.pdf", FilePickerHelper.displayName("plain name.pdf"))
+        assertEquals("100%.pdf", FilePickerHelper.displayName("100%.pdf"))
+        assertNull(FilePickerHelper.displayName(null))
+    }
+
+    @Test fun attachmentRuleForbidsUnrequestedWebSearch() {
+        assertTrue(FilePickerHelper.ATTACHMENT_RULE.contains("attached content only"))
+        assertTrue(FilePickerHelper.ATTACHMENT_RULE.contains("do not search the web unless the owner asks"))
     }
 }
