@@ -65,34 +65,12 @@ class WebSearchNativeTool(
                     .put("url", "https://$host/?curid=" + row.getLong("pageid"))
                     .put("snippet", clean(row.optString("snippet")).take(500)))
             }
-            val official = officialSources(host, rows)
-            official.forEach { url ->
-                hits.put(JSONObject().put("title", "Official source cited by Wikipedia (" + java.net.URI(url).host + ")")
-                    .put("url", url).put("snippet", ""))
-            }
-            result(query, "wikipedia", hits, when {
-                hits.length() == 0 -> "No results found"
-                official.isNotEmpty() -> "Encyclopedia results plus official sources cited by those articles; read the official pages first"
-                else -> "Encyclopedia results only; not live web coverage"
-            })
+            result(query, "wikipedia", hits,
+                if (hits.length() == 0) "No results found" else "Encyclopedia results only; not live web coverage")
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             result(query, "none", JSONArray(), "Search unavailable; no results returned. Try again later")
-        }
-    }
-
-    /** R1.3: official external links cited by the top two articles (same Wikipedia host, read-only). */
-    private suspend fun officialSources(host: String, rows: JSONArray): List<String> {
-        val ids = (0 until minOf(2, rows.length())).map { rows.getJSONObject(it).getLong("pageid") }
-        if (ids.isEmpty()) return emptyList()
-        return try {
-            officialLinks(fetch("https://$host/w/api.php?action=query&prop=extlinks&format=json&formatversion=2" +
-                "&ellimit=200&pageids=" + ids.joinToString("%7C")))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            emptyList()
         }
     }
 
@@ -131,33 +109,6 @@ class WebSearchNativeTool(
     }
 
     companion object {
-        private val OFFICIAL_SUFFIXES = listOf(".gov", ".int", ".mil", "un.org", "worldbank.org", "imf.org", "oecd.org",
-            "europa.eu", "irena.org", "iea.org", "insee.fr", "destatis.de", "ine.es", "istat.it", "ons.gov.uk")
-        private val OFFICIAL_PARTS = listOf(".gov.", ".gouv.", ".gob.", ".govt.")
-
-        internal fun isOfficial(url: String): Boolean {
-            if (!url.startsWith("https://")) return false
-            val host = try { java.net.URI(url).host?.lowercase() } catch (_: Exception) { null } ?: return false
-            if (host.startsWith("web.archive.org")) return false
-            return OFFICIAL_SUFFIXES.any { val bare = it.trimStart('.'); host == bare || host.endsWith(".$bare") } ||
-                OFFICIAL_PARTS.any { host.contains(it) }
-        }
-
-        /** Parses a MediaWiki extlinks reply (formatversion=2) and keeps up to [max] official https links. */
-        internal fun officialLinks(raw: String, max: Int = 4): List<String> {
-            val pages = JSONObject(raw).optJSONObject("query")?.optJSONArray("pages") ?: return emptyList()
-            val out = linkedSetOf<String>()
-            for (i in 0 until pages.length()) {
-                val links = pages.optJSONObject(i)?.optJSONArray("extlinks") ?: continue
-                for (j in 0 until links.length()) {
-                    val url = links.optJSONObject(j)?.optString("url").orEmpty()
-                    if (url.length <= 1000 && isOfficial(url)) out += url
-                    if (out.size >= max) return out.toList()
-                }
-            }
-            return out.toList()
-        }
-
         /** Keeps title, https URL and a short snippet; pages must still be read before they are cited. */
         internal fun tavilyHits(raw: String): JSONArray {
             val rows = JSONObject(raw).optJSONArray("results") ?: JSONArray()

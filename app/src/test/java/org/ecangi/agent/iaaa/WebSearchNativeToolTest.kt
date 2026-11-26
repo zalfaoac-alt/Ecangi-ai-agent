@@ -139,29 +139,4 @@ class WebSearchNativeToolTest {
         tool.execute(JSONObject().put("query", "Lyon"))
         assertTrue(hosts.none { it == "api.tavily.com" })
     }
-
-    @Test fun officialLinksCitedByWikipediaAreAdded() = runBlocking {
-        val tool = WebSearchNativeTool(client { host ->
-            if (host.contains("duckduckgo")) 403 to "blocked"
-            else 200 to """{"query":{"search":[{"title":"Lebanon","pageid":1,"snippet":"x"}],
-                "pages":[{"pageid":1,"extlinks":[{"url":"https://www.irena.org/Data"},{"url":"https://blog.example.com/a"},
-                {"url":"https://www.cas.gov.lb/index.php"},{"url":"http://insecure.gov/x"}]}]}}"""
-        }, tavilyKey = { "" })
-        val output = JSONObject(tool.execute(JSONObject().put("query", "Lebanon solar")))
-        val urls = (0 until output.getJSONArray("results").length()).map { output.getJSONArray("results").getJSONObject(it).getString("url") }
-        assertTrue(urls.contains("https://www.irena.org/Data"))
-        assertTrue(urls.contains("https://www.cas.gov.lb/index.php"))
-        assertTrue(urls.none { it.contains("example.com") || it.startsWith("http://") })
-        assertTrue(output.getString("note").contains("official sources"))
-    }
-
-    @Test fun officialDomainRules() {
-        assertTrue(WebSearchNativeTool.isOfficial("https://www.insee.fr/fr/statistiques"))
-        assertTrue(WebSearchNativeTool.isOfficial("https://data.worldbank.org/indicator"))
-        assertTrue(WebSearchNativeTool.isOfficial("https://www.economie.gouv.fr/x"))
-        assertTrue(WebSearchNativeTool.isOfficial("https://population.un.org/wpp/"))
-        assertTrue(!WebSearchNativeTool.isOfficial("https://www.worldometers.info/x"))
-        assertTrue(!WebSearchNativeTool.isOfficial("https://fun.org/x"))
-        assertTrue(!WebSearchNativeTool.isOfficial("https://web.archive.org/web/2020/https://x.gov/"))
-    }
 }
