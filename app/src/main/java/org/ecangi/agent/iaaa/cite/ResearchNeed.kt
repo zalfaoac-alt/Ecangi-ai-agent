@@ -25,7 +25,7 @@ internal object ResearchNeed {
         val q = question.trim().lowercase(java.util.Locale.ROOT)
         if (q.isEmpty() || direct.matches(q) || self.matches(q) || stable.matches(q) || creative.containsMatchIn(q) || memory.containsMatchIn(q) || arithmetic.matches(q)) return Route.CHAT
         if (vague(q)) return Route.CLARIFY
-        if (correction.containsMatchIn(q) || facts.containsMatchIn(q) || extraFacts.containsMatchIn(q) ||
+        if (correction.containsMatchIn(q) || facts.containsMatchIn(q) || extraFacts.containsMatchIn(q) || vagueCue.containsMatchIn(q) ||
             followUp.matches(q) || q.any { it.isDigit() } ||
             (previousWasResearch && q.length <= 60)) return Route.RESEARCH_STRONG
         if (q.endsWith('?') || q.endsWith('؟') || interrogative.containsMatchIn(q)) return Route.RESEARCH_WEAK
