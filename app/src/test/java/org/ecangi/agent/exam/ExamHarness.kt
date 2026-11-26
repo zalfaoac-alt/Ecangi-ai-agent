@@ -127,6 +127,8 @@ class ExamHarness(
                     orchestrator(provider, dir, memory, approvals, executed).run(prompt(turn), history.takeLast(10),
                         systemMessages = systemMessages(dir, memory), envelopeMode = true)
                 }
+                if (ProviderFailure.isFailure(response, prompt(turn)))
+                    throw java.io.IOException("AI provider request failed")
                 val reply = ChatTurn.reply(response, AnswerSourceFlow(), { code -> "FAILED:$code" })
                 history += "user" to turn.text
                 history += "assistant" to reply.message.content

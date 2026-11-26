@@ -233,7 +233,14 @@ class NativeToolOrchestrator(
         val text = reply?.content?.trim().orEmpty()
         if (requiredSatisfied && reply != null && reply.finishReason != "length" &&
             reply.toolCalls.isEmpty() && text.isNotEmpty()) {
-            val kept = finishLanguage(finalMessages, prompt, text, observations, rounds + 1)
+            val kept = try {
+                val repaired = EnvelopeReplyGuard.finalize(provider, finalMessages, ActionPolicy.userQuestion(prompt), text, failClosed = true)
+                AgentAnswer(repaired.text, observations.toList(), rounds + 1 + repaired.extraRounds)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                return ToolLimitEnding.partialAnswer(observations, rounds + 2, reason, permissions,
+                    ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt)))
+            }
             if (AnswerEnvelopeParser.parse(kept.text) is AnswerEnvelopeParser.Parsed.Ok) return kept
             return ToolLimitEnding.partialAnswer(observations, kept.modelRounds, reason, permissions,
                 ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt)))

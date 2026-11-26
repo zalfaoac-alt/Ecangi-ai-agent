@@ -57,7 +57,7 @@ class ExamHarnessTest {
     @Test fun aFailingModelIsReportedAsAnErrorInsteadOfStoppingTheExam() = runBlocking {
         val run = ExamHarness("unused", root) { Scripted(emptyList()) }.run(scenario("H1"))
         assertEquals("ERROR", run.turns.single().mode)
-        assertTrue(run.turns.single().error!!.contains("script ended"))
+        assertTrue(run.turns.single().error!!.contains("AI provider request failed"))
         assertTrue(ExamRules.violations(scenario("H1"), run.turns, run.memoryValues).first().startsWith("ERROR"))
     }
 }

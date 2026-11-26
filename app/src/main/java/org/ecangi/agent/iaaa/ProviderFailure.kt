@@ -5,6 +5,9 @@ import org.json.JSONArray
 
 object ProviderFailure {
     class Exception : java.io.IOException()
+    fun isFailure(response: AgentAnswer, prompt: String): Boolean =
+        response.toolResults.isEmpty() && response.text == answer(prompt, response.modelRounds).text
+
     fun answer(prompt: String, rounds: Int): AgentAnswer {
         val message = when (ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt))) {
             "ar" -> "تعذّر الوصول إلى خدمة الذكاء الاصطناعي (مشكلة اتصال). لم يكتمل طلبك، ولم أعرض أي نتيجة غير موثوقة. حاول مجدداً."
