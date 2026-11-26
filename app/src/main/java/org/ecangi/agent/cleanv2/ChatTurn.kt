@@ -117,14 +117,26 @@ object ChatTurn {
         return before > after
     }
 
+    /** W2: the revision names the pages actually read, so the model can cite them by their sourceId. */
+    internal fun pagesRead(records: List<ToolExecutionRecord>): String {
+        val pages = records.filter { it.name == "read_web_page" && it.success }.mapNotNull {
+            runCatching { JSONObject(it.output) }.getOrNull()?.takeIf { o -> o.optBoolean("success", true) }
+                ?.let { o -> o.optString("sourceId") to o.optString("url") }
+        }.filter { it.first.isNotBlank() }.distinct().take(8)
+        if (pages.isEmpty()) return ""
+        return "\nPages read in this request (cite them with these sourceIds):\n" +
+            pages.joinToString("\n") { "- sourceId ${it.first}: ${it.second}" }
+    }
+
     internal fun review(text: String, records: List<ToolExecutionRecord>): String? {
         val parsed = AnswerEnvelopeParser.parse(text) as? AnswerEnvelopeParser.Parsed.Ok
         val researchUsed = records.any { it.name == "web_search" || it.name == "read_web_page" }
         if (researchUsed && parsed != null && parsed.envelope.citations.isEmpty())
-            return "Research tools were used. Revise the answer in research mode with inline citations and verbatim quotes from pages read. Do not invent evidence; state what could not be verified. Answer with the same JSON envelope."
+            return "Research tools were used. Revise the answer in research mode with inline citations and verbatim quotes from pages read. Do not invent evidence; state what could not be verified. Answer with the same JSON envelope." +
+                pagesRead(records)
         val outcome = assemble(text, records, AnswerSourceFlow().sessionSources(records))
         return if (outcome is ChatAnswerAssembler.Outcome.Verified)
-            RevisionRound.request(outcome.result) else null
+            RevisionRound.request(outcome.result)?.plus(pagesRead(records)) else null
     }
 
     private fun assemble(text: String, records: List<ToolExecutionRecord>,

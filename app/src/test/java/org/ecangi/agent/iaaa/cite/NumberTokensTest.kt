@@ -39,4 +39,11 @@ class NumberTokensTest {
         assertEquals("| Lando Norris | +0.639 |", NumberTokens.stripListPrefix("| 2 | Lando Norris | +0.639 |"))
         assertEquals("| 25 km2 | 266,000 |", NumberTokens.stripListPrefix("| 25 km2 | 266,000 |"))
     }
+
+    @Test fun japaneseUnitsBecomePlainNumbers() {
+        assertEquals(setOf("2026", "11", "1", "122430000", "530000", "0.43"),
+            NumberTokens.extract("2026年11月1日現在の総人口（概算値）は1億2243万人で、53万人（0.43%）減少"))
+        assertEquals(setOf("122598000"), NumberTokens.extract("総人口は1億2259万8千人"))
+        assertEquals(setOf("14281897"), NumberTokens.extract("推計で14,281,897人"))
+    }
 }

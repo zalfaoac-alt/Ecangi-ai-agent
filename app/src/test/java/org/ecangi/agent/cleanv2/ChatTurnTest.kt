@@ -235,4 +235,14 @@ class ChatTurnTest {
         val chat = """{"mode":"chat","answer":"Hello!","citations":[]}"""
         assertFalse(ChatTurn.preferOriginal(chat, chat, emptyList()))
     }
+
+    @Test fun revisionNamesThePagesRead() {
+        val records = listOf(
+            org.ecangi.agent.iaaa.ToolExecutionRecord("1", "read_web_page", true,
+                """{"url":"https://www.insee.fr/x","success":true,"sourceId":"abc-1","text":"t"}"""),
+            org.ecangi.agent.iaaa.ToolExecutionRecord("2", "web_search", true, """{"results":[]}"""))
+        val text = ChatTurn.pagesRead(records)
+        assertTrue(text.contains("sourceId abc-1: https://www.insee.fr/x"))
+        assertEquals("", ChatTurn.pagesRead(emptyList()))
+    }
 }

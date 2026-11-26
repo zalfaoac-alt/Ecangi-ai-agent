@@ -21,6 +21,7 @@ object NumberTokens {
             when (c) {
                 in '\u0660'..'\u0669' -> '0' + (c - '\u0660')
                 in '\u06F0'..'\u06F9' -> '0' + (c - '\u06F0')
+                in '\uFF10'..'\uFF19' -> '0' + (c - '\uFF10')
                 '\u066B' -> '.'
                 '\u066C' -> ','
                 else -> c
@@ -32,8 +33,21 @@ object NumberTokens {
     /** Removes one leading bullet or list number so "1. Item" does not count the 1. */
     fun stripListPrefix(s: String): String = TABLE_RANK.replaceFirst(LIST_PREFIX.replaceFirst(s, ""), "|")
 
+    /** Japanese and Chinese units: 1億2243万 = 122,430,000; 53万 = 530,000; 1億2259万8千 = 122,598,000. */
+    private val CJK = Regex("(?:(\\d+(?:\\.\\d+)?)[億亿])?(?:(\\d+(?:\\.\\d+)?)[万萬])?(?:(\\d+)千)?")
+
+    private fun cjk(text: String): String = CJK.replace(text) { m ->
+        val (oku, man, sen) = m.destructured
+        if (m.value.none { it in "億亿万萬千" } || (oku.isEmpty() && man.isEmpty())) return@replace m.value
+        var v = BigDecimal.ZERO
+        if (oku.isNotEmpty()) v += BigDecimal(oku).multiply(BigDecimal("100000000"))
+        if (man.isNotEmpty()) v += BigDecimal(man).multiply(BigDecimal("10000"))
+        if (sen.isNotEmpty()) v += BigDecimal(sen).multiply(BigDecimal("1000"))
+        " " + v.stripTrailingZeros().toPlainString() + " "
+    }
+
     fun extract(text: String): Set<String> =
-        NUMBER.findAll(SPACE_GROUPED.replace(normalizeDigits(text)) { it.value.filter(Char::isDigit) })
+        NUMBER.findAll(SPACE_GROUPED.replace(cjk(normalizeDigits(text))) { it.value.filter(Char::isDigit) })
             .mapNotNull { canonical(it.value) }.toSet()
 
     fun canonical(raw: String): String? {
