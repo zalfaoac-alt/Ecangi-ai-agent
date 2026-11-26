@@ -1,7 +1,11 @@
 package org.ecangi.agent.iaaa.screen
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** One element of the screen as the model sees it (format adapted from DroidRun Portal, MIT). */
@@ -17,9 +21,29 @@ data class ScreenElement(
 object ScreenPolicy {
     /** Set by the floating Stop button; cleared only when the owner sends a new request. */
     val stopped = AtomicBoolean(false)
+    private val listeners = CopyOnWriteArrayList<(Boolean) -> Unit>()
+
+    fun addStopListener(listener: (Boolean) -> Unit) { listeners += listener }
+    fun removeStopListener(listener: (Boolean) -> Unit) { listeners -= listener }
+
+    /** The owner's Stop: ends screen control, the running request and the floating microphone at once. */
+    fun stopAll() { stopped.set(true); listeners.forEach { runCatching { it(true) } } }
+
+    /** Cleared by the owner only: the Resume button or a new request he sends. */
+    fun resume() { stopped.set(false); listeners.forEach { runCatching { it(false) } } }
+
+    /** Runs one request so that the owner's Stop cancels it wherever it is (model call, search, tool). */
+    suspend fun <T> stoppable(block: suspend () -> T): T = coroutineScope {
+        val work = async { block() }
+        val listener: (Boolean) -> Unit = { stop -> if (stop) work.cancel(CancellationException("Stopped by the owner")) }
+        listeners += listener
+        try { work.await() } finally { listeners -= listener }
+    }
 
     private val BLOCKED_PACKAGE = Regex("(?i)bank|wallet|\\bpay|paypal|wise|revolut|password|passwd|keepass|bitwarden|" +
-        "1password|lastpass|dashlane|authenticator|authy|otp|\\.vault|crypto|binance|coinbase|trustwallet")
+        "1password|lastpass|dashlane|authenticator|authy|otp|\\.vault|crypto|binance|coinbase|trustwallet|" +
+        // Money apps the owner uses in Lebanon, named explicitly (their package names avoid "bank"/"pay").
+        "omt|whish|western ?union|westernunion|moneygram|remit|money|cash|bob ?finance|areeba|commbank|netbank")
     private val SENSITIVE = Regex("(?i)\\b(send|pay|buy|purchase|order|checkout|transfer|delete|remove|confirm|" +
         "subscribe|sign out|log ?out|envoyer|payer|acheter|commander|virement|supprimer|confirmer)\\b|" +
         "(إرسال|ارسال|أرسل|ارسل|دفع|ادفع|شراء|اشتر|طلب الشراء|تحويل|حذف|احذف|تأكيد|أكّد|اشتراك|تسجيل الخروج)")

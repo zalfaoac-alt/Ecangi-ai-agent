@@ -45,7 +45,10 @@ object DeepResearchPrompts {
         appendLine("Write the final report in the language of the owner's request, as the research JSON envelope:")
         appendLine("""{"mode":"research","answer":"...","citations":[{"n":1,"sourceId":"...","quote":"..."}]}""")
         append("Every figure must come from the quotes above or be computed from them; give each quote its own " +
-            "number; copy sourceIds and quotes exactly. Hypotheses go in the new-angles section, labelled as such.")
+            "number; copy sourceIds and quotes exactly. Hypotheses go in the new-angles section, labelled as such. " +
+            "Write each citation marker exactly as [n] with only the number inside. Mark every conclusion that no quote " +
+            "states directly as an inference, in the report's language (استنتاج / inference / déduction), and compare " +
+            "figures from different sites only after saying they come from different sources.")
     }
 
     private fun json(raw: String?): JSONObject? {

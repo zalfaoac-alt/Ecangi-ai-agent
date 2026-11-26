@@ -64,7 +64,8 @@ fun BackgroundTaskInputs(
     onAttach: () -> Unit,
     onVoice: () -> Unit,
     onError: (String) -> Unit,
-    auxiliaryBusy: Boolean = false
+    auxiliaryBusy: Boolean = false,
+    listening: Boolean = false
 ) {
     val context = LocalContext.current
     val app = context.applicationContext
@@ -113,7 +114,7 @@ fun BackgroundTaskInputs(
         ChatInputBar(input, onInputChange, conversationBusy(busy, tasks) || auxiliaryBusy,
             onSend = onSend, onStop = { stopNormalConversation(onNormalStop) },
             onAttach = onAttach, onVoice = onVoice,
-            onBackgroundTask = { create() })
+            onBackgroundTask = { create() }, listening = listening)
     }
     if (panelOpen) BackgroundTasksPanel(tasks,
         onClose = { panelOpen = false },

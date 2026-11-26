@@ -14,6 +14,15 @@ android {
         versionName = "minimal-recovery-1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // One fixed debug key for every CI build, so each new APK installs over the old one and keeps keys and memory.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("eagle-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

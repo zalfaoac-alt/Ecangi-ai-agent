@@ -27,7 +27,8 @@ fun ChatInputBar(
     onStop: () -> Unit,
     onAttach: () -> Unit,
     onVoice: () -> Unit,
-    onBackgroundTask: () -> Unit = {}
+    onBackgroundTask: () -> Unit = {},
+    listening: Boolean = false
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(8.dp).navigationBarsPadding().imePadding(),
@@ -61,7 +62,7 @@ fun ChatInputBar(
                 IconButton(onClick = onStop, modifier = Modifier.padding(bottom = 4.dp)) {
                     Icon(Icons.Default.Stop, contentDescription = "Stop response")
                 }
-            } else if (showVoiceInput(input)) {
+            } else if (showVoiceInput(input) && !listening) {
                 IconButton(
                     onClick = onVoice,
                     enabled = !busy,
@@ -71,7 +72,11 @@ fun ChatInputBar(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                IconButton(
+                // While dictating: the red microphone stops listening; nothing is sent until the owner presses Send.
+                if (listening) IconButton(onClick = onVoice, modifier = Modifier.padding(bottom = 4.dp)) {
+                    Icon(Icons.Default.Mic, contentDescription = "Stop listening", tint = MaterialTheme.colorScheme.error)
+                }
+                if (input.isNotBlank()) IconButton(
                     onClick = onSend,
                     enabled = !busy,
                     modifier = Modifier.padding(bottom = 4.dp),

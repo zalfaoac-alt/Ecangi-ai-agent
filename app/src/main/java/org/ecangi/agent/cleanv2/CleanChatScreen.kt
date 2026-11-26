@@ -106,8 +106,8 @@ fun CleanChatScreen() {
         }
     }
     val voiceSession = remember(context) { VoiceInputSession(context, stopController) }
-    fun startVoice() = voiceSession.start({ voiceActive = it }, { input = it },
-        { error = "تعذّر الإدخال الصوتي" })
+    fun startVoice() { if (voiceActive) { voiceSession.stop(); voiceActive = false } else voiceSession.start({ voiceActive = it },
+        { input = ContinuousRecognizer.append(input, it) }, { error = "تعذّر الإدخال الصوتي" }) }
     var permissionSession by remember { mutableStateOf<String?>(null) }
     val voicePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (permissionSession == currentSessionId) {
@@ -214,8 +214,8 @@ fun CleanChatScreen() {
                     }
                 BackgroundTaskInputs(
                     input = input, onInputChange = { input = it }, busy = busy,
-                    onSend = { sendMessage() }, onNormalStop = { stopController.stopAll() },
-                    auxiliaryBusy = voiceActive || speaking,
+                    onSend = { if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
+                    auxiliaryBusy = speaking, listening = voiceActive,
                     onAttach = { fileLauncher.launch("*/*") },
                     onVoice = {
                         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)

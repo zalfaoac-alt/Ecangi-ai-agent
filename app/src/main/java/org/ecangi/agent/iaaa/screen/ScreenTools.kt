@@ -85,7 +85,7 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
             """{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":80}},"required":["name"],"additionalProperties":false}""") { a ->
             val app = AppLauncher.find(context, a.getString("name"))
                 ?: return@tool ScreenPolicy.error("NOT_FOUND", "No installed app matches that name.")
-            if (ScreenPolicy.isBlockedPackage(app.second)) return@tool ScreenPolicy.error("PERMISSION_DENIED",
+            if (ScreenPolicy.isBlockedPackage(app.second) || ScreenPolicy.isBlockedPackage(app.first)) return@tool ScreenPolicy.error("PERMISSION_DENIED",
                 "Banking, payment and password apps are never controlled.")
             val intent = context.packageManager.getLaunchIntentForPackage(app.second)
                 ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return@tool ScreenPolicy.error("UNAVAILABLE", "This app cannot be opened.")

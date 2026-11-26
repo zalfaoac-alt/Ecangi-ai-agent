@@ -19,6 +19,7 @@ import org.ecangi.agent.iaaa.cite.NumberTokens
 import org.ecangi.agent.iaaa.cite.QuoteWidening
 import org.ecangi.agent.iaaa.cite.VerificationCodec
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.screen.*
 import org.ecangi.agent.iaaa.tools.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -65,9 +66,11 @@ object ChatTurn {
             }
         }
 
-    /** Tool list and permissions are unchanged from the previous CleanChatScreen code. */
-    suspend fun run(context: Context, memory: SovereignMemory, approvals: ToolAuthorization,
-                    prompt: String, previous: List<ChatMessage>): AgentAnswer {
+    /** One request; the owner's floating Stop cancels it wherever it is. */
+    suspend fun run(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String,
+        previous: List<ChatMessage>): AgentAnswer = ScreenPolicy.stoppable { runTurn(context, memory, approvals, prompt, previous) }
+
+    private suspend fun runTurn(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String, previous: List<ChatMessage>): AgentAnswer {
         val arithmetic = ArithmeticNativeTool()
         val web = WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() })
         val read = ReadFileNativeTool(context)
@@ -86,7 +89,7 @@ object ChatTurn {
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id))
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json"))
-        org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.set(false) // a new request clears the floating Stop
+        ScreenPolicy.resume() // a new request from the owner clears the floating Stop
         val question = ActionPolicy.userQuestion(prompt)
         if (DeepAnalysis.isDeep(question) && !prompt.startsWith("User question: ")) {
             val deep = try { DeepResearchEngine(provider, web, readWeb, preferOriginal = ::preferOriginal,
@@ -116,13 +119,12 @@ object ChatTurn {
             approvals,
             reviewer = reviewerFor(provider, ActionPolicy.userQuestion(prompt)),
             preferOriginal = ::preferOriginal
-        ).run(prompt, historyContext(previous, runCatching { SourceLedger(context.filesDir).list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
+        ).run(prompt, historyContext(if (PhoneCommand.isCommand(question)) emptyList() else previous, runCatching { SourceLedger(context.filesDir).list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
         } catch (e: Exception) {
             if (e !is kotlinx.coroutines.CancellationException) SelfObservation.observeError(improvementLog, question, e)
             throw e
         }
         SelfObservation.observe(improvementLog, question, answer, backedShare(answer.text, answer.toolResults), prompt)
-        // A provider failure is not an answer: the screen marks the bubble "not sent" and offers Retry.
         ProviderFailure.unavailableOrNull(answer, prompt)?.let { throw it }
         return answer
     }
@@ -195,7 +197,6 @@ object ChatTurn {
                 val r = checker.checkLiteralQuote(sourceId, quote, sources)
                 return if (r.status == "SUPPORTED") null else (r.reason ?: "no_matching_quote")
             }
-            // Only pages read in this request are searched; the quote must still be verbatim.
             override fun sourceFor(quote: String): String? =
                 sources.keys.firstOrNull { reasonOrNull(it, expand(it, quote)) == null }
 
@@ -284,8 +285,7 @@ object ChatTurn {
         return when (outcome) {
             is ChatAnswerAssembler.Outcome.Legacy -> {
                 val examined = sourceFlow.verifyClaims(outcome.raw, sources, ensureRunning)
-                // Legacy lines live only in screen memory; the marker makes a rebuilt screen show
-                // "verification details unavailable" instead of a clean-looking answer.
+                // Legacy lines live only in screen memory; the marker shows "verification details unavailable" after a rebuild.
                 Reply(ChatMessage("assistant", examined.displayText,
                     verification = if (examined.lines != null) LEGACY_VERIFICATION else null), examined.lines, null)
             }

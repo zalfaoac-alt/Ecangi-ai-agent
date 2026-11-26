@@ -2,22 +2,17 @@ package org.ecangi.agent.iaaa.screen
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
-import android.graphics.Color
 import android.graphics.Path
-import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Bundle
-import android.view.Gravity
-import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.Button
 
 /**
  * Eagle's eyes and hands on other apps. The traversal (visible, sized, depth-guarded, cycle-guarded) and
  * the gesture code are adapted from DroidRun Portal's last MIT release (github.com/droidrun/droidrun-portal,
  * commit d5349c2, MIT licence, Copyright (c) 2025 Niels Schmidt).
- * A floating Stop button is always shown while the service runs; it stops all screen control at once.
+ * While the service runs, EagleOverlay shows the Stop button (stops everything at once) and the floating microphone.
  */
 class EagleAccessibilityService : AccessibilityService() {
     companion object {
@@ -30,11 +25,11 @@ class EagleAccessibilityService : AccessibilityService() {
     @Volatile var currentPackage: String = ""
         private set
     private val snapshot = mutableListOf<Pair<ScreenElement, AccessibilityNodeInfo>>()
-    private var stopButton: Button? = null
+    private var overlay: EagleOverlay? = null
 
     override fun onServiceConnected() {
         instance = this
-        showStopButton()
+        overlay = EagleOverlay(this).also { it.show() }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -45,23 +40,9 @@ class EagleAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         instance = null
-        stopButton?.let { runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(it) } }
+        overlay?.remove()
+        overlay = null
         super.onDestroy()
-    }
-
-    private fun showStopButton() {
-        val button = Button(this).apply {
-            text = "■ STOP Eagle"
-            setBackgroundColor(Color.rgb(198, 40, 40))
-            setTextColor(Color.WHITE)
-            setOnClickListener { ScreenPolicy.stopped.set(true) }
-        }
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.END; y = 160 }
-        runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).addView(button, params); stopButton = button }
     }
 
     /** Visible elements of the active window, numbered from 1 (DroidRun Portal traversal, simplified). */

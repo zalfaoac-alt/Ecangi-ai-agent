@@ -22,6 +22,6 @@ class ScreenModule(context: Context) : AgentModule {
     override val androidPermissions = emptyList<String>()
     override val tools: List<NativeTool> = screenTools.all
     override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
-    override fun start() { ScreenPolicy.stopped.set(false) }
-    override fun stop() { ScreenPolicy.stopped.set(true) }
+    override fun start() { ScreenPolicy.resume() }
+    override fun stop() { ScreenPolicy.stopAll() }
 }

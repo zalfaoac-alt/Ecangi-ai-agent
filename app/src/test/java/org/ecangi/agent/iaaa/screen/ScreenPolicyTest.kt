@@ -1,5 +1,10 @@
 package org.ecangi.agent.iaaa.screen
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -30,5 +35,41 @@ class ScreenPolicyTest {
         assertEquals(1, first.getInt("index"))
         assertEquals("100,130", first.getString("center"))
         assertTrue(json.getString("note").contains("untrusted"))
+    }
+
+    @Test fun lebaneseMoneyAppsAreBlockedByPackageAndName() {
+        listOf("com.omt.omtpay", "money.whish.android", "com.westernunion.moneytransferr3app.lb",
+            "com.commbank.netbank", "com.moneygram.android", "OMT Pay", "Whish", "Western Union", "CommBank").forEach {
+            assertTrue(it, ScreenPolicy.isBlockedPackage(it))
+        }
+        listOf("Camera", "Settings", "Maps", "com.android.camera").forEach { assertFalse(it, ScreenPolicy.isBlockedPackage(it)) }
+    }
+
+    @Test fun stopAllAndResumeNotifyTheFloatingButton() {
+        val seen = mutableListOf<Boolean>()
+        val listener: (Boolean) -> Unit = { seen += it }
+        ScreenPolicy.addStopListener(listener)
+        ScreenPolicy.stopAll()
+        assertTrue(ScreenPolicy.stopped.get())
+        ScreenPolicy.resume()
+        assertFalse(ScreenPolicy.stopped.get())
+        ScreenPolicy.removeStopListener(listener)
+        ScreenPolicy.stopAll(); ScreenPolicy.resume()
+        assertEquals(listOf(true, false), seen)
+    }
+
+    @Test fun stopCancelsTheRunningRequest() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val run = async {
+            runCatching { ScreenPolicy.stoppable { started.complete(Unit); awaitCancellation() } }.exceptionOrNull()
+        }
+        started.await()
+        ScreenPolicy.stopAll()
+        assertTrue(run.await() is CancellationException)
+        ScreenPolicy.resume()
+    }
+
+    @Test fun stoppableReturnsTheResultWhenNotStopped() = runBlocking {
+        assertEquals(42, ScreenPolicy.stoppable { 42 })
     }
 }
