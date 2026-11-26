@@ -75,4 +75,15 @@ class ResearchNeedTest {
             assertEquals(it, false, ResearchNeed.requiresResearch(it))
         }
     }
+
+    @Test fun taskRoutes() {
+        assertEquals(ResearchNeed.Route.CLARIFY, ResearchNeed.route("هل انت على اطلاع بما يجري الان", false, false))
+        assertEquals(ResearchNeed.Route.CLARIFY, ResearchNeed.route("Are you aware of what is happening now?", false, false))
+        assertEquals(ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.route("ما آخر أخبار الانتخابات في لبنان؟", false, false))
+        assertEquals(ResearchNeed.Route.ATTACHMENT, ResearchNeed.route("اقرأ الملف", true, false))
+        assertEquals(ResearchNeed.Route.ATTACHMENT, ResearchNeed.route("lis le fichier et cherche la population de Lyon", true, false))
+        assertEquals(ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.route("وصيدا؟", false, true))
+        assertEquals(ResearchNeed.Route.RESEARCH_WEAK, ResearchNeed.route("Why do birds migrate?", false, false))
+        assertEquals(ResearchNeed.Route.CHAT, ResearchNeed.route("Hello!", false, false))
+    }
 }

@@ -12,9 +12,26 @@ internal object ResearchNeed {
     private val interrogative = Regex("""^(?:what|who|when|where|which|how|why|ما|ماذا|من|متى|أين|كم|كيف|هل|أي|لماذا|que|qui|quand|où|combien|comment|quel|quelle)(?:\s|$)""")
     private val followUp = Regex("""^(?:and|et|وماذا عن|وماذا|و)\s*[^?؟.!]{1,60}[?؟]$""")
     private val correction = Regex("""\b(?:wrong|not correct|incorrect|i think it was|actually|faux|je pense que|en fait)\b|(?:خطأ|غير صحيح|ليس صحيحاً|ليس صحيحا|أظن أنه)""")
-    fun requiresResearch(question: String): Boolean {
+    enum class Route { CHAT, CLARIFY, RESEARCH_STRONG, RESEARCH_WEAK, ATTACHMENT }
+    private val vagueCue = Regex("""\b(?:now|today|news|happening|maintenant|aujourd'hui|actualités|se passe)\b|(?:الآن|الان|اليوم|أخبار|اخبار|يجري|يصير)""")
+    private val vagueWords = setOf("are", "is", "you", "aware", "of", "what", "the", "it", "going", "on", "do", "know", "can", "tell", "me", "now", "today", "news", "happening", "about", "هل", "انت", "أنت", "على", "اطلاع", "إطلاع", "بما", "ما", "يجري", "الآن", "الان", "اليوم", "أخبار", "اخبار", "شو", "عم", "يصير", "في", "est", "ce", "que", "tu", "vous", "êtes", "au", "courant", "de", "qui", "se", "passe", "maintenant", "aujourd'hui", "actualités")
+    private val extraFacts = Regex("""\b(?:area|rate|capital|who is|superficie|taux|capitale)\b|(?:مساحة|معدل|عاصمة)""")
+    private fun vague(q: String): Boolean =
+        vagueCue.containsMatchIn(q) && Regex("""[\p{L}\p{M}']+""").findAll(q)
+            .all { it.value in vagueWords } && q.none { it.isDigit() }
+
+    fun route(question: String, hasAttachment: Boolean, previousWasResearch: Boolean): Route {
+        if (hasAttachment) return Route.ATTACHMENT
         val q = question.trim().lowercase(java.util.Locale.ROOT)
-        if (q.isEmpty() || direct.matches(q) || self.matches(q) || stable.matches(q) || creative.containsMatchIn(q) || memory.containsMatchIn(q) || arithmetic.matches(q)) return false
-        return correction.containsMatchIn(q) || q.endsWith('?') || q.endsWith('؟') || interrogative.containsMatchIn(q) || facts.containsMatchIn(q) || followUp.matches(q) || q.any { it.isDigit() }
+        if (q.isEmpty() || direct.matches(q) || self.matches(q) || stable.matches(q) || creative.containsMatchIn(q) || memory.containsMatchIn(q) || arithmetic.matches(q)) return Route.CHAT
+        if (vague(q)) return Route.CLARIFY
+        if (correction.containsMatchIn(q) || facts.containsMatchIn(q) || extraFacts.containsMatchIn(q) ||
+            followUp.matches(q) || q.any { it.isDigit() } ||
+            (previousWasResearch && q.length <= 60)) return Route.RESEARCH_STRONG
+        if (q.endsWith('?') || q.endsWith('؟') || interrogative.containsMatchIn(q)) return Route.RESEARCH_WEAK
+        return Route.CHAT
     }
+
+    fun requiresResearch(question: String): Boolean =
+        route(question, false, false) in setOf(Route.RESEARCH_STRONG, Route.RESEARCH_WEAK)
 }
