@@ -56,4 +56,12 @@ class ChatPromptsTest {
         assertTrue(p.contains("Each quote must be the full sentence or table row that contains the figure and says what it measures (at least 40 characters), copied exactly. Never quote a number alone."))
         assertFalse(p.contains("at least 20 characters"))
     }
+
+    @Test fun clarificationIsARealQuestionAndTranslationsAreIntroduced() {
+        val p = ChatPrompts.system("CAPS", "2026-11-26", "Asia/Beirut")
+        assertTrue(p.contains("ending with a question mark ('?' or the Arabic '؟')"))
+        assertTrue(p.contains("do not search: reply with one short question"))
+        assertTrue(p.contains("For a translation request, introduce the translation"))
+        assertTrue(p.contains("Answer from attached content only"))
+    }
 }
