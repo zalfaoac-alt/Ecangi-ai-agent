@@ -108,8 +108,7 @@ class NativeToolOrchestrator(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (observations.isEmpty()) throw e
-                return ToolLimitEnding.partialAnswer(observations, round, "Model request failed: ${e.javaClass.simpleName}", permissions, ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt)))
+                return ProviderFailure.answer(prompt, round)
             }
             if (reply.finishReason == "length") {
                 if (requireTool != null && !requiredSucceeded)
@@ -118,7 +117,7 @@ class NativeToolOrchestrator(
                     .put("content", if (envelopeMode) ChatPrompts.truncatedRetry() else IAAAPrompts.truncatedReply()))
                 val revision = try { provider.complete(shorter, JSONArray(), "none") }
                     catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { ModelTurn(null, finishReason = "length") }
+                    catch (_: Exception) { return ProviderFailure.answer(prompt, round + 1) }
                 val revised = revision.content?.trim().orEmpty()
                 val safe = if (revision.finishReason == "length" || revision.toolCalls.isNotEmpty() ||
                     revised.isEmpty()) AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER else revised
@@ -130,7 +129,7 @@ class NativeToolOrchestrator(
                     throw IllegalStateException("Required tool was not executed: $requireTool")
                 }
                 val text = reply.content?.trim().orEmpty()
-                if (text.isEmpty()) return ToolLimitEnding.partialAnswer(observations, round, "The model returned an empty response", permissions, ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt)))
+                if (text.isEmpty()) return ProviderFailure.answer(prompt, round)
                 if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {
                     if (!memoryCorrectionSent && round < maxRounds && ActionPolicy.asksToRemember(ActionPolicy.userQuestion(prompt)) &&
                         observations.none { it.name == "remember" }) {
@@ -169,7 +168,7 @@ class NativeToolOrchestrator(
                 val jsonPath = text.contains('[') && text.contains(']') ||
                     text.trimStart().startsWith("```")
                 if (!jsonPath) return AgentAnswer(text, observations.toList(), round)
-                val checked = verification.verifyWithSingleRetry(text, sources, retry = { reason ->
+                val checked = try { verification.verifyWithSingleRetry(text, sources, retry = { reason ->
                     val corrected = JSONArray(messages.toString())
                     corrected.put(JSONObject().put("role", "assistant").put("content", text))
                     corrected.put(JSONObject().put("role", "user").put("content",
@@ -180,11 +179,11 @@ class NativeToolOrchestrator(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
-                        ModelTurn(text)
+                        throw ProviderFailure.Exception()
                     }
                     if (revision.finishReason == "length") AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER
                     else if (revision.toolCalls.isNotEmpty()) "" else revision.content?.trim().orEmpty()
-                })
+                }) } catch (_: ProviderFailure.Exception) { return ProviderFailure.answer(prompt, round + 1) }
                 return AgentAnswer(checked.raw, observations.toList(),
                     round + checked.retries)
             }
@@ -225,6 +224,7 @@ class NativeToolOrchestrator(
         messages: JSONArray, observations: List<ToolExecutionRecord>, rounds: Int,
         reason: String, prompt: String, requiredSatisfied: Boolean
     ): AgentAnswer {
+        if (prompt.startsWith("User question: ")) return ProviderFailure.answer(prompt, rounds)
         val finalMessages = JSONArray(messages.toString()).put(JSONObject().put("role", "user")
             .put("content", ToolLimitEnding.FINAL_INSTRUCTION))
         val reply = try { provider.complete(finalMessages, JSONArray(), "none") }
@@ -244,7 +244,9 @@ class NativeToolOrchestrator(
 
     private suspend fun finishLanguage(messages: JSONArray, prompt: String, text: String,
         observations: List<ToolExecutionRecord>, rounds: Int): AgentAnswer {
-        val kept = EnvelopeReplyGuard.finalize(provider, messages, ActionPolicy.userQuestion(prompt), text)
+        val kept = try { EnvelopeReplyGuard.finalize(provider, messages, ActionPolicy.userQuestion(prompt), text, failClosed = true) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { return ProviderFailure.answer(prompt, rounds + 1) }
         return AgentAnswer(kept.text, observations.toList(), rounds + kept.extraRounds)
     }
 

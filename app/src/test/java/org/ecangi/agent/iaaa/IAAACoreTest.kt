@@ -175,8 +175,8 @@ class IAAACoreTest {
     @Test fun emptyFinalResponseRecoversWithoutCrashing() = runBlocking {
         val provider = ScriptedProvider(listOf(ModelTurn("  ")))
         val result = core(provider).run("research")
-        assertTrue(result.text.contains("empty response"))
-        assertTrue(result.text.contains("No usable research results"))
+        assertTrue(result.text.contains("connection problem"))
+        assertTrue(result.toolResults.isEmpty())
     }
 
     @Test fun roundLimitPreservesSourceEvidenceWithoutInventingConclusion() = runBlocking {
@@ -209,7 +209,7 @@ class IAAACoreTest {
         assertEquals("Verified synthesis with citations", result.text)
     }
 
-    @Test fun networkFailureAfterEvidenceReturnsPartialReport() = runBlocking {
+    @Test fun networkFailureAfterEvidenceReturnsNoExtracts() = runBlocking {
         val research = object : NativeTool {
             override val definition = ToolDefinition("web_search", "Search", JSONObject("""{"type":"object"}"""))
             override suspend fun execute(arguments: JSONObject): String =
@@ -226,9 +226,9 @@ class IAAACoreTest {
         val result = NativeToolOrchestrator(provider, listOf(research),
             mapOf("web_search" to ToolPermission.READ_ONLY)).run("research")
         assertEquals(4, provider.calls)
-        assertTrue(result.text.contains("Partial research only"))
-        assertTrue(result.text.contains("https://example.org/source-a"))
-        assertEquals(1, result.toolResults.size)
+        assertTrue(result.text.contains("connection problem"))
+        assertFalse(result.text.contains("https://example.org/source-a"))
+        assertTrue(result.toolResults.isEmpty())
     }
 
     @Test fun repeatedReadCallIsNotExecutedTwice() = runBlocking {

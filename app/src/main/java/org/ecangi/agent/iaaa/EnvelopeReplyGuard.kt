@@ -10,7 +10,7 @@ import org.json.JSONObject
 object EnvelopeReplyGuard {
     data class Kept(val text: String, val extraRounds: Int)
 
-    suspend fun ensure(provider: LLMProvider, messages: JSONArray, text: String): Kept {
+    suspend fun ensure(provider: LLMProvider, messages: JSONArray, text: String, failClosed: Boolean = false): Kept {
         val parsed = AnswerEnvelopeParser.parse(text)
         if (parsed is AnswerEnvelopeParser.Parsed.Ok) return Kept(text, 0)
         val reason = (parsed as AnswerEnvelopeParser.Parsed.Invalid).reason
@@ -21,7 +21,8 @@ object EnvelopeReplyGuard {
             provider.complete(corrected, JSONArray(), "none")
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (failClosed) throw e
             return Kept(text, 1)
         }
         val revised = when {
@@ -33,9 +34,9 @@ object EnvelopeReplyGuard {
     }
 
     /** Shared finalization: repair the envelope, then allow one language correction and repair. */
-    suspend fun finalize(provider: LLMProvider, messages: JSONArray, question: String, text: String): Kept {
+    suspend fun finalize(provider: LLMProvider, messages: JSONArray, question: String, text: String, failClosed: Boolean = false): Kept {
         if (text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER) return Kept(text, 0)
-        val kept = ensure(provider, messages, text)
+        val kept = ensure(provider, messages, text, failClosed)
         val parsed = AnswerEnvelopeParser.parse(kept.text) as? AnswerEnvelopeParser.Parsed.Ok
             ?: return kept
         val instruction = AnswerLanguage.correction(question, parsed.envelope.answer) ?: return kept
@@ -44,10 +45,10 @@ object EnvelopeReplyGuard {
             .put(JSONObject().put("role", "user").put("content", instruction))
         val reply = try { provider.complete(corrected, JSONArray(), "none") }
             catch (e: CancellationException) { throw e }
-            catch (_: Exception) { null }
+            catch (e: Exception) { if (failClosed) throw e else null }
         if (reply == null || reply.finishReason == "length" || reply.toolCalls.isNotEmpty())
             return Kept(kept.text, kept.extraRounds + 1)
-        val repaired = ensure(provider, corrected, reply.content?.trim().orEmpty())
+        val repaired = ensure(provider, corrected, reply.content?.trim().orEmpty(), failClosed)
         val candidate = AnswerEnvelopeParser.parse(repaired.text) as? AnswerEnvelopeParser.Parsed.Ok
         val accepted = candidate != null && candidate.envelope.mode == parsed.envelope.mode &&
             candidate.envelope.citations == parsed.envelope.citations &&
