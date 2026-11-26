@@ -10,6 +10,7 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.SourceSupportChecker
 import org.ecangi.agent.iaaa.ToolExecutionRecord
+import org.ecangi.agent.iaaa.cite.DeepAnalysis
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicInteger
@@ -29,7 +30,9 @@ class DeepResearchEngine(
     private val breadth: Int = 3,
     private val depth: Int = 2,
     private val pagesPerQuery: Int = 2,
-    private val maxPageChars: Int = 8000
+    private val maxPageChars: Int = 8000,
+    /** true when the first report is better backed than the revised one (ChatTurn::preferOriginal). */
+    private val preferOriginal: ((String, String, List<ToolExecutionRecord>) -> Boolean)? = null
 ) {
     data class Learning(val text: String, val sourceId: String, val url: String, val quote: String)
 
@@ -48,7 +51,26 @@ class DeepResearchEngine(
             .put(JSONObject().put("role", "user").put("content", DeepResearchPrompts.report(question, found)))
         val draft = complete(messages) ?: return null
         val kept = EnvelopeReplyGuard.finalize(provider, messages, question, draft)
-        return AgentAnswer(kept.text, synchronized(records) { records.toList() }, modelCalls.get() + kept.extraRounds)
+        val all = synchronized(records) { records.toList() }
+        val result = criticRound(messages, question, kept.text, all) ?: kept.text
+        return AgentAnswer(result, all, modelCalls.get() + kept.extraRounds)
+    }
+
+    /** The independent critic reviews the report once; a revision that is worse backed is discarded. */
+    private suspend fun criticRound(messages: JSONArray, question: String, report: String,
+                                    all: List<ToolExecutionRecord>): String? {
+        val answer = runCatching { JSONObject(report).optString("answer") }.getOrDefault("")
+        if (answer.isBlank()) return null
+        modelCalls.incrementAndGet()
+        val critique = DeepAnalysis.critique(provider, answer) ?: return null
+        val revisedMessages = JSONArray(messages.toString())
+            .put(JSONObject().put("role", "assistant").put("content", report))
+            .put(JSONObject().put("role", "user").put("content", critique +
+                "\nUse only the verified learnings above as evidence; drop any claim they do not support."))
+        val revised = complete(revisedMessages) ?: return null
+        val repaired = EnvelopeReplyGuard.finalize(provider, revisedMessages, question, revised).text
+        if (runCatching { JSONObject(repaired).optString("answer") }.getOrDefault("").isBlank()) return null
+        return if (preferOriginal?.invoke(report, repaired, all) == true) null else repaired
     }
 
     private suspend fun research(question: String, direction: String, width: Int, level: Int) {

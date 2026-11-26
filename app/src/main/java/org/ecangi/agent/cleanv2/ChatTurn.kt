@@ -88,7 +88,7 @@ object ChatTurn {
         val question = ActionPolicy.userQuestion(prompt)
         // R2: an explicit analysis request goes through the in-app deep research engine first.
         if (DeepAnalysis.isDeep(question) && !prompt.startsWith("User question: ")) {
-            val deep = try { DeepResearchEngine(provider, web, readWeb).run(question, system) }
+            val deep = try { DeepResearchEngine(provider, web, readWeb, preferOriginal = ::preferOriginal).run(question, system) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             if (deep != null) {
                 SelfObservation.observe(improvementLog, question, deep, backedShare(deep.text, deep.toolResults), prompt)

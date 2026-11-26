@@ -22,7 +22,8 @@ object DeepAnalysis {
 2. Prefer primary sources; note each figure's date and any contradiction between sources.
 3. Compute growth rates, shares, ratios and per-person figures with the arithmetic tool.
 4. Structure the answer with short headings in the owner's language: Summary (the direct answer first); Evidence (cited); Analysis (drivers, second-order effects, what would change the conclusion); New angles (1-3 non-obvious insights, each explicitly labelled as a hypothesis with its confidence low/medium/high and how to test it); Gaps (what could not be verified).
-5. Never present a hypothesis or an estimate as an established fact."""
+5. Never present a hypothesis or an estimate as an established fact.
+6. Treat a zero, a 0.0% or an empty table cell as possibly missing data, never as evidence of a change, unless the source says so in words."""
 
     private val DEEP = Regex("(?i)\\b(analy[sz]e|analysis|assess|evaluate|study|in[- ]depth|deep dive|strategy|" +
         "should i|recommend|pros and cons|report on|étudie|étude|évalue|stratégie|en profondeur|dois-je|recommand)" +
@@ -44,7 +45,8 @@ object DeepAnalysis {
             "You are a demanding, independent reviewer of a research report. List at most $MAX_POINTS concrete " +
                 "weaknesses, one per line starting with '- ': unsupported leaps, missing counter-evidence or " +
                 "alternative explanations, missing second-order effects, figures that should be computed, " +
-                "conventional conclusions the evidence does not force, hypotheses presented as facts. " +
+                "conventional conclusions the evidence does not force, hypotheses presented as facts, zeros or empty " +
+                "table cells read as real changes. " +
                 "Write in English. If the report has no serious weakness, reply exactly NONE."))
         .put(JSONObject().put("role", "user").put("content", "Report:\n" + answer.take(12_000)))
 

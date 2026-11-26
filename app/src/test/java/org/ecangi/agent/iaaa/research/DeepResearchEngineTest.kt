@@ -31,12 +31,15 @@ class DeepResearchEngineTest {
             .put(JSONObject().put("url", "https://example.org/$q/a")).put(JSONObject().put("url", "http://insecure.org/x"))).toString()
     }
 
-    private class Script : LLMProvider {
+    private class Script(val critic: Boolean = false) : LLMProvider {
         var calls = 0
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
             calls++
             val last = messages.getJSONObject(messages.length() - 1).getString("content")
             return ModelTurn(when {
+                critic && last.startsWith("Report:") -> "- The report ignores counter-evidence."
+                critic && last.contains("independent reviewer found") ->
+                    """{"mode":"research","answer":"Revised report.","citations":[]}"""
                 last.contains("Verified learnings") -> {
                     val id = Regex("sourceId: (\\S+)").find(last)!!.groupValues[1]
                     JSONObject().put("mode", "research").put("answer", "Solar capacity reached 1,081 MW in 2024 [1].")
@@ -79,4 +82,15 @@ class DeepResearchEngineTest {
         assertEquals(listOf("f"), ups)
         assertTrue(DeepResearchPrompts.parseExtract("no json").first.isEmpty())
     }
+
+    private fun withCritic(keepOriginal: Boolean): String = runBlocking {
+        DeepResearchEngine(Script(critic = true), searchTool(), readTool(), breadth = 1, depth = 1,
+            preferOriginal = { _, _, _ -> keepOriginal }).run("Analyze solar power in Lebanon", JSONArray())!!.text
+    }
+
+    @Test fun worseCriticRevisionIsDiscarded() =
+        assertTrue(JSONObject(withCritic(true)).getString("answer").startsWith("Solar capacity"))
+
+    @Test fun betterCriticRevisionIsKept() =
+        assertEquals("Revised report.", JSONObject(withCritic(false)).getString("answer"))
 }
