@@ -197,4 +197,15 @@ class CitedAnswerVerifierTest {
             listOf(Citation(1, sourceA, quoteA)), pageCheck)
         assertEquals(Status.UNVERIFIED, small.segments.single().status)
     }
+
+    @Test fun dateDayFromTheCitedPageIsSupported() {
+        val pageCheck = object : CitedAnswerVerifier.QuoteCheck {
+            override fun reasonOrNull(sourceId: String, quote: String) = check.reasonOrNull(sourceId, quote)
+            override fun pageNumbers(sourceId: String) = setOf("16", "2026")
+        }
+        val r = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
+            "On 16 September 2026 Greater Beirut had 2.4 million people [1]. The figure dates from 2026.",
+            listOf(Citation(1, sourceA, quoteA)), pageCheck)
+        assertEquals(listOf(Status.SUPPORTED, Status.DERIVED), r.segments.map { it.status })
+    }
 }

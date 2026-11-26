@@ -98,6 +98,9 @@ object CitedAnswerVerifier {
             }
         }
         val computed = computedNumbers.mapNotNull { NumberTokens.canonical(it) }.toSet()
+        var pagesCache: Set<String>? = null
+        fun allPages(): Set<String> = pagesCache ?: valid.values.mapNotNull { it.sourceId }.distinct()
+            .flatMap { quoteCheck.pageNumbers(it) }.toSet().also { pagesCache = it }
         val allQuoted = valid.values.flatMap { NumberTokens.extract(it.quote.orEmpty()) }.toSet()
         val segments = SentenceSplitter.split(answer).map { sentence ->
             val markers = MARKER.findAll(sentence).map { it.groupValues[1].toInt() }.distinct().toList()
@@ -113,15 +116,17 @@ object CitedAnswerVerifier {
                             val quoted = markers.flatMap { NumberTokens.extract(valid.getValue(it).quote.orEmpty()) }.toSet()
                             val pages = markers.mapNotNull { valid.getValue(it).sourceId }.distinct()
                                 .flatMap { quoteCheck.pageNumbers(it) }.toSet()
+                            val days = NumberMatch.dateDays(sentence)
                             if (numbers.all { it in computed || NumberMatch.match(it, sentence, quoted, 2) != null ||
-                                    (it in pages && NumberMatch.isContextFigure(it)) })
+                                    (it in pages && (NumberMatch.isContextFigure(it) || it in days)) })
                                 Segment(sentence, Status.SUPPORTED, markers, null)
                             else Segment(sentence, Status.UNVERIFIED, markers, "number_not_in_quote")
                         }
                     }
                 }
                 mode == Mode.RESEARCH && numbers.isNotEmpty() ->
-                    if (numbers.all { it in computed || NumberMatch.match(it, sentence, allQuoted, 3) != null })
+                    if (numbers.all { it in computed || NumberMatch.match(it, sentence, allQuoted, 3) != null ||
+                            (it in allPages() && (NumberMatch.isYearToken(it) || it in NumberMatch.dateDays(sentence))) })
                         Segment(sentence, Status.DERIVED, markers, "derived_from_cited")
                     else Segment(sentence, Status.UNVERIFIED, markers, "uncited_number")
                 else -> Segment(sentence, Status.PLAIN, markers, null)

@@ -28,4 +28,15 @@ class NumberTokensTest {
         assertEquals("Item", NumberTokens.stripListPrefix("- Item"))
         assertEquals("Built in 1990.", NumberTokens.stripListPrefix("Built in 1990."))
     }
+
+    @Test fun spaceGroupedThousandsAreOneNumber() {
+        assertEquals(setOf("519127", "2023"), NumberTokens.extract("519 127 habitants en 2023"))
+        assertEquals(setOf("1721721"), NumberTokens.extract("1\u00A0721\u00A0721"))
+        assertEquals(setOf("2017", "2023"), NumberTokens.extract("entre 2017 et 2023"))
+    }
+
+    @Test fun tableRankCellIsNotAFigure() {
+        assertEquals("| Lando Norris | +0.639 |", NumberTokens.stripListPrefix("| 2 | Lando Norris | +0.639 |"))
+        assertEquals("| 25 km2 | 266,000 |", NumberTokens.stripListPrefix("| 25 km2 | 266,000 |"))
+    }
 }

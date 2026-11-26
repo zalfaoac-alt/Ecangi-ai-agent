@@ -37,6 +37,18 @@ object NumberMatch {
         return isYear(v) || precision(v) >= 3
     }
 
+    private val MONTHS = Regex("(?i)\\b(\\d{1,2})(?:er|st|nd|rd|th)?\\s+(?:of\\s+)?(?:" +
+        "january|february|march|april|may|june|july|august|september|october|november|december|" +
+        "janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre|" +
+        "يناير|فبراير|مارس|أبريل|ابريل|مايو|يونيو|يوليو|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|" +
+        "كانون|شباط|آذار|اذار|نيسان|أيار|ايار|حزيران|تموز|آب|أيلول|ايلول|تشرين)")
+
+    /** Day numbers written as part of a date ("16 September", "26 نوفمبر"). */
+    fun dateDays(sentence: String): Set<String> =
+        MONTHS.findAll(NumberTokens.normalizeDigits(sentence)).mapNotNull { NumberTokens.canonical(it.groupValues[1]) }.toSet()
+
+    fun isYearToken(token: String): Boolean = token.toBigDecimalOrNull()?.let { isYear(it) } ?: false
+
     private fun isYear(v: BigDecimal): Boolean =
         v.stripTrailingZeros().scale() <= 0 && v >= BigDecimal(1800) && v <= BigDecimal(2100)
 

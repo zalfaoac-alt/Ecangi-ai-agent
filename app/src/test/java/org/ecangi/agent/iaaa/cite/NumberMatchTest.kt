@@ -46,4 +46,11 @@ class NumberMatchTest {
         assertFalse(NumberMatch.isContextFigure("8"))
         assertFalse(NumberMatch.isContextFigure("15"))
     }
+
+    @Test fun dateDaysAreRecognised() {
+        assertEquals(setOf("16"), NumberMatch.dateDays("raised at the 16 September 2026 meeting"))
+        assertEquals(setOf("26"), NumberMatch.dateDays("اليوم (26 نوفمبر 2026)"))
+        assertEquals(setOf("1"), NumberMatch.dateDays("prévue le 1er décembre"))
+        assertEquals(emptySet<String>(), NumberMatch.dateDays("8 candidates in 2026"))
+    }
 }
