@@ -120,6 +120,11 @@ object CitedAnswerVerifier {
                             if (numbers.all { it in computed || NumberMatch.match(it, sentence, quoted, 2) != null ||
                                     (it in pages && (NumberMatch.isContextFigure(it) || it in days)) })
                                 Segment(sentence, Status.SUPPORTED, markers, null)
+                            // The figure is verbatim in another verified quote of this answer: wrongly numbered,
+                            // still backed by evidence, so it counts as derived, not as supported.
+                            else if (numbers.all { it in computed || it in quoted || it in allQuoted ||
+                                    (it in pages && (NumberMatch.isContextFigure(it) || it in days)) })
+                                Segment(sentence, Status.DERIVED, markers, "number_in_other_citation")
                             else Segment(sentence, Status.UNVERIFIED, markers, "number_not_in_quote")
                         }
                     }

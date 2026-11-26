@@ -208,4 +208,11 @@ class CitedAnswerVerifierTest {
             listOf(Citation(1, sourceA, quoteA)), pageCheck)
         assertEquals(listOf(Status.SUPPORTED, Status.DERIVED), r.segments.map { it.status })
     }
+
+    @Test fun swappedCitationNumbersAreDerivedNotSupported() {
+        val r = verify("Beirut has 2.4 million people [2]. Its area is 200 square kilometres [1].",
+            listOf(Citation(1, sourceA, quoteA), Citation(2, sourceA, quoteB)))
+        assertEquals(listOf(Status.DERIVED, Status.DERIVED), r.segments.map { it.status })
+        assertEquals("number_in_other_citation", r.segments[0].reason)
+    }
 }

@@ -19,11 +19,15 @@ class RevisionRoundTest {
     }
 
     @Test fun belowThresholdNeedsNoRevision() {
-        assertNull(RevisionRound.request(result(1, 10)))
+        assertNull(RevisionRound.request(result(1, 20)))
     }
 
     @Test fun exactThresholdNeedsNoRevision() {
-        assertNull(RevisionRound.request(result(2, 10)))
+        assertNull(RevisionRound.request(result(1, 10)))
+    }
+
+    @Test fun moreThanTenPercentFailingIsRevised() {
+        assertNotNull(RevisionRound.request(result(2, 10)))
     }
 
     @Test fun emptyFactsNeedNoRevision() {
