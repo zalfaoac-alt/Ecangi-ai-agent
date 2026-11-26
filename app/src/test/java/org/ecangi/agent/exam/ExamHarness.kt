@@ -177,7 +177,8 @@ class ExamHarness(
     private fun deepEngine(provider: LLMProvider, dir: File, log: MutableList<JSONObject>) =
         org.ecangi.agent.iaaa.research.DeepResearchEngine(provider, LoggedTool(WebSearchNativeTool(), log),
             LoggedTool(ModelProviderFactory.createReadWebTool(SourceLedger(dir)), log),
-            preferOriginal = ChatTurn::preferOriginal)
+            preferOriginal = ChatTurn::preferOriginal,
+            exa = org.ecangi.agent.iaaa.research.ExaPages({ System.getenv("EXA_API_KEY").orEmpty() }, SourceLedger(dir)))
 
     private fun systemMessages(dir: File, memory: SovereignMemory): JSONArray {
         val zone = java.time.ZoneId.of("Asia/Beirut")

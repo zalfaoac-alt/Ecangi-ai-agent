@@ -1,4 +1,4 @@
-only=all
+only=deep
 judge=1
 enforce=0
-run=24
+run=25

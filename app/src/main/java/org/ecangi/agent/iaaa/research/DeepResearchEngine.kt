@@ -34,7 +34,9 @@ class DeepResearchEngine(
     /** true when the first report is better backed than the revised one (ChatTurn::preferOriginal). */
     private val preferOriginal: ((String, String, List<ToolExecutionRecord>) -> Boolean)? = null,
     /** Off in the app: exam 24 showed the critic round stripping deep reports (judge 0.32-0.40). */
-    private val critic: Boolean = false
+    private val critic: Boolean = false,
+    /** Exa search with page text (owner's key); without a key the keyless search + page reads are used. */
+    private val exa: ExaPages? = null
 ) {
     data class Learning(val text: String, val sourceId: String, val url: String, val quote: String)
 
@@ -107,6 +109,16 @@ class DeepResearchEngine(
     data class Page(val sourceId: String, val url: String, val text: String)
 
     private suspend fun readTopResults(query: String): List<Page> {
+        exa?.takeIf { it.enabled }?.search(query, pagesPerQuery + 1)?.let { hits ->
+            synchronized(records) { records += ToolExecutionRecord("deep-" + ids.incrementAndGet(), "web_search", true,
+                JSONObject().put("query", query).put("source", "exa").put("results", hits.size).toString()) }
+            val pages = hits.filter { synchronized(visited) { visited.add(it.url) } }.take(pagesPerQuery).mapNotNull { hit ->
+                val out = exa.record(hit) ?: return@mapNotNull null
+                synchronized(records) { records += ToolExecutionRecord("deep-" + ids.incrementAndGet(), "read_web_page", true, out) }
+                Page(JSONObject(out).getString("sourceId"), hit.url, JSONObject(out).getString("text"))
+            }
+            if (pages.isNotEmpty()) return pages
+        }
         val raw = tool(search, JSONObject().put("query", query.take(200))) ?: return emptyList()
         val urls = runCatching { JSONObject(raw).optJSONArray("results") ?: JSONArray() }.getOrDefault(JSONArray())
             .let { rows -> (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.optString("url") } }

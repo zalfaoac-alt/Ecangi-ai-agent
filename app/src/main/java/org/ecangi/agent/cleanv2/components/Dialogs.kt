@@ -125,6 +125,9 @@ fun ChatSettingsDialog(
                 OptionalKeyField("Tavily", "Tavily web search — optional, better sources (free plan: tavily.com)")
                 Text("Search words are sent to Tavily when this key is saved.")
                 TextButton(onClick = { showProposals = true }) { Text("اقتراحات التحسين / Improvements") }
+                Spacer(Modifier.height(12.dp))
+                OptionalKeyField("Exa", "Exa web search for deep research — optional (free monthly credit: exa.ai)")
+                Text("Search words are sent to Exa when this key is saved.")
             }
         },
         confirmButton = { TextButton(onClick = onSave) { Text("Save") } },
