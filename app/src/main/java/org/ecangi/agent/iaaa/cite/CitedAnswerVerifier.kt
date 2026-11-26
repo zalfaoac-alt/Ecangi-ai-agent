@@ -4,7 +4,8 @@ package org.ecangi.agent.iaaa.cite
  * Industry pattern (Claude, ChatGPT, Perplexity): prose answer with [n] markers plus a separate
  * citation list. Ignacio is stricter: a cited sentence is SUPPORTED only when every retained quote is
  * verbatim in a source read in this request AND every number in the sentence appears in its quotes
- * (or in an arithmetic-tool result). A research sentence without markers whose numbers all appear in
+ * (exactly, rounded to the shown precision, or as a difference, ratio or percentage of two quoted
+ * numbers: see NumberMatch) or in an arithmetic-tool result. A research sentence without markers whose numbers all appear in
  * this answer's verified quotes is DERIVED (a summary of cited figures); any other uncited number is
  * UNVERIFIED.
  */
@@ -45,6 +46,9 @@ object CitedAnswerVerifier {
          */
         fun sourceFor(quote: String): String? = null
         fun expand(sourceId: String, quote: String): String = quote
+
+        /** Numbers present anywhere in that page (canonical tokens); used only for years and long figures. */
+        fun pageNumbers(sourceId: String): Set<String> = emptySet()
     }
 
     private val MARKER = Regex("\\[(\\d{1,2})]")
@@ -107,14 +111,17 @@ object CitedAnswerVerifier {
                         unknown != null -> Segment(sentence, Status.UNVERIFIED, markers, "unknown_citation")
                         else -> {
                             val quoted = markers.flatMap { NumberTokens.extract(valid.getValue(it).quote.orEmpty()) }.toSet()
-                            if (numbers.all { it in quoted || it in computed })
+                            val pages = markers.mapNotNull { valid.getValue(it).sourceId }.distinct()
+                                .flatMap { quoteCheck.pageNumbers(it) }.toSet()
+                            if (numbers.all { it in computed || NumberMatch.match(it, sentence, quoted, 2) != null ||
+                                    (it in pages && NumberMatch.isContextFigure(it)) })
                                 Segment(sentence, Status.SUPPORTED, markers, null)
                             else Segment(sentence, Status.UNVERIFIED, markers, "number_not_in_quote")
                         }
                     }
                 }
                 mode == Mode.RESEARCH && numbers.isNotEmpty() ->
-                    if (numbers.all { it in allQuoted || it in computed })
+                    if (numbers.all { it in computed || NumberMatch.match(it, sentence, allQuoted, 3) != null })
                         Segment(sentence, Status.DERIVED, markers, "derived_from_cited")
                     else Segment(sentence, Status.UNVERIFIED, markers, "uncited_number")
                 else -> Segment(sentence, Status.PLAIN, markers, null)

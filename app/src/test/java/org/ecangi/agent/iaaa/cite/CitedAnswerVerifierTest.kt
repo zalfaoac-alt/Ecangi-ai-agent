@@ -174,4 +174,27 @@ class CitedAnswerVerifierTest {
         assertEquals(first, r.rejected.getValue(1))
         assertTrue(r.validCitations.isEmpty())
     }
+
+    @Test fun roundedFigureWithScaleWordIsSupported() {
+        val accepting = CitedAnswerVerifier.QuoteCheck { _, _ -> null }
+        val r = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
+            "Lebanon has about 5.9 million people [1].",
+            listOf(Citation(1, sourceA, "Lebanon 2026 population is estimated at 5,897,467 people.")), accepting)
+        assertEquals(Status.SUPPORTED, r.segments.single().status)
+    }
+
+    @Test fun yearOrLongFigureFromTheCitedPageIsSupportedButSmallCountIsNot() {
+        val pageCheck = object : CitedAnswerVerifier.QuoteCheck {
+            override fun reasonOrNull(sourceId: String, quote: String) = check.reasonOrNull(sourceId, quote)
+            override fun pageNumbers(sourceId: String) = setOf("2019", "433249", "7")
+        }
+        val ok = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
+            "In 2019 Beirut had 433,249 residents and 2.4 million in the metro area [1].",
+            listOf(Citation(1, sourceA, quoteA)), pageCheck)
+        assertEquals(Status.SUPPORTED, ok.segments.single().status)
+        val small = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
+            "Greater Beirut has 2.4 million people in 7 districts [1].",
+            listOf(Citation(1, sourceA, quoteA)), pageCheck)
+        assertEquals(Status.UNVERIFIED, small.segments.single().status)
+    }
 }

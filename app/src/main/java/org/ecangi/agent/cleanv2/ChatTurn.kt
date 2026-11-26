@@ -9,6 +9,8 @@ import org.ecangi.agent.iaaa.cite.CapabilityManifest
 import org.ecangi.agent.iaaa.cite.ChatAnswerAssembler
 import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
+import org.ecangi.agent.iaaa.cite.NumberTokens
+import org.ecangi.agent.iaaa.cite.QuoteWidening
 import org.ecangi.agent.iaaa.cite.VerificationCodec
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.tools.*
@@ -134,8 +136,14 @@ object ChatTurn {
                         .findAll(line).map { it.value.trim() }
                 }
                 return candidates.firstOrNull { it.length <= 300 && it.contains(quote) &&
-                    checker.checkLiteralQuote(sourceId, it, sources).status == "SUPPORTED" } ?: quote
+                    checker.checkLiteralQuote(sourceId, it, sources).status == "SUPPORTED" }
+                    ?: QuoteWidening.widen(page, quote) {
+                        checker.checkLiteralQuote(sourceId, it, sources).status == "SUPPORTED" } ?: quote
             }
+
+            private val numbersByPage = mutableMapOf<String, Set<String>>()
+            override fun pageNumbers(sourceId: String): Set<String> =
+                numbersByPage.getOrPut(sourceId) { sources[sourceId]?.let { NumberTokens.extract(it) } ?: emptySet() }
         }
         return if (text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER)
             ChatAnswerAssembler.Outcome.Legacy(text)
