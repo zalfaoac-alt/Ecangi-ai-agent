@@ -24,6 +24,18 @@ object DeepAnalysis {
 4. Structure the answer with short headings in the owner's language: Summary (the direct answer first); Evidence (cited); Analysis (drivers, second-order effects, what would change the conclusion); New angles (1-3 non-obvious insights, each explicitly labelled as a hypothesis with its confidence low/medium/high and how to test it); Gaps (what could not be verified).
 5. Never present a hypothesis or an estimate as an established fact."""
 
+    private val DEEP = Regex("(?i)\\b(analy[sz]e|analysis|assess|evaluate|study|in[- ]depth|deep dive|strategy|" +
+        "should i|recommend|pros and cons|report on|étudie|étude|évalue|stratégie|en profondeur|dois-je|recommand)" +
+        "|(?:ادرس|حلّل|حلل|تحليل|قيّم|دراسة|تقرير|استراتيجية|بعمق|معمّق|أنصح|توصي|إيجابيات وسلبيات)")
+
+    /** Only an explicit request for analysis gets the method and the critic; simple facts stay simple. */
+    fun isDeep(question: String): Boolean = DEEP.containsMatchIn(question)
+
+    /** Adds the method as one more system message for a deep request; other requests are unchanged. */
+    fun systemFor(question: String, base: JSONArray): JSONArray =
+        if (!isDeep(question)) base
+        else JSONArray(base.toString()).put(JSONObject().put("role", "system").put("content", METHOD))
+
     fun needsCritic(answer: String, factualCount: Int): Boolean =
         factualCount >= MIN_FACTUAL || answer.length >= MIN_CHARS
 
@@ -56,6 +68,7 @@ object DeepAnalysis {
         val lines = points(reply) ?: return null
         return "An independent reviewer found these weaknesses in your analysis. Address each one: research " +
             "further where needed, keep every verified citation, and label hypotheses as hypotheses:\n" +
-            lines.joinToString("\n") + "\nAnswer with the same JSON envelope."
+            lines.joinToString("\n") + "\nNever mention this review, a reviewer or a critic in the answer. " +
+            "Answer with the same JSON envelope."
     }
 }

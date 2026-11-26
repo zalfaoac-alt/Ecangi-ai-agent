@@ -76,10 +76,10 @@ object ChatTurn {
         val readWeb = ModelProviderFactory.createReadWebTool(SourceLedger(context.filesDir))
         val tools = listOf(arithmetic, web, readWeb, read, save, remember, recall, forget, readDoc, clock)
         val registry = ModuleRegistry.forApp(context)
-        val system = systemMessages(
+        val system = DeepAnalysis.systemFor(ActionPolicy.userQuestion(prompt), systemMessages(
             (tools + registry.enabledTools().map { it.tool }).map { it.definition.name to it.definition.description },
             registry.rows.value.filter { it.enabled }.map { it.name },
-            java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id)
+            java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id))
         val provider = ModelProviderFactory.create(context)
         val answer = NativeToolOrchestrator(
             provider,
@@ -98,7 +98,7 @@ object ChatTurn {
                 readWeb.definition.name to ToolPermission.READ_ONLY
             ),
             approvals,
-            reviewer = reviewerFor(provider),
+            reviewer = reviewerFor(provider, ActionPolicy.userQuestion(prompt)),
             preferOriginal = ::preferOriginal
         ).run(prompt, historyContext(previous, runCatching { SourceLedger(context.filesDir).list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
         // A provider failure is not an answer: the screen marks the bubble "not sent" and offers Retry.
@@ -134,8 +134,9 @@ object ChatTurn {
     }
 
     /** The app's reviewer: citation revision, plus the independent critic for long research reports (R1). */
-    fun reviewerFor(provider: LLMProvider): suspend (String, List<ToolExecutionRecord>) -> String? = { text, records ->
-        listOfNotNull(review(text, records), deepCritique(provider, text, records))
+    fun reviewerFor(provider: LLMProvider, question: String): suspend (String, List<ToolExecutionRecord>) -> String? = { text, records ->
+        listOfNotNull(review(text, records),
+            if (DeepAnalysis.isDeep(question)) deepCritique(provider, text, records) else null)
             .takeIf { it.isNotEmpty() }?.joinToString("\n\n")
     }
 

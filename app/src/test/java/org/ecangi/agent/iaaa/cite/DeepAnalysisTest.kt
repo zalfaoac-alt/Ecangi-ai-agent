@@ -44,6 +44,28 @@ class DeepAnalysisTest {
     @Test fun methodLabelsHypothesesAndAsksForCounterEvidence() {
         assertTrue(DeepAnalysis.METHOD.contains("evidence against the obvious answer"))
         assertTrue(DeepAnalysis.METHOD.contains("labelled as a hypothesis"))
-        assertTrue(ChatPrompts.system("CAPS", "2026-11-26", "Asia/Beirut").contains(DeepAnalysis.METHOD))
+        assertFalse(ChatPrompts.system("CAPS", "2026-11-26", "Asia/Beirut").contains(DeepAnalysis.METHOD))
+    }
+
+    @Test fun onlyExplicitAnalysisRequestsAreDeep() {
+        assertTrue(DeepAnalysis.isDeep("ادرس وضع الطاقة الشمسية في لبنان في تقرير مختصر"))
+        assertTrue(DeepAnalysis.isDeep("Analyze how Lebanon's electricity supply changed between 2019 and 2024."))
+        assertTrue(DeepAnalysis.isDeep("Dois-je investir dans l'immobilier à Beyrouth ?"))
+        assertFalse(DeepAnalysis.isDeep("كم عدد سكان لبنان حسب أحدث تقدير للأمم المتحدة؟"))
+        assertFalse(DeepAnalysis.isDeep("Compare the monthly minimum wage in France, Spain and Germany in 2025."))
+    }
+
+    @Test fun methodIsAddedAsASystemMessageOnlyForDeepRequests() {
+        val base = JSONArray().put(org.json.JSONObject().put("role", "system").put("content", "base"))
+        assertEquals(1, DeepAnalysis.systemFor("What is the capital of France?", base).length())
+        val deep = DeepAnalysis.systemFor("Analyze the Lebanese banking crisis", base)
+        assertEquals(2, deep.length())
+        assertEquals(DeepAnalysis.METHOD, deep.getJSONObject(1).getString("content"))
+        assertEquals(1, base.length())
+    }
+
+    @Test fun critiqueForbidsMentioningTheReviewer() = runBlocking {
+        val message = DeepAnalysis.critique(Fixed("- Missing counter-evidence."), "Report")!!
+        assertTrue(message.contains("Never mention this review"))
     }
 }

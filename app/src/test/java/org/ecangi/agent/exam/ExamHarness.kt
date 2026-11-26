@@ -9,6 +9,7 @@ import okhttp3.Response
 import org.ecangi.agent.cleanv2.ChatTurn
 import org.ecangi.agent.iaaa.*
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
+import org.ecangi.agent.iaaa.cite.DeepAnalysis
 import org.ecangi.agent.iaaa.tools.ClockNativeTool
 import org.ecangi.agent.iaaa.tools.ForgetNativeTool
 import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
@@ -124,8 +125,8 @@ class ExamHarness(
             val executed = mutableListOf<JSONObject>()
             val (outcome, detail) = try {
                 val response = withTimeout(TURN_TIMEOUT_MS) {
-                    orchestrator(provider, dir, memory, approvals, executed).run(prompt(turn), history.takeLast(10),
-                        systemMessages = systemMessages(dir, memory), envelopeMode = true)
+                    orchestrator(provider, dir, memory, approvals, executed, turn.text).run(prompt(turn), history.takeLast(10),
+                        systemMessages = DeepAnalysis.systemFor(turn.text, systemMessages(dir, memory)), envelopeMode = true)
                 }
                 if (ProviderFailure.isFailure(response, prompt(turn)))
                     throw java.io.IOException("AI provider request failed")
@@ -162,11 +163,11 @@ class ExamHarness(
     }
 
     private fun orchestrator(provider: LLMProvider, dir: File, memory: SovereignMemory, approvals: ToolAuthorization,
-                             log: MutableList<JSONObject>): NativeToolOrchestrator {
+                             log: MutableList<JSONObject>, question: String): NativeToolOrchestrator {
         val pairs = toolsWithPermissions(dir, memory)
         return NativeToolOrchestrator(provider, pairs.map { LoggedTool(it.first, log) },
             pairs.associate { it.first.definition.name to it.second }, approvals,
-            reviewer = ChatTurn.reviewerFor(provider), preferOriginal = ChatTurn::preferOriginal)
+            reviewer = ChatTurn.reviewerFor(provider, question), preferOriginal = ChatTurn::preferOriginal)
     }
 
     private fun systemMessages(dir: File, memory: SovereignMemory): JSONArray {
