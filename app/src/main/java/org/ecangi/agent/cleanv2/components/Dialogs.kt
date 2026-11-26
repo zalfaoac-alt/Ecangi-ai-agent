@@ -118,10 +118,10 @@ fun ChatSettingsDialog(
                 }) { Text("Save Gemini key") }
                 if (geminiStatus.isNotBlank()) Text(geminiStatus)
                 Text("Images are analyzed by Gemini; descriptions are sent to DeepSeek.")
+                TextButton(onClick = { showModules = true }) { Text("الوحدات / Modules") }
                 Spacer(Modifier.height(12.dp))
                 OptionalKeyField("Tavily", "Tavily web search — optional, better sources (free plan: tavily.com)")
                 Text("Search words are sent to Tavily when this key is saved.")
-                TextButton(onClick = { showModules = true }) { Text("الوحدات / Modules") }
             }
         },
         confirmButton = { TextButton(onClick = onSave) { Text("Save") } },
