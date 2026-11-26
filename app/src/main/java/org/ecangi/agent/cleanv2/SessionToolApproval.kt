@@ -3,6 +3,7 @@ package org.ecangi.agent.cleanv2
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.ecangi.agent.iaaa.apps.ApprovalPreview
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.ToolAuthorization
 import org.json.JSONObject
@@ -18,6 +19,7 @@ data class PendingToolApproval(val id: String, val tool: String, val target: Str
  * delete (looked up before asking), or the full URL to open.
  */
 class SessionToolApproval(
+    private val toolLookup: (String) -> ApprovalPreview? = { null },
     private val describeForget: suspend (JSONObject) -> String = { "" }
 ) : ToolAuthorization {
     companion object {
@@ -29,7 +31,9 @@ class SessionToolApproval(
             else text.take(PREVIEW_LIMIT) + "\n… (" + (text.length - PREVIEW_LIMIT) + " more characters)"
 
         /** Pure: what the dialog shows for a call; forgetText is the looked-up list for "forget". */
-        fun describe(call: NativeToolCall, arguments: JSONObject, forgetText: String = ""): PendingToolApproval =
+        fun describe(call: NativeToolCall, arguments: JSONObject, forgetText: String = "", preview: ApprovalPreview? = null): PendingToolApproval =
+            if (preview != null) preview.preview(arguments).let { PendingToolApproval(call.id, call.name, it.target, it.text) }
+            else
             when (call.name) {
                 "save_to_file" -> PendingToolApproval(call.id, call.name, arguments.optString("filename"),
                     clip(arguments.optString("content")))
@@ -47,13 +51,15 @@ class SessionToolApproval(
     val pending: StateFlow<PendingToolApproval?> = mutablePending
 
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
-        if (call.name !in APPROVABLE) return false
+        val preview = toolLookup(call.name)
+        if (call.name !in APPROVABLE && preview == null) return false
         val forgetText = if (call.name == "forget") describeForget(arguments) else ""
+        val description = describe(call, arguments, forgetText, preview)
         val deferred = CompletableDeferred<Boolean>()
         mutex.withLock {
             if (waiting != null) return false
             waiting = call.id to deferred
-            mutablePending.value = describe(call, arguments, forgetText)
+            mutablePending.value = description
         }
         return try {
             deferred.await()

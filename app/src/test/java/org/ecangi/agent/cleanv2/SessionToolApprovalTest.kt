@@ -56,4 +56,18 @@ class SessionToolApprovalTest {
         assertTrue(d.preview.endsWith("(7 more characters)"))
         assertEquals("x.txt", d.target)
     }
+
+    @Test fun customPreviewReachesPendingApproval() = runBlocking {
+        val preview = object : org.ecangi.agent.iaaa.apps.ApprovalPreview {
+            override fun preview(arguments: JSONObject) =
+                org.ecangi.agent.iaaa.apps.PendingPreview("Calendar", arguments.getString("title"))
+        }
+        val approval = SessionToolApproval(toolLookup = { if (it == "create_event") preview else null })
+        val waiting = async { approval.approved(call("create_event"), JSONObject().put("title", "Meeting tomorrow")) }
+        val shown = withTimeout(5000) { approval.pending.first { it != null } }!!
+        assertEquals("Calendar", shown.target)
+        assertEquals("Meeting tomorrow", shown.preview)
+        approval.decide(shown.id, true)
+        assertTrue(waiting.await())
+    }
 }
