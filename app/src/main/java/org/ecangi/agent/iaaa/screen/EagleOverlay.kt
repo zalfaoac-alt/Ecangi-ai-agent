@@ -51,7 +51,7 @@ class EagleOverlay(private val context: Context) {
 
         /** The answer card stays short; the full answer belongs in the chat. */
         fun shorten(answer: String, max: Int = 400): String {
-            val plain = answer.replace(Regex("\\[\\d{1,2}]"), "").replace(Regex("[*#`]+"), "").trim()
+            val plain = answer.replace(Regex("\\s*\\[\\d{1,2}]"), "").replace(Regex("[*#`]+"), "").trim()
             return if (plain.length <= max) plain else plain.take(max).trimEnd() + "…"
         }
     }
