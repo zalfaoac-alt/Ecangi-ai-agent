@@ -10,6 +10,8 @@ import org.ecangi.agent.iaaa.cite.CapabilityManifest
 import org.ecangi.agent.iaaa.cite.ChatAnswerAssembler
 import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.cite.DeepAnalysis
+import org.ecangi.agent.iaaa.selfimprove.FailureLog
+import org.ecangi.agent.iaaa.selfimprove.SelfObservation
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.iaaa.cite.NumberTokens
 import org.ecangi.agent.iaaa.cite.QuoteWidening
@@ -81,7 +83,9 @@ object ChatTurn {
             registry.rows.value.filter { it.enabled }.map { it.name },
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id))
         val provider = ModelProviderFactory.create(context)
-        val answer = NativeToolOrchestrator(
+        val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json"))
+        val question = ActionPolicy.userQuestion(prompt)
+        val answer = try { NativeToolOrchestrator(
             provider,
             tools,
             mapOf(
@@ -101,6 +105,11 @@ object ChatTurn {
             reviewer = reviewerFor(provider, ActionPolicy.userQuestion(prompt)),
             preferOriginal = ::preferOriginal
         ).run(prompt, historyContext(previous, runCatching { SourceLedger(context.filesDir).list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
+        } catch (e: Exception) {
+            if (e !is kotlinx.coroutines.CancellationException) SelfObservation.observeError(improvementLog, question, e)
+            throw e
+        }
+        SelfObservation.observe(improvementLog, question, answer, backedShare(answer.text, answer.toolResults), prompt)
         // A provider failure is not an answer: the screen marks the bubble "not sent" and offers Retry.
         ProviderFailure.unavailableOrNull(answer, prompt)?.let { throw it }
         return answer

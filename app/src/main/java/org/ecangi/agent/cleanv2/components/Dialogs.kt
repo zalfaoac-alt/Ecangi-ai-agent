@@ -76,7 +76,9 @@ fun ChatSettingsDialog(
     var geminiStatus by remember { mutableStateOf("") }
     var geminiPresent by remember { mutableStateOf(runCatching { geminiStore.read().isNotBlank() }.getOrDefault(false)) }
     var showModules by remember { mutableStateOf(false) }
+    var showProposals by remember { mutableStateOf(false) }
     if (showModules) { ModulesScreen(onDismiss = { showModules = false }); return }
+    if (showProposals) { ProposalsScreen(onDismiss = { showProposals = false }); return }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("API keys") },
@@ -122,6 +124,7 @@ fun ChatSettingsDialog(
                 Spacer(Modifier.height(12.dp))
                 OptionalKeyField("Tavily", "Tavily web search — optional, better sources (free plan: tavily.com)")
                 Text("Search words are sent to Tavily when this key is saved.")
+                TextButton(onClick = { showProposals = true }) { Text("اقتراحات التحسين / Improvements") }
             }
         },
         confirmButton = { TextButton(onClick = onSave) { Text("Save") } },
