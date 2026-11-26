@@ -153,8 +153,9 @@ class ChatTurnTest {
         val expected = org.ecangi.agent.iaaa.RevisionRound.request(reply(envelope, records).cited!!)
         assertNotNull(expected)
         val revision = ChatTurn.review(envelope, records)
-        assertEquals(expected, revision)
-        assertTrue(revision!!.contains("900 units"))
+        // Same verification as the reply; the revision may only add the list of pages read after it.
+        assertTrue(revision!!.startsWith(expected!!))
+        assertTrue(revision.contains("900 units"))
         assertTrue(revision.contains("number_not_in_quote"))
         assertFalse(revision.contains("500 units"))
     }
