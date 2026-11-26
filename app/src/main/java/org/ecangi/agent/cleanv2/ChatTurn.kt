@@ -85,6 +85,8 @@ object ChatTurn {
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id))
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json"))
+        // A new request from the owner clears a previous press of the floating Stop button.
+        org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.set(false)
         val question = ActionPolicy.userQuestion(prompt)
         // R2: an explicit analysis request goes through the in-app deep research engine first.
         if (DeepAnalysis.isDeep(question) && !prompt.startsWith("User question: ")) {

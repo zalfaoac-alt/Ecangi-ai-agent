@@ -140,7 +140,7 @@ class ModuleRegistry(
                 ModuleAuditLog(File(context.filesDir, "agent_modules_audit.jsonl")),
                 cancelTag = { WorkManager.getInstance(context).cancelAllWorkByTag(it) },
                 permissionGranted = { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-            ).also { shared = it }
+            ).also { shared = it; it.register(org.ecangi.agent.iaaa.screen.ScreenModule(context)) }
         }
     }
 }

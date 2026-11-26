@@ -36,8 +36,8 @@ class RunPolicy(prompt: String) {
 }
 
 object ActionPolicy {
-    val UNTRUSTED_TOOLS = setOf("web_search", "read_web_page", "read_document", "read_saved_file", "recall")
-    val PRIVATE_TOOLS = setOf("recall", "read_document", "read_saved_file")
+    val UNTRUSTED_TOOLS = setOf("web_search", "read_web_page", "read_document", "read_saved_file", "recall", "screen_read")
+    val PRIVATE_TOOLS = setOf("recall", "read_document", "read_saved_file", "screen_read")
     const val URL_NOT_ALLOWED = "URL_NOT_FROM_SEARCH_OR_USER_DENIED"
 
     private val REMEMBER = Regex(
