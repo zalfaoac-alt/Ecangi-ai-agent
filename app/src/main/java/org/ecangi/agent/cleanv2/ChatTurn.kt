@@ -9,6 +9,7 @@ import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.CapabilityManifest
 import org.ecangi.agent.iaaa.cite.ChatAnswerAssembler
 import org.ecangi.agent.iaaa.cite.ChatPrompts
+import org.ecangi.agent.iaaa.cite.DeepAnalysis
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.iaaa.cite.NumberTokens
 import org.ecangi.agent.iaaa.cite.QuoteWidening
@@ -79,8 +80,9 @@ object ChatTurn {
             (tools + registry.enabledTools().map { it.tool }).map { it.definition.name to it.definition.description },
             registry.rows.value.filter { it.enabled }.map { it.name },
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id)
+        val provider = ModelProviderFactory.create(context)
         val answer = NativeToolOrchestrator(
-            ModelProviderFactory.create(context),
+            provider,
             tools,
             mapOf(
                 arithmetic.definition.name to ToolPermission.READ_ONLY,
@@ -96,7 +98,7 @@ object ChatTurn {
                 readWeb.definition.name to ToolPermission.READ_ONLY
             ),
             approvals,
-            reviewer = ::review,
+            reviewer = reviewerFor(provider),
             preferOriginal = ::preferOriginal
         ).run(prompt, historyContext(previous, runCatching { SourceLedger(context.filesDir).list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
         // A provider failure is not an answer: the screen marks the bubble "not sent" and offers Retry.
@@ -129,6 +131,21 @@ object ChatTurn {
         if (pages.isEmpty()) return ""
         return "\nPages read in this request (cite them with these sourceIds):\n" +
             pages.joinToString("\n") { "- sourceId ${it.first}: ${it.second}" }
+    }
+
+    /** The app's reviewer: citation revision, plus the independent critic for long research reports (R1). */
+    fun reviewerFor(provider: LLMProvider): suspend (String, List<ToolExecutionRecord>) -> String? = { text, records ->
+        listOfNotNull(review(text, records), deepCritique(provider, text, records))
+            .takeIf { it.isNotEmpty() }?.joinToString("\n\n")
+    }
+
+    private suspend fun deepCritique(provider: LLMProvider, text: String, records: List<ToolExecutionRecord>): String? {
+        val parsed = AnswerEnvelopeParser.parse(text) as? AnswerEnvelopeParser.Parsed.Ok ?: return null
+        val result = (assemble(text, records, AnswerSourceFlow().sessionSources(records))
+            as? ChatAnswerAssembler.Outcome.Verified)?.result ?: return null
+        if (result.mode != CitedAnswerVerifier.Mode.RESEARCH ||
+            !DeepAnalysis.needsCritic(parsed.envelope.answer, result.factualCount)) return null
+        return DeepAnalysis.critique(provider, parsed.envelope.answer)
     }
 
     internal fun review(text: String, records: List<ToolExecutionRecord>): String? {

@@ -46,7 +46,7 @@ class NativeToolOrchestrator(
     private val maxCallsPerRound: Int = 8,
     private val maxTotalToolCalls: Int = 48,
     private val moduleRegistry: ModuleRegistry? = null,
-    private val reviewer: ((String, List<ToolExecutionRecord>) -> String?)? = null,
+    private val reviewer: (suspend (String, List<ToolExecutionRecord>) -> String?)? = null,
     /** W2: true when the answer before the revision round is better backed than the revised one. */
     private val preferOriginal: ((String, String, List<ToolExecutionRecord>) -> Boolean)? = null
 ) {

@@ -20,6 +20,8 @@ HOW TO RESPOND
 - For calculations use the arithmetic tool: compute every ratio, multiple ("x times"), difference, percentage or unit conversion with it before writing it; never compute mentally.
 - When the owner asks you to remember something, call remember in the same turn with a short key and the exact fact; never say you saved or will remember anything without a successful remember result. For questions about the owner (my son, my favourite...), call recall first.
 
+${DeepAnalysis.METHOD}
+
 STYLE
 - Lead with the direct answer, then the details. Match the length to the question.
 - Follow exactly any format the user asks for: table, list, steps, comparison, short, detailed, summary first.

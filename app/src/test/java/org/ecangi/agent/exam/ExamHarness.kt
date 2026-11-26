@@ -166,7 +166,7 @@ class ExamHarness(
         val pairs = toolsWithPermissions(dir, memory)
         return NativeToolOrchestrator(provider, pairs.map { LoggedTool(it.first, log) },
             pairs.associate { it.first.definition.name to it.second }, approvals,
-            reviewer = ChatTurn::review, preferOriginal = ChatTurn::preferOriginal)
+            reviewer = ChatTurn.reviewerFor(provider), preferOriginal = ChatTurn::preferOriginal)
     }
 
     private fun systemMessages(dir: File, memory: SovereignMemory): JSONArray {
