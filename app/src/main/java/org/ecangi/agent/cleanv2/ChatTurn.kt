@@ -50,6 +50,7 @@ object ChatTurn {
                         evidence.put(JSONObject().put("url", url).put("quote", quote))
                 }
                 val metadata = JSONObject().put("date_utc", date.toString())
+                    .put("mode", verified?.mode?.name?.lowercase(java.util.Locale.ROOT) ?: "unknown")
                     .put("historical_verified_sources", evidence)
                     .put("note", "Historical context only; re-read sources for current claims.")
                 message.role to (metadata.toString() + "\n" + message.content)

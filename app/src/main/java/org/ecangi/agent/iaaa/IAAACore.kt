@@ -79,6 +79,12 @@ class NativeToolOrchestrator(
         messages.put(JSONObject().put("role", "user").put("content", prompt))
         val observations = mutableListOf<ToolExecutionRecord>()
         val policy = RunPolicy(prompt)
+        val previous = context.lastOrNull { it.first == "assistant" }?.second.orEmpty()
+        val previousWasResearch = runCatching {
+            JSONObject(previous.substringBefore('\n')).optString("mode").equals("research", true)
+        }.getOrDefault(false)
+        val route = ResearchNeed.route(ActionPolicy.userQuestion(prompt),
+            prompt.startsWith("User question: "), previousWasResearch)
         val seenCallIds = mutableSetOf<String>()
         val seenReadCalls = mutableSetOf<String>()
         var totalToolCalls = 0
@@ -135,12 +141,14 @@ class NativeToolOrchestrator(
                     }
                     val parsed = AnswerEnvelopeParser.parse(text)
                     if (!researchCorrectionSent && observations.isEmpty() && round < maxRounds &&
-                        ResearchNeed.requiresResearch(prompt)) {
+                        route in setOf(ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.Route.RESEARCH_WEAK)) {
                         researchCorrectionSent = true
-                        requireResearchNextRound = true
+                        requireResearchNextRound = route == ResearchNeed.Route.RESEARCH_STRONG
                         messages.put(JSONObject().put("role", "assistant").put("content", text))
                         messages.put(JSONObject().put("role", "user").put("content",
-                            "This factual request requires research. Use web_search and read_web_page now; " +
+                            if (route == ResearchNeed.Route.RESEARCH_WEAK)
+                                "Research now with web_search and read_web_page; if the request has no clear subject, ask ONE short clarification question instead."
+                            else "This factual request requires research. Use web_search and read_web_page now; " +
                                 "return sourced research in the original question's language. Do not invent evidence."))
                         continue
                     }

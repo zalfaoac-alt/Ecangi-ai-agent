@@ -1,0 +1,52 @@
+package org.ecangi.agent.iaaa
+
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.junit.Assert.*
+import org.junit.Test
+
+class ResearchRoutingTest {
+    private class Script(private val answers: List<String>) : LLMProvider {
+        val choices = mutableListOf<String>()
+        val prompts = mutableListOf<String>()
+        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+            prompts += messages.getJSONObject(messages.length() - 1).getString("content")
+            choices += toolChoice
+            return ModelTurn(answers[choices.size - 1])
+        }
+    }
+    private fun envelope(answer: String) = org.json.JSONObject().put("mode", "chat")
+        .put("answer", answer).put("citations", JSONArray()).toString()
+    @Test fun clarificationNeedsNoResearchCorrection() = runBlocking {
+        val answer = envelope("ما الموضوع الذي تقصده؟")
+        val script = Script(listOf(answer))
+        val result = NativeToolOrchestrator(script, emptyList(), emptyMap())
+            .run("هل انت على اطلاع بما يجري الان", envelopeMode = true)
+        assertEquals(answer, result.text)
+        assertTrue(result.toolResults.isEmpty())
+        assertEquals(listOf("auto"), script.choices)
+    }
+    @Test fun weakCorrectionKeepsAuto() = runBlocking {
+        val answer = envelope("Birds migrate for food.")
+        val script = Script(listOf(answer, answer))
+        NativeToolOrchestrator(script, emptyList(), emptyMap())
+            .run("Why do birds migrate?", envelopeMode = true)
+        assertEquals(listOf("auto", "auto"), script.choices)
+        assertEquals("Research now with web_search and read_web_page; if the request has no clear subject, ask ONE short clarification question instead.", script.prompts.last())
+    }
+    @Test fun attachmentDoesNotTriggerResearch() = runBlocking {
+        val answer = envelope("The budget is 1250000.")
+        val script = Script(listOf(answer))
+        NativeToolOrchestrator(script, emptyList(), emptyMap())
+            .run("User question: Read the file\nAttached content: budget 1250000", envelopeMode = true)
+        assertEquals(listOf("auto"), script.choices)
+    }
+    @Test fun researchHistoryMakesShortFollowupStrong() = runBlocking {
+        val answer = envelope("Unknown.")
+        val script = Script(listOf(answer, answer))
+        NativeToolOrchestrator(script, emptyList(), emptyMap())
+            .run("Sidon?", context = listOf("assistant" to "{\"mode\":\"research\"}\nBeirut population"),
+                envelopeMode = true)
+        assertEquals(listOf("auto", "required"), script.choices)
+    }
+}
