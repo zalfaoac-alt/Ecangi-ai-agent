@@ -230,4 +230,9 @@ class ChatTurnTest {
         assertTrue(revision!!.contains("verbatim quotes"))
         assertNull(ChatTurn.review(raw, emptyList()))
     }
+
+    @Test fun answersWithoutCheckableFactsNeverReplaceTheRevision() {
+        val chat = """{"mode":"chat","answer":"Hello!","citations":[]}"""
+        assertFalse(ChatTurn.preferOriginal(chat, chat, emptyList()))
+    }
 }

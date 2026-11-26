@@ -49,4 +49,18 @@ class ResearchRoutingTest {
                 envelopeMode = true)
         assertEquals(listOf("auto", "required"), script.choices)
     }
+
+    private fun revisionRun(keepOriginal: Boolean): String = runBlocking {
+        val original = envelope("Original answer.")
+        val revised = envelope("Revised answer.")
+        val script = Script(listOf(original, revised))
+        NativeToolOrchestrator(script, emptyList(), emptyMap(),
+            reviewer = { text, _ -> if (text == original) "Revise." else null },
+            preferOriginal = { before, _, _ -> keepOriginal && before == original })
+            .run("Hello there", envelopeMode = true).text
+    }
+
+    @Test fun worseRevisionIsDiscarded() = assertEquals(envelope("Original answer."), revisionRun(true))
+
+    @Test fun betterRevisionIsKept() = assertEquals(envelope("Revised answer."), revisionRun(false))
 }

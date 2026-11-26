@@ -46,7 +46,9 @@ class NativeToolOrchestrator(
     private val maxCallsPerRound: Int = 8,
     private val maxTotalToolCalls: Int = 48,
     private val moduleRegistry: ModuleRegistry? = null,
-    private val reviewer: ((String, List<ToolExecutionRecord>) -> String?)? = null
+    private val reviewer: ((String, List<ToolExecutionRecord>) -> String?)? = null,
+    /** W2: true when the answer before the revision round is better backed than the revised one. */
+    private val preferOriginal: ((String, String, List<ToolExecutionRecord>) -> Boolean)? = null
 ) {
     private val registered = tools.associateBy { it.definition.name }
     private fun activeModules(): ModuleRegistry? = moduleRegistry ?: ModuleRegistry.activeOrNull()
@@ -93,6 +95,7 @@ class NativeToolOrchestrator(
         var requireResearchNextRound = false
         var memoryCorrectionSent = false
         var revisionSent = false
+        var beforeRevision: String? = null
         for (round in 1..maxRounds) {
             val definitions = JSONArray()
             activeTools().values.filter { permissionFor(it.definition.name) != ToolPermission.FORBIDDEN }
@@ -156,12 +159,14 @@ class NativeToolOrchestrator(
                         val revision = reviewer?.invoke(text, observations.toList())
                         if (revision != null) {
                             revisionSent = true
+                            beforeRevision = text
                             messages.put(JSONObject().put("role", "assistant").put("content", text))
                             messages.put(JSONObject().put("role", "user").put("content", revision))
                             continue
                         }
                     }
-                    return finishLanguage(messages, prompt, text, observations, round)
+                    val kept = beforeRevision?.takeIf { preferOriginal?.invoke(it, text, observations.toList()) == true }
+                    return finishLanguage(messages, prompt, kept ?: text, observations, round)
                 }
                 val verification = AnswerSourceFlow()
                 val sources = verification.sessionSources(observations)

@@ -96,8 +96,25 @@ object ChatTurn {
                 readWeb.definition.name to ToolPermission.READ_ONLY
             ),
             approvals,
-            reviewer = ::review
+            reviewer = ::review,
+            preferOriginal = ::preferOriginal
         ).run(prompt, historyContext(previous, runCatching { SourceLedger(context.filesDir).list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
+    }
+
+    /** Share of factual sentences backed by a quote or derived from quotes; null when nothing is checkable. */
+    private fun backedShare(text: String, records: List<ToolExecutionRecord>): Double? {
+        val result = (assemble(text, records, AnswerSourceFlow().sessionSources(records))
+            as? ChatAnswerAssembler.Outcome.Verified)?.result ?: return null
+        if (result.factualCount == 0) return null
+        return result.segments.count { it.status == CitedAnswerVerifier.Status.SUPPORTED ||
+            it.status == CitedAnswerVerifier.Status.DERIVED }.toDouble() / result.factualCount
+    }
+
+    /** A revision that loses its evidence (or all its facts) never replaces a better-backed answer. */
+    internal fun preferOriginal(original: String, revised: String, records: List<ToolExecutionRecord>): Boolean {
+        val before = backedShare(original, records) ?: return false
+        val after = backedShare(revised, records) ?: return true
+        return before > after
     }
 
     internal fun review(text: String, records: List<ToolExecutionRecord>): String? {
