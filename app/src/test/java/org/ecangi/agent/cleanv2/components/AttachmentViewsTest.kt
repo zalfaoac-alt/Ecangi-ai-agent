@@ -14,4 +14,8 @@ class AttachmentViewsTest {
     @Test fun attachmentNamesCannotLeaveTheDocumentsFolder() {
         assertEquals(File("/data/files/documents/x.jpg"), attachmentFile(File("/data/files"), "../../x.jpg"))
     }
+
+    @Test fun sidewaysPhotosAreTurnedUpright() {
+        assertEquals(90, exifDegrees(6)); assertEquals(270, exifDegrees(8)); assertEquals(0, exifDegrees(1))
+    }
 }

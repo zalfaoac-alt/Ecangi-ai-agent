@@ -35,6 +35,9 @@ internal fun thumbSampleSize(width: Int, height: Int, target: Int): Int {
     return sample
 }
 
+/** EXIF orientation code → clockwise degrees (6 = 90, 3 = 180, 8 = 270). */
+internal fun exifDegrees(orientation: Int): Int = when (orientation) { 6 -> 90; 3 -> 180; 8 -> 270; else -> 0 }
+
 internal fun attachmentFile(filesDir: File, name: String): File = File(File(filesDir, "documents"), File(name).name)
 
 private fun decode(file: File, target: Int): Bitmap? = runCatching {
@@ -45,7 +48,9 @@ private fun decode(file: File, target: Int): Bitmap? = runCatching {
         BitmapFactory.Options().apply { inSampleSize = thumbSampleSize(bounds.outWidth, bounds.outHeight, target) })
         ?: return null
     // Phone photos are often stored sideways with a rotation note (EXIF): show them upright.
-    val degrees = runCatching { android.media.ExifInterface(file.absolutePath).rotationDegrees }.getOrDefault(0)
+    val degrees = runCatching {
+        exifDegrees(android.media.ExifInterface(file.absolutePath).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1))
+    }.getOrDefault(0)
     if (degrees == 0) bitmap
     else Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, android.graphics.Matrix().apply { postRotate(degrees.toFloat()) }, true)
 }.getOrNull()

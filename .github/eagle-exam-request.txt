@@ -1,4 +1,4 @@
 only=translation,writing,live
 judge=1
 enforce=0
-run=30
+run=31
