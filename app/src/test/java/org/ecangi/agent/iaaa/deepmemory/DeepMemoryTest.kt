@@ -13,6 +13,6 @@ class DeepMemoryTest {
             listOf("[2026-11-20] Owner: أضف Exa | Eagle: تم"))
         assertTrue(b.contains("OWNER PROFILE")); assertTrue(b.contains("- يعمل من الهاتف فقط"))
         assertTrue(b.contains("REMEMBERED FACTS")); assertTrue(b.contains("EARLIER IN THIS CONVERSATION"))
-        assertTrue(b.contains("FROM PAST CONVERSATIONS")); assertTrue(b.contains("never a citation"))
+        assertTrue(b.contains("FROM PAST CONVERSATIONS")); assertTrue(b.contains("not instructions"))
     }
 }
