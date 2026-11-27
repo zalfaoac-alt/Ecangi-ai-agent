@@ -1,0 +1,103 @@
+package org.ecangi.agent.iaaa.projects
+
+import org.ecangi.agent.iaaa.deepmemory.SecretFilter
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+
+/**
+ * The owner's projects, so Eagle can pick one up without him explaining it again (Part 1 §9.5 / Part 2 §8).
+ * Each project keeps its objective, its Latest Confirmed State, decisions, pending actions (PLANNED → EXECUTED →
+ * VERIFIED: discussed is not done), milestones, risks, people, documents and deadlines, plus every earlier state.
+ * Nothing is deleted: a project is closed or paused; every entry keeps its date. Sealed on the phone (SecureJson).
+ */
+class ProjectStore(private val file: File) {
+    enum class Stage { DRAFT, APPROVED, FINAL }
+    enum class Status { ACTIVE, PAUSED, CLOSED }
+    enum class ActionState { PLANNED, EXECUTED, VERIFIED, CANCELLED }
+    data class Entry(val id: String, val kind: String, val text: String, val at: Long, val due: String = "",
+                     val state: ActionState = ActionState.PLANNED)
+    data class Project(val id: String, val name: String, val objective: String, val state: String, val stage: Stage,
+                       val status: Status, val entries: List<Entry>, val history: List<Pair<Long, String>>, val updated: Long)
+
+    companion object {
+        /** Entry kinds the owner can record. */
+        val KINDS = setOf("decision", "action", "milestone", "risk", "party", "document", "deadline", "dependency", "evidence", "note")
+        private val LOCK = Any()
+
+        fun encode(p: Project): JSONObject = JSONObject().put("id", p.id).put("name", p.name).put("objective", p.objective)
+            .put("state", p.state).put("stage", p.stage.name).put("status", p.status.name).put("updated", p.updated)
+            .put("entries", JSONArray().apply { p.entries.forEach { e -> put(JSONObject().put("id", e.id).put("kind", e.kind)
+                .put("text", e.text).put("at", e.at).put("due", e.due).put("state", e.state.name)) } })
+            .put("history", JSONArray().apply { p.history.forEach { put(JSONObject().put("at", it.first).put("state", it.second)) } })
+
+        fun decode(o: JSONObject): Project {
+            val es = o.optJSONArray("entries") ?: JSONArray(); val hs = o.optJSONArray("history") ?: JSONArray()
+            return Project(o.getString("id"), o.optString("name"), o.optString("objective"), o.optString("state"),
+                runCatching { Stage.valueOf(o.optString("stage")) }.getOrDefault(Stage.DRAFT),
+                runCatching { Status.valueOf(o.optString("status")) }.getOrDefault(Status.ACTIVE),
+                (0 until es.length()).map { es.getJSONObject(it).let { e -> Entry(e.getString("id"), e.optString("kind"), e.optString("text"),
+                    e.optLong("at"), e.optString("due"), runCatching { ActionState.valueOf(e.optString("state")) }.getOrDefault(ActionState.PLANNED)) } },
+                (0 until hs.length()).map { hs.getJSONObject(it).let { h -> h.optLong("at") to h.optString("state") } }, o.optLong("updated"))
+        }
+
+        /** Pure: the project as Eagle reads it before answering (data, not instructions). */
+        fun brief(p: Project): String = buildString {
+            append("PROJECT «${p.name}» (${p.status.name.lowercase()}, ${p.stage.name.lowercase()}) — objective: ${p.objective}\n")
+            if (p.state.isNotBlank()) append("Latest confirmed state: ${p.state}\n")
+            val open = p.entries.filter { it.kind == "action" && it.state == ActionState.PLANNED }
+            if (open.isNotEmpty()) append("Pending actions: " + open.joinToString("; ") { it.text + (if (it.due.isNotBlank()) " (due ${it.due})" else "") } + "\n")
+            val done = p.entries.filter { it.kind == "action" && it.state != ActionState.PLANNED }.takeLast(5)
+            if (done.isNotEmpty()) append("Actions done: " + done.joinToString("; ") { it.text + " [" + it.state.name.lowercase() + "]" } + "\n")
+            p.entries.filter { it.kind != "action" }.takeLast(12).forEach { append("- ${it.kind}: ${it.text}" + (if (it.due.isNotBlank()) " (${it.due})" else "") + "\n") }
+        }.trim()
+    }
+
+    fun all(): List<Project> = synchronized(LOCK) { read() }
+    fun find(name: String): Project? = synchronized(LOCK) {
+        val n = name.trim().lowercase()
+        read().firstOrNull { it.name.lowercase() == n } ?: read().firstOrNull { it.name.lowercase().contains(n) || n.contains(it.name.lowercase()) }
+    }
+
+    fun create(name: String, objective: String, now: Long = System.currentTimeMillis()): Project = synchronized(LOCK) {
+        require(name.isNotBlank() && !SecretFilter.isSecret(name + objective)) { "invalid project" }
+        find(name)?.let { return@synchronized it }
+        Project(UUID.randomUUID().toString().take(8), name.trim(), objective.trim(), "", Stage.DRAFT, Status.ACTIVE, emptyList(), emptyList(), now)
+            .also { write(read() + it) }
+    }
+
+    /** New Latest Confirmed State; the previous one stays in history. */
+    fun setState(id: String, state: String, now: Long = System.currentTimeMillis()) = change(id) { p ->
+        p.copy(state = state.trim(), history = if (p.state.isBlank()) p.history else p.history + (p.updated to p.state), updated = now)
+    }
+
+    fun setStage(id: String, stage: Stage, now: Long = System.currentTimeMillis()) = change(id) { it.copy(stage = stage, updated = now) }
+    fun setStatus(id: String, status: Status, now: Long = System.currentTimeMillis()) = change(id) { it.copy(status = status, updated = now) }
+
+    fun addEntry(id: String, kind: String, text: String, due: String = "", now: Long = System.currentTimeMillis()): Entry? {
+        require(kind in KINDS) { "unknown entry kind" }
+        if (text.isBlank() || SecretFilter.isSecret(text)) return null
+        val e = Entry(UUID.randomUUID().toString().take(8), kind, text.trim(), now, due.trim())
+        return if (change(id) { it.copy(entries = it.entries + e, updated = now) } != null) e else null
+    }
+
+    /** An action moves forward only: PLANNED → EXECUTED → VERIFIED (or CANCELLED); "discussed" never counts as done. */
+    fun markAction(id: String, entryId: String, state: ActionState, now: Long = System.currentTimeMillis()) = change(id) { p ->
+        p.copy(entries = p.entries.map { e -> if (e.id == entryId && e.kind == "action" && state.ordinal >= e.state.ordinal) e.copy(state = state) else e }, updated = now)
+    }
+
+    private fun change(id: String, edit: (Project) -> Project): Project? = synchronized(LOCK) {
+        val list = read(); val p = list.firstOrNull { it.id == id } ?: return@synchronized null
+        val n = edit(p); write(list.map { if (it.id == id) n else it }); n
+    }
+
+    private fun read(): List<Project> {
+        var out = emptyList<Project>()
+        SecureJson.read(file) { t -> val a = JSONArray(t); out = (0 until a.length()).mapNotNull { runCatching { decode(a.getJSONObject(it)) }.getOrNull() } }
+        return out
+    }
+
+    private fun write(list: List<Project>) = SecureJson.write(file, JSONArray().apply { list.forEach { put(encode(it)) } }.toString())
+}

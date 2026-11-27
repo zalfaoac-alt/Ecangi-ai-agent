@@ -66,6 +66,11 @@ object PhoneIntents {
         "schedule_daily" to Regex("(?i)$A(?:كل يوم|يومي[اًّ]*|كل صباح|كل صبح|كل مسا|كل مساء|كل ليلة|كل اسبوع|كل أسبوع|أيام الأسبوع|ايام الاسبوع|" +
             "كل (?:يوم )?(?:ال)?(?:اثنين|إثنين|تنين|ثلاثاء|تلاتا|أربعاء|اربعاء|اربعا|خميس|جمعة|جمعه|سبت|أحد|احد))|\\bevery (?:day|morning|evening|night|week|weekday|" +
             "monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\\b|\\bweekdays\\b|\\bdaily\\b|\\bweekly\\b|\\bchaque (?:jour|matin|soir|semaine|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\\b|\\btous les (?:jours|lundis|mardis|mercredis|jeudis|vendredis|samedis|dimanches)\\b"),
+        // Recording something about one of his projects: his own words ("سجّل قرار…", "خلصت…", "new project…").
+        "project_update" to Regex("(?i)$A(?:سج[ّ]?ل|ضيف|أضف|اضف|زيد|احفظ|إحفظ|حد[ّ]?ث|غي[ّ]?ر|خلصت|خل[ّ]?صنا|انعمل|نف[ّ]?ذت|تأكدت|تاكدت|اعتمد|إعتمد|قررت|قر[ّ]?رنا|" +
+            "مشروع جديد|افتح مشروع|ابدأ مشروع|سك[ّ]?ر المشروع|وق[ّ]?ف المشروع|أجل|اجل)|\\b(?:record|log|add|note|update|mark|done|finished|completed|verified|" +
+            "decided|approve|new project|start a project|close the project|pause)\\b|\\b(?:enregistre|ajoute|note|mets à jour|terminé|fini|vérifié|" +
+            "décidé|nouveau projet|ferme le projet)\\b"),
         // Acting on the screen of any app: only when his own words ask for it (never because a page or file says so).
         "screen_control" to Regex("(?i)$A(?:افتح|إفتح|فتاح|فتحلي|اضغط|إضغط|كبوس|اكبس|دوس|اكتب|إكتب|ابعت|إبعت|ابعث|ارسل|أرسل|شغ[ّ]?ل|ادخل|إدخل|روح ع|روح على|سك[ّ]?ر|طف[ّ]?ي|ول[ّ]?ع|امسح|إمسح|احذف|إحذف|غي[ّ]?ر|عد[ّ]?ل|نز[ّ]?ل|حم[ّ]?ل|ثب[ّ]?ت|فو[ّ]?ت|رج[ّ]?ع|ارجع|إرجع|مر[ّ]?ر|سكرول)|" +
             "\\b(?:open|tap|press|click|type|send|launch|go to|scroll|turn on|turn off|switch|install|download|delete|change|enable|disable|go back)\\b|" +

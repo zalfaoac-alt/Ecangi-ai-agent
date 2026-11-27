@@ -167,6 +167,8 @@ class ModuleRegistry(
                 it.register(org.ecangi.agent.iaaa.personal.PersonalModule(context))
                 it.register(org.ecangi.agent.iaaa.media.MediaModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.media.MediaModule.ID)
+                it.register(org.ecangi.agent.iaaa.projects.ProjectModule(context))
+                it.enableByDefault(org.ecangi.agent.iaaa.projects.ProjectModule.ID)
                 it.register(org.ecangi.agent.iaaa.schedule.ScheduleModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.schedule.ScheduleModule.ID)
                 it.enableByDefault(org.ecangi.agent.iaaa.phone.PhoneModule.ID)

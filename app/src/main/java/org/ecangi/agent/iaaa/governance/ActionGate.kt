@@ -38,7 +38,8 @@ object ActionGate {
         "compose_message" to Category.EXTERNAL_COMM, "dial" to Category.EXTERNAL_COMM,
         "screen_read" to Category.DEVICE_CONTROL, "screen_tap" to Category.DEVICE_CONTROL, "screen_type" to Category.DEVICE_CONTROL,
         "screen_scroll" to Category.DEVICE_CONTROL, "screen_back" to Category.DEVICE_CONTROL, "screen_home" to Category.DEVICE_CONTROL,
-        "open_app" to Category.DEVICE_CONTROL
+        "open_app" to Category.DEVICE_CONTROL,
+        "project_list" to Category.READ, "project_brief" to Category.PRIVATE_READ, "project_update" to Category.DEVICE_REVERSIBLE
     )
 
     /** An unknown (future) tool has no category and is refused until it is classified here. */
