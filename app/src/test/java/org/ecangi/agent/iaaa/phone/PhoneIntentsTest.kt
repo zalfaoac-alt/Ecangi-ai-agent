@@ -83,4 +83,11 @@ class PhoneIntentsTest {
         assertTrue(PhoneIntents.ownerAsked("dial", owner("اتصل بأحمد")))
         assertTrue(PhoneIntents.ownerAsked("set_alarm", owner("إيه", "نبهني الساعة 7")))
     }
+
+    @Test fun weeklyWordsAndPhoneOrders() {
+        assertTrue(PhoneIntents.ownerAsked("schedule_daily", owner("كل اثنين الساعة 8 ابعتلي فرص الشغل")))
+        assertTrue(PhoneIntents.ownerAsked("schedule_daily", owner("every Monday at 8 send me job offers")))
+        assertTrue(PhoneIntents.ordersPhone("نبهني الساعة 7 الصبح"))
+        assertFalse(PhoneIntents.ordersPhone("ذكرني شو قال الرئيس امبارح"))
+    }
 }

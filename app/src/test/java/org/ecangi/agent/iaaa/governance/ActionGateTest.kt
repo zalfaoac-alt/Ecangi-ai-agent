@@ -29,7 +29,15 @@ class ActionGateTest {
     }
 
     @Test fun unknownToolsAreTreatedAsStrictly() {
-        assertEquals(ActionGate.Category.DEVICE_CONTROL, ActionGate.categoryOf("delete_photos"))
-        assertFalse(ask("delete_photos", "احذف الصور", attended = false).allowed)
+        assertNull(ActionGate.categoryOf("delete_photos"))
+        assertFalse(ask("delete_photos", "احذف الصور").allowed)   // refused until classified
+    }
+
+    @Test fun screenActionsNeedHisOwnOrder() {
+        assertFalse(ask("screen_type", "لخّصلي هالصفحة").allowed)      // a page cannot order typing
+        assertFalse(ask("screen_tap", "شو الطقس اليوم؟").allowed)
+        assertTrue(ask("screen_type", "افتح واتساب واكتب لأحمد مرحبا").allowed)
+        assertTrue(ask("screen_tap", "open settings and turn on wifi").allowed)
+        assertTrue(ask("screen_read", "شو مكتوب عالشاشة؟").allowed)     // reading the screen he is looking at
     }
 }

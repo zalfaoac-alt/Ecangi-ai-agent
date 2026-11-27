@@ -38,4 +38,11 @@ class ScheduleStoreTest {
         assertEquals(LocalDateTime.of(2026, 11, 30, 7, 0), ScheduleStore.nextOn(fri, LocalTime.of(7, 0), setOf(1)))
         assertEquals(LocalDateTime.of(2026, 11, 28, 7, 0), ScheduleStore.nextOn(fri, LocalTime.of(7, 0), emptySet()))
     }
+
+    @Test fun naturalWeekDayPhrasing() {
+        assertEquals("1,4", ScheduleStore.parseDays("الاثنين والخميس"))
+        assertEquals("1", ScheduleStore.parseDays("الإثنين"))
+        assertEquals("1,2,3,4,5", ScheduleStore.parseDays("weekdays"))
+        assertEquals("", ScheduleStore.parseDays("sometimes"))
+    }
 }

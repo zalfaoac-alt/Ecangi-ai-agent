@@ -30,7 +30,7 @@ internal object ResearchNeed {
         // An explicit request to study, analyse or recommend is always researched, even without a number or "?".
         if (DeepAnalysis.isDeep(q)) return Route.RESEARCH_STRONG
         // "وين أقرب صيدلية؟", "نبهني الساعة 7": the phone does it (the map knows where he is); no web research forced.
-        if (org.ecangi.agent.iaaa.phone.PhoneIntents.asksNearMe(q)) return Route.CHAT
+        if (org.ecangi.agent.iaaa.phone.PhoneIntents.asksNearMe(q) || org.ecangi.agent.iaaa.phone.PhoneIntents.ordersPhone(q)) return Route.CHAT
         if (q.isEmpty() || direct.matches(q) || self.matches(q) || stable.matches(q) || creative.containsMatchIn(q) || memory.containsMatchIn(q) || arithmetic.matches(q)) return Route.CHAT
         if (TranslationRequest.isRequest(q)) return Route.CHAT
         if (writingTask.containsMatchIn(q) && !facts.containsMatchIn(q) && !standaloneNumber.containsMatchIn(q)) return Route.CHAT

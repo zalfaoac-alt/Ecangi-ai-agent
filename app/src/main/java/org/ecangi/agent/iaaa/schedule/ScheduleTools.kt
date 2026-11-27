@@ -44,6 +44,8 @@ class ScheduleTools(private val context: Context) {
             val instruction = a.optString("instruction").trim()
             if (instruction.isEmpty()) return@tool ScreenPolicy.error("INVALID_ARGUMENT", "instruction is missing")
             val days = ScheduleStore.parseDays(a.optString("days"))
+            if (a.optString("days").isNotBlank() && days.isEmpty())  // never silently turn "some days" into "every day"
+                return@tool ScreenPolicy.error("INVALID_ARGUMENT", "days not understood; use e.g. mon,thu")
             val e = store.add(true, a.optString("time").trim(), instruction).let { n -> if (days.isEmpty()) n else store.update(n.id) { it.copy(days = days) } ?: n }
             ScheduledWorker.plan(context, e)
             JSONObject().put("daily_task", e.id).put("time", e.time).put("days", e.days.ifEmpty { "every day" }).toString()

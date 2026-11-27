@@ -63,7 +63,13 @@ object PhoneIntents {
             "|\\b(?:send|text|message|whatsapp|email|e-mail)\\s+(?:to\\s+)?(?!this\\b|it\\b|that\\b)\\p{L}+|\\benvoie\\b|\\bécris (?:un )?(?:message|mail|sms)\\b"),
         "dial" to Regex("(?i)$A(?:اتصل|اتّصل|تلفن|تلفنلي)\\s*\\p{L}|$A(?:احكي|احكى) مع|$A(?:دق|دقّ|رن|رنّ)(?:لي)? (?:ع|ل|على)|\\bcall\\s+(?!it\\b)\\p{L}+|\\bring\\s+\\p{L}+|\\bappelle\\b|\\bdial\\b"),
         "remind_at" to Regex("(?i)$A(?:ذك[ّ]?رني|نب[ّ]?هني|فك[ّ]?رني)|\\bremind me\\b|\\brappelle-moi\\b"),
-        "schedule_daily" to Regex("(?i)$A(?:كل يوم|يومي[اًّ]*|كل صباح|كل صبح|كل مسا|كل مساء|كل ليلة|كل اسبوع|كل أسبوع)|\\bevery (?:day|morning|evening|night|week)\\b|\\bdaily\\b|\\bchaque (?:jour|matin|soir)\\b|\\btous les jours\\b"),
+        "schedule_daily" to Regex("(?i)$A(?:كل يوم|يومي[اًّ]*|كل صباح|كل صبح|كل مسا|كل مساء|كل ليلة|كل اسبوع|كل أسبوع|أيام الأسبوع|ايام الاسبوع|" +
+            "كل (?:يوم )?(?:ال)?(?:اثنين|إثنين|تنين|ثلاثاء|تلاتا|أربعاء|اربعاء|اربعا|خميس|جمعة|جمعه|سبت|أحد|احد))|\\bevery (?:day|morning|evening|night|week|weekday|" +
+            "monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\\b|\\bweekdays\\b|\\bdaily\\b|\\bweekly\\b|\\bchaque (?:jour|matin|soir|semaine|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\\b|\\btous les (?:jours|lundis|mardis|mercredis|jeudis|vendredis|samedis|dimanches)\\b"),
+        // Acting on the screen of any app: only when his own words ask for it (never because a page or file says so).
+        "screen_control" to Regex("(?i)$A(?:افتح|إفتح|فتاح|فتحلي|اضغط|إضغط|كبوس|اكبس|دوس|اكتب|إكتب|ابعت|إبعت|ابعث|ارسل|أرسل|شغ[ّ]?ل|ادخل|إدخل|روح ع|روح على|سك[ّ]?ر|طف[ّ]?ي|ول[ّ]?ع|امسح|إمسح|احذف|إحذف|غي[ّ]?ر|عد[ّ]?ل|نز[ّ]?ل|حم[ّ]?ل|ثب[ّ]?ت|فو[ّ]?ت|رج[ّ]?ع|ارجع|إرجع|مر[ّ]?ر|سكرول)|" +
+            "\\b(?:open|tap|press|click|type|send|launch|go to|scroll|turn on|turn off|switch|install|download|delete|change|enable|disable|go back)\\b|" +
+            "\\b(?:ouvre|appuie|clique|tape|écris|envoie|lance|va sur|défile|active|désactive|installe|supprime|change)\\b"),
         "cancel_schedule" to Regex("(?i)$A(?:ألغ|الغ|إلغ)\\p{M}*(?:ي|يه|يها|يلي)?\\p{M}*(?![\\p{L}\\p{M}])|" +
             "$A(?:وق[ّ]?ف|بط[ّ]?ل|شيل)\\p{M}*(?:ه|ها|و)?\\s+(?:\\p{L}+\\s+)?(?:ال)?(?:تذكير|مهمة|مهمه|تنبيه|منبه|منبّه)|\\bcancel\\b|\\bturn off\\b|\\bannule\\b"),
         "find_nearby" to Regex("(?i)$A(?:قريب|قريبة|قريبه|أقرب|اقرب|حدّي|حولي|جنبي|بالمنطقة|بمنطقتي)(?![\\p{L}\\p{M}])|\\bnear(?:by| me|est)\\b|\\baround me\\b|\\bprès de moi\\b|\\bà proximité\\b|\\ble plus proche\\b"),
@@ -80,6 +86,11 @@ object PhoneIntents {
 
     /** Pure: "where is the nearest X (to me)": the phone's map answers it, not web research. */
     fun asksNearMe(text: String): Boolean = NEAR_ME.containsMatchIn(text) || (NEAREST.containsMatchIn(text) && !ELSEWHERE.containsMatchIn(text))
+
+    /** "نبهني الساعة 7", "set an alarm for 6", "remind me at 9": an order to the phone opening the message, not a question. */
+    private val ORDER_START = Regex("(?i)^\\s*(?:(?:يا\\s+)?(?:إيجل|ايجل|نسر|eagle)[\\s،,]*)?(?:نب[ّ]?هني|فيقني|فيّقني|صحيني|صحّيني|ذك[ّ]?رني\\s+(?:الساعة|بكرا|بكرة|غدا|غداً|بعد|ب)|" +
+        "حط(?:لي)?\\s+منب[ّ]?ه|اضبط(?:لي)?\\s+(?:ال)?منب[ّ]?ه|set (?:an |the )?(?:alarm|timer)|wake me|remind me (?:at|in|tomorrow|to)|réveille-moi|mets (?:un )?réveil|rappelle-moi (?:à|dans|demain))")
+    fun ordersPhone(text: String): Boolean = ORDER_START.containsMatchIn(text)
 
     /** Mentions count here (stricter): used to keep follow-up chips from ever proposing an action. */
     fun anyAction(text: String): Boolean = ASKED.values.any { it.containsMatchIn(text) }  // mentions count here (stricter)

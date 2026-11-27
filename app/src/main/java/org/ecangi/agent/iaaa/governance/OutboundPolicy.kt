@@ -33,6 +33,15 @@ object OutboundPolicy {
         }
     }
 
-    /** Pure: a search query as it may leave the phone. */
-    fun forSearch(query: String): String = clean(query)
+    private val SEARCH_SECRETS = listOf(
+        Regex("(?<![0-9٠-٩])(?:[0-9٠-٩][ -]?){13,19}(?![0-9٠-٩])"),       // card / account numbers
+        Regex("\\b[A-Z]{2}\\d{2}[A-Z0-9]{11,30}\\b"),                 // IBAN
+        Regex("\\b(?:sk|pk|gsk|tvly|AIza)[-_A-Za-z0-9]{16,}"),        // API keys
+        Regex("(?i)(?:password|passcode|pin|otp|cvv|mot de passe|كلمة (?:ال)?(?:سر|مرور)|رمز التحقق)\\s*[:=]\\s*\\S+"))
+
+    /** Pure: a search query as it may leave the phone ("" = nothing left worth searching: do not send it). */
+    fun forSearch(query: String): String {
+        val masked = SEARCH_SECRETS.fold(query) { t, p -> p.replace(t, "") }.replace(Regex("\\s{2,}"), " ").trim()
+        return if (masked.count { it.isLetter() } < 2) "" else masked
+    }
 }

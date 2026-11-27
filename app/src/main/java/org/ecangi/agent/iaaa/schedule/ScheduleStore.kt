@@ -39,13 +39,18 @@ class ScheduleStore(private val file: File) {
         fun daySet(days: String): Set<Int> = days.split(',').mapNotNull { it.trim().toIntOrNull()?.takeIf { d -> d in 1..7 } }.toSet()
 
         private val DAY_NAMES = mapOf("mon" to 1, "tue" to 2, "wed" to 3, "thu" to 4, "fri" to 5, "sat" to 6, "sun" to 7,
-            "اثنين" to 1, "ثلاثاء" to 2, "أربعاء" to 3, "اربعاء" to 3, "خميس" to 4, "جمعة" to 5, "سبت" to 6, "أحد" to 7, "احد" to 7,
+            "اثنين" to 1, "إثنين" to 1, "تنين" to 1, "ثلاثاء" to 2, "تلاتا" to 2, "اربعا" to 3, "أربعاء" to 3, "اربعاء" to 3, "خميس" to 4, "جمعة" to 5, "سبت" to 6, "أحد" to 7, "احد" to 7,
             "lun" to 1, "mar" to 2, "mer" to 3, "jeu" to 4, "ven" to 5, "sam" to 6, "dim" to 7)
 
         /** Pure: "mon,thu" / "الاثنين، الخميس" / "1,4" → "1,4". */
-        fun parseDays(text: String): String = text.split(',', '،', ' ', '/').map { it.trim().lowercase().removePrefix("ال") }
-            .mapNotNull { w -> w.toIntOrNull()?.takeIf { it in 1..7 } ?: DAY_NAMES.entries.firstOrNull { w.startsWith(it.key) }?.value }
-            .toSortedSet().joinToString(",")
+        fun parseDays(text: String): String {
+            val t = text.lowercase()
+            if (Regex("weekdays|أيام الأسبوع|ايام الاسبوع|jours de semaine|en semaine").containsMatchIn(t)) return "1,2,3,4,5"
+            if (Regex("weekend|عطلة الأسبوع|ويكند|week-end").containsMatchIn(t)) return "6,7"
+            return t.split(',', '،', ' ', '/').map { it.trim().removePrefix("و").removePrefix("ال").removePrefix("يوم") }
+                .mapNotNull { w -> w.toIntOrNull()?.takeIf { it in 1..7 } ?: DAY_NAMES.entries.firstOrNull { w.isNotEmpty() && w.startsWith(it.key) }?.value }
+                .toSortedSet().joinToString(",")
+        }
 
         fun encode(e: Entry): JSONObject = JSONObject().put("id", e.id).put("daily", e.daily).put("time", e.time).put("text", e.text)
             .put("enabled", e.enabled).put("lastRun", e.lastRun).put("lastResult", e.lastResult).put("missed", e.missed)

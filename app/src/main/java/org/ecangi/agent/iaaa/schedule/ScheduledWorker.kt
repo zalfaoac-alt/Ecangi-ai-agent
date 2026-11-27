@@ -58,7 +58,8 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
         /** Reminders that could not be shown (notifications off), handed to the chat once, then cleared. */
         fun takeMissed(context: Context): List<String> = runCatching { store(context).let { s ->
-            s.all().filter { it.missed }.map { e -> s.update(e.id) { it.copy(missed = false) }; "⏰ " + e.lastRun.replace('T', ' ') + " — " + e.text }
+            s.all().filter { it.missed }.map { e -> s.update(e.id) { it.copy(missed = false) }; "⏰ " + e.lastRun.replace('T', ' ') + " — " + e.text +
+                (if (e.daily && e.lastResult.isNotBlank()) ":\n" + e.lastResult.take(1500) else "") }
         } }.getOrDefault(emptyList())
 
         /** Pure: when an entry should run next (null = switched off or unreadable). */

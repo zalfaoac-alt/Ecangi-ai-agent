@@ -24,4 +24,11 @@ class OutboundPolicyTest {
         assertFalse(OutboundPolicy.forSearch("IBAN LB62099900000001001901229114 bank").contains("LB62"))
         assertEquals("weather Beirut", OutboundPolicy.forSearch("weather Beirut"))
     }
+
+    @Test fun ordinaryQueriesStayWholeAndBareSecretsAreNeverSent() {
+        assertEquals("best password manager", OutboundPolicy.forSearch("best password manager"))
+        assertEquals("OTP not received", OutboundPolicy.forSearch("OTP not received"))
+        assertEquals("", OutboundPolicy.forSearch("4111 1111 1111 1111"))
+        assertEquals("reset wifi", OutboundPolicy.forSearch("reset wifi password: hunter2"))
+    }
 }

@@ -111,9 +111,11 @@ class ModuleRegistry(
         })
     }
     /** Every module tool passes the central ActionGate (Stop, presence, kind of action, the owner's words) before it runs. */
+    /** Built once per tool: the orchestrator compares tool identity between lookups, so it must stay the same object. */
+    private val guarded = HashMap<String, NativeTool>()
     @Synchronized fun enabledTools(): List<BoundTool> = modules.values.filter { isEnabled(it.id) }
         .flatMap { module -> module.tools.map { tool ->
-            BoundTool(module.id, org.ecangi.agent.iaaa.governance.ActionGate.guard(tool) { recordToolAction(module.id, false, denied = true) },
+            BoundTool(module.id, guarded.getOrPut(tool.definition.name) { org.ecangi.agent.iaaa.governance.ActionGate.guard(tool) },
                 module.toolPermissions.getValue(tool.definition.name))
         } }
 
@@ -130,6 +132,8 @@ class ModuleRegistry(
         if (!stateFile.isFile) return result
         try { val root = JSONObject(stateFile.readText())
             root.optJSONArray(CHOSEN)?.let { a -> (0 until a.length()).forEach { chosen += a.optString(it) } }
+                // Older file (before choices were kept): what the owner switched off himself is in the audit log.
+                ?: runCatching { audit.read(500).filter { it.action == "disable" || it.action == "enable" }.forEach { chosen += it.module } }
             root.keys().forEach { key -> if (key != CHOSEN) result[key] = root.optBoolean(key, false) }
         } catch (_: Exception) { /* Corrupt state defaults disabled. */ }
         return result
