@@ -23,7 +23,10 @@ object ModelProviderFactory {
         .callTimeout(120, java.util.concurrent.TimeUnit.SECONDS).build().also { metered = it }
 
     fun create(context: Context): LLMProvider = modelOverride?.invoke(context)
-        ?: DeepSeekNativeProvider({ GroqKeyStore(context, "deepseek").read() }, client = client(context))
+        ?: GeminiFallbackProvider(
+            DeepSeekNativeProvider({ GroqKeyStore(context, "deepseek").read() }, client = client(context)),
+            gemini = { body -> org.ecangi.agent.cleanv2.GeminiVisionClient({ GroqKeyStore(context, "gemini").read() }).generate(body) },
+            geminiReady = { runCatching { GroqKeyStore(context, "gemini").read().isNotBlank() }.getOrDefault(false) })
 
     fun createReadWebTool(ledger: SourceLedger): NativeTool = readWebToolOverride?.invoke(ledger)
         ?: ReadWebPageNativeTool(ledger)
