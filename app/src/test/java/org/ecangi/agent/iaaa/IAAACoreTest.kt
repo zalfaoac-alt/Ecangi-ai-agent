@@ -674,4 +674,30 @@ class IAAACoreTest {
             envelopeMode = true)
         assertEquals(listOf("auto", "required"), provider.choices)
     }
+
+    /** A classified module tool really runs through the orchestrator and its gate (guards against identity bugs). */
+    @Test fun anEnabledModuleToolActuallyRuns() = runBlocking {
+        val folder = java.nio.file.Files.createTempDirectory("core-module-runs").toFile()
+        val registry = org.ecangi.agent.iaaa.modules.ModuleRegistry(java.io.File(folder, "state.json"),
+            org.ecangi.agent.iaaa.modules.ModuleAuditLog(java.io.File(folder, "audit.jsonl")))
+        var ran = 0
+        val module = object : org.ecangi.agent.iaaa.modules.AgentModule {
+            override val id = "module_runs"; override val name = "Runs"; override val description = "Lists schedules"
+            override val risk = org.ecangi.agent.iaaa.modules.ModuleRisk.LOW
+            override val androidPermissions = emptyList<String>()
+            override val tools = listOf(object : NativeTool {
+                override val definition = ToolDefinition("list_schedules", "List", JSONObject())
+                override suspend fun execute(arguments: JSONObject): String { ran++; return "{\"schedules\":[]}" }
+            })
+            override val toolPermissions = mapOf("list_schedules" to ToolPermission.READ_ONLY)
+            override fun start() {}
+            override fun stop() {}
+        }
+        registry.register(module); assertTrue(registry.setEnabled(module.id, true))
+        val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(NativeToolCall("l1", "list_schedules", "{}"))), ModelTurn("done")))
+        val result = NativeToolOrchestrator(provider, listOf(arithmetic), mapOf("arithmetic" to ToolPermission.READ_ONLY),
+            moduleRegistry = registry).run("شو عندي تذكيرات؟")
+        assertEquals(1, ran)
+        assertEquals("{\"schedules\":[]}", result.toolResults.single().output)
+    }
 }
