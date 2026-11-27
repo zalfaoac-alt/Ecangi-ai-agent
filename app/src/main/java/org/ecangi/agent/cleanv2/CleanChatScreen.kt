@@ -113,8 +113,11 @@ fun CleanChatScreen() {
         }
     }
     val voiceSession = remember(context) { VoiceInputSession(context, stopController) }
+    val talk = remember(ttsManager) { VoiceConversation(ttsManager, stopController) }
+    lateinit var sendFromVoice: () -> Unit
     fun startVoice() { if (voiceActive) { voiceSession.stop(); voiceActive = false } else voiceSession.start({ voiceActive = it },
-        { input = ContinuousRecognizer.append(input, it) }, { error = "تعذّر الإدخال الصوتي (رمز $it)" }) }
+        { input = ContinuousRecognizer.append(input, it); if (talk.active && !busy) { voiceSession.stop(); voiceActive = false; sendFromVoice() } },
+        { talk.end(); error = "تعذّر الإدخال الصوتي (رمز $it)" }) }
     var permissionSession by remember { mutableStateOf<String?>(null) }
     val voicePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (permissionSession == currentSessionId) {
@@ -154,6 +157,7 @@ fun CleanChatScreen() {
                 val assistant = reply.message
                 reply.lines?.let { sourceLines[assistant] = it }
                 reply.cited?.let { citedAnswers[assistant] = it }
+                talk.answered(assistant.content, { if (!voiceActive) startVoice() }) { error = readAloudError(ToolLimitEnding.languageOf(prompt)) }
                 val finalSnapshot = upsertMessages(messages + assistant)
                 withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
                 scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
@@ -162,6 +166,7 @@ fun CleanChatScreen() {
                 if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
                 error = "تم إيقاف الطلب"
             } catch (e: Exception) {
+                talk.end()
                 if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
                 error = ChatErrorText.forError(e, prompt)
             } finally {
@@ -172,6 +177,7 @@ fun CleanChatScreen() {
         }
         stopController.register("chat") { runningJob?.cancel() }
     }
+    sendFromVoice = { sendMessage() }
     LaunchedEffect(currentSessionId, messages.size, busy) {
         val total = messages.size + if (busy) 1 else 0
         if (total > 0) scroll.animateScrollToItem(total - 1)
@@ -213,7 +219,12 @@ fun CleanChatScreen() {
                             startVoice()
                         else { permissionSession = currentSessionId; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
                     },
-                    onError = { error = it })
+                    onError = { error = it }, talking = talk.active,
+                    onTalk = { when {
+                        talk.active -> { talk.end(); if (voiceActive) startVoice() }
+                        context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> talk.start { if (!voiceActive) startVoice() }
+                        else -> { permissionSession = currentSessionId; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
+                    } })
             }
         }
     ) { padding ->

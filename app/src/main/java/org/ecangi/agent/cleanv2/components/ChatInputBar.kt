@@ -30,7 +30,9 @@ fun ChatInputBar(
     onBackgroundTask: () -> Unit = {},
     listening: Boolean = false,
     attachment: String? = null,
-    onRemoveAttachment: () -> Unit = {}
+    onRemoveAttachment: () -> Unit = {},
+    onTalk: (() -> Unit)? = null,
+    talking: Boolean = false
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(8.dp).navigationBarsPadding().imePadding(),
@@ -66,6 +68,10 @@ fun ChatInputBar(
                     Icon(Icons.Default.Stop, contentDescription = "Stop response")
                 }
             } else if (showVoiceInput(input) && !listening && attachment == null) {
+                // 🗣 voice conversation: speak, Eagle answers aloud and listens again (tap again to end).
+                if (onTalk != null) IconButton(onClick = onTalk, modifier = Modifier.padding(bottom = 4.dp)) {
+                    Text("🗣", color = if (talking) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 IconButton(
                     onClick = onVoice,
                     enabled = !busy,
