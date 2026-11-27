@@ -1,4 +1,4 @@
-only=TR1,WR9,WR2
+only=translation,writing
 judge=1
 enforce=0
-run=32
+run=33

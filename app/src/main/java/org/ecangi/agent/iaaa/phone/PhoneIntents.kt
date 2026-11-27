@@ -36,18 +36,35 @@ object PhoneIntents {
         return if (to != null) "https://wa.me/$to?text=$body" else "https://wa.me/?text=$body"
     }
 
-    /** The owner's own words for this request; set by ChatTurn before the model runs. */
-    @Volatile var ownerRequest: String = ""
+    /**
+     * The owner's own words for the request being answered, carried by the request's coroutine (so a voice command
+     * and a chat answer running at once never mix them up). [earlier] = his previous message, for short follow-ups.
+     */
+    class Owner(val text: String, val earlier: String = "") : kotlin.coroutines.AbstractCoroutineContextElement(Owner) {
+        companion object Key : kotlin.coroutines.CoroutineContext.Key<Owner>
+    }
 
+    private const val A = "(?<!\\p{L})"
     private val ASKED = mapOf(
-        "set_alarm" to Regex("(?i)منب|نب[ّ]?هني|فيقني|فيّقني|صحيني|صحّيني|\\balarm|wake me|réveil"),
-        "set_timer" to Regex("(?i)مؤقت|تايمر|عد تنازلي|\\btimer|minuteur"),
-        "add_calendar_event" to Regex("(?i)موعد|مواعيد|تقويم|ذك[ّ]?رني|اجتماع|calendar|appointment|meeting|remind|rendez-vous|rappelle|agenda"),
-        "compose_message" to Regex("(?i)رسال|واتس|sms|ايميل|إيميل|بريد|ابعت|ابعث|أرسل|ارسل|email|e-mail|message|whatsapp|courriel|envoie|send|text"),
-        "dial" to Regex("(?i)اتصل|اتّصل|دق[ّ]? ع|دق[ّ]? ل|رن[ّ]? ع|\\bcall\\b|appelle|phone"),
-        "navigate" to Regex("(?i)خذني|خدني|وصلني|وصّلني|طريق|خريطة|كيف بروح|كيف أصل|كيف اصل|navigate|directions|route|maps|itinéraire|emmène")
+        "set_alarm" to Regex("(?i)$A(?:المنب[ّ]?ه|منب[ّ]?ه|نب[ّ]?هني|فيقني|فيّقني|صحيني|صحّيني|قيمني|قيّمني)|\\balarm\\b|\\bwake me\\b|\\bréveil\\b|\\bréveille-moi\\b"),
+        "set_timer" to Regex("(?i)$A(?:مؤقت|تايمر|عد تنازلي)|\\btimer\\b|\\bminuteur\\b"),
+        "add_calendar_event" to Regex("(?i)$A(?:ذك[ّ]?رني|سج[ّ]?ل(?:لي)? موعد|ضيف موعد|أضف موعد|اضف موعد|حط موعد|احجز|بالتقويم|على التقويم|في التقويم|ع التقويم)" +
+            "|\\bremind me\\b|\\badd (?:an? )?(?:event|appointment|meeting)\\b|\\b(?:to|in|on) (?:my )?calendar\\b|\\bschedule (?:a|an|my)\\b|\\brappelle-moi\\b|\\bagenda\\b"),
+        "compose_message" to Regex("(?i)$A(?:ابعت|ابعث|أرسل|ارسل|راسل|بعتلي|ابعتلي)|$A(?:رسالة|مسج|واتساب|واتس|ايميل|إيميل) (?:ل|إلى|الى|على|لـ)" +
+            "|\\b(?:send|text|message|whatsapp|email|e-mail)\\s+(?:to\\s+)?(?!this\\b|it\\b|that\\b)\\p{L}+|\\benvoie\\b|\\bécris (?:un )?(?:message|mail|sms)\\b"),
+        "dial" to Regex("(?i)$A(?:اتصل|اتّصل|تلفن|تلفنلي|احكي)\\s*\\p{L}|$A(?:دق|دقّ|رن|رنّ)(?:لي)? (?:ع|ل|على)|\\bcall\\s+(?!it\\b)\\p{L}+|\\bring\\s+\\p{L}+|\\bappelle\\b|\\bdial\\b"),
+        "navigate" to Regex("(?i)$A(?:خذني|خدني|وصلني|وصّلني|وديني|ودّيني|دلني|دلّني|كيف بروح|كيف أصل|كيف اصل|الطريق (?:ل|إلى|الى)|طريق (?:ل|إلى|الى))" +
+            "|\\bnavigate\\b|\\bdirections?\\b|\\btake me to\\b|\\bitinéraire\\b|\\bemmène-moi\\b")
     )
 
-    /** A phone action runs only when the owner's own message asked for that kind of action (not a web page). */
-    fun ownerAsked(tool: String, request: String = ownerRequest): Boolean = ASKED[tool]?.containsMatchIn(request) == true
+    /**
+     * A phone action runs only when the owner's own words asked for that kind of action (never a web page or file).
+     * A short follow-up ("yes", "إيه", "make it 7:30") counts with the message before it.
+     */
+    fun ownerAsked(tool: String, owner: Owner?): Boolean {
+        val rule = ASKED[tool] ?: return false
+        if (owner == null) return false
+        if (rule.containsMatchIn(owner.text)) return true
+        return owner.text.trim().split(Regex("\\s+")).size <= 6 && rule.containsMatchIn(owner.earlier)
+    }
 }

@@ -57,7 +57,10 @@ class ReadDocumentNativeTool(
                 put("size", file.length())
                 put("text", text.take(100_000))
             }.toString()
-        } catch (e: Exception) {
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // OutOfMemoryError included: a huge or broken file is reported, never a crash.
             errorJson("read failed: ${e.javaClass.simpleName}: ${e.message}")
         }
     }

@@ -45,7 +45,10 @@ class UsageLedger(private val file: File) : Interceptor {
         all.put(day.toString(), JSONObject().put("calls", (old?.optLong("calls") ?: 0) + d.calls)
             .put("input", (old?.optLong("input") ?: 0) + d.input).put("cached", (old?.optLong("cached") ?: 0) + d.cached)
             .put("output", (old?.optLong("output") ?: 0) + d.output))
-        file.parentFile?.mkdirs(); file.writeText(all.toString())
+        file.parentFile?.mkdirs()
+        val tmp = File(file.path + ".tmp")
+        tmp.writeText(all.toString())
+        if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
     }
 
     @Synchronized fun day(day: LocalDate): Day? = read().optJSONObject(day.toString())?.let {
@@ -57,7 +60,11 @@ class UsageLedger(private val file: File) : Interceptor {
             .fold(Day(0, 0, 0, 0)) { a, o -> Day(a.calls + o.optLong("calls"), a.input + o.optLong("input"), a.cached + o.optLong("cached"), a.output + o.optLong("output")) }
     }
 
-    private fun read(): JSONObject = if (file.exists()) runCatching { JSONObject(file.readText()) }.getOrElse { JSONObject() } else JSONObject()
+    /** A damaged file is set aside (never overwritten) and counting starts again. */
+    private fun read(): JSONObject = if (!file.exists()) JSONObject() else runCatching { JSONObject(file.readText()) }.getOrElse {
+        runCatching { file.renameTo(File(file.path + ".damaged-" + System.currentTimeMillis())) }
+        JSONObject()
+    }
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())

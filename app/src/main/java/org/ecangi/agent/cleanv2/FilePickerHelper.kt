@@ -43,7 +43,7 @@ object FilePickerHelper {
         if (!taken(name)) return name
         val base = name.substringBeforeLast('.', name)
         val ext = name.substringAfterLast('.', "").let { if (it.isEmpty() || it == name) "" else ".$it" }
-        return (2..999).map { "$base-$it$ext" }.first { !taken(it) }
+        return (2..999).map { "$base-$it$ext" }.firstOrNull { !taken(it) } ?: "$base-${System.currentTimeMillis()}$ext"
     }
 
     /** Only another app's content (never a raw file path, never Eagle's own shared files) may be imported. */

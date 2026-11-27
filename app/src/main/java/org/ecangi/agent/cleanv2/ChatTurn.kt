@@ -68,7 +68,7 @@ object ChatTurn {
 
     /** One request; the owner's floating Stop cancels it wherever it is. */
     suspend fun run(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String,
-        previous: List<ChatMessage>): AgentAnswer = ScreenPolicy.stoppable { runTurn(context, memory, approvals, prompt, previous) }
+        previous: List<ChatMessage>): AgentAnswer = ScreenPolicy.stoppable { kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty())) { runTurn(context, memory, approvals, prompt, previous) } }
         .also { org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prompt, previous, it) }
 
     private suspend fun runTurn(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String, previous: List<ChatMessage>): AgentAnswer {
@@ -90,7 +90,7 @@ object ChatTurn {
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id)))
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json"))
-        ScreenPolicy.resume(); org.ecangi.agent.iaaa.phone.PhoneIntents.ownerRequest = ActionPolicy.userQuestion(prompt) // new owner request
+        ScreenPolicy.resume() // a new request from the owner clears the floating Stop
         val question = ActionPolicy.userQuestion(prompt)
         if (DeepAnalysis.isDeep(question) && !prompt.startsWith("User question: ")) {
             val deep = try { DeepResearchEngine(provider, web, readWeb, preferOriginal = ::preferOriginal,

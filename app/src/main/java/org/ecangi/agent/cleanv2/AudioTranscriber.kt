@@ -12,9 +12,9 @@ import java.io.File
  * service and key that read images — and the transcript then goes to DeepSeek like a document.
  */
 object AudioTranscriber {
-    private const val MAX_BYTES = 15L * 1024 * 1024
+    private const val MAX_BYTES = 10L * 1024 * 1024
     private val MIME = mapOf("ogg" to "audio/ogg", "oga" to "audio/ogg", "opus" to "audio/ogg", "mp3" to "audio/mp3",
-        "m4a" to "audio/aac", "aac" to "audio/aac", "wav" to "audio/wav", "flac" to "audio/flac", "aiff" to "audio/aiff")
+        "m4a" to "audio/mp4", "aac" to "audio/aac", "wav" to "audio/wav", "flac" to "audio/flac", "aiff" to "audio/aiff")
 
     fun mimeOf(name: String): String? = MIME[name.substringAfterLast('.', "").lowercase()]
     fun isAudio(name: String): Boolean = mimeOf(name) != null
@@ -30,7 +30,7 @@ object AudioTranscriber {
 
     suspend fun prompt(context: Context, file: File, name: String, question: String): String {
         val mime = mimeOf(name) ?: error("not audio")
-        require(file.length() <= MAX_BYTES) { "Recording longer than the 15 MB limit" }
+        require(file.length() <= MAX_BYTES) { "Recording larger than the 10 MB limit" }
         val client = GeminiVisionClient({ GroqKeyStore(context, "gemini").read() })
         val transcript = FilePickerHelper.visionTextFromResponse(client.generate(request(question, mime, file.readBytes())))
             .takeIf { it.isNotBlank() } ?: error("Gemini returned no transcript")

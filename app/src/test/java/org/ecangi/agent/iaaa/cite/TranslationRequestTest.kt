@@ -37,4 +37,10 @@ class TranslationRequestTest {
             assertFalse(it, TranslationRequest.isRequest(it))
         }
     }
+
+    @Test fun aQuestionAboutATranslationIntoALanguageIsNotAnOrder() {
+        assertFalse(TranslationRequest.isRequest("ما هي أفضل ترجمة للقرآن إلى الإنجليزية؟"))
+        assertFalse(TranslationRequest.isRequest("quelle est la meilleure traduction en anglais de saudade ?"))
+        assertTrue(TranslationRequest.isRequest("ممكن ترجمة هالنص إلى الفرنسية"))
+    }
 }

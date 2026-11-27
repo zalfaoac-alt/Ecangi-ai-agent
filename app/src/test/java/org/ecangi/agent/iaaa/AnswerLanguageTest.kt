@@ -81,4 +81,11 @@ class AnswerLanguageTest {
         assertEquals("ar", AnswerLanguage.required("كم عدد الناطقين بالفرنسية في لبنان؟"))
         assertEquals("ar", AnswerLanguage.required("كيف بقول شكرا بالفرنسي؟"))
     }
+
+    @Test fun verbsMustBeWholeWords() {
+        assertEquals("ar", AnswerLanguage.required("شو معنى الورد بالفرنسي"))
+        assertEquals("ar", AnswerLanguage.required("شو يعني صغير بالانجليزي"))
+        assertEquals("en", AnswerLanguage.required("Write a cover letter for a nursing job at a hospital in Beirut in English"))
+        assertEquals("en", AnswerLanguage.required("عطيني ملخص بالانجليزي"))
+    }
 }

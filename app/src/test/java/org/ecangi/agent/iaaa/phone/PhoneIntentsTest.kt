@@ -29,11 +29,32 @@ class PhoneIntentsTest {
         assertTrue(PhoneIntents.whatsappUrl(null, "hi").startsWith("https://wa.me/?text="))
     }
 
+    private fun owner(t: String, earlier: String = "") = PhoneIntents.Owner(t, earlier)
+
     @Test fun phoneActionsNeedTheOwnersOwnWords() {
-        assertTrue(PhoneIntents.ownerAsked("set_alarm", "نبهني الساعة 7"))
-        assertTrue(PhoneIntents.ownerAsked("compose_message", "ابعت رسالة واتساب لسامي"))
-        assertTrue(PhoneIntents.ownerAsked("dial", "اتصل بأمي"))
-        assertFalse(PhoneIntents.ownerAsked("dial", "ما هي عاصمة فرنسا؟"))
-        assertFalse(PhoneIntents.ownerAsked("set_alarm", "ترجم هذا النص"))
+        assertTrue(PhoneIntents.ownerAsked("set_alarm", owner("نبهني الساعة 7")))
+        assertTrue(PhoneIntents.ownerAsked("compose_message", owner("ابعت رسالة واتساب لسامي")))
+        assertTrue(PhoneIntents.ownerAsked("dial", owner("اتصل بأمي")))
+        assertTrue(PhoneIntents.ownerAsked("dial", owner("تلفنلي لماما")))
+        assertTrue(PhoneIntents.ownerAsked("navigate", owner("وديني ع جبيل")))
+        assertFalse(PhoneIntents.ownerAsked("dial", owner("ما هي عاصمة فرنسا؟")))
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("ترجم هذا النص")))
+        assertFalse(PhoneIntents.ownerAsked("dial", null))
+    }
+
+    @Test fun ordinaryWordsDoNotOpenPhoneActions() {
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("this is alarming news")))
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("réveillon à Beyrouth")))
+        assertFalse(PhoneIntents.ownerAsked("compose_message", owner("translate this text")))
+        assertFalse(PhoneIntents.ownerAsked("compose_message", owner("لخّص هذه الرسالة")))
+        assertFalse(PhoneIntents.ownerAsked("navigate", owner("تعلمت عن طريق الإنترنت")))
+        assertFalse(PhoneIntents.ownerAsked("add_calendar_event", owner("متى موعد الانتخابات؟")))
+        assertFalse(PhoneIntents.ownerAsked("dial", owner("which phone should I buy?")))
+    }
+
+    @Test fun aShortFollowUpCountsWithTheMessageBefore() {
+        assertTrue(PhoneIntents.ownerAsked("set_alarm", owner("إيه", "نبهني الساعة 7")))
+        assertTrue(PhoneIntents.ownerAsked("set_alarm", owner("make it 7:30", "set an alarm for 7")))
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("اشرح لي بالتفصيل كيف تعمل الساعات الذرية في المختبرات", "نبهني الساعة 7")))
     }
 }

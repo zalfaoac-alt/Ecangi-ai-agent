@@ -12,7 +12,15 @@ object TranslationRequest {
     private val INTO = Regex("(?i)(?:ترجم|ترجمة|translate|tradui|traduction).{0,120}?" +
         "(?:(?:\\binto|\\bto|\\ben)\\s+|(?:إلى|الى|الي)\\s+(?:ال)?|(?<!\\p{L})لل)$LANGS")
 
-    fun isRequest(question: String): Boolean = ORDER.containsMatchIn(question) || INTO.containsMatchIn(question)
+    private val QUESTION = Regex("(?i)^\\s*(?:ما|ماذا|ما هي|ما هو|هل|كيف|متى|ليش|لماذا|what|which|who|when|why|is|are|quel|quelle|qui|est-ce)(?!\\p{L})")
+
+    /** "ما هي أفضل ترجمة … إلى الإنجليزية؟" asks about a translation; it does not order one. */
+    fun isRequest(question: String): Boolean {
+        if (ORDER.containsMatchIn(question)) return true
+        val q = question.trim()
+        if (q.endsWith("?") || q.endsWith("؟") || QUESTION.containsMatchIn(q)) return false
+        return INTO.containsMatchIn(q)
+    }
 
     private val TO_EN = Regex("(?i)(?:الإنجليزية|الانجليزية|الإنجليزيه|الانجليزيه|الإنكليزية|الانكليزية|English|anglais)")
     private val TO_FR = Regex("(?i)(?:الفرنسية|الفرنسيه|French|français|francais)")
