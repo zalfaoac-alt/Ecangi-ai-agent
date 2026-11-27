@@ -85,7 +85,7 @@ class EagleOverlay(private val context: Context) {
     fun pauseForDictation(paused: Boolean): Boolean {
         dictating = paused
         if (paused) {
-            bargeIn.stop()   // the chat's dictation takes the microphone, even while a command runs
+            bargeIn.stop(); main.removeCallbacks(settle); main.removeCallbacks(noise); merge.clear(); cutIn = false   // the chat's dictation takes the mic
             if (mic == Mic.LISTENING || mic == Mic.COLLECTING) { recognizer.stop(); wake.reset(); setMic(Mic.OFF); pausedForDictation = true; return true }
         } else if (pausedForDictation) {
             pausedForDictation = false
@@ -133,7 +133,7 @@ class EagleOverlay(private val context: Context) {
     fun remove() {
         alive = false
         ScreenPolicy.removeStopListener(stopListener)
-        bargeIn.stop(); recognizer.stop()
+        main.removeCallbacks(settle); main.removeCallbacks(noise); bargeIn.stop(); recognizer.stop()
         runCatching { voice?.shutdown() }; voice = null
         scope.cancel()
         panel?.let { runCatching { windows.removeView(it) } }
@@ -160,7 +160,7 @@ class EagleOverlay(private val context: Context) {
         stopButton.contentDescription = if (stopped) STOPPED_LABEL else STOP_LABEL
         paint(stopButton, if (stopped) Color.rgb(117, 117, 117) else Color.rgb(198, 40, 40))
         if (stopped) {
-            running?.cancel(); runCatching { voice?.stop() }; bargeIn.stop(); merge.clear(); cutIn = false
+            running?.cancel(); runCatching { voice?.stop() }; bargeIn.stop(); merge.clear(); cutIn = false; main.removeCallbacks(settle); main.removeCallbacks(noise)
             recognizer.stop(); wake.reset(); setMic(Mic.OFF)
             showResult(STOPPED_LABEL)
         } else if (micWanted && mic == Mic.OFF) startListening()
@@ -176,7 +176,7 @@ class EagleOverlay(private val context: Context) {
     }
 
     private fun startListening() {
-        if (!alive) return
+        if (!alive || dictating) return
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             showResult("افتح Eagle واسمح له بالميكروفون، ثم اضغط زر الميكروفون هنا."); setMic(Mic.OFF); return
         }
@@ -186,11 +186,14 @@ class EagleOverlay(private val context: Context) {
 
     private var voice: org.ecangi.agent.cleanv2.TtsManager? = null
     private fun speak(text: String, then: () -> Unit) {
+        if (cutIn) return   // he is talking: the answer stays on the card, never read over him (nor heard as his words)
+        recognizer.stop()   // the microphone never transcribes Eagle's own voice
         val spoken = org.ecangi.agent.cleanv2.VoiceConversation.speakable(shorten(text, 700))
         val tts = voice ?: runCatching { org.ecangi.agent.cleanv2.TtsManager(context.applicationContext) }.getOrNull()?.also { voice = it }
         if (spoken.isBlank() || tts == null) { then(); return }
-        listenForCutIn()   // talking over Eagle stops it at once (onCutIn)
-        runCatching { tts.speak(spoken) { main.post { bargeIn.stop(); if (!cutIn) then() } } }.onFailure { bargeIn.stop(); then() }
+        // Talking over Eagle stops it (onCutIn): listening starts once the voice is audible, measured against its echo.
+        runCatching { tts.speak(spoken, onStart = { main.postDelayed({ if (!cutIn) listenForCutIn(echo = true) }, 200) }) {
+            main.post { bargeIn.stop(); if (!cutIn) then() } } }.onFailure { bargeIn.stop(); then() }
     }
 
     /** The conversation window closed with no new command: back to waiting for «إيجل». */
@@ -208,8 +211,10 @@ class EagleOverlay(private val context: Context) {
 
     /** His request is complete: a cut-in "وقّف" stops the work; anything else replaces it (he corrected the course). */
     private fun dispatch(command: String) {
-        val wasCut = cutIn; cutIn = false
-        if (wasCut && org.ecangi.agent.cleanv2.BargeIn.meaning(command) == org.ecangi.agent.cleanv2.BargeIn.Companion.Meaning.STOP) {
+        val wasCut = cutIn; cutIn = false; main.removeCallbacks(noise)
+        val meaning = org.ecangi.agent.cleanv2.BargeIn.meaning(command)
+        if (wasCut && meaning == org.ecangi.agent.cleanv2.BargeIn.Companion.Meaning.NOTHING) { resumeAfterNoise(); return }
+        if (wasCut && meaning == org.ecangi.agent.cleanv2.BargeIn.Companion.Meaning.STOP) {
             running?.cancel(); running = null; recognizer.stop(); showResult("تمام، وقّفت."); wake.openConversation(); startListening(); setMic(Mic.COLLECTING); return
         }
         running?.cancel(); running = null
@@ -217,16 +222,21 @@ class EagleOverlay(private val context: Context) {
     }
 
     private fun onCutIn() {
-        if (!alive || ScreenPolicy.stopped.get()) return
+        if (!alive || dictating || ScreenPolicy.stopped.get()) return
         bargeIn.stop(); runCatching { voice?.stop() }
         cutIn = true; wake.openConversation(); showResult("🎤 تفضّل، أسمعك…")
         startListening(); setMic(Mic.COLLECTING)
-        // Only noise: nothing said within 8 s → carry on with the work (and keep listening for him).
-        main.postDelayed({ if (cutIn && !merge.active) { cutIn = false; if (running != null) { recognizer.stop(); setMic(Mic.RUNNING); listenForCutIn() } } }, 8_000)
+        main.removeCallbacks(noise); main.postDelayed(noise, 8_000)
     }
 
-    private fun listenForCutIn() {
-        if (alive && !ScreenPolicy.stopped.get() && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) bargeIn.start()
+    /** Only noise (nothing said within 8 s, or no real words): carry on with the work and keep listening for him. */
+    private val noise = Runnable { if (cutIn && !merge.active) { cutIn = false; resumeAfterNoise() } }
+    private fun resumeAfterNoise() {
+        if (running != null) { recognizer.stop(); setMic(Mic.RUNNING); listenForCutIn() } else { setMic(Mic.COLLECTING); afterConversation() }
+    }
+
+    private fun listenForCutIn(echo: Boolean = false) {
+        if (alive && !dictating && !ScreenPolicy.stopped.get() && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) bargeIn.start(echo)
     }
 
     private fun execute(command: String) {

@@ -22,9 +22,12 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
     /** Talking over Eagle stops it at once; stopping the voice hands the turn back to him (listen again). */
     private val barge = BargeIn { tts.stop() }
 
-    fun start(listen: () -> Unit) { active = true; stop.register("talk") { end() }; listen() }
+    /** One microphone user at a time: the floating microphone steps aside for the whole talk. */
+    private fun floating(paused: Boolean) { org.ecangi.agent.iaaa.screen.EagleAccessibilityService.instance?.pauseFloatingMic(paused) }
 
-    fun end() { if (!active) return; active = false; stop.remove("talk"); main.removeCallbacksAndMessages(null); barge.stop(); tts.stop() }
+    fun start(listen: () -> Unit) { active = true; floating(true); stop.register("talk") { end() }; listen() }
+
+    fun end() { if (!active) return; active = false; stop.remove("talk"); main.removeCallbacksAndMessages(null); barge.stop(); tts.stop(); floating(false) }
 
     /** He paused: send only if he stays quiet a moment (a sentence cut by a breath is not sent half-way). */
     fun heard(send: () -> Unit) { main.removeCallbacksAndMessages(null); main.postDelayed({ if (active) send() }, SpeechMerge.SETTLE_MS) }
@@ -32,8 +35,8 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
     /** After each answer: read it aloud, then listen again (a failed voice ends the conversation). */
     fun answered(text: String, listen: () -> Unit, onFail: () -> Unit) {
         if (!active) return
-        barge.start()
-        tts.speak(speakable(text)) { failed ->
+        floating(true)   // dictation just ended and gave it back; keep it aside while Eagle talks
+        tts.speak(speakable(text), onStart = { main.postDelayed({ if (active) barge.start(echo = true) }, 200) }) { failed ->
             barge.stop()
             when { !active -> Unit; failed -> { end(); onFail() }; else -> listen() }
         }

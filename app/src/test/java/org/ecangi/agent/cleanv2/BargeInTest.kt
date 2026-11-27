@@ -37,4 +37,12 @@ class BargeInTest {
         assertEquals(Meaning.NEW_REQUEST, BargeIn.meaning("وقف المنبه تبع بكرا"))    // a request that starts with the word
         assertEquals(Meaning.NOTHING, BargeIn.meaning(" ا "))
     }
+
+    @Test fun whileEagleSpeaksTheFloorIsTheLoudEndOfItsOwnEcho() {
+        val vad = BargeIn.Vad(calibrationFrames = 25, marginDb = 15.0, percentile = 0.9)
+        (1..25).forEach { vad.feed(if (it % 5 == 0) 62.0 else 50.0) }        // its own voice peaks at 62 dB
+        assertEquals(62.0, vad.floor, 0.001)
+        assertFalse(feed(vad, 70.0, 20))                                         // louder bits of its own voice
+        assertTrue(feed(vad, 80.0, 15))                                          // him, close to the phone
+    }
 }

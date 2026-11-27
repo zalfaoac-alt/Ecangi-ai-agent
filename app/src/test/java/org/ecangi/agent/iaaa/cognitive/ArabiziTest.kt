@@ -21,4 +21,12 @@ class ArabiziTest {
         assertEquals(TurnBrief.Register.ARABIZI, TurnBrief.register("shu l a5bar lyom?"))
         assertTrue(TurnBrief.render(TurnBrief.of("kifak, shu 3am ta3mel?")).contains("Arabizi"))
     }
+
+    @Test fun numbersAndShortWordsInEnglishOrFrenchAreNotArabizi() {
+        for (t in listOf("call me at 7pm", "meet at 5pm", "the 2nd one", "ps5", "s23 ultra price", "commit 87be2a4", "0x80070005",
+                "law", "bas", "fi", "eza you can", "ma mère et ma soeur", "Your meeting is at 5pm.", "the law says law is law"))
+            assertFalse(t, Arabizi.detect(t))
+        assertTrue(Arabizi.detect("em7i hal sowar"))
+        assertEquals("Your meeting is at 5pm.", Arabizi.toArabic("Your meeting is at 5pm."))
+    }
 }

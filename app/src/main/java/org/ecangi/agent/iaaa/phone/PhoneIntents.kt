@@ -85,12 +85,14 @@ object PhoneIntents {
         "task_start" to Regex("(?i)$A(?:بالخلفي[ةّه]|على مراحل|كمهم[ّ]?[ةه]|اعملها مهم[ّ]?[ةه]|اعمله مهم[ّ]?[ةه]|مهم[ّ]?[ةه] طويل[ةه]|نف[ّ]?ذ(?:ها|ه)? خطوة خطوة|اشتغل عليها|كم[ّ]?ل عليها)|" +
             "\\b(?:in the background|as a task|make (?:it|this) a task|background task|long task|keep working on it)\\b|\\b(?:en arrière-plan|en tâche de fond|comme une tâche)"),
         // Acting on the screen of any app: only when his own words ask for it (never because a page or file says so).
-        "screen_control" to Regex("(?i)$A(?:افتح|إفتح|فتاح|فتحلي|اضغط|إضغط|كبوس|اكبس|دوس|اكتب|إكتب|ابعت|إبعت|ابعث|ارسل|أرسل|شغ[ّ]?ل|ادخل|إدخل|روح ع|روح على|سك[ّ]?ر|طف[ّ]?ي|ول[ّ]?ع|امسح|إمسح|احذف|إحذف|غي[ّ]?ر|عد[ّ]?ل|نز[ّ]?ل|حم[ّ]?ل|ثب[ّ]?ت|فو[ّ]?ت|رج[ّ]?ع|ارجع|إرجع|مر[ّ]?ر|سكرول|" +
+        "screen_control" to Regex("(?i)$A(?:افتح|إفتح|فتاح|فتحلي|اضغط|إضغط|كبوس|اكبس|دوس|اكتب|إكتب|ابعت|إبعت|ابعث|ارسل|أرسل|شغ[ّ]?ل|ادخل|إدخل|روح ع|روح على|سك[ّ]?ر|طف[ّ]?ي|ول[ّ]?ع|امسح|إمسح|احذف|إحذف|غي[ّ]?ر|عد[ّ]?ل|نز[ّ]?ل|حم[ّ]?ل|ثب[ّ]?ت|فو[ّ]?ت|رج[ّ]?ع|ارجع|إرجع|مر[ّ]?ر|سكرول)|" +
             // Any job he gives the phone, not only taps: Eagle finds the way inside the app (screen) when no tool exists.
-            "نظ[ّ]?م|رت[ّ]?ب|صل[ّ]?ح|صح[ّ]?ح|اعمل|إعمل|سو[ّ]?ي|دب[ّ]?ر|فت[ّ]?ش|دو[ّ]?ر|جيب|ضيف|أضف|اضف|انقل|إنقل|انسخ|إنسخ|شار[ك]|نق[ّ]?ي|خب[ّ]?ي|ظه[ّ]?ر|حط|غي[ّ]?رلي|عدلي)|" +
+            // (imperatives only: "نظّم/رتّب…", or with "لي" — never a question word like "دور" (role) or "ظهر" (appeared))
+            "$A(?:نظ[ّ]?م(?:لي|ها|هن)?|رت[ّ]?ب(?:لي|ها|هن)?|صل[ّ]?ح(?:لي|ها)?|اعمل(?:لي|للي)|إعمل(?:لي|للي)|سو[ّ]?يلي|دب[ّ]?رلي|فت[ّ]?شلي|جيبلي|ضيفلي|" +
+            "أضف|اضف|انقل|إنقل|انسخ|إنسخ|شاركلي|نق[ّ]?يلي|خب[ّ]?يلي|حطلي|حطها|غي[ّ]?رلي|عدلي)(?!\\p{L})|" +
             "\\b(?:open|tap|press|click|type|send|launch|go to|scroll|turn on|turn off|switch|install|download|delete|change|enable|disable|go back|" +
-            "organi[sz]e|sort|fix|move|copy|share|find|add|set|make|do|clean up|arrange|rename|hide|edit)\\b|" +
-            "\\b(?:ouvre|appuie|clique|tape|écris|envoie|lance|va sur|défile|active|désactive|installe|supprime|change|organise|range|déplace|copie|partage|trouve|ajoute|fais|renomme)\\b|" +
+            "organi[sz]e|sort|move|copy|share|clean up|arrange|rename|hide)\\b|" +
+            "\\b(?:ouvre|appuie|clique|tape|écris|envoie|lance|va sur|défile|active|désactive|installe|supprime|change|organise|range|déplace|copie|partage|renomme)\\b|" +
             // Arabizi
             "\\b(?:fta7|efta7|eftah|ftah|3mol|e3mol|a3mel|7ot|7otle|nazem|nazzem|rateb|ratteb|ba3at|eb3at|ektob|kteb|em7i|emsa7|ma7i|sakker|sakkir|wa2ef|shaghel|sha8el|daber|jib|jible|zid|ghayer|8ayer)(?:li|le|lo|la|lna|ilna)?\\b"),
         "cancel_schedule" to Regex("(?i)$A(?:ألغ|الغ|إلغ)\\p{M}*(?:ي|يه|يها|يلي)?\\p{M}*(?![\\p{L}\\p{M}])|" +

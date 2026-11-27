@@ -27,6 +27,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     private val main = Handler(Looper.getMainLooper())
     private val state = ReadAloudState()
     private var completion: ((Boolean) -> Unit)? = null
+    private var started: (() -> Unit)? = null
     private fun finish(id: String, failed: Boolean) {
         if (state.finish(id)) {
             val callback = completion
@@ -44,7 +45,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     private fun initialize(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val listenerStatus = tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String) = Unit
+                override fun onStart(utteranceId: String) { main.post { started?.invoke(); started = null } }
                 override fun onDone(utteranceId: String) { main.post { finish(utteranceId, false) } }
                 override fun onError(utteranceId: String) { main.post { finish(utteranceId, true) } }
                 override fun onStop(utteranceId: String, interrupted: Boolean) {
@@ -61,9 +62,10 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         }
     }
 
-    fun speak(text: String, onFinished: (Boolean) -> Unit = {}) {
+    /** [onStart] once, when the voice is first heard (used to start listening for a cut-in against its echo). */
+    fun speak(text: String, onStart: () -> Unit = {}, onFinished: (Boolean) -> Unit = {}) {
         val id = state.begin()
-        completion = onFinished
+        completion = onFinished; started = onStart
         if (!isReady || text.isBlank()) { finish(id, true); return }
         // Each language read by its own voice (Arabic, English, French); the last piece carries the turn's id.
         val parts = SpeechText.parts(text).ifEmpty { listOf(SpeechText.Part("ar", text)) }
@@ -73,17 +75,18 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
                 tts.speak(p.text, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, if (i == parts.lastIndex) id else "$id#$i")
             }.lastOrNull() ?: TextToSpeech.ERROR
         }.getOrDefault(TextToSpeech.ERROR)
-        if (status == TextToSpeech.ERROR) finish(id, true)
+        if (status == TextToSpeech.ERROR) { tts.stop(); finish(id, true) }   // never report "finished" while earlier parts still play
     }
 
     /** Switches to the language's voice when the phone has it; otherwise keeps the current one. */
     private fun voiceFor(lang: String) {
         val locale = when (lang) { "en" -> Locale.US; "fr" -> Locale.FRANCE; else -> Locale("ar") }
-        if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) tts.setLanguage(locale)
+        // A language the phone has no voice for falls back to the Arabic voice (never the previous piece's language).
+        tts.setLanguage(if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) locale else Locale("ar"))
     }
 
     fun stop() {
-        state.stop()
+        state.stop(); started = null
         val callback = completion
         completion = null
         tts.stop()

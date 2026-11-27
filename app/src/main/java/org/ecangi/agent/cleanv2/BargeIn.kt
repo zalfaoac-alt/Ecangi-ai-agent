@@ -20,7 +20,9 @@ import kotlin.math.sqrt
 class BargeIn(private val onSpeech: () -> Unit) {
     /** Pure: decides from frame loudness (dB) whether someone started speaking. */
     class Vad(private val calibrationFrames: Int = 15, private val marginDb: Double = 12.0,
-              private val minDb: Double = 45.0, private val window: Int = 15, private val needed: Int = 11) {
+              private val minDb: Double = 45.0, private val window: Int = 15, private val needed: Int = 11,
+              /** 0.5 = median (a quiet room); 0.9 while Eagle speaks: the floor is the loud end of its own echo. */
+              private val percentile: Double = 0.5) {
         private val calibration = mutableListOf<Double>()
         private val recent = ArrayDeque<Boolean>()
         var floor = 0.0; private set
@@ -30,7 +32,7 @@ class BargeIn(private val onSpeech: () -> Unit) {
         fun feed(db: Double): Boolean {
             if (calibration.size < calibrationFrames) {   // what the phone hears of itself (its own voice, the room)
                 calibration += db
-                if (calibration.size == calibrationFrames) floor = calibration.sorted()[calibrationFrames / 2]
+                if (calibration.size == calibrationFrames) floor = calibration.sorted()[((calibrationFrames - 1) * percentile).toInt()]
                 return false
             }
             val loud = db >= threshold
@@ -67,36 +69,47 @@ class BargeIn(private val onSpeech: () -> Unit) {
     }
 
     private val main = Handler(Looper.getMainLooper())
-    @Volatile private var running = false
+    /** Each start is its own session: a late thread from an earlier one can never come back to life. */
+    @Volatile private var session = 0
+    private val running get() = session != 0
     private var thread: Thread? = null
 
+    /**
+     * [echo] = Eagle is speaking: calibrate on its own voice (half a second, loud end) and ask for a clearer rise.
+     * Without the phone's echo canceller, cutting in over the voice is not attempted (it would hear itself).
+     */
     @SuppressLint("MissingPermission")   // callers check RECORD_AUDIO first
-    fun start() {
+    fun start(echo: Boolean = false) {
         if (running) return
-        running = true
+        if (echo && !AcousticEchoCanceler.isAvailable()) return
+        val mine = (System.nanoTime().toInt() or 1).also { session = it }
+        fun live() = session == mine
         thread = Thread({
             val size = maxOf(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), FRAME * 4)
             val rec = runCatching { AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, RATE, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, size) }.getOrNull()
-            if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) { rec?.release(); running = false; return@Thread }
+            if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) { rec?.release(); if (live()) session = 0; return@Thread }
             val aec = if (AcousticEchoCanceler.isAvailable()) runCatching { AcousticEchoCanceler.create(rec.audioSessionId)?.apply { enabled = true } }.getOrNull() else null
             val ns = if (NoiseSuppressor.isAvailable()) runCatching { NoiseSuppressor.create(rec.audioSessionId)?.apply { enabled = true } }.getOrNull() else null
-            val vad = Vad(); val frame = ShortArray(FRAME)
+            val vad = if (echo) Vad(calibrationFrames = 25, marginDb = 15.0, percentile = 0.9) else Vad()
+            val frame = ShortArray(FRAME)
             try {
                 rec.startRecording()
-                while (running) {
+                while (live()) {
                     val n = rec.read(frame, 0, FRAME)
-                    if (n <= 0) continue
-                    if (vad.feed(db(frame, n))) { running = false; main.post(onSpeech); break }
+                    if (n < 0) break            // the microphone is not ours (another app or an old phone): give up quietly
+                    if (n == 0) continue
+                    if (vad.feed(db(frame, n))) { if (live()) { session = 0; main.post(onSpeech) }; break }
                 }
-            } catch (_: Exception) { running = false }
+            } catch (_: Exception) { }
+            if (live()) session = 0
             finally { runCatching { rec.stop() }; rec.release(); aec?.release(); ns?.release() }
         }, "eagle-barge-in").also { it.start() }
     }
 
     /** Stops listening and gives the microphone back (waits briefly so the recognizer can take it at once). */
     fun stop() {
-        running = false
+        session = 0
         runCatching { thread?.join(300) }
         thread = null
     }

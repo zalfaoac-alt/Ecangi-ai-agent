@@ -45,4 +45,12 @@ class ActionGateTest {
         assertTrue(ActionGate.isRefusal(org.ecangi.agent.iaaa.screen.ScreenPolicy.error("PERMISSION_DENIED", "x")))
         assertFalse(ActionGate.isRefusal("{\"ok\":true}"))
     }
+
+    @Test fun ordinaryQuestionsNeverUnlockTheScreen() {
+        for (q in listOf("what do you think?", "how do I make pancakes", "explain how to add fractions", "find me the best laptop",
+                "متى ظهر الإسلام؟", "ما هو دور الأمم المتحدة"))
+            assertFalse(q, ask("screen_tap", q).allowed)
+        for (q in listOf("نظّملي الصور", "fta7li l whatsapp", "اكتبلي رسالة لريتا", "organize my downloads"))
+            assertTrue(q, ask("screen_tap", q).allowed)
+    }
 }
