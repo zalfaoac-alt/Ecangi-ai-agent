@@ -40,4 +40,9 @@ class ActionGateTest {
         assertTrue(ask("screen_tap", "open settings and turn on wifi").allowed)
         assertTrue(ask("screen_read", "شو مكتوب عالشاشة؟").allowed)     // reading the screen he is looking at
     }
+
+    @Test fun refusalsAreRecognizedForTheAudit() {
+        assertTrue(ActionGate.isRefusal(org.ecangi.agent.iaaa.screen.ScreenPolicy.error("PERMISSION_DENIED", "x")))
+        assertFalse(ActionGate.isRefusal("{\"ok\":true}"))
+    }
 }

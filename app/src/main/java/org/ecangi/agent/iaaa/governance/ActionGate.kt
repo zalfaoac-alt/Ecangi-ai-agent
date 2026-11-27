@@ -65,6 +65,10 @@ object ActionGate {
         }
     }
 
+    private val REFUSAL = Regex("\"code\":\"(?:PERMISSION_DENIED|STOPPED_BY_OWNER)\"")
+    /** Pure: is this tool output a gate refusal? (the module audit records it as denied) */
+    fun isRefusal(output: String): Boolean = REFUSAL.containsMatchIn(output)
+
     /** Wraps a module tool so it cannot run without passing [decide] (the orchestrator logs the denial). */
     fun guard(tool: NativeTool): NativeTool = object : NativeTool {
         override val definition = tool.definition

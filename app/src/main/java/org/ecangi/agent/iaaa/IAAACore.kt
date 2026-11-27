@@ -269,8 +269,7 @@ class NativeToolOrchestrator(
         val record = executeAuthorizedTool(call, policy)
         if (owner != null) registry.recordToolAction(owner, record.success,
             denied = record.output in setOf("FORBIDDEN", "UNKNOWN_TOOL", "MODULE_DISABLED",
-                "APPROVAL_REQUIRED_OR_DENIED", ActionPolicy.URL_NOT_ALLOWED) ||
-                Regex("\"code\":\"(?:PERMISSION_DENIED|STOPPED_BY_OWNER)\"").containsMatchIn(record.output))  // ActionGate refusals
+                "APPROVAL_REQUIRED_OR_DENIED", ActionPolicy.URL_NOT_ALLOWED) || org.ecangi.agent.iaaa.governance.ActionGate.isRefusal(record.output))
         return record
     }
 
