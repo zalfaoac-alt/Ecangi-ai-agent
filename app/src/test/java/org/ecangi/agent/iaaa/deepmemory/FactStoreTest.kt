@@ -62,4 +62,23 @@ class FactStoreTest {
         assertTrue(merged.history.any { it.text == "هاتفه Realme C67" })
         assertEquals(3, phoneB.all().size)
     }
+
+    @Test fun aFactTheOwnerTrashedDoesNotComeBackFromAnOlderBackup() {
+        val s = store("t.json")
+        val f = s.add("حقيقة قديمة", FactStore.Kind.FACT, now = 1)!!
+        val backup = s.toJson()
+        s.trash(f.id, now = 5)
+        s.mergeFrom(backup)
+        assertTrue(s.all().isEmpty())
+    }
+
+    @Test fun mergeSkipsSecretsAndSameTextUnderAnotherId() {
+        val s = store("d.json")
+        s.add("يتقن الفرنسية", FactStore.Kind.FACT)
+        val other = store("o.json")
+        other.add("يتقن الفرنسية", FactStore.Kind.FACT)
+        val arr = other.toJson().put(org.json.JSONObject().put("id", "x").put("text", "كلمة السر: abc12345").put("kind", "FACT"))
+        assertEquals(0, s.mergeFrom(arr))
+        assertEquals(1, s.all().size)
+    }
 }

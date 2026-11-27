@@ -54,11 +54,14 @@ object CitedAnswerVerifier {
     private val MARKER = Regex("\\[(\\d{1,2})]")
 
     fun stripMarkers(s: String): String =
-        MARKER.replace(s, "").replace(DANGLING, "").replace(Regex("\\(\\s*\\)"), "")
+        MARKER.replace(DANGLING.replace(PAREN_MARKER.replace(s, ""), "$1"), "")
             .replace(Regex("[ \\t]{2,}"), " ").replace(Regex("\\s+([.,;:!?)\u061F\u060C])"), "$1").trim()
 
-    /** "… في [4])" loses its marker; the preposition left pointing at nothing goes with it. */
-    private val DANGLING = Regex("[ \\t]+(?:في|من|انظر|in|from|see|dans|de|voir)[ \\t]*(?=[)\\].,;:\u060C]|$)", RegexOption.MULTILINE)
+    /** "… في [4])": a preposition that only points at a marker goes with the marker; other words are untouched. */
+    private val DANGLING = Regex("[ \\t]+(?:في|من|انظر|in|from|see|dans|de|voir)[ \\t]*(\\[\\d{1,2}])(?=[ \\t]*(?:[)\\].,;:\u060C]|$))",
+        RegexOption.MULTILINE)
+    /** "([3])" — brackets that held only a marker. */
+    private val PAREN_MARKER = Regex("[ \\t]*\\(\\s*\\[\\d{1,2}]\\s*\\)")
 
     fun verify(
         declaredMode: Mode,

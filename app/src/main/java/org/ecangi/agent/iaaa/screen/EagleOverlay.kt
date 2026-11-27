@@ -40,7 +40,7 @@ class EagleOverlay(private val context: Context) {
 
     companion object {
         const val STOP_LABEL = "■ STOP Eagle"
-        const val STOPPED_LABEL = "Eagle متوقف — اضغط ▶ للاستئناف"
+        const val STOPPED_LABEL = "Eagle متوقف — اضغط مطولاً على ▶ للاستئناف"
         private const val RESULT_MS = 12_000L
 
         fun micLabel(state: Mic): String = when (state) {
@@ -69,6 +69,7 @@ class EagleOverlay(private val context: Context) {
     private var micWanted = true
     private var running: Job? = null
     private var pausedForDictation = false
+    @Volatile private var alive = false
     private val recognizer = ContinuousRecognizer(context, ::heard, { code ->
         setMic(Mic.OFF); micWanted = false
         showResult("تعذّر تشغيل الميكروفون (رمز $code). اضغط 🎤 للمحاولة مجدداً.")
@@ -89,7 +90,9 @@ class EagleOverlay(private val context: Context) {
 
     /** Two small round buttons at the screen edge (drag to move) and an answer card that never takes touches. */
     fun show() {
-        stopButton = circle("■") { if (ScreenPolicy.stopped.get()) ScreenPolicy.resume() else ScreenPolicy.stopAll() }
+        alive = true
+        // STOP acts the instant the finger touches it, never on release; a second tap cannot undo it.
+        stopButton = circle("■") { if (ScreenPolicy.stopped.get()) showResult(STOPPED_LABEL) }
         micButton = circle("🎤") { onMicTapped() }
         val layout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -98,8 +101,11 @@ class EagleOverlay(private val context: Context) {
         val params = overlayParams(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE).apply {
             gravity = Gravity.TOP or Gravity.END; x = dp(4); y = context.resources.displayMetrics.heightPixels / 3
         }
-        val drag = DragToMove(params) { runCatching { windows.updateViewLayout(layout, params) } }
-        stopButton.setOnTouchListener(drag); micButton.setOnTouchListener(drag)
+        val move = { runCatching { windows.updateViewLayout(layout, params) }; Unit }
+        stopButton.setOnTouchListener(DragToMove(params, move,
+            onDown = { if (ScreenPolicy.stopped.get()) false else { ScreenPolicy.stopAll(); true } },
+            onLongPress = { if (ScreenPolicy.stopped.get()) ScreenPolicy.resume() }))
+        micButton.setOnTouchListener(DragToMove(params, move))
         val answer = TextView(context).apply {
             background = GradientDrawable().apply { setColor(Color.argb(225, 33, 33, 33)); cornerRadius = dp(12).toFloat() }
             setTextColor(Color.WHITE); textSize = 13f; maxLines = 5; ellipsize = TextUtils.TruncateAt.END
@@ -115,6 +121,7 @@ class EagleOverlay(private val context: Context) {
     }
 
     fun remove() {
+        alive = false
         ScreenPolicy.removeStopListener(stopListener)
         recognizer.stop()
         scope.cancel()
@@ -152,12 +159,13 @@ class EagleOverlay(private val context: Context) {
         when (mic) {
             Mic.COLLECTING -> wake.finishNow()?.let(::execute) ?: setMic(Mic.LISTENING)
             Mic.LISTENING -> { micWanted = false; recognizer.stop(); wake.reset(); setMic(Mic.OFF) }
-            Mic.OFF -> { micWanted = true; if (ScreenPolicy.stopped.get()) ScreenPolicy.resume() else startListening() }
+            Mic.OFF -> { micWanted = true; if (ScreenPolicy.stopped.get()) showResult(STOPPED_LABEL) else startListening() }
             Mic.RUNNING -> Unit
         }
     }
 
     private fun startListening() {
+        if (!alive) return
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             showResult("افتح Eagle واسمح له بالميكروفون، ثم اضغط زر الميكروفون هنا."); setMic(Mic.OFF); return
         }
@@ -180,7 +188,7 @@ class EagleOverlay(private val context: Context) {
                 val memory = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
                 val answer = withContext(Dispatchers.IO) { ChatTurn.run(context.applicationContext, memory, DenyAllAuthorizations(), command, emptyList()) }
                 ChatTurn.reply(answer, AnswerSourceFlow(), { code -> "تعذّر الرد ($code)" }, question = command).message.content
-            } catch (e: CancellationException) { "تم إيقاف Eagle." }
+            } catch (e: CancellationException) { if (!alive) return@launch; "تم إيقاف Eagle." }
             catch (e: Exception) { ChatErrorText.forError(e, command) }
             showResult(shorten(text))
             running = null

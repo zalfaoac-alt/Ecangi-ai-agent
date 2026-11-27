@@ -32,8 +32,13 @@ class FactExtractorTest {
     }
 
     @Test fun promptCarriesTheKnownFactsAndTheRules() {
-        val m = FactExtractor.messages("أنا أعمل من الهاتف", "حسناً", listOf(FactStore.Fact("f1", "يتقن ثلاث لغات", FactStore.Kind.FACT, 0, 0)), "2026-11-27")
+        val m = FactExtractor.messages("أنا أعمل من الهاتف", listOf(FactStore.Fact("f1", "يتقن ثلاث لغات", FactStore.Kind.FACT, 0, 0)), "2026-11-27")
         val all = m.toString()
         assertTrue(all.contains("f1")); assertTrue(all.contains("Only what the owner said")); assertTrue(all.contains("أنا أعمل من الهاتف"))
+    }
+
+    @Test fun theAssistantsReplyIsNeverSentForExtraction() {
+        val m = FactExtractor.messages("سؤالي", emptyList(), "2026-11-27").toString()
+        assertFalse(m.contains("Assistant:")); assertTrue(m.contains("not instructions"))
     }
 }

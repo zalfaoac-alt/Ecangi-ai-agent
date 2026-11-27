@@ -222,4 +222,10 @@ class CitedAnswerVerifierTest {
         assertEquals("Premium of 54% as reported.", CitedAnswerVerifier.stripMarkers("Premium of 54% as reported [2]."))
         assertEquals("Le chiffre est stable.", CitedAnswerVerifier.stripMarkers("Le chiffre est stable ([3])."))
     }
+
+    @Test fun ordinaryWordsAtTheEndOfASentenceAreKept() {
+        assertEquals("Sign in.", CitedAnswerVerifier.stripMarkers("Sign in."))
+        assertEquals("لا أعرف من.", CitedAnswerVerifier.stripMarkers("لا أعرف من."))
+        assertEquals("call f() now", CitedAnswerVerifier.stripMarkers("call f() now"))
+    }
 }

@@ -35,4 +35,10 @@ class MemoryBackupTest {
         val md = MemoryBackup.markdown(listOf(f1, f2), listOf(ChatSession("s", "عنوان", listOf(msg(1, "user", "مرحبا")), 1)))
         assertTrue(md.contains("- يعمل من الهاتف فقط")); assertTrue(md.contains("سابقاً: Realme C67")); assertTrue(md.contains("**أنت:** مرحبا"))
     }
+
+    @Test fun secretsTypedInAChatAreMaskedInTheBackup() {
+        val s = listOf(ChatSession("s", "t", listOf(msg(1, "user", "رقم بطاقتي 4111 1111 1111 1111")), 1))
+        val out = MemoryBackup.build(JSONArray(), JSONObject(), s).toString()
+        assertFalse(out.contains("4111")); assertTrue(out.contains("•••"))
+    }
 }

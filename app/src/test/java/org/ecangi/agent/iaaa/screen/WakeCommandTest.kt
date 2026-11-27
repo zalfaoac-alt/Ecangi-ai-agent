@@ -43,4 +43,16 @@ class WakeCommandTest {
         assertNull(w.hear("إيجل ابحث عن المنفذين"))
         assertTrue(w.collecting)
     }
+
+    @Test fun theNameMustBeAWholeWord() {
+        assertNull(WakeCommand().hear("the beagle opened the door execute"))
+        assertNull(WakeCommand().hear("eagles fly نفذ"))
+    }
+
+    @Test fun aLongSilenceAfterTheNameForgetsTheCommand() {
+        val w = WakeCommand()
+        assertNull(w.hear("إيجل افتح الكاميرا", now = 0))
+        assertNull(w.hear("كلام التلفاز نفذ", now = WakeCommand.COLLECT_MS + 1))
+        assertFalse(w.collecting)
+    }
 }

@@ -46,9 +46,9 @@ class FactStore(private val file: File) {
         return list[i]
     }
 
-    @Synchronized fun setKind(id: String, kind: Kind): Boolean = change(id) { it.copy(kind = kind) }
-    @Synchronized fun trash(id: String): Boolean = change(id) { it.copy(trashed = true) }
-    @Synchronized fun restore(id: String): Boolean = change(id) { it.copy(trashed = false) }
+    @Synchronized fun setKind(id: String, kind: Kind, now: Long = System.currentTimeMillis()): Boolean = change(id) { it.copy(kind = kind, updated = now) }
+    @Synchronized fun trash(id: String, now: Long = System.currentTimeMillis()): Boolean = change(id) { it.copy(trashed = true, updated = now) }
+    @Synchronized fun restore(id: String, now: Long = System.currentTimeMillis()): Boolean = change(id) { it.copy(trashed = false, updated = now) }
 
     @Synchronized fun toJson(): JSONArray = JSONArray().apply { load().forEach { put(encode(it)) } }
 
@@ -58,8 +58,12 @@ class FactStore(private val file: File) {
         var changed = 0
         for (i in 0 until array.length()) {
             val incoming = runCatching { decode(array.getJSONObject(i)) }.getOrNull() ?: continue
+            if (SecretFilter.isSecret(incoming.text)) continue
             val at = list.indexOfFirst { it.id == incoming.id }
-            if (at < 0) { list += incoming; changed++; continue }
+            if (at < 0) {
+                if (list.none { same(it.text, incoming.text) }) { list += incoming; changed++ }
+                continue
+            }
             val mine = list[at]
             val newer = if (incoming.updated > mine.updated) incoming else mine
             val older = if (newer === incoming) mine else incoming

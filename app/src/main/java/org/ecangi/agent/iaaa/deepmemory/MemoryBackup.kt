@@ -31,7 +31,12 @@ object MemoryBackup {
 
     fun build(facts: JSONArray, summaries: JSONObject, sessions: List<ChatSession>, now: Long = System.currentTimeMillis()): JSONObject =
         JSONObject().put("format", "eagle-memory").put("version", 1).put("exported", now)
-            .put("facts", facts).put("summaries", summaries).put("sessions", JSONArray(ChatHistoryManager.serialize(sessions)))
+            .put("facts", facts).put("summaries", summaries).put("sessions", JSONArray(ChatHistoryManager.serialize(masked(sessions))))
+
+    /** Passwords, codes and card numbers typed in a chat never leave the app in the backup. */
+    fun masked(sessions: List<ChatSession>): List<ChatSession> = sessions.map { s ->
+        s.copy(messages = s.messages.map { m -> m.copy(content = SecretFilter.mask(m.content), rawReply = m.rawReply?.let(SecretFilter::mask)) })
+    }
 
     fun markdown(facts: List<FactStore.Fact>, sessions: List<ChatSession>): String = buildString {
         appendLine("# Eagle — الذاكرة / Memory\n")
@@ -66,7 +71,7 @@ object MemoryBackup {
         val facts = DeepMemory.facts(context)
         val sessions = ChatHistoryManager.loadSessions(context)
         write(context, tree, JSON_NAME, "application/json", build(facts.toJson(), DeepMemory.summaries(context).toJson(), sessions).toString(1))
-        write(context, tree, MD_NAME, "text/markdown", markdown(facts.all(includeTrashed = true), sessions))
+        write(context, tree, MD_NAME, "text/markdown", markdown(facts.all(includeTrashed = true), masked(sessions)))
         return true
     }
 

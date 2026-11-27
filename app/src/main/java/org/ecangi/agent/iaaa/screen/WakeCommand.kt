@@ -7,17 +7,23 @@ package org.ecangi.agent.iaaa.screen
  */
 class WakeCommand {
     companion object {
-        private val WAKE = Regex("(?i)(?:إيجل|ايجل|إيغل|ايغل|إيقل|ايقل|اي جل|إي جل|eagle|igle)[\\s،,:.!؟?]*")
-        private val END = Regex("(?i)(?:^|[\\s،,.!])(?:نفّذ|نفِّذ|نفذ|execute|exécute|go ahead)(?=$|[\\s،,.!])")
+        /** A whole word only ("beagle" is not Eagle). */
+        private val WAKE = Regex("(?i)(?<!\\p{L})(?:إيجل|ايجل|إيغل|ايغل|إيقل|ايقل|اي جل|إي جل|eagle)(?!\\p{L})[\\s،,:.!؟?]*")
+        private val END = Regex("(?i)(?:^|[\\s،,.!])(?:نفّذ|نفِّذ|نفذ|execute|exécute)(?=$|[\\s،,.!])")
+        /** After the name, a pause this long forgets what was collected: background talk cannot pile up into a command. */
+        const val COLLECT_MS = 30_000L
         private val TRIM = charArrayOf(' ', '،', ',', '.', ':', '!')
     }
 
     var collecting = false
         private set
     private val buffer = StringBuilder()
+    private var lastHeard = 0L
 
     /** Feeds one recognised piece of speech; returns the finished command when "نفّذ" was said. */
-    fun hear(text: String): String? {
+    fun hear(text: String, now: Long = System.currentTimeMillis()): String? {
+        if (collecting && now - lastHeard > COLLECT_MS) reset()
+        lastHeard = now
         var rest = text
         if (!collecting) {
             val wake = WAKE.find(rest) ?: return null
