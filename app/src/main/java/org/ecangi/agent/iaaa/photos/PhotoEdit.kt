@@ -1,0 +1,57 @@
+package org.ecangi.agent.iaaa.photos
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Matrix
+import android.graphics.Paint
+import org.json.JSONObject
+
+/**
+ * Edits a photo into a NEW picture (Pictures/Eagle edits): rotate, flip, crop, resize, grey, change format or
+ * compress. The original stays exactly as it was. Parsing is pure (tested); drawing uses Android's bitmaps.
+ */
+object PhotoEdit {
+    data class Plan(val rotate: Int = 0, val flip: Boolean = false, val crop: List<Double>? = null, val maxSide: Int? = null,
+                    val grey: Boolean = false, val format: String = "jpeg", val quality: Int = 90)
+
+    /** {"rotate":90,"flip":true,"crop":[left,top,right,bottom in %],"max_side":1600,"grey":true,"format":"png|jpeg|webp","quality":80} */
+    fun parse(o: JSONObject): Plan {
+        val rotate = o.optInt("rotate", 0).let { ((it % 360) + 360) % 360 }
+        require(rotate % 90 == 0) { "rotate must be 90, 180 or 270" }
+        val crop = o.optJSONArray("crop")?.let { a -> (0 until a.length()).map { a.getDouble(it) } }
+        require(crop == null || (crop.size == 4 && crop.all { it in 0.0..100.0 } && crop[0] < crop[2] && crop[1] < crop[3])) { "crop is [left,top,right,bottom] in percent" }
+        val format = o.optString("format", "jpeg").lowercase().let { if (it == "jpg") "jpeg" else it }
+        require(format in setOf("jpeg", "png", "webp")) { "format is jpeg, png or webp" }
+        val maxSide = if (o.has("max_side")) o.getInt("max_side").also { require(it in 64..8000) { "max_side 64..8000" } } else null
+        return Plan(rotate, o.optBoolean("flip"), crop, maxSide, o.optBoolean("grey"), format, o.optInt("quality", 90).coerceIn(10, 100))
+    }
+
+    fun extension(p: Plan) = if (p.format == "jpeg") "jpg" else p.format
+    fun mime(p: Plan) = "image/" + p.format
+
+    /** Pure: the new size for [maxSide] keeping the shape. */
+    fun fit(w: Int, h: Int, maxSide: Int?): Pair<Int, Int> {
+        if (maxSide == null || maxOf(w, h) <= maxSide) return w to h
+        val k = maxSide.toDouble() / maxOf(w, h)
+        return maxOf(1, (w * k).toInt()) to maxOf(1, (h * k).toInt())
+    }
+
+    fun apply(bytes: ByteArray, p: Plan, out: java.io.OutputStream) {
+        var b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("not a picture")
+        p.crop?.let { c ->
+            val x = (b.width * c[0] / 100).toInt(); val y = (b.height * c[1] / 100).toInt()
+            b = Bitmap.createBitmap(b, x, y, maxOf(1, (b.width * c[2] / 100).toInt() - x), maxOf(1, (b.height * c[3] / 100).toInt() - y))
+        }
+        if (p.rotate != 0 || p.flip) b = Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply {
+            if (p.flip) postScale(-1f, 1f); if (p.rotate != 0) postRotate(p.rotate.toFloat()) }, true)
+        val (w, h) = fit(b.width, b.height, p.maxSide)
+        if (w != b.width || h != b.height) b = Bitmap.createScaledBitmap(b, w, h, true)
+        if (p.grey) b = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { g ->
+            Canvas(g).drawBitmap(b, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) }) }) }
+        val fmt = when (p.format) { "png" -> Bitmap.CompressFormat.PNG; "webp" -> @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP; else -> Bitmap.CompressFormat.JPEG }
+        check(b.compress(fmt, p.quality, out)) { "could not save the picture" }
+    }
+}

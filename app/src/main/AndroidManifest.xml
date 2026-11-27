@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Photos module (owner's request 2026-11-27): read his photos; changes go through Android's own consent dialogs. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
@@ -88,5 +91,8 @@
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/eagle_accessibility_service" />
         </service>
+        <!-- Hosts Android's "allow moving / trashing these photos?" dialog; see-through, closes itself. -->
+        <activity android:name="org.ecangi.agent.iaaa.photos.PhotoConsent" android:exported="false"
+            android:excludeFromRecents="true" android:noHistory="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>
