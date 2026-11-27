@@ -1,13 +1,12 @@
 package org.ecangi.agent.cleanv2
 
-import android.media.AudioManager
 import org.junit.Assert.*
 import org.junit.Test
 
 class RecognizerBeepTest {
-    @Test fun playingMusicAndTheOwnersOwnMuteAreLeftAlone() {
-        val s = RecognizerBeep.streams(musicPlaying = true) { it == AudioManager.STREAM_SYSTEM }
-        assertEquals(listOf(AudioManager.STREAM_NOTIFICATION), s)
-        assertTrue(AudioManager.STREAM_MUSIC in RecognizerBeep.streams(false) { false })
+    @Test fun musicAndTheOwnersOwnMuteAreLeftAlone() {
+        assertTrue(RecognizerBeep.shouldQuiet(musicPlaying = false, alreadyMuted = false))
+        assertFalse(RecognizerBeep.shouldQuiet(musicPlaying = true, alreadyMuted = false))
+        assertFalse(RecognizerBeep.shouldQuiet(musicPlaying = false, alreadyMuted = true))
     }
 }

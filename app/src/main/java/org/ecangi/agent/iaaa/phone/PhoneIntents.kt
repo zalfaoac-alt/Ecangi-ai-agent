@@ -72,11 +72,16 @@ object PhoneIntents {
     )
 
     /** Pure: does this text ask for any phone action or schedule? (follow-up chips never may) */
-    private val DIRECT = listOf("find_nearby", "set_alarm", "set_timer", "dial", "compose_message", "navigate", "remind_at")
+    private val NEAR_ME = Regex("(?i)(?:قريب|قريبة|قريبه)\\s+(?:مني|منّي|لعندي)|(?<!\\p{L})(?:حدّي|حدي|جنبي|حولي|بمنطقتي)(?![\\p{L}\\p{M}])|" +
+        "\\bnear(?:by| me)\\b|\\baround me\\b|\\bclose to me\\b|\\bprès de (?:moi|chez moi)\\b|\\bà proximité\\b")
+    private val NEAREST = Regex("(?i)(?<!\\p{L})(?:أقرب|اقرب)(?![\\p{L}\\p{M}])|\\bnearest\\b|\\ble plus proche\\b|\\bla plus proche\\b")
+    /** "أقرب نجمة إلى الأرض", "nearest airport to Beirut": a place named → research, not the owner's map. */
+    private val ELSEWHERE = Regex("(?i)(?:أقرب|اقرب)[^\\n؟?]{0,30}(?:إلى|الى|لـ|من|عن)\\s|\\bnearest\\b[^\\n?]{0,30}\\b(?:to|from)\\b|\\bproche\\b[^\\n?]{0,30}\\b(?:de|du|des)\\b")
 
-    /** Pure: the owner asks the phone to do something now (a map, an alarm, a call…) — answered by the phone, not research. */
-    fun requestsAction(text: String): Boolean = DIRECT.any { t -> ASKED[t]?.let { asks(it, text) } == true }
+    /** Pure: "where is the nearest X (to me)": the phone's map answers it, not web research. */
+    fun asksNearMe(text: String): Boolean = NEAR_ME.containsMatchIn(text) || (NEAREST.containsMatchIn(text) && !ELSEWHERE.containsMatchIn(text))
 
+    /** Mentions count here (stricter): used to keep follow-up chips from ever proposing an action. */
     fun anyAction(text: String): Boolean = ASKED.values.any { it.containsMatchIn(text) }  // mentions count here (stricter)
 
     /**

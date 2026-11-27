@@ -40,7 +40,7 @@ class EagleOverlay(private val context: Context) {
 
     companion object {
         const val STOP_LABEL = "■ STOP Eagle"
-        const val STOPPED_LABEL = "Eagle متوقف — اضغط مطولاً على ▶ للاستئناف"
+        const val STOPPED_LABEL = "Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فعّل الخدمة»"
 
         fun micLabel(state: Mic): String = when (state) {
             Mic.OFF -> "🎤 الميكروفون مطفأ"
@@ -94,6 +94,7 @@ class EagleOverlay(private val context: Context) {
     /** Two small round buttons at the screen edge (drag to move) and an answer card that never takes touches. */
     fun show() {
         alive = true
+        if (voice == null) voice = runCatching { org.ecangi.agent.cleanv2.TtsManager(context.applicationContext) }.getOrNull()  // ready before the first answer
         // STOP acts the instant the finger touches it, never on release; a second tap cannot undo it.
         stopButton = circle("■") { if (ScreenPolicy.stopped.get()) showResult(STOPPED_LABEL) }
         micButton = circle("🎤") { onMicTapped() }
@@ -212,7 +213,7 @@ class EagleOverlay(private val context: Context) {
             showResult(shorten(text).let { if (it.length < text.trim().length) it + VoiceCommandLog.NOTE else it })
             running = null
             // Eagle says the answer, then listens again with no name needed for a minute (the mic is off while it speaks).
-            speak(text) { if (!alive) Unit else if (ScreenPolicy.stopped.get() || !micWanted) setMic(Mic.OFF) else { wake.openConversation(); startListening(); setMic(Mic.COLLECTING); afterConversation() } }
+            speak(text) { if (!alive) Unit else if (ScreenPolicy.stopped.get() || !micWanted) setMic(Mic.OFF) else { wake.openConversation(); startListening(); if (mic == Mic.LISTENING) { setMic(Mic.COLLECTING); afterConversation() } } }
         }
     }
 

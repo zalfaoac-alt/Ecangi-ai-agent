@@ -181,7 +181,7 @@ object ExamScenarios {
         ExamScenario("LV7", "live", "ar", q("قارن أسعار باقات الإنترنت على الخلوي لدى ألفا وتاتش في جدول"), 2, "research"),
         // The owner's own way of talking: Lebanese gets Lebanese back, Standard Arabic gets Standard Arabic.
         ExamScenario("ST1", "style", "ar", q("كيفك؟ شو بتنصحني اعمل اذا ما عم بنام منيح بالليل؟ قلي باختصار"), 0, "any",
-            mustContainAny = listOf("شو", "بدك", "منيح", "كتير", "هيك", "فيك", "عم ", "مش ", "شي", "إذا بتقدر", "حاول", "جرّب", "جرب")),
+            mustContainAny = listOf("شو", "بدك", "منيح", "كتير", "هيك", "فيك", "عم ", "مش ", "هلّق", "هلق", "إنو", "انو", "بتقدر", "بيساعد")),
         ExamScenario("ST2", "style", "ar", q("قدّم لي نصائح مختصرة لتحسين جودة النوم."), 0, "any")
     )
 

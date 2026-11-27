@@ -58,4 +58,11 @@ class ChatHistoryManagerTest {
         val session = ChatSession("a", "t", listOf(message), 1L)
         assertEquals(message, ChatHistoryManager.deserialize(ChatHistoryManager.serialize(listOf(session))).single().messages.single())
     }
+
+    @Test fun aStaleScreenCopyNeverDropsOrUndoesNewerSessions() {
+        val voiceOld = ChatSession("v", "Voice", emptyList(), 1); val voiceNew = voiceOld.copy(updatedAt = 5)
+        val mine = listOf(ChatSession("a", "A", emptyList(), 9), voiceOld)
+        val merged = ChatHistoryManager.merge(mine, listOf(voiceNew, ChatSession("b", "B", emptyList(), 2)))
+        assertEquals(listOf("a", "v", "b"), merged.map { it.id }); assertEquals(5L, merged[1].updatedAt)
+    }
 }

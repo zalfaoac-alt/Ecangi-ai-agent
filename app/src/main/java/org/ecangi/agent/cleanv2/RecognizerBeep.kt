@@ -6,35 +6,38 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * Android plays a short "ding" every time listening starts again. While Eagle keeps listening, that ding is
- * silenced for a moment around each restart. Only streams the owner had not muted himself are touched, music
- * that is playing is never cut, and everything comes back on its own after [QUIET_MS].
+ * Android plays a short "ding" every time listening starts again. While Eagle keeps listening, the media volume
+ * (where that ding plays) is silenced for a moment around each restart — never while music or navigation is
+ * playing, never if the owner muted it himself, and never the ringer or notifications. The muted state is kept
+ * on the phone, so even if Eagle is closed in that moment the sound is restored the next time it starts.
  */
 class RecognizerBeep(context: Context) {
     companion object {
         const val QUIET_MS = 700L
-        /** Pure: which streams to silence now. */
-        fun streams(musicPlaying: Boolean, alreadyMuted: (Int) -> Boolean): List<Int> =
-            listOf(AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM)
-                .plus(if (musicPlaying) emptyList() else listOf(AudioManager.STREAM_MUSIC))
-                .filterNot(alreadyMuted)
+        /** Pure: silence the media stream now? */
+        fun shouldQuiet(musicPlaying: Boolean, alreadyMuted: Boolean): Boolean = !musicPlaying && !alreadyMuted
     }
 
     private val audio = context.getSystemService(AudioManager::class.java)
+    private val saved = context.applicationContext.getSharedPreferences("eagle_beep", Context.MODE_PRIVATE)
     private val main = Handler(Looper.getMainLooper())
-    private val muted = mutableSetOf<Int>()
+
+    init { if (saved.getBoolean("muted", false)) restore() }  // left muted by a closed Eagle: give the sound back
 
     fun quiet() {
         val a = audio ?: return
-        val now = streams(a.isMusicActive) { s -> s in muted || runCatching { a.isStreamMute(s) }.getOrDefault(true) }
-        now.forEach { s -> if (runCatching { a.adjustStreamVolume(s, AudioManager.ADJUST_MUTE, 0) }.isSuccess) muted += s }
+        val mine = saved.getBoolean("muted", false)
+        if (!mine && shouldQuiet(a.isMusicActive, runCatching { a.isStreamMute(AudioManager.STREAM_MUSIC) }.getOrDefault(true))) {
+            if (runCatching { a.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0) }.isSuccess)
+                saved.edit().putBoolean("muted", true).commit()
+        }
         main.removeCallbacksAndMessages(this)
         main.postAtTime({ restore() }, this, android.os.SystemClock.uptimeMillis() + QUIET_MS)
     }
 
     fun restore() {
-        val a = audio ?: return
-        muted.toList().forEach { s -> runCatching { a.adjustStreamVolume(s, AudioManager.ADJUST_UNMUTE, 0) } }
-        muted.clear()
+        if (!saved.getBoolean("muted", false)) return
+        runCatching { audio?.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0) }
+        saved.edit().putBoolean("muted", false).commit()
     }
 }

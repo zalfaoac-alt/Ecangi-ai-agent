@@ -106,4 +106,12 @@ class ResearchNeedTest {
         assertEquals(ResearchNeed.Route.CHAT, ResearchNeed.route("نبهني الساعة 7 الصبح", false, false))
         assertNotEquals(ResearchNeed.Route.CHAT, ResearchNeed.route("ما هو سعر صرف الدولار اليوم في لبنان؟", false, false))
     }
+
+    @Test fun onlyNearMeQuestionsSkipResearch() {
+        listOf("ما هي أقرب نجمة إلى الأرض؟", "what is the nearest star to earth?", "موعد الانتخابات قريب؟",
+            "How much does an alarm system cost in Lebanon?", "Call of Duty release date?").forEach {
+            assertNotEquals(it, ResearchNeed.Route.CHAT, ResearchNeed.route(it, false, false))
+        }
+        assertEquals(ResearchNeed.Route.CHAT, ResearchNeed.route("where is the nearest ATM?", false, false))
+    }
 }

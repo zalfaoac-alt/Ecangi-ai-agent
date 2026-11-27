@@ -118,8 +118,8 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val stamp = LocalDateTime.now().toString().take(16)
         if (!e.daily) { remind(ctx, e); return Result.success() }
         if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) {  // the owner's Stop holds until he resumes
-            notify(ctx, e.id, "Eagle — " + e.text.take(60), "لم تُنفَّذ المهمة اليوم لأن Eagle موقوف (Stop). اكتب أي رسالة لإيجل أو اضغط مطولاً على ▶ ليعود.\n" +
-                "Not run today: Eagle is stopped. Send Eagle any message or long-press ▶ to resume.")
+            notify(ctx, e.id, "Eagle — " + e.text.take(60), "لم تُنفَّذ المهمة اليوم لأن Eagle موقوف (Stop). ليعود: اكتب له «فعّل الخدمة» أو اضغط مطولاً على ▶.\n" +
+                "Not run today: Eagle is stopped. To resume, write «فعّل الخدمة» to Eagle or long-press ▶.")
             s.get(e.id)?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }
             return Result.success()
         }

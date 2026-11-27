@@ -23,5 +23,6 @@ class ScreenModule(context: Context) : AgentModule {
     override val tools: List<NativeTool> = screenTools.all
     override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
     override fun start() { ScreenPolicy.resume() }
-    override fun stop() { ScreenPolicy.stopAll() }
+    /** Switching the module off ends the running work, but is not the owner's Stop: other modules keep working. */
+    override fun stop() { ScreenPolicy.stopAll(); ScreenPolicy.resume() }
 }

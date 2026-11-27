@@ -106,7 +106,17 @@ object ChatHistoryManager {
         return legacy
     }
 
-    fun saveSessions(context: Context, sessions: List<ChatSession>) = synchronized(fileLock) { saveLocked(context, sessions) }
+    /** Writes the screen's sessions; any session saved meanwhile by someone else (voice commands) is kept, never dropped. */
+    fun saveSessions(context: Context, sessions: List<ChatSession>) = synchronized(fileLock) {
+        saveLocked(context, merge(sessions, loadLocked(context)))
+    }
+
+    /** Pure: for the same id the newer copy wins (the screen's stale copy never undoes a newer save); disk-only ones are kept. */
+    fun merge(mine: List<ChatSession>, onDisk: List<ChatSession>): List<ChatSession> {
+        val disk = onDisk.associateBy { it.id }
+        val kept = mine.map { m -> disk[m.id]?.takeIf { it.updatedAt > m.updatedAt } ?: m }
+        return kept + onDisk.filter { d -> mine.none { it.id == d.id } }
+    }
 
     /** Read, change and write as one step (used by restore), so no save from the screen slips in between. */
     fun update(context: Context, change: (List<ChatSession>) -> List<ChatSession>): Pair<Int, Int> = synchronized(fileLock) {

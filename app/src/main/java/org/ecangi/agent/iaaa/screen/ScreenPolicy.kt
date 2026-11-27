@@ -20,7 +20,7 @@ data class ScreenElement(
 
 /** The owner's rules for screen control. Pure, so every rule is tested on the JVM. */
 object ScreenPolicy {
-    /** Set by the floating Stop button; cleared only when the owner sends a new request. */
+    /** Set by the floating Stop button; lifted only by the owner's direct order (long press on ▶, «فعّل الخدمة»). */
     val stopped = AtomicBoolean(false)
     private val listeners = CopyOnWriteArrayList<(Boolean) -> Unit>()
 
@@ -40,7 +40,7 @@ object ScreenPolicy {
     /** The owner's Stop: ends screen control, the running request and the floating microphone at once. */
     fun stopAll(byOwner: Boolean = false) { stopped.set(true); if (byOwner) keep(true); listeners.forEach { runCatching { it(true) } } }
 
-    /** Cleared by the owner only: the Resume button or a new request he sends. */
+    /** byOwner = his long press on ▶ or «فعّل الخدمة» (EnableService); anything else cannot lift his saved Stop. */
     fun resume(byOwner: Boolean = false) {
         if (!byOwner && saved?.getBoolean("stopped", false) == true) return  // only the owner lifts his own Stop
         stopped.set(false); if (byOwner) keep(false); listeners.forEach { runCatching { it(false) } } }
