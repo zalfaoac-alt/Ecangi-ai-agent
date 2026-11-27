@@ -101,7 +101,7 @@ fun CleanChatScreen() {
             val name = withContext(Dispatchers.IO) {
                 FilePickerHelper.copyUriToDocuments(context, uri)
             }
-            if (name != null) { selectedAttachment = name; input = if (FilePickerHelper.isImage(name)) "حلّل الصورة: $name" else "اقرأ الملف: $name" }
+            if (name != null) selectedAttachment = name
             else error = "File import failed"
         }
     }
@@ -216,7 +216,7 @@ fun CleanChatScreen() {
                     input = input, onInputChange = { input = it }, busy = busy,
                     onSend = { if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
                     auxiliaryBusy = speaking, listening = voiceActive,
-                    onAttach = { fileLauncher.launch("*/*") },
+                    onAttach = { fileLauncher.launch("*/*") }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
                     onVoice = {
                         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                             startVoice()
@@ -246,14 +246,15 @@ fun CleanChatScreen() {
                     },
                         sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
                         cited = if (msg.role == "assistant") citedAnswers[msg] else null,
-                        onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } })
+                        onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } },
+                        onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } })
                 }
                 if (busy) item { Text("Thinking...", color = MaterialTheme.colorScheme.primary) }
             }
         }
     }
     if (showHistory) HistoryDialog(
-        sessions = sessions,
+        sessions = sessions, onChanged = { sessions = it },
         onSelect = { chosen ->
             if (!busy) {
                 stopController.stopAll()

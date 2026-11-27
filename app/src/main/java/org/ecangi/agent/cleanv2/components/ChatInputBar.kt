@@ -28,12 +28,15 @@ fun ChatInputBar(
     onAttach: () -> Unit,
     onVoice: () -> Unit,
     onBackgroundTask: () -> Unit = {},
-    listening: Boolean = false
+    listening: Boolean = false,
+    attachment: String? = null,
+    onRemoveAttachment: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(8.dp).navigationBarsPadding().imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        attachment?.let { Box(Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 6.dp)) { AttachmentThumb(it, 64, onRemoveAttachment) } }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             IconButton(
                 onClick = onAttach,
@@ -62,7 +65,7 @@ fun ChatInputBar(
                 IconButton(onClick = onStop, modifier = Modifier.padding(bottom = 4.dp)) {
                     Icon(Icons.Default.Stop, contentDescription = "Stop response")
                 }
-            } else if (showVoiceInput(input) && !listening) {
+            } else if (showVoiceInput(input) && !listening && attachment == null) {
                 IconButton(
                     onClick = onVoice,
                     enabled = !busy,
@@ -76,7 +79,7 @@ fun ChatInputBar(
                 if (listening) IconButton(onClick = onVoice, modifier = Modifier.padding(bottom = 4.dp)) {
                     Icon(Icons.Default.Mic, contentDescription = "Stop listening", tint = MaterialTheme.colorScheme.error)
                 }
-                if (input.isNotBlank()) IconButton(
+                if (input.isNotBlank() || attachment != null) IconButton(
                     onClick = onSend,
                     enabled = !busy,
                     modifier = Modifier.padding(bottom = 4.dp),

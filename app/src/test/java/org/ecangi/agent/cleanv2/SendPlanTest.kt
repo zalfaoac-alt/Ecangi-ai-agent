@@ -38,4 +38,21 @@ class SendPlanTest {
         assertEquals("لم يُرسل", SendPlan.notSentLabel("اقرأ الملف"))
         assertEquals("Retry", SendPlan.retryLabel("read the file"))
     }
+
+    @Test fun anAttachmentAloneCanBeSentAndKeepsItsPicture() {
+        val plan = SendPlan.fresh(emptyList(), "  ", "photo.jpg")!!
+        assertEquals("حلّل الصورة", plan.prompt)
+        assertEquals("photo.jpg", plan.user.attachment)
+        assertEquals(null, SendPlan.fresh(emptyList(), " ", null))
+    }
+
+    @Test fun answerAgainResendsTheLastQuestionAndKeepsTheOldAnswer() {
+        val q = org.ecangi.agent.cleanv2.components.ChatMessage("user", "سؤال", 1, attachment = "cv.pdf")
+        val a = org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "جواب", 2)
+        val f = SendPlan.regenerate(listOf(q, a))!!
+        assertEquals(q, f.message); assertEquals("cv.pdf", f.attachment)
+        val plan = SendPlan.retry(listOf(q, a), f)
+        assertEquals(listOf(q, a), plan.messages)
+        assertEquals(null, SendPlan.regenerate(listOf(q)))
+    }
 }

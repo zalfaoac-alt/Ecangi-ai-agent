@@ -1,0 +1,88 @@
+package org.ecangi.agent.cleanv2.components
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.FilePickerHelper
+import java.io.File
+
+/** Largest power of two that keeps the decoded picture at least [target] pixels on its long side. */
+internal fun thumbSampleSize(width: Int, height: Int, target: Int): Int {
+    var sample = 1
+    val long = maxOf(width, height)
+    while (long / (sample * 2) >= target) sample *= 2
+    return sample
+}
+
+internal fun attachmentFile(filesDir: File, name: String): File = File(File(filesDir, "documents"), File(name).name)
+
+private fun decode(file: File, target: Int): Bitmap? = runCatching {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, bounds)
+    if (bounds.outWidth <= 0) return null
+    BitmapFactory.decodeFile(file.absolutePath,
+        BitmapFactory.Options().apply { inSampleSize = thumbSampleSize(bounds.outWidth, bounds.outHeight, target) })
+}.getOrNull()
+
+/**
+ * The attached picture as a picture (not its file name): small in the message box and in the owner's bubble,
+ * full screen on tap. Other files show a document icon with their name. [onRemove] adds an ✕ to take it off.
+ */
+@Composable
+fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
+    val context = LocalContext.current.applicationContext
+    val file = remember(name) { attachmentFile(context.filesDir, name) }
+    var full by remember(name) { mutableStateOf(false) }
+    if (!FilePickerHelper.isImage(name)) {
+        Row(Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Description, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            if (onRemove != null) IconButton(onClick = onRemove, Modifier.size(28.dp)) { Icon(Icons.Default.Close, "Remove attachment") }
+        }
+        return
+    }
+    val thumb by produceState<Bitmap?>(null, name) { value = withContext(Dispatchers.IO) { decode(file, sizeDp * 3) } }
+    Box {
+        val image = thumb
+        if (image != null) Image(image.asImageBitmap(), contentDescription = "Attached image",
+            modifier = Modifier.size(sizeDp.dp).clip(RoundedCornerShape(12.dp)).clickable { full = true },
+            contentScale = ContentScale.Crop)
+        else Box(Modifier.size(sizeDp.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
+        if (onRemove != null) IconButton(onClick = onRemove,
+            Modifier.align(Alignment.TopEnd).padding(2.dp).size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface)) {
+            Icon(Icons.Default.Close, "Remove attachment", Modifier.size(16.dp))
+        }
+    }
+    if (full) {
+        val large by produceState<Bitmap?>(null, name) { value = withContext(Dispatchers.IO) { decode(file, 2000) } }
+        Dialog(onDismissRequest = { full = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable { full = false },
+                contentAlignment = Alignment.Center) {
+                large?.let { Image(it.asImageBitmap(), contentDescription = "Attached image", Modifier.fillMaxWidth(), contentScale = ContentScale.Fit) }
+            }
+        }
+    }
+}

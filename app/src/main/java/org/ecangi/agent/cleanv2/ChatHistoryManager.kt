@@ -13,7 +13,9 @@ data class ChatSession(
     val id: String,
     val title: String,
     val messages: List<ChatMessage>,
-    val updatedAt: Long
+    val updatedAt: Long,
+    /** In the owner's chat trash: hidden from the list, never deleted, restorable. */
+    val trashed: Boolean = false
 )
 
 object ChatHistoryManager {
@@ -41,11 +43,12 @@ object ChatHistoryManager {
                             msg.verification?.let { put("verification", it) }
                             msg.rawReply?.let { put("rawReply", it) }
                             msg.unverifiedLabel?.let { put("unverifiedLabel", it) }
+                            msg.attachment?.let { put("attachment", it) }
                         })
                 }
             }
             put(JSONObject().put("id", session.id).put("title", session.title)
-                .put("messages", messages).put("updatedAt", session.updatedAt))
+                .put("messages", messages).put("updatedAt", session.updatedAt).put("trashed", session.trashed))
         }
     }.toString()
 
@@ -60,10 +63,11 @@ object ChatHistoryManager {
                     msg.optLong("timestamp", System.currentTimeMillis()),
                     if (msg.isNull("verification")) null else msg.getString("verification"),
                     if (msg.isNull("rawReply")) null else msg.getString("rawReply"),
-                    if (msg.isNull("unverifiedLabel")) null else msg.getString("unverifiedLabel"))
+                    if (msg.isNull("unverifiedLabel")) null else msg.getString("unverifiedLabel"),
+                    if (msg.isNull("attachment")) null else msg.getString("attachment"))
             }.filter { it.role == "user" || it.role == "assistant" }
             ChatSession(row.getString("id"), row.getString("title"),
-                messages, row.optLong("updatedAt", System.currentTimeMillis()))
+                messages, row.optLong("updatedAt", System.currentTimeMillis()), row.optBoolean("trashed"))
         }.sortedByDescending { it.updatedAt }
     }
 

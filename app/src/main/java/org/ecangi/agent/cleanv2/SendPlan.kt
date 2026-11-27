@@ -13,9 +13,9 @@ object SendPlan {
                     val previous: List<ChatMessage>, val messages: List<ChatMessage>)
 
     fun fresh(messages: List<ChatMessage>, input: String, attachment: String?): Plan? {
-        val prompt = input.trim()
-        if (prompt.isEmpty()) return null
-        val user = ChatMessage("user", prompt)
+        // An attachment alone is enough to send: the message then says what to do with it.
+        val prompt = input.trim().ifEmpty { attachment?.let(::defaultPrompt) ?: return null }
+        val user = ChatMessage("user", prompt, attachment = attachment)
         return Plan(prompt, attachment, user, messages.takeLast(10), messages + user)
     }
 
@@ -37,4 +37,17 @@ object SendPlan {
         "fr" -> "Réessayer"
         else -> "Retry"
     }
+
+    /**
+     * "Answer again": the question before the last answer is sent once more (same text and attachment).
+     * The earlier answer stays in the conversation, so nothing is lost; the new one comes after it.
+     */
+    fun regenerate(messages: List<ChatMessage>): Failed? {
+        if (messages.lastOrNull()?.role != "assistant") return null
+        val user = messages.lastOrNull { it.role == "user" } ?: return null
+        return Failed(user, user.attachment)
+    }
+
+    fun defaultPrompt(attachment: String): String =
+        if (FilePickerHelper.isImage(attachment)) "حلّل الصورة" else "اقرأ الملف ولخّصه"
 }

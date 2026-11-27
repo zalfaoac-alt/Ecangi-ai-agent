@@ -13,6 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,9 +42,18 @@ import org.ecangi.agent.iaaa.cite.VerificationCodec
 /** verification: the encoded check result of a research answer (VerificationCodec); kept with the message. */
 data class ChatMessage(val role: String, val content: String, val timestamp: Long = System.currentTimeMillis(),
                        val verification: String? = null, val rawReply: String? = null,
-                       val unverifiedLabel: String? = null)
+                       val unverifiedLabel: String? = null,
+                       /** The file the owner attached to this message (shown as a picture or a file chip). */
+                       val attachment: String? = null)
 
 internal fun isUserMessage(message: ChatMessage): Boolean = message.role == "user"
+
+/** Android's share sheet (WhatsApp, e-mail, Notes…) with the answer as plain text. */
+internal fun shareText(context: android.content.Context, text: String) {
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+        .putExtra(android.content.Intent.EXTRA_TEXT, text)
+    context.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+}
 internal fun shouldShowTimestamp(allowed: Boolean) = allowed
 internal fun visibleEvidence(lines: List<AnswerSourceFlow.Line>) = lines
     .filter { it.type != "calc" }.joinToString("\n") { it.text }
@@ -73,7 +84,8 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                     sourceLines: List<AnswerSourceFlow.Line>? = null,
                     cited: CitedAnswerVerifier.Result? = null,
                     showTimestamp: Boolean = true,
-                    onRetry: (() -> Unit)? = null) {
+                    onRetry: (() -> Unit)? = null,
+                    onRegenerate: (() -> Unit)? = null) {
     val isUser = isUserMessage(message)
     // Labels must survive a screen rebuild: fall back to the result saved with the message.
     val saved = remember(message) { if (cited == null) VerificationCodec.decode(message.verification) else null }
@@ -106,9 +118,12 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
             Box(Modifier.widthIn(max = 300.dp)
                 .clip(RoundedCornerShape(20.dp, 20.dp, 4.dp, 20.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp)) {
+                Column {
+                message.attachment?.let { AttachmentThumb(it, 160); Spacer(Modifier.height(8.dp)) }
                 SelectionContainer {
                     Text(message.content, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
+                }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -179,6 +194,12 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                 TextButton(onClick = copyEvidence) { Text("نسخ مع المصادر") }
                 IconButton(onClick = { onSpeak(visibleContent) }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.VolumeUp, "Listen", Modifier.size(18.dp))
+                }
+                IconButton(onClick = { shareText(context, visibleContent) }, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.Share, "Share", Modifier.size(18.dp))
+                }
+                if (onRegenerate != null) IconButton(onClick = onRegenerate, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.Refresh, "Answer again", Modifier.size(18.dp))
                 }
                 if (shouldShowTimestamp(showTimestamp)) Text(time,
                     style = MaterialTheme.typography.labelSmall,
