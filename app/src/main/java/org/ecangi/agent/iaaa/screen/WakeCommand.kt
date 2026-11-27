@@ -1,14 +1,14 @@
 package org.ecangi.agent.iaaa.screen
 
 /**
- * The floating microphone hears everything, but only speech that starts with Eagle's name is a command:
+ * The floating microphone hears everything, but only speech that starts with Eagle's name ("إيجل" or "نسر") is a command:
  * "إيجل، افتح الكاميرا … نفّذ". The command ends when the owner says "نفّذ" (or "execute"/"exécute"),
  * or taps the microphone; there is no time limit. Everything else (TV, people nearby) is ignored.
  */
 class WakeCommand {
     companion object {
         /** A whole word only ("beagle" is not Eagle). */
-        private val WAKE = Regex("(?i)(?<!\\p{L})(?:إيجل|ايجل|إيغل|ايغل|إيقل|ايقل|اي جل|إي جل|eagle)(?!\\p{L})[\\s،,:.!؟?]*")
+        private val WAKE = Regex("(?i)(?<!\\p{L})(?:يا\\s+)?(?:إيجل|ايجل|إيغل|ايغل|إيقل|ايقل|اي جل|إي جل|النسر|نسر|eagle|aigle)(?!\\p{L})[\\s،,:.!؟?]*")
         private val END = Regex("(?i)(?:^|[\\s،,.!])(?:نفّذ|نفِّذ|نفذ|execute|exécute)(?=$|[\\s،,.!])")
         /** After the name, a pause this long forgets what was collected: background talk cannot pile up into a command. */
         const val COLLECT_MS = 30_000L

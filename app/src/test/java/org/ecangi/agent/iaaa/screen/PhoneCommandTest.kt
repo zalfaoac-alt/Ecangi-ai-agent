@@ -18,4 +18,13 @@ class PhoneCommandTest {
     @Test fun aLongMessageStartingWithAVerbIsNotAShortCommand() {
         assertFalse(PhoneCommand.isCommand("افتح لي موضوع البحث عن العمل وادرس كل الخيارات المتاحة في لبنان والخليج وأوروبا مع الأرقام والمصادر والرواتب"))
     }
+
+    @Test fun feminineAndForMeFormsAreCommandsToo() {
+        listOf("ايجل ادخلي الى ملف الصور عندي", "افتحي الكاميرا", "افتحلي الواتساب", "خذني إلى الإعدادات",
+            "وريني الصور", "show me my photos", "نسر افتح الإعدادات").forEach { assertTrue(it, PhoneCommand.isCommand(it)) }
+    }
+
+    @Test fun wordsThatOnlyStartLikeAVerbAreNot() {
+        listOf("شوفة حلوة", "خدمة العملاء سيئة").forEach { assertFalse(it, PhoneCommand.isCommand(it)) }
+    }
 }

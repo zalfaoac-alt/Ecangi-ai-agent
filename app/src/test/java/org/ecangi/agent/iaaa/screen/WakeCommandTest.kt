@@ -55,4 +55,10 @@ class WakeCommandTest {
         assertNull(w.hear("كلام التلفاز نفذ", now = WakeCommand.COLLECT_MS + 1))
         assertFalse(w.collecting)
     }
+
+    @Test fun nasrWakesEagleToo() {
+        assertEquals("افتح الصور", WakeCommand().hear("نسر، افتح الصور نفذ"))
+        assertEquals("افتح الكاميرا", WakeCommand().hear("يا نسر افتح الكاميرا نفّذ"))
+        assertNull(WakeCommand().hear("النسور تطير عالياً نفذ"))
+    }
 }
