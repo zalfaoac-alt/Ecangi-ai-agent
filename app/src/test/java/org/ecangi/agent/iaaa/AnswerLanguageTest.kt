@@ -88,4 +88,10 @@ class AnswerLanguageTest {
         assertEquals("en", AnswerLanguage.required("Write a cover letter for a nursing job at a hospital in Beirut in English"))
         assertEquals("en", AnswerLanguage.required("عطيني ملخص بالانجليزي"))
     }
+
+    @Test fun anArabiziQuestionKeepsAnArabiziAnswer() {
+        assertNull(AnswerLanguage.correction("kifak, shu 3am ta3mel?", "Mni7 ktir, w enta? 3am sa3dak bi ayya shi."))
+        assertTrue(AnswerLanguage.correction("kifak, shu 3am ta3mel?", "أنا بخير، شكراً لسؤالك. كيف يمكنني مساعدتك اليوم؟")!!.contains("Arabizi"))
+        assertNotNull(AnswerLanguage.correction("shu l a5bar? answer in english", "أنا بخير، شكراً لسؤالك. كيف يمكنني مساعدتك اليوم؟"))
+    }
 }

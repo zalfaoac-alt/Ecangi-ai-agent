@@ -13,7 +13,7 @@ import org.json.JSONObject
  * earlier. Fixed rules, no network; the result is a short note the model follows and AnswerQuality checks.
  */
 object TurnBrief {
-    enum class Register { MSA, LEBANESE, ENGLISH, FRENCH }
+    enum class Register { MSA, LEBANESE, ARABIZI, ENGLISH, FRENCH }
     data class Format(val table: Boolean = false, val list: Boolean = false, val steps: Boolean = false,
                       val maxLines: Int? = null, val maxSentences: Int? = null, val maxWords: Int? = null,
                       val short: Boolean = false, val detailed: Boolean = false) {
@@ -63,6 +63,7 @@ object TurnBrief {
     fun register(question: String): Register {
         if (question.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC })
             return if (LEBANESE.containsMatchIn(question)) Register.LEBANESE else Register.MSA
+        if (Arabizi.detect(question)) return Register.ARABIZI
         val words = Regex("\\p{L}+").findAll(question.lowercase(java.util.Locale.ROOT)).map { it.value }.toList()
         val fr = words.filter { it in FRENCH }.distinct().size   // two French words at least: "la la land", "des moines" stay English
         return if (fr >= 2 && fr > words.size / 6 || question.any { it in "éèêàçùâîôû" } && fr >= 1) Register.FRENCH else Register.ENGLISH
@@ -99,6 +100,7 @@ object TurnBrief {
         appendLine("TURN BRIEF (worked out on the phone from the owner's own words; follow it):")
         appendLine("- Answer in " + when (b.register) {
             Register.LEBANESE -> "Lebanese Arabic, as he wrote"; Register.MSA -> "Modern Standard Arabic, as he wrote"
+            Register.ARABIZI -> "Arabizi (Lebanese Arabic in Latin letters with numbers: 2=ء 3=ع 5=خ 7=ح), exactly as he wrote"
             Register.ENGLISH -> "English"; Register.FRENCH -> "French" } + " unless he asked for another language in this message.")
         val f = b.format
         if (f.any) appendLine("- Shape he asked for: " + listOfNotNull(

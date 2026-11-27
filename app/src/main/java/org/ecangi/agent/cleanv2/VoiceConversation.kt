@@ -3,7 +3,6 @@ package org.ecangi.agent.cleanv2
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import org.ecangi.agent.iaaa.cite.MarkdownLite
 
 /**
  * Voice conversation (🗣): Eagle listens; when the owner pauses, his words are sent; the answer is read aloud;
@@ -15,19 +14,27 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
         private set
 
     companion object {
-        private val MARKERS = Regex("\\[(?:S?\\d+(?:[,،]\\s*S?\\d+)*)]")
         /** Pure: the answer as it should be spoken — no markdown, no source markers, not endless. */
-        fun speakable(text: String): String = MarkdownLite.plain(text).replace(MARKERS, "").replace(Regex("[ \\t]{2,}"), " ").trim().take(3500)
+        fun speakable(text: String): String = SpeechText.clean(text)
     }
+
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    /** Talking over Eagle stops it at once; stopping the voice hands the turn back to him (listen again). */
+    private val barge = BargeIn { tts.stop() }
 
     fun start(listen: () -> Unit) { active = true; stop.register("talk") { end() }; listen() }
 
-    fun end() { if (!active) return; active = false; stop.remove("talk"); tts.stop() }
+    fun end() { if (!active) return; active = false; stop.remove("talk"); main.removeCallbacksAndMessages(null); barge.stop(); tts.stop() }
+
+    /** He paused: send only if he stays quiet a moment (a sentence cut by a breath is not sent half-way). */
+    fun heard(send: () -> Unit) { main.removeCallbacksAndMessages(null); main.postDelayed({ if (active) send() }, SpeechMerge.SETTLE_MS) }
 
     /** After each answer: read it aloud, then listen again (a failed voice ends the conversation). */
     fun answered(text: String, listen: () -> Unit, onFail: () -> Unit) {
         if (!active) return
+        barge.start()
         tts.speak(speakable(text)) { failed ->
+            barge.stop()
             when { !active -> Unit; failed -> { end(); onFail() }; else -> listen() }
         }
     }

@@ -72,7 +72,12 @@ class EagleOverlay(private val context: Context) {
     private val recognizer = ContinuousRecognizer(context, ::heard, { code ->
         setMic(Mic.OFF); micWanted = false
         showResult("تعذّر تشغيل الميكروفون (رمز $code). اضغط 🎤 للمحاولة مجدداً.")
-    }, preferOffline = true)
+    })   // Google's recognition (better for Arabic and Lebanese); on-device only was missing him too often
+    private val merge = org.ecangi.agent.cleanv2.SpeechMerge()
+    private val settle = Runnable { merge.take(System.currentTimeMillis(), force = true)?.let(::dispatch) }
+    /** He cut in (while Eagle spoke or worked): stop talking at once and listen; his words stop or redirect the work. */
+    private val bargeIn = org.ecangi.agent.cleanv2.BargeIn { onCutIn() }
+    private var cutIn = false
 
     /** The chat's own dictation needs the microphone: the floating one steps aside, then comes back. */
     @Volatile private var dictating = false
@@ -80,6 +85,7 @@ class EagleOverlay(private val context: Context) {
     fun pauseForDictation(paused: Boolean): Boolean {
         dictating = paused
         if (paused) {
+            bargeIn.stop()   // the chat's dictation takes the microphone, even while a command runs
             if (mic == Mic.LISTENING || mic == Mic.COLLECTING) { recognizer.stop(); wake.reset(); setMic(Mic.OFF); pausedForDictation = true; return true }
         } else if (pausedForDictation) {
             pausedForDictation = false
@@ -127,7 +133,7 @@ class EagleOverlay(private val context: Context) {
     fun remove() {
         alive = false
         ScreenPolicy.removeStopListener(stopListener)
-        recognizer.stop()
+        bargeIn.stop(); recognizer.stop()
         runCatching { voice?.shutdown() }; voice = null
         scope.cancel()
         panel?.let { runCatching { windows.removeView(it) } }
@@ -154,7 +160,7 @@ class EagleOverlay(private val context: Context) {
         stopButton.contentDescription = if (stopped) STOPPED_LABEL else STOP_LABEL
         paint(stopButton, if (stopped) Color.rgb(117, 117, 117) else Color.rgb(198, 40, 40))
         if (stopped) {
-            running?.cancel(); runCatching { voice?.stop() }
+            running?.cancel(); runCatching { voice?.stop() }; bargeIn.stop(); merge.clear(); cutIn = false
             recognizer.stop(); wake.reset(); setMic(Mic.OFF)
             showResult(STOPPED_LABEL)
         } else if (micWanted && mic == Mic.OFF) startListening()
@@ -162,7 +168,7 @@ class EagleOverlay(private val context: Context) {
 
     private fun onMicTapped() {
         when (mic) {
-            Mic.COLLECTING -> wake.finishNow()?.let(::execute) ?: setMic(Mic.LISTENING)
+            Mic.COLLECTING -> (merge.take(0, force = true) ?: wake.finishNow())?.let(::dispatch) ?: setMic(Mic.LISTENING)
             Mic.LISTENING -> { micWanted = false; recognizer.stop(); wake.reset(); setMic(Mic.OFF) }
             Mic.OFF -> { micWanted = true; if (ScreenPolicy.stopped.get()) showResult(STOPPED_LABEL) else startListening() }
             Mic.RUNNING -> Unit
@@ -182,7 +188,9 @@ class EagleOverlay(private val context: Context) {
     private fun speak(text: String, then: () -> Unit) {
         val spoken = org.ecangi.agent.cleanv2.VoiceConversation.speakable(shorten(text, 700))
         val tts = voice ?: runCatching { org.ecangi.agent.cleanv2.TtsManager(context.applicationContext) }.getOrNull()?.also { voice = it }
-        if (spoken.isBlank() || tts == null) then() else runCatching { tts.speak(spoken) { main.post(then) } }.onFailure { then() }
+        if (spoken.isBlank() || tts == null) { then(); return }
+        listenForCutIn()   // talking over Eagle stops it at once (onCutIn)
+        runCatching { tts.speak(spoken) { main.post { bargeIn.stop(); if (!cutIn) then() } } }.onFailure { bargeIn.stop(); then() }
     }
 
     /** The conversation window closed with no new command: back to waiting for «إيجل». */
@@ -191,16 +199,41 @@ class EagleOverlay(private val context: Context) {
     }, WakeCommand.CONVERSE_MS + 500)
 
     private fun heard(text: String) {
-        if (mic == Mic.RUNNING) return
-        val command = wake.hear(text)
-        if (command != null) execute(command)
+        val now = System.currentTimeMillis()
+        // A sentence cut by a pause is joined with what follows within a moment (SpeechMerge).
+        val command = if (merge.active || cutIn) text else wake.hear(text)
+        if (command != null) { merge.add(command, now); main.removeCallbacks(settle); main.postDelayed(settle, org.ecangi.agent.cleanv2.SpeechMerge.SETTLE_MS) }
         else setMic(if (wake.collecting || wake.conversing()) Mic.COLLECTING else Mic.LISTENING)
+    }
+
+    /** His request is complete: a cut-in "وقّف" stops the work; anything else replaces it (he corrected the course). */
+    private fun dispatch(command: String) {
+        val wasCut = cutIn; cutIn = false
+        if (wasCut && org.ecangi.agent.cleanv2.BargeIn.meaning(command) == org.ecangi.agent.cleanv2.BargeIn.Companion.Meaning.STOP) {
+            running?.cancel(); running = null; recognizer.stop(); showResult("تمام، وقّفت."); wake.openConversation(); startListening(); setMic(Mic.COLLECTING); return
+        }
+        running?.cancel(); running = null
+        execute(command)
+    }
+
+    private fun onCutIn() {
+        if (!alive || ScreenPolicy.stopped.get()) return
+        bargeIn.stop(); runCatching { voice?.stop() }
+        cutIn = true; wake.openConversation(); showResult("🎤 تفضّل، أسمعك…")
+        startListening(); setMic(Mic.COLLECTING)
+        // Only noise: nothing said within 8 s → carry on with the work (and keep listening for him).
+        main.postDelayed({ if (cutIn && !merge.active) { cutIn = false; if (running != null) { recognizer.stop(); setMic(Mic.RUNNING); listenForCutIn() } } }, 8_000)
+    }
+
+    private fun listenForCutIn() {
+        if (alive && !ScreenPolicy.stopped.get() && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) bargeIn.start()
     }
 
     private fun execute(command: String) {
         recognizer.stop()
         setMic(Mic.RUNNING)
         showResult("«$command»")
+        listenForCutIn()   // he can say «وقّف» or correct the request while Eagle works
         running = scope.launch {
             val text = EnableService.reply(command, voice = true) ?: try {
                 val memory = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
@@ -212,6 +245,7 @@ class EagleOverlay(private val context: Context) {
             withContext(Dispatchers.IO) { VoiceCommandLog.save(context.applicationContext, command, text) }
             showResult(shorten(text).let { if (it.length < text.trim().length) it + VoiceCommandLog.NOTE else it })
             running = null
+            bargeIn.stop()
             // Eagle says the answer, then listens again with no name needed for a minute (the mic is off while it speaks).
             speak(text) { if (!alive) Unit else if (ScreenPolicy.stopped.get() || !micWanted) setMic(Mic.OFF) else { wake.openConversation(); startListening(); if (mic == Mic.LISTENING) { setMic(Mic.COLLECTING); afterConversation() } } }
         }

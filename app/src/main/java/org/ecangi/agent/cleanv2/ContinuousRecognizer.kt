@@ -87,7 +87,14 @@ class ContinuousRecognizer(
             putExtra("android.speech.extra.ENABLE_LANGUAGE_SWITCH", "balanced")
         } else removeExtra(RecognizerIntent.EXTRA_LANGUAGE)
         if (offline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        // Wait for him: a sentence ends after ~3 s of silence, not at the first breath (phones that honour it).
+        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3_000L)
+        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2_500L)
+        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 2_000L)
     }
+
+    /** On-device recognition only when asked (privacy) — it is often weak for Arabic, so the caller may switch. */
+    fun preferOffline(value: Boolean) { if (offline != value) { offline = value } }
 
     private fun listen() {
         if (!running) return

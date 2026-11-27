@@ -38,6 +38,15 @@ object AnswerLanguage {
     }
 
     fun correction(question: String, answer: String): String? {
+        // Arabizi ("kifak, shu 3am ta3mel?"): the answer stays in Latin letters, Lebanese words — never forced to English.
+        if (org.ecangi.agent.iaaa.cognitive.Arabizi.detect(question) && EXPLICIT.find(question) == null &&
+            !org.ecangi.agent.iaaa.cite.TranslationRequest.isRequest(question)) {
+            val l = answer.filter { it.isLetter() }
+            val ar = l.count { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC }
+            return if (l.isNotEmpty() && ar * 100L > l.length * 30L)
+                "Rewrite the whole answer in Arabizi (Lebanese Arabic in Latin letters and numbers, as the owner wrote). Keep citation numbers and quotes unchanged."
+            else null
+        }
         val lang = required(question)
         val letters = answer.filter { it.isLetter() }
         if (letters.isEmpty()) return null

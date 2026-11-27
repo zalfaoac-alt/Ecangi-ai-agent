@@ -60,8 +60,8 @@ object PhoneIntents {
         "add_calendar_event" to Regex("(?i)$A(?:ذك[ّ]?رني|سج[ّ]?ل(?:لي)? موعد|ضيف موعد|أضف موعد|اضف موعد|حط موعد|احجز|بالتقويم|على التقويم|في التقويم|ع التقويم)" +
             "|\\bremind me\\b|\\badd (?:an? )?(?:event|appointment|meeting)\\b|\\b(?:to|in|on) (?:my )?calendar\\b|\\bschedule (?:a|an|my)\\b|\\brappelle-moi\\b|\\bagenda\\b"),
         "compose_message" to Regex("(?i)$A(?:ابعت|ابعث|أرسل|ارسل|راسل|بعتلي|ابعتلي)|$A(?:رسالة|مسج|واتساب|واتس|ايميل|إيميل) (?:ل|إلى|الى|على|لـ)" +
-            "|\\b(?:send|text|message|whatsapp|email|e-mail)\\s+(?:to\\s+)?(?!this\\b|it\\b|that\\b)\\p{L}+|\\benvoie\\b|\\bécris (?:un )?(?:message|mail|sms)\\b"),
-        "dial" to Regex("(?i)$A(?:اتصل|اتّصل|تلفن|تلفنلي)\\s*\\p{L}|$A(?:احكي|احكى) مع|$A(?:دق|دقّ|رن|رنّ)(?:لي)? (?:ع|ل|على)|\\bcall\\s+(?!it\\b)\\p{L}+|\\bring\\s+\\p{L}+|\\bappelle\\b|\\bdial\\b"),
+            "|\\b(?:send|text|message|whatsapp|email|e-mail)\\s+(?:to\\s+)?(?!this\\b|it\\b|that\\b)\\p{L}+|\\benvoie\\b|\\bécris (?:un )?(?:message|mail|sms)\\b|\\b(?:eb3at|ba3at|eb3atlo|eb3atla|b3atlo|b3atla)\\b"),
+        "dial" to Regex("(?i)$A(?:اتصل|اتّصل|تلفن|تلفنلي)\\s*\\p{L}|$A(?:احكي|احكى) مع|$A(?:دق|دقّ|رن|رنّ)(?:لي)? (?:ع|ل|على)|\\bcall\\s+(?!it\\b)\\p{L}+|\\bring\\s+\\p{L}+|\\bappelle\\b|\\bdial\\b|\\b(?:ettesel|ettisil|etisil|da22|de2|ra2em)\\s+(?:la|3a|3la|b)\\b"),
         "remind_at" to Regex("(?i)$A(?:ذك[ّ]?رني|نب[ّ]?هني|فك[ّ]?رني)|\\bremind me\\b|\\brappelle-moi\\b"),
         "schedule_daily" to Regex("(?i)$A(?:كل يوم|يومي[اًّ]*|كل صباح|كل صبح|كل مسا|كل مساء|كل ليلة|كل اسبوع|كل أسبوع|أيام الأسبوع|ايام الاسبوع|" +
             "كل (?:يوم )?(?:ال)?(?:اثنين|إثنين|تنين|ثلاثاء|تلاتا|أربعاء|اربعاء|اربعا|خميس|جمعة|جمعه|سبت|أحد|احد))|\\bevery (?:day|morning|evening|night|week|weekday|" +
@@ -77,9 +77,14 @@ object PhoneIntents {
         "task_start" to Regex("(?i)$A(?:بالخلفي[ةّه]|على مراحل|كمهم[ّ]?[ةه]|اعملها مهم[ّ]?[ةه]|اعمله مهم[ّ]?[ةه]|مهم[ّ]?[ةه] طويل[ةه]|نف[ّ]?ذ(?:ها|ه)? خطوة خطوة|اشتغل عليها|كم[ّ]?ل عليها)|" +
             "\\b(?:in the background|as a task|make (?:it|this) a task|background task|long task|keep working on it)\\b|\\b(?:en arrière-plan|en tâche de fond|comme une tâche)"),
         // Acting on the screen of any app: only when his own words ask for it (never because a page or file says so).
-        "screen_control" to Regex("(?i)$A(?:افتح|إفتح|فتاح|فتحلي|اضغط|إضغط|كبوس|اكبس|دوس|اكتب|إكتب|ابعت|إبعت|ابعث|ارسل|أرسل|شغ[ّ]?ل|ادخل|إدخل|روح ع|روح على|سك[ّ]?ر|طف[ّ]?ي|ول[ّ]?ع|امسح|إمسح|احذف|إحذف|غي[ّ]?ر|عد[ّ]?ل|نز[ّ]?ل|حم[ّ]?ل|ثب[ّ]?ت|فو[ّ]?ت|رج[ّ]?ع|ارجع|إرجع|مر[ّ]?ر|سكرول)|" +
-            "\\b(?:open|tap|press|click|type|send|launch|go to|scroll|turn on|turn off|switch|install|download|delete|change|enable|disable|go back)\\b|" +
-            "\\b(?:ouvre|appuie|clique|tape|écris|envoie|lance|va sur|défile|active|désactive|installe|supprime|change)\\b"),
+        "screen_control" to Regex("(?i)$A(?:افتح|إفتح|فتاح|فتحلي|اضغط|إضغط|كبوس|اكبس|دوس|اكتب|إكتب|ابعت|إبعت|ابعث|ارسل|أرسل|شغ[ّ]?ل|ادخل|إدخل|روح ع|روح على|سك[ّ]?ر|طف[ّ]?ي|ول[ّ]?ع|امسح|إمسح|احذف|إحذف|غي[ّ]?ر|عد[ّ]?ل|نز[ّ]?ل|حم[ّ]?ل|ثب[ّ]?ت|فو[ّ]?ت|رج[ّ]?ع|ارجع|إرجع|مر[ّ]?ر|سكرول|" +
+            // Any job he gives the phone, not only taps: Eagle finds the way inside the app (screen) when no tool exists.
+            "نظ[ّ]?م|رت[ّ]?ب|صل[ّ]?ح|صح[ّ]?ح|اعمل|إعمل|سو[ّ]?ي|دب[ّ]?ر|فت[ّ]?ش|دو[ّ]?ر|جيب|ضيف|أضف|اضف|انقل|إنقل|انسخ|إنسخ|شار[ك]|نق[ّ]?ي|خب[ّ]?ي|ظه[ّ]?ر|حط|غي[ّ]?رلي|عدلي)|" +
+            "\\b(?:open|tap|press|click|type|send|launch|go to|scroll|turn on|turn off|switch|install|download|delete|change|enable|disable|go back|" +
+            "organi[sz]e|sort|fix|move|copy|share|find|add|set|make|do|clean up|arrange|rename|hide|edit)\\b|" +
+            "\\b(?:ouvre|appuie|clique|tape|écris|envoie|lance|va sur|défile|active|désactive|installe|supprime|change|organise|range|déplace|copie|partage|trouve|ajoute|fais|renomme)\\b|" +
+            // Arabizi
+            "\\b(?:fta7|efta7|eftah|ftah|3mol|e3mol|a3mel|7ot|7otle|nazem|nazzem|rateb|ratteb|ba3at|eb3at|ektob|kteb|em7i|emsa7|ma7i|sakker|sakkir|wa2ef|shaghel|sha8el|daber|jib|jible|zid|ghayer|8ayer)(?:li|le|lo|la|lna|ilna)?\\b"),
         "cancel_schedule" to Regex("(?i)$A(?:ألغ|الغ|إلغ)\\p{M}*(?:ي|يه|يها|يلي)?\\p{M}*(?![\\p{L}\\p{M}])|" +
             "$A(?:وق[ّ]?ف|بط[ّ]?ل|شيل)\\p{M}*(?:ه|ها|و)?\\s+(?:\\p{L}+\\s+)?(?:ال)?(?:تذكير|مهمة|مهمه|تنبيه|منبه|منبّه)|\\bcancel\\b|\\bturn off\\b|\\bannule\\b"),
         "find_nearby" to Regex("(?i)$A(?:قريب|قريبة|قريبه|أقرب|اقرب|حدّي|حولي|جنبي|بالمنطقة|بمنطقتي)(?![\\p{L}\\p{M}])|\\bnear(?:by| me|est)\\b|\\baround me\\b|\\bprès de moi\\b|\\bà proximité\\b|\\ble plus proche\\b"),

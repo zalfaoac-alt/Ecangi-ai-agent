@@ -65,10 +65,21 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         val id = state.begin()
         completion = onFinished
         if (!isReady || text.isBlank()) { finish(id, true); return }
+        // Each language read by its own voice (Arabic, English, French); the last piece carries the turn's id.
+        val parts = SpeechText.parts(text).ifEmpty { listOf(SpeechText.Part("ar", text)) }
         val status = runCatching {
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+            parts.mapIndexed { i, p ->
+                voiceFor(p.lang)
+                tts.speak(p.text, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, if (i == parts.lastIndex) id else "$id#$i")
+            }.lastOrNull() ?: TextToSpeech.ERROR
         }.getOrDefault(TextToSpeech.ERROR)
         if (status == TextToSpeech.ERROR) finish(id, true)
+    }
+
+    /** Switches to the language's voice when the phone has it; otherwise keeps the current one. */
+    private fun voiceFor(lang: String) {
+        val locale = when (lang) { "en" -> Locale.US; "fr" -> Locale.FRANCE; else -> Locale("ar") }
+        if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) tts.setLanguage(locale)
     }
 
     fun stop() {

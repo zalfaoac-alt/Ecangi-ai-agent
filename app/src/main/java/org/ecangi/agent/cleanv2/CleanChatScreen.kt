@@ -118,7 +118,7 @@ fun CleanChatScreen() {
     val talk = remember(ttsManager) { VoiceConversation(ttsManager, stopController) }
     lateinit var sendFromVoice: () -> Unit
     fun startVoice() { if (voiceActive) { voiceSession.stop(); voiceActive = false } else voiceSession.start({ voiceActive = it },
-        { input = ContinuousRecognizer.append(input, it); if (talk.active && !busy) { voiceSession.stop(); voiceActive = false; sendFromVoice() } },
+        { input = ContinuousRecognizer.append(input, it); if (talk.active && !busy) talk.heard { if (!busy) { voiceSession.stop(); voiceActive = false; sendFromVoice() } } },
         { talk.end(); error = "تعذّر الإدخال الصوتي (رمز $it)" }) }
     var permissionSession by remember { mutableStateOf<String?>(null) }
     var talkAfterPermission by remember { mutableStateOf(false) }
