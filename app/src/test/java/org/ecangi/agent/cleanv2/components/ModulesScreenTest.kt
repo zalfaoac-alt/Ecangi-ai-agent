@@ -15,4 +15,8 @@ class ModulesScreenTest {
         assertEquals("MEDIUM", riskLabel(ModuleRisk.MEDIUM))
         assertEquals("HIGH", riskLabel(ModuleRisk.HIGH))
     }
+
+    @Test fun onlyMissingPermissionsAreAskedFor() {
+        assertEquals(listOf("b"), missingPermissions(listOf("a", "b")) { it == "a" })
+    }
 }

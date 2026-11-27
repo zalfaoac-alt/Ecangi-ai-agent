@@ -1,0 +1,46 @@
+package org.ecangi.agent.iaaa.personal
+
+import android.app.Notification
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.ArrayDeque
+
+/**
+ * Keeps the last notifications in memory only (never on disk), so the owner can ask "what did I miss?".
+ * Banking/payment/password apps and one-time codes are dropped as they arrive.
+ */
+class EagleNotificationListener : NotificationListenerService() {
+    companion object {
+        private const val KEEP = 100
+        private val recentItems = ArrayDeque<JSONObject>()
+        @Volatile var connected = false
+            private set
+
+        @Synchronized fun remember(pkg: String, app: String, title: String, text: String, at: Long) {
+            if (ScreenPolicy.isBlockedPackage(pkg) || ScreenPolicy.isBlockedPackage(app)) return
+            if (PersonalData.isSecretNotification("$title $text")) return
+            if (title.isBlank() && text.isBlank()) return
+            recentItems.addFirst(JSONObject().put("app", app).put("title", title.take(200)).put("text", text.take(500))
+                .put("time", PersonalData.localTime(at)))
+            while (recentItems.size > KEEP) recentItems.removeLast()
+        }
+
+        @Synchronized fun recent(limit: Int): JSONArray = JSONArray().apply { recentItems.take(limit).forEach { put(it) } }
+    }
+
+    override fun onListenerConnected() { connected = true }
+    override fun onListenerDisconnected() { connected = false }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        val n = sbn ?: return
+        if (n.packageName == packageName) return
+        val extras = n.notification?.extras ?: return
+        val app = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(n.packageName, 0)).toString() }
+            .getOrDefault(n.packageName)
+        remember(n.packageName, app, extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+            extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(), n.postTime)
+    }
+}

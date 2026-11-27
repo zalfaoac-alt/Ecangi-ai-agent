@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -85,7 +86,8 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                     cited: CitedAnswerVerifier.Result? = null,
                     showTimestamp: Boolean = true,
                     onRetry: (() -> Unit)? = null,
-                    onRegenerate: (() -> Unit)? = null) {
+                    onRegenerate: (() -> Unit)? = null,
+                    onEdit: (() -> Unit)? = null) {
     val isUser = isUserMessage(message)
     // Labels must survive a screen rebuild: fall back to the result saved with the message.
     val saved = remember(message) { if (cited == null) VerificationCodec.decode(message.verification) else null }
@@ -137,6 +139,10 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(16.dp))
+                }
+                // Edit: the text (and its file) go back into the message box; the earlier exchange stays.
+                if (onEdit != null) IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.Edit, "Edit and resend", Modifier.size(16.dp))
                 }
             }
         }

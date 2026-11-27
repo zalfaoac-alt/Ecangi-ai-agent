@@ -12,6 +12,7 @@ import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.modules.ModuleRisk
 
 internal fun needsModuleConfirmation(risk: ModuleRisk): Boolean = risk != ModuleRisk.LOW
+internal fun missingPermissions(all: List<String>, granted: (String) -> Boolean): List<String> = all.filterNot(granted)
 internal fun riskLabel(risk: ModuleRisk): String = when (risk) {
     ModuleRisk.LOW -> "LOW"
     ModuleRisk.MEDIUM -> "MEDIUM"
@@ -32,6 +33,17 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
     var showAudit by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     val pending = rows.firstOrNull { it.id == confirmId }
+    val context = LocalContext.current
+    var askingFor by remember { mutableStateOf<String?>(null) }
+    // Android asks the owner for each permission the module needs; the module turns on only if he allows them all.
+    val permissions = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        val id = askingFor
+        askingFor = null
+        if (id != null && result.values.all { it } && !registry.setEnabled(id, true, confirmed = true))
+            feedback = "تعذّر التفعيل"
+        else if (id != null && !result.values.all { it }) feedback = "لم تُمنح الأذونات المطلوبة"
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (showAudit) "سجل إجراءات الوحدات" else "الوحدات") },
@@ -70,6 +82,9 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                         if (!registry.stopAll()) feedback = "توقّفت الوحدات، لكن فشل تنظيف بعض الموارد"
                     }) { Text("إيقاف كل الوحدات") }
                     TextButton(onClick = { showAudit = true }) { Text("سجل الإجراءات") }
+                    if (rows.any { it.id == "personal" }) TextButton(onClick = {
+                        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                    }) { Text("السماح بقراءة الإشعارات / Notification access") }
                 }
             }
         },
@@ -84,7 +99,9 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                 "ستتمكن الوحدة من الوصول إلى: ${module.description}\n" +
                 "أذونات أندرويد: ${module.permissions.ifEmpty { listOf("لا أذونات إضافية") }.joinToString()}") },
             confirmButton = { TextButton(onClick = {
-                if (!registry.setEnabled(module.id, true, confirmed = true))
+                val missing = missingPermissions(module.permissions) { context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+                if (missing.isNotEmpty()) { askingFor = module.id; permissions.launch(missing.toTypedArray()) }
+                else if (!registry.setEnabled(module.id, true, confirmed = true))
                     feedback = "تعذّر التفعيل. تحقق من أذونات أندرويد."
                 confirmId = null
             }) { Text("موافق") } },

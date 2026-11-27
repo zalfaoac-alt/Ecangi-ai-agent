@@ -234,7 +234,8 @@ fun CleanChatScreen() {
                         sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
                         cited = if (msg.role == "assistant") citedAnswers[msg] else null,
                         onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } },
-                        onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } })
+                        onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
+                        onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment } } else null)
                 }
                 if (busy) item { Text("Thinking...", color = MaterialTheme.colorScheme.primary) }
             }

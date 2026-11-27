@@ -150,6 +150,9 @@ class ModuleRegistry(
                 shared = it
                 it.register(org.ecangi.agent.iaaa.screen.ScreenModule(context))
                 it.register(org.ecangi.agent.iaaa.phone.PhoneModule(context))
+                it.register(org.ecangi.agent.iaaa.personal.PersonalModule(context))
+                it.register(org.ecangi.agent.iaaa.media.MediaModule(context))
+                it.enableByDefault(org.ecangi.agent.iaaa.media.MediaModule.ID)
                 it.enableByDefault(org.ecangi.agent.iaaa.phone.PhoneModule.ID)
             }
         }
