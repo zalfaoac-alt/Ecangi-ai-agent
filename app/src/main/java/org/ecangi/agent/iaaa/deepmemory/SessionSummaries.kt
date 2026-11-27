@@ -53,12 +53,13 @@ class SessionSummaries(private val file: File) {
         return changed
     }
 
-    private fun read(): JSONObject = if (file.exists()) runCatching { JSONObject(file.readText()) }.getOrElse { JSONObject() } else JSONObject()
+    private fun read(): JSONObject {
+        var out = JSONObject()
+        runCatching { SecureJson.read(file) { out = JSONObject(it) } }  // a damaged file only loses summaries (rebuilt later)
+        return out
+    }
 
     private fun write(all: JSONObject) {
-        file.parentFile?.mkdirs()
-        val tmp = File(file.path + ".tmp")
-        tmp.writeText(all.toString())
-        if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
+        SecureJson.write(file, all.toString())
     }
 }

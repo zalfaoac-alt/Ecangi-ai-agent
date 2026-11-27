@@ -41,4 +41,16 @@ class MemoryBackupTest {
         val out = MemoryBackup.build(JSONArray(), JSONObject(), s).toString()
         assertFalse(out.contains("4111")); assertTrue(MemoryBackup.masked(s).single().messages.single().content.contains("•••"))
     }
+
+    @Test fun theBackupFileIsEncryptedAndOpensWithThePassphrase() {
+        val salt = MemoryCrypto.newSalt()
+        val key = MemoryCrypto.passphraseKey("my backup pass".toCharArray(), salt)
+        val json = MemoryBackup.build(org.json.JSONArray().put(org.json.JSONObject().put("id", "1").put("text", "يسكن في زوق مصبح")),
+            org.json.JSONObject(), emptyList()).toString()
+        val file = MemoryBackup.seal(key, salt, json)
+        assertFalse(String(file, Charsets.ISO_8859_1).contains("eagle-memory"))
+        assertEquals(json, MemoryBackup.openBytes(file, "my backup pass".toCharArray()))
+        assertTrue(runCatching { MemoryBackup.openBytes(file, "wrong".toCharArray()) }.isFailure)
+        assertEquals("{\"format\":\"eagle-memory\"}", MemoryBackup.openBytes("{\"format\":\"eagle-memory\"}".toByteArray(), null))  // older readable files
+    }
 }

@@ -12,9 +12,23 @@ import java.util.UUID
  */
 class FactStore(private val file: File) {
     enum class Kind { PROFILE, FACT }
+    /**
+     * Lifecycle of a fact. CONFIRMED = the owner said it (or corrected it); PROVISIONAL = inferred (optional model
+     * extraction); CONTRADICTED = conflicts with a confirmed fact and waits for the owner; SUPERSEDED = replaced.
+     * An inferred statement never overwrites a confirmed fact: it is kept beside it as CONTRADICTED.
+     */
+    enum class Status { CONFIRMED, PROVISIONAL, CONTRADICTED, SUPERSEDED }
     data class Version(val text: String, val at: Long)
     data class Fact(val id: String, val text: String, val kind: Kind, val created: Long, val updated: Long,
-                    val history: List<Version> = emptyList(), val trashed: Boolean = false, val source: String = "chat")
+                    val history: List<Version> = emptyList(), val trashed: Boolean = false, val source: String = "chat",
+                    val status: Status = Status.CONFIRMED, val sensitive: Boolean = false, val project: String = "",
+                    val contradicts: String = "",
+                    /** One current value per slot (name, residence, work, job, family:…); a new value is a correction. */
+                    val slot: String = "")
+
+    /** Set when the file could not be opened (its copy is kept as .damaged-…); shown on the memory screen. */
+    @Volatile var damaged: String? = null
+        private set
 
     private var facts: MutableList<Fact>? = null
 
@@ -22,18 +36,25 @@ class FactStore(private val file: File) {
     @Synchronized fun profile(): List<Fact> = all().filter { it.kind == Kind.PROFILE }
 
     /** Adds a fact unless it is a secret or already known (same words); returns the stored fact. */
-    @Synchronized fun add(text: String, kind: Kind, source: String = "chat", now: Long = System.currentTimeMillis()): Fact? {
+    @Synchronized fun add(text: String, kind: Kind, source: String = "chat", now: Long = System.currentTimeMillis(),
+                          status: Status = Status.PROVISIONAL, project: String = ""): Fact? {
         val clean = text.trim()
         if (clean.isEmpty() || SecretFilter.isSecret(clean)) return null
         load().firstOrNull { !it.trashed && same(it.text, clean) }?.let { return it }
-        val fact = Fact(UUID.randomUUID().toString(), clean, kind, now, now, source = source)
+        val fact = Fact(UUID.randomUUID().toString(), clean, kind, now, now, source = source, status = status,
+            sensitive = Sensitivity.isSensitive(clean), project = project)
         load() += fact
         save()
         return fact
     }
 
     /** New wording for a fact; the old wording stays in its history ("was …, now …"). */
-    @Synchronized fun update(id: String, text: String, source: String = "chat", now: Long = System.currentTimeMillis()): Fact? {
+    /**
+     * New wording for a fact; the old wording stays in its history ("was …, now …"). [byOwner] = his own words or
+     * correction. An inferred change to a CONFIRMED fact does not overwrite it: it is stored as CONTRADICTED beside it.
+     */
+    @Synchronized fun update(id: String, text: String, source: String = "chat", now: Long = System.currentTimeMillis(),
+                             byOwner: Boolean = true): Fact? {
         val clean = text.trim()
         if (clean.isEmpty() || SecretFilter.isSecret(clean)) return null
         val list = load()
@@ -41,8 +62,28 @@ class FactStore(private val file: File) {
         if (i < 0) return null
         val old = list[i]
         if (same(old.text, clean)) return old
-        list[i] = old.copy(text = clean, updated = now, history = old.history + Version(old.text, old.updated), source = source)
+        if (!byOwner && old.status == Status.CONFIRMED) {
+            val doubt = Fact(UUID.randomUUID().toString(), clean, old.kind, now, now, source = source, status = Status.CONTRADICTED,
+                sensitive = Sensitivity.isSensitive(clean), project = old.project, contradicts = old.id)
+            list += doubt; save(); return doubt
+        }
+        list[i] = old.copy(text = clean, updated = now, history = old.history + Version(old.text, old.updated), source = source,
+            status = if (byOwner) Status.CONFIRMED else old.status, sensitive = old.sensitive || Sensitivity.isSensitive(clean))
+        // His correction settles any doubt that was waiting on this fact.
+        if (byOwner) list.indices.filter { list[it].contradicts == id && list[it].status == Status.CONTRADICTED }
+            .forEach { list[it] = list[it].copy(status = Status.SUPERSEDED, updated = now) }
         save()
+        return list[i]
+    }
+
+    /** The owner's own words for a slot: the current value is corrected (history kept), or the slot is created. */
+    @Synchronized fun upsertSlot(slot: String, text: String, kind: Kind, now: Long = System.currentTimeMillis()): Fact? {
+        val existing = load().firstOrNull { !it.trashed && it.slot == slot && it.status != Status.SUPERSEDED }
+        if (existing != null) return update(existing.id, text, source = "owner", now = now, byOwner = true)
+        val added = add(text, kind, source = "owner", now = now, status = Status.CONFIRMED) ?: return null
+        if (added.slot == slot) return added
+        val list = load(); val i = list.indexOfFirst { it.id == added.id }
+        list[i] = list[i].copy(slot = slot); save()
         return list[i]
     }
 
@@ -88,30 +129,31 @@ class FactStore(private val file: File) {
     private fun same(a: String, b: String) = TextIndex.normalize(a).trim() == TextIndex.normalize(b).trim()
 
     private fun load(): MutableList<Fact> = facts ?: run {
-        val read = if (file.exists()) runCatching {
-            val array = JSONArray(file.readText())
-            (0 until array.length()).mapNotNull { runCatching { decode(array.getJSONObject(it)) }.getOrNull() }
-        }.getOrElse {
-            file.copyTo(File(file.path + ".damaged-" + System.currentTimeMillis()), overwrite = true) // never discard
-            emptyList()
-        } else emptyList()
+        var read = emptyList<Fact>()
+        try {
+            SecureJson.read(file) { text ->
+                val t = text.trim()
+                // v2 file: {"version":2,"facts":[…]}; v1: a plain array (migrated on the next write).
+                val array = if (t.startsWith("{")) JSONObject(t).getJSONArray("facts") else JSONArray(t)
+                read = (0 until array.length()).mapNotNull { runCatching { decode(array.getJSONObject(it)) }.getOrNull() }
+            }
+        } catch (e: SecureJson.Damaged) {
+            runCatching { file.copyTo(File(file.path + ".damaged-" + System.currentTimeMillis()), overwrite = true) } // never discard
+            damaged = file.name
+        }
         read.toMutableList().also { facts = it }
     }
 
-    private fun save() {
-        file.parentFile?.mkdirs()
-        val tmp = File(file.path + ".tmp")
-        tmp.writeText(toJsonUnlocked().toString())
-        // Replaced in one step; if that fails the old file stays whole and the error is reported (never half-written).
-        java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-            java.nio.file.StandardCopyOption.ATOMIC_MOVE)
-    }
+    /** Sealed with the phone's key, replaced in one atomic step, previous version kept (SecureJson). */
+    private fun save() = SecureJson.write(file, JSONObject().put("version", SCHEMA).put("facts", toJsonUnlocked()).toString())
 
     private fun toJsonUnlocked() = JSONArray().apply { (facts ?: emptyList()).forEach { put(encode(it)) } }
 
     companion object {
+        const val SCHEMA = 2
         fun encode(f: Fact): JSONObject = JSONObject().put("id", f.id).put("text", f.text).put("kind", f.kind.name)
             .put("created", f.created).put("updated", f.updated).put("trashed", f.trashed).put("source", f.source)
+            .put("status", f.status.name).put("sensitive", f.sensitive).put("project", f.project).put("contradicts", f.contradicts).put("slot", f.slot)
             .put("history", JSONArray().apply { f.history.forEach { put(JSONObject().put("text", it.text).put("at", it.at)) } })
 
         fun decode(o: JSONObject): Fact {
@@ -120,7 +162,9 @@ class FactStore(private val file: File) {
                 runCatching { Kind.valueOf(o.optString("kind")) }.getOrDefault(Kind.FACT),
                 o.optLong("created"), o.optLong("updated"),
                 (0 until h.length()).map { Version(h.getJSONObject(it).getString("text"), h.getJSONObject(it).optLong("at")) },
-                o.optBoolean("trashed"), o.optString("source", "chat"))
+                o.optBoolean("trashed"), o.optString("source", "chat"),
+                runCatching { Status.valueOf(o.optString("status")) }.getOrDefault(Status.CONFIRMED),
+                o.optBoolean("sensitive"), o.optString("project"), o.optString("contradicts"), o.optString("slot"))
         }
     }
 }

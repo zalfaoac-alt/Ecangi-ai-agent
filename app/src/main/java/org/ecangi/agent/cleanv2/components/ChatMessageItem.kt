@@ -102,7 +102,9 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
     val context = LocalContext.current
     val urls = remember(context, sourceLines, shown) {
         if (sourceLines == null && shown == null) emptyMap() else runCatching {
-            SourceLedger(context.applicationContext.filesDir).list().associate { it.sourceId to it.url }
+            (SourceLedger(context.applicationContext.filesDir).list() + runCatching {   // + a temporary chat's scratch pages
+                SourceLedger(org.ecangi.agent.cleanv2.TemporaryChat.scratch(context.applicationContext)).list() }.getOrDefault(emptyList()))
+                .associate { it.sourceId to it.url }
         }.getOrDefault(emptyMap())
     }
     val copy: () -> Unit = {

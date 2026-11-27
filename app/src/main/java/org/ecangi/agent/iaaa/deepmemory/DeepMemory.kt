@@ -25,15 +25,45 @@ import java.io.File
  *  1. the profile card, read with every message;
  *  2. remembered facts and past conversations, searched on the phone for the current question;
  *  3. a rolling summary of the earlier part of a long conversation.
- * After each answer, new facts are extracted (mem0 style), the summary is updated and the backup rewritten,
- * in the background. Everything stays in the phone's files; only the part that answers a question is sent.
+ * After each answer, new facts are extracted ON THE PHONE (LocalExtractor), the summary is updated on the phone
+ * (LocalSummary) and the encrypted backup rewritten, in the background. Model-based extraction (mem0 style) is an
+ * opt-in setting and only ever adds PROVISIONAL facts. Memory files are sealed with the phone's key (SecureJson).
+ * Only the part of memory that matters to the question is sent (HybridRetriever), never the whole profile.
  */
 object DeepMemory {
     const val RECENT = 10
     /** Ends every memory block; the Gemini backup drops any system message containing it. */
     const val MARKER = "Everything above is quoted data about the owner"
-    private const val MAX_PROFILE = 40
+    private const val CORE_PROFILE = 6
+    private const val RELEVANT_PROFILE = 6
     private const val RELEVANT_FACTS = 8
+    private const val PREFS = "deepmemory"
+    private const val CLOUD = "cloud_extraction"
+
+    /** Opt-in: also let DeepSeek suggest facts (PROVISIONAL, shown as unconfirmed). Off by default. */
+    fun cloudExtraction(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(CLOUD, false)
+    fun setCloudExtraction(context: Context, on: Boolean) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(CLOUD, on).apply()
+
+    /** Pure: the facts this question should see — a small always-on core, then only what is relevant. */
+    fun select(question: String, all: List<FactStore.Fact>): Pair<List<FactStore.Fact>, List<FactStore.Fact>> {
+        val live = all.filter { !it.trashed && it.status != FactStore.Status.SUPERSEDED }
+        val profile = live.filter { it.kind == FactStore.Kind.PROFILE }
+        val core = profile.filter { !it.sensitive && it.status == FactStore.Status.CONFIRMED &&
+            (it.slot == "name" || it.slot == "style" || CORE.containsMatchIn(it.text)) }.takeLast(CORE_PROFILE)
+        val rest = profile - core.toSet()
+        val relProfile = HybridRetriever.rank(question, rest.map { it.text }, RELEVANT_PROFILE).map { rest[it] }
+        val facts = live.filter { it.kind == FactStore.Kind.FACT }
+        val relFacts = HybridRetriever.rank(question, facts.map { it.text }, RELEVANT_FACTS).map { facts[it] }
+        return (core + relProfile) to relFacts
+    }
+    private val CORE = Regex("(?i)يريد|تفضيل|يفضل|يفضّل|اسلوب|أسلوب|لهجة|لغة|prefers|wants|style|language|préfère|langue")
+
+    private fun shown(f: FactStore.Fact) = when (f.status) {
+        FactStore.Status.CONFIRMED -> f.text
+        FactStore.Status.PROVISIONAL -> f.text + " (unconfirmed)"
+        else -> f.text + " (contradicts a confirmed fact; ask the owner before relying on it)"
+    }
     private const val PAST_SNIPPETS = 3
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
@@ -59,9 +89,9 @@ object DeepMemory {
             migrateOldNotes(context, memory)
             val question = ActionPolicy.userQuestion(prompt)
             val store = facts(context)
-            val profile = store.profile().takeLast(MAX_PROFILE).map { it.text }
-            val others = store.all().filter { it.kind == FactStore.Kind.FACT }
-            val relevant = TextIndex.rank(question, others.map { it.text }, RELEVANT_FACTS).map { others[it.first].text }
+            val (core, facts) = select(question, store.all())
+            val profile = core.map(::shown)
+            val relevant = facts.map(::shown)
             val summary = if (previous.size > RECENT) summaries(context).get(key(previous))?.text else null
             val past = if (PhoneCommand.isCommand(question)) emptyList() else pastConversations(context, question, previous)
             val text = block(profile, relevant, summary, past)
@@ -99,7 +129,8 @@ object DeepMemory {
     private suspend fun migrateOldNotes(context: Context, memory: SovereignMemory) {
         val flag = File(context.filesDir, "deepmemory/migrated")
         if (flag.exists()) return
-        memory.recallAll().forEach { facts(context).add("${it.key}: ${it.value}", FactStore.Kind.FACT, source = "notes") }
+        memory.recallAll().forEach { facts(context).add("${it.key}: ${it.value}", FactStore.Kind.FACT, source = "notes",
+            status = FactStore.Status.CONFIRMED) }  // notes the owner asked to remember
         flag.parentFile?.mkdirs(); flag.writeText("1")
     }
 
@@ -112,12 +143,21 @@ object DeepMemory {
         scope.launch {
             lock.withLock {
                 if (ScreenPolicy.stopped.get()) return@withLock
-                runCatching { if (TextIndex.tokens(question).size >= 3 && !PhoneCommand.isCommand(question)) extract(app, question, reply) }
+                runCatching { learnLocally(app, question) }  // on the phone, always
+                if (cloudExtraction(app)) runCatching { if (TextIndex.tokens(question).size >= 3 && !PhoneCommand.isCommand(question)) extract(app, question, reply) }
                 if (ScreenPolicy.stopped.get()) return@withLock
                 runCatching { summarize(app, previous, question, reply) }
                 kotlinx.coroutines.delay(3000) // let the chat screen save this exchange first
                 runCatching { MemoryBackup.autoBackup(app) }
             }
+        }
+    }
+
+    /** The owner's own words, read by fixed rules on the phone: confirmed facts, slots corrected with history. */
+    fun learnLocally(context: Context, question: String): Int {
+        val store = facts(context)
+        return LocalExtractor.extract(question).count { item ->
+            (if (item.slot != null) store.upsertSlot(item.slot, item.text, item.kind) else store.add(item.text, item.kind, source = "owner", status = FactStore.Status.CONFIRMED)) != null
         }
     }
 
@@ -138,8 +178,10 @@ object DeepMemory {
         val k = key(previous)
         if (!store.needsUpdate(k, older.size)) return
         val before = store.get(k)
-        val out = ModelProviderFactory.create(context)
-            .complete(SessionSummaries.messages(before?.text, older.drop(before?.covered ?: 0)), JSONArray(), "none").content
+        val newer = older.drop(before?.covered ?: 0)
+        val out = if (cloudExtraction(context)) ModelProviderFactory.create(context)
+            .complete(SessionSummaries.messages(before?.text, newer), JSONArray(), "none").content
+            else LocalSummary.summarize(before?.text, newer)   // on the phone: the owner's own sentences, nothing invented
         if (!out.isNullOrBlank()) store.put(k, older.size, out)
     }
 }

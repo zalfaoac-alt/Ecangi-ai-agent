@@ -81,4 +81,30 @@ class FactStoreTest {
         assertEquals(0, s.mergeFrom(arr))
         assertEquals(1, s.all().size)
     }
+
+    @Test fun aModelGuessNeverOverwritesWhatTheOwnerConfirmed() {
+        val s = store()
+        val f = s.add("يسكن في زوق مصبح", FactStore.Kind.PROFILE, status = FactStore.Status.CONFIRMED)!!
+        val doubt = s.update(f.id, "يسكن في جونيه", source = "model", byOwner = false)!!
+        assertEquals(FactStore.Status.CONTRADICTED, doubt.status); assertEquals(f.id, doubt.contradicts)
+        assertEquals("يسكن في زوق مصبح", s.all().first { it.id == f.id }.text)
+        s.update(f.id, "يسكن في جونيه", source = "owner")   // his correction wins and settles the doubt
+        assertEquals("يسكن في جونيه", s.all().first { it.id == f.id }.text)
+        assertEquals(FactStore.Status.SUPERSEDED, s.all().first { it.id == doubt.id }.status)
+    }
+
+    @Test fun slotsKeepOneCurrentValueWithHistory() {
+        val s = store()
+        s.upsertSlot("residence", "يسكن في بيروت", FactStore.Kind.PROFILE, now = 1)
+        val now = s.upsertSlot("residence", "يسكن في زوق مصبح", FactStore.Kind.PROFILE, now = 2)!!
+        assertEquals(1, s.all().count { it.slot == "residence" })
+        assertEquals("يسكن في بيروت", now.history.single().text)
+        assertTrue(s.all().single { it.slot == "residence" }.status == FactStore.Status.CONFIRMED)
+    }
+
+    @Test fun olderFilesStillOpen() {
+        val f = java.io.File(tmp.root, "old.json").apply { writeText("""[{"id":"a","text":"قديم","kind":"FACT","created":1,"updated":1}]""") }
+        val s = FactStore(f)
+        assertEquals("قديم", s.all().single().text); assertEquals(FactStore.Status.CONFIRMED, s.all().single().status)
+    }
 }

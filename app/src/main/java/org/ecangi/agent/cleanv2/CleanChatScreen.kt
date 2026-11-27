@@ -85,7 +85,7 @@ fun CleanChatScreen() {
     var temporaryId by remember { mutableStateOf<String?>(null) }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
     fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history
-        stopController.stopAll(); currentSessionId = id; messages = msgs; sourceLines.clear(); citedAnswers.clear()
+        stopController.stopAll(); TemporaryChat.clear(context); currentSessionId = id; messages = msgs; sourceLines.clear(); citedAnswers.clear()
         input = ""; selectedAttachment = null; failedSend = null; error = ""; followUps = emptyList()
     }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {

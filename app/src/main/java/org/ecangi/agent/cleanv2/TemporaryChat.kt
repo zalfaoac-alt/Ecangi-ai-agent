@@ -10,5 +10,12 @@ object TemporaryChat : kotlin.coroutines.AbstractCoroutineContextElement(Tempora
     /** Pure: does this chat go into the saved history? A temporary chat never does. */
     fun saved(sessionId: String, temporaryId: String?): Boolean = sessionId != temporaryId
 
+    /** Pages read in a temporary chat are kept only in a scratch folder, emptied when the chat is left. */
+    fun ledgerRoot(context: android.content.Context, ctx: kotlin.coroutines.CoroutineContext): java.io.File =
+        if (ctx[Key] != null) java.io.File(context.cacheDir, "temporary-chat") else context.filesDir
+
+    fun scratch(context: android.content.Context) = java.io.File(context.cacheDir, "temporary-chat")
+    fun clear(context: android.content.Context) { runCatching { scratch(context).deleteRecursively() } }
+
     const val BANNER = "🕶 محادثة مؤقتة: لا تُحفظ ولا تدخل الذاكرة / Temporary chat: not saved, not remembered"
 }

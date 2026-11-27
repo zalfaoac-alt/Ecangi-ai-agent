@@ -60,8 +60,9 @@ Return {"memory":[]} when there is nothing new."""
     /** Applies the operations; returns the facts that were added or changed. */
     fun apply(store: FactStore, ops: List<Op>): List<FactStore.Fact> = ops.mapNotNull { op ->
         when (op) {
-            is Op.Add -> store.add(op.text, op.kind)
-            is Op.Update -> store.update(op.id, op.text)
+            // Model-extracted: provisional, and never overwriting what the owner confirmed.
+            is Op.Add -> store.add(op.text, op.kind, source = "model", status = FactStore.Status.PROVISIONAL)
+            is Op.Update -> store.update(op.id, op.text, source = "model", byOwner = false)
         }
     }
 }

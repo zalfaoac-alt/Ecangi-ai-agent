@@ -94,7 +94,8 @@ object ChatHistoryManager {
         val store = AtomicFile(file)
         if (file.exists() || File(file.path + ".bak").exists()) {
             return try {
-                store.openRead().bufferedReader(Charsets.UTF_8).use { deserialize(it.readText()) }
+                // Sealed with the phone's key (older plain files are read once and sealed on the next save).
+                deserialize(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(store.openRead().use { it.readBytes() }))
             } catch (e: Exception) {
                 // Never crash on every launch and never overwrite: keep the damaged file, start fresh.
                 StorageRecovery.moveAside(file, "The chat history file")
@@ -128,7 +129,7 @@ object ChatHistoryManager {
 
     private fun saveLocked(context: Context, sessions: List<ChatSession>) {
         val store = AtomicFile(File(context.filesDir, FILE_NAME))
-        val payload = serialize(sessions).toByteArray(Charsets.UTF_8)
+        val payload = org.ecangi.agent.iaaa.deepmemory.SecureJson.encode(serialize(sessions))
         var output: java.io.FileOutputStream? = null
         try {
             output = store.startWrite()

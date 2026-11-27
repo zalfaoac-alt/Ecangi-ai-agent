@@ -21,7 +21,12 @@ import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 
 /** One fact as the owner reads it, with its earlier wordings. */
 internal fun factLine(f: FactStore.Fact): String =
-    f.text + if (f.history.isEmpty()) "" else "\n   سابقاً: " + f.history.reversed().joinToString(" ← ") { it.text }
+    f.text + when (f.status) {
+        FactStore.Status.PROVISIONAL -> "  (غير مؤكَّد / unconfirmed)"
+        FactStore.Status.CONTRADICTED -> "  (⚠️ يتعارض مع معلومة مؤكدة / conflicts with a confirmed fact)"
+        FactStore.Status.SUPERSEDED -> "  (استُبدل / superseded)"
+        FactStore.Status.CONFIRMED -> ""
+    } + if (f.history.isEmpty()) "" else "\n   سابقاً: " + f.history.reversed().joinToString(" ← ") { it.text }
 
 internal fun backupStatus(folder: String?): String =
     if (folder == null) "لم تختر مجلداً بعد: الذاكرة محفوظة داخل الهاتف فقط.\nNo backup folder yet."
@@ -41,6 +46,9 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     var newLine by remember { mutableStateOf("") }
     var showTrash by remember { mutableStateOf(false) }
     var folder by remember { mutableStateOf(MemoryBackup.folder(context)?.toString()) }
+    var pass by remember { mutableStateOf("") }
+    var hasPass by remember { mutableStateOf(MemoryBackup.hasPassphrase(context)) }
+    var cloud by remember { mutableStateOf(DeepMemory.cloudExtraction(context)) }
     fun toast(t: String) = Toast.makeText(context, t, Toast.LENGTH_LONG).show()
     fun refresh() { version++ }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -50,9 +58,9 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     }
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { MemoryBackup.restore(context, uri) } }
+            val result = withContext(Dispatchers.IO) { runCatching { MemoryBackup.restore(context, uri, pass.toCharArray().takeIf { it.isNotEmpty() }) } }
             result.onSuccess { toast("تمت الاستعادة / Restored ($it)"); activity?.recreate() }
-                .onFailure { toast("الملف غير صالح / Not an Eagle memory file") }
+                .onFailure { toast("كلمة السر خاطئة أو الملف غير صالح / Wrong passphrase or not an Eagle memory file") }
         }
     }
 
@@ -84,7 +92,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 facts.filter { !it.trashed && it.kind == FactStore.Kind.PROFILE }.forEach { FactRow(it) }
                 OutlinedTextField(newLine, { newLine = it }, Modifier.fillMaxWidth(), label = { Text("أضف سطراً / Add a line") })
                 TextButton(onClick = {
-                    if (store.add(newLine, FactStore.Kind.PROFILE, source = "owner") == null && newLine.isNotBlank()) toast("لا تُحفظ الأسرار / Secrets are not stored")
+                    if (store.add(newLine, FactStore.Kind.PROFILE, source = "owner", status = FactStore.Status.CONFIRMED) == null && newLine.isNotBlank()) toast("لا تُحفظ الأسرار / Secrets are not stored")
                     newLine = ""; refresh()
                 }) { Text("إضافة / Add") }
                 Spacer(Modifier.height(12.dp))
@@ -101,12 +109,27 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Text("النسخة على هاتفك / Backup", style = MaterialTheme.typography.titleSmall)
                 Text(backupStatus(folder))
+                store.damaged?.let { Text("⚠️ تعذّر فتح ملف الذاكرة؛ حُفظت نسخته جانباً. استعد من النسخة الاحتياطية. / Memory file damaged: restore from backup.", color = MaterialTheme.colorScheme.error) }
+                if (!hasPass) Text("ضع كلمة سر للنسخة الاحتياطية (8 أحرف على الأقل) واحفظها عندك: بدونها لا تُفتح النسخة على هاتف جديد. " +
+                    "لا تُكتب أي نسخة قبل ذلك. / Set a backup passphrase first; keep it safe.")
+                OutlinedTextField(pass, { pass = it }, Modifier.fillMaxWidth(), label = { Text("كلمة سر النسخة / Backup passphrase") },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), singleLine = true)
+                TextButton(enabled = pass.length >= 8, onClick = {
+                    scope.launch { val ok = withContext(Dispatchers.IO) { runCatching { MemoryBackup.setPassphrase(context, pass.toCharArray()) }.getOrDefault(false) }
+                        if (ok) { hasPass = true; withContext(Dispatchers.IO) { runCatching { MemoryBackup.autoBackup(context) } } }
+                        toast(if (ok) "تم حفظ كلمة السر / Passphrase set" else "تعذّر / Failed") }
+                }) { Text(if (hasPass) "تغيير كلمة السر / Change passphrase" else "حفظ كلمة السر / Set passphrase") }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("استخراج أذكى عبر DeepSeek (يُرسل رسالتك) / Smarter extraction via DeepSeek", Modifier.weight(1f))
+                    Switch(checked = cloud, onCheckedChange = { DeepMemory.setCloudExtraction(context, it); cloud = it })
+                }
                 TextButton(onClick = { pickFolder.launch(null) }) { Text("اختيار المجلد / Choose folder") }
                 if (folder != null) TextButton(onClick = {
                     scope.launch { val ok = withContext(Dispatchers.IO) { runCatching { MemoryBackup.autoBackup(context) }.getOrDefault(false) }
                         toast(if (ok) "تم الحفظ / Saved" else "تعذّر الحفظ / Save failed") }
                 }) { Text("احفظ الآن / Save now") }
-                TextButton(onClick = { pickFile.launch(arrayOf("application/json", "*/*")) }) { Text("استعادة من ملف / Restore") }
+                TextButton(onClick = { pickFile.launch(arrayOf("application/octet-stream", "application/json", "*/*")) }) {
+                    Text("استعادة من ملف (اكتب كلمة السر أولاً) / Restore (type the passphrase first)") }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق / Close") } }

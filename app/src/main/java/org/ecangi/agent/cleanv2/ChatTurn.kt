@@ -81,7 +81,7 @@ object ChatTurn {
         val forget = ForgetNativeTool(memory)
         val readDoc = ReadDocumentNativeTool(File(context.filesDir, "documents").also { it.mkdirs() })
         val clock = ClockNativeTool()
-        val readWeb = ModelProviderFactory.createReadWebTool(SourceLedger(context.filesDir))
+        val readWeb = ModelProviderFactory.createReadWebTool(SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext)))
         val tools = listOf(arithmetic, web, readWeb, read, save, remember, recall, forget, readDoc, clock)
         val registry = ModuleRegistry.forApp(context)
         val system = org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, DeepAnalysis.systemFor(ActionPolicy.userQuestion(prompt), systemMessages(
@@ -94,7 +94,7 @@ object ChatTurn {
         val question = ActionPolicy.userQuestion(prompt)
         if (DeepAnalysis.isDeep(question) && !prompt.startsWith("User question: ")) {
             val deep = try { DeepResearchEngine(provider, web, readWeb, preferOriginal = ::preferOriginal,
-                exa = ExaPages({ GroqKeyStore(context, "exa").read() }, SourceLedger(context.filesDir))).run(question, system) }
+                exa = ExaPages({ GroqKeyStore(context, "exa").read() }, SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext)))).run(question, system) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             if (deep != null) {
                 SelfObservation.observe(improvementLog, question, deep, backedShare(deep.text, deep.toolResults), prompt)
@@ -120,7 +120,7 @@ object ChatTurn {
             approvals,
             reviewer = reviewerFor(provider, ActionPolicy.userQuestion(prompt)),
             preferOriginal = ::preferOriginal
-        ).run(prompt, historyContext(if (PhoneCommand.isCommand(question)) emptyList() else previous, runCatching { SourceLedger(context.filesDir).list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
+        ).run(prompt, historyContext(if (PhoneCommand.isCommand(question)) emptyList() else previous, runCatching { SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext)).list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
         } catch (e: Exception) {
             if (e !is kotlinx.coroutines.CancellationException) SelfObservation.observeError(improvementLog, question, e)
             throw e

@@ -11,14 +11,52 @@ import org.json.JSONObject
 
 /**
  * The owner's own copy of everything Eagle remembers: conversations, facts (with their history) and summaries.
- * Written after every answer into a folder he chooses (Documents/Eagle, or a Google Drive folder), as
- * Eagle-memory.json (for restoring on a new phone) and Eagle-memory.md (to read). Keys are never included.
+ * Written after every answer into a folder he chooses (Documents/Eagle, or a Google Drive folder) as one
+ * encrypted file, Eagle-memory.eagle (AES-256-GCM, key from his backup passphrase). It opens on a new phone with
+ * that passphrase and nowhere without it. No backup is written until he sets a passphrase. Older readable files
+ * (Eagle-memory.json/.md) can still be restored. Keys are never included.
  */
 object MemoryBackup {
     const val JSON_NAME = "Eagle-memory.json"
     const val MD_NAME = "Eagle-memory.md"
+    const val SEALED_NAME = "Eagle-memory.eagle"
     private const val PREFS = "deepmemory"
     private const val TREE = "backup_tree"
+    private const val SALT = "backup_salt"
+    private const val KEY = "backup_key"
+
+    /** Sets (or changes) the backup passphrase: the derived key is kept on the phone sealed by Android Keystore. */
+    fun setPassphrase(context: Context, pass: CharArray): Boolean {
+        require(pass.size >= 8) { "at least 8 characters" }
+        val device = DeviceKey.get() ?: return false
+        val salt = MemoryCrypto.newSalt()
+        val key = MemoryCrypto.passphraseKey(pass, salt)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(SALT, b64(salt)).putString(KEY, b64(MemoryCrypto.seal(device, key.encoded))).apply()
+        return true
+    }
+
+    fun hasPassphrase(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(KEY)
+
+    private fun backupKey(context: Context): Pair<javax.crypto.SecretKey, ByteArray>? {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val device = DeviceKey.get() ?: return null
+        val sealed = p.getString(KEY, null)?.let(::unb64) ?: return null
+        val salt = p.getString(SALT, null)?.let(::unb64) ?: return null
+        return javax.crypto.spec.SecretKeySpec(MemoryCrypto.open(device, sealed), "AES") to salt
+    }
+
+    private fun b64(b: ByteArray) = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP)
+    private fun unb64(s: String) = android.util.Base64.decode(s, android.util.Base64.NO_WRAP)
+
+    /** Pure: the sealed backup of [json], verified by opening it again before it is written anywhere. */
+    fun seal(key: javax.crypto.SecretKey, salt: ByteArray, json: String): ByteArray =
+        MemoryCrypto.sealBackup(key, salt, json.toByteArray(Charsets.UTF_8))
+
+    /** Pure: the JSON text of a backup file — sealed (needs [pass]) or an older readable one. */
+    fun openBytes(bytes: ByteArray, pass: CharArray?): String =
+        if (MemoryCrypto.isBackup(bytes)) String(MemoryCrypto.openBackup(requireNotNull(pass) { "passphrase needed" }, bytes), Charsets.UTF_8)
+        else String(bytes, Charsets.UTF_8)
 
     fun folder(context: Context): Uri? =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TREE, null)?.let(Uri::parse)
@@ -66,19 +104,22 @@ object MemoryBackup {
         return byId.values.sortedByDescending { it.updatedAt }
     }
 
+    /** false = no folder or no passphrase yet (nothing private is ever written unencrypted). */
     fun autoBackup(context: Context): Boolean {
         val tree = folder(context) ?: return false
+        val (key, salt) = backupKey(context) ?: return false
         val facts = DeepMemory.facts(context)
         val sessions = ChatHistoryManager.loadSessions(context)
-        write(context, tree, JSON_NAME, "application/json", build(facts.toJson(), DeepMemory.summaries(context).toJson(), sessions).toString(1))
-        write(context, tree, MD_NAME, "text/markdown", markdown(facts.all(includeTrashed = true), masked(sessions)))
+        val json = build(facts.toJson(), DeepMemory.summaries(context).toJson(), sessions).toString()
+        val sealed = seal(key, salt, json)
+        write(context, tree, SEALED_NAME, "application/octet-stream", sealed)
         return true
     }
 
     /** Restores a backup file into this phone, keeping everything already here. Returns what was added. */
-    fun restore(context: Context, file: Uri): String {
-        val text = context.contentResolver.openInputStream(file)?.bufferedReader()?.use { it.readText() } ?: error("cannot read")
-        val root = JSONObject(text)
+    fun restore(context: Context, file: Uri, pass: CharArray? = null): String {
+        val bytes = context.contentResolver.openInputStream(file)?.use { it.readBytes() } ?: error("cannot read")
+        val root = JSONObject(openBytes(bytes, pass))   // fully checked before anything here changes
         require(root.optString("format") == "eagle-memory") { "not an Eagle memory file" }
         val facts = DeepMemory.facts(context).mergeFrom(root.optJSONArray("facts") ?: JSONArray())
         DeepMemory.summaries(context).mergeFrom(root.optJSONObject("summaries") ?: JSONObject())
@@ -87,7 +128,7 @@ object MemoryBackup {
         return "facts: $facts, conversations: ${after - before}"
     }
 
-    private fun write(context: Context, tree: Uri, name: String, mime: String, body: String) {
+    private fun write(context: Context, tree: Uri, name: String, mime: String, body: ByteArray) {
         val resolver = context.contentResolver
         val parentId = DocumentsContract.getTreeDocumentId(tree)
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
@@ -98,6 +139,6 @@ object MemoryBackup {
         }
         val uri = target ?: DocumentsContract.createDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, parentId), mime, name)
             ?: error("cannot create $name")
-        resolver.openOutputStream(uri, "wt")?.use { it.write(body.toByteArray(Charsets.UTF_8)) } ?: error("cannot write $name")
+        resolver.openOutputStream(uri, "wt")?.use { it.write(body) } ?: error("cannot write $name")
     }
 }
