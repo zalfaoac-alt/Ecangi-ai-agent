@@ -15,7 +15,13 @@ object EnableService {
     private val END = Regex("^[\\s.!؟?،,]*$")
     private val YES = Regex("(?i)^\\s*(?:إيه|ايه|اي|إي|أي|نعم|أكيد|اكيد|إيه أكيد|طبعا|طبعاً|يلا|فعّلها|فعلها|yes|yeah|yep|sure|ok|okay|oui|d'accord)\\s*[.!؟?]*\\s*$")
     const val CONFIRM_MS = 60_000L
-    @Volatile private var askedAt = 0L
+    /** The one pending question «بدك فعّل الخدمة؟»: where it was asked and when. A yes counts only for it. */
+    private data class Pending(val channel: String, val at: Long, val id: Long)
+    @Volatile private var pending: Pending? = null
+    private val ids = java.util.concurrent.atomic.AtomicLong()
+
+    /** Cancels the pending question (Stop pressed again, the conversation closed, the screen left). */
+    fun cancelPending() { pending = null }
 
     const val ASK = "بدك فعّل الخدمة وإرجع إشتغل عالتلفون؟ قول «إيه» للتأكيد."
     const val DONE = "✅ تفعّلت الخدمة، فيّ إشتغل عالتلفون هلّق."
@@ -30,12 +36,14 @@ object EnableService {
      * Eagle's own reply when the owner's message is about lifting Stop, else null (the message goes to the model).
      * [voice] = spoken (floating microphone or voice conversation): then a yes is needed within a minute.
      */
-    fun reply(text: String, voice: Boolean, now: Long = System.currentTimeMillis()): String? {
-        if (!ScreenPolicy.stopped.get()) { askedAt = 0; return if (isEnable(text)) "✅ الخدمة شغّالة أصلاً." else null }
-        if (voice && askedAt > 0 && now - askedAt <= CONFIRM_MS && isYes(text)) { askedAt = 0; ScreenPolicy.resume(byOwner = true); return DONE }
-        if (!isEnable(text)) return null
-        if (voice) { askedAt = now; return ASK }
-        ScreenPolicy.resume(byOwner = true)
+    fun reply(text: String, voice: Boolean, now: Long = System.currentTimeMillis(), channel: String = if (voice) "voice" else "chat"): String? {
+        if (!ScreenPolicy.stopped.get()) { pending = null; return if (isEnable(text)) "✅ الخدمة شغّالة أصلاً." else null }
+        // The yes must answer THIS question: same conversation (channel), within a minute, nothing else said in between.
+        val p = pending; pending = null
+        if (voice && p != null && p.channel == channel && now - p.at in 0..CONFIRM_MS && isYes(text)) { ScreenPolicy.resume(byOwner = true); return DONE }
+        if (!isEnable(text)) return null                   // anything else (another question, a yes elsewhere) cancels it
+        if (voice) { pending = Pending(channel, now, ids.incrementAndGet()); return ASK }
+        ScreenPolicy.resume(byOwner = true)                 // typed by him in the chat: his direct order
         return DONE
     }
 }

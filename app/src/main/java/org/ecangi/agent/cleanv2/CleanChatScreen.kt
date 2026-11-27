@@ -148,7 +148,7 @@ fun CleanChatScreen() {
                     ChatHistoryManager.saveSessions(context, firstSnapshot)
                 }
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
-                val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = talk.active)?.let { ChatMessage("assistant", it) } ?: run {
+                val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = talk.active, channel = "chat-talk")?.let { ChatMessage("assistant", it) } ?: run {
                 val response = withContext(Dispatchers.IO + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, approvals, FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
                 }

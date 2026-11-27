@@ -38,7 +38,7 @@ object ScreenPolicy {
     fun removeStopListener(listener: (Boolean) -> Unit) { listeners -= listener }
 
     /** The owner's Stop: ends screen control, the running request and the floating microphone at once. */
-    fun stopAll(byOwner: Boolean = false) { stopped.set(true); if (byOwner) keep(true); listeners.forEach { runCatching { it(true) } } }
+    fun stopAll(byOwner: Boolean = false) { stopped.set(true); if (byOwner) keep(true); EnableService.cancelPending(); listeners.forEach { runCatching { it(true) } } }
 
     /** byOwner = his long press on ▶ or «فعّل الخدمة» (EnableService); anything else cannot lift his saved Stop. */
     fun resume(byOwner: Boolean = false) {

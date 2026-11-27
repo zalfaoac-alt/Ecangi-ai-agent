@@ -260,7 +260,7 @@ class EagleOverlay(private val context: Context) {
         showResult("«$command»")
         listenForCutIn()   // he can say «وقّف» or correct the request while Eagle works
         running = scope.launch {
-            val text = EnableService.reply(command, voice = true) ?: try {
+            val text = EnableService.reply(command, voice = true, channel = "overlay") ?: try {
                 val memory = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
                 val previous = withContext(Dispatchers.IO) { VoiceCommandLog.recent(context.applicationContext) }
                 val answer = withContext(Dispatchers.IO) { ChatTurn.run(context.applicationContext, memory, DenyAllAuthorizations(), command, previous) }
