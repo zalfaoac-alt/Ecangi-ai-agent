@@ -78,13 +78,24 @@ class FactStore(private val file: File) {
 
     /** The owner's own words for a slot: the current value is corrected (history kept), or the slot is created. */
     @Synchronized fun upsertSlot(slot: String, text: String, kind: Kind, now: Long = System.currentTimeMillis()): Fact? {
-        val existing = load().firstOrNull { !it.trashed && it.slot == slot && it.status != Status.SUPERSEDED }
-        if (existing != null) return update(existing.id, text, source = "owner", now = now, byOwner = true)
+        val existing = load().firstOrNull { !it.trashed && it.slot == slot && it.status == Status.CONFIRMED }
+        // Read by rules, not confirmed by him: a different value waits beside the confirmed one until he confirms it.
+        if (existing != null) return update(existing.id, text, source = "owner-words", now = now, byOwner = false)
         val added = add(text, kind, source = "owner", now = now, status = Status.CONFIRMED) ?: return null
         if (added.slot == slot) return added
         val list = load(); val i = list.indexOfFirst { it.id == added.id }
         list[i] = list[i].copy(slot = slot); save()
         return list[i]
+    }
+
+    /** The owner confirms a fact on the memory screen: a doubt replaces the fact it contradicted (history kept). */
+    @Synchronized fun confirm(id: String, now: Long = System.currentTimeMillis()): Boolean {
+        val f = load().firstOrNull { it.id == id } ?: return false
+        if (f.status == Status.CONTRADICTED && f.contradicts.isNotEmpty() && load().any { it.id == f.contradicts }) {
+            update(f.contradicts, f.text, source = "owner", now = now, byOwner = true)   // settles this doubt as superseded
+            return true
+        }
+        return change(id) { it.copy(status = Status.CONFIRMED, updated = now) }
     }
 
     @Synchronized fun setKind(id: String, kind: Kind, now: Long = System.currentTimeMillis()): Boolean = change(id) { it.copy(kind = kind, updated = now) }
@@ -138,14 +149,22 @@ class FactStore(private val file: File) {
                 read = (0 until array.length()).mapNotNull { runCatching { decode(array.getJSONObject(it)) }.getOrNull() }
             }
         } catch (e: SecureJson.Damaged) {
-            runCatching { file.copyTo(File(file.path + ".damaged-" + System.currentTimeMillis()), overwrite = true) } // never discard
+            // Nothing is overwritten (SecureJson refuses), nothing is cached: the next read tries again.
+            if (damaged == null) runCatching { file.copyTo(File(file.path + ".damaged-" + System.currentTimeMillis()), overwrite = true) }
             damaged = file.name
+            return mutableListOf()
         }
+        damaged = null
         read.toMutableList().also { facts = it }
     }
 
     /** Sealed with the phone's key, replaced in one atomic step, previous version kept (SecureJson). */
-    private fun save() = SecureJson.write(file, JSONObject().put("version", SCHEMA).put("facts", toJsonUnlocked()).toString())
+    /** Refused (never overwritten) while the file cannot be read; the change waits until memory opens again. */
+    private fun save() {
+        if (facts == null) { damaged = file.name; return }
+        try { SecureJson.write(file, JSONObject().put("version", SCHEMA).put("facts", toJsonUnlocked()).toString()) }
+        catch (e: SecureJson.Damaged) { damaged = file.name; facts = null }   // nothing overwritten; read again next time
+    }
 
     private fun toJsonUnlocked() = JSONArray().apply { (facts ?: emptyList()).forEach { put(encode(it)) } }
 

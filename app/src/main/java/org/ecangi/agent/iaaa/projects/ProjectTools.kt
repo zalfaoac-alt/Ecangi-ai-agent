@@ -13,7 +13,8 @@ import java.io.File
  * never in a temporary chat. An action becomes "executed" or "verified" only when he says so or a tool result proves it.
  */
 class ProjectTools(private val context: Context) {
-    companion object { fun store(context: Context) = ProjectStore(File(context.filesDir, "projects.json")) }
+    companion object { fun store(context: Context) = ProjectStore(File(context.filesDir, "projects.json")).also {
+        org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(context) } }
     private val store get() = store(context)
     private fun err(code: String, msg: String) = ScreenPolicy.error(code, msg)
 

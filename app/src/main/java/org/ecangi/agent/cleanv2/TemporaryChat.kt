@@ -12,7 +12,7 @@ object TemporaryChat : kotlin.coroutines.AbstractCoroutineContextElement(Tempora
 
     /** Pages read in a temporary chat are kept only in a scratch folder, emptied when the chat is left. */
     fun ledgerRoot(context: android.content.Context, ctx: kotlin.coroutines.CoroutineContext): java.io.File =
-        if (ctx[Key] != null) java.io.File(context.cacheDir, "temporary-chat") else context.filesDir
+        if (ctx[Key] != null) scratch(context).also { it.mkdirs() } else context.filesDir
 
     fun scratch(context: android.content.Context) = java.io.File(context.cacheDir, "temporary-chat")
     fun clear(context: android.content.Context) { runCatching { scratch(context).deleteRecursively() } }

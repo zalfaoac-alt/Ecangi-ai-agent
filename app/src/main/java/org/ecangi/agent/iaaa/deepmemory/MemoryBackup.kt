@@ -8,6 +8,7 @@ import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 /**
  * The owner's own copy of everything Eagle remembers: conversations, facts (with their history) and summaries.
@@ -120,12 +121,29 @@ object MemoryBackup {
     fun restore(context: Context, file: Uri, pass: CharArray? = null): String {
         val bytes = context.contentResolver.openInputStream(file)?.use { it.readBytes() } ?: error("cannot read")
         val root = JSONObject(openBytes(bytes, pass))   // fully checked before anything here changes
+        if (DeviceKey.lost) DeviceKey.startOverAfterLoss(listOf(File(context.filesDir, "deepmemory/facts.json"),   // old key gone:
+            File(context.filesDir, "deepmemory/summaries.json"), File(context.filesDir, "chat_sessions.json"),     // set unreadable files aside,
+            File(context.filesDir, "projects.json")))                                                              // restore into new ones
         require(root.optString("format") == "eagle-memory") { "not an Eagle memory file" }
         val facts = DeepMemory.facts(context).mergeFrom(root.optJSONArray("facts") ?: JSONArray())
         DeepMemory.summaries(context).mergeFrom(root.optJSONObject("summaries") ?: JSONObject())
         val incoming = ChatHistoryManager.deserialize(root.optJSONArray("sessions")?.toString() ?: "[]")
         val (before, after) = ChatHistoryManager.update(context) { mine -> mergeSessions(mine, incoming) }
         return "facts: $facts, conversations: ${after - before}"
+    }
+
+    /** The owner's own request: remove the older readable copies (Eagle-memory.json/.md) from his folder. */
+    fun deleteReadable(context: Context): Int {
+        val tree = folder(context) ?: return 0
+        val resolver = context.contentResolver
+        val parentId = DocumentsContract.getTreeDocumentId(tree)
+        var n = 0
+        resolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId),
+            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+            while (c.moveToNext()) if (c.getString(1) == JSON_NAME || c.getString(1) == MD_NAME)
+                if (runCatching { DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))) }.getOrDefault(false)) n++
+        }
+        return n
     }
 
     private fun write(context: Context, tree: Uri, name: String, mime: String, body: ByteArray) {

@@ -93,13 +93,16 @@ class FactStoreTest {
         assertEquals(FactStore.Status.SUPERSEDED, s.all().first { it.id == doubt.id }.status)
     }
 
-    @Test fun slotsKeepOneCurrentValueWithHistory() {
+    @Test fun aNewSlotValueWaitsForHisConfirmation() {
         val s = store()
-        s.upsertSlot("residence", "يسكن في بيروت", FactStore.Kind.PROFILE, now = 1)
-        val now = s.upsertSlot("residence", "يسكن في زوق مصبح", FactStore.Kind.PROFILE, now = 2)!!
-        assertEquals(1, s.all().count { it.slot == "residence" })
-        assertEquals("يسكن في بيروت", now.history.single().text)
-        assertTrue(s.all().single { it.slot == "residence" }.status == FactStore.Status.CONFIRMED)
+        val first = s.upsertSlot("residence", "يسكن في بيروت", FactStore.Kind.PROFILE, now = 1)!!
+        val doubt = s.upsertSlot("residence", "يسكن في زوق مصبح", FactStore.Kind.PROFILE, now = 2)!!
+        assertEquals(FactStore.Status.CONTRADICTED, doubt.status)
+        assertEquals("يسكن في بيروت", s.all().first { it.id == first.id }.text)       // not replaced by a rule
+        assertTrue(s.confirm(doubt.id, now = 3))                                          // he confirms on the memory screen
+        val now = s.all().first { it.id == first.id }
+        assertEquals("يسكن في زوق مصبح", now.text); assertEquals("يسكن في بيروت", now.history.single().text)
+        assertEquals(FactStore.Status.SUPERSEDED, s.all().first { it.id == doubt.id }.status)
     }
 
     @Test fun olderFilesStillOpen() {

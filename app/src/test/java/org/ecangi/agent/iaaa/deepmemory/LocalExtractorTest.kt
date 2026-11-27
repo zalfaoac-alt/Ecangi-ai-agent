@@ -35,4 +35,12 @@ class LocalExtractorTest {
         assertEquals("family:ابني", LocalExtractor.extract("ابني اسمه كريم").single().slot)
         assertNull(LocalExtractor.extract("بحب القهوة").single().slot)
     }
+
+    /** Ordinary chat lines that once produced false facts (independent review) — must give nothing now. */
+    @Test fun everydayLinesGiveNoFalseFacts() {
+        listOf("اعمل بحث عن أسعار الذهب", "خيي ساكن بفرنسا", "انا عايش عادي الحمدلله", "غيّر اسمي بالتطبيق لـ أبو علي",
+            "بحب اعرف شو صار", "my wife is Lebanese", "I work in the morning usually", "بكره ساكن", "انا عم اشتغل كتير")
+            .forEach { assertTrue(it, LocalExtractor.extract(it).isEmpty()) }
+        assertEquals("المهنة: مهندس", LocalExtractor.extract("أنا مهندس وبحب السفر").single().text)
+    }
 }

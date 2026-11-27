@@ -1,28 +1,54 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import android.content.Context
+import java.io.File
 import java.security.KeyStore
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
 /**
- * The phone's own memory key, created inside Android Keystore (hardware-backed where the phone has it) and never
- * exported. Off a phone (unit tests) there is no Keystore and the stores stay plain JSON. A key can be lost if the
- * owner wipes the phone's credentials — that is what the passphrase backup is for.
+ * The phone's own memory key, created once inside Android Keystore (hardware-backed where the phone has it) and
+ * never exported. A marker file records that it was created: if the key is ever missing afterwards (credentials
+ * wiped, files copied to another phone) a new key is NOT made silently — memory stays untouched and the owner is
+ * told to restore from his passphrase backup ([lost]). Off a phone (unit tests) there is no key: plain JSON.
  */
 object DeviceKey {
     private const val ALIAS = "eagle_memory_v1"
     @Volatile private var cached: SecretKey? = null
+    @Volatile private var marker: File? = null
     /** Unit tests may supply a software key to exercise the encrypted path. */
     @Volatile var override: (() -> SecretKey?)? = null
+    /** True when the key existed once and is gone now: nothing sealed can be opened or overwritten. */
+    @Volatile var lost = false
+        private set
 
-    fun get(): SecretKey? = override?.invoke() ?: cached ?: runCatching {
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(ALIAS, null) as? SecretKey) ?: KeyGenerator.getInstance("AES", "AndroidKeyStore").apply {
-            init(android.security.keystore.KeyGenParameterSpec.Builder(ALIAS,
-                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256).build())
-        }.generateKey()
-    }.getOrNull()?.also { cached = it }
+    fun init(context: Context) { if (marker == null) marker = File(context.applicationContext.filesDir, "eagle_key_v1.created") }
+
+    @Synchronized fun get(): SecretKey? {
+        override?.let { return it() }
+        cached?.let { return it }
+        val ks = runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) } }.getOrNull() ?: return null
+        (runCatching { ks.getKey(ALIAS, null) as? SecretKey }.getOrNull())?.let { cached = it; lost = false; return it }
+        val m = marker ?: return null                     // not initialised with a context: never create blindly
+        if (m.exists()) { lost = true; return null }       // it existed before: do not replace it silently
+        return runCatching {
+            KeyGenerator.getInstance("AES", "AndroidKeyStore").apply {
+                init(android.security.keystore.KeyGenParameterSpec.Builder(ALIAS,
+                    android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256).build())
+            }.generateKey().also { m.parentFile?.mkdirs(); m.writeText("1"); cached = it }
+        }.getOrNull()
+    }
+
+    /**
+     * Only from the owner's restore: the old key is gone for good, so unreadable sealed files are moved aside
+     * (".lost-key-…", never deleted) and a new key is made for the restored memory.
+     */
+    @Synchronized fun startOverAfterLoss(sealedFiles: List<File>) {
+        val now = System.currentTimeMillis()
+        sealedFiles.filter { it.exists() && MemoryCrypto.isSealed(it.readBytes()) }.forEach { it.renameTo(File(it.path + ".lost-key-$now")) }
+        marker?.delete(); lost = false; cached = null
+    }
 }

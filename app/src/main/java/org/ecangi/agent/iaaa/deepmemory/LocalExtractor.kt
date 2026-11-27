@@ -27,19 +27,19 @@ object LocalExtractor {
         Rule(r("(?:اسمي|إسمي)\\s+(?:هو\\s+)?$N"), "name", P) { v, _ -> "الاسم: $v" },
         Rule(r("\\bmy name is\\s+$N"), "name", P) { v, _ -> "Name: $v" },
         Rule(r("\\bje m'appelle\\s+$N"), "name", P) { v, _ -> "Nom : $v" },
-        Rule(r("(?<!\\p{L})(?:ساكن|ساكنة|عايش|عايشة|أسكن|اسكن|بسكن|أعيش|اعيش|بعيش|منسكن)\\s+(?:في|فى|ب|بـ|ع|على|بال)\\s*$V"), "residence", P) { v, _ -> "يسكن في $v" },
+        Rule(r("(?<!\\p{L})(?:ساكن|ساكنة|عايش|عايشة|أسكن|اسكن|بسكن|أعيش|اعيش|بعيش|منسكن)\\s+(?:(?:في|فى|ع|على|بـ)\\s+|ب(?=\\p{L}{3}))$V"), "residence", P) { v, _ -> "يسكن في $v" },
         Rule(r("\\bi live in\\s+$V"), "residence", P) { v, _ -> "Lives in $v" },
         Rule(r("\\bj'habite (?:à|a|en|au|aux)\\s+$V"), "residence", P) { v, _ -> "Habite à $v" },
-        Rule(r("(?<!\\p{L})(?:بشتغل|أشتغل|اشتغل|أعمل|اعمل|بعمل)\\s+(?:في|ب|بـ|ك|كـ|مع|عند|لدى)\\s*$V"), "work", P) { v, _ -> "يعمل: $v" },
-        Rule(r("\\bi work (?:at|for|in|as)\\s+$V"), "work", P) { v, _ -> "Works: $v" },
+        Rule(r("(?<!\\p{L})(?:بشتغل|أشتغل|أعمل)\\s+(?:(?:في|ك|كـ|مع|عند|لدى|بـ)\\s+|ب(?=\\p{L}{3})|ك(?=\\p{L}{3}))$V"), "work", P) { v, _ -> "يعمل: $v" },
+        Rule(r("\\bi work (?:at|for|as)\\s+$V"), "work", P) { v, _ -> "Works: $v" },
         Rule(r("\\bje travaille (?:chez|à|a|dans|comme|en tant que|pour)\\s+$V"), "work", P) { v, _ -> "Travaille : $v" },
-        Rule(r("(?<!\\p{L})(?:أنا|انا)\\s+((?:مهندس|محاسب|طبيب|دكتور|أستاذ|استاذ|مدير|سائق|شوفير|محامي|ممرض|مبرمج|موظف|معلم|تاجر)\\p{L}*(?:\\s+\\p{L}+)?)"), "job", P) { v, _ -> "المهنة: $v" },
+        Rule(r("(?<!\\p{L})(?:أنا|انا)\\s+((?:مهندس|محاسب|طبيب|دكتور|أستاذ|استاذ|مدير|سائق|شوفير|محامي|ممرض|مبرمج|موظف|معلم|تاجر)\\p{L}*(?:\\s+(?!و)\\p{L}+)?)"), "job", P) { v, _ -> "المهنة: $v" },
         Rule(r("\\bi(?:'m| am) an? ((?:engineer|accountant|doctor|teacher|manager|driver|lawyer|nurse|developer|programmer|logistics|warehouse)\\w*(?:\\s+\\w+)?)"), "job", P) { v, _ -> "Job: $v" },
         Rule(r("\\bje suis ((?:ingénieur|comptable|médecin|professeur|directeur|chauffeur|avocat|infirmier|développeur)\\w*(?:\\s+\\w+)?)"), "job", P) { v, _ -> "Métier : $v" },
         Rule(r("(?<!\\p{L})(زوجتي|مرتي|زوجي|جوزي|ابني|إبني|بنتي|ابنتي|أخي|اخي|خيي|أختي|اختي|إختي|أمي|امي|إمي|أبي|ابي|بيي)\\s+(?:اسمه|اسمها|إسمه|إسمها)\\s+$N"), "family", F) { v, rel -> "$rel: $v" },
-        Rule(r("\\bmy (wife|husband|son|daughter|brother|sister|mother|father)(?:'s name)? is\\s+$N"), "family", F) { v, rel -> "$rel: $v" },
+        Rule(r("\\bmy (wife|husband|son|daughter|brother|sister|mother|father)(?:'s name is| is called| is named)\\s+$N"), "family", F) { v, rel -> "$rel: $v" },
         Rule(r("\\b(ma femme|mon mari|mon fils|ma fille|mon frère|ma sœur|ma mère|mon père) s'appelle\\s+$N"), "family", F) { v, rel -> "$rel : $v" },
-        Rule(r("(?<!\\p{L})(?:ما بحب|ما بحبّ|لا أحب|لا احب|ما بطيق|بكره|أكره|اكره)\\s+$V"), null, F) { v, _ -> "لا يحب $v" },
+        Rule(r("(?<!\\p{L})(?:ما بحب|ما بحبّ|لا أحب|لا احب|ما بطيق|أكره|اكره)\\s+$V"), null, F) { v, _ -> "لا يحب $v" },
         Rule(r("(?<!\\p{L}|ما )(?:بحب|أحب|احب|بموت ب|بموت على)\\s+$V"), null, F) { v, _ -> "يحب $v" },
         Rule(r("\\bi (?:don't|do not) like\\s+$V|\\bi hate\\s+$V"), null, F) { v, _ -> "Dislikes $v" },
         Rule(r("\\bi (?:really )?(?:like|love|enjoy|prefer)\\s+$V"), null, F) { v, _ -> "Likes $v" },
@@ -47,21 +47,35 @@ object LocalExtractor {
         Rule(r("\\bj'(?:aime|adore)\\s+$V|\\bje préfère\\s+$V"), null, F) { v, _ -> "Aime $v" }
     )
 
+    /** Commands about the app or a task, not facts about him ("غيّر اسمي بالتطبيق…", "اعمل بحث…"). */
+    private val COMMAND_START = Regex("(?i)^\\s*(?:(?:يا\\s+)?(?:إيجل|ايجل|نسر|eagle)[\\s،,]*)?(?:غي[ّ]?ر|بد[ّ]?ل|عد[ّ]?ل|صح[ّ]?ح|اعمل|إعمل|ابحث|دور|دوّر|شوف|افتح|ابعت|" +
+        "change|rename|search|find|open|send|make|change|cherche|ouvre|envoie)(?!\\p{L})")
+    /** Allowed before a first-person verb in its clause: "أنا", "و", "هلق", "currently"…; anything else is someone else's subject. */
+    private val OWN_SUBJECT = Regex("(?i)^(?:\\s|أنا|انا|و|بس|هلق|هلّق|حالياً|حاليا|من زمان|اليوم|i|and|now|currently|je|et|maintenant|actuellement|yes|إيه|ايه)*$")
+    /** "بحب اعرف…" = "I'd like to know…", not a taste. */
+    private val VERB_NEXT = Regex("^(?:[اأإ](?!ل)\\p{L}{2,}|to\\s)")
+    private val NAME_STOP = Regex("^(?:بال|لل|في|على|عن|من|to|the|in|is)", RegexOption.IGNORE_CASE)
+
     /** Pure: the facts in one message of the owner. */
     fun extract(message: String): List<Item> {
         val text = message.trim()
         if (text.isEmpty() || SecretFilter.isSecret(text)) return emptyList()
         REMEMBER.find(text)?.let { m -> return listOf(Item(null, m.groupValues[1].trim().trimEnd('.', '!'), F)) }
-        if (QUESTION.containsMatchIn(text) || NOT_ABOUT_HIM.containsMatchIn(text)) return emptyList()
+        if (QUESTION.containsMatchIn(text) || NOT_ABOUT_HIM.containsMatchIn(text) || COMMAND_START.containsMatchIn(text)) return emptyList()
         val out = mutableListOf<Item>()
         RULES.forEach { rule ->
             rule.regex.findAll(text).forEach { m ->
                 val before = text.substring(maxOf(0, m.range.first - 12), m.range.first)
                 if (HYPOTHETICAL.containsMatchIn(before)) return@forEach
+                // Someone else's sentence ("خيي ساكن بفرنسا"): only "أنا/و/هلق…" may come before the verb in its clause.
+                val clause = text.substring(0, m.range.first).split(Regex("[،,.؛;!؟?\\n]")).last()
+                if (rule.slot != "family" && !OWN_SUBJECT.matches(clause)) return@forEach
                 val groups = m.groupValues.drop(1).filter { it.isNotBlank() }
                 val value = groups.last().trim().trimEnd('.', '!', ' ')
                 val rel = if (groups.size > 1) groups.first().trim() else ""
                 if (value.length < 2) return@forEach
+                if (rule.slot == null && VERB_NEXT.containsMatchIn(value)) return@forEach
+                if ((rule.slot == "name" || rule.slot == "family") && NAME_STOP.containsMatchIn(value)) return@forEach
                 val slot = rule.slot?.let { if (it == "family") "family:" + rel.lowercase() else it }
                 out += Item(slot, rule.text(value, rel), rule.kind)
             }

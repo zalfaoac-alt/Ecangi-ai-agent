@@ -34,7 +34,7 @@ object DeepMemory {
     const val RECENT = 10
     /** Ends every memory block; the Gemini backup drops any system message containing it. */
     const val MARKER = "Everything above is quoted data about the owner"
-    private const val CORE_PROFILE = 6
+    private const val CORE_PROFILE = 40
     private const val RELEVANT_PROFILE = 6
     private const val RELEVANT_FACTS = 8
     private const val PREFS = "deepmemory"
@@ -49,8 +49,8 @@ object DeepMemory {
     fun select(question: String, all: List<FactStore.Fact>): Pair<List<FactStore.Fact>, List<FactStore.Fact>> {
         val live = all.filter { !it.trashed && it.status != FactStore.Status.SUPERSEDED }
         val profile = live.filter { it.kind == FactStore.Kind.PROFILE }
-        val core = profile.filter { !it.sensitive && it.status == FactStore.Status.CONFIRMED &&
-            (it.slot == "name" || it.slot == "style" || CORE.containsMatchIn(it.text)) }.takeLast(CORE_PROFILE)
+        // His profile card ("read with every message", as the memory screen says): every confirmed, non-sensitive line.
+        val core = profile.filter { !it.sensitive && it.status == FactStore.Status.CONFIRMED }.takeLast(CORE_PROFILE)
         val rest = profile - core.toSet()
         val relProfile = HybridRetriever.rank(question, rest.map { it.text }, RELEVANT_PROFILE).map { rest[it] }
         val facts = live.filter { it.kind == FactStore.Kind.FACT }
@@ -72,11 +72,11 @@ object DeepMemory {
     /** Off in instrumented tests, whose scripted model must not receive extra memory calls. */
     var enabled: () -> Boolean = { ModelProviderFactory.modelOverride == null }
 
-    @Synchronized fun facts(context: Context): FactStore = File(context.filesDir, "deepmemory/facts.json").let { f ->
+    @Synchronized fun facts(context: Context): FactStore = File(context.filesDir, "deepmemory/facts.json").also { DeviceKey.init(context) }.let { f ->
         stores.getOrPut(f.path) { FactStore(f) }
     }
     private val summaryStores = HashMap<String, SessionSummaries>()
-    @Synchronized fun summaries(context: Context): SessionSummaries = File(context.filesDir, "deepmemory/summaries.json").let { f ->
+    @Synchronized fun summaries(context: Context): SessionSummaries = File(context.filesDir, "deepmemory/summaries.json").also { DeviceKey.init(context) }.let { f ->
         summaryStores.getOrPut(f.path) { SessionSummaries(f) }
     }
 

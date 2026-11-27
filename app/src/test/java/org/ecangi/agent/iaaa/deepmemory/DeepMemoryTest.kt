@@ -24,7 +24,7 @@ class DeepMemoryTest {
             f("w", "يعمل: شركة شحن", FactStore.Kind.PROFILE, "work"), f("d", "عنده سكري ويأخذ دواء", FactStore.Kind.FACT),
             f("c", "سيارته كيا سبورتاج", FactStore.Kind.FACT), f("s", "يسكن في جونيه", FactStore.Kind.PROFILE, status = FactStore.Status.SUPERSEDED))
         val (profile, facts) = DeepMemory.select("شو نوع سيارتي؟", all)
-        assertEquals(listOf("n"), profile.map { it.id })            // name only: not his address or work for a car question
+        assertEquals(listOf("n", "h", "w"), profile.map { it.id })  // his whole confirmed card, never the superseded line
         assertEquals(listOf("c"), facts.map { it.id })               // health stays out unless asked
         val (p2, _) = DeepMemory.select("وين ساكن أنا؟", all)
         assertTrue(p2.any { it.id == "h" }); assertFalse(p2.any { it.id == "s" })
