@@ -91,8 +91,9 @@ class PhoneActionTools(private val context: Context) {
             if (d.isEmpty()) return@tool bad("destination is missing")
             open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(d))), "maps")
         },
-        tool("find_nearby", "Show places of a kind near the owner on the phone's map (pharmacy, ATM, restaurant, petrol " +
-            "station); the map uses his location, Eagle never reads it.",
+        tool("find_nearby", "ALWAYS use this for 'nearest / near me / أقرب / قريب مني' questions: it opens the phone's map " +
+            "searching that kind of place around where he is right now (pharmacy, ATM, restaurant, petrol station). Eagle " +
+            "does not know his location, the map does; web search cannot know what is nearest. After it, say the map is open.",
             """{"type":"object","properties":{"what":{"type":"string"}},"required":["what"]}""") { a ->
             val what = a.optString("what").trim()
             if (what.isEmpty()) return@tool bad("what is missing")

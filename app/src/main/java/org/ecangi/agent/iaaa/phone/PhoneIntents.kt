@@ -72,6 +72,11 @@ object PhoneIntents {
     )
 
     /** Pure: does this text ask for any phone action or schedule? (follow-up chips never may) */
+    private val DIRECT = listOf("find_nearby", "set_alarm", "set_timer", "dial", "compose_message", "navigate", "remind_at")
+
+    /** Pure: the owner asks the phone to do something now (a map, an alarm, a call…) — answered by the phone, not research. */
+    fun requestsAction(text: String): Boolean = DIRECT.any { t -> ASKED[t]?.let { asks(it, text) } == true }
+
     fun anyAction(text: String): Boolean = ASKED.values.any { it.containsMatchIn(text) }  // mentions count here (stricter)
 
     /**

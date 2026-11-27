@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.cite
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.ecangi.agent.exam.ExamScenarios
 
@@ -98,5 +99,11 @@ class ResearchNeedTest {
         assertEquals(ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.route(
             "ادرس فرص العمل لشخص يتقن العربية والإنجليزية والفرنسية في لبنان عن بُعد، وأعطني استنتاجات غير تقليدية", false, false))
         assertEquals(ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.route("Analyze remote work options for trilingual people in Lebanon", false, false))
+    }
+
+    @Test fun phoneRequestsAreNotResearch() {
+        assertEquals(ResearchNeed.Route.CHAT, ResearchNeed.route("وين أقرب صيدلية؟", false, false))
+        assertEquals(ResearchNeed.Route.CHAT, ResearchNeed.route("نبهني الساعة 7 الصبح", false, false))
+        assertNotEquals(ResearchNeed.Route.CHAT, ResearchNeed.route("ما هو سعر صرف الدولار اليوم في لبنان؟", false, false))
     }
 }
