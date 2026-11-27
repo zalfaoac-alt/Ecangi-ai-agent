@@ -45,4 +45,13 @@ class ScheduleStoreTest {
         assertEquals("1,2,3,4,5", ScheduleStore.parseDays("weekdays"))
         assertEquals("", ScheduleStore.parseDays("sometimes"))
     }
+
+    @Test fun aMissedReminderStaysUntilHeHasSeenIt() {
+        val s = ScheduleStore(java.io.File(tmp.root, "m.json"))
+        val e = s.add(daily = false, time = "2026-11-28T09:00", text = "موعد")
+        s.update(e.id) { it.copy(enabled = false, missed = true) }
+        repeat(3) { assertTrue(s.all().single().missed) }                       // reading it never clears it
+        s.update(e.id) { it.copy(missed = false) }                              // acknowledge
+        assertFalse(s.all().single().missed)
+    }
 }

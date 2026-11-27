@@ -97,8 +97,7 @@ fun CleanChatScreen() {
         return sessions
     }
     val export = rememberExport(context) { error = it }
-    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { org.ecangi.agent.iaaa.schedule.ScheduledWorker.takeMissed(context) }
-        .takeIf { it.isNotEmpty() }?.let { error = "تذكيرات لم تظهر لأن إشعارات Eagle مغلقة:\n" + it.joinToString("\n") } }
+    org.ecangi.agent.cleanv2.components.MissedRemindersDialog()   // kept until he says he has seen them
     LaunchedEffect(Unit) { IncomingShare.shares.collect { share ->  // "Share → Eagle" from another app
         share ?: return@collect; IncomingShare.taken()
         share.text?.let { input = ContinuousRecognizer.append(input, it) }

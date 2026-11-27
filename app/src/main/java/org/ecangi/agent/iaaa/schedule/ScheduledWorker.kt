@@ -56,11 +56,17 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             store(context).update(e.id) { it.copy(enabled = false, lastRun = LocalDateTime.now().toString().take(16), missed = !shown) }
         }
 
-        /** Reminders that could not be shown (notifications off), handed to the chat once, then cleared. */
-        fun takeMissed(context: Context): List<String> = runCatching { store(context).let { s ->
-            s.all().filter { it.missed }.map { e -> s.update(e.id) { it.copy(missed = false) }; "⏰ " + e.lastRun.replace('T', ' ') + " — " + e.text +
-                (if (e.daily && e.lastResult.isNotBlank()) ":\n" + e.lastResult.take(1500) else "") }
-        } }.getOrDefault(emptyList())
+        /** Pure: the line he reads for a reminder that could not be shown. */
+        fun missedLine(e: ScheduleStore.Entry) = "⏰ " + e.lastRun.replace('T', ' ') + " — " + e.text +
+            (if (e.daily && e.lastResult.isNotBlank()) ":\n" + e.lastResult.take(1500) else "")
+
+        /**
+         * Reminders that could not be shown (notifications off or blocked). They stay until he says he has seen them
+         * ([acknowledge]) — never cleared just because they were put on screen once.
+         */
+        fun missed(context: Context): List<ScheduleStore.Entry> = runCatching { store(context).all().filter { it.missed } }.getOrDefault(emptyList())
+
+        fun acknowledge(context: Context, ids: List<String>) = runCatching { store(context).let { s -> ids.forEach { id -> s.update(id) { it.copy(missed = false) } } } }
 
         /** Pure: when an entry should run next (null = switched off or unreadable). */
         fun nextRun(e: ScheduleStore.Entry, now: LocalDateTime): LocalDateTime? = when {
