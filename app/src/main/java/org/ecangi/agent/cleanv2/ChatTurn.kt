@@ -90,7 +90,7 @@ object ChatTurn {
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id)))
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json"))
-        ScreenPolicy.resume() // a new request from the owner clears the floating Stop
+        ScreenPolicy.resume(); org.ecangi.agent.iaaa.phone.PhoneIntents.ownerRequest = ActionPolicy.userQuestion(prompt) // new owner request
         val question = ActionPolicy.userQuestion(prompt)
         if (DeepAnalysis.isDeep(question) && !prompt.startsWith("User question: ")) {
             val deep = try { DeepResearchEngine(provider, web, readWeb, preferOriginal = ::preferOriginal,
@@ -159,7 +159,7 @@ object ChatTurn {
 
     /** The app's reviewer: citation revision, plus the independent critic for long research reports (R1). */
     fun reviewerFor(provider: LLMProvider, question: String): suspend (String, List<ToolExecutionRecord>) -> String? = { text, records ->
-        listOfNotNull(org.ecangi.agent.iaaa.cite.TranslationRequest.let { t -> if (t.isRequest(question)) t.review(question, text) else review(text, records) },
+        listOfNotNull(org.ecangi.agent.iaaa.cite.TranslationRequest.let { t -> if (t.isRequest(question) && t.target(question) != null) t.review(question, text) else review(text, records) },
             if (DeepAnalysis.isDeep(question)) deepCritique(provider, text, records) else null)
             .takeIf { it.isNotEmpty() }?.joinToString("\n\n")
     }

@@ -76,12 +76,15 @@ class EagleOverlay(private val context: Context) {
     }, preferOffline = true)
 
     /** The chat's own dictation needs the microphone: the floating one steps aside, then comes back. */
+    @Volatile private var dictating = false
+
     fun pauseForDictation(paused: Boolean): Boolean {
+        dictating = paused
         if (paused) {
             if (mic == Mic.LISTENING || mic == Mic.COLLECTING) { recognizer.stop(); wake.reset(); setMic(Mic.OFF); pausedForDictation = true; return true }
         } else if (pausedForDictation) {
             pausedForDictation = false
-            if (micWanted && !ScreenPolicy.stopped.get() && mic == Mic.OFF) main.postDelayed({ if (mic == Mic.OFF) startListening() }, 500)
+            if (micWanted && !ScreenPolicy.stopped.get() && mic == Mic.OFF) main.postDelayed({ if (mic == Mic.OFF && !dictating) startListening() }, 500)
         }
         return false
     }

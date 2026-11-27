@@ -61,4 +61,9 @@ class WakeCommandTest {
         assertEquals("افتح الكاميرا", WakeCommand().hear("يا نسر افتح الكاميرا نفّذ"))
         assertNull(WakeCommand().hear("النسور تطير عالياً نفذ"))
     }
+
+    @Test fun theNameInsideOtherTalkIsNotACommand() {
+        assertNull(WakeCommand().hear("شفت النسر افتح جناحيه"))
+        assertNull(WakeCommand().hear("we saw an eagle open its wings"))
+    }
 }

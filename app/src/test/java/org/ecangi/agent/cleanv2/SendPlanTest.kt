@@ -41,7 +41,7 @@ class SendPlanTest {
 
     @Test fun anAttachmentAloneCanBeSentAndKeepsItsPicture() {
         val plan = SendPlan.fresh(emptyList(), "  ", "photo.jpg")!!
-        assertEquals("حلّل الصورة", plan.prompt)
+        assertEquals(SendPlan.defaultPrompt("photo.jpg"), plan.prompt)
         assertEquals("photo.jpg", plan.user.attachment)
         assertEquals(null, SendPlan.fresh(emptyList(), " ", null))
     }
@@ -54,5 +54,11 @@ class SendPlanTest {
         val plan = SendPlan.retry(listOf(q, a), f)
         assertEquals(listOf(q, a), plan.messages)
         assertEquals(null, SendPlan.regenerate(listOf(q)))
+    }
+
+    @Test fun theDefaultRequestFollowsThePhoneLanguage() {
+        assertEquals("حلّل الصورة", SendPlan.defaultPrompt("a.jpg", "ar"))
+        assertEquals("Analyse the image", SendPlan.defaultPrompt("a.jpg", "en"))
+        assertEquals("Lis le fichier et résume-le", SendPlan.defaultPrompt("cv.pdf", "fr"))
     }
 }

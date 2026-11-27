@@ -28,7 +28,7 @@ class CleanChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext) }
-        IncomingShare.accept(intent)
+        if (savedInstanceState == null) IncomingShare.accept(intent)
         setContent { MaterialTheme { CleanChatScreen() } }
     }
     override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); IncomingShare.accept(intent) }
@@ -72,8 +72,8 @@ fun CleanChatScreen() {
     DisposableEffect(ttsManager) { onDispose { stopController.stopAll(); ttsManager.shutdown() } }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
         messages = next
-        val session = ChatSession(currentSessionId, sessions.firstOrNull { it.id == currentSessionId }?.title ?: ChatHistoryManager.titleFor(next),
-            next, System.currentTimeMillis())
+        val session = sessions.firstOrNull { it.id == currentSessionId }?.copy(messages = next, updatedAt = System.currentTimeMillis())
+            ?: ChatSession(currentSessionId, ChatHistoryManager.titleFor(next), next, System.currentTimeMillis())
         sessions = ChatHistoryManager.upsert(sessions, session)
         return sessions
     }
@@ -81,7 +81,7 @@ fun CleanChatScreen() {
     LaunchedEffect(Unit) { IncomingShare.shares.collect { share ->  // "Share → Eagle" from another app
         share ?: return@collect; IncomingShare.taken()
         share.text?.let { input = ContinuousRecognizer.append(input, it) }
-        share.file?.let { uri -> withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }?.let { selectedAttachment = it } } } }
+        share.file?.let { uri -> withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }.let { if (it != null) selectedAttachment = it else error = "تعذّر استلام الملف" } } } }
     val fileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->

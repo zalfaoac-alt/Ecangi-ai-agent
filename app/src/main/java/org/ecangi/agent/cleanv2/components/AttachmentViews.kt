@@ -41,8 +41,13 @@ private fun decode(file: File, target: Int): Bitmap? = runCatching {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.absolutePath, bounds)
     if (bounds.outWidth <= 0) return null
-    BitmapFactory.decodeFile(file.absolutePath,
+    val bitmap = BitmapFactory.decodeFile(file.absolutePath,
         BitmapFactory.Options().apply { inSampleSize = thumbSampleSize(bounds.outWidth, bounds.outHeight, target) })
+        ?: return null
+    // Phone photos are often stored sideways with a rotation note (EXIF): show them upright.
+    val degrees = runCatching { android.media.ExifInterface(file.absolutePath).rotationDegrees }.getOrDefault(0)
+    if (degrees == 0) bitmap
+    else Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, android.graphics.Matrix().apply { postRotate(degrees.toFloat()) }, true)
 }.getOrNull()
 
 /**
@@ -77,7 +82,7 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
         }
     }
     if (full) {
-        val large by produceState<Bitmap?>(null, name) { value = withContext(Dispatchers.IO) { decode(file, 2000) } }
+        val large by produceState<Bitmap?>(null, name) { value = withContext(Dispatchers.IO) { decode(file, 1440) } }
         Dialog(onDismissRequest = { full = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable { full = false },
                 contentAlignment = Alignment.Center) {

@@ -6,7 +6,7 @@ import org.junit.Test
 class TranslationRequestTest {
     @Test fun translationAsksAreRecognised() {
         listOf("ترجم السيره الذاتيه الى الانجليزيه", "translate my CV into English", "traduis ce texte en arabe",
-            "أريد ترجمة هذا الملف").forEach { assertTrue(it, TranslationRequest.isRequest(it)) }
+            "أريد ترجمة هذا الملف إلى الإنجليزية").forEach { assertTrue(it, TranslationRequest.isRequest(it)) }
     }
 
     @Test fun otherQuestionsAreNot() {
@@ -30,5 +30,11 @@ class TranslationRequestTest {
     @Test fun anEnvelopeIsReadForItsAnswer() {
         val raw = "{\"mode\":\"chat\",\"answer\":\"Voici : La réunion est déplacée à jeudi à 10 h.\",\"citations\":[]}"
         assertNull(TranslationRequest.review("Traduis en français", raw))
+    }
+
+    @Test fun questionsAboutTranslationsAreNotOrders() {
+        listOf("متى صدرت أول ترجمة للإنجيل بالعربية؟", "translational research funding 2025").forEach {
+            assertFalse(it, TranslationRequest.isRequest(it))
+        }
     }
 }

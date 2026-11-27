@@ -38,11 +38,24 @@ object FilePickerHelper {
         return candidate
     }
 
+    /** "photo.jpg" taken → "photo-2.jpg", "photo-3.jpg"…: the same name sent twice is never refused or overwritten. */
+    internal fun freeName(name: String, taken: (String) -> Boolean): String {
+        if (!taken(name)) return name
+        val base = name.substringBeforeLast('.', name)
+        val ext = name.substringAfterLast('.', "").let { if (it.isEmpty() || it == name) "" else ".$it" }
+        return (2..999).map { "$base-$it$ext" }.first { !taken(it) }
+    }
+
+    /** Only another app's content (never a raw file path, never Eagle's own shared files) may be imported. */
+    internal fun importable(scheme: String?, authority: String?, ownPackage: String): Boolean =
+        scheme == "content" && authority?.startsWith(ownPackage) != true
+
     /** Copies a URI to the private documents folder; never overwrites an existing file. */
     fun copyUriToDocuments(context: Context, uri: Uri): String? {
-        val name = safeFileName(getFileName(context, uri)) ?: return null
+        if (!importable(uri.scheme, uri.authority, context.packageName)) return null
         val docsDir = File(context.filesDir, "documents").canonicalFile
         if (!docsDir.isDirectory && !docsDir.mkdirs()) return null
+        val name = safeFileName(getFileName(context, uri))?.let { n -> freeName(n) { File(docsDir, it).exists() } } ?: return null
         val destination = File(docsDir, name).canonicalFile
         if (destination.parentFile != docsDir || destination.exists()) return null
         val input = try { context.contentResolver.openInputStream(uri) } catch (_: Exception) { null }

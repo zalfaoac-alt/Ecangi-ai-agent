@@ -19,13 +19,19 @@ import org.json.JSONObject
 class PhoneActionTools(private val context: Context) {
     private fun tool(name: String, description: String, schema: String, run: (JSONObject) -> String) = object : NativeTool {
         override val definition = ToolDefinition(name, description, JSONObject(schema))
-        override suspend fun execute(arguments: JSONObject): String =
-            if (ScreenPolicy.stopped.get()) ScreenPolicy.error("STOPPED_BY_OWNER", "The owner pressed Stop.") else run(arguments)
+        override suspend fun execute(arguments: JSONObject): String = when {
+            ScreenPolicy.stopped.get() -> ScreenPolicy.error("STOPPED_BY_OWNER", "The owner pressed Stop.")
+            // Text read from a page or file can never trigger a phone action: only the owner's own words can.
+            !PhoneIntents.ownerAsked(name) -> ScreenPolicy.error("PERMISSION_DENIED",
+                "The owner's message did not ask for this. Tell him what you would do and let him ask for it.")
+            else -> run(arguments)
+        }
     }
 
-    private fun open(intent: Intent, what: String): String = try {
+    private fun open(intent: Intent, what: String,
+                     note: String = "The app is open with the details filled in; the owner confirms there."): String = try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        JSONObject().put("opened", what).put("note", "The app is open with the details filled in; the owner confirms there.").toString()
+        JSONObject().put("opened", what).put("note", note).toString()
     } catch (_: ActivityNotFoundException) {
         ScreenPolicy.error("UNAVAILABLE", "No app on this phone can do this ($what).")
     }
@@ -37,14 +43,16 @@ class PhoneActionTools(private val context: Context) {
             """{"type":"object","properties":{"time":{"type":"string"},"label":{"type":"string"}},"required":["time"]}""") { a ->
             val (h, m) = PhoneIntents.timeOfDay(a.optString("time")) ?: return@tool bad("time must be HH:MM")
             open(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, h).putExtra(AlarmClock.EXTRA_MINUTES, m)
-                .putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label")), "alarm $h:${"%02d".format(m)}")
+                .putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label")), "alarm $h:${"%02d".format(m)}",
+                "The clock app usually saves the alarm at once; the owner can change or delete it there.")
         },
         tool("set_timer", "Open the clock app with a countdown timer (seconds, optional label).",
             """{"type":"object","properties":{"seconds":{"type":"integer"},"label":{"type":"string"}},"required":["seconds"]}""") { a ->
             val s = a.optInt("seconds")
             if (s !in 1..86_400) return@tool bad("seconds must be between 1 and 86400")
             open(Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, s)
-                .putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label")), "timer ${s}s")
+                .putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label")), "timer ${s}s",
+                "The clock app usually starts the timer at once; the owner can stop it there.")
         },
         tool("add_calendar_event", "Open the calendar with a new event filled in (also used for reminders on a date). " +
             "start/end are local times like 2026-12-03T09:30.",

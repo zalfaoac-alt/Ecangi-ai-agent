@@ -42,4 +42,17 @@ class FilePickerHelperTest {
         assertTrue(FilePickerHelper.ATTACHMENT_RULE.contains("attached content only"))
         assertTrue(FilePickerHelper.ATTACHMENT_RULE.contains("do not search the web unless the owner asks"))
     }
+
+    @Test fun aSecondFileWithTheSameNameGetsANewName() {
+        val taken = setOf("photo.jpg", "photo-2.jpg")
+        assertEquals("photo-3.jpg", FilePickerHelper.freeName("photo.jpg") { it in taken })
+        assertEquals("cv.pdf", FilePickerHelper.freeName("cv.pdf") { false })
+        assertEquals("notes-2", FilePickerHelper.freeName("notes") { it == "notes" })
+    }
+
+    @Test fun onlyOtherAppsContentCanBeImported() {
+        assertTrue(FilePickerHelper.importable("content", "com.whatsapp.provider", "org.ignacio.aiagent"))
+        assertFalse(FilePickerHelper.importable("file", null, "org.ignacio.aiagent"))
+        assertFalse(FilePickerHelper.importable("content", "org.ignacio.aiagent.files", "org.ignacio.aiagent"))
+    }
 }

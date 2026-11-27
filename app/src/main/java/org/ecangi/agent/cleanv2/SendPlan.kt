@@ -14,7 +14,7 @@ object SendPlan {
 
     fun fresh(messages: List<ChatMessage>, input: String, attachment: String?): Plan? {
         // An attachment alone is enough to send: the message then says what to do with it.
-        val prompt = input.trim().ifEmpty { attachment?.let(::defaultPrompt) ?: return null }
+        val prompt = input.trim().ifEmpty { attachment?.let { defaultPrompt(it) } ?: return null }
         val user = ChatMessage("user", prompt, attachment = attachment)
         return Plan(prompt, attachment, user, messages.takeLast(10), messages + user)
     }
@@ -48,6 +48,13 @@ object SendPlan {
         return Failed(user, user.attachment)
     }
 
-    fun defaultPrompt(attachment: String): String =
-        if (FilePickerHelper.isImage(attachment)) "حلّل الصورة" else "اقرأ الملف ولخّصه"
+    /** In the phone's language, so an English or French owner gets an answer in his language. */
+    fun defaultPrompt(attachment: String, language: String = java.util.Locale.getDefault().language): String {
+        val image = FilePickerHelper.isImage(attachment)
+        return when (language) {
+            "en" -> if (image) "Analyse the image" else "Read the file and summarise it"
+            "fr" -> if (image) "Analyse l'image" else "Lis le fichier et résume-le"
+            else -> if (image) "حلّل الصورة" else "اقرأ الملف ولخّصه"
+        }
+    }
 }

@@ -39,9 +39,9 @@ fun HistoryDialog(
     var renaming by remember { mutableStateOf<String?>(null) }
     var newTitle by remember { mutableStateOf("") }
     fun change(id: String, edit: (ChatSession) -> ChatSession) {
-        val updated = sessions.map { if (it.id == id) edit(it) else it }
-        runCatching { ChatHistoryManager.update(context) { saved -> saved.map { s -> updated.firstOrNull { it.id == s.id } ?: s } } }
-        onChanged(updated)
+        // Only the chat that was edited is written: newer messages of other chats on disk are never overwritten.
+        runCatching { ChatHistoryManager.update(context) { saved -> saved.map { if (it.id == id) edit(it) else it } } }
+        onChanged(sessions.map { if (it.id == id) edit(it) else it })
     }
     val shown = visibleSessions(sessions, query, trash)
     AlertDialog(

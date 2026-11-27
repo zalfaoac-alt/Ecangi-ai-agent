@@ -16,8 +16,10 @@ object AnswerLanguage {
     }
 
     /** "…in English", "بالإنجليزية", "en français": the owner named the language of the answer. */
-    private val EXPLICIT = Regex("(?i)\\b(?:in|into)\\s+(english|french|arabic)\\b|\\ben\\s+(anglais|français|francais|arabe)\\b|" +
-        "(?:بال|إلى ال|الى ال|الي ال)(إنجليزية|انجليزية|إنجليزي|انجليزي|إنكليزية|انكليزية|انكليزي|فرنسية|فرنسي|عربية|عربي)")
+    private val EXPLICIT = Regex("(?i)\\b(?:write|answer|reply|respond|say|draft|explain|put)\\b[^.?!؟]{0,40}?\\b(?:in|into)\\s+(english|french|arabic)\\b|" +
+        "\\b(?:écris|réponds|rédige|explique)[^.?!]{0,40}?\\ben\\s+(anglais|français|francais|arabe)\\b|" +
+        "(?:اكتب|اكتبي|اكتبها|اكتبه|جاوب|جاوبني|أجب|اجب|رد|ردّ|صغ|اشرح)[^.؟?!]{0,40}?(?:بال|إلى ال|الى ال|الي ال)" +
+        "(إنجليزية|انجليزية|إنجليزي|انجليزي|إنكليزية|انكليزية|انكليزي|فرنسية|فرنسي|عربية|عربي)")
 
     /** The language the answer must be in: the one the owner asked for, else the language he wrote in. */
     fun required(question: String): String {

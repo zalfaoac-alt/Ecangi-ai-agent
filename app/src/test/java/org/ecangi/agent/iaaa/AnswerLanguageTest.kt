@@ -76,4 +76,9 @@ class AnswerLanguageTest {
             "and we will inform you of the new date within two days."
         assertNull(AnswerLanguage.correction("ترجم إلى الإنجليزية: نعتذر عن التأخير", english))
     }
+
+    @Test fun aLanguageMentionedInAQuestionIsNotAnOrder() {
+        assertEquals("ar", AnswerLanguage.required("كم عدد الناطقين بالفرنسية في لبنان؟"))
+        assertEquals("ar", AnswerLanguage.required("كيف بقول شكرا بالفرنسي؟"))
+    }
 }

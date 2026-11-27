@@ -6,9 +6,12 @@ package org.ecangi.agent.iaaa.cite
  * translation back into the document's Arabic.
  */
 object TranslationRequest {
-    private val ASK = Regex("(?i)(?:ترجم|ترجمي|ترجمة|ترجمه|translate|translation|tradui|traduction|traduire)")
+    /** An order to translate: it opens the message, or it names where to ("… into English", "… إلى الفرنسية"). */
+    private val ORDER = Regex("(?i)^\\s*(?:من فضلك\\s+|please\\s+|can you\\s+|peux-tu\\s+)?(?:ترجم|ترجمي|ترجملي|ترجم لي|translate|traduis|traduire)")
+    private val INTO = Regex("(?i)(?:ترجم|ترجمة|translate|translation|tradui|traduction).{0,120}?(?:\\binto\\b|\\bto\\b|\\ben\\b|إلى|الى|الي|ل)\\s*" +
+        "(?:ال)?(?:إنجليزي|انجليزي|إنكليزي|انكليزي|فرنسي|عربي|english|french|arabic|anglais|français|francais|arabe)")
 
-    fun isRequest(question: String): Boolean = ASK.containsMatchIn(question)
+    fun isRequest(question: String): Boolean = ORDER.containsMatchIn(question) || INTO.containsMatchIn(question)
 
     private val TO_EN = Regex("(?i)(?:الإنجليزية|الانجليزية|الإنجليزيه|الانجليزيه|الإنكليزية|الانكليزية|English|anglais)")
     private val TO_FR = Regex("(?i)(?:الفرنسية|الفرنسيه|French|français|francais)")
@@ -34,8 +37,10 @@ object TranslationRequest {
     fun review(question: String, raw: String): String? {
         val target = target(question) ?: return null
         val answer = (AnswerEnvelopeParser.parse(raw) as? AnswerEnvelopeParser.Parsed.Ok)?.envelope?.answer ?: raw
-        val share = arabicShare(answer)
-        val wrong = if (target == "ar") share < 0.5 else share > 0.2
+        // The prompt asks for a one-line introduction in the owner's language: judge only what follows it.
+        val body = answer.trim().substringAfter('\n', answer).ifBlank { answer }
+        val share = arabicShare(body)
+        val wrong = if (target == "ar") share < 0.5 else share > 0.3
         if (!wrong) return null
         val name = mapOf("en" to "English", "fr" to "French", "ar" to "Arabic")[target]
         return "Your answer repeats the original text instead of translating it. Translate the whole text into $name now: " +

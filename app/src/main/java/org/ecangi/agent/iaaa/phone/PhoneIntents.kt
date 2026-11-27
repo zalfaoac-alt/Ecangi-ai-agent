@@ -35,4 +35,19 @@ object PhoneIntents {
         val to = number?.let(::internationalDigits)
         return if (to != null) "https://wa.me/$to?text=$body" else "https://wa.me/?text=$body"
     }
+
+    /** The owner's own words for this request; set by ChatTurn before the model runs. */
+    @Volatile var ownerRequest: String = ""
+
+    private val ASKED = mapOf(
+        "set_alarm" to Regex("(?i)منب|نب[ّ]?هني|فيقني|فيّقني|صحيني|صحّيني|\\balarm|wake me|réveil"),
+        "set_timer" to Regex("(?i)مؤقت|تايمر|عد تنازلي|\\btimer|minuteur"),
+        "add_calendar_event" to Regex("(?i)موعد|مواعيد|تقويم|ذك[ّ]?رني|اجتماع|calendar|appointment|meeting|remind|rendez-vous|rappelle|agenda"),
+        "compose_message" to Regex("(?i)رسال|واتس|sms|ايميل|إيميل|بريد|ابعت|ابعث|أرسل|ارسل|email|e-mail|message|whatsapp|courriel|envoie|send|text"),
+        "dial" to Regex("(?i)اتصل|اتّصل|دق[ّ]? ع|دق[ّ]? ل|رن[ّ]? ع|\\bcall\\b|appelle|phone"),
+        "navigate" to Regex("(?i)خذني|خدني|وصلني|وصّلني|طريق|خريطة|كيف بروح|كيف أصل|كيف اصل|navigate|directions|route|maps|itinéraire|emmène")
+    )
+
+    /** A phone action runs only when the owner's own message asked for that kind of action (not a web page). */
+    fun ownerAsked(tool: String, request: String = ownerRequest): Boolean = ASKED[tool]?.containsMatchIn(request) == true
 }

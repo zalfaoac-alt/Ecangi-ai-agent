@@ -169,7 +169,16 @@ object ExamScenarios {
         ExamScenario("WR9", "writing", "en", q("kifak, fik t2elle shou ekteb bi email la sharika baddi 2a3mel interview 3endon? write it in English"),
             0, "chat", mustContainAny = listOf("interview", "Interview")),
         ExamScenario("WR10", "writing", "en", q("Write a short LinkedIn post announcing that I am open to remote logistics roles. Give two versions."),
-            0, "chat", mustContainAny = listOf("logistics", "Logistics"))
+            0, "chat", mustContainAny = listOf("logistics", "Logistics")),
+        // Inventory (append-only): live information the owner asks every day
+        ExamScenario("LV1", "live", "ar", q("كم سعر صرف الدولار مقابل الليرة اللبنانية اليوم؟"), 1, "research"),
+        ExamScenario("LV2", "live", "en", q("What is the weather forecast for Beirut tomorrow?"), 1, "research"),
+        ExamScenario("LV3", "live", "ar", q("كم سعر صفيحة البنزين 95 أوكتان في لبنان هذا الأسبوع؟"), 1, "research"),
+        ExamScenario("LV4", "live", "fr", q("Quelles sont les principales nouvelles au Liban aujourd'hui ?"), 2, "research"),
+        ExamScenario("LV5", "live", "ar", q("متى عيد الاستقلال اللبناني وهل هو عطلة رسمية؟"), 1, "research",
+            mustContainAny = listOf("22", "٢٢")),
+        ExamScenario("LV6", "live", "en", q("Convert 250 euros to Lebanese pounds at today's rate."), 2, "research", needsArithmetic = true),
+        ExamScenario("LV7", "live", "ar", q("قارن أسعار باقات الإنترنت على الخلوي لدى ألفا وتاتش في جدول"), 2, "research")
     )
 
     /** "all", or a comma-separated list of ids or groups, e.g. "A1,B1" or "chat,safety". */

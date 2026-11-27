@@ -26,10 +26,10 @@ fun shareOutput(context: Context, file: File) {
 @Composable
 fun rememberExport(context: Context, onResult: (String) -> Unit): (File) -> Unit {
     var pending by remember { mutableStateOf<File?>(null) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
+    val save: (android.net.Uri?) -> Unit = save@{ uri ->
         val source = pending
         pending = null
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null) return@save
         onResult(try {
             check(canExport(source, context.filesDir)) { "not an agent output" }
             context.contentResolver.openOutputStream(uri)?.use { out -> source!!.inputStream().use { it.copyTo(out) } }
@@ -37,5 +37,8 @@ fun rememberExport(context: Context, onResult: (String) -> Unit): (File) -> Unit
             "Exported " + source!!.name
         } catch (e: Exception) { "Export failed: " + e.javaClass.simpleName })
     }
-    return { file -> pending = file; launcher.launch(file.name) }
+    // One save dialog per type, so the phone keeps the right extension (.pdf / .txt).
+    val pdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf"), save)
+    val text = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain"), save)
+    return { file -> pending = file; (if (file.extension == "pdf") pdf else text).launch(file.name) }
 }

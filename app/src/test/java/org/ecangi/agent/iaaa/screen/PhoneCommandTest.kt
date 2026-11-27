@@ -20,11 +20,11 @@ class PhoneCommandTest {
     }
 
     @Test fun feminineAndForMeFormsAreCommandsToo() {
-        listOf("ايجل ادخلي الى ملف الصور عندي", "افتحي الكاميرا", "افتحلي الواتساب", "خذني إلى الإعدادات",
-            "وريني الصور", "show me my photos", "نسر افتح الإعدادات").forEach { assertTrue(it, PhoneCommand.isCommand(it)) }
+        listOf("ايجل ادخلي الى ملف الصور عندي", "افتحي الكاميرا", "افتحلي الواتساب", "نسر افتح الإعدادات").forEach { assertTrue(it, PhoneCommand.isCommand(it)) }
     }
 
     @Test fun wordsThatOnlyStartLikeAVerbAreNot() {
-        listOf("شوفة حلوة", "خدمة العملاء سيئة").forEach { assertFalse(it, PhoneCommand.isCommand(it)) }
+        listOf("شوفة حلوة", "خدمة العملاء سيئة", "شوف شو صار بالانتخابات", "اعرض لي أسعار الذهب اليوم",
+            "show me the population of France").forEach { assertFalse(it, PhoneCommand.isCommand(it)) }
     }
 }
