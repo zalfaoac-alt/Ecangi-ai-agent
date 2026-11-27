@@ -121,4 +121,18 @@ class SovereignMemoryTest {
         assertEquals(1, results.size)
         assertEquals("yes", results[0].value)
     }
+
+    @Test fun aKeyProblemAtLoadIsNeverTreatedAsNoMemories() = kotlinx.coroutines.runBlocking {
+        val dir = java.nio.file.Files.createTempDirectory("sm").toFile()
+        val k = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val f = java.io.File(dir, "m.json")
+        try {
+            org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = { k }
+            MemoryStore(f).save(listOf(SovereignMemory.Entry("1", "name", "Rita")))
+            org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = { null }                // Keystore busy
+            assertTrue(runCatching { MemoryStore(f).load() }.exceptionOrNull() is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged)
+            org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = { k }
+            assertEquals("Rita", MemoryStore(f).load().single().value)                     // still there
+        } finally { org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = null; dir.deleteRecursively() }
+    }
 }

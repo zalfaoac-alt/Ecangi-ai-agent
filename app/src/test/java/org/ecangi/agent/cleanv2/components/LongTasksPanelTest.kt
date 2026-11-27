@@ -26,6 +26,6 @@ class LongTasksPanelTest {
         assertTrue(approvalLine(task("save_to_file")).contains("موافقة واحدة لكل الخطوات"))
         assertTrue(approvalLine(task("dial")).contains("لهذه العملية فقط"))
         assertTrue(approvalLine(task("find_contact")).contains("وجودك"))
-        assertTrue(approvalLine(task("dial")).contains("التفاصيل: {}"))          // he sees what will actually run
+        assertTrue(approvalLine(task("dial")).contains("التفاصيل كاملة: {}"))     // he sees all of what will actually run
     }
 }

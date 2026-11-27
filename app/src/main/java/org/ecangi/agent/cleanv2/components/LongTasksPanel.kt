@@ -38,7 +38,7 @@ fun longTaskActions(state: State): List<LongTaskAction> = when {
 fun longTaskStateLabel(state: State): String = when (state) {
     State.CREATED, State.PLANNED -> "خطة جاهزة"; State.WAITING_FOR_APPROVAL -> "تنتظر موافقتك"; State.QUEUED -> "بالدور"
     State.RUNNING -> "قيد التنفيذ"; State.WAITING_FOR_RESOURCE -> "تنتظر الإنترنت أو الخدمة"; State.RETRYING -> "ستُعاد المحاولة"
-    State.PAUSED -> "متوقفة"; State.VERIFYING -> "قيد التحقق"; State.COMPLETED -> "اكتملت وتم التحقق"
+    State.PAUSED -> "متوقفة"; State.VERIFYING -> "قيد التحقق"; State.COMPLETED -> "اكتملت (انظر ✓ و? لكل خطوة)"
     State.FAILED -> "توقفت"; State.CANCELLED -> "أُلغيت"
     State.OUTCOME_UNKNOWN -> "انقطعت خطوة أثناء تنفيذها: تحقّق إن حصلت"
 }
@@ -52,7 +52,7 @@ fun approvalLine(task: ExecutionStore.Task): String {
         else -> "يحتاج وجودك على الهاتف"
     }
     // What will actually run (recipient, text, file name…), not only the model's title.
-    return "الخطوة ${task.next + 1}: ${s.title} (${s.tool}) — $what\nالتفاصيل: ${s.args.take(300)}"
+    return "الخطوة ${task.next + 1}: ${s.title} (${s.tool}) — $what\nالتفاصيل كاملة: ${s.args}"   // all of what his approval covers
 }
 
 @Composable

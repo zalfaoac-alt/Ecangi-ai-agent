@@ -77,7 +77,7 @@ class SourceLedger(
 
     private fun readEntries(): List<Entry> {
         if (!file.exists()) return emptyList()
-        val json = JSONArray(file.readText(Charsets.UTF_8))
+        val json = JSONArray(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes()))   // sealed (the pages he looked up)
         return List(json.length()) { index ->
             val row = json.getJSONObject(index)
             Entry(
@@ -103,7 +103,7 @@ class SourceLedger(
         val temporary = File.createTempFile("source-ledger-", ".tmp", directory)
         try {
             FileOutputStream(temporary).use { output ->
-                output.write(json.toString().toByteArray(Charsets.UTF_8))
+                output.write(org.ecangi.agent.iaaa.deepmemory.SecureJson.encode(json.toString()))
                 output.fd.sync()
             }
             Files.move(temporary.toPath(), file.toPath(),

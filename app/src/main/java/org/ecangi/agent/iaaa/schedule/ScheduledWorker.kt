@@ -37,7 +37,10 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 planAll(context); return
             }
             val id = intent.getStringExtra(ID) ?: return
-            val e = store(context).get(id)?.takeIf { it.enabled } ?: return
+            // Memory key unavailable right now: never a crash — the background job retries until the reminder can be read.
+            val e = runCatching { store(context).get(id) }.getOrElse { WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id",
+                ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id)).build()); return }
+                ?.takeIf { it.enabled } ?: return
             if (!e.daily) { runCatching { remind(context, e) }; return }  // a reminder shows at once, no waiting for a background job
             val work = OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id))
             if (android.os.Build.VERSION.SDK_INT >= 31) work.setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
@@ -127,7 +130,9 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val ctx = applicationContext
         org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(ctx)  // the owner's saved Stop counts here too
         val s = store(ctx)
-        val e = s.get(id)?.takeIf { it.enabled } ?: return Result.success()
+        // Key unavailable right now: try again later (WorkManager back-off); the reminder is kept, not dropped.
+        val e = try { s.get(id) } catch (d: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { return Result.retry() }
+            ?.takeIf { it.enabled } ?: return Result.success()
         val stamp = LocalDateTime.now().toString().take(16)
         if (!e.daily) { remind(ctx, e); return Result.success() }
         if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) {  // the owner's Stop holds until he resumes
@@ -153,7 +158,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 lastStatus = when { retry -> "retrying"; failed -> "failed"; !shown -> "not_shown"; else -> "ok" },
                 retryAt = if (retry) LocalDateTime.now().plusMinutes(15).toString().take(16) else "") }
         } finally {
-            s.get(e.id)?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }  // tomorrow's run, whatever happened today
+            runCatching { s.get(e.id) }.getOrNull()?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }  // tomorrow's run, whatever happened today
         }
         return Result.success()
     }

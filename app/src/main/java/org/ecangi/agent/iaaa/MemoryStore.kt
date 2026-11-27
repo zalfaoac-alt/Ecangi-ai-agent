@@ -31,7 +31,9 @@ class MemoryStore(private val file: File) {
                 }
             }
         } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
-            emptyList()   // the key is unavailable right now: the file is kept exactly as it is (and never overwritten)
+            // The key is unavailable right now: NOT "no memories" (a later save would replace them). The caller fails,
+            // nothing is marked loaded, and the file is kept exactly as it is.
+            throw e
         } catch (e: Exception) {
             StorageRecovery.moveAside(file, "The memory file")
             emptyList()

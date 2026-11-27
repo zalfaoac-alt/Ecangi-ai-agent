@@ -71,7 +71,7 @@ object ChatHistoryManager {
         }.sortedByDescending { it.updatedAt }
     }
 
-    /** Reads the prior single-chat storage without deleting it. */
+    /** Reads the prior single-chat storage (removed only after it is saved sealed, see loadLocked). */
     private fun migrateLegacy(context: Context): List<ChatSession> {
         val raw = context.getSharedPreferences("ignacio_minimal_chat", Context.MODE_PRIVATE)
             .getString("messages", "[]") ?: "[]"
@@ -117,7 +117,9 @@ object ChatHistoryManager {
             }
         }
         val legacy = migrateLegacy(context)
-        if (legacy.isNotEmpty()) saveLocked(context, legacy)
+        // Once the old single chat is safely sealed in the new file, its plain-text copy is removed.
+        if (legacy.isNotEmpty() && saveLocked(context, legacy))
+            context.getSharedPreferences("ignacio_minimal_chat", Context.MODE_PRIVATE).edit().remove("messages").apply()
         return legacy
     }
 

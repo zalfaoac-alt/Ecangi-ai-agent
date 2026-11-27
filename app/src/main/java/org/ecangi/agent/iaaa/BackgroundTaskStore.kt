@@ -144,7 +144,9 @@ class BackgroundTaskStore(
 
     private fun load(): List<Task> {
         if (!file.exists()) return emptyList()
-        return try { parse(file.readText(Charsets.UTF_8)) } catch (e: Exception) {
+        // Sealed like memory (his instructions and answers); an older plain file is read and sealed on the next save.
+        return try { parse(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes())) } catch (d: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { throw d }   // key unavailable: kept, never "empty"
+        catch (e: Exception) {
             // A damaged tasks file must not crash the tasks panel on every launch.
             StorageRecovery.moveAside(file, "The background tasks file")
             emptyList()
@@ -201,7 +203,7 @@ class BackgroundTaskStore(
         val temp = File.createTempFile("background-tasks-", ".tmp", folder)
         try {
             FileOutputStream(temp).use { out ->
-                out.write(json.toString().toByteArray(Charsets.UTF_8))
+                out.write(org.ecangi.agent.iaaa.deepmemory.SecureJson.encode(json.toString()))   // fails closed without the key: nothing written
                 out.fd.sync()
             }
             Files.move(temp.toPath(), file.toPath(),

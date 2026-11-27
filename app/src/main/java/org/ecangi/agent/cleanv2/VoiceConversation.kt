@@ -27,7 +27,7 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
 
     fun start(listen: () -> Unit) { active = true; floating(true); stop.register("talk") { end() }; listen() }
 
-    fun end() { if (!active) return; active = false; stop.remove("talk"); main.removeCallbacksAndMessages(null); barge.stop(); tts.stop(); context?.let { CallPath.end(it, tts) }; floating(false) }
+    fun end() { if (!active) return; active = false; org.ecangi.agent.iaaa.screen.EnableService.cancelPending(); stop.remove("talk"); main.removeCallbacksAndMessages(null); barge.stop(); tts.stop(); context?.let { CallPath.end(it, tts) }; floating(false) }
 
     private var pending: Runnable? = null
     private var said = ""
