@@ -20,7 +20,7 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
         /** null = the action may run. Pure, tested on the JVM. */
         fun guardFor(stopped: Boolean, connected: Boolean, currentPackage: String): String? = when {
             stopped -> ScreenPolicy.error("STOPPED_BY_OWNER",
-                "The owner pressed Stop. Do not use screen tools again in this request; tell the owner you stopped.")
+                "Do not use screen tools again in this request. " + EnableService.STOPPED_NOTE)
             !connected -> ScreenPolicy.error("UNAVAILABLE",
                 "Screen control is off. The owner must enable Eagle in Android Settings > Accessibility.")
             ScreenPolicy.isBlockedPackage(currentPackage) -> ScreenPolicy.error("PERMISSION_DENIED",

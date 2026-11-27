@@ -12,11 +12,19 @@ class WakeCommand {
         private val END = Regex("(?i)(?:^|[\\s،,.!])(?:نفّذ|نفِّذ|نفذ|execute|exécute)(?=$|[\\s،,.!])")
         /** After the name, a pause this long forgets what was collected: background talk cannot pile up into a command. */
         const val COLLECT_MS = 30_000L
+        /** After Eagle answers, the owner keeps talking without the name for this long (a real conversation). */
+        const val CONVERSE_MS = 60_000L
+        private val CLOSE = Regex("(?i)^\\s*(?:(?:خلص|خلاص|خلصنا|شكرا|شكراً|يسلمو|يسلم تمك|بس هيك|that'?s all|thanks|thank you|merci|c'est tout)[\\s،,.!؟?]*)+$")
         private val TRIM = charArrayOf(' ', '،', ',', '.', ':', '!')
     }
 
     var collecting = false
         private set
+    private var openUntil = 0L
+
+    /** Eagle just answered: the next words are for it, no name needed, for [CONVERSE_MS]. */
+    fun openConversation(now: Long = System.currentTimeMillis()) { openUntil = now + CONVERSE_MS }
+    fun conversing(now: Long = System.currentTimeMillis()) = openUntil > 0 && now <= openUntil
     private val buffer = StringBuilder()
     private var lastHeard = 0L
 
@@ -28,6 +36,15 @@ class WakeCommand {
         if (collecting && now - lastHeard > COLLECT_MS) reset()
         lastHeard = now
         var rest = text
+        if (!collecting && openUntil > 0) {
+            if (now > openUntil) openUntil = 0
+            else {
+                if (CLOSE.containsMatchIn(rest)) { openUntil = 0; return null }  // "خلص" / "شكراً" ends the conversation
+                WAKE.find(rest)?.let { rest = rest.substring(it.range.last + 1) }
+                collecting = true
+                buffer.clear()
+            }
+        }
         if (!collecting) {
             val wake = WAKE.find(rest) ?: return null
             rest = rest.substring(wake.range.last + 1)
@@ -46,7 +63,7 @@ class WakeCommand {
     /** The owner tapped the microphone: whatever was said after "إيجل" is the command. */
     fun finishNow(): String? = if (collecting) finish() else null
 
-    fun reset() { collecting = false; buffer.clear() }
+    fun reset() { collecting = false; buffer.clear(); openUntil = 0 }
 
     private fun add(piece: String) {
         val p = piece.trim(*TRIM)
@@ -55,7 +72,7 @@ class WakeCommand {
 
     private fun finish(): String? {
         val command = buffer.toString().trim(*TRIM)
-        reset()
+        collecting = false; buffer.clear()
         return command.ifBlank { null }
     }
 }

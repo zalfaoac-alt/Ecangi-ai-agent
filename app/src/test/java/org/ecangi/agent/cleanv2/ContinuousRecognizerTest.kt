@@ -28,4 +28,9 @@ class ContinuousRecognizerTest {
         assertTrue(ContinuousRecognizer.isLanguage(12))
         assertFalse(ContinuousRecognizer.isLanguage(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS))
     }
+
+    @Test fun lebaneseFirstThenArabicThenThePhonesLanguage() {
+        assertEquals("ar", ContinuousRecognizer.nextLanguage("ar-LB"))
+        assertNull(ContinuousRecognizer.nextLanguage("ar"))
+    }
 }

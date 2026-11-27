@@ -34,6 +34,9 @@ class ContinuousRecognizer(
         /** 12 = language not supported, 13 = language unavailable: retry in the phone's own language. */
         fun isLanguage(error: Int): Boolean = error == 12 || error == 13
 
+        /** Pure: the language to try after the phone refused [current]. */
+        fun nextLanguage(current: String?): String? = if (current == "ar-LB") "ar" else null
+
         /** Silence is not a failure; only real errors count towards giving up. */
         fun isSilence(error: Int): Boolean =
             error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
@@ -47,11 +50,13 @@ class ContinuousRecognizer(
     }
 
     private val main = Handler(Looper.getMainLooper())
+    private val beep = RecognizerBeep(context)
     private var engine: SpeechRecognizer? = null
     private var failures = 0
     /** Falls back step by step when the phone refuses: first the on-device request, then the fixed language. */
     private var offline = preferOffline
-    private var arabic = true
+    /** "ar-LB" first; a phone without it falls back to "ar", then to its own language. */
+    private var language: String? = "ar-LB"
     var running = false
         private set
 
@@ -65,6 +70,7 @@ class ContinuousRecognizer(
     fun stop() {
         running = false
         main.removeCallbacksAndMessages(null)
+        beep.restore()
         val old = engine
         engine = null
         runCatching { old?.cancel() }
@@ -73,7 +79,13 @@ class ContinuousRecognizer(
 
     private fun intent() = VoiceHelper.createSpeechIntent().apply {
         removeExtra(RecognizerIntent.EXTRA_PROMPT)
-        if (!arabic) removeExtra(RecognizerIntent.EXTRA_LANGUAGE)
+        val tag = language
+        if (tag != null) {  // Lebanese Arabic first; newer phones also switch to English or French when he does
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
+            putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION", true)
+            putExtra("android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES", arrayListOf(tag, "en-US", "fr-FR"))
+            putExtra("android.speech.extra.ENABLE_LANGUAGE_SWITCH", "balanced")
+        } else removeExtra(RecognizerIntent.EXTRA_LANGUAGE)
         if (offline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
     }
 
@@ -82,6 +94,7 @@ class ContinuousRecognizer(
         val current = engine ?: try {
             SpeechRecognizer.createSpeechRecognizer(context).also { it.setRecognitionListener(listener); engine = it }
         } catch (_: Exception) { stop(); onFatal(SpeechRecognizer.ERROR_CLIENT); return }
+        beep.quiet()  // no "ding" on every restart
         try { current.startListening(intent()) } catch (_: Exception) { stop(); onFatal(SpeechRecognizer.ERROR_CLIENT) }
     }
 
@@ -111,7 +124,7 @@ class ContinuousRecognizer(
             when {
                 shouldRestart(error) && failures <= MAX_FAILURES -> restart(if (isSilence(error)) 150 else 600, fresh = !isSilence(error))
                 offline && fallsBack(error) -> { offline = false; restart(300, fresh = true) }
-                arabic && isLanguage(error) -> { arabic = false; restart(300, fresh = true) }
+                language != null && isLanguage(error) -> { language = nextLanguage(language); restart(300, fresh = true) }
                 else -> { stop(); onFatal(error) }
             }
         }

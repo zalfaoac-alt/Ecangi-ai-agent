@@ -35,7 +35,7 @@ class YoutubeTool(private val context: Context) : NativeTool {
         JSONObject("""{"type":"object","properties":{"url":{"type":"string"},"question":{"type":"string"}},"required":["url"]}"""))
 
     override suspend fun execute(arguments: JSONObject): String {
-        if (ScreenPolicy.stopped.get()) return ScreenPolicy.error("STOPPED_BY_OWNER", "The owner pressed Stop.")
+        if (ScreenPolicy.stopped.get()) return ScreenPolicy.error("STOPPED_BY_OWNER", org.ecangi.agent.iaaa.screen.EnableService.STOPPED_NOTE)
         val url = canonical(arguments.optString("url")) ?: return ScreenPolicy.error("INVALID_ARGUMENT", "not a YouTube video link")
         val raw = GeminiVisionClient({ GroqKeyStore(context, "gemini").read() })
             .generate(request(url, arguments.optString("question").ifBlank { "Summarise the video." }))

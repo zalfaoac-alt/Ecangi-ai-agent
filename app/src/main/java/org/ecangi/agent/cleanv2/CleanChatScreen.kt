@@ -147,19 +147,18 @@ fun CleanChatScreen() {
                 withContext(Dispatchers.IO) {
                     ChatHistoryManager.saveSessions(context, firstSnapshot)
                 }
+                // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
+                val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = talk.active)?.let { ChatMessage("assistant", it) } ?: run {
                 val response = withContext(Dispatchers.IO + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
-                    ChatTurn.run(context, memory, approvals,
-                        FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
+                    ChatTurn.run(context, memory, approvals, FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
                 }
                 val reply = withContext(Dispatchers.Default) {
-                    ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) {
-                        coroutineContext.ensureActive()
-                    }
+                    ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() }
                 }
                 check(currentSessionId == sessionId) { "Session changed during request" }
-                val assistant = reply.message
-                reply.lines?.let { sourceLines[assistant] = it }
-                reply.cited?.let { citedAnswers[assistant] = it }
+                reply.lines?.let { sourceLines[reply.message] = it }
+                reply.cited?.let { citedAnswers[reply.message] = it }
+                reply.message }
                 talk.answered(assistant.content, { if (!voiceActive) startVoice() }) { error = readAloudError(ToolLimitEnding.languageOf(prompt)) }
                 val finalSnapshot = upsertMessages(messages + assistant)
                 withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }

@@ -23,7 +23,7 @@ class PersonalTools(private val context: Context) {
     private fun tool(name: String, description: String, schema: String, run: suspend (JSONObject) -> String) = object : NativeTool {
         override val definition = ToolDefinition(name, description, JSONObject(schema))
         override suspend fun execute(arguments: JSONObject): String =
-            if (ScreenPolicy.stopped.get()) ScreenPolicy.error("STOPPED_BY_OWNER", "The owner pressed Stop.")
+            if (ScreenPolicy.stopped.get()) ScreenPolicy.error("STOPPED_BY_OWNER", org.ecangi.agent.iaaa.screen.EnableService.STOPPED_NOTE)
             else withContext(Dispatchers.IO) { runCatching { run(arguments) }.getOrElse { ScreenPolicy.error("UNAVAILABLE", it.javaClass.simpleName) } }
     }
 

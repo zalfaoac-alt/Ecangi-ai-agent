@@ -66,4 +66,20 @@ class WakeCommandTest {
         assertNull(WakeCommand().hear("شفت النسر افتح جناحيه"))
         assertNull(WakeCommand().hear("we saw an eagle open its wings"))
     }
+
+    @Test fun afterAnAnswerTheNameIsNotNeededForAMinute() {
+        val w = WakeCommand()
+        assertEquals("افتح الكاميرا", w.hear("نسر افتح الكاميرا", now = 0))
+        w.openConversation(now = 1_000)
+        assertEquals("وصور صورة", w.hear("وصور صورة", now = 10_000))
+        w.openConversation(now = 11_000)
+        assertNull(w.hear("خلص شكراً", now = 12_000))
+        assertNull(w.hear("شو عم يصير بالأخبار", now = 13_000))  // conversation closed: TV talk ignored
+    }
+
+    @Test fun theWindowExpires() {
+        val w = WakeCommand()
+        w.openConversation(now = 0)
+        assertNull(w.hear("شو عم يصير", now = WakeCommand.CONVERSE_MS + 1))
+    }
 }

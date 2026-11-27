@@ -41,7 +41,6 @@ class EagleOverlay(private val context: Context) {
     companion object {
         const val STOP_LABEL = "■ STOP Eagle"
         const val STOPPED_LABEL = "Eagle متوقف — اضغط مطولاً على ▶ للاستئناف"
-        private const val RESULT_MS = 12_000L
 
         fun micLabel(state: Mic): String = when (state) {
             Mic.OFF -> "🎤 الميكروفون مطفأ"
@@ -50,7 +49,7 @@ class EagleOverlay(private val context: Context) {
             Mic.RUNNING -> "⏳ Eagle ينفّذ…"
         }
 
-        /** The answer card stays short; the full answer belongs in the chat. */
+        /** The answer card stays short; the full answer is kept in the «أوامر إيجل الصوتية» chat. */
         fun shorten(answer: String, max: Int = 400): String {
             val plain = answer.replace(Regex("\\s*\\[\\d{1,2}]"), "").replace(Regex("[*#`]+"), "").trim()
             return if (plain.length <= max) plain else plain.take(max).trimEnd() + "…"
@@ -112,7 +111,7 @@ class EagleOverlay(private val context: Context) {
         micButton.setOnTouchListener(DragToMove(params, move))
         val answer = TextView(context).apply {
             background = GradientDrawable().apply { setColor(Color.argb(225, 33, 33, 33)); cornerRadius = dp(12).toFloat() }
-            setTextColor(Color.WHITE); textSize = 13f; maxLines = 5; ellipsize = TextUtils.TruncateAt.END
+            setTextColor(Color.WHITE); textSize = 13f; maxLines = 12; ellipsize = TextUtils.TruncateAt.END
             setPadding(dp(12), dp(8), dp(12), dp(8)); maxWidth = context.resources.displayMetrics.widthPixels * 7 / 10
             visibility = View.GONE
         }
@@ -128,6 +127,7 @@ class EagleOverlay(private val context: Context) {
         alive = false
         ScreenPolicy.removeStopListener(stopListener)
         recognizer.stop()
+        runCatching { voice?.shutdown() }; voice = null
         scope.cancel()
         panel?.let { runCatching { windows.removeView(it) } }
         card?.let { runCatching { windows.removeView(it) } }
@@ -153,7 +153,7 @@ class EagleOverlay(private val context: Context) {
         stopButton.contentDescription = if (stopped) STOPPED_LABEL else STOP_LABEL
         paint(stopButton, if (stopped) Color.rgb(117, 117, 117) else Color.rgb(198, 40, 40))
         if (stopped) {
-            running?.cancel()
+            running?.cancel(); runCatching { voice?.stop() }
             recognizer.stop(); wake.reset(); setMic(Mic.OFF)
             showResult(STOPPED_LABEL)
         } else if (micWanted && mic == Mic.OFF) startListening()
@@ -177,10 +177,23 @@ class EagleOverlay(private val context: Context) {
         recognizer.start()
     }
 
+    private var voice: org.ecangi.agent.cleanv2.TtsManager? = null
+    private fun speak(text: String, then: () -> Unit) {
+        val spoken = org.ecangi.agent.cleanv2.VoiceConversation.speakable(shorten(text, 700))
+        val tts = voice ?: runCatching { org.ecangi.agent.cleanv2.TtsManager(context.applicationContext) }.getOrNull()?.also { voice = it }
+        if (spoken.isBlank() || tts == null) then() else runCatching { tts.speak(spoken) { main.post(then) } }.onFailure { then() }
+    }
+
+    /** The conversation window closed with no new command: back to waiting for «إيجل». */
+    private fun afterConversation() = main.postDelayed({
+        if (alive && mic == Mic.COLLECTING && !wake.collecting && !wake.conversing()) setMic(Mic.LISTENING)
+    }, WakeCommand.CONVERSE_MS + 500)
+
     private fun heard(text: String) {
         if (mic == Mic.RUNNING) return
         val command = wake.hear(text)
-        if (command != null) execute(command) else if (wake.collecting) setMic(Mic.COLLECTING)
+        if (command != null) execute(command)
+        else setMic(if (wake.collecting || wake.conversing()) Mic.COLLECTING else Mic.LISTENING)
     }
 
     private fun execute(command: String) {
@@ -188,15 +201,18 @@ class EagleOverlay(private val context: Context) {
         setMic(Mic.RUNNING)
         showResult("«$command»")
         running = scope.launch {
-            val text = try {
+            val text = EnableService.reply(command, voice = true) ?: try {
                 val memory = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
-                val answer = withContext(Dispatchers.IO) { ChatTurn.run(context.applicationContext, memory, DenyAllAuthorizations(), command, emptyList()) }
+                val previous = withContext(Dispatchers.IO) { VoiceCommandLog.recent(context.applicationContext) }
+                val answer = withContext(Dispatchers.IO) { ChatTurn.run(context.applicationContext, memory, DenyAllAuthorizations(), command, previous) }
                 ChatTurn.reply(answer, AnswerSourceFlow(), { code -> "تعذّر الرد ($code)" }, question = command).message.content
             } catch (e: CancellationException) { if (!alive) return@launch; "تم إيقاف Eagle." }
             catch (e: Exception) { ChatErrorText.forError(e, command) }
-            showResult(shorten(text))
+            withContext(Dispatchers.IO) { VoiceCommandLog.save(context.applicationContext, command, text) }
+            showResult(shorten(text).let { if (it.length < text.trim().length) it + VoiceCommandLog.NOTE else it })
             running = null
-            if (ScreenPolicy.stopped.get() || !micWanted) setMic(Mic.OFF) else startListening()
+            // Eagle says the answer, then listens again with no name needed for a minute (the mic is off while it speaks).
+            speak(text) { if (!alive) Unit else if (ScreenPolicy.stopped.get() || !micWanted) setMic(Mic.OFF) else { wake.openConversation(); startListening(); setMic(Mic.COLLECTING); afterConversation() } }
         }
     }
 
@@ -211,7 +227,7 @@ class EagleOverlay(private val context: Context) {
             Mic.COLLECTING -> Color.rgb(239, 108, 0)
             Mic.RUNNING -> Color.rgb(21, 101, 192)
         })
-        if (state == Mic.COLLECTING) showResult(micLabel(state))
+        if (state == Mic.COLLECTING && !wake.conversing()) showResult(micLabel(state))  // the answer card stays readable
     }
 
     private fun showResult(text: String) {
@@ -219,6 +235,6 @@ class EagleOverlay(private val context: Context) {
         view.text = text
         view.visibility = View.VISIBLE
         main.removeCallbacksAndMessages(view)
-        main.postAtTime({ view.visibility = View.GONE }, view, android.os.SystemClock.uptimeMillis() + RESULT_MS)
+        main.postAtTime({ view.visibility = View.GONE }, view, android.os.SystemClock.uptimeMillis() + VoiceCommandLog.showMillis(text))
     }
 }

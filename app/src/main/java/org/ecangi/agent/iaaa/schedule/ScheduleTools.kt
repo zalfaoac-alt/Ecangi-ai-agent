@@ -14,7 +14,7 @@ class ScheduleTools(private val context: Context) {
     private fun tool(name: String, gate: Boolean, description: String, schema: String, run: (JSONObject) -> String) = object : NativeTool {
         override val definition = ToolDefinition(name, description, JSONObject(schema))
         override suspend fun execute(arguments: JSONObject): String = when {
-            ScreenPolicy.stopped.get() -> ScreenPolicy.error("STOPPED_BY_OWNER", "The owner pressed Stop.")
+            ScreenPolicy.stopped.get() -> ScreenPolicy.error("STOPPED_BY_OWNER", org.ecangi.agent.iaaa.screen.EnableService.STOPPED_NOTE)
             gate && !PhoneIntents.allowed(name) -> ScreenPolicy.error("PERMISSION_DENIED",
                 "The owner's message did not ask for this. Tell him what you would do and let him ask for it.")
             else -> run(arguments).let { out ->
