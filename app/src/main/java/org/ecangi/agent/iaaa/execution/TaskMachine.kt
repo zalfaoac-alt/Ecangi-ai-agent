@@ -44,6 +44,7 @@ object TaskMachine {
         put(State.QUEUED to Event.START, State.RUNNING)
         put(State.RUNNING to Event.STEP_DONE, State.QUEUED)
         put(State.RUNNING to Event.ALL_DONE, State.VERIFYING)
+        put(State.QUEUED to Event.ALL_DONE, State.VERIFYING)   // resumed after a pause during the final check
         put(State.VERIFYING to Event.VERIFIED, State.COMPLETED)
         put(State.VERIFYING to Event.VERIFY_FAILED, State.FAILED)
         put(State.RUNNING to Event.TRANSIENT_ERROR, State.RETRYING)

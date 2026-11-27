@@ -37,7 +37,7 @@ object TaskRunner {
             return store.apply(id, Event.NEEDS_APPROVAL, "${step.tool}: runs only while you are using the phone")?.let { Outcome.WAITING_APPROVAL } ?: Outcome.NOTHING
 
         val started = store.apply(id, Event.START, step.title) { t ->
-            t.copy(lease = workerId, steps = t.steps.mapIndexed { i, s -> if (i == t.next) s.copy(state = StepState.RUNNING, attempts = s.attempts + 1) else s })
+            t.copy(lease = workerId, leaseAt = env.now, steps = t.steps.mapIndexed { i, s -> if (i == t.next) s.copy(state = StepState.RUNNING, attempts = s.attempts + 1) else s })
         } ?: return Outcome.NOTHING
         val attempts = started.current!!.attempts
 
@@ -45,14 +45,14 @@ object TaskRunner {
             executor(step.tool, runCatching { JSONObject(step.args) }.getOrDefault(JSONObject()))
         } catch (e: kotlinx.coroutines.CancellationException) {
             // The app or the worker was stopped mid-step: the step is taken again later (never counted as done).
-            store.apply(id, Event.LEASE_LOST, "interrupted") { t -> t.copy(lease = null, steps = reset(t)) }
+            store.apply(id, Event.LEASE_LOST, "interrupted", guard = { it.lease == workerId }) { t -> t.copy(lease = null, steps = reset(t)) }
             throw e
         } catch (e: Exception) { false to "TOOL_FAILED:${e.javaClass.simpleName}: ${e.message.orEmpty()}" }
 
         val verdict = StepVerifier.verify(step.tool, success, output)
         if (verdict.ok) {
             val last = started.next + 1 >= started.steps.size
-            store.apply(id, if (last) Event.ALL_DONE else Event.STEP_DONE, verdict.reason) { t ->
+            store.apply(id, if (last) Event.ALL_DONE else Event.STEP_DONE, verdict.reason, guard = { it.lease == workerId }) { t ->
                 t.copy(lease = null, next = t.next + 1, steps = t.steps.mapIndexed { i, s ->
                     if (i == t.next) s.copy(state = StepState.DONE, verified = true, output = ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT)) else s })
             } ?: return Outcome.NOTHING
@@ -62,7 +62,7 @@ object TaskRunner {
         val kind = RetryPolicy.classify(output)
         val event = RetryPolicy.eventFor(kind, attempts)
         val failed = event == Event.GIVE_UP
-        store.apply(id, event, verdict.reason) { t ->
+        store.apply(id, event, verdict.reason, guard = { it.lease == workerId }) { t ->
             t.copy(lease = null, retryAt = if (event == Event.TRANSIENT_ERROR) env.now + RetryPolicy.delayMillis(attempts, env.jitter) else null,
                 steps = t.steps.mapIndexed { i, s -> if (i != t.next) s else if (failed)
                     s.copy(state = StepState.FAILED, verified = false, output = ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT))
@@ -89,15 +89,26 @@ object TaskRunner {
         return if (ok) Outcome.COMPLETED else Outcome.FAILED
     }
 
-    /** After a restart: a task left RUNNING by a worker that no longer exists takes its step again. */
-    fun recover(store: ExecutionStore): Int = store.all().count { t ->
-        t.state == State.RUNNING && store.apply(t.id, Event.LEASE_LOST, "the app was closed during this step") { it.copy(lease = null, steps = reset(it)) } != null
+    /** A step held longer than this by anyone is taken to be cut short (the app or worker died). */
+    const val STALE_LEASE = 15 * 60_000L
+
+    /**
+     * After a restart: a task left RUNNING by a worker that no longer exists takes its step again. [alive] = the
+     * lease of the caller itself (never its own); a lease held by someone else counts as dead only once stale.
+     */
+    fun recover(store: ExecutionStore, now: Long, alive: String? = null): Int = store.all().count { t ->
+        t.state == State.RUNNING && t.lease != alive && now - (t.leaseAt ?: 0) >= STALE_LEASE &&
+            store.apply(t.id, Event.LEASE_LOST, "the app was closed during this step", guard = { it.lease == t.lease }) { it.copy(lease = null, steps = reset(it)) } != null
     }
 
-    /** He approved: the whole task (reversible steps) and, for per-operation steps, the current one. */
+    /**
+     * He approved what he was shown: a reversible step approves the task's reversible steps (once per task); any
+     * other step approves that step only — never more than the prompt said.
+     */
     fun approve(store: ExecutionStore, id: String, now: Long): Boolean = store.apply(id, Event.APPROVED, "approved by the owner") { t ->
-        t.copy(approvedAt = t.approvedAt ?: now, steps = t.steps.mapIndexed { i, s ->
-            if (i == t.next && ExecutionPolicy.levelOf(s.tool) == ExecutionPolicy.Level.PER_OPERATION) s.copy(approvedAt = now) else s })
+        val reversible = t.current?.let { ExecutionPolicy.levelOf(it.tool) == ExecutionPolicy.Level.REVERSIBLE } == true
+        t.copy(approvedAt = if (reversible) t.approvedAt ?: now else t.approvedAt, steps = t.steps.mapIndexed { i, s ->
+            if (i == t.next && !reversible) s.copy(approvedAt = now) else s })
     } != null
 
     private fun reset(t: ExecutionStore.Task) = t.steps.mapIndexed { i, s -> if (i == t.next && s.state == StepState.RUNNING) s.copy(state = StepState.PENDING) else s }

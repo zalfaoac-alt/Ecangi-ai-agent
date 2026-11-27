@@ -51,7 +51,9 @@ class ExecutionModule(context: Context) : AgentModule {
             when (val plan = TaskPlanner.check(a.toString(), offered)) {
                 is TaskPlanner.Result.Rejected -> ScreenPolicy.error("INVALID_PLAN", plan.reasons.joinToString(" "))
                 is TaskPlanner.Result.Ok -> {
-                    val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text.orEmpty()
+                    // His words, with the message before them when this one is a short follow-up ("yes, do it").
+                    val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]
+                        ?.let { listOf(it.earlier, it.text).filter(String::isNotBlank).joinToString("\n") }.orEmpty()
                     val store = ExecutionTasks.store(app)
                     val created = store.create(plan.goal, owner, plan.steps)
                     val needs = created.steps.any { ExecutionPolicy.levelOf(it.tool) != ExecutionPolicy.Level.READ }

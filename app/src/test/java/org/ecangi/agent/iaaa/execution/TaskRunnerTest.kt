@@ -96,7 +96,33 @@ class TaskRunnerTest {
         assertEquals(Outcome.FAILED, TaskRunner.advance(store, id, "w", present, exec(true to "I saved it, trust me")))
         val again = queued("web_search")
         store.apply(again, TaskMachine.Event.START) { it.copy(lease = "dead-worker") }
-        assertEquals(1, TaskRunner.recover(store))
+        assertEquals(0, TaskRunner.recover(store, now = 2_000))                  // a fresh lease may still be alive
+        assertEquals(1, TaskRunner.recover(store, now = 2_000 + TaskRunner.STALE_LEASE))
         assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, again, "w", present, exec(searchOk)))
+    }
+
+    @Test fun approvingOneOperationNeverApprovesTheRestOfTheTask() = runBlocking {
+        val id = queued("dial", "save_to_file")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        TaskRunner.approve(store, id, 5)
+        assertNull(store.get(id)!!.approvedAt)                                   // only the call was approved
+        assertEquals(Outcome.STEP_DONE, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))   // the save asks on its own
+        assertEquals(1, calls.size)
+    }
+
+    @Test fun aStepHeldBySomeoneElseCannotBeFinishedByThisWorker() = runBlocking {
+        val id = queued("web_search")
+        val stolen: StepExecutor = { _, _ -> store.apply(id, TaskMachine.Event.LEASE_LOST) { it.copy(lease = "other") }; searchOk }
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "w", present, stolen))
+        assertEquals(0, store.get(id)!!.next)                                    // not marked done by the wrong holder
+    }
+
+    @Test fun aTaskPausedDuringItsFinalCheckFinishesAfterResume() = runBlocking {
+        val id = queued("web_search")
+        store.apply(id, TaskMachine.Event.START) { it.copy(lease = "w") }
+        store.apply(id, TaskMachine.Event.ALL_DONE) { it.copy(next = 1, steps = it.steps.map { s -> s.copy(state = ExecutionStore.StepState.DONE, verified = true) }) }
+        store.apply(id, TaskMachine.Event.PAUSE); store.apply(id, TaskMachine.Event.RESUME)
+        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec()))
     }
 }

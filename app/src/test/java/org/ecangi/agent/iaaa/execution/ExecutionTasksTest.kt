@@ -26,4 +26,9 @@ class ExecutionTasksTest {
         assertTrue(ExecutionTasks.message(t(State.FAILED))!!.contains("0 من 1"))
         assertNull(ExecutionTasks.message(t(State.RUNNING)))
     }
+
+    @Test fun aStepCutShortIsLookedAtAgainOnceItsLeaseIsStale() {
+        val running = t(State.RUNNING).copy(leaseAt = 1_000)
+        assertEquals(ExecutionTasks.Wake(1_000 + TaskRunner.STALE_LEASE - 5_000, false), ExecutionTasks.nextWake(listOf(running), 5_000))
+    }
 }

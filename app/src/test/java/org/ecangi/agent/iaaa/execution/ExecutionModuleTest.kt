@@ -25,6 +25,8 @@ class ExecutionModuleTest {
         assertTrue(PhoneIntents.ownerAsked("task_start", PhoneIntents.Owner("ابحثلي عن أسعار التلفونات بالخلفية واحفظ تقرير")))
         assertTrue(PhoneIntents.ownerAsked("task_start", PhoneIntents.Owner("make this a task: compare 3 laptops")))
         assertFalse(PhoneIntents.ownerAsked("task_start", PhoneIntents.Owner("هذا مهمّ جداً، شو رأيك؟")))
+        assertFalse(PhoneIntents.ownerAsked("task_start", PhoneIntents.Owner("what's the most important task today?")))
+        assertFalse(PhoneIntents.ownerAsked("task_start", PhoneIntents.Owner("عندي مهمة بكرا بالشغل")))
         assertNull(ExecutionPolicy.levelOf("task_start"))                       // a task never plans another task
     }
 }

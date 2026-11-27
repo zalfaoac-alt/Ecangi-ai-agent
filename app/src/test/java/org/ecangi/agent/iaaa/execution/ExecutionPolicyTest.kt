@@ -29,8 +29,9 @@ class ExecutionPolicyTest {
         assertTrue(ExecutionPolicy.needsApproval(task(approvedAt = 1), step("unknown_tool", approvedAt = 2)))
     }
 
-    @Test fun nobodyWatchingMeansReadingAndOwnFilesOnly() {
-        assertTrue(ExecutionPolicy.backgroundAllowed("web_search")); assertTrue(ExecutionPolicy.backgroundAllowed("save_to_file"))
+    @Test fun nobodyWatchingMeansReadingOnly() {
+        assertTrue(ExecutionPolicy.backgroundAllowed("web_search"))
+        assertFalse(ExecutionPolicy.backgroundAllowed("save_to_file")); assertFalse(ExecutionPolicy.backgroundAllowed("remember"))   // changes something: he is there
         assertTrue(ExecutionPolicy.backgroundAllowed("youtube_video"))
         assertFalse(ExecutionPolicy.backgroundAllowed("read_contacts")); assertFalse(ExecutionPolicy.backgroundAllowed("find_contact"))
         assertFalse(ExecutionPolicy.backgroundAllowed("screen_tap")); assertFalse(ExecutionPolicy.backgroundAllowed("set_alarm"))

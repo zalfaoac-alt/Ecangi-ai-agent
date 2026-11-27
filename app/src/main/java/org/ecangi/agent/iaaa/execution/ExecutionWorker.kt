@@ -17,27 +17,42 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
         const val MAX_STEPS_PER_RUN = 25
         /** Pure: tasks this run should try now. */
         fun due(tasks: List<ExecutionStore.Task>, now: Long) = tasks.filter {
-            it.state == State.QUEUED || it.state == State.VERIFYING || it.state == State.WAITING_FOR_RESOURCE ||
+            it.state == State.QUEUED || it.state == State.VERIFYING ||
                 (it.state == State.RETRYING && (it.retryAt ?: 0) <= now)
         }
     }
 
     override suspend fun doWork(): Result {
         val ctx = applicationContext
+        ScreenPolicy.attach(ctx)   // the owner's saved Stop is loaded before anything runs (fresh process after a restart)
         val store = ExecutionTasks.store(ctx)
-        TaskRunner.recover(store)
-        // The network constraint brought us here: tasks waiting for it go back in line.
-        store.all().filter { it.state == State.WAITING_FOR_RESOURCE }.forEach { store.apply(it.id, TaskMachine.Event.RESOURCE_BACK, "network back") }
-        var budget = MAX_STEPS_PER_RUN
-        while (budget-- > 0) {
-            val task = due(store.all(), System.currentTimeMillis()).firstOrNull() ?: break
-            val env = TaskRunner.Env(attended = false, stopped = ScreenPolicy.stopped, now = System.currentTimeMillis(), jitter = Math.random())
-            val out = TaskRunner.advance(store, task.id, id.toString(), env, ExecutionTools.executor(ctx, task, attended = false))
-            if (out == TaskRunner.Outcome.NOTHING) break
-            if (out != TaskRunner.Outcome.STEP_DONE && out != TaskRunner.Outcome.RETRY_LATER)
-                store.get(task.id)?.let { ExecutionTasks.notify(ctx, it) }
+        try {
+            TaskRunner.recover(store, System.currentTimeMillis(), alive = id.toString())
+            // Tasks waiting for the network go back in line only when it is really there.
+            if (networkUp(ctx)) store.all().filter { it.state == State.WAITING_FOR_RESOURCE }
+                .forEach { store.apply(it.id, TaskMachine.Event.RESOURCE_BACK, "network back") }
+            val tried = mutableSetOf<String>(); var moved = false
+            var budget = MAX_STEPS_PER_RUN
+            while (budget-- > 0) {
+                // A task that cannot move now is skipped, never retried in a loop and never blocking the others.
+                val task = due(store.all(), System.currentTimeMillis()).firstOrNull { it.id !in tried } ?: break
+                val env = TaskRunner.Env(attended = false, stopped = ScreenPolicy.stopped.get(), now = System.currentTimeMillis(), jitter = Math.random())
+                val out = TaskRunner.advance(store, task.id, id.toString(), env, ExecutionTools.executor(ctx, task, attended = false))
+                if (out != TaskRunner.Outcome.STEP_DONE) tried += task.id
+                if (out != TaskRunner.Outcome.NOTHING && out != TaskRunner.Outcome.RETRY_LATER) moved = true
+                if (out != TaskRunner.Outcome.STEP_DONE && out != TaskRunner.Outcome.RETRY_LATER && out != TaskRunner.Outcome.NOTHING)
+                    store.get(task.id)?.let { ExecutionTasks.notify(ctx, it) }
+            }
+            ExecutionTasks.schedule(ctx, minDelay = if (moved) 0 else 60_000)
+        } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
+            // The task file cannot be opened right now (phone key unavailable): nothing is changed; try again later.
+            ExecutionTasks.scheduleLater(ctx)
         }
-        ExecutionTasks.schedule(ctx)
         return Result.success()
     }
+
+    private fun networkUp(ctx: Context): Boolean = runCatching {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }.getOrDefault(false)
 }

@@ -22,7 +22,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
                     val verified: Boolean? = null, val approvedAt: Long? = null)
     data class AuditEvent(val at: Long, val event: String, val from: String, val to: String, val detail: String)
     data class Task(val id: String, val goal: String, val ownerText: String, val state: State, val steps: List<Step>,
-                    val next: Int = 0, val approvedAt: Long? = null, val retryAt: Long? = null, val lease: String? = null,
+                    val next: Int = 0, val approvedAt: Long? = null, val retryAt: Long? = null, val lease: String? = null, val leaseAt: Long? = null,
                     val created: Long = 0, val updated: Long = 0, val audit: List<AuditEvent> = emptyList(), val report: String = "") {
         val current: Step? get() = steps.getOrNull(next)
     }
@@ -31,6 +31,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         const val MAX_STEPS = 20
         const val MAX_OUTPUT = 2000
         const val MAX_AUDIT = 200
+        const val MAX_FINISHED = 30
         private val LOCK = Any()
         fun clean(text: String, max: Int) = if (SecretFilter.isSecret(text)) "[hidden: looked like a secret]" else text.take(max)
     }
@@ -44,16 +45,19 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         val t = now()
         val task = Task(UUID.randomUUID().toString(), clean(goal, 500), clean(ownerText, 2000), State.CREATED, steps, created = t, updated = t)
         val planned = move(task, Event.PLAN_READY, "${steps.size} steps") ?: error("plan refused")
-        write(read() + planned); planned
+        // Finished tasks beyond the last MAX_FINISHED are dropped so the file stays small.
+        val kept = read().let { all -> val done = all.filter { it.state.terminal }; all - done.dropLast(MAX_FINISHED).toSet() }
+        write(kept + planned); planned
     }
 
     /**
      * Applies [event] (with an optional [edit] of the task) only when TaskMachine allows it from the current state.
      * Returns the saved task, or null when the task is unknown or the move is not allowed (nothing written).
      */
-    fun apply(id: String, event: Event, detail: String = "", edit: (Task) -> Task = { it }): Task? = synchronized(LOCK) {
+    fun apply(id: String, event: Event, detail: String = "", guard: (Task) -> Boolean = { true }, edit: (Task) -> Task = { it }): Task? = synchronized(LOCK) {
         val list = read().toMutableList()
         val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@synchronized null
+        if (!guard(list[i])) return@synchronized null   // e.g. the step is no longer this worker's (lease)
         val moved = move(edit(list[i]), event, detail, from = list[i].state) ?: return@synchronized null
         list[i] = moved; write(list); moved
     }
@@ -86,7 +90,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
     private fun write(list: List<Task>) = SecureJson.write(file, JSONArray().apply { list.forEach { put(encode(it)) } }.toString())
 
     private fun encode(t: Task) = JSONObject().put("id", t.id).put("goal", t.goal).put("owner", t.ownerText).put("state", t.state.name)
-        .put("next", t.next).put("approvedAt", t.approvedAt).put("retryAt", t.retryAt).put("lease", t.lease)
+        .put("next", t.next).put("approvedAt", t.approvedAt).put("retryAt", t.retryAt).put("lease", t.lease).put("leaseAt", t.leaseAt)
         .put("created", t.created).put("updated", t.updated).put("report", t.report)
         .put("steps", JSONArray().apply { t.steps.forEach { s -> put(JSONObject().put("id", s.id).put("title", s.title).put("tool", s.tool)
             .put("args", s.args).put("check", s.check).put("state", s.state.name).put("attempts", s.attempts)
@@ -102,7 +106,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
             (0 until s.length()).map { i -> s.getJSONObject(i).let { x -> Step(x.getString("id"), x.getString("title"), x.getString("tool"),
                 x.optString("args", "{}"), x.optString("check"), StepState.valueOf(x.getString("state")), x.optInt("attempts"),
                 x.optString("output"), if (x.has("verified") && !x.isNull("verified")) x.getBoolean("verified") else null, x.long("approvedAt")) } },
-            o.optInt("next"), o.long("approvedAt"), o.long("retryAt"), o.optString("lease").takeIf { o.has("lease") && !o.isNull("lease") },
+            o.optInt("next"), o.long("approvedAt"), o.long("retryAt"), o.optString("lease").takeIf { o.has("lease") && !o.isNull("lease") }, o.long("leaseAt"),
             o.optLong("created"), o.optLong("updated"),
             (0 until a.length()).map { i -> a.getJSONObject(i).let { e -> AuditEvent(e.getLong("at"), e.getString("event"),
                 e.getString("from"), e.getString("to"), e.optString("detail")) } }, o.optString("report"))

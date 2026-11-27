@@ -38,4 +38,10 @@ class TaskPlannerTest {
         val text = TaskPlanner.instructions(mapOf("web_search" to "search", "mystery" to "??"))
         assertTrue(text.contains("web_search")); assertFalse(text.contains("mystery"))
     }
+
+    @Test fun overlongArgumentsAreRejectedNotCut() {
+        val big = "x".repeat(5000)
+        assertTrue(TaskPlanner.check("""{"goal":"g","steps":[{"title":"a","tool":"web_search","args":{"query":"$big"},"check":"c"}]}""", offered)
+            is TaskPlanner.Result.Rejected)
+    }
 }

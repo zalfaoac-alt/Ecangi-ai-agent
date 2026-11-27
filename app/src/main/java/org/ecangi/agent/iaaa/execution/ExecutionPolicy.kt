@@ -24,9 +24,9 @@ object ExecutionPolicy {
         null -> null
     }
 
-    /** May run with nobody watching (WorkManager): reading and the app's own files only; never the phone's screen or other people. */
-    fun backgroundAllowed(tool: String): Boolean = CORE.containsKey(tool) && levelOf(tool) != Level.PER_OPERATION ||
-        ActionGate.categoryOf(tool) == ActionGate.Category.READ
+    /** May run with nobody watching (WorkManager): reading public data only — anything that changes something waits for him. */
+    fun backgroundAllowed(tool: String): Boolean = levelOf(tool) == Level.READ &&
+        (CORE.containsKey(tool) || ActionGate.categoryOf(tool) == ActionGate.Category.READ)
 
     /** Does this step still need his approval before it runs? */
     fun needsApproval(task: ExecutionStore.Task, step: ExecutionStore.Step): Boolean = when (levelOf(step.tool)) {

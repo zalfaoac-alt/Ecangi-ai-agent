@@ -35,8 +35,9 @@ object TaskPlanner {
                 ExecutionPolicy.levelOf(tool) == null -> reasons += "Step ${i + 1} uses \"$tool\", which is not cleared for tasks."
                 args != null && args !is JSONObject -> reasons += "Step ${i + 1}: args must be a JSON object."
                 check.isBlank() -> reasons += "Step ${i + 1} has no check (how we know it worked)."
+                (args?.toString()?.length ?: 0) > 4000 -> reasons += "Step ${i + 1}: args are too long (over 4000 characters); split the step."
                 else -> return@mapNotNull ExecutionStore.Step(UUID.randomUUID().toString(), title.take(200), tool,
-                    ((args as? JSONObject) ?: JSONObject()).toString().take(4000), check.take(300))
+                    ((args as? JSONObject) ?: JSONObject()).toString(), check.take(300))
             }
             null
         }

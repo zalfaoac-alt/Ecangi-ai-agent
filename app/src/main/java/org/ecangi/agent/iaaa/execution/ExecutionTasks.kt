@@ -34,19 +34,29 @@ object ExecutionTasks {
     /** Pure: when the worker should wake next (null = nothing to do on its own) and whether it needs the network. */
     data class Wake(val delayMillis: Long, val network: Boolean)
     fun nextWake(tasks: List<ExecutionStore.Task>, now: Long): Wake? {
+        // A step left RUNNING is looked at again once its lease is stale (the worker or app died mid-step).
+        val stale = tasks.filter { it.state == State.RUNNING }.map { ((it.leaseAt ?: 0) + TaskRunner.STALE_LEASE - now).coerceAtLeast(0) }.minOrNull()
         val live = tasks.filter { it.state == State.QUEUED || it.state == State.RETRYING || it.state == State.WAITING_FOR_RESOURCE || it.state == State.VERIFYING }
-        if (live.isEmpty()) return null
+        if (live.isEmpty()) return stale?.let { Wake(it, false) }
         if (live.any { it.state == State.QUEUED || it.state == State.VERIFYING }) return Wake(0, false)
         val retry = live.mapNotNull { if (it.state == State.RETRYING) ((it.retryAt ?: now) - now).coerceAtLeast(0) else null }.minOrNull()
         // A missing resource is looked at again when the network is there, and not before a quarter of an hour
         // (a resource other than the network, e.g. the accessibility service, must not make it spin).
         val resource = if (live.any { it.state == State.WAITING_FOR_RESOURCE }) RESOURCE_WAIT else null
-        val delay = listOfNotNull(retry, resource).min()
-        return Wake(delay, retry == null || resource != null && resource <= (retry ?: Long.MAX_VALUE))
+        val delay = listOfNotNull(retry, resource, stale).min()
+        return Wake(delay, resource != null && resource <= minOf(retry ?: Long.MAX_VALUE, stale ?: Long.MAX_VALUE))
     }
 
-    fun schedule(context: Context) {
-        val wake = nextWake(store(context).all(), System.currentTimeMillis()) ?: return
+    /** The worker could not read the task file: look again in a quarter of an hour, changing nothing. */
+    fun scheduleLater(context: Context) = enqueue(context, Wake(RESOURCE_WAIT, false))
+
+    /** [minDelay] > 0 when the last run could not move anything: never re-run at once in a loop. */
+    fun schedule(context: Context, minDelay: Long = 0) {
+        val wake = runCatching { nextWake(store(context).all(), System.currentTimeMillis()) }.getOrElse { Wake(RESOURCE_WAIT, false) } ?: return
+        enqueue(context, wake.copy(delayMillis = maxOf(wake.delayMillis, minDelay)))
+    }
+
+    private fun enqueue(context: Context, wake: Wake) {
         val request = OneTimeWorkRequestBuilder<ExecutionWorker>().setInitialDelay(wake.delayMillis, TimeUnit.MILLISECONDS)
             .apply { if (wake.network) setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()) }
             .build()

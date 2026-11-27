@@ -48,7 +48,8 @@ fun approvalLine(task: ExecutionStore.Task): String {
         ExecutionPolicy.Level.PER_OPERATION -> "موافقة لهذه العملية فقط"
         else -> "يحتاج وجودك على الهاتف"
     }
-    return "الخطوة ${task.next + 1}: ${s.title} (${s.tool}) — $what"
+    // What will actually run (recipient, text, file name…), not only the model's title.
+    return "الخطوة ${task.next + 1}: ${s.title} (${s.tool}) — $what\nالتفاصيل: ${s.args.take(300)}"
 }
 
 @Composable
@@ -57,12 +58,16 @@ fun LongTasksDialog(onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var tasks by remember { mutableStateOf(emptyList<ExecutionStore.Task>()) }
     var busy by remember { mutableStateOf(false) }
-    suspend fun refresh() { tasks = withContext(Dispatchers.IO) { ExecutionTasks.store(context).all().reversed() } }
+    var problem by remember { mutableStateOf<String?>(null) }
+    suspend fun refresh() {
+        tasks = withContext(Dispatchers.IO) { runCatching { ExecutionTasks.store(context).all().reversed() } }
+            .onFailure { problem = "تعذّر فتح ملف المهام الآن؛ لم يتغيّر شيء." }.getOrDefault(tasks)
+    }
     LaunchedEffect(Unit) { refresh() }
 
     fun act(task: ExecutionStore.Task, a: LongTaskAction) = scope.launch {
         busy = true
-        withContext(Dispatchers.IO) {
+        runCatching { withContext(Dispatchers.IO) {
             val store = ExecutionTasks.store(context)
             when (a) {
                 LongTaskAction.APPROVE -> if (TaskRunner.approve(store, task.id, System.currentTimeMillis())) {
@@ -70,7 +75,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
                     var n = 0
                     while (n++ < 20) {
                         val t = store.get(task.id) ?: break
-                        val env = TaskRunner.Env(attended = true, stopped = ScreenPolicy.stopped, now = System.currentTimeMillis())
+                        val env = TaskRunner.Env(attended = true, stopped = ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
                         if (TaskRunner.advance(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
                     }
                 }
@@ -81,13 +86,14 @@ fun LongTasksDialog(onClose: () -> Unit) {
                 LongTaskAction.DELETE -> store.delete(task.id)
             }
             ExecutionTasks.schedule(context)
-        }
+        } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; problem = "تعذّر تنفيذ الطلب: ${it.message ?: it.javaClass.simpleName}" }
         refresh(); busy = false
     }
 
     AlertDialog(onDismissRequest = onClose, title = { Text("المهام الطويلة") },
         text = {
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
                 if (tasks.isEmpty()) item { Text("لا توجد مهام. اطلب من إيجل مهمة على مراحل وستظهر هنا.") }
                 items(tasks, key = { it.id }) { t ->
                     Column(Modifier.padding(bottom = 14.dp)) {

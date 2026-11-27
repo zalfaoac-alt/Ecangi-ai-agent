@@ -74,8 +74,8 @@ object PhoneIntents {
             "\\bupdate\\b.{0,30}\\bproject\\b|\\b(?:finished|completed)\\b.{0,20}\\bproject\\b|(?:أ|ا)جّل(?:نا)? (?:ال)?مشروع|(?:أ|ا)جلنا (?:ال)?مشروع|" +
             "\\b(?:termin[ée]|mets? à jour|mettre à jour).{0,30}\\bprojet\\b|\\bprojet\\b.{0,30}\\btermin[ée]"),
         // A long task: his own words ask for work in steps or in the background.
-        "task_start" to Regex("(?i)$A(?:مهم[ّ]?[ةه]|بالخلفي[ةّه]|بالخلفيّة|بالخلفية|على مراحل|خطوة بخطوة|اشتغل عليها|اشتغل عليه|كم[ّ]?ل عليها|تابعها)|" +
-            "\\b(?:task|in the background|step by step|work on it|keep working|take your time)\\b|\\b(?:tâche|en arrière-plan|étape par étape)"),
+        "task_start" to Regex("(?i)$A(?:بالخلفي[ةّه]|على مراحل|كمهم[ّ]?[ةه]|اعملها مهم[ّ]?[ةه]|اعمله مهم[ّ]?[ةه]|مهم[ّ]?[ةه] طويل[ةه]|نف[ّ]?ذ(?:ها|ه)? خطوة خطوة|اشتغل عليها|كم[ّ]?ل عليها)|" +
+            "\\b(?:in the background|as a task|make (?:it|this) a task|background task|long task|keep working on it)\\b|\\b(?:en arrière-plan|en tâche de fond|comme une tâche)"),
         // Acting on the screen of any app: only when his own words ask for it (never because a page or file says so).
         "screen_control" to Regex("(?i)$A(?:افتح|إفتح|فتاح|فتحلي|اضغط|إضغط|كبوس|اكبس|دوس|اكتب|إكتب|ابعت|إبعت|ابعث|ارسل|أرسل|شغ[ّ]?ل|ادخل|إدخل|روح ع|روح على|سك[ّ]?ر|طف[ّ]?ي|ول[ّ]?ع|امسح|إمسح|احذف|إحذف|غي[ّ]?ر|عد[ّ]?ل|نز[ّ]?ل|حم[ّ]?ل|ثب[ّ]?ت|فو[ّ]?ت|رج[ّ]?ع|ارجع|إرجع|مر[ّ]?ر|سكرول)|" +
             "\\b(?:open|tap|press|click|type|send|launch|go to|scroll|turn on|turn off|switch|install|download|delete|change|enable|disable|go back)\\b|" +
