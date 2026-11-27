@@ -31,9 +31,9 @@ object PersonalData {
 
     /** One-time codes and money-app alerts never leave the phone, even if Android shows them. */
     private const val NUM = "(?<![\\p{Nd}])\\p{Nd}{2,4}[- ]?\\p{Nd}{2,4}(?![\\p{Nd}])"
-    private val CODE = Regex("(?iU)(?:\\b(?:otp|code|pin|passcode|password|verification|verify|one-time)\\b|رمز|كود|التحقق|كلمة السر|كلمة المرور|mot de passe|code de)" +
+    private val CODE = Regex("(?i)(?:\\b(?:otp|code|pin|passcode|password|verification|verify|one-time)\\b|رمز|كود|التحقق|كلمة السر|كلمة المرور|mot de passe|code de)" +
         "[^\\n]{0,40}?$NUM|$NUM[^\\n]{0,40}?(?:\\b(?:otp|code|password)\\b|رمز|كود)")
-    private val MONEY = Regex("(?iU)\\b(?:debited|credited|withdrawn|transaction|balance|débité|crédité|solde)\\b|سحب|إيداع|ايداع|رصيدك|حسابك|مبلغ|تحويل")
+    private val MONEY = Regex("(?i)\\b(?:debited|credited|withdrawn|transaction|balance|débité|crédité|solde)\\b|سحب|إيداع|ايداع|رصيدك|حسابك|مبلغ|تحويل")
 
     fun isSecretNotification(text: String): Boolean = CODE.containsMatchIn(text) || MONEY.containsMatchIn(text)
 }

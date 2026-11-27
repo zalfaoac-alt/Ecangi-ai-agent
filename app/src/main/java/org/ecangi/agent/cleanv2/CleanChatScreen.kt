@@ -26,19 +26,20 @@ import java.io.File
 import java.util.UUID
 class CleanChatActivity : ComponentActivity() {
     private val unlock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == RESULT_OK) { AppLock.awaySince = System.currentTimeMillis() + AppLock.GRACE_MS; window.decorView.alpha = 1f } else finish()
+        if (r.resultCode == RESULT_OK) { AppLock.awaySince = System.currentTimeMillis() + AppLock.GRACE_MS; window.decorView.alpha = 1f } else { AppLock.awaySince = null; finish() }
     }
     override fun onStart() {  // Optional lock (Settings): the phone's fingerprint / PIN on opening or after a minute away.
         super.onStart()
         val on = AppLock.enabled(this)
         if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        if (AppLock.shouldLock(on, AppLock.phoneSecure(this), AppLock.awaySince, System.currentTimeMillis()))
-            AppLock.intent(this)?.let { AppLock.awaySince = Long.MAX_VALUE / 2; window.decorView.alpha = 0f; unlock.launch(it) }
+        if (AppLock.awaySince != AppLock.PROMPTING && AppLock.shouldLock(on, AppLock.phoneSecure(this), AppLock.awaySince, System.currentTimeMillis()))
+            AppLock.intent(this)?.let { AppLock.awaySince = AppLock.PROMPTING; window.decorView.alpha = 0f; unlock.launch(it) }
     }
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations && AppLock.awaySince != Long.MAX_VALUE / 2) AppLock.awaySince = System.currentTimeMillis() }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations && AppLock.awaySince != AppLock.PROMPTING) AppLock.awaySince = System.currentTimeMillis() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext) }
+        Thread { org.ecangi.agent.iaaa.schedule.ScheduledWorker.planAll(applicationContext) }.start()  // reminders re-planned on every open
         if (savedInstanceState == null) IncomingShare.accept(intent)
         setContent { MaterialTheme { CleanChatScreen() } }
     }

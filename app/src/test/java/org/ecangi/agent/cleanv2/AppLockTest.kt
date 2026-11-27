@@ -10,5 +10,6 @@ class AppLockTest {
         assertFalse(AppLock.shouldLock(true, true, 0, AppLock.GRACE_MS - 1))
         assertFalse(AppLock.shouldLock(false, true, null, 0))
         assertFalse(AppLock.shouldLock(true, false, null, 0))
+        assertTrue(AppLock.shouldLock(true, true, AppLock.PROMPTING, 0))  // a cancelled prompt never lets anyone in
     }
 }

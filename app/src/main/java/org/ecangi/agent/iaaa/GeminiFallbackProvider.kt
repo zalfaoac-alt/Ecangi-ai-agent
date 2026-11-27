@@ -51,7 +51,7 @@ class GeminiFallbackProvider(
             e is CancellationException || e is java.net.UnknownHostException || e is java.net.ConnectException -> false
             e is DeepSeekKeyMissing || Regex("HTTP (401|402|403|429)").containsMatchIn(e.message.orEmpty()) -> true
             e is IOException && Regex("HTTP (400|404|422)").containsMatchIn(e.message.orEmpty()) -> false
-            e is IOException -> transientSoFar >= TRANSIENT_TRIES
+            e is IOException -> transientSoFar >= TRANSIENT_TRIES  // server errors, timeouts, broken streams
             else -> false
         }
         const val TRANSIENT_TRIES = 3
@@ -59,9 +59,9 @@ class GeminiFallbackProvider(
     private var transient = 0
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn = try {
-        primary.complete(messages, tools, toolChoice)
+        primary.complete(messages, tools, toolChoice).also { transient = 0 }
     } catch (e: Throwable) {
-        if (e is IOException && ModelTransportRetry.isNetwork(e)) transient++
+        if (e is IOException) transient++
         if (!fallsBack(e, transient) || !geminiReady()) throw e
         val text = try { FilePickerHelper.visionTextFromResponse(gemini(request(messages))) }
             catch (c: CancellationException) { throw c } catch (_: Throwable) { throw e }

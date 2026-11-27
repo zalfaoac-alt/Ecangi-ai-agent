@@ -36,8 +36,11 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 planAll(context); return
             }
             val id = intent.getStringExtra(ID) ?: return
-            WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id", ExistingWorkPolicy.KEEP,
-                OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id)).build())
+            val e = store(context).get(id)?.takeIf { it.enabled } ?: return
+            if (!e.daily) { remind(context, e); return }  // a reminder shows at once, no waiting for a background job
+            val work = OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id))
+            if (android.os.Build.VERSION.SDK_INT >= 31) work.setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id", ExistingWorkPolicy.KEEP, work.build())
         }
     }
 
@@ -46,6 +49,11 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         private const val CHANNEL = "eagle_reminders"
 
         fun store(context: Context) = ScheduleStore(File(context.filesDir, "schedules.json"))
+
+        fun remind(context: Context, e: ScheduleStore.Entry) {
+            notify(context, e.id, "تذكير / Reminder", e.text)
+            store(context).update(e.id) { it.copy(enabled = false, lastRun = LocalDateTime.now().toString().take(16)) }
+        }
 
         /** Pure: when an entry should run next (null = switched off or unreadable). */
         fun nextRun(e: ScheduleStore.Entry, now: LocalDateTime): LocalDateTime? = when {
@@ -69,6 +77,8 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         /** Re-plans every switched-on entry; a one-time reminder whose minute passed while the phone was off fires now. */
         fun planAll(context: Context) = runCatching {
             val now = LocalDateTime.now()
+            val wm = WorkManager.getInstance(context)
+            store(context).all().forEach { wm.cancelUniqueWork("eagle-schedule-" + it.id) }  // jobs of the first version
             store(context).all().filter { it.enabled }.forEach { plan(context, it, now) }
         }
 
@@ -96,9 +106,11 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val s = store(ctx)
         val e = s.get(id)?.takeIf { it.enabled } ?: return Result.success()
         val stamp = LocalDateTime.now().toString().take(16)
-        if (!e.daily) {
-            notify(ctx, e.id, "تذكير / Reminder", e.text)
-            s.update(e.id) { it.copy(enabled = false, lastRun = stamp) }
+        if (!e.daily) { remind(ctx, e); return Result.success() }
+        if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) {  // the owner's Stop holds until he resumes
+            notify(ctx, e.id, "Eagle — " + e.text.take(60), "لم تُنفَّذ المهمة اليوم لأن Eagle موقوف (Stop). اكتب أي رسالة لإيجل أو اضغط مطولاً على ▶ ليعود.\n" +
+                "Not run today: Eagle is stopped. Send Eagle any message or long-press ▶ to resume.")
+            s.get(e.id)?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }
             return Result.success()
         }
         try {
