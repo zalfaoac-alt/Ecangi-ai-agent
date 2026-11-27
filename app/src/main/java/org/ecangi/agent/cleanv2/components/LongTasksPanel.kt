@@ -1,0 +1,105 @@
+package org.ecangi.agent.cleanv2.components
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.iaaa.execution.ExecutionPolicy
+import org.ecangi.agent.iaaa.execution.ExecutionStore
+import org.ecangi.agent.iaaa.execution.ExecutionTasks
+import org.ecangi.agent.iaaa.execution.ExecutionTools
+import org.ecangi.agent.iaaa.execution.StepVerifier
+import org.ecangi.agent.iaaa.execution.TaskMachine.Event
+import org.ecangi.agent.iaaa.execution.TaskMachine.State
+import org.ecangi.agent.iaaa.execution.TaskRunner
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+
+/** What the owner may press for a task in each state (pure, tested). */
+enum class LongTaskAction(val label: String) {
+    APPROVE("موافقة وتنفيذ"), DENY("رفض"), PAUSE("إيقاف مؤقت"), RESUME("استئناف"), CANCEL("إلغاء"), DELETE("حذف")
+}
+
+fun longTaskActions(state: State): List<LongTaskAction> = when {
+    state == State.WAITING_FOR_APPROVAL -> listOf(LongTaskAction.APPROVE, LongTaskAction.DENY)
+    state == State.PAUSED -> listOf(LongTaskAction.RESUME, LongTaskAction.CANCEL)
+    state.terminal -> listOf(LongTaskAction.DELETE)
+    else -> listOf(LongTaskAction.PAUSE, LongTaskAction.CANCEL)
+}
+
+fun longTaskStateLabel(state: State): String = when (state) {
+    State.CREATED, State.PLANNED -> "خطة جاهزة"; State.WAITING_FOR_APPROVAL -> "تنتظر موافقتك"; State.QUEUED -> "بالدور"
+    State.RUNNING -> "قيد التنفيذ"; State.WAITING_FOR_RESOURCE -> "تنتظر الإنترنت أو الخدمة"; State.RETRYING -> "ستُعاد المحاولة"
+    State.PAUSED -> "متوقفة"; State.VERIFYING -> "قيد التحقق"; State.COMPLETED -> "اكتملت وتم التحقق"
+    State.FAILED -> "توقفت"; State.CANCELLED -> "أُلغيت"
+}
+
+/** The step he is asked about, with what approving it allows (from ExecutionPolicy, never from the model). */
+fun approvalLine(task: ExecutionStore.Task): String {
+    val s = task.current ?: return ""
+    val what = when (ExecutionPolicy.levelOf(s.tool)) {
+        ExecutionPolicy.Level.REVERSIBLE -> "موافقة واحدة لكل الخطوات القابلة للتراجع في هذه المهمة"
+        ExecutionPolicy.Level.PER_OPERATION -> "موافقة لهذه العملية فقط"
+        else -> "يحتاج وجودك على الهاتف"
+    }
+    return "الخطوة ${task.next + 1}: ${s.title} (${s.tool}) — $what"
+}
+
+@Composable
+fun LongTasksDialog(onClose: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var tasks by remember { mutableStateOf(emptyList<ExecutionStore.Task>()) }
+    var busy by remember { mutableStateOf(false) }
+    suspend fun refresh() { tasks = withContext(Dispatchers.IO) { ExecutionTasks.store(context).all().reversed() } }
+    LaunchedEffect(Unit) { refresh() }
+
+    fun act(task: ExecutionStore.Task, a: LongTaskAction) = scope.launch {
+        busy = true
+        withContext(Dispatchers.IO) {
+            val store = ExecutionTasks.store(context)
+            when (a) {
+                LongTaskAction.APPROVE -> if (TaskRunner.approve(store, task.id, System.currentTimeMillis())) {
+                    // He is here: run what he approved now, step by step, until something needs him again.
+                    var n = 0
+                    while (n++ < 20) {
+                        val t = store.get(task.id) ?: break
+                        val env = TaskRunner.Env(attended = true, stopped = ScreenPolicy.stopped, now = System.currentTimeMillis())
+                        if (TaskRunner.advance(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
+                    }
+                }
+                LongTaskAction.DENY -> store.apply(task.id, Event.DENIED, "refused by the owner")
+                LongTaskAction.PAUSE -> store.apply(task.id, Event.PAUSE, "paused by the owner")
+                LongTaskAction.RESUME -> store.apply(task.id, Event.RESUME, "resumed by the owner")
+                LongTaskAction.CANCEL -> store.apply(task.id, Event.CANCEL, "cancelled by the owner")
+                LongTaskAction.DELETE -> store.delete(task.id)
+            }
+            ExecutionTasks.schedule(context)
+        }
+        refresh(); busy = false
+    }
+
+    AlertDialog(onDismissRequest = onClose, title = { Text("المهام الطويلة") },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                if (tasks.isEmpty()) item { Text("لا توجد مهام. اطلب من إيجل مهمة على مراحل وستظهر هنا.") }
+                items(tasks, key = { it.id }) { t ->
+                    Column(Modifier.padding(bottom = 14.dp)) {
+                        Text(t.goal, style = MaterialTheme.typography.titleSmall)
+                        Text(longTaskStateLabel(t.state), color = MaterialTheme.colorScheme.primary)
+                        if (t.state == State.WAITING_FOR_APPROVAL) Text(approvalLine(t))
+                        Text(StepVerifier.report(t).lines().drop(1).joinToString("\n"), style = MaterialTheme.typography.bodySmall)
+                        t.audit.lastOrNull()?.detail?.takeIf { it.isNotBlank() }?.let { Text("آخر حدث: $it", style = MaterialTheme.typography.bodySmall) }
+                        Row { longTaskActions(t.state).forEach { a -> TextButton(enabled = !busy, onClick = { act(t, a) }) { Text(a.label) } } }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("إغلاق") } })
+}

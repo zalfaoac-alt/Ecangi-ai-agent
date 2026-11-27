@@ -92,6 +92,7 @@ fun BackgroundTaskInputs(
             tasks = withContext(Dispatchers.IO) { controller.all() }
         }
     }
+    var longTasksOpen by remember { mutableStateOf(false) }
     fun create() {
         if (busy || input.isBlank()) return
         val instructions = try { BackgroundTaskStore.plan(input) }
@@ -112,8 +113,9 @@ fun BackgroundTaskInputs(
         }
     }
     Column {
-        TextButton(onClick = { panelOpen = true }) {
-            Text("المهام الخلفية (${incompleteTasks(tasks).size})")
+        Row {
+            TextButton(onClick = { panelOpen = true }) { Text("المهام الخلفية (${incompleteTasks(tasks).size})") }
+            TextButton(onClick = { longTasksOpen = true }) { Text("المهام الطويلة") }
         }
         ChatInputBar(input, onInputChange, conversationBusy(busy, tasks) || auxiliaryBusy,
             onSend = onSend, onStop = { stopNormalConversation(onNormalStop) },
@@ -121,6 +123,7 @@ fun BackgroundTaskInputs(
             onBackgroundTask = { create() }, listening = listening, attachment = attachment, onRemoveAttachment = onRemoveAttachment,
             onTalk = onTalk, talking = talking)
     }
+    if (longTasksOpen) LongTasksDialog(onClose = { longTasksOpen = false })
     if (panelOpen) BackgroundTasksPanel(tasks,
         onClose = { panelOpen = false },
         onResume = { id -> scope.launch {
