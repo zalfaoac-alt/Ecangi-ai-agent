@@ -44,8 +44,7 @@ class FactStore(private val file: File) {
         val fact = Fact(UUID.randomUUID().toString(), clean, kind, now, now, source = source, status = status,
             sensitive = Sensitivity.isSensitive(clean), project = project)
         load() += fact
-        save()
-        return fact
+        return if (save()) fact else null
     }
 
     /** New wording for a fact; the old wording stays in its history ("was …, now …"). */
@@ -63,17 +62,18 @@ class FactStore(private val file: File) {
         val old = list[i]
         if (same(old.text, clean)) return old
         if (!byOwner && old.status == Status.CONFIRMED) {
+            // The same doubt is kept once, however often it is said again.
+            list.firstOrNull { it.contradicts == old.id && it.status == Status.CONTRADICTED && same(it.text, clean) }?.let { return it }
             val doubt = Fact(UUID.randomUUID().toString(), clean, old.kind, now, now, source = source, status = Status.CONTRADICTED,
-                sensitive = Sensitivity.isSensitive(clean), project = old.project, contradicts = old.id)
-            list += doubt; save(); return doubt
+                sensitive = Sensitivity.isSensitive(clean), project = old.project, contradicts = old.id, slot = old.slot)
+            list += doubt; return if (save()) doubt else null
         }
         list[i] = old.copy(text = clean, updated = now, history = old.history + Version(old.text, old.updated), source = source,
             status = if (byOwner) Status.CONFIRMED else old.status, sensitive = old.sensitive || Sensitivity.isSensitive(clean))
         // His correction settles any doubt that was waiting on this fact.
         if (byOwner) list.indices.filter { list[it].contradicts == id && list[it].status == Status.CONTRADICTED }
             .forEach { list[it] = list[it].copy(status = Status.SUPERSEDED, updated = now) }
-        save()
-        return list[i]
+        return if (save()) list[i] else null
     }
 
     /** The owner's own words for a slot: the current value is corrected (history kept), or the slot is created. */
@@ -84,8 +84,9 @@ class FactStore(private val file: File) {
         val added = add(text, kind, source = "owner", now = now, status = Status.CONFIRMED) ?: return null
         if (added.slot == slot) return added
         val list = load(); val i = list.indexOfFirst { it.id == added.id }
-        list[i] = list[i].copy(slot = slot); save()
-        return list[i]
+        if (i < 0) return null
+        list[i] = list[i].copy(slot = slot)
+        return if (save()) list[i] else null
     }
 
     /** The owner confirms a fact on the memory screen: a doubt replaces the fact it contradicted (history kept). */
@@ -124,7 +125,7 @@ class FactStore(private val file: File) {
             val merged = newer.copy(history = history)
             if (merged != mine) { list[at] = merged; changed++ }
         }
-        if (changed > 0) save()
+        if (changed > 0 && !save()) throw SecureJson.Damaged("memory is not writable now; nothing was restored")
         return changed
     }
 
@@ -133,8 +134,7 @@ class FactStore(private val file: File) {
         val i = list.indexOfFirst { it.id == id }
         if (i < 0) return false
         list[i] = edit(list[i])
-        save()
-        return true
+        return save()
     }
 
     private fun same(a: String, b: String) = TextIndex.normalize(a).trim() == TextIndex.normalize(b).trim()
@@ -160,11 +160,15 @@ class FactStore(private val file: File) {
 
     /** Sealed with the phone's key, replaced in one atomic step, previous version kept (SecureJson). */
     /** Refused (never overwritten) while the file cannot be read; the change waits until memory opens again. */
-    private fun save() {
-        if (facts == null) { damaged = file.name; return }
-        try { SecureJson.write(file, JSONObject().put("version", SCHEMA).put("facts", toJsonUnlocked()).toString()) }
-        catch (e: SecureJson.Damaged) { damaged = file.name; facts = null }   // nothing overwritten; read again next time
+    /** false = not written (memory unreadable right now); callers report the change as not saved. */
+    private fun save(): Boolean {
+        if (facts == null) { damaged = file.name; return false }
+        return try { SecureJson.write(file, JSONObject().put("version", SCHEMA).put("facts", toJsonUnlocked()).toString()); true }
+        catch (e: SecureJson.Damaged) { damaged = file.name; facts = null; false }   // nothing overwritten; read again next time
     }
+
+    /** Memory is readable and writable now (used before writing a backup). */
+    @Synchronized fun healthy(): Boolean { load(); return damaged == null && facts != null }
 
     private fun toJsonUnlocked() = JSONArray().apply { (facts ?: emptyList()).forEach { put(encode(it)) } }
 

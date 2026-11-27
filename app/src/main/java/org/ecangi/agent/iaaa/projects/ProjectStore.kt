@@ -56,14 +56,29 @@ class ProjectStore(private val file: File) {
     }
 
     fun all(): List<Project> = synchronized(LOCK) { read() }
+    /** Exact name first; otherwise the one project whose name contains it (none or several = not found). */
     fun find(name: String): Project? = synchronized(LOCK) {
         val n = name.trim().lowercase()
-        read().firstOrNull { it.name.lowercase() == n } ?: read().firstOrNull { it.name.lowercase().contains(n) || n.contains(it.name.lowercase()) }
+        if (n.isEmpty()) return@synchronized null
+        val all = read()
+        all.firstOrNull { it.name.lowercase() == n } ?: all.filter { it.name.lowercase().contains(n) }.singleOrNull()
+    }
+
+    /** Restore from a backup: projects not here are added; ones here keep the newer version. */
+    fun mergeFrom(array: JSONArray): Int = synchronized(LOCK) {
+        val mine = read().associateBy { it.id }.toMutableMap(); var n = 0
+        for (i in 0 until array.length()) {
+            val p = runCatching { decode(array.getJSONObject(i)) }.getOrNull() ?: continue
+            val own = mine[p.id]
+            if (own == null || p.updated > own.updated) { mine[p.id] = p; n++ }
+        }
+        if (n > 0) write(mine.values.toList())
+        n
     }
 
     fun create(name: String, objective: String, now: Long = System.currentTimeMillis()): Project = synchronized(LOCK) {
         require(name.isNotBlank() && !SecretFilter.isSecret(name + objective)) { "invalid project" }
-        find(name)?.let { return@synchronized it }
+        read().firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }?.let { return@synchronized it }
         Project(UUID.randomUUID().toString().take(8), name.trim(), objective.trim(), "", Stage.DRAFT, Status.ACTIVE, emptyList(), emptyList(), now)
             .also { write(read() + it) }
     }
@@ -84,8 +99,10 @@ class ProjectStore(private val file: File) {
     }
 
     /** An action moves forward only: PLANNED → EXECUTED → VERIFIED (or CANCELLED); "discussed" never counts as done. */
-    fun markAction(id: String, entryId: String, state: ActionState, now: Long = System.currentTimeMillis()) = change(id) { p ->
-        p.copy(entries = p.entries.map { e -> if (e.id == entryId && e.kind == "action" && state.ordinal >= e.state.ordinal) e.copy(state = state) else e }, updated = now)
+    fun markAction(id: String, entryId: String, state: ActionState, now: Long = System.currentTimeMillis()): Project? {
+        val e = all().firstOrNull { it.id == id }?.entries?.firstOrNull { it.id == entryId && it.kind == "action" } ?: return null
+        if (state.ordinal <= e.state.ordinal) return null   // unknown, unchanged or backwards: nothing done
+        return change(id) { p -> p.copy(entries = p.entries.map { if (it.id == entryId) it.copy(state = state) else it }, updated = now) }
     }
 
     private fun change(id: String, edit: (Project) -> Project): Project? = synchronized(LOCK) {

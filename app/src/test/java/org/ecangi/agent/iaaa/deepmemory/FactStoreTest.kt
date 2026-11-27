@@ -110,4 +110,11 @@ class FactStoreTest {
         val s = FactStore(f)
         assertEquals("قديم", s.all().single().text); assertEquals(FactStore.Status.CONFIRMED, s.all().single().status)
     }
+
+    @Test fun repeatingTheSameDifferentValueKeepsOneDoubt() {
+        val s = store()
+        s.upsertSlot("residence", "يسكن في بيروت", FactStore.Kind.PROFILE, now = 1)
+        repeat(3) { s.upsertSlot("residence", "يسكن في جونيه", FactStore.Kind.PROFILE, now = 2L + it) }
+        assertEquals(1, s.all().count { it.status == FactStore.Status.CONTRADICTED })
+    }
 }

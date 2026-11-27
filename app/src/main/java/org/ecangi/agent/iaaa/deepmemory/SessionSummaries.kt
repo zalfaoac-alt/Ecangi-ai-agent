@@ -53,13 +53,18 @@ class SessionSummaries(private val file: File) {
         return changed
     }
 
+    /** Set when the summaries file could not be opened (then nothing may be backed up over a good copy). */
+    @Volatile var damaged = false
+        private set
+
     private fun read(): JSONObject {
         var out = JSONObject()
-        runCatching { SecureJson.read(file) { out = JSONObject(it) } }  // a damaged file only loses summaries (rebuilt later)
+        damaged = runCatching { SecureJson.read(file) { out = JSONObject(it) } }.isFailure
         return out
     }
 
     private fun write(all: JSONObject) {
-        SecureJson.write(file, all.toString())
+        if (damaged) return   // never overwrite summaries that could not be read
+        runCatching { SecureJson.write(file, all.toString()) }
     }
 }

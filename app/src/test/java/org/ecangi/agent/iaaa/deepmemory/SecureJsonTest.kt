@@ -38,4 +38,24 @@ class SecureJsonTest {
         val f = File(tmp.root, "x.json").apply { writeBytes(MemoryCrypto.seal(key, "{}".toByteArray()).copyOf(10)) }
         assertTrue(runCatching { SecureJson.read(f) { org.json.JSONObject(it) } }.exceptionOrNull() is SecureJson.Damaged)
     }
+
+    @Test fun aBrokenMainFileRecoveredFromPreviousCanBeSavedAgain() {
+        DeviceKey.override = { key }
+        val f = File(tmp.root, "r.json")
+        SecureJson.write(f, "{\"v\":1}"); SecureJson.write(f, "{\"v\":2}")
+        f.writeBytes(f.readBytes().copyOf(20))
+        var read = ""; SecureJson.read(f) { read = it }; assertEquals("{\"v\":1}", read)
+        SecureJson.write(f, "{\"v\":3}")                                   // broken bytes set aside, not a dead end
+        SecureJson.read(f) { read = it }; assertEquals("{\"v\":3}", read)
+        assertTrue(tmp.root.listFiles()!!.any { it.name.startsWith("r.json.damaged-") })
+    }
+
+    @Test fun withoutTheKeyASealedFileIsNeverOverwritten() {
+        DeviceKey.override = { key }
+        val f = File(tmp.root, "k.json"); SecureJson.write(f, "{\"v\":1}")
+        DeviceKey.override = { null }
+        assertTrue(runCatching { SecureJson.write(f, "{}") }.exceptionOrNull() is SecureJson.Damaged)
+        DeviceKey.override = { key }
+        var read = ""; SecureJson.read(f) { read = it }; assertEquals("{\"v\":1}", read)
+    }
 }

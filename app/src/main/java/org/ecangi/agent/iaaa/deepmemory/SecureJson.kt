@@ -37,11 +37,15 @@ object SecureJson {
     fun write(file: File, text: String) {
         file.parentFile?.mkdirs()
         // Never overwrite something that cannot be read right now (key unavailable or lost, damaged bytes).
+        if (DeviceKey.lost) throw Damaged("the phone's memory key is gone: restore from the passphrase backup")
         if (file.exists() && file.length() > 0) {
             val old = file.readBytes()
-            if (MemoryCrypto.isSealed(old)) runCatching { decode(old) }.onFailure { throw Damaged("refusing to overwrite unreadable ${file.name}", it) }
+            if (MemoryCrypto.isSealed(old) && runCatching { decode(old) }.isFailure) {
+                // Key unavailable right now: never overwrite. Key fine but these bytes are broken: set them aside, go on.
+                if (DeviceKey.get() == null) throw Damaged("refusing to overwrite unreadable ${file.name}")
+                file.renameTo(File(file.path + ".damaged-" + System.currentTimeMillis()))
+            }
         }
-        if (DeviceKey.lost) throw Damaged("the phone's memory key is gone: restore from the passphrase backup")
         if (file.exists()) runCatching {   // keep the previous good version, never in plain text once a key exists
             val old = file.readBytes()
             val sealed = if (MemoryCrypto.isSealed(old)) old else encode(String(old, Charsets.UTF_8))

@@ -28,7 +28,10 @@ object DeviceKey {
         override?.let { return it() }
         cached?.let { return it }
         val ks = runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) } }.getOrNull() ?: return null
-        (runCatching { ks.getKey(ALIAS, null) as? SecretKey }.getOrNull())?.let { cached = it; lost = false; return it }
+        (runCatching { ks.getKey(ALIAS, null) as? SecretKey }.getOrNull())?.let { k ->
+            marker?.let { m -> if (!m.exists()) runCatching { m.parentFile?.mkdirs(); m.writeText("1") } }   // remembered from now on
+            cached = k; lost = false; return k
+        }
         val m = marker ?: return null                     // not initialised with a context: never create blindly
         if (m.exists()) { lost = true; return null }       // it existed before: do not replace it silently
         return runCatching {
@@ -48,7 +51,9 @@ object DeviceKey {
      */
     @Synchronized fun startOverAfterLoss(sealedFiles: List<File>) {
         val now = System.currentTimeMillis()
-        sealedFiles.filter { it.exists() && MemoryCrypto.isSealed(it.readBytes()) }.forEach { it.renameTo(File(it.path + ".lost-key-$now")) }
+        // Each store and its companions (.prev, .tmp, AtomicFile's .bak) are set aside together, never deleted.
+        sealedFiles.flatMap { f -> listOf(f, File(f.path + ".prev"), File(f.path + ".tmp"), File(f.path + ".bak")) }
+            .filter { it.exists() }.forEach { it.renameTo(File(it.path + ".lost-key-$now")) }
         marker?.delete(); lost = false; cached = null
     }
 }

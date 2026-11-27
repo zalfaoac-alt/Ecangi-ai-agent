@@ -111,7 +111,12 @@ object MemoryBackup {
         val (key, salt) = backupKey(context) ?: return false
         val facts = DeepMemory.facts(context)
         val sessions = ChatHistoryManager.loadSessions(context)
-        val json = build(facts.toJson(), DeepMemory.summaries(context).toJson(), sessions).toString()
+        val summaries = DeepMemory.summaries(context).toJson()
+        // Never write a backup from memory that could not be read: it would replace the one good copy.
+        if (DeviceKey.lost || !facts.healthy() || ChatHistoryManager.unreadable || DeepMemory.summaries(context).damaged) return false
+        val json = build(facts.toJson(), summaries, sessions)
+            .put("projects", JSONArray().apply { org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
+                .forEach { put(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it)) } }).toString()
         val sealed = seal(key, salt, json)
         write(context, tree, SEALED_NAME, "application/octet-stream", sealed)
         return true
@@ -121,15 +126,16 @@ object MemoryBackup {
     fun restore(context: Context, file: Uri, pass: CharArray? = null): String {
         val bytes = context.contentResolver.openInputStream(file)?.use { it.readBytes() } ?: error("cannot read")
         val root = JSONObject(openBytes(bytes, pass))   // fully checked before anything here changes
+        require(root.optString("format") == "eagle-memory") { "not an Eagle memory file" }
         if (DeviceKey.lost) DeviceKey.startOverAfterLoss(listOf(File(context.filesDir, "deepmemory/facts.json"),   // old key gone:
             File(context.filesDir, "deepmemory/summaries.json"), File(context.filesDir, "chat_sessions.json"),     // set unreadable files aside,
-            File(context.filesDir, "projects.json")))                                                              // restore into new ones
-        require(root.optString("format") == "eagle-memory") { "not an Eagle memory file" }
+            File(context.filesDir, "projects.json"))).also { DeepMemory.reopen() }                                  // restore into new ones
         val facts = DeepMemory.facts(context).mergeFrom(root.optJSONArray("facts") ?: JSONArray())
         DeepMemory.summaries(context).mergeFrom(root.optJSONObject("summaries") ?: JSONObject())
         val incoming = ChatHistoryManager.deserialize(root.optJSONArray("sessions")?.toString() ?: "[]")
         val (before, after) = ChatHistoryManager.update(context) { mine -> mergeSessions(mine, incoming) }
-        return "facts: $facts, conversations: ${after - before}"
+        val projects = org.ecangi.agent.iaaa.projects.ProjectTools.store(context).mergeFrom(root.optJSONArray("projects") ?: JSONArray())
+        return "facts: $facts, conversations: ${after - before}, projects: $projects"
     }
 
     /** The owner's own request: remove the older readable copies (Eagle-memory.json/.md) from his folder. */

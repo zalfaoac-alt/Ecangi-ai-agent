@@ -76,6 +76,9 @@ object DeepMemory {
         stores.getOrPut(f.path) { FactStore(f) }
     }
     private val summaryStores = HashMap<String, SessionSummaries>()
+
+    /** After a restore that started over with a new key: forget the open stores so they read the new files. */
+    @Synchronized fun reopen() { stores.clear(); summaryStores.clear() }
     @Synchronized fun summaries(context: Context): SessionSummaries = File(context.filesDir, "deepmemory/summaries.json").also { DeviceKey.init(context) }.let { f ->
         summaryStores.getOrPut(f.path) { SessionSummaries(f) }
     }
@@ -140,6 +143,7 @@ object DeepMemory {
     private suspend fun migrateOldNotes(context: Context, memory: SovereignMemory) {
         val flag = File(context.filesDir, "deepmemory/migrated")
         if (flag.exists()) return
+        if (!facts(context).healthy()) return   // try again when memory opens
         memory.recallAll().forEach { facts(context).add("${it.key}: ${it.value}", FactStore.Kind.FACT, source = "notes",
             status = FactStore.Status.CONFIRMED) }  // notes the owner asked to remember
         flag.parentFile?.mkdirs(); flag.writeText("1")

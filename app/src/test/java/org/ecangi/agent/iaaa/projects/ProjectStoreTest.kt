@@ -31,4 +31,14 @@ class ProjectStoreTest {
         assertNull(s.addEntry(p.id, "note", "password: hunter2"))
         assertTrue(runCatching { s.addEntry(p.id, "weird", "z") }.isFailure)
     }
+
+    @Test fun lookupsAreNeverAmbiguousAndBackupsMerge() {
+        val s = store()
+        s.create("مستودع زوق", "a", now = 1); s.create("مستودع جبيل", "b", now = 1)
+        assertNull(s.find("")); assertNull(s.find("مستودع"))              // two match: ask, don't guess
+        assertEquals("مستودع جبيل", s.find("جبيل")!!.name)
+        val other = ProjectStore(File(tmp.root, "other.json")); other.create("مشروع جديد", "c", now = 5)
+        val arr = org.json.JSONArray().apply { other.all().forEach { put(ProjectStore.encode(it)) } }
+        assertEquals(1, s.mergeFrom(arr)); assertEquals(3, s.all().size)
+    }
 }
