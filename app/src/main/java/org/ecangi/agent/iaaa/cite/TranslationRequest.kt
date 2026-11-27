@@ -8,8 +8,9 @@ package org.ecangi.agent.iaaa.cite
 object TranslationRequest {
     /** An order to translate: it opens the message, or it names where to ("… into English", "… إلى الفرنسية"). */
     private val ORDER = Regex("(?i)^\\s*(?:من فضلك\\s+|please\\s+|can you\\s+|peux-tu\\s+)?(?:ترجم|ترجمي|ترجملي|ترجم لي|translate|traduis|traduire)")
-    private val INTO = Regex("(?i)(?:ترجم|ترجمة|translate|translation|tradui|traduction).{0,120}?(?:\\binto\\b|\\bto\\b|\\ben\\b|إلى|الى|الي|ل)\\s*" +
-        "(?:ال)?(?:إنجليزي|انجليزي|إنكليزي|انكليزي|فرنسي|عربي|english|french|arabic|anglais|français|francais|arabe)")
+    private const val LANGS = "(?:إنجليزي|انجليزي|إنكليزي|انكليزي|فرنسي|عربي|english|french|arabic|anglais|français|francais|arabe)"
+    private val INTO = Regex("(?i)(?:ترجم|ترجمة|translate|tradui|traduction).{0,120}?" +
+        "(?:(?:\\binto|\\bto|\\ben)\\s+|(?:إلى|الى|الي)\\s+(?:ال)?|(?<!\\p{L})لل)$LANGS")
 
     fun isRequest(question: String): Boolean = ORDER.containsMatchIn(question) || INTO.containsMatchIn(question)
 

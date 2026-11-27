@@ -184,6 +184,7 @@ object FilePickerHelper {
             val docs = File(context.filesDir, "documents").canonicalFile
             val file = File(docs, selected).canonicalFile
             require(file.parentFile == docs && file.isFile) { "Attachment unavailable" }
+            if (AudioTranscriber.isAudio(selected)) return@withContext AudioTranscriber.prompt(context, file, selected, question)
             if (isImage(selected)) {
                 val description = describeJpegs(context, listOf(jpegForVision(file)), question)
                 return@withContext "User question: $question\n" +

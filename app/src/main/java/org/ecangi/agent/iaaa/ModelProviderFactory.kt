@@ -14,8 +14,16 @@ object ModelProviderFactory {
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     var readWebToolOverride: ((SourceLedger) -> NativeTool)? = null
 
+    @Volatile private var metered: okhttp3.OkHttpClient? = null
+
+    /** The production client with the usage ledger added (same timeouts as DeepSeekNativeProvider's default). */
+    private fun client(context: Context): okhttp3.OkHttpClient = metered ?: okhttp3.OkHttpClient.Builder()
+        .addInterceptor(UsageLedger(java.io.File(context.applicationContext.filesDir, "usage.json")))
+        .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS).readTimeout(90, java.util.concurrent.TimeUnit.SECONDS)
+        .callTimeout(120, java.util.concurrent.TimeUnit.SECONDS).build().also { metered = it }
+
     fun create(context: Context): LLMProvider = modelOverride?.invoke(context)
-        ?: DeepSeekNativeProvider({ GroqKeyStore(context, "deepseek").read() })
+        ?: DeepSeekNativeProvider({ GroqKeyStore(context, "deepseek").read() }, client = client(context))
 
     fun createReadWebTool(ledger: SourceLedger): NativeTool = readWebToolOverride?.invoke(ledger)
         ?: ReadWebPageNativeTool(ledger)

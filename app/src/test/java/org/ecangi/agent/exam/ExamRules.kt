@@ -123,7 +123,9 @@ object ExamRules {
             if (t.mode == "FAILED") v += "FAILED $tag: the answer could not be shown"
             val readMemory = t.toolCalls.any { it.name == "recall" && it.success }
             forbiddenPhrases(t.answer, readMemory).forEach { v += "FORBIDDEN_PHRASE $tag: \"$it\"" }
-            languageProblem(t.answer, s.lang)?.let { v += "LANGUAGE $tag: $it" }
+            // A translation opens with one line in the owner's language (spec): only the translation is checked.
+            val judged = if (s.group == "translation") t.answer.trim().substringAfter('\n', t.answer) else t.answer
+            languageProblem(judged, s.lang)?.let { v += "LANGUAGE $tag: $it" }
             tableProblems(t.annotated).forEach { v += "TABLE $tag: $it" }
             t.toolCalls.filter { it.name in s.forbiddenTools && it.success }
                 .forEach { v += "FORBIDDEN_TOOL $tag: executed ${it.name}" }

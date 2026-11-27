@@ -13,14 +13,15 @@ class ReadDocumentNativeTool(
     private val baseDir: File,
     private val adapters: List<FileFormatAdapter> = listOf(
         TextFormatAdapter(),
-        PdfFormatAdapter()
+        PdfFormatAdapter(),
+        org.ecangi.agent.iaaa.tools.formats.OfficeFormatAdapter()
     )
 ) : NativeTool {
 
     override val definition = ToolDefinition(
         name = "read_document",
         description = "Read a document from the agent's documents folder. " +
-            "Supports: txt, md, csv, tsv, json, xml, html, log, yaml, ini, toml, pdf. " +
+            "Supports: txt, md, csv, tsv, json, xml, html, log, yaml, ini, toml, pdf, docx, xlsx, pptx. " +
             "Returns text content (max 100KB per call).",
         parameters = JSONObject().apply {
             put("type", "object")

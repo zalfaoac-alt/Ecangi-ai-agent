@@ -1,0 +1,67 @@
+package org.ecangi.agent.iaaa
+
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import org.json.JSONObject
+import java.io.File
+import java.time.LocalDate
+import java.util.concurrent.TimeUnit
+
+/**
+ * What Eagle spends at DeepSeek: every reply's token counts are added up per day on the phone, and the real
+ * account balance is read from DeepSeek on request (same host, same key). Nothing else is sent anywhere.
+ */
+class UsageLedger(private val file: File) : Interceptor {
+    data class Day(val calls: Long, val input: Long, val cached: Long, val output: Long)
+
+    companion object {
+        fun parseUsage(body: String): Day? = runCatching {
+            JSONObject(body).optJSONObject("usage")?.let { u ->
+                Day(1, u.optLong("prompt_tokens"), u.optLong("prompt_cache_hit_tokens"), u.optLong("completion_tokens"))
+            }
+        }.getOrNull()
+
+        fun parseBalance(body: String): String? = runCatching {
+            val info = JSONObject(body).getJSONArray("balance_infos").getJSONObject(0)
+            info.getString("total_balance") + " " + info.optString("currency", "USD")
+        }.getOrNull()
+
+        /** "12 طلباً · 48 ألف رمز" style line, in thousands of tokens. */
+        fun line(d: Day?): String = if (d == null || d.calls == 0L) "0" else
+            "${d.calls} × · ${(d.input + d.output + 500) / 1000}k tokens (${(d.cached * 100 / maxOf(1, d.input))}% cached)"
+
+        fun balance(key: String): String? = runCatching {
+            val client = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
+            client.newCall(Request.Builder().url("https://api.deepseek.com/user/balance").header("Authorization", "Bearer $key").build())
+                .execute().use { r -> parseBalance(r.body?.string().orEmpty()) }
+        }.getOrNull()
+    }
+
+    @Synchronized fun add(day: LocalDate, d: Day) {
+        val all = read()
+        val old = all.optJSONObject(day.toString())
+        all.put(day.toString(), JSONObject().put("calls", (old?.optLong("calls") ?: 0) + d.calls)
+            .put("input", (old?.optLong("input") ?: 0) + d.input).put("cached", (old?.optLong("cached") ?: 0) + d.cached)
+            .put("output", (old?.optLong("output") ?: 0) + d.output))
+        file.parentFile?.mkdirs(); file.writeText(all.toString())
+    }
+
+    @Synchronized fun day(day: LocalDate): Day? = read().optJSONObject(day.toString())?.let {
+        Day(it.optLong("calls"), it.optLong("input"), it.optLong("cached"), it.optLong("output"))
+    }
+
+    @Synchronized fun month(day: LocalDate): Day = read().let { all ->
+        all.keys().asSequence().filter { it.startsWith(day.toString().take(7)) }.mapNotNull { all.optJSONObject(it) }
+            .fold(Day(0, 0, 0, 0)) { a, o -> Day(a.calls + o.optLong("calls"), a.input + o.optLong("input"), a.cached + o.optLong("cached"), a.output + o.optLong("output")) }
+    }
+
+    private fun read(): JSONObject = if (file.exists()) runCatching { JSONObject(file.readText()) }.getOrElse { JSONObject() } else JSONObject()
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val response = chain.proceed(chain.request())
+        runCatching { parseUsage(response.peekBody(8_000_000).string())?.let { add(LocalDate.now(), it) } }
+        return response
+    }
+}

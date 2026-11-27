@@ -126,6 +126,7 @@ fun ChatSettingsDialog(
                     TextButton(onClick = { showModules = true }) { Text("الوحدات / Modules") }
                     TextButton(onClick = { showMemory = true }) { Text("الذاكرة / Memory") }
                 }
+                UsageCard()
                 Spacer(Modifier.height(12.dp))
                 OptionalKeyField("Tavily", "Tavily web search — optional, better sources (free plan: tavily.com)")
                 Text("Search words are sent to Tavily when this key is saved.")
