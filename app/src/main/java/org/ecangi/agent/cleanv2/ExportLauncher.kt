@@ -3,8 +3,28 @@ package org.ecangi.agent.cleanv2
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import java.io.File
+
+/** The two newest files Eagle wrote (a CV PDF, a letter), each with Export and Share. */
+@Composable
+fun OutputFilesRow(context: Context, export: (File) -> Unit, onError: (String) -> Unit) {
+    File(context.filesDir, "agent_outputs").listFiles()
+        ?.filter { it.isFile && (it.extension == "txt" || it.extension == "pdf") }
+        ?.sortedByDescending { it.lastModified() }?.take(2)
+        ?.forEach { file -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(file.name, Modifier.weight(1f).padding(start = 12.dp), maxLines = 1)
+            TextButton(onClick = { export(file) }) { Text("حفظ / Export") }
+            TextButton(onClick = { runCatching { shareOutput(context, file) }.onFailure { onError("Share failed") } }) { Text("مشاركة / Share") }
+        } }
+}
 
 /** Only a file the agent wrote into its outputs folder may be exported to the phone's storage. */
 internal fun canExport(source: File?, filesDir: File): Boolean {

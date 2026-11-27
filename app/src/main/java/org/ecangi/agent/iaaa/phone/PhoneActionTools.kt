@@ -89,6 +89,13 @@ class PhoneActionTools(private val context: Context) {
             val d = a.optString("destination").trim()
             if (d.isEmpty()) return@tool bad("destination is missing")
             open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(d))), "maps")
+        },
+        tool("find_nearby", "Show places of a kind near the owner on the phone's map (pharmacy, ATM, restaurant, petrol " +
+            "station); the map uses his location, Eagle never reads it.",
+            """{"type":"object","properties":{"what":{"type":"string"}},"required":["what"]}""") { a ->
+            val what = a.optString("what").trim()
+            if (what.isEmpty()) return@tool bad("what is missing")
+            open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(what))), "maps")
         }
     )
 }

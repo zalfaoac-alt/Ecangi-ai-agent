@@ -57,4 +57,11 @@ class PhoneIntentsTest {
         assertTrue(PhoneIntents.ownerAsked("set_alarm", owner("make it 7:30", "set an alarm for 7")))
         assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("اشرح لي بالتفصيل كيف تعمل الساعات الذرية في المختبرات", "نبهني الساعة 7")))
     }
+
+    @Test fun nearbyPlacesNeedTheOwnersWords() {
+        assertTrue(PhoneIntents.ownerAsked("find_nearby", owner("وين أقرب صيدلية؟")))
+        assertTrue(PhoneIntents.ownerAsked("find_nearby", owner("restaurants near me")))
+        assertTrue(PhoneIntents.ownerAsked("find_nearby", owner("une pharmacie à proximité")))
+        assertFalse(PhoneIntents.ownerAsked("find_nearby", owner("ما هي أفضل مطاعم بيروت؟")))
+    }
 }

@@ -65,6 +65,7 @@ object PhoneIntents {
         "remind_at" to Regex("(?i)$A(?:ذك[ّ]?رني|نب[ّ]?هني|فك[ّ]?رني)|\\bremind me\\b|\\brappelle-moi\\b"),
         "schedule_daily" to Regex("(?i)$A(?:كل يوم|يومي[اًّ]*|كل صباح|كل صبح|كل مسا|كل مساء|كل ليلة|كل اسبوع|كل أسبوع)|\\bevery (?:day|morning|evening|night|week)\\b|\\bdaily\\b|\\bchaque (?:jour|matin|soir)\\b|\\btous les jours\\b"),
         "cancel_schedule" to Regex("(?i)$A(?:ألغ|الغ|إلغ|الغي|وق[ّ]?ف|بط[ّ]?ل|شيل)|\\bcancel\\b|\\bstop\\b|\\bturn off\\b|\\bannule\\b|\\barrête\\b"),
+        "find_nearby" to Regex("(?i)$A(?:قريب|قريبة|قريبه|أقرب|اقرب|حدي|حدّي|حولي|جنبي|بالمنطقة|بمنطقتي)|\\bnear(?:by| me|est)\\b|\\baround me\\b|\\bprès de moi\\b|\\bà proximité\\b|\\ble plus proche\\b"),
         "navigate" to Regex("(?i)$A(?:خذني|خدني|وصلني|وصّلني|وديني|ودّيني|دلني|دلّني|كيف بروح|كيف أصل|كيف اصل|الطريق (?:ل|إلى|الى)|طريق (?:ل|إلى|الى))" +
             "|\\bnavigate\\b|\\bdirections?\\b|\\btake me to\\b|\\bitinéraire\\b|\\bemmène-moi\\b")
     )

@@ -20,6 +20,7 @@ internal const val CHAT_TOP_BAR_TITLE = "Eagle"
 fun ChatTopBar(
     onShowHistory: () -> Unit,
     onNewChat: () -> Unit,
+    onTemporaryChat: () -> Unit = {},
     onShowMemory: () -> Unit,
     onShowSettings: () -> Unit,
     busy: Boolean = false
@@ -41,6 +42,7 @@ fun ChatTopBar(
             IconButton(onClick = onNewChat, enabled = !busy) {
                 Icon(Icons.Default.Add, contentDescription = "New Chat")
             }
+            IconButton(onClick = onTemporaryChat, enabled = !busy) { Text("🕶") }  // temporary chat: not saved
             IconButton(onClick = onShowMemory) {
                 Icon(Icons.Default.Info, contentDescription = "Memory")
             }

@@ -82,8 +82,15 @@ fun CleanChatScreen() {
     val pending by approvals.pending.collectAsState()
     val ttsManager = remember(context) { TtsManager(context) }
     DisposableEffect(ttsManager) { onDispose { stopController.stopAll(); ttsManager.shutdown() } }
+    var temporaryId by remember { mutableStateOf<String?>(null) }
+    var followUps by remember { mutableStateOf(emptyList<String>()) }
+    fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history
+        stopController.stopAll(); currentSessionId = id; messages = msgs; sourceLines.clear(); citedAnswers.clear()
+        input = ""; selectedAttachment = null; failedSend = null; error = ""; followUps = emptyList()
+    }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
         messages = next
+        if (!TemporaryChat.saved(currentSessionId, temporaryId)) return sessions  // never written to the history
         val session = sessions.firstOrNull { it.id == currentSessionId }?.copy(messages = next, updatedAt = System.currentTimeMillis())
             ?: ChatSession(currentSessionId, ChatHistoryManager.titleFor(next), next, System.currentTimeMillis())
         sessions = ChatHistoryManager.upsert(sessions, session)
@@ -125,6 +132,7 @@ fun CleanChatScreen() {
         if (retry == null) { selectedAttachment = null; input = "" }
         failedSend = null
         error = ""
+        followUps = emptyList()
         busy = true
         val sessionId = currentSessionId
         val firstSnapshot = upsertMessages(plan.messages)
@@ -133,7 +141,7 @@ fun CleanChatScreen() {
                 withContext(Dispatchers.IO) {
                     ChatHistoryManager.saveSessions(context, firstSnapshot)
                 }
-                val response = withContext(Dispatchers.IO) {
+                val response = withContext(Dispatchers.IO + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, approvals,
                         FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
                 }
@@ -148,6 +156,8 @@ fun CleanChatScreen() {
                 reply.cited?.let { citedAnswers[assistant] = it }
                 val finalSnapshot = upsertMessages(messages + assistant)
                 withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
+                scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
+                    .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
             } catch (e: CancellationException) {
                 if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
                 error = "تم إيقاف الطلب"
@@ -170,19 +180,8 @@ fun CleanChatScreen() {
         topBar = {
             ChatTopBar(
                 onShowHistory = { if (!busy) showHistory = true },
-                onNewChat = {
-                    if (!busy) {
-                        stopController.stopAll()
-                        currentSessionId = UUID.randomUUID().toString()
-                        messages = emptyList()
-                        sourceLines.clear()
-                        citedAnswers.clear()
-                        input = ""
-                        selectedAttachment = null
-                        failedSend = null
-                        error = ""
-                    }
-                },
+                onNewChat = { if (!busy) openChat(UUID.randomUUID().toString(), emptyList()) },
+                onTemporaryChat = { if (!busy) UUID.randomUUID().toString().let { temporaryId = it; openChat(it, emptyList()) } },
                 onShowMemory = { showMemory = true },
                 onShowSettings = {
                     settingsError = ""
@@ -202,15 +201,8 @@ fun CleanChatScreen() {
                 if (error.isNotBlank()) Text(error,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 12.dp))
-                File(context.filesDir, "agent_outputs").listFiles()
-                    ?.filter { it.isFile && (it.extension == "txt" || it.extension == "pdf") }
-                    ?.sortedByDescending { it.lastModified() }
-                    ?.take(2)
-                    ?.forEach { file -> Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text(file.name, Modifier.weight(1f).padding(start = 12.dp), maxLines = 1)
-                        TextButton(onClick = { export(file) }) { Text("حفظ / Export") }
-                        TextButton(onClick = { runCatching { shareOutput(context, file) }.onFailure { error = "Share failed" } }) { Text("مشاركة / Share") }
-                    } }
+                if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
+                OutputFilesRow(context, export) { error = it }
                 BackgroundTaskInputs(
                     input = input, onInputChange = { input = it }, busy = busy,
                     onSend = { if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
@@ -249,6 +241,7 @@ fun CleanChatScreen() {
                         onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
                         onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment } } else null)
                 }
+                if (!busy) item { FollowUpChips(followUps) { input = it; sendMessage() } }
                 if (busy) item { Text("Thinking...", color = MaterialTheme.colorScheme.primary) }
             }
         }
@@ -256,18 +249,7 @@ fun CleanChatScreen() {
     if (showHistory) HistoryDialog(
         sessions = sessions, onChanged = { sessions = it },
         onSelect = { chosen ->
-            if (!busy) {
-                stopController.stopAll()
-                currentSessionId = chosen.id
-                messages = chosen.messages
-                sourceLines.clear()
-                citedAnswers.clear()
-                input = ""
-                selectedAttachment = null
-                failedSend = null
-                error = ""
-                showHistory = false
-            }
+            if (!busy) { openChat(chosen.id, chosen.messages); showHistory = false }
         },
         onDismiss = { showHistory = false }
     )

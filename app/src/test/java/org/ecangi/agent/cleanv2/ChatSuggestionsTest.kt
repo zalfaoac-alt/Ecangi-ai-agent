@@ -1,0 +1,20 @@
+package org.ecangi.agent.cleanv2
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class ChatSuggestionsTest {
+    private val long = "x".repeat(200)
+
+    @Test fun parsesCleanQuestions() {
+        val raw = "1. ما هي رواتب المهندسين؟\n- كيف أقدّم على الوظيفة؟\n• \"Which cities pay best?\"\nNONE\n4) extra one\n"
+        assertEquals(listOf("ما هي رواتب المهندسين؟", "كيف أقدّم على الوظيفة؟", "Which cities pay best?"), ChatSuggestions.parse(raw, "q"))
+    }
+
+    @Test fun notForCommandsTranslationsOrShortAnswers() {
+        assertTrue(ChatSuggestions.wanted("ما هي أفضل الوظائف في لبنان؟", long))
+        assertFalse(ChatSuggestions.wanted("ترجم هذا النص إلى الإنجليزية", long))
+        assertFalse(ChatSuggestions.wanted("مرحبا", "أهلاً"))
+        assertFalse(ChatSuggestions.wanted("سؤال", "⚠️ $long"))
+    }
+}
