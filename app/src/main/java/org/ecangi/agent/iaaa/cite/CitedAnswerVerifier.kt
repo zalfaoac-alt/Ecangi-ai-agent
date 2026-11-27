@@ -54,7 +54,11 @@ object CitedAnswerVerifier {
     private val MARKER = Regex("\\[(\\d{1,2})]")
 
     fun stripMarkers(s: String): String =
-        MARKER.replace(s, "").replace(Regex("[ \\t]{2,}"), " ").replace(Regex("\\s+([.,;:!?\u061F\u060C])"), "$1").trim()
+        MARKER.replace(s, "").replace(DANGLING, "").replace(Regex("\\(\\s*\\)"), "")
+            .replace(Regex("[ \\t]{2,}"), " ").replace(Regex("\\s+([.,;:!?)\u061F\u060C])"), "$1").trim()
+
+    /** "… في [4])" loses its marker; the preposition left pointing at nothing goes with it. */
+    private val DANGLING = Regex("[ \\t]+(?:في|من|انظر|in|from|see|dans|de|voir)[ \\t]*(?=[)\\].,;:\u060C]|$)", RegexOption.MULTILINE)
 
     fun verify(
         declaredMode: Mode,

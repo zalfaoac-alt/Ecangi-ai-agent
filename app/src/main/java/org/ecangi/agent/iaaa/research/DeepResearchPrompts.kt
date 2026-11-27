@@ -16,6 +16,8 @@ object DeepResearchPrompts {
         appendLine("Write up to $n distinct, short web search queries (keywords, not sentences) that cover different")
         appendLine("angles; use English and, when useful, the language of the request; at least one query must look")
         appendLine("for evidence against the obvious answer or for official statistics.")
+        appendLine("It is now ${java.time.Year.now()}: aim at data from the last two years (add the year to some queries);")
+        appendLine("older figures are used only when nothing newer exists, and then with their year.")
         append("""JSON: {"queries":[{"query":"...","goal":"what this query should establish"}]}""")
     }
 
@@ -48,7 +50,8 @@ object DeepResearchPrompts {
             "number; copy sourceIds and quotes exactly. Hypotheses go in the new-angles section, labelled as such. " +
             "Write each citation marker exactly as [n] with only the number inside. Mark every conclusion that no quote " +
             "states directly as an inference, in the report's language (استنتاج / inference / déduction), and compare " +
-            "figures from different sites only after saying they come from different sources.")
+            "figures from different sites only after saying they come from different sources. Give the year of every " +
+            "figure; when the newest figure is more than two years old, say so beside it.")
     }
 
     private fun json(raw: String?): JSONObject? {

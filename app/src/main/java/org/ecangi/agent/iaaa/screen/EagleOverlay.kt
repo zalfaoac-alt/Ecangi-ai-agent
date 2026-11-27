@@ -5,12 +5,13 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlinx.coroutines.CancellationException
@@ -39,8 +40,8 @@ class EagleOverlay(private val context: Context) {
 
     companion object {
         const val STOP_LABEL = "■ STOP Eagle"
-        const val STOPPED_LABEL = "■ Eagle متوقف — اضغط للاستئناف"
-        private const val RESULT_MS = 25_000L
+        const val STOPPED_LABEL = "Eagle متوقف — اضغط ▶ للاستئناف"
+        private const val RESULT_MS = 12_000L
 
         fun micLabel(state: Mic): String = when (state) {
             Mic.OFF -> "🎤 الميكروفون مطفأ"
@@ -61,38 +62,43 @@ class EagleOverlay(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val wake = WakeCommand()
     private var panel: LinearLayout? = null
-    private lateinit var stopButton: Button
-    private lateinit var micButton: Button
-    private lateinit var result: TextView
+    private var card: TextView? = null
+    private lateinit var stopButton: TextView
+    private lateinit var micButton: TextView
     private var mic = Mic.OFF
     private var micWanted = true
     private var running: Job? = null
     private val recognizer = ContinuousRecognizer(context, ::heard) { code ->
         setMic(Mic.OFF); micWanted = false
-        showResult("تعذّر تشغيل الميكروفون (رمز $code). اضغط زر الميكروفون للمحاولة مجدداً.")
+        showResult("تعذّر تشغيل الميكروفون (رمز $code). اضغط 🎤 للمحاولة مجدداً.")
     }
     private val stopListener: (Boolean) -> Unit = { stopped -> main.post { onStopChanged(stopped) } }
+    private val density = context.resources.displayMetrics.density
+    private fun dp(v: Int) = (v * density).toInt()
 
+    /** Two small round buttons at the screen edge (drag to move) and an answer card that never takes touches. */
     fun show() {
-        stopButton = button(STOP_LABEL, Color.rgb(198, 40, 40)) {
-            if (ScreenPolicy.stopped.get()) ScreenPolicy.resume() else ScreenPolicy.stopAll()
-        }
-        micButton = button(micLabel(Mic.OFF), Color.rgb(55, 71, 79)) { onMicTapped() }
-        result = TextView(context).apply {
-            setBackgroundColor(Color.argb(235, 33, 33, 33)); setTextColor(Color.WHITE); setPadding(24, 16, 24, 16)
-            maxWidth = context.resources.displayMetrics.widthPixels * 3 / 4; visibility = View.GONE
-            setOnClickListener { visibility = View.GONE }
-        }
+        stopButton = circle("■") { if (ScreenPolicy.stopped.get()) ScreenPolicy.resume() else ScreenPolicy.stopAll() }
+        micButton = circle("🎤") { onMicTapped() }
         val layout = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.END
-            addView(stopButton); addView(micButton); addView(result)
+            orientation = LinearLayout.VERTICAL
+            addView(stopButton); addView(micButton, LinearLayout.LayoutParams(dp(44), dp(44)).apply { topMargin = dp(8) })
         }
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.END; y = 160 }
+        val params = overlayParams(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE).apply {
+            gravity = Gravity.TOP or Gravity.END; x = dp(4); y = context.resources.displayMetrics.heightPixels / 3
+        }
+        val drag = DragToMove(params) { runCatching { windows.updateViewLayout(layout, params) } }
+        stopButton.setOnTouchListener(drag); micButton.setOnTouchListener(drag)
+        val answer = TextView(context).apply {
+            background = GradientDrawable().apply { setColor(Color.argb(225, 33, 33, 33)); cornerRadius = dp(12).toFloat() }
+            setTextColor(Color.WHITE); textSize = 13f; maxLines = 5; ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(12), dp(8), dp(12), dp(8)); maxWidth = context.resources.displayMetrics.widthPixels * 7 / 10
+            visibility = View.GONE
+        }
+        val cardParams = overlayParams(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(40) }
         runCatching { windows.addView(layout, params); panel = layout }
+        runCatching { windows.addView(answer, cardParams); card = answer }
         ScreenPolicy.addStopListener(stopListener)
         onStopChanged(ScreenPolicy.stopped.get())
     }
@@ -102,20 +108,32 @@ class EagleOverlay(private val context: Context) {
         recognizer.stop()
         scope.cancel()
         panel?.let { runCatching { windows.removeView(it) } }
-        panel = null
+        card?.let { runCatching { windows.removeView(it) } }
+        panel = null; card = null
     }
 
-    private fun button(label: String, color: Int, onClick: () -> Unit) = Button(context).apply {
-        text = label; isAllCaps = false; setBackgroundColor(color); setTextColor(Color.WHITE); setOnClickListener { onClick() }
+    private fun overlayParams(flags: Int) = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.TRANSLUCENT)
+
+    private fun circle(label: String, onTap: () -> Unit) = TextView(context).apply {
+        text = label; textSize = 18f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+        layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL }
+        alpha = 0.85f; setOnClickListener { onTap() }
     }
+
+    private fun paint(view: TextView, color: Int) { (view.background as? GradientDrawable)?.setColor(color) }
 
     private fun onStopChanged(stopped: Boolean) {
         if (panel == null) return
-        stopButton.text = if (stopped) STOPPED_LABEL else STOP_LABEL
-        stopButton.setBackgroundColor(if (stopped) Color.rgb(117, 117, 117) else Color.rgb(198, 40, 40))
+        stopButton.text = if (stopped) "▶" else "■"
+        stopButton.contentDescription = if (stopped) STOPPED_LABEL else STOP_LABEL
+        paint(stopButton, if (stopped) Color.rgb(117, 117, 117) else Color.rgb(198, 40, 40))
         if (stopped) {
             running?.cancel()
             recognizer.stop(); wake.reset(); setMic(Mic.OFF)
+            showResult(STOPPED_LABEL)
         } else if (micWanted && mic == Mic.OFF) startListening()
     }
 
@@ -161,14 +179,23 @@ class EagleOverlay(private val context: Context) {
 
     private fun setMic(state: Mic) {
         mic = state
-        if (panel != null) micButton.text = micLabel(state)
+        if (panel == null) return
+        micButton.contentDescription = micLabel(state)
+        micButton.text = if (state == Mic.RUNNING) "⏳" else "🎤"
+        paint(micButton, when (state) {
+            Mic.OFF -> Color.rgb(97, 97, 97)
+            Mic.LISTENING -> Color.rgb(46, 125, 50)
+            Mic.COLLECTING -> Color.rgb(239, 108, 0)
+            Mic.RUNNING -> Color.rgb(21, 101, 192)
+        })
+        if (state == Mic.COLLECTING) showResult(micLabel(state))
     }
 
     private fun showResult(text: String) {
-        if (panel == null) return
-        result.text = text
-        result.visibility = View.VISIBLE
-        main.removeCallbacksAndMessages(result)
-        main.postAtTime({ result.visibility = View.GONE }, result, android.os.SystemClock.uptimeMillis() + RESULT_MS)
+        val view = card ?: return
+        view.text = text
+        view.visibility = View.VISIBLE
+        main.removeCallbacksAndMessages(view)
+        main.postAtTime({ view.visibility = View.GONE }, view, android.os.SystemClock.uptimeMillis() + RESULT_MS)
     }
 }

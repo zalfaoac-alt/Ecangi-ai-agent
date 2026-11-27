@@ -7,6 +7,7 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import org.ecangi.agent.iaaa.modules.ModuleRegistry
 
 /**
  * Eagle's eyes and hands on other apps. The traversal (visible, sized, depth-guarded, cycle-guarded) and
@@ -29,6 +30,9 @@ class EagleAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
+        // Turning Eagle on in Android Accessibility (behind Android's own warning) is the owner's consent
+        // for screen control, so the Screen module is switched on with it; the owner can still turn it off.
+        runCatching { ModuleRegistry.forApp(applicationContext).setEnabled(ScreenModule.ID, true, confirmed = true) }
         overlay = EagleOverlay(this).also { it.show() }
     }
 

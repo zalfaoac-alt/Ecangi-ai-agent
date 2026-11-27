@@ -215,4 +215,11 @@ class CitedAnswerVerifierTest {
         assertEquals(listOf(Status.DERIVED, Status.DERIVED), r.segments.map { it.status })
         assertEquals("number_in_other_citation", r.segments[0].reason)
     }
+
+    @Test fun strippingAMarkerDoesNotLeaveADanglingPreposition() {
+        assertEquals("علاوة 53.8% (محسوبة من الأرقام نفسها).",
+            CitedAnswerVerifier.stripMarkers("علاوة 53.8% (محسوبة من الأرقام نفسها في [4])."))
+        assertEquals("Premium of 54% as reported.", CitedAnswerVerifier.stripMarkers("Premium of 54% as reported [2]."))
+        assertEquals("Le chiffre est stable.", CitedAnswerVerifier.stripMarkers("Le chiffre est stable ([3])."))
+    }
 }
