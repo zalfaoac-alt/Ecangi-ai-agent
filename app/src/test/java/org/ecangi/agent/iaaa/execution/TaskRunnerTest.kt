@@ -91,7 +91,8 @@ class TaskRunnerTest {
 
     @Test fun aClaimWithoutProofIsNotDoneAndAStepCutShortIsTakenAgain() = runBlocking {
         val id = queued("save_to_file")
-        TaskRunner.approve(store, id, 1)
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, 1))
         assertEquals(Outcome.FAILED, TaskRunner.advance(store, id, "w", present, exec(true to "I saved it, trust me")))
         val again = queued("web_search")
         store.apply(again, TaskMachine.Event.START) { it.copy(lease = "dead-worker") }

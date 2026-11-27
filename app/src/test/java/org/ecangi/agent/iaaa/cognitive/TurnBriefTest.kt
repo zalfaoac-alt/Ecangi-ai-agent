@@ -10,7 +10,7 @@ class TurnBriefTest {
 
     @Test fun dialectAndLanguageAreMirrored() {
         assertEquals(TurnBrief.Register.LEBANESE, TurnBrief.register("شو أحسن تلفون هلق؟"))
-        assertEquals(TurnBrief.Register.LEBANESE, TurnBrief.register("قلي بالتفصيل"))
+        assertEquals(TurnBrief.Register.LEBANESE, TurnBrief.register("عطيني التفاصيل كلها"))
         assertEquals(TurnBrief.Register.MSA, TurnBrief.register("ما هي عاصمة فرنسا؟"))
         assertEquals(TurnBrief.Register.FRENCH, TurnBrief.register("Quelle est la capitale du Japon ?"))
         assertEquals(TurnBrief.Register.ENGLISH, TurnBrief.register("Explain DNS please"))
