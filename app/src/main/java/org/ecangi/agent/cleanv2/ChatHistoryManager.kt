@@ -91,6 +91,8 @@ object ChatHistoryManager {
 
     /** The history exists but cannot be opened right now (memory key unavailable): nothing may overwrite it. */
     @Volatile var unreadable = false
+    /** The last save could not be sealed (the phone's key unavailable): shown on the memory screen. */
+    @Volatile var unwritable = false
         private set
 
     private fun loadLocked(context: Context): List<ChatSession> {
@@ -144,7 +146,10 @@ object ChatHistoryManager {
         // History unreadable right now (key unavailable): chatting goes on, but nothing is written over the file.
         if (unreadable) { loadLocked(context); if (unreadable) return false }
         val store = AtomicFile(File(context.filesDir, FILE_NAME))
-        val payload = org.ecangi.agent.iaaa.deepmemory.SecureJson.encode(serialize(sessions))
+        // No key right now: nothing is written (never plain text); the chats stay on screen and are saved next time.
+        val payload = try { org.ecangi.agent.iaaa.deepmemory.SecureJson.encode(serialize(sessions)) }
+            catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { unwritable = true; return false }
+        unwritable = false
         var output: java.io.FileOutputStream? = null
         try {
             output = store.startWrite()

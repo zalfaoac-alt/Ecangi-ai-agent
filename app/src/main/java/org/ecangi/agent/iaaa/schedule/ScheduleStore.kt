@@ -76,15 +76,13 @@ class ScheduleStore(private val file: File) {
         n
     }
 
-    private fun read(): List<Entry> = if (!file.exists()) emptyList() else runCatching {
-        val a = JSONArray(file.readText()); (0 until a.length()).map { decode(a.getJSONObject(it)) }
-    }.getOrElse { runCatching { file.renameTo(File(file.path + ".damaged-" + System.currentTimeMillis())) }; emptyList() }
-
-    private fun write(list: List<Entry>) {
-        file.parentFile?.mkdirs()
-        val tmp = File(file.path + ".tmp")
-        tmp.writeText(JSONArray().apply { list.forEach { put(encode(it)) } }.toString())
-        java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-            java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+    /** Sealed with the phone's key (reminder texts are private); a missing key keeps the file untouched. */
+    private fun read(): List<Entry> {
+        val text = try { org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: return emptyList() }
+            catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { throw e }   // never treated as "no reminders" and overwritten
+        return runCatching { val a = JSONArray(text); (0 until a.length()).map { decode(a.getJSONObject(it)) } }
+            .getOrElse { runCatching { file.renameTo(File(file.path + ".damaged-" + System.currentTimeMillis())) }; emptyList() }
     }
+
+    private fun write(list: List<Entry>) = org.ecangi.agent.iaaa.deepmemory.SecureJson.write(file, JSONArray().apply { list.forEach { put(encode(it)) } }.toString())
 }

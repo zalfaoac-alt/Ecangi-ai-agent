@@ -29,7 +29,7 @@ class EagleAccessibilityService : AccessibilityService() {
     private var overlay: EagleOverlay? = null
 
     override fun onServiceConnected() {
-        instance = this
+        instance = this; org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(this)   // storage fails closed in this process too
         // Turning Eagle on in Android Accessibility (behind Android's own warning) is the owner's consent
         // for screen control, so the Screen module is switched on with it; the owner can still turn it off.
         runCatching { ModuleRegistry.forApp(applicationContext).setEnabled(ScreenModule.ID, true, confirmed = true) }

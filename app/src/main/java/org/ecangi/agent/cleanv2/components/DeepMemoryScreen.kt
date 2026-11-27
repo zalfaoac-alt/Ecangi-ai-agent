@@ -121,7 +121,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Text("النسخة على هاتفك / Backup", style = MaterialTheme.typography.titleSmall)
                 Text(backupStatus(folder, hasPass))
-                (store.damaged ?: if (org.ecangi.agent.cleanv2.ChatHistoryManager.unreadable || org.ecangi.agent.iaaa.deepmemory.DeviceKey.lost) "x" else null)?.let { Text("⚠️ تعذّر فتح ملف الذاكرة؛ حُفظت نسخته جانباً. استعد من النسخة الاحتياطية. / Memory file damaged: restore from backup.", color = MaterialTheme.colorScheme.error) }
+                (store.damaged ?: if (org.ecangi.agent.cleanv2.ChatHistoryManager.unreadable || org.ecangi.agent.cleanv2.ChatHistoryManager.unwritable || org.ecangi.agent.iaaa.deepmemory.DeviceKey.lost) "x" else null)?.let { Text("⚠️ تعذّر فتح ملف الذاكرة؛ حُفظت نسخته جانباً. استعد من النسخة الاحتياطية. / Memory file damaged: restore from backup.", color = MaterialTheme.colorScheme.error) }
                 org.ecangi.agent.iaaa.deepmemory.SecureJson.setAside?.let { Text("⚠️ ملف ($it) كان تالفاً فحُفظ جانباً وبدأ من جديد. إن كان فيه ما يهمك استعد من النسخة الاحتياطية. / $it was damaged: kept aside, started fresh.", color = MaterialTheme.colorScheme.error) }
                 if (!hasPass) Text("ضع كلمة سر للنسخة الاحتياطية (8 أحرف على الأقل) واحفظها عندك: بدونها لا تُفتح النسخة على هاتف جديد. " +
                     "لا تُكتب أي نسخة قبل ذلك. / Set a backup passphrase first; keep it safe.")

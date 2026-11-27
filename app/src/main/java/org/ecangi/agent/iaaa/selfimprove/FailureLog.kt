@@ -24,11 +24,13 @@ class FailureLog(private val file: File) {
     fun all(): List<Event> {
         if (!file.exists()) return emptyList()
         return try {
-            val rows = JSONObject(file.readText()).getJSONArray("events")
+            val rows = JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: return emptyList()).getJSONArray("events")
             (0 until rows.length()).map { i ->
                 val o = rows.getJSONObject(i)
                 Event(o.getLong("time"), Kind.valueOf(o.getString("kind")), o.getString("key"), o.optString("example"))
             }
+        } catch (_: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
+            emptyList()   // key unavailable right now: kept as it is
         } catch (_: Exception) {
             StorageRecovery.moveAside(file, "improvement log")
             emptyList()
@@ -42,6 +44,7 @@ class FailureLog(private val file: File) {
         val rows = JSONArray()
         events.forEach { rows.put(JSONObject().put("time", it.time).put("kind", it.kind.name).put("key", it.key).put("example", it.example)) }
         file.parentFile?.mkdirs()
-        StorageRecovery.writeAtomically(file, JSONObject().put("v", 1).put("events", rows).toString())
+        // Holds his questions: sealed like memory; without the key the event is simply not logged.
+        runCatching { org.ecangi.agent.iaaa.deepmemory.SecureJson.write(file, JSONObject().put("v", 1).put("events", rows).toString()) }
     }
 }

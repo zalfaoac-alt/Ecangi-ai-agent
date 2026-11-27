@@ -5,7 +5,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Memory entries in a JSON file. Writes are atomic; an unreadable file is set aside
+ * Memory entries in a JSON file, sealed with the phone's key (SecureJson). Writes are atomic; an unreadable file is set aside
  * (StorageRecovery) instead of being treated as empty and overwritten.
  */
 class MemoryStore(private val file: File) {
@@ -13,7 +13,8 @@ class MemoryStore(private val file: File) {
     fun load(): List<SovereignMemory.Entry> {
         if (!file.exists()) return emptyList()
         return try {
-            val text = file.readText()
+            // Sealed like the rest of memory (an older plain file is read once and sealed on the next save).
+            val text = org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: return emptyList()
             if (text.isBlank()) return emptyList()
             val arr = JSONArray(text)
             buildList {
@@ -29,6 +30,8 @@ class MemoryStore(private val file: File) {
                     )
                 }
             }
+        } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
+            emptyList()   // the key is unavailable right now: the file is kept exactly as it is (and never overwritten)
         } catch (e: Exception) {
             StorageRecovery.moveAside(file, "The memory file")
             emptyList()
@@ -45,6 +48,6 @@ class MemoryStore(private val file: File) {
                 put("timestamp", e.timestamp)
             })
         }
-        StorageRecovery.writeAtomically(file, arr.toString())
+        org.ecangi.agent.iaaa.deepmemory.SecureJson.write(file, arr.toString())   // fails closed without the key
     }
 }

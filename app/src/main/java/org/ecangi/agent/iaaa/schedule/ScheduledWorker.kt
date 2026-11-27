@@ -49,7 +49,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         private const val ID = "schedule_id"
         private const val CHANNEL = "eagle_reminders"
 
-        fun store(context: Context) = ScheduleStore(File(context.filesDir, "schedules.json"))
+        fun store(context: Context) = ScheduleStore(File(context.filesDir, "schedules.json")).also { org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(context) }
 
         fun remind(context: Context, e: ScheduleStore.Entry) {
             val shown = notify(context, e.id, "تذكير / Reminder", e.text)

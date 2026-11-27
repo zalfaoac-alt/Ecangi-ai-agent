@@ -11,7 +11,7 @@ import javax.crypto.KeyGenerator
 class SecureJsonTest {
     @get:Rule val tmp = TemporaryFolder()
     private val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-    @After fun clear() { DeviceKey.override = null }
+    @After fun clear() { DeviceKey.override = null; DeviceKey.resetForTests() }
 
     @Test fun aPlainOldFileIsMigratedSealedAndThePreviousVersionIsSealedToo() {
         DeviceKey.override = { key }
@@ -74,5 +74,38 @@ class SecureJsonTest {
         assertTrue(runCatching { SecureJson.write(f, "{}") }.exceptionOrNull() is SecureJson.Damaged)
         DeviceKey.override = { key }
         var read = ""; SecureJson.read(f) { read = it }; assertEquals("{\"v\":1}", read)
+    }
+
+    @Test fun onThePhoneNothingIsEverWrittenInPlainText() {
+        DeviceKey.init(tmp.root)                                           // acts as the phone
+        DeviceKey.override = { null }                                      // Keystore busy / key not available right now
+        assertTrue(runCatching { SecureJson.encode("secret") }.exceptionOrNull() is SecureJson.Damaged)
+        val f = File(tmp.root, "chat.json")
+        assertTrue(runCatching { SecureJson.write(f, "{\"secret\":1}") }.exceptionOrNull() is SecureJson.Damaged)
+        assertFalse(f.exists()); assertFalse(File(f.path + ".tmp").exists())   // not even a temporary plain copy
+        DeviceKey.override = { key }
+        SecureJson.write(f, "{\"secret\":1}")
+        assertTrue(MemoryCrypto.isSealed(f.readBytes()))
+    }
+
+    @Test fun anExistingSealedFileSurvivesATemporaryKeyFailure() {
+        DeviceKey.init(tmp.root); DeviceKey.override = { key }
+        val f = File(tmp.root, "facts.json"); SecureJson.write(f, "{\"v\":1}"); val before = f.readBytes()
+        DeviceKey.override = { null }
+        assertTrue(runCatching { SecureJson.write(f, "{\"v\":2}") }.isFailure)
+        assertArrayEquals(before, f.readBytes())
+        DeviceKey.override = { key }
+        var read = ""; SecureJson.read(f) { read = it }; assertEquals("{\"v\":1}", read)
+    }
+
+    @Test fun anOldPlainFileIsMigratedOnlyWithTheKey() {
+        DeviceKey.init(tmp.root)
+        val f = File(tmp.root, "schedules.json").apply { writeText("[]") }
+        DeviceKey.override = { null }
+        assertEquals("[]", SecureJson.text(f))                              // still readable
+        assertTrue(runCatching { SecureJson.write(f, "[1]") }.isFailure)   // but never rewritten in plain text
+        assertEquals("[]", f.readText())
+        DeviceKey.override = { key }; SecureJson.write(f, "[1]")
+        assertTrue(MemoryCrypto.isSealed(f.readBytes())); assertTrue(MemoryCrypto.isSealed(File(f.path + ".prev").readBytes()))
     }
 }

@@ -22,7 +22,14 @@ object DeviceKey {
     @Volatile var lost = false
         private set
 
-    fun init(context: Context) { if (marker == null) marker = File(context.applicationContext.filesDir, "eagle_key_v1.created") }
+    fun init(context: Context) = init(context.applicationContext.filesDir)
+    /** On the phone (also used by tests to act as the phone): from now on nothing is ever written in plain text. */
+    fun init(filesDir: File) { if (marker == null) marker = File(filesDir, "eagle_key_v1.created") }
+    /** For tests only: back to "off the phone". */
+    internal fun resetForTests() { marker = null; cached = null; lost = false }
+
+    /** True on the phone (initialised): storage fails closed — no key, no write. Off a phone (unit tests): plain JSON. */
+    val onPhone get() = marker != null
 
     @Synchronized fun get(): SecretKey? {
         override?.let { return it() }

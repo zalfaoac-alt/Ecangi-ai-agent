@@ -19,7 +19,21 @@ object SecureJson {
         return try { String(MemoryCrypto.open(key, bytes), Charsets.UTF_8) } catch (e: Exception) { throw Damaged("cannot open memory file", e) }
     }
 
-    fun encode(text: String): ByteArray = text.toByteArray(Charsets.UTF_8).let { plain -> DeviceKey.get()?.let { MemoryCrypto.seal(it, plain) } ?: plain }
+    /**
+     * Sealed with the phone's key. On the phone it fails closed: when the key cannot be had right now (Keystore busy,
+     * not created, lost) nothing is written — never plain text. Only off a phone (unit tests) is plain JSON written.
+     */
+    fun encode(text: String): ByteArray = text.toByteArray(Charsets.UTF_8).let { plain ->
+        val key = DeviceKey.get()
+        when {
+            key != null -> MemoryCrypto.seal(key, plain)
+            DeviceKey.onPhone -> throw Damaged("the phone's memory key is unavailable right now: not saved (never written in plain text)")
+            else -> plain
+        }
+    }
+
+    /** The text of a store (null = no file yet). Same safety as [read]: a missing key throws, broken bytes are set aside. */
+    fun text(file: File): String? { var out: String? = null; read(file) { out = it }; return out }
 
     /** null = no file yet. Falls back to the previous good version; throws [Damaged] when neither opens. */
     fun read(file: File, parse: (String) -> Unit) {
