@@ -1,0 +1,21 @@
+package org.ecangi.agent.iaaa.schedule
+
+import android.content.Context
+import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.modules.AgentModule
+import org.ecangi.agent.iaaa.modules.ModuleRisk
+
+/** Reminders and daily tasks (a morning brief, a daily job search) with phone notifications. */
+class ScheduleModule(context: Context) : AgentModule {
+    companion object { const val ID = "schedule" }
+    override val id = ID
+    override val name = "التذكيرات والمهام اليومية / Reminders & daily tasks"
+    override val description = "Reminders at a time you choose, and daily tasks (morning brief, job alerts) sent as notifications."
+    override val risk = ModuleRisk.LOW
+    override val androidPermissions = emptyList<String>()
+    override val tools: List<NativeTool> = ScheduleTools(context.applicationContext).all
+    override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
+    override fun start() = Unit
+    override fun stop() = Unit
+}

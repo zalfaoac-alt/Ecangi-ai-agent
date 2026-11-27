@@ -1,0 +1,59 @@
+package org.ecangi.agent.iaaa.schedule
+
+import android.content.Context
+import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.ToolDefinition
+import org.ecangi.agent.iaaa.phone.PhoneIntents
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDateTime
+import kotlin.coroutines.coroutineContext
+
+/** Reminders and daily tasks the owner asks for in his own words; cancelling switches them off. */
+class ScheduleTools(private val context: Context) {
+    private fun tool(name: String, gate: Boolean, description: String, schema: String, run: (JSONObject) -> String) = object : NativeTool {
+        override val definition = ToolDefinition(name, description, JSONObject(schema))
+        override suspend fun execute(arguments: JSONObject): String = when {
+            ScreenPolicy.stopped.get() -> ScreenPolicy.error("STOPPED_BY_OWNER", "The owner pressed Stop.")
+            gate && coroutineContext[ScheduledWorker.Companion.ScheduledRun.Key] != null -> ScreenPolicy.error("PERMISSION_DENIED",
+                "A scheduled run cannot create, change or cancel schedules.")
+            gate && !PhoneIntents.ownerAsked(name, coroutineContext[PhoneIntents.Owner]) -> ScreenPolicy.error("PERMISSION_DENIED",
+                "The owner's message did not ask for this. Tell him what you would do and let him ask for it.")
+            else -> run(arguments)
+        }
+    }
+
+    private val store get() = ScheduledWorker.store(context)
+
+    val all: List<NativeTool> = listOf(
+        tool("remind_at", true, "Remind the owner with a phone notification at a local date and time (2026-12-03T09:30).",
+            """{"type":"object","properties":{"when":{"type":"string"},"text":{"type":"string"}},"required":["when","text"]}""") { a ->
+            val at = runCatching { LocalDateTime.parse(a.optString("when").trim()) }.getOrNull()
+                ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "when must look like 2026-12-03T09:30")
+            if (!at.isAfter(LocalDateTime.now())) return@tool ScreenPolicy.error("INVALID_ARGUMENT", "that time has passed")
+            val e = store.add(false, at.toString().take(16), a.optString("text"))
+            ScheduledWorker.plan(context, e)
+            JSONObject().put("reminder", e.id).put("at", e.time).toString()
+        },
+        tool("schedule_daily", true, "Every day at HH:MM, run the owner's instruction (e.g. weather and dollar rate) and notify him the answer.",
+            """{"type":"object","properties":{"time":{"type":"string"},"instruction":{"type":"string"}},"required":["time","instruction"]}""") { a ->
+            ScheduleStore.timeOfDay(a.optString("time")) ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "time must be HH:MM")
+            val instruction = a.optString("instruction").trim()
+            if (instruction.isEmpty()) return@tool ScreenPolicy.error("INVALID_ARGUMENT", "instruction is missing")
+            val e = store.add(true, a.optString("time").trim(), instruction)
+            ScheduledWorker.plan(context, e)
+            JSONObject().put("daily_task", e.id).put("time", e.time).toString()
+        },
+        tool("list_schedules", false, "List the owner's reminders and daily tasks (with the last result of each daily task).",
+            """{"type":"object","properties":{}}""") { _ ->
+            JSONObject().put("schedules", JSONArray().apply { store.all().forEach { put(ScheduleStore.encode(it).apply { put("lastResult", optString("lastResult").take(300)) }) } }).toString()
+        },
+        tool("cancel_schedule", true, "Switch off one reminder or daily task by its id (it is kept, not deleted).",
+            """{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}""") { a ->
+            val e = store.update(a.optString("id")) { it.copy(enabled = false) } ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "unknown id")
+            ScheduledWorker.plan(context, e)
+            JSONObject().put("switched_off", e.id).toString()
+        }
+    )
+}

@@ -1,0 +1,28 @@
+package org.ecangi.agent.iaaa.schedule
+
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+class ScheduleStoreTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    @Test fun dailyTimesRollToTomorrow() {
+        val now = LocalDateTime.of(2026, 11, 27, 13, 0)
+        assertEquals(LocalDateTime.of(2026, 11, 28, 7, 0), ScheduleStore.nextDaily(now, LocalTime.of(7, 0)))
+        assertEquals(LocalDateTime.of(2026, 11, 27, 18, 30), ScheduleStore.nextDaily(now, LocalTime.of(18, 30)))
+        assertEquals(LocalTime.of(7, 5), ScheduleStore.timeOfDay("7:05"))
+    }
+
+    @Test fun cancellingKeepsTheEntry() {
+        val s = ScheduleStore(File(tmp.root, "s.json"))
+        val e = s.add(true, "07:00", "الطقس وسعر الدولار")
+        s.update(e.id) { it.copy(enabled = false) }
+        val again = ScheduleStore(File(tmp.root, "s.json")).all()
+        assertEquals(1, again.size); assertFalse(again[0].enabled)
+    }
+}
