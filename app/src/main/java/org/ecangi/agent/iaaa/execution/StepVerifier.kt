@@ -21,10 +21,10 @@ object StepVerifier {
         val json = runCatching { JSONObject(out) }.getOrNull()
         return when (tool) {
             "web_search" -> if ((json?.optJSONArray("results")?.length() ?: 0) > 0) ok("results found") else Verdict(false, "no search results")
-            "read_web_page" -> if (json?.optString("sourceId").isNullOrBlank()) Verdict(false, "page not read") else ok("page read")
+            "read_web_page" -> if (json == null || json.isNull("sourceId") || json.optString("sourceId").isBlank()) Verdict(false, "page not read") else ok("page read")
             "arithmetic" -> if (Regex("-?\\d").containsMatchIn(out)) ok("computed") else Verdict(false, "no number in the result")
-            "save_to_file" -> if (Regex("(?i)saved|حُفظ|حفظ|enregistr").containsMatchIn(out)) ok("file saved") else Verdict(false, "no confirmation that the file was saved")
-            else -> if (json?.optBoolean("ok", true) == false || json?.has("error") == true) Verdict(false, json.optString("error").ifBlank { "the tool said it failed" })
+            "save_to_file" -> if (json?.optBoolean("saved") == true) ok("file saved") else Verdict(false, "no confirmation that the file was saved")
+            else -> if (json?.optBoolean("ok", true) == false || json?.has("error") == true) Verdict(false, json!!.optString("error").ifBlank { "the tool said it failed" })
                 else ok("tool output received")
         }
     }

@@ -18,7 +18,8 @@ class StepVerifierTest {
         assertTrue(StepVerifier.verify("read_web_page", true, """{"sourceId":"s1","text":"..."}""").ok)
         assertFalse(StepVerifier.verify("read_web_page", true, """{"error":"blocked"}""").ok)
         assertTrue(StepVerifier.verify("arithmetic", true, "42").ok)
-        assertTrue(StepVerifier.verify("save_to_file", true, "Saved to phones.md").ok)
+        assertTrue(StepVerifier.verify("save_to_file", true, """{"saved":true,"filename":"phones.md"}""").ok)
+        assertFalse(StepVerifier.verify("read_web_page", true, """{"httpCode":403,"sourceId":null,"text":""}""").ok)
         assertFalse(StepVerifier.verify("save_to_file", true, "I wrote it").ok)       // no confirmation from the tool
         assertFalse(StepVerifier.verify("set_alarm", true, """{"error":"no clock app"}""").ok)
     }
