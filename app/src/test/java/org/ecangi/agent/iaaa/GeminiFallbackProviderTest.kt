@@ -28,7 +28,14 @@ class GeminiFallbackProviderTest {
 
     @Test fun eaglesOwnBadRequestsDoNotFallBack() {
         assertFalse(GeminiFallbackProvider.fallsBack(IOException("DeepSeek HTTP 400: bad")))
-        assertTrue(GeminiFallbackProvider.fallsBack(java.net.UnknownHostException("api.deepseek.com")))
+        assertFalse(GeminiFallbackProvider.fallsBack(java.net.UnknownHostException("api.deepseek.com")))
+        assertFalse(GeminiFallbackProvider.fallsBack(IOException("DeepSeek HTTP 503"), transientSoFar = 1))
+        assertTrue(GeminiFallbackProvider.fallsBack(IOException("DeepSeek HTTP 503"), transientSoFar = 3))
+    }
+
+    @Test fun privateToolResultsNeverGoToGemini() {
+        val m = JSONArray(msgs.toString()).put(JSONObject().put("role", "tool").put("content", "dentist at 5pm"))
+        assertFalse(GeminiFallbackProvider.request(m).contains("dentist"))
     }
 
     @Test fun requestKeepsSystemAndTurns() {

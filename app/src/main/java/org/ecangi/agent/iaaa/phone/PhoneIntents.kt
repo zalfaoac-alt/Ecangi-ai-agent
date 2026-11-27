@@ -44,6 +44,15 @@ object PhoneIntents {
         companion object Key : kotlin.coroutines.CoroutineContext.Key<Owner>
     }
 
+    /** Marks a run nobody is watching (a daily task): it may answer, never act on the phone or change schedules. */
+    object Unattended : kotlin.coroutines.AbstractCoroutineContextElement(UnattendedKey)
+    object UnattendedKey : kotlin.coroutines.CoroutineContext.Key<Unattended>
+
+    /** The gate every phone action uses: the owner is present and his own words asked for it. */
+    suspend fun allowed(tool: String): Boolean = kotlin.coroutines.coroutineContext.let {
+        it[UnattendedKey] == null && ownerAsked(tool, it[Owner])
+    }
+
     private const val A = "(?<!\\p{L})"
     private val ASKED = mapOf(
         "set_alarm" to Regex("(?i)$A(?:المنب[ّ]?ه|منب[ّ]?ه|نب[ّ]?هني|فيقني|فيّقني|صحيني|صحّيني|قيمني|قيّمني)|\\balarm\\b|\\bwake me\\b|\\bréveil\\b|\\bréveille-moi\\b"),

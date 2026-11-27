@@ -22,7 +22,7 @@ class PhoneActionTools(private val context: Context) {
         override suspend fun execute(arguments: JSONObject): String = when {
             ScreenPolicy.stopped.get() -> ScreenPolicy.error("STOPPED_BY_OWNER", "The owner pressed Stop.")
             // Text read from a page or file can never trigger a phone action: only the owner's own words can.
-            !PhoneIntents.ownerAsked(name, kotlin.coroutines.coroutineContext[PhoneIntents.Owner]) -> ScreenPolicy.error("PERMISSION_DENIED",
+            !PhoneIntents.allowed(name) -> ScreenPolicy.error("PERMISSION_DENIED",
                 "The owner's message did not ask for this. Tell him what you would do and let him ask for it.")
             else -> run(arguments)
         }

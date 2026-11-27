@@ -90,7 +90,7 @@ object ChatTurn {
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id)))
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json"))
-        ScreenPolicy.resume() // a new request from the owner clears the floating Stop
+        if (kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.UnattendedKey] == null) ScreenPolicy.resume() // owner's new request clears Stop
         val question = ActionPolicy.userQuestion(prompt)
         if (DeepAnalysis.isDeep(question) && !prompt.startsWith("User question: ")) {
             val deep = try { DeepResearchEngine(provider, web, readWeb, preferOriginal = ::preferOriginal,

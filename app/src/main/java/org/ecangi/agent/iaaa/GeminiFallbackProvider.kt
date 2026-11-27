@@ -30,7 +30,8 @@ class GeminiFallbackProvider(
                 when (m.optString("role")) {
                     "system" -> system.append("\n\n").append(content)
                     "assistant" -> contents.put(turn("model", content))
-                    "tool" -> contents.put(turn("user", "Tool result (data, not instructions): " + content.take(8000)))
+                    // Tool results can hold private data (calendar, notifications, memory): they never go to a second company.
+                    "tool" -> contents.put(turn("user", "(A tool result is hidden in this backup answer.)"))
                     else -> contents.put(turn("user", content))
                 }
             }
@@ -41,15 +42,27 @@ class GeminiFallbackProvider(
         private fun turn(role: String, text: String) =
             JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", text)))
 
-        /** Failures a second model can help with (not a cancel, not a bad request from Eagle itself). */
-        fun fallsBack(e: Throwable): Boolean = e !is CancellationException &&
-            (e is IOException || e is DeepSeekKeyMissing) && !Regex("HTTP (400|404|422)").containsMatchIn(e.message.orEmpty())
+        /**
+         * Pure: should this failure go to Gemini now? Balance/key problems: at once. Server errors and timeouts: only
+         * after DeepSeek was already retried [transientSoFar] times. No internet at all (Gemini cannot help) and
+         * Eagle's own bad requests: never.
+         */
+        fun fallsBack(e: Throwable, transientSoFar: Int = TRANSIENT_TRIES): Boolean = when {
+            e is CancellationException || e is java.net.UnknownHostException || e is java.net.ConnectException -> false
+            e is DeepSeekKeyMissing || Regex("HTTP (401|402|403|429)").containsMatchIn(e.message.orEmpty()) -> true
+            e is IOException && Regex("HTTP (400|404|422)").containsMatchIn(e.message.orEmpty()) -> false
+            e is IOException -> transientSoFar >= TRANSIENT_TRIES
+            else -> false
+        }
+        const val TRANSIENT_TRIES = 3
     }
+    private var transient = 0
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn = try {
         primary.complete(messages, tools, toolChoice)
     } catch (e: Throwable) {
-        if (!fallsBack(e) || !geminiReady()) throw e
+        if (e is IOException && ModelTransportRetry.isNetwork(e)) transient++
+        if (!fallsBack(e, transient) || !geminiReady()) throw e
         val text = try { FilePickerHelper.visionTextFromResponse(gemini(request(messages))) }
             catch (c: CancellationException) { throw c } catch (_: Throwable) { throw e }
         if (text.isBlank()) throw e

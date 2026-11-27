@@ -1,10 +1,13 @@
 package org.ecangi.agent.iaaa.schedule
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -12,38 +15,61 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.DenyAllAuthorizations
 import org.ecangi.agent.iaaa.MemoryProvider
+import org.ecangi.agent.iaaa.phone.PhoneIntents
 import java.io.File
-import java.time.Duration
 import java.time.LocalDateTime
-import java.util.concurrent.TimeUnit
+import java.time.ZoneId
 
-/** Runs one reminder or one daily task at its time and shows the result as a notification. */
+/**
+ * The phone's alarm clock wakes Eagle at the planned minute (exact when Android allows it, otherwise as close as
+ * the phone permits); the receiver hands the run to WorkManager. Plans are rebuilt when the phone restarts and
+ * whenever Eagle opens, so a missed run never ends a daily task.
+ */
 class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    class Alarm : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == "android.intent.action.MY_PACKAGE_REPLACED") {
+                planAll(context); return
+            }
+            val id = intent.getStringExtra(ID) ?: return
+            WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id", ExistingWorkPolicy.KEEP,
+                OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id)).build())
+        }
+    }
+
     companion object {
         private const val ID = "schedule_id"
         private const val CHANNEL = "eagle_reminders"
 
-        /** Marks a scheduled run: it may answer, but never create, change or cancel schedules (no loops). */
-        object ScheduledRun : kotlin.coroutines.AbstractCoroutineContextElement(Key) {
-            object Key : kotlin.coroutines.CoroutineContext.Key<ScheduledRun>
-        }
-
         fun store(context: Context) = ScheduleStore(File(context.filesDir, "schedules.json"))
 
-        /** (Re)plans the next run of an entry; a switched-off entry is cancelled. */
+        /** Pure: when an entry should run next (null = switched off or unreadable). */
+        fun nextRun(e: ScheduleStore.Entry, now: LocalDateTime): LocalDateTime? = when {
+            !e.enabled -> null
+            e.daily -> ScheduleStore.timeOfDay(e.time)?.let { ScheduleStore.nextDaily(now, it) }
+            else -> runCatching { LocalDateTime.parse(e.time) }.getOrNull()
+        }
+
+        private fun pending(context: Context, id: String) = PendingIntent.getBroadcast(context, id.hashCode(),
+            Intent(context, Alarm::class.java).putExtra(ID, id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
         fun plan(context: Context, e: ScheduleStore.Entry, now: LocalDateTime = LocalDateTime.now()) {
-            val wm = WorkManager.getInstance(context)
-            val name = "eagle-schedule-" + e.id
-            if (!e.enabled) { wm.cancelUniqueWork(name); return }
-            val at = if (e.daily) ScheduleStore.timeOfDay(e.time)?.let { ScheduleStore.nextDaily(now, it) }
-                else runCatching { LocalDateTime.parse(e.time) }.getOrNull()
-            if (at == null) return
-            val delay = Duration.between(now, at).toMillis().coerceAtLeast(0)
-            wm.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<ScheduledWorker>()
-                .setInitialDelay(delay, TimeUnit.MILLISECONDS).setInputData(workDataOf(ID to e.id)).build())
+            val alarms = context.getSystemService(AlarmManager::class.java) ?: return
+            val at = nextRun(e, now) ?: run { alarms.cancel(pending(context, e.id)); return }
+            val millis = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()  // daylight saving included
+            val exact = android.os.Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
+            if (exact) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending(context, e.id))
+            else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending(context, e.id))
+        }
+
+        /** Re-plans every switched-on entry; a one-time reminder whose minute passed while the phone was off fires now. */
+        fun planAll(context: Context) = runCatching {
+            val now = LocalDateTime.now()
+            store(context).all().filter { it.enabled }.forEach { plan(context, it, now) }
         }
 
         fun notificationsAllowed(context: Context): Boolean =
@@ -69,20 +95,26 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val ctx = applicationContext
         val s = store(ctx)
         val e = s.get(id)?.takeIf { it.enabled } ?: return Result.success()
+        val stamp = LocalDateTime.now().toString().take(16)
         if (!e.daily) {
             notify(ctx, e.id, "تذكير / Reminder", e.text)
-            s.update(e.id) { it.copy(enabled = false, lastRun = LocalDateTime.now().toString().take(16)) }
+            s.update(e.id) { it.copy(enabled = false, lastRun = stamp) }
             return Result.success()
         }
-        val answer = runCatching {
-            val memory = MemoryProvider.getOrInit { File(ctx.filesDir, "sovereign_memory.json") }
-            val reply = kotlinx.coroutines.withContext(ScheduledRun) {
-                org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, DenyAllAuthorizations(), e.text, emptyList())
-            }
-            org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { "تعذّر الرد ($it)" }, question = e.text).message.content
-        }.getOrElse { "تعذّر تنفيذ المهمة: " + it.javaClass.simpleName }
-        notify(ctx, e.id, "Eagle — " + e.text.take(60), answer)
-        s.update(e.id) { it.copy(lastRun = LocalDateTime.now().toString().take(16), lastResult = answer.take(4000)) }?.let { plan(ctx, it) }
+        try {
+            val answer = try {
+                val memory = MemoryProvider.getOrInit { File(ctx.filesDir, "sovereign_memory.json") }
+                val reply = kotlinx.coroutines.withContext(PhoneIntents.Unattended) {
+                    org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, DenyAllAuthorizations(), e.text, emptyList())
+                }
+                org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { "تعذّر الرد ($it)" }, question = e.text).message.content
+            } catch (c: CancellationException) { return Result.success() }  // the owner pressed Stop: no false error notice
+            catch (t: Throwable) { "تعذّر تنفيذ المهمة: " + t.javaClass.simpleName }
+            notify(ctx, e.id, "Eagle — " + e.text.take(60), answer)
+            s.update(e.id) { it.copy(lastRun = stamp, lastResult = answer.take(4000)) }
+        } finally {
+            s.get(e.id)?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }  // tomorrow's run, whatever happened today
+        }
         return Result.success()
     }
 }

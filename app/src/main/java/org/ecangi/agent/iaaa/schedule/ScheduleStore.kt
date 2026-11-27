@@ -16,6 +16,7 @@ class ScheduleStore(private val file: File) {
                      val enabled: Boolean = true, val lastRun: String = "", val lastResult: String = "")
 
     companion object {
+        private val LOCK = Any()
         fun timeOfDay(s: String): LocalTime? = runCatching { LocalTime.parse(s.trim().padStart(5, '0')) }.getOrNull()
 
         /** Next time a daily entry runs, strictly after [now]. */
@@ -29,18 +30,19 @@ class ScheduleStore(private val file: File) {
             o.optBoolean("enabled", true), o.optString("lastRun"), o.optString("lastResult"))
     }
 
-    @Synchronized fun all(): List<Entry> = read()
-    @Synchronized fun get(id: String): Entry? = read().firstOrNull { it.id == id }
+    fun all(): List<Entry> = synchronized(LOCK) { read() }
+    fun get(id: String): Entry? = synchronized(LOCK) { read().firstOrNull { it.id == id } }
 
-    @Synchronized fun add(daily: Boolean, time: String, text: String): Entry =
+    fun add(daily: Boolean, time: String, text: String): Entry = synchronized(LOCK) {
         Entry(UUID.randomUUID().toString().take(8), daily, time, text.trim()).also { write(read() + it) }
+    }
 
-    @Synchronized fun update(id: String, change: (Entry) -> Entry): Entry? {
+    fun update(id: String, change: (Entry) -> Entry): Entry? = synchronized(LOCK) {
         val list = read()
-        val e = list.firstOrNull { it.id == id } ?: return null
+        val e = list.firstOrNull { it.id == id } ?: return@synchronized null
         val n = change(e)
         write(list.map { if (it.id == id) n else it })
-        return n
+        n
     }
 
     private fun read(): List<Entry> = if (!file.exists()) emptyList() else runCatching {

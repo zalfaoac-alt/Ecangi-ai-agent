@@ -11,4 +11,12 @@ class ScheduleToolsTest {
         assertTrue(PhoneIntents.ownerAsked("cancel_schedule", PhoneIntents.Owner("الغي التذكير اليومي")))
         assertFalse(PhoneIntents.ownerAsked("schedule_daily", PhoneIntents.Owner("ما هو الطقس اليوم؟")))
     }
+
+    @Test fun anUnattendedDailyRunCannotActOnThePhone() = kotlinx.coroutines.runBlocking {
+        kotlinx.coroutines.withContext(PhoneIntents.Owner("كل يوم الساعة 8 ذكرني بالدوا") + PhoneIntents.Unattended) {
+            assertFalse(PhoneIntents.allowed("remind_at"))
+            assertFalse(PhoneIntents.allowed("set_alarm"))
+        }
+        kotlinx.coroutines.withContext(PhoneIntents.Owner("ذكرني بكرا الساعة 9")) { assertTrue(PhoneIntents.allowed("remind_at")) }
+    }
 }

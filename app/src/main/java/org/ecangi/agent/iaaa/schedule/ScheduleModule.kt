@@ -15,6 +15,7 @@ class ScheduleModule(context: Context) : AgentModule {
     override val risk = ModuleRisk.LOW
     override val androidPermissions = emptyList<String>()
     override val tools: List<NativeTool> = ScheduleTools(context.applicationContext).all
+    init { ScheduledWorker.planAll(context.applicationContext) }  // Eagle opened: nothing planned is ever left behind
     override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
     override fun start() = Unit
     override fun stop() = Unit

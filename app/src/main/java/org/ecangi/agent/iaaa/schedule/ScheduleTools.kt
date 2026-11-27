@@ -8,7 +8,6 @@ import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDateTime
-import kotlin.coroutines.coroutineContext
 
 /** Reminders and daily tasks the owner asks for in his own words; cancelling switches them off. */
 class ScheduleTools(private val context: Context) {
@@ -16,9 +15,7 @@ class ScheduleTools(private val context: Context) {
         override val definition = ToolDefinition(name, description, JSONObject(schema))
         override suspend fun execute(arguments: JSONObject): String = when {
             ScreenPolicy.stopped.get() -> ScreenPolicy.error("STOPPED_BY_OWNER", "The owner pressed Stop.")
-            gate && coroutineContext[ScheduledWorker.Companion.ScheduledRun.Key] != null -> ScreenPolicy.error("PERMISSION_DENIED",
-                "A scheduled run cannot create, change or cancel schedules.")
-            gate && !PhoneIntents.ownerAsked(name, coroutineContext[PhoneIntents.Owner]) -> ScreenPolicy.error("PERMISSION_DENIED",
+            gate && !PhoneIntents.allowed(name) -> ScreenPolicy.error("PERMISSION_DENIED",
                 "The owner's message did not ask for this. Tell him what you would do and let him ask for it.")
             else -> run(arguments).let { out ->
                 if (!gate || name == "cancel_schedule" || ScheduledWorker.notificationsAllowed(context)) out

@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Reminders ring on time (the owner's own app, not on Play): exact alarms and re-planning after a restart. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
@@ -68,6 +72,12 @@
         </provider>
         <receiver android:name="org.ecangi.agent.iaaa.BackgroundTaskStopReceiver"
             android:exported="false" />
+        <receiver android:name="org.ecangi.agent.iaaa.schedule.ScheduledWorker$Alarm" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <service android:name="org.ecangi.agent.iaaa.screen.EagleAccessibilityService"
             android:label="Eagle"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.cleanv2.CleanChatActivity
@@ -30,7 +31,7 @@ class ModulesEndToEndTest : InstrumentationBase() {
         val all = compose.onAllNodes(isToggleable())
         val count = all.fetchSemanticsNodes().size
         check(count > 0) { "No toggleable node found" }
-        return all[count - 1]
+        return all[count - 1].performScrollTo()
     }
 
     private fun fixtureModule(id: String) = object : AgentModule {
@@ -79,11 +80,11 @@ class ModulesEndToEndTest : InstrumentationBase() {
         awaitText("إيقاف كل الوحدات")
         assertTrue(registry().isEnabled(id))
         EmulatorEvidence.capture("05_activated_after_confirmation")
-        compose.onNodeWithText("إيقاف كل الوحدات").performClick()
+        compose.onNodeWithText("إيقاف كل الوحدات").performScrollTo().performClick()
         assertFalse(registry().isEnabled(id))
         lastToggle().assertIsOff()
         EmulatorEvidence.capture("06_all_modules_disabled")
-        compose.onNodeWithText("سجل الإجراءات").performClick()
+        compose.onNodeWithText("سجل الإجراءات").performScrollTo().performClick()
         awaitText("stop_all")
         EmulatorEvidence.capture("07_audit_stop_all_visible")
     }

@@ -24,6 +24,10 @@ class PersonalDataTest {
         assertTrue(PersonalData.isSecretNotification("Your verification code is 482913"))
         assertTrue(PersonalData.isSecretNotification("رمز التحقق الخاص بك 5521"))
         assertTrue(PersonalData.isSecretNotification("483920 is your WhatsApp code"))
+        assertTrue(PersonalData.isSecretNotification("Your WhatsApp code: 123-456"))
+        assertTrue(PersonalData.isSecretNotification("one-time password is 482913"))
+        assertTrue(PersonalData.isSecretNotification("رمز التحقق ٤٨٢٩١٣"))
+        assertTrue(PersonalData.isSecretNotification("USD 50 debited from your card"))
         assertFalse(PersonalData.isSecretNotification("Sami: see you at 7 tonight"))
         assertFalse(PersonalData.isSecretNotification("Your order 2026 has shipped"))
     }

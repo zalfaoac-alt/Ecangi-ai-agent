@@ -12,6 +12,8 @@ object AppLock {
     private const val PREFS = "eagle_lock"
     private const val KEY = "enabled"
     const val GRACE_MS = 60_000L
+    /** When Eagle last went to the background, for the whole app (turning the phone or split screen keeps it). */
+    @Volatile var awaySince: Long? = null
 
     fun enabled(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
     fun setEnabled(context: Context, on: Boolean) {

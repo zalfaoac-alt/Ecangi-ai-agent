@@ -19,16 +19,17 @@ class EagleNotificationListener : NotificationListenerService() {
         @Volatile var connected = false
             private set
 
-        @Synchronized fun remember(pkg: String, app: String, title: String, text: String, at: Long) {
+        @Synchronized fun remember(pkg: String, app: String, title: String, text: String, at: Long, key: String = "") {
             if (ScreenPolicy.isBlockedPackage(pkg) || ScreenPolicy.isBlockedPackage(app)) return
             if (PersonalData.isSecretNotification("$title $text")) return
             if (title.isBlank() && text.isBlank()) return
-            recentItems.addFirst(JSONObject().put("app", app).put("title", title.take(200)).put("text", text.take(500))
+            if (key.isNotEmpty()) recentItems.removeIf { it.optString("key") == key }  // an updated notification replaces itself
+            recentItems.addFirst(JSONObject().put("key", key).put("app", app).put("title", title.take(200)).put("text", text.take(500))
                 .put("time", PersonalData.localTime(at)))
             while (recentItems.size > KEEP) recentItems.removeLast()
         }
 
-        @Synchronized fun recent(limit: Int): JSONArray = JSONArray().apply { recentItems.take(limit).forEach { put(it) } }
+        @Synchronized fun recent(limit: Int): JSONArray = JSONArray().apply { recentItems.take(limit).forEach { put(JSONObject(it.toString()).apply { remove("key") }) } }
     }
 
     override fun onListenerConnected() { connected = true }
@@ -37,10 +38,12 @@ class EagleNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val n = sbn ?: return
         if (n.packageName == packageName) return
+        val flags = n.notification?.flags ?: return
+        if (flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_GROUP_SUMMARY) != 0) return  // music, downloads, summaries
         val extras = n.notification?.extras ?: return
         val app = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(n.packageName, 0)).toString() }
             .getOrDefault(n.packageName)
         remember(n.packageName, app, extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
-            extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(), n.postTime)
+            extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(), n.postTime, n.key)
     }
 }
