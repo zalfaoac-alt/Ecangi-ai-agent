@@ -159,7 +159,7 @@ object ChatTurn {
 
     /** The app's reviewer: citation revision, plus the independent critic for long research reports (R1). */
     fun reviewerFor(provider: LLMProvider, question: String): suspend (String, List<ToolExecutionRecord>) -> String? = { text, records ->
-        listOfNotNull(review(text, records).takeUnless { org.ecangi.agent.iaaa.cite.TranslationRequest.isRequest(question) },
+        listOfNotNull(org.ecangi.agent.iaaa.cite.TranslationRequest.let { t -> if (t.isRequest(question)) t.review(question, text) else review(text, records) },
             if (DeepAnalysis.isDeep(question)) deepCritique(provider, text, records) else null)
             .takeIf { it.isNotEmpty() }?.joinToString("\n\n")
     }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the agent's output folder can be shared with other apps (Share a CV PDF to WhatsApp or e-mail). -->
+<paths>
+    <files-path name="outputs" path="agent_outputs/" />
+</paths>

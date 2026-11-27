@@ -9,4 +9,36 @@ object TranslationRequest {
     private val ASK = Regex("(?i)(?:ترجم|ترجمي|ترجمة|ترجمه|translate|translation|tradui|traduction|traduire)")
 
     fun isRequest(question: String): Boolean = ASK.containsMatchIn(question)
+
+    private val TO_EN = Regex("(?i)(?:الإنجليزية|الانجليزية|الإنجليزيه|الانجليزيه|الإنكليزية|الانكليزية|English|anglais)")
+    private val TO_FR = Regex("(?i)(?:الفرنسية|الفرنسيه|French|français|francais)")
+    private val TO_AR = Regex("(?i)(?:العربية|العربيه|Arabic|arabe)")
+
+    /** The language asked for ("into English" → "en"); null when the owner named none or several. */
+    fun target(question: String): String? {
+        val hits = listOfNotNull("en".takeIf { TO_EN.containsMatchIn(question) }, "fr".takeIf { TO_FR.containsMatchIn(question) },
+            "ar".takeIf { TO_AR.containsMatchIn(question) })
+        return hits.singleOrNull()
+    }
+
+    fun arabicShare(text: String): Double {
+        val arabic = text.count { it in '\u0600'..'\u06FF' }
+        val latin = text.count { it in 'A'..'Z' || it in 'a'..'z' || it in 'À'..'ÿ' }
+        return if (arabic + latin == 0) 0.0 else arabic.toDouble() / (arabic + latin)
+    }
+
+    /**
+     * A translation that came back in the wrong script (the model copied the original) gets one more round
+     * with a plain instruction. null = the translation looks right, or the target is unknown.
+     */
+    fun review(question: String, raw: String): String? {
+        val target = target(question) ?: return null
+        val answer = (AnswerEnvelopeParser.parse(raw) as? AnswerEnvelopeParser.Parsed.Ok)?.envelope?.answer ?: raw
+        val share = arabicShare(answer)
+        val wrong = if (target == "ar") share < 0.5 else share > 0.2
+        if (!wrong) return null
+        val name = mapOf("en" to "English", "fr" to "French", "ar" to "Arabic")[target]
+        return "Your answer repeats the original text instead of translating it. Translate the whole text into $name now: " +
+            "one short introduction in the owner's language, then the complete translation entirely in $name. Answer with the same JSON envelope."
+    }
 }

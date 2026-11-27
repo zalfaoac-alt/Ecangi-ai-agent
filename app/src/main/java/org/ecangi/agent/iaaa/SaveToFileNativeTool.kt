@@ -6,12 +6,14 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 
-/** Sandboxed text-file output. Register as APPROVAL_REQUIRED, never READ_ONLY. */
+/** Sandboxed text or PDF output (a .pdf name gets a formatted A4 document). Register as APPROVAL_REQUIRED, never READ_ONLY. */
 class SaveToFileNativeTool(context: Context) : NativeTool {
     private val root = File(context.applicationContext.filesDir, "agent_outputs")
     override val definition = ToolDefinition(
         "save_to_file",
-        "Save a UTF-8 text result in private app storage. Requires explicit user approval.",
+        "Save a result as a file the owner can export or share. A name ending in .pdf makes a formatted A4 document " +
+            "(use it for a CV, letter or report: '# ' title, '## ' headings, '- ' bullets); .txt keeps plain text. " +
+            "Requires explicit user approval.",
         JSONObject("""{"type":"object","properties":{"filename":{"type":"string"},"content":{"type":"string"}},"required":["filename","content"],"additionalProperties":false}""")
     )
 
@@ -19,7 +21,7 @@ class SaveToFileNativeTool(context: Context) : NativeTool {
         require(arguments.length() == 2 && arguments.has("filename") && arguments.has("content"))
         val filename = arguments.getString("filename")
         val content = arguments.getString("content")
-        require(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,79}\\.txt").matches(filename))
+        require(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,79}\\.(txt|pdf)").matches(filename))
         require(filename != ".." && !filename.startsWith("."))
         require(content.toByteArray(Charsets.UTF_8).size <= 256_000)
         check(root.isDirectory || root.mkdirs()) { "Output directory unavailable" }
@@ -30,7 +32,7 @@ class SaveToFileNativeTool(context: Context) : NativeTool {
         val created = target.createNewFile()
         check(created) { "File creation failed" }
         try {
-            target.writeText(content, Charsets.UTF_8)
+            if (filename.endsWith(".pdf")) PdfText.write(content, target) else target.writeText(content, Charsets.UTF_8)
         } catch (e: Exception) {
             target.delete()
             throw e

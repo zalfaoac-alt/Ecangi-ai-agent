@@ -89,6 +89,12 @@ class ModuleRegistry(
         return success
     }
 
+    /** A low-risk module the owner has never switched either way starts on; his later choice always wins. */
+    @Synchronized fun enableByDefault(id: String) {
+        val module = modules[id] ?: return
+        if (module.risk == ModuleRisk.LOW && id !in saved) setEnabled(id, true)
+    }
+
     @Synchronized fun isEnabled(id: String): Boolean = saved[id] == true && id in modules
     @Synchronized fun ownerOfTool(name: String): String? = modules.values.firstOrNull {
         module -> module.tools.any { it.definition.name == name }
@@ -140,7 +146,12 @@ class ModuleRegistry(
                 ModuleAuditLog(File(context.filesDir, "agent_modules_audit.jsonl")),
                 cancelTag = { WorkManager.getInstance(context).cancelAllWorkByTag(it) },
                 permissionGranted = { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-            ).also { shared = it; it.register(org.ecangi.agent.iaaa.screen.ScreenModule(context)) }
+            ).also {
+                shared = it
+                it.register(org.ecangi.agent.iaaa.screen.ScreenModule(context))
+                it.register(org.ecangi.agent.iaaa.phone.PhoneModule(context))
+                it.enableByDefault(org.ecangi.agent.iaaa.phone.PhoneModule.ID)
+            }
         }
     }
 }

@@ -1,7 +1,6 @@
 package org.ecangi.agent.iaaa.cite
 
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.*
 import org.junit.Test
 
 class TranslationRequestTest {
@@ -12,5 +11,24 @@ class TranslationRequestTest {
 
     @Test fun otherQuestionsAreNot() {
         listOf("ما هي فرص العمل في لبنان؟", "open the camera").forEach { assertFalse(it, TranslationRequest.isRequest(it)) }
+    }
+
+    @Test fun theTargetLanguageIsRead() {
+        assertEquals("en", TranslationRequest.target("ترجم السيره الذاتيه الى الانجليزيه"))
+        assertEquals("fr", TranslationRequest.target("Traduis en français : hello"))
+        assertEquals("ar", TranslationRequest.target("translate this into Arabic"))
+        assertNull(TranslationRequest.target("translate this"))
+    }
+
+    @Test fun anEchoedOriginalIsSentBackForTranslation() {
+        val echoed = "إليك الترجمة: «نعتذر عن التأخير في تسليم الشحنة بسبب إضراب العمال في المرفأ»"
+        assertNotNull(TranslationRequest.review("ترجم إلى الإنجليزية", echoed))
+        assertNull(TranslationRequest.review("ترجم إلى الإنجليزية", "إليك الترجمة: We apologise for the delay in delivering the shipment due to the dock workers' strike."))
+        assertNull(TranslationRequest.review("translate this", "نص عربي"))
+    }
+
+    @Test fun anEnvelopeIsReadForItsAnswer() {
+        val raw = "{\"mode\":\"chat\",\"answer\":\"Voici : La réunion est déplacée à jeudi à 10 h.\",\"citations\":[]}"
+        assertNull(TranslationRequest.review("Traduis en français", raw))
     }
 }

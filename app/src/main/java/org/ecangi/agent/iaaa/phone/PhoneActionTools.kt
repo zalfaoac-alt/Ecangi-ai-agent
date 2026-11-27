@@ -1,0 +1,86 @@
+package org.ecangi.agent.iaaa.phone
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.AlarmClock
+import android.provider.CalendarContract
+import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.ToolDefinition
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.json.JSONObject
+
+/**
+ * Alarm, timer, calendar event, message, call and directions, done the way Gemini does them on Android:
+ * the phone's own app opens with everything filled in, and the owner confirms (save, send, call). Nothing is
+ * sent or saved by Eagle itself, so these are reversible steps under the owner's eyes.
+ */
+class PhoneActionTools(private val context: Context) {
+    private fun tool(name: String, description: String, schema: String, run: (JSONObject) -> String) = object : NativeTool {
+        override val definition = ToolDefinition(name, description, JSONObject(schema))
+        override suspend fun execute(arguments: JSONObject): String =
+            if (ScreenPolicy.stopped.get()) ScreenPolicy.error("STOPPED_BY_OWNER", "The owner pressed Stop.") else run(arguments)
+    }
+
+    private fun open(intent: Intent, what: String): String = try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        JSONObject().put("opened", what).put("note", "The app is open with the details filled in; the owner confirms there.").toString()
+    } catch (_: ActivityNotFoundException) {
+        ScreenPolicy.error("UNAVAILABLE", "No app on this phone can do this ($what).")
+    }
+
+    private fun bad(msg: String) = ScreenPolicy.error("INVALID_ARGUMENT", msg)
+
+    val all: List<NativeTool> = listOf(
+        tool("set_alarm", "Open the clock app with an alarm filled in (24-hour time HH:MM, optional label). The owner confirms.",
+            """{"type":"object","properties":{"time":{"type":"string"},"label":{"type":"string"}},"required":["time"]}""") { a ->
+            val (h, m) = PhoneIntents.timeOfDay(a.optString("time")) ?: return@tool bad("time must be HH:MM")
+            open(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, h).putExtra(AlarmClock.EXTRA_MINUTES, m)
+                .putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label")), "alarm $h:${"%02d".format(m)}")
+        },
+        tool("set_timer", "Open the clock app with a countdown timer (seconds, optional label).",
+            """{"type":"object","properties":{"seconds":{"type":"integer"},"label":{"type":"string"}},"required":["seconds"]}""") { a ->
+            val s = a.optInt("seconds")
+            if (s !in 1..86_400) return@tool bad("seconds must be between 1 and 86400")
+            open(Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, s)
+                .putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label")), "timer ${s}s")
+        },
+        tool("add_calendar_event", "Open the calendar with a new event filled in (also used for reminders on a date). " +
+            "start/end are local times like 2026-12-03T09:30.",
+            """{"type":"object","properties":{"title":{"type":"string"},"start":{"type":"string"},"end":{"type":"string"},"location":{"type":"string"},"notes":{"type":"string"}},"required":["title","start"]}""") { a ->
+            val start = PhoneIntents.epochMillis(a.optString("start")) ?: return@tool bad("start must look like 2026-12-03T09:30")
+            val end = PhoneIntents.epochMillis(a.optString("end")) ?: (start + 60 * 60 * 1000)
+            open(Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+                .putExtra(CalendarContract.Events.TITLE, a.optString("title"))
+                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start).putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)
+                .putExtra(CalendarContract.Events.EVENT_LOCATION, a.optString("location"))
+                .putExtra(CalendarContract.Events.DESCRIPTION, a.optString("notes")), "calendar event")
+        },
+        tool("compose_message", "Open WhatsApp, SMS or e-mail with a message written for the owner to check and send himself. " +
+            "channel: whatsapp | sms | email. to: phone number or e-mail (may be empty).",
+            """{"type":"object","properties":{"channel":{"type":"string"},"to":{"type":"string"},"text":{"type":"string"},"subject":{"type":"string"}},"required":["channel","text"]}""") { a ->
+            val to = a.optString("to").trim()
+            val text = a.optString("text")
+            when (a.optString("channel").lowercase()) {
+                "whatsapp" -> open(Intent(Intent.ACTION_VIEW, Uri.parse(PhoneIntents.whatsappUrl(to.ifBlank { null }, text))), "WhatsApp message")
+                "sms" -> open(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(to))).putExtra("sms_body", text), "SMS")
+                "email" -> open(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(to)))
+                    .putExtra(Intent.EXTRA_SUBJECT, a.optString("subject")).putExtra(Intent.EXTRA_TEXT, text), "e-mail")
+                else -> bad("channel must be whatsapp, sms or email")
+            }
+        },
+        tool("dial", "Open the phone dialer with a number typed in; the owner presses Call.",
+            """{"type":"object","properties":{"number":{"type":"string"}},"required":["number"]}""") { a ->
+            val n = a.optString("number").filter { it.isDigit() || it == '+' }
+            if (n.length < 3) return@tool bad("number is missing")
+            open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n))), "dialer")
+        },
+        tool("navigate", "Open maps with directions to a place or address.",
+            """{"type":"object","properties":{"destination":{"type":"string"}},"required":["destination"]}""") { a ->
+            val d = a.optString("destination").trim()
+            if (d.isEmpty()) return@tool bad("destination is missing")
+            open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(d))), "maps")
+        }
+    )
+}

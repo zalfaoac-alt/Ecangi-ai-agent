@@ -28,8 +28,10 @@ class CleanChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext) }
+        IncomingShare.accept(intent)
         setContent { MaterialTheme { CleanChatScreen() } }
     }
+    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); IncomingShare.accept(intent) }
 }
 @Composable
 fun CleanChatScreen() {
@@ -61,7 +63,6 @@ fun CleanChatScreen() {
     var keyDraft by remember { mutableStateOf("") }
     var keyPresent by remember { mutableStateOf(false) }
     var settingsError by remember { mutableStateOf("") }
-    var exportFile by remember { mutableStateOf<File?>(null) }
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
     val memory = remember(context) { MemoryProvider.getOrInit {
         File(context.filesDir, "sovereign_memory.json") } }
@@ -71,29 +72,16 @@ fun CleanChatScreen() {
     DisposableEffect(ttsManager) { onDispose { stopController.stopAll(); ttsManager.shutdown() } }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
         messages = next
-        val session = ChatSession(currentSessionId, ChatHistoryManager.titleFor(next),
+        val session = ChatSession(currentSessionId, sessions.firstOrNull { it.id == currentSessionId }?.title ?: ChatHistoryManager.titleFor(next),
             next, System.currentTimeMillis())
         sessions = ChatHistoryManager.upsert(sessions, session)
         return sessions
     }
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("text/plain")
-    ) { uri ->
-        if (uri != null) {
-            try {
-                val source = exportFile ?: throw IllegalStateException("No file selected")
-                val root = File(context.filesDir, "agent_outputs").canonicalFile
-                check(source.canonicalFile.parentFile == root && source.isFile)
-                context.contentResolver.openOutputStream(uri)?.use { output ->
-                    source.inputStream().use { stream -> stream.copyTo(output) }
-                } ?: throw IllegalStateException("Cannot write export")
-                error = "Exported " + source.name
-            } catch (e: Exception) {
-                error = "Export failed: " + e.javaClass.simpleName
-            }
-        }
-        exportFile = null
-    }
+    val export = rememberExport(context) { error = it }
+    LaunchedEffect(Unit) { IncomingShare.shares.collect { share ->  // "Share → Eagle" from another app
+        share ?: return@collect; IncomingShare.taken()
+        share.text?.let { input = ContinuousRecognizer.append(input, it) }
+        share.file?.let { uri -> withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }?.let { selectedAttachment = it } } } }
     val fileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -203,15 +191,14 @@ fun CleanChatScreen() {
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 12.dp))
                 File(context.filesDir, "agent_outputs").listFiles()
-                    ?.filter { it.isFile && it.extension == "txt" }
+                    ?.filter { it.isFile && (it.extension == "txt" || it.extension == "pdf") }
                     ?.sortedByDescending { it.lastModified() }
                     ?.take(2)
-                    ?.forEach { file ->
-                        TextButton(onClick = {
-                            exportFile = file
-                            exportLauncher.launch(file.name)
-                        }) { Text("Export " + file.name) }
-                    }
+                    ?.forEach { file -> Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(file.name, Modifier.weight(1f).padding(start = 12.dp), maxLines = 1)
+                        TextButton(onClick = { export(file) }) { Text("حفظ / Export") }
+                        TextButton(onClick = { runCatching { shareOutput(context, file) }.onFailure { error = "Share failed" } }) { Text("مشاركة / Share") }
+                    } }
                 BackgroundTaskInputs(
                     input = input, onInputChange = { input = it }, busy = busy,
                     onSend = { if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },

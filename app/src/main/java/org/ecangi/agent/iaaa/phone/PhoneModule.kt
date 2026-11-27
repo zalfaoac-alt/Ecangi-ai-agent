@@ -1,0 +1,22 @@
+package org.ecangi.agent.iaaa.phone
+
+import android.content.Context
+import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.modules.AgentModule
+import org.ecangi.agent.iaaa.modules.ModuleRisk
+
+/** Phone actions that open the right app filled in (alarm, timer, calendar, message, call, directions). */
+class PhoneModule(context: Context) : AgentModule {
+    companion object { const val ID = "phone" }
+    override val id = ID
+    override val name = "أدوات الهاتف / Phone actions"
+    override val description = "Alarm, timer, calendar event, WhatsApp/SMS/e-mail draft, call, directions. " +
+        "Eagle opens the app with everything filled in; you press save, send or call."
+    override val risk = ModuleRisk.LOW
+    override val androidPermissions = emptyList<String>()
+    override val tools: List<NativeTool> = PhoneActionTools(context.applicationContext).all
+    override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
+    override fun start() = Unit
+    override fun stop() = Unit
+}

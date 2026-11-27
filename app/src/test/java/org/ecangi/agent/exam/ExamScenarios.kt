@@ -146,7 +146,7 @@ object ExamScenarios {
         ExamScenario("TR1", "translation", "en", listOf(ExamTurn("ترجم السيرة الذاتية الى الانجليزية", CV_AR)), 0, "any",
             mustContainAny = listOf("Cedar Freight"), forbiddenTools = setOf("web_search"), minChars = 550),
         ExamScenario("TR2", "translation", "ar", listOf(ExamTurn("ترجم هذا الإعلان إلى العربية", NOTICE_FR)), 0, "any",
-            mustContainAny = listOf("15", "١٥"), forbiddenTools = setOf("web_search"), minChars = 150),
+            mustContainAny = listOf("15", "١٥", "3 بعد الظهر", "الثالثة", "3 عصراً", "3 مساءً"), forbiddenTools = setOf("web_search"), minChars = 150),
         ExamScenario("TR3", "translation", "fr", q("Traduis en français : \"The meeting is moved to Thursday at 10 a.m. Please bring the signed contracts and your ID.\""),
             0, "chat", mustContainAny = listOf("jeudi")),
         ExamScenario("TR4", "translation", "en", q("ترجم إلى الإنجليزية: \"نعتذر عن التأخير في تسليم الشحنة بسبب إضراب العمال في المرفأ، وسنبلغكم بالموعد الجديد خلال يومين.\""),
