@@ -42,7 +42,8 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
     fun speaking(on: Boolean) {
         val p = pending ?: return
         main.removeCallbacks(p)
-        if (!on) main.postDelayed(p, SpeechMerge.waitFor(said))
+        // Talking holds the request; it is posted again when he stops — or after 15 s at most (a stuck "talking").
+        main.postDelayed(p, if (on) 15_000 else SpeechMerge.waitFor(said))
     }
 
     /** After each answer: read it aloud, then listen again (a failed voice ends the conversation). */

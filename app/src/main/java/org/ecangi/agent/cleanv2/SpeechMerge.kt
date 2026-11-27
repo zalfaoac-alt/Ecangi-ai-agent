@@ -44,10 +44,13 @@ class SpeechMerge {
     }
 
     /** He started (or is still) talking: nothing is sent; he stopped: the wait starts now. */
-    fun speaking(on: Boolean, now: Long) { if (on) talking = true else if (talking) { talking = false; stoppedAt = now } }
+    fun speaking(on: Boolean, now: Long) { if (on) { if (!talking) talkingSince = now; talking = true } else if (talking) { talking = false; stoppedAt = now } }
+    private var talkingSince = 0L
 
     /** Milliseconds still to wait before his request is complete (0 = send now; null = nothing to send yet). */
     fun remaining(now: Long): Long? {
+        // "Talking" with no word for 15 s (a cough, an engine that never says end of speech) no longer holds his request.
+        if (talking && now - maxOf(talkingSince, last) > 15_000) { talking = false; stoppedAt = now - SETTLE_MS }
         if (text.isEmpty() || talking) return null
         return (waitFor(text.toString()) - (now - maxOf(stoppedAt, last))).coerceAtLeast(0)
     }

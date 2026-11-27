@@ -37,21 +37,27 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) { main.post { initialize(status) } }
 
+    private fun failedToStart() { initialised = true; isReady = false; if (state.activeId == turn && queue.isNotEmpty()) end(failed = true) }
+
     private fun initialize(status: Int) {
-        if (status != TextToSpeech.SUCCESS) return
+        if (status != TextToSpeech.SUCCESS) { failedToStart(); return }
         val listener = tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String) { main.post { started?.invoke(); started = null } }
+            override fun onStart(utteranceId: String) { main.post { if (utteranceId.startsWith("$turn#")) { started?.invoke(); started = null } } }
             override fun onDone(utteranceId: String) { main.post { pieceEnded(utteranceId, failed = false) } }
             @Deprecated("old engines") override fun onError(utteranceId: String) { main.post { pieceEnded(utteranceId, failed = true) } }
             override fun onError(utteranceId: String, errorCode: Int) { main.post { pieceEnded(utteranceId, failed = true) } }
             override fun onStop(utteranceId: String, interrupted: Boolean) = Unit
         })
-        if (listener == TextToSpeech.ERROR) return
+        if (listener == TextToSpeech.ERROR) { failedToStart(); return }
         val arabic = tts.setLanguage(Locale("ar"))
         val ok = arabic != TextToSpeech.LANG_MISSING_DATA && arabic != TextToSpeech.LANG_NOT_SUPPORTED
         val fallback = if (!ok) tts.setLanguage(Locale.getDefault()) else arabic
         isReady = fallback != TextToSpeech.LANG_MISSING_DATA && fallback != TextToSpeech.LANG_NOT_SUPPORTED
+        initialised = true
+        // The first answer arrived while the engine was still starting: read it now instead of losing it.
+        if (state.activeId == turn && queue.isNotEmpty() && index == 0) { if (isReady) play() else end(failed = true) }
     }
+    @Volatile private var initialised = false
 
     /** [communication] = play on the call path, so the phone's echo canceller knows Eagle's voice (cut-in listening). */
     fun useCallPath(communication: Boolean) = runCatching {
@@ -62,12 +68,13 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     /** [onStart] once, when the voice is first heard; [onFinished](failed) once, after the last piece (or stop). */
     fun speak(text: String, onStart: () -> Unit = {}, onFinished: (Boolean) -> Unit = {}) {
         main.removeCallbacks(watchdog); tts.stop()
+        completion?.let { previous -> completion = null; previous(false) }   // the earlier turn is told it ended
         turn = state.begin(); completion = onFinished; started = onStart
         val max = runCatching { TextToSpeech.getMaxSpeechInputLength() }.getOrDefault(4000)
         queue = SpeechText.chunks(text, minOf(1_000, max - 1)).flatMap { SpeechText.parts(it) }.filter { it.text.isNotBlank() }
         index = 0; retried = false; failures = 0; paused = false
-        if (!isReady || queue.isEmpty()) { end(failed = true); return }
-        play()
+        if (queue.isEmpty() || (initialised && !isReady)) { end(failed = true); return }
+        if (initialised) play()   // otherwise initialize() starts it
     }
 
     private fun current() = "$turn#$index"

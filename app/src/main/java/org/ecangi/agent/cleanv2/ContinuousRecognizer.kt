@@ -62,6 +62,7 @@ class ContinuousRecognizer(
     private var failures = 0
     private val local get() = VoiceSettings.recognition(context) == VoiceSettings.Recognition.LOCAL
     private var lastPartial = ""
+    private var engineLocal: Boolean? = null
     /** "ar-LB" first; a phone without it falls back to "ar", then to its own language. */
     private var language: String? = "ar-LB"
     var running = false
@@ -104,14 +105,18 @@ class ContinuousRecognizer(
         val tag = language
         if (tag != null) {  // Lebanese Arabic first; newer phones also switch to English or French when he does
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
-            putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION", true)
-            putExtra("android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES", arrayListOf(tag, "en-US", "fr-FR"))
-            putExtra("android.speech.extra.ENABLE_LANGUAGE_SWITCH", "balanced")
+            // Mixed Arabic/English/French — on the phone only the Arabic pack is asked for (a missing English pack
+            // must not be reported as "Arabic missing").
+            if (!local) {
+                putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION", true)
+                putExtra("android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES", arrayListOf(tag, "en-US", "fr-FR"))
+                putExtra("android.speech.extra.ENABLE_LANGUAGE_SWITCH", "balanced")
+            }
         } else removeExtra(RecognizerIntent.EXTRA_LANGUAGE)
         if (local) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         val s = source
-        if (s != null && android.os.Build.VERSION.SDK_INT >= 33) {   // raw 16 kHz mono PCM from BargeIn, local only
+        if (s != null && android.os.Build.VERSION.SDK_INT >= 33) {   // raw 16 kHz mono PCM from BargeIn (goes where the recognizer goes)
             putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, s)
             putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
             putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT)
@@ -127,11 +132,13 @@ class ContinuousRecognizer(
 
     private fun listen() {
         if (!running) return
+        // The owner switched on-the-phone ↔ Google: the engine is rebuilt at once (no more audio to the old one).
+        if (engine != null && engineLocal != local) { val old = engine; engine = null; runCatching { old?.destroy() } }
         val current = engine ?: try {
             // On the phone: Android's on-device recognizer (guaranteed local). Its absence is reported, never replaced by the cloud.
             val made = if (local) LocalRecognition.create(context) ?: run { stop(); onFatal(LOCAL_UNAVAILABLE); return }
                 else SpeechRecognizer.createSpeechRecognizer(context)
-            made.also { it.setRecognitionListener(listener); engine = it }
+            made.also { it.setRecognitionListener(listener); engine = it; engineLocal = local }
         } catch (_: Exception) { stop(); onFatal(SpeechRecognizer.ERROR_CLIENT); return }
         beep.quiet()  // no "ding" on every restart
         try { current.startListening(intent()) } catch (_: Exception) { stop(); onFatal(SpeechRecognizer.ERROR_CLIENT) }
@@ -159,7 +166,7 @@ class ContinuousRecognizer(
             failures = 0
             val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() } ?: lastPartial.takeIf { it.isNotBlank() }
             lastPartial = ""
-            text?.let(onText)
+            text?.let(onText); onSpeaking(false)   // a sentence ended, whatever the engine reported before
             val sourced = source != null; releaseSource()
             restart(150, fresh = sourced)
         }
@@ -167,6 +174,7 @@ class ContinuousRecognizer(
             if (!running) return
             // Words already heard are never lost because the recognizer failed before the end of the sentence.
             lastPartial.takeIf { it.isNotBlank() }?.let { lastPartial = ""; onText(it) }
+            onSpeaking(false)   // an error also ends "he is talking" (some engines never send end-of-speech)
             if (source != null) { releaseSource(); restart(150, fresh = true); return }   // the hand-off failed: the mic takes over
             if (!isSilence(error)) failures++
             when {

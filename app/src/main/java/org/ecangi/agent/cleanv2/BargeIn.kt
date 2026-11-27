@@ -103,7 +103,7 @@ class BargeIn(private val onSpeech: () -> Unit) {
             val vad = if (echo) Vad(calibrationFrames = 25, marginDb = 15.0, percentile = 0.9) else Vad()
             val speech = SpeechDetector.open()   // WebRTC VAD: a human voice, not a bang, music or a fan
             val ring = PreRoll(50); val frame = ShortArray(FRAME)
-            var out: java.io.OutputStream? = null; var until = 0L
+            var out: java.io.OutputStream? = null; var until = 0L; var dropped = 0
             try {
                 rec.startRecording()
                 while (live()) {
@@ -112,15 +112,19 @@ class BargeIn(private val onSpeech: () -> Unit) {
                     if (n == 0) continue
                     if (out != null) {          // handing his voice to the recognizer, up to 15 s or until stop()
                         if (System.currentTimeMillis() > until) break
-                        out.write(PreRoll.bytes(frame, n)); continue
+                        // Never blocks: if the recognizer is not reading (it opened its own mic), frames are dropped and
+                        // after 2 s the microphone is given back.
+                        try { out.write(PreRoll.bytes(frame, n)); dropped = 0 } catch (_: java.io.IOException) { if (++dropped > 100) break }
+                        continue
                     }
                     ring.add(frame, n)
                     if (vad.feed(db(frame, n), speech?.isSpeech(frame) ?: true)) {
                         if (!live()) break
                         val pipe = if (handOff && Build.VERSION.SDK_INT >= 33) runCatching { ParcelFileDescriptor.createPipe() }.getOrNull() else null
                         if (pipe == null) { session = 0; main.post(onSpeech); break }
+                        runCatching { android.system.Os.fcntlInt(pipe[1].fileDescriptor, android.system.OsConstants.F_SETFL, android.system.OsConstants.O_NONBLOCK) }
                         stream = pipe[0]; out = ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])
-                        out.write(ring.drain()); until = System.currentTimeMillis() + 15_000
+                        runCatching { out.write(ring.drain()) }; until = System.currentTimeMillis() + 15_000
                         main.post(onSpeech)
                     }
                 }

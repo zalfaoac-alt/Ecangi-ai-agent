@@ -14,7 +14,8 @@ import android.os.Build
  * Everything is put back as it was when Eagle stops speaking.
  */
 object CallPath {
-    private var active = false
+    /** Which voices are on the call path now (the chat and the floating mic each have one). */
+    private val users = java.util.Collections.newSetFromMap(java.util.WeakHashMap<TtsManager, Boolean>())
 
     /** Pure: is the call path worth using for this output? */
     fun useful(cutInWanted: Boolean, echoCanceller: Boolean, inCall: Boolean, loudspeakerOnly: Boolean) =
@@ -28,18 +29,21 @@ object CallPath {
     /** true = Eagle now speaks on the call path (the caller listens for cut-ins against its echo). */
     fun begin(context: Context, tts: TtsManager): Boolean = runCatching {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        if (!useful(VoiceSettings.cutIn(context), AcousticEchoCanceler.isAvailable(), am.mode != AudioManager.MODE_NORMAL, loudspeakerOnly(am))) return false
+        if (tts in users) return true
+        val inCall = am.mode != AudioManager.MODE_NORMAL && users.isEmpty()   // our own call-path mode is not a call
+        if (!useful(VoiceSettings.cutIn(context), AcousticEchoCanceler.isAvailable(), inCall, loudspeakerOnly(am))) return false
+        users += tts                                    // recorded before anything can fail, so end() always restores
         am.mode = AudioManager.MODE_IN_COMMUNICATION
         if (Build.VERSION.SDK_INT >= 31) am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }?.let(am::setCommunicationDevice)
         else @Suppress("DEPRECATION") { am.isSpeakerphoneOn = true }
-        tts.useCallPath(true); active = true; true
+        tts.useCallPath(true); true
     }.getOrDefault(false)
 
     fun end(context: Context, tts: TtsManager?) {
-        if (!active) return
-        active = false
+        if (tts == null || !users.remove(tts)) return
+        runCatching { tts.useCallPath(false) }
+        if (users.isNotEmpty()) return                  // the other voice is still speaking on it
         runCatching {
-            tts?.useCallPath(false)
             val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice() else @Suppress("DEPRECATION") { am.isSpeakerphoneOn = false }
             am.mode = AudioManager.MODE_NORMAL

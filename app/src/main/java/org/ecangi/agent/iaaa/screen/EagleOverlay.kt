@@ -204,7 +204,7 @@ class EagleOverlay(private val context: Context) {
         // Talking over Eagle stops it (onCutIn): listening starts once the voice is audible, measured against its echo.
         org.ecangi.agent.cleanv2.CallPath.begin(context, tts)   // the phone's echo canceller then knows Eagle's voice
         runCatching { tts.speak(spoken, onStart = { main.postDelayed({ if (!cutIn) listenForCutIn(echo = true) }, 200) }) {
-            main.post { bargeIn.stop(); org.ecangi.agent.cleanv2.CallPath.end(context, tts); if (!cutIn) then() } } }
+            main.post { if (!cutIn) bargeIn.stop(); org.ecangi.agent.cleanv2.CallPath.end(context, tts); if (!cutIn) then() } } }
             .onFailure { bargeIn.stop(); org.ecangi.agent.cleanv2.CallPath.end(context, tts); then() }
     }
 
@@ -236,10 +236,10 @@ class EagleOverlay(private val context: Context) {
 
     private fun onCutIn() {
         if (!alive || dictating || ScreenPolicy.stopped.get()) return
-        val heard = bargeIn.takeStream()   // his voice from just before he was noticed (Android 13+), else the mic
+        cutIn = true; val heard = bargeIn.takeStream()   // cutIn first (the voice's completion keeps the hand-off); his voice from ~1 s before
         if (heard == null) bargeIn.stop()
         runCatching { voice?.stop() }; org.ecangi.agent.cleanv2.CallPath.end(context, voice)
-        cutIn = true; wake.openConversation(); showResult("🎤 تفضّل، أسمعك…")
+        wake.openConversation(); showResult("🎤 تفضّل، أسمعك…")
         startListening(heard); setMic(Mic.COLLECTING)
         main.removeCallbacks(noise); main.postDelayed(noise, 8_000)
     }

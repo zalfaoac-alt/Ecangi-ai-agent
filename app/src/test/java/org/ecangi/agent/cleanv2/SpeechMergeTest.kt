@@ -36,4 +36,10 @@ class SpeechMergeTest {
         val m = SpeechMerge(); m.add("وقف", 0); m.add("وقف", 300)
         assertEquals("وقف", m.take(0, force = true))
     }
+
+    @Test fun aStuckTalkingSignalNeverHoldsHisRequestForever() {
+        val m = SpeechMerge(); m.add("افتح الكاميرا", 0); m.speaking(true, 100)     // a cough; no end-of-speech ever comes
+        assertNull(m.take(10_000))
+        assertNotNull(m.take(15_200))                                              // released after 15 s
+    }
 }
