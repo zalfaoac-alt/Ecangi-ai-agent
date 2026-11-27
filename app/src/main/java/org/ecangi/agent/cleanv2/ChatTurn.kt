@@ -84,10 +84,10 @@ object ChatTurn {
         val readWeb = ModelProviderFactory.createReadWebTool(SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext)))
         val tools = listOf(arithmetic, web, readWeb, read, save, remember, recall, forget, readDoc, clock)
         val registry = ModuleRegistry.forApp(context)
-        val system = org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, DeepAnalysis.systemFor(ActionPolicy.userQuestion(prompt), systemMessages(
+        val system = org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(ActionPolicy.userQuestion(prompt), org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context), org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, DeepAnalysis.systemFor(ActionPolicy.userQuestion(prompt), systemMessages(
             (tools + registry.enabledTools().map { it.tool }).map { it.definition.name to it.definition.description },
             registry.rows.value.filter { it.enabled }.map { it.name },
-            java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id)))
+            java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id))))
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
         // A new request never lifts the owner's Stop: only «فعّل الخدمة» or a long press on ▶ does (EnableService).
@@ -160,7 +160,7 @@ object ChatTurn {
     /** The app's reviewer: citation revision, plus the independent critic for long research reports (R1). */
     fun reviewerFor(provider: LLMProvider, question: String): suspend (String, List<ToolExecutionRecord>) -> String? = { text, records ->
         listOfNotNull(org.ecangi.agent.iaaa.cite.TranslationRequest.let { t -> if (t.isRequest(question) && t.target(question) != null) t.review(question, text) else review(text, records) },
-            if (DeepAnalysis.isDeep(question)) deepCritique(provider, text, records) else null)
+            if (DeepAnalysis.isDeep(question)) deepCritique(provider, text, records) else null, org.ecangi.agent.iaaa.cognitive.AnswerQuality.review(question, text))
             .takeIf { it.isNotEmpty() }?.joinToString("\n\n")
     }
 

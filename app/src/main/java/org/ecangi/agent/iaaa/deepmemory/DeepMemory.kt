@@ -86,6 +86,10 @@ object DeepMemory {
     init { ScreenPolicy.addStopListener { stop -> if (stop) scope.coroutineContext.cancelChildren() } } // STOP ends memory work too
 
     /** The memory block for this question, added to the system messages. */
+    /** Confirmed, non-sensitive facts for the turn brief (contradiction check); none when memory is off. */
+    fun confirmed(context: Context): List<FactStore.Fact> = if (!enabled()) emptyList() else
+        runCatching { facts(context).all().filter { it.status == FactStore.Status.CONFIRMED && !it.sensitive } }.getOrDefault(emptyList())
+
     suspend fun add(context: Context, memory: SovereignMemory, prompt: String, previous: List<ChatMessage>, system: JSONArray): JSONArray {
         if (!enabled()) return system
         return runCatching {
