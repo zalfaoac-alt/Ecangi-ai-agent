@@ -28,11 +28,26 @@ object ExecutionPolicy {
     fun backgroundAllowed(tool: String): Boolean = levelOf(tool) == Level.READ &&
         (CORE.containsKey(tool) || ActionGate.categoryOf(tool) == ActionGate.Category.READ)
 
-    /** Does this step still need his approval before it runs? */
-    fun needsApproval(task: ExecutionStore.Task, step: ExecutionStore.Step): Boolean = when (levelOf(step.tool)) {
+    /** An approval of one outward/irreversible operation is good for this long, then he is asked again. */
+    const val PER_OPERATION_VALID_MS = 30 * 60_000L
+
+    private fun sha(s: String) = java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+    /** Exactly what one step does: its tool and its arguments (recipient, text, file, time…). */
+    fun stepHash(s: ExecutionStore.Step) = sha(s.tool + "\n" + s.args)
+    /** The whole plan as he saw it. */
+    fun planHash(t: ExecutionStore.Task) = sha(t.steps.joinToString("\n") { it.tool + "\u0000" + it.args })
+
+    /**
+     * Does this step still need his approval before it runs? The approval is bound to exactly what he approved: the
+     * plan (reversible steps, once per task) or this one operation with these arguments (and only for a while).
+     */
+    fun needsApproval(task: ExecutionStore.Task, step: ExecutionStore.Step, now: Long = System.currentTimeMillis()): Boolean = when (levelOf(step.tool)) {
         Level.READ -> false
-        Level.REVERSIBLE -> task.approvedAt == null
-        Level.PER_OPERATION -> step.approvedAt == null
+        Level.REVERSIBLE -> task.approvedAt == null || task.approvedPlan != planHash(task)
+        Level.PER_OPERATION -> step.approvedAt == null || step.approvedHash != stepHash(step) || now - step.approvedAt > PER_OPERATION_VALID_MS
         null -> true
     }
+
+    /** Changes something (not reading): never repeated on its own when its outcome is uncertain. */
+    fun consequential(tool: String) = levelOf(tool) != Level.READ
 }

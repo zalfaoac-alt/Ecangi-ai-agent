@@ -66,9 +66,11 @@ object ExecutionTasks {
     /** Pure: the line he sees for a task that needs him or has finished (null = nothing to tell). */
     fun message(t: ExecutionStore.Task): String? = when (t.state) {
         State.WAITING_FOR_APPROVAL -> "مهمة «${t.goal.take(60)}» تنتظر موافقتك: ${t.current?.title.orEmpty()}"
-        State.COMPLETED -> "انتهت مهمة «${t.goal.take(60)}» وتم التحقق من كل خطواتها."
+        State.COMPLETED -> if (StepVerifier.allVerified(t)) "انتهت مهمة «${t.goal.take(60)}» وتم التحقق من كل خطواتها."
+            else "انتهت مهمة «${t.goal.take(60)}»؛ بعض خطواتها تمّت دون تحقق مستقل (التفاصيل في التطبيق)."
         State.FAILED -> "توقفت مهمة «${t.goal.take(60)}»: ${t.steps.count { it.verified == true }} من ${t.steps.size} خطوات تمّت. افتح إيجل لترى السبب."
         State.PAUSED -> "مهمة «${t.goal.take(60)}» متوقفة (Stop)."
+        State.OUTCOME_UNKNOWN -> "مهمة «${t.goal.take(60)}»: انقطعت خطوة «${t.current?.title.orEmpty()}» أثناء تنفيذها. لن أعيدها وحدي — افتح إيجل وقل لي إن حصلت."
         else -> null
     }
 

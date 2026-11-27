@@ -16,14 +16,19 @@ import java.util.UUID
  * and secrets are never stored.
  */
 class ExecutionStore(private val file: File, private val now: () -> Long = System::currentTimeMillis) {
-    enum class StepState { PENDING, RUNNING, DONE, FAILED, SKIPPED }
+    /** DONE = done and verified by the tool's own output; EXECUTED = done, no independent proof (reported as such). */
+    enum class StepState { PENDING, RUNNING, DONE, EXECUTED, FAILED, SKIPPED, OUTCOME_UNKNOWN }
     data class Step(val id: String, val title: String, val tool: String, val args: String, val check: String,
                     val state: StepState = StepState.PENDING, val attempts: Int = 0, val output: String = "",
-                    val verified: Boolean? = null, val approvedAt: Long? = null)
+                    val verified: Boolean? = null, val approvedAt: Long? = null,
+                    /** What exactly he approved (tool + arguments); a change of any argument makes the approval void. */
+                    val approvedHash: String = "")
     data class AuditEvent(val at: Long, val event: String, val from: String, val to: String, val detail: String)
     data class Task(val id: String, val goal: String, val ownerText: String, val state: State, val steps: List<Step>,
                     val next: Int = 0, val approvedAt: Long? = null, val retryAt: Long? = null, val lease: String? = null, val leaseAt: Long? = null,
-                    val created: Long = 0, val updated: Long = 0, val audit: List<AuditEvent> = emptyList(), val report: String = "") {
+                    val created: Long = 0, val updated: Long = 0, val audit: List<AuditEvent> = emptyList(), val report: String = "",
+                    /** The plan he approved once for its reversible steps (any change to the plan voids it). */
+                    val approvedPlan: String = "") {
         val current: Step? get() = steps.getOrNull(next)
     }
 
@@ -91,10 +96,10 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
 
     private fun encode(t: Task) = JSONObject().put("id", t.id).put("goal", t.goal).put("owner", t.ownerText).put("state", t.state.name)
         .put("next", t.next).put("approvedAt", t.approvedAt).put("retryAt", t.retryAt).put("lease", t.lease).put("leaseAt", t.leaseAt)
-        .put("created", t.created).put("updated", t.updated).put("report", t.report)
+        .put("created", t.created).put("updated", t.updated).put("report", t.report).put("approvedPlan", t.approvedPlan)
         .put("steps", JSONArray().apply { t.steps.forEach { s -> put(JSONObject().put("id", s.id).put("title", s.title).put("tool", s.tool)
             .put("args", s.args).put("check", s.check).put("state", s.state.name).put("attempts", s.attempts)
-            .put("output", s.output).put("verified", s.verified).put("approvedAt", s.approvedAt)) } })
+            .put("output", s.output).put("verified", s.verified).put("approvedAt", s.approvedAt).put("approvedHash", s.approvedHash)) } })
         .put("audit", JSONArray().apply { t.audit.forEach { e -> put(JSONObject().put("at", e.at).put("event", e.event)
             .put("from", e.from).put("to", e.to).put("detail", e.detail)) } })
 
@@ -105,10 +110,11 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         return Task(o.getString("id"), o.getString("goal"), o.optString("owner"), State.valueOf(o.getString("state")),
             (0 until s.length()).map { i -> s.getJSONObject(i).let { x -> Step(x.getString("id"), x.getString("title"), x.getString("tool"),
                 x.optString("args", "{}"), x.optString("check"), StepState.valueOf(x.getString("state")), x.optInt("attempts"),
-                x.optString("output"), if (x.has("verified") && !x.isNull("verified")) x.getBoolean("verified") else null, x.long("approvedAt")) } },
+                x.optString("output"), if (x.has("verified") && !x.isNull("verified")) x.getBoolean("verified") else null, x.long("approvedAt"),
+                x.optString("approvedHash")) } },
             o.optInt("next"), o.long("approvedAt"), o.long("retryAt"), o.optString("lease").takeIf { o.has("lease") && !o.isNull("lease") }, o.long("leaseAt"),
             o.optLong("created"), o.optLong("updated"),
             (0 until a.length()).map { i -> a.getJSONObject(i).let { e -> AuditEvent(e.getLong("at"), e.getString("event"),
-                e.getString("from"), e.getString("to"), e.optString("detail")) } }, o.optString("report"))
+                e.getString("from"), e.getString("to"), e.optString("detail")) } }, o.optString("report"), o.optString("approvedPlan"))
     }
 }

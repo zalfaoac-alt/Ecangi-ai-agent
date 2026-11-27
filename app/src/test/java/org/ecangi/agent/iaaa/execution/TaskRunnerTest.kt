@@ -125,4 +125,56 @@ class TaskRunnerTest {
         store.apply(id, TaskMachine.Event.PAUSE); store.apply(id, TaskMachine.Event.RESUME)
         assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec()))
     }
+
+    // ---- EAGLE-AUD-002: a step that changes something is never repeated on its own when its outcome is uncertain ----
+
+    @Test fun theAppKilledRightAfterAnOperationStartedNeverRepeatsIt() = runBlocking {
+        val id = queued("dial")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec())); TaskRunner.approve(store, id, 1_000)
+        store.apply(id, TaskMachine.Event.START) { it.copy(lease = "dead", leaseAt = 0, steps = it.steps.map { s -> s.copy(state = ExecutionStore.StepState.RUNNING) }) }
+        assertEquals(1, TaskRunner.recover(store, now = TaskRunner.STALE_LEASE + 1))
+        assertEquals(State.OUTCOME_UNKNOWN, store.get(id)!!.state)
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "w", present, exec(true to "{}")))
+        assertTrue(calls.isEmpty())                                                       // not called again
+        assertTrue(store.get(id)!!.report.contains("⚠"))
+    }
+
+    @Test fun anOperationCutOffMidWayIsMarkedUnknownAndHeDecides() = runBlocking {
+        val id = queued("dial", "save_to_file")
+        TaskRunner.advance(store, id, "w", present, exec()); TaskRunner.approve(store, id, 1_000)
+        val killed: StepExecutor = { _, _ -> calls += "dial"; throw kotlinx.coroutines.CancellationException("app closed") }
+        assertTrue(runCatching { TaskRunner.advance(store, id, "w", present, killed) }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        assertEquals(State.OUTCOME_UNKNOWN, store.get(id)!!.state)
+        assertTrue(TaskRunner.resolveUnknown(store, id, happened = true))                 // he checked: the call happened
+        assertEquals(1, store.get(id)!!.next)
+        assertEquals(ExecutionStore.StepState.EXECUTED, store.get(id)!!.steps[0].state)
+    }
+
+    @Test fun aTimeoutOnAnOperationIsNotRetriedOnItsOwnAndARetryNeedsApprovalAgain() = runBlocking {
+        val id = queued("dial")
+        TaskRunner.advance(store, id, "w", present, exec()); TaskRunner.approve(store, id, 1_000)
+        assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "w", present, exec(false to "SocketTimeoutException: timeout")))
+        assertTrue(TaskRunner.resolveUnknown(store, id, happened = false))
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))   // approval was cleared
+        assertEquals(1, calls.size)
+    }
+
+    @Test fun aReadingStepInterruptedIsSimplyTakenAgain() = runBlocking {
+        val id = queued("web_search")
+        val killed: StepExecutor = { _, _ -> throw kotlinx.coroutines.CancellationException("closed") }
+        runCatching { TaskRunner.advance(store, id, "w", present, killed) }
+        assertEquals(State.QUEUED, store.get(id)!!.state)
+        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(searchOk)))
+    }
+
+    // ---- EAGLE-AUD-004: an answer is not proof ----
+
+    @Test fun anOperationWithoutProofIsReportedUnverifiedNeverVerified() = runBlocking {
+        val id = queued("dial")
+        TaskRunner.advance(store, id, "w", present, exec()); TaskRunner.approve(store, id, 1_000)
+        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
+        val t = store.get(id)!!
+        assertEquals(ExecutionStore.StepState.EXECUTED, t.steps[0].state); assertNull(t.steps[0].verified)
+        assertFalse(StepVerifier.allVerified(t)); assertTrue(t.report.contains("دون تحقق مستقل"))
+    }
 }

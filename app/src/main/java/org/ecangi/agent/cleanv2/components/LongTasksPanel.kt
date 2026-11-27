@@ -23,11 +23,13 @@ import org.ecangi.agent.iaaa.screen.ScreenPolicy
 
 /** What the owner may press for a task in each state (pure, tested). */
 enum class LongTaskAction(val label: String) {
-    APPROVE("موافقة وتنفيذ"), DENY("رفض"), PAUSE("إيقاف مؤقت"), RESUME("استئناف"), CANCEL("إلغاء"), DELETE("حذف")
+    APPROVE("موافقة وتنفيذ"), DENY("رفض"), PAUSE("إيقاف مؤقت"), RESUME("استئناف"), CANCEL("إلغاء"), DELETE("حذف"),
+    HAPPENED("حصلت فعلاً، أكمل"), NOT_HAPPENED("لم تحصل، أعِدها")
 }
 
 fun longTaskActions(state: State): List<LongTaskAction> = when {
     state == State.WAITING_FOR_APPROVAL -> listOf(LongTaskAction.APPROVE, LongTaskAction.DENY)
+    state == State.OUTCOME_UNKNOWN -> listOf(LongTaskAction.HAPPENED, LongTaskAction.NOT_HAPPENED, LongTaskAction.CANCEL)
     state == State.PAUSED -> listOf(LongTaskAction.RESUME, LongTaskAction.CANCEL)
     state.terminal -> listOf(LongTaskAction.DELETE)
     else -> listOf(LongTaskAction.PAUSE, LongTaskAction.CANCEL)
@@ -38,6 +40,7 @@ fun longTaskStateLabel(state: State): String = when (state) {
     State.RUNNING -> "قيد التنفيذ"; State.WAITING_FOR_RESOURCE -> "تنتظر الإنترنت أو الخدمة"; State.RETRYING -> "ستُعاد المحاولة"
     State.PAUSED -> "متوقفة"; State.VERIFYING -> "قيد التحقق"; State.COMPLETED -> "اكتملت وتم التحقق"
     State.FAILED -> "توقفت"; State.CANCELLED -> "أُلغيت"
+    State.OUTCOME_UNKNOWN -> "انقطعت خطوة أثناء تنفيذها: تحقّق إن حصلت"
 }
 
 /** The step he is asked about, with what approving it allows (from ExecutionPolicy, never from the model). */
@@ -80,6 +83,8 @@ fun LongTasksDialog(onClose: () -> Unit) {
                     }
                 }
                 LongTaskAction.DENY -> store.apply(task.id, Event.DENIED, "refused by the owner")
+                LongTaskAction.HAPPENED -> TaskRunner.resolveUnknown(store, task.id, happened = true)
+                LongTaskAction.NOT_HAPPENED -> TaskRunner.resolveUnknown(store, task.id, happened = false)   // asks his approval again before running
                 LongTaskAction.PAUSE -> store.apply(task.id, Event.PAUSE, "paused by the owner")
                 LongTaskAction.RESUME -> store.apply(task.id, Event.RESUME, "resumed by the owner")
                 LongTaskAction.CANCEL -> store.apply(task.id, Event.CANCEL, "cancelled by the owner")
@@ -99,7 +104,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
                     Column(Modifier.padding(bottom = 14.dp)) {
                         Text(t.goal, style = MaterialTheme.typography.titleSmall)
                         Text(longTaskStateLabel(t.state), color = MaterialTheme.colorScheme.primary)
-                        if (t.state == State.WAITING_FOR_APPROVAL) Text(approvalLine(t))
+                        if (t.state == State.WAITING_FOR_APPROVAL || t.state == State.OUTCOME_UNKNOWN) Text(approvalLine(t))
                         Text(StepVerifier.report(t).lines().drop(1).joinToString("\n"), style = MaterialTheme.typography.bodySmall)
                         t.audit.lastOrNull()?.detail?.takeIf { it.isNotBlank() }?.let { Text("آخر حدث: $it", style = MaterialTheme.typography.bodySmall) }
                         Row { longTaskActions(t.state).forEach { a -> TextButton(enabled = !busy, onClick = { act(t, a) }) { Text(a.label) } } }

@@ -8,7 +8,9 @@ package org.ecangi.agent.iaaa.execution
 object TaskMachine {
     enum class State {
         CREATED, PLANNED, WAITING_FOR_APPROVAL, QUEUED, RUNNING, WAITING_FOR_RESOURCE, RETRYING,
-        PAUSED, VERIFYING, COMPLETED, FAILED, CANCELLED;
+        PAUSED, VERIFYING, COMPLETED, FAILED, CANCELLED,
+        /** A step that changes something was cut off mid-way: whether it happened is unknown. Never repeated on its own. */
+        OUTCOME_UNKNOWN;
         val terminal get() = this == COMPLETED || this == FAILED || this == CANCELLED
     }
 
@@ -31,7 +33,10 @@ object TaskMachine {
         /** The worker died mid-step (phone restarted, app killed): the step is taken again. */ LEASE_LOST,
         /** The owner paused (or pressed Stop). */ PAUSE,
         /** He resumed. */ RESUME,
-        /** He cancelled. */ CANCEL
+        /** He cancelled. */ CANCEL,
+        /** A consequential step was interrupted after it may have acted. */ UNCERTAIN,
+        /** He checked: the uncertain step did happen — go on with the next one. */ OWNER_CONFIRMED_DONE,
+        /** He checked: it did not happen — run it again (after his approval again). */ OWNER_RETRY
     }
 
     private val S = State.values().filterNot { it.terminal }
@@ -55,8 +60,11 @@ object TaskMachine {
         put(State.RUNNING to Event.LEASE_LOST, State.QUEUED)
         put(State.VERIFYING to Event.LEASE_LOST, State.VERIFYING)
         // Waiting for his answer is not paused: a resume must never skip the approval.
-        S.filter { it != State.PAUSED && it != State.CREATED && it != State.WAITING_FOR_APPROVAL }.forEach { put(it to Event.PAUSE, State.PAUSED) }
+        S.filter { it != State.PAUSED && it != State.CREATED && it != State.WAITING_FOR_APPROVAL && it != State.OUTCOME_UNKNOWN }.forEach { put(it to Event.PAUSE, State.PAUSED) }
         put(State.PAUSED to Event.RESUME, State.QUEUED)
+        put(State.RUNNING to Event.UNCERTAIN, State.OUTCOME_UNKNOWN)
+        put(State.OUTCOME_UNKNOWN to Event.OWNER_CONFIRMED_DONE, State.QUEUED)
+        put(State.OUTCOME_UNKNOWN to Event.OWNER_RETRY, State.QUEUED)
         S.forEach { put(it to Event.CANCEL, State.CANCELLED) }
     }
 

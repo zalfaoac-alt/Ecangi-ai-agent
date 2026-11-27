@@ -23,10 +23,27 @@ class ExecutionPolicyTest {
     @Test fun approvalIsOncePerTaskForReversibleAndPerStepForTheRest() {
         assertFalse(ExecutionPolicy.needsApproval(task(), step("web_search")))
         assertTrue(ExecutionPolicy.needsApproval(task(), step("save_to_file")))
-        assertFalse(ExecutionPolicy.needsApproval(task(approvedAt = 1), step("save_to_file")))
-        assertTrue(ExecutionPolicy.needsApproval(task(approvedAt = 1), step("dial")))          // task approval is not enough
-        assertFalse(ExecutionPolicy.needsApproval(task(approvedAt = 1), step("dial", approvedAt = 2)))
-        assertTrue(ExecutionPolicy.needsApproval(task(approvedAt = 1), step("unknown_tool", approvedAt = 2)))
+        val t = task(approvedAt = 1).let { it.copy(approvedPlan = ExecutionPolicy.planHash(it)) }
+        assertFalse(ExecutionPolicy.needsApproval(t, step("save_to_file")))
+        assertTrue(ExecutionPolicy.needsApproval(t, step("dial")))                               // task approval is not enough
+        val dial = step("dial", approvedAt = 2).let { it.copy(approvedHash = ExecutionPolicy.stepHash(it)) }
+        assertFalse(ExecutionPolicy.needsApproval(t, dial, now = 3))
+        assertTrue(ExecutionPolicy.needsApproval(t, step("unknown_tool", approvedAt = 2), now = 3))
+    }
+
+    @Test fun anApprovalCoversExactlyWhatHeSawAndOnlyForAWhile() {
+        val dial = ExecutionStore.Step("s", "اتصل بريتا", "dial", "{\"number\":\"70123456\"}", "c", approvedAt = 1_000)
+            .let { it.copy(approvedHash = ExecutionPolicy.stepHash(it)) }
+        val t = task(approvedAt = 1)
+        assertFalse(ExecutionPolicy.needsApproval(t, dial, now = 2_000))
+        assertTrue(ExecutionPolicy.needsApproval(t, dial.copy(args = "{\"number\":\"71999999\"}"), now = 2_000))   // another recipient
+        assertTrue(ExecutionPolicy.needsApproval(t, dial.copy(tool = "compose_message"), now = 2_000))                  // another operation
+        assertTrue(ExecutionPolicy.needsApproval(t, dial, now = 1_000 + ExecutionPolicy.PER_OPERATION_VALID_MS + 1))   // expired
+        val other = ExecutionStore.Step("s2", "اتصل بسامي", "dial", "{\"number\":\"03111111\"}", "c", approvedAt = 1_000, approvedHash = dial.approvedHash)
+        assertTrue(ExecutionPolicy.needsApproval(t, other, now = 2_000))                                              // reused approval
+        val planned = task(approvedAt = 1).let { it.copy(approvedPlan = ExecutionPolicy.planHash(it)) }
+        val grown = planned.copy(steps = planned.steps + step("save_to_file"))                                        // the task was expanded
+        assertTrue(ExecutionPolicy.needsApproval(grown, step("save_to_file")))
     }
 
     @Test fun nobodyWatchingMeansReadingOnly() {
