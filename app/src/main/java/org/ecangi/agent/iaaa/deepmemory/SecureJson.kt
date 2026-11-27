@@ -6,7 +6,8 @@ import java.io.FileOutputStream
 /**
  * How memory files are read and written: sealed with the phone's key, replaced in one atomic step, with the
  * previous good version kept beside it (".prev", also sealed). An older plain file is read once and sealed on the
- * next write (migration). A file that cannot be opened is never replaced silently: the caller is told.
+ * next write (migration). A file that cannot be opened while the key is missing is never replaced; broken bytes
+ * (key fine) are set aside, never deleted, and the owner is told.
  */
 object SecureJson {
     class Damaged(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -28,7 +29,21 @@ object SecureJson {
         if (first.isSuccess) return
         val second = if (prev.exists()) runCatching { parse(decode(prev.readBytes())) } else Result.failure(first.exceptionOrNull()!!)
         if (second.isSuccess) { recovered = file.path; return }
-        throw Damaged("memory file ${file.name} cannot be read", first.exceptionOrNull())
+        // Key missing right now: keep everything untouched and try again later.
+        if (DeviceKey.lost || DeviceKey.get() == null) throw Damaged("memory file ${file.name} cannot be read", first.exceptionOrNull())
+        // Key fine, bytes broken in both copies: keep them aside (never deleted) and start this store afresh,
+        // so memory keeps working and backups go on. The owner is told (setAside).
+        val now = System.currentTimeMillis()
+        listOf(file, prev).filter { it.exists() }.forEach { moveAside(it, ".damaged-$now") }
+        setAside = file.name
+    }
+
+    /** A store whose broken copies were set aside and started afresh (shown to the owner). */
+    @Volatile var setAside: String? = null
+
+    /** Renames [f] beside itself; throws (never overwrites) when the rename fails. */
+    fun moveAside(f: File, suffix: String) {
+        if (!f.renameTo(File(f.path + suffix))) throw Damaged("cannot set aside ${f.name}")
     }
 
     /** The last file that had to fall back to its previous version (shown to the owner). */
@@ -43,7 +58,7 @@ object SecureJson {
             if (MemoryCrypto.isSealed(old) && runCatching { decode(old) }.isFailure) {
                 // Key unavailable right now: never overwrite. Key fine but these bytes are broken: set them aside, go on.
                 if (DeviceKey.get() == null) throw Damaged("refusing to overwrite unreadable ${file.name}")
-                file.renameTo(File(file.path + ".damaged-" + System.currentTimeMillis()))
+                moveAside(file, ".damaged-" + System.currentTimeMillis())
             }
         }
         if (file.exists()) runCatching {   // keep the previous good version, never in plain text once a key exists

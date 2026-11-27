@@ -130,6 +130,9 @@ object MemoryBackup {
         if (DeviceKey.lost) DeviceKey.startOverAfterLoss(listOf(File(context.filesDir, "deepmemory/facts.json"),   // old key gone:
             File(context.filesDir, "deepmemory/summaries.json"), File(context.filesDir, "chat_sessions.json"),     // set unreadable files aside,
             File(context.filesDir, "projects.json"))).also { DeepMemory.reopen() }                                  // restore into new ones
+        // Every store must open before anything is merged (never a half restore).
+        if (!DeepMemory.facts(context).healthy()) throw SecureJson.Damaged("memory cannot be opened on this phone right now")
+        org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
         val facts = DeepMemory.facts(context).mergeFrom(root.optJSONArray("facts") ?: JSONArray())
         DeepMemory.summaries(context).mergeFrom(root.optJSONObject("summaries") ?: JSONObject())
         val incoming = ChatHistoryManager.deserialize(root.optJSONArray("sessions")?.toString() ?: "[]")

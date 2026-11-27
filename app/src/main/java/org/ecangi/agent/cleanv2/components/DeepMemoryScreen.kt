@@ -69,7 +69,8 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
         if (uri != null) scope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { MemoryBackup.restore(context, uri, pass.toCharArray().takeIf { it.isNotEmpty() }) } }
             result.onSuccess { toast("تمت الاستعادة / Restored ($it)"); activity?.recreate() }
-                .onFailure { toast("كلمة السر خاطئة أو الملف غير صالح / Wrong passphrase or not an Eagle memory file") }
+                .onFailure { e -> toast(if (e is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) "تعذّر فتح ذاكرة الهاتف الآن، لم يتغيّر شيء / ${e.message}"
+                    else "كلمة السر خاطئة أو الملف غير صالح / Wrong passphrase or not an Eagle memory file") }
         }
     }
 
@@ -121,6 +122,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 Text("النسخة على هاتفك / Backup", style = MaterialTheme.typography.titleSmall)
                 Text(backupStatus(folder, hasPass))
                 (store.damaged ?: if (org.ecangi.agent.cleanv2.ChatHistoryManager.unreadable || org.ecangi.agent.iaaa.deepmemory.DeviceKey.lost) "x" else null)?.let { Text("⚠️ تعذّر فتح ملف الذاكرة؛ حُفظت نسخته جانباً. استعد من النسخة الاحتياطية. / Memory file damaged: restore from backup.", color = MaterialTheme.colorScheme.error) }
+                org.ecangi.agent.iaaa.deepmemory.SecureJson.setAside?.let { Text("⚠️ ملف ($it) كان تالفاً فحُفظ جانباً وبدأ من جديد. إن كان فيه ما يهمك استعد من النسخة الاحتياطية. / $it was damaged: kept aside, started fresh.", color = MaterialTheme.colorScheme.error) }
                 if (!hasPass) Text("ضع كلمة سر للنسخة الاحتياطية (8 أحرف على الأقل) واحفظها عندك: بدونها لا تُفتح النسخة على هاتف جديد. " +
                     "لا تُكتب أي نسخة قبل ذلك. / Set a backup passphrase first; keep it safe.")
                 OutlinedTextField(pass, { pass = it }, Modifier.fillMaxWidth(), label = { Text("كلمة سر النسخة / Backup passphrase") },

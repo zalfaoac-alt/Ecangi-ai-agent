@@ -103,7 +103,10 @@ object ChatHistoryManager {
                 // Sealed with the phone's key (older plain files are read once and sealed on the next save).
                 deserialize(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(store.openRead().use { it.readBytes() })).also { unreadable = false }
             } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
-                unreadable = true   // the key is missing right now: keep the file exactly as it is and try again later
+                val key = org.ecangi.agent.iaaa.deepmemory.DeviceKey
+                if (key.lost || key.get() == null) unreadable = true   // key missing right now: keep the file as it is, retry later
+                else if (StorageRecovery.moveAside(file, "The chat history file") == null) unreadable = true   // could not set aside: never overwrite
+                else org.ecangi.agent.iaaa.deepmemory.SecureJson.setAside = file.name
                 emptyList()
             } catch (e: Exception) {
                 // Never crash on every launch and never overwrite: keep the damaged file, start fresh.
@@ -132,13 +135,14 @@ object ChatHistoryManager {
     fun update(context: Context, change: (List<ChatSession>) -> List<ChatSession>): Pair<Int, Int> = synchronized(fileLock) {
         val before = loadLocked(context)
         val after = change(before)
-        saveLocked(context, after)
+        if (!saveLocked(context, after)) throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("chat history cannot be opened right now")
         before.size to after.size
     }
 
-    private fun saveLocked(context: Context, sessions: List<ChatSession>) {
+    /** false = not written (history unreadable right now); update() reports it, never a silent success. */
+    private fun saveLocked(context: Context, sessions: List<ChatSession>): Boolean {
         // History unreadable right now (key unavailable): chatting goes on, but nothing is written over the file.
-        if (unreadable) { loadLocked(context); if (unreadable) return }
+        if (unreadable) { loadLocked(context); if (unreadable) return false }
         val store = AtomicFile(File(context.filesDir, FILE_NAME))
         val payload = org.ecangi.agent.iaaa.deepmemory.SecureJson.encode(serialize(sessions))
         var output: java.io.FileOutputStream? = null
@@ -146,6 +150,7 @@ object ChatHistoryManager {
             output = store.startWrite()
             output.write(payload)
             store.finishWrite(output)
+            return true
         } catch (e: Exception) {
             if (output != null) store.failWrite(output)
             throw e

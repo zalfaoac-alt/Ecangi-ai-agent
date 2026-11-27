@@ -70,7 +70,12 @@ class ProjectStore(private val file: File) {
         for (i in 0 until array.length()) {
             val p = runCatching { decode(array.getJSONObject(i)) }.getOrNull() ?: continue
             val own = mine[p.id]
-            if (own == null || p.updated > own.updated) { mine[p.id] = p; n++ }
+            if (own == null) { mine[p.id] = p; n++; continue }
+            val (newer, older) = if (p.updated > own.updated) p to own else own to p
+            // The newer state wins; entries and history from both sides are kept (nothing local vanishes).
+            val merged = newer.copy(entries = newer.entries + older.entries.filter { e -> newer.entries.none { it.id == e.id } },
+                history = (newer.history + older.history).distinct().sortedBy { it.first })
+            if (merged != own) { mine[p.id] = merged; n++ }
         }
         if (n > 0) write(mine.values.toList())
         n

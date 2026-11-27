@@ -70,7 +70,9 @@ object PhoneIntents {
         "project_update" to Regex("(?i)$A(?:سج[ّ]?ل|ضيف|أضف|اضف|زيد|احفظ|إحفظ|حد[ّ]?ث|خلصت|خل[ّ]?صنا|انعمل|نف[ّ]?ذت|تأكدت|تاكدت|اعتمد|إعتمد|قررت|قر[ّ]?رنا|" +
             "مشروع جديد|افتح مشروع|ابدأ مشروع|سك[ّ]?ر المشروع|وق[ّ]?ف المشروع|حط بالمشروع|حط عالمشروع)|\\b(?:record|log)\\b|\\badd\\b.{0,30}\\bproject\\b|" +
             "\\bproject\\b.{0,40}\\b(?:done|finished|completed|verified|approved|decided)\\b|\\bmark\\b.{0,30}\\b(?:done|complete|verified)\\b|" +
-            "\\bnew project\\b|\\bstart a project\\b|\\b(?:close|pause) the project\\b|\\b(?:enregistre|ajoute)\\b|\\bnouveau projet\\b|\\bferme le projet\\b"),
+            "\\bnew project\\b|\\bstart a project\\b|\\b(?:close|pause) the project\\b|\\b(?:enregistre|ajoute)\\b|\\bnouveau projet\\b|\\bferme le projet\\b|" +
+            "\\bupdate\\b.{0,30}\\bproject\\b|\\b(?:finished|completed)\\b.{0,20}\\bproject\\b|(?:أ|ا)جّل(?:نا)? (?:ال)?مشروع|(?:أ|ا)جلنا (?:ال)?مشروع|" +
+            "\\b(?:termin[ée]|mets? à jour|mettre à jour).{0,30}\\bprojet\\b|\\bprojet\\b.{0,30}\\btermin[ée]"),
         // Acting on the screen of any app: only when his own words ask for it (never because a page or file says so).
         "screen_control" to Regex("(?i)$A(?:افتح|إفتح|فتاح|فتحلي|اضغط|إضغط|كبوس|اكبس|دوس|اكتب|إكتب|ابعت|إبعت|ابعث|ارسل|أرسل|شغ[ّ]?ل|ادخل|إدخل|روح ع|روح على|سك[ّ]?ر|طف[ّ]?ي|ول[ّ]?ع|امسح|إمسح|احذف|إحذف|غي[ّ]?ر|عد[ّ]?ل|نز[ّ]?ل|حم[ّ]?ل|ثب[ّ]?ت|فو[ّ]?ت|رج[ّ]?ع|ارجع|إرجع|مر[ّ]?ر|سكرول)|" +
             "\\b(?:open|tap|press|click|type|send|launch|go to|scroll|turn on|turn off|switch|install|download|delete|change|enable|disable|go back)\\b|" +

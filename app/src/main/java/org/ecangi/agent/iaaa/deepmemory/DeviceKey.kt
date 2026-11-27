@@ -53,7 +53,7 @@ object DeviceKey {
         val now = System.currentTimeMillis()
         // Each store and its companions (.prev, .tmp, AtomicFile's .bak) are set aside together, never deleted.
         sealedFiles.flatMap { f -> listOf(f, File(f.path + ".prev"), File(f.path + ".tmp"), File(f.path + ".bak")) }
-            .filter { it.exists() }.forEach { it.renameTo(File(it.path + ".lost-key-$now")) }
+            .filter { it.exists() }.forEach { SecureJson.moveAside(it, ".lost-key-$now") }
         marker?.delete(); lost = false; cached = null
     }
 }

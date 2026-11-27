@@ -41,4 +41,17 @@ class ProjectStoreTest {
         val arr = org.json.JSONArray().apply { other.all().forEach { put(ProjectStore.encode(it)) } }
         assertEquals(1, s.mergeFrom(arr)); assertEquals(3, s.all().size)
     }
+
+    @Test fun mergingABackupKeepsEntriesFromBothSides() {
+        val s = store()
+        val p = s.create("مشروع الموقع", "a", now = 1)
+        s.addEntry(p.id, "decision", "قرار محلي فقط", now = 2)
+        val arr = org.json.JSONArray().put(ProjectStore.encode(p.copy(state = "أحدث", updated = 9,
+            entries = listOf(ProjectStore.Entry("e-remote", "decision", "قرار من النسخة", 8)))))
+        assertEquals(1, s.mergeFrom(arr))
+        val merged = s.find("مشروع الموقع")!!
+        assertEquals("أحدث", merged.state)
+        assertTrue(merged.entries.any { it.text == "قرار محلي فقط" }); assertTrue(merged.entries.any { it.text == "قرار من النسخة" })
+        assertEquals(0, s.mergeFrom(arr))                                    // same backup twice changes nothing
+    }
 }

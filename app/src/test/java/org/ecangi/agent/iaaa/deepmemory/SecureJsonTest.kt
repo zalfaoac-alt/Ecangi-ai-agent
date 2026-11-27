@@ -33,10 +33,27 @@ class SecureJsonTest {
         assertEquals("{\"v\":1}", read)
     }
 
-    @Test fun whenNothingOpensTheCallerIsTold() {
+    @Test fun whenNothingOpensWithTheKeyFineTheBytesAreKeptAsideAndTheOwnerIsTold() {
+        DeviceKey.override = { key }; SecureJson.setAside = null
+        val broken = MemoryCrypto.seal(key, "{}".toByteArray()).copyOf(10)
+        val f = File(tmp.root, "x.json").apply { writeBytes(broken) }
+        var parsed = false
+        SecureJson.read(f) { parsed = true }                                 // no dead end: starts afresh
+        assertFalse(parsed); assertFalse(f.exists()); assertEquals("x.json", SecureJson.setAside)
+        val kept = tmp.root.listFiles()!!.single { it.name.startsWith("x.json.damaged-") }
+        assertArrayEquals(broken, kept.readBytes())                          // never deleted
+        SecureJson.write(f, "{\"v\":1}")
+        var read = ""; SecureJson.read(f) { read = it }; assertEquals("{\"v\":1}", read)
+        SecureJson.setAside = null
+    }
+
+    @Test fun whenTheKeyIsMissingNothingIsTouchedAndTheCallerIsTold() {
         DeviceKey.override = { key }
-        val f = File(tmp.root, "x.json").apply { writeBytes(MemoryCrypto.seal(key, "{}".toByteArray()).copyOf(10)) }
+        val f = File(tmp.root, "y.json"); SecureJson.write(f, "{\"v\":1}")
+        val before = f.readBytes()
+        DeviceKey.override = { null }
         assertTrue(runCatching { SecureJson.read(f) { org.json.JSONObject(it) } }.exceptionOrNull() is SecureJson.Damaged)
+        assertArrayEquals(before, f.readBytes())
     }
 
     @Test fun aBrokenMainFileRecoveredFromPreviousCanBeSavedAgain() {

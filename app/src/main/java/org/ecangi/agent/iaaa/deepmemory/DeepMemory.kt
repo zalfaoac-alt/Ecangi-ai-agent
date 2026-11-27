@@ -144,9 +144,9 @@ object DeepMemory {
         val flag = File(context.filesDir, "deepmemory/migrated")
         if (flag.exists()) return
         if (!facts(context).healthy()) return   // try again when memory opens
-        memory.recallAll().forEach { facts(context).add("${it.key}: ${it.value}", FactStore.Kind.FACT, source = "notes",
-            status = FactStore.Status.CONFIRMED) }  // notes the owner asked to remember
-        flag.parentFile?.mkdirs(); flag.writeText("1")
+        val saved = memory.recallAll().all { facts(context).add("${it.key}: ${it.value}", FactStore.Kind.FACT, source = "notes",
+            status = FactStore.Status.CONFIRMED) != null }  // notes the owner asked to remember
+        if (saved) { flag.parentFile?.mkdirs(); flag.writeText("1") }   // otherwise tried again next time (duplicates are merged)
     }
 
     /** Runs after an answer: extract facts, update the summary, rewrite the backup. Never blocks the reply. */
