@@ -46,8 +46,12 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 .setInitialDelay(delay, TimeUnit.MILLISECONDS).setInputData(workDataOf(ID to e.id)).build())
         }
 
+        fun notificationsAllowed(context: Context): Boolean =
+            (android.os.Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED) && context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+
         fun notify(context: Context, id: String, title: String, text: String) {
-            if (context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+            if (!notificationsAllowed(context)) return
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle reminders", NotificationManager.IMPORTANCE_HIGH))
             val builder = Notification.Builder(context, CHANNEL)

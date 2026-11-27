@@ -20,7 +20,11 @@ class ScheduleTools(private val context: Context) {
                 "A scheduled run cannot create, change or cancel schedules.")
             gate && !PhoneIntents.ownerAsked(name, coroutineContext[PhoneIntents.Owner]) -> ScreenPolicy.error("PERMISSION_DENIED",
                 "The owner's message did not ask for this. Tell him what you would do and let him ask for it.")
-            else -> run(arguments)
+            else -> run(arguments).let { out ->
+                if (!gate || name == "cancel_schedule" || ScheduledWorker.notificationsAllowed(context)) out
+                else JSONObject(out).put("warning", "Eagle's notifications are off on this phone: tell the owner to allow " +
+                    "notifications for Eagle in the phone settings, otherwise he will not see it.").toString()
+            }
         }
     }
 
