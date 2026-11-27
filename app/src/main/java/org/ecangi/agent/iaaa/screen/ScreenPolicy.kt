@@ -38,10 +38,12 @@ object ScreenPolicy {
     fun removeStopListener(listener: (Boolean) -> Unit) { listeners -= listener }
 
     /** The owner's Stop: ends screen control, the running request and the floating microphone at once. */
-    fun stopAll() { stopped.set(true); keep(true); listeners.forEach { runCatching { it(true) } } }
+    fun stopAll(byOwner: Boolean = false) { stopped.set(true); if (byOwner) keep(true); listeners.forEach { runCatching { it(true) } } }
 
     /** Cleared by the owner only: the Resume button or a new request he sends. */
-    fun resume() { stopped.set(false); keep(false); listeners.forEach { runCatching { it(false) } } }
+    fun resume(byOwner: Boolean = false) {
+        if (!byOwner && saved?.getBoolean("stopped", false) == true) return  // only the owner lifts his own Stop
+        stopped.set(false); if (byOwner) keep(false); listeners.forEach { runCatching { it(false) } } }
 
     /** Runs one request so that the owner's Stop cancels it wherever it is (model call, search, tool). */
     suspend fun <T> stoppable(block: suspend () -> T): T = coroutineScope {

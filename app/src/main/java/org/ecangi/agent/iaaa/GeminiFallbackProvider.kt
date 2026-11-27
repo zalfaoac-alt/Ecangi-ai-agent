@@ -28,9 +28,11 @@ class GeminiFallbackProvider(
 
         /** Pure: puts the banner on the answer, inside Eagle's JSON reply when there is one. */
         fun withBanner(text: String, lang: String): String {
-            val json = runCatching { JSONObject(text.trim()) }.getOrNull()
-            return if (json != null && json.has("answer")) json.put("answer", banner(lang) + "\n\n" + json.optString("answer")).toString()
-                else banner(lang) + "\n\n" + text
+            val bare = text.trim().removePrefix("```json").removePrefix("```JSON").removePrefix("```").removeSuffix("```").trim()
+            val json = runCatching { JSONObject(bare) }.getOrNull()
+            fun clean(s: String) = listOf("ar", "fr", "en").fold(s) { acc, l -> acc.replace(banner(l), "") }.trim()  // never twice
+            return if (json != null && json.has("answer")) json.put("answer", banner(lang) + "\n\n" + clean(json.optString("answer"))).toString()
+                else banner(lang) + "\n\n" + clean(text)
         }
 
         /** Pure: OpenAI-style messages → a Gemini request (system text, then user/model turns; tool results as text). */
@@ -80,7 +82,9 @@ class GeminiFallbackProvider(
         val text = try { FilePickerHelper.visionTextFromResponse(gemini(request(messages))) }
             catch (c: CancellationException) { throw c } catch (_: Throwable) { throw e }
         if (text.isBlank()) throw e
-        val owner = (messages.length() - 1 downTo 0).mapNotNull { messages.optJSONObject(it) }.firstOrNull { it.optString("role") == "user" }
-        ModelTurn(withBanner(text, ToolLimitEnding.languageOf(owner?.optString("content").orEmpty())), finishReason = "stop")
+        // The owner's own words (not a format-retry prompt) decide the notice's language.
+        val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
+            ?: (messages.length() - 1 downTo 0).mapNotNull { messages.optJSONObject(it) }.firstOrNull { it.optString("role") == "user" }?.optString("content")
+        ModelTurn(withBanner(text, ToolLimitEnding.languageOf(owner.orEmpty())), finishReason = "stop")
     }
 }

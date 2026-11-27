@@ -107,8 +107,8 @@ class EagleOverlay(private val context: Context) {
         }
         val move = { runCatching { windows.updateViewLayout(layout, params) }; Unit }
         stopButton.setOnTouchListener(DragToMove(params, move,
-            onDown = { if (ScreenPolicy.stopped.get()) false else { ScreenPolicy.stopAll(); true } },
-            onLongPress = { if (ScreenPolicy.stopped.get()) ScreenPolicy.resume() }))
+            onDown = { if (ScreenPolicy.stopped.get()) false else { ScreenPolicy.stopAll(byOwner = true); true } },
+            onLongPress = { if (ScreenPolicy.stopped.get()) ScreenPolicy.resume(byOwner = true) }))
         micButton.setOnTouchListener(DragToMove(params, move))
         val answer = TextView(context).apply {
             background = GradientDrawable().apply { setColor(Color.argb(225, 33, 33, 33)); cornerRadius = dp(12).toFloat() }

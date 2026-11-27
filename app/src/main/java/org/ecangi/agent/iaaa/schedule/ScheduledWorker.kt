@@ -37,7 +37,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             }
             val id = intent.getStringExtra(ID) ?: return
             val e = store(context).get(id)?.takeIf { it.enabled } ?: return
-            if (!e.daily) { remind(context, e); return }  // a reminder shows at once, no waiting for a background job
+            if (!e.daily) { runCatching { remind(context, e) }; return }  // a reminder shows at once, no waiting for a background job
             val work = OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id))
             if (android.os.Build.VERSION.SDK_INT >= 31) work.setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id", ExistingWorkPolicy.KEEP, work.build())
@@ -56,9 +56,9 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         }
 
         /** Reminders that could not be shown (notifications off), handed to the chat once, then cleared. */
-        fun takeMissed(context: Context): List<String> = store(context).let { s ->
+        fun takeMissed(context: Context): List<String> = runCatching { store(context).let { s ->
             s.all().filter { it.missed }.map { e -> s.update(e.id) { it.copy(missed = false) }; "⏰ " + e.lastRun.replace('T', ' ') + " — " + e.text }
-        }
+        } }.getOrDefault(emptyList())
 
         /** Pure: when an entry should run next (null = switched off or unreadable). */
         fun nextRun(e: ScheduleStore.Entry, now: LocalDateTime): LocalDateTime? = when {
@@ -112,6 +112,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
     override suspend fun doWork(): Result {
         val id = inputData.getString(ID) ?: return Result.success()
         val ctx = applicationContext
+        org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(ctx)  // the owner's saved Stop counts here too
         val s = store(ctx)
         val e = s.get(id)?.takeIf { it.enabled } ?: return Result.success()
         val stamp = LocalDateTime.now().toString().take(16)

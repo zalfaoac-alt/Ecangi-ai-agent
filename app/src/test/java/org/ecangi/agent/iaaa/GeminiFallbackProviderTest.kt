@@ -52,4 +52,12 @@ class GeminiFallbackProviderTest {
         assertFalse(GeminiFallbackProvider.request(m).contains("Jounieh"))
         assertTrue(JSONObject(GeminiFallbackProvider.withBanner("{\"answer\":\"hi\"}", "en")).getString("answer").startsWith("⚠️"))
     }
+
+    @Test fun bannerWorksInsideFencedJsonAndNeverTwice() {
+        val once = GeminiFallbackProvider.withBanner("```json\n{\"answer\":\"مرحبا\"}\n```", "ar")
+        val answer = JSONObject(once).getString("answer")
+        assertTrue(answer.startsWith(GeminiFallbackProvider.banner("ar")))
+        val twice = JSONObject(GeminiFallbackProvider.withBanner(once, "ar")).getString("answer")
+        assertEquals(1, twice.split(GeminiFallbackProvider.banner("ar")).size - 1)
+    }
 }

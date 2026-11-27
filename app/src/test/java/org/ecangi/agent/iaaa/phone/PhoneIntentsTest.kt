@@ -78,6 +78,7 @@ class PhoneIntentsTest {
     @Test fun aNegatedRequestIsNotARequest() {
         assertFalse(PhoneIntents.ownerAsked("dial", owner("لا تتصل بأحمد")))
         assertFalse(PhoneIntents.ownerAsked("dial", owner("don't call Ahmad")))
+        assertFalse(PhoneIntents.ownerAsked("dial", owner("ne l'appelle pas")))
         assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("لا، خلص", "نبهني الساعة 7")))
         assertTrue(PhoneIntents.ownerAsked("dial", owner("اتصل بأحمد")))
         assertTrue(PhoneIntents.ownerAsked("set_alarm", owner("إيه", "نبهني الساعة 7")))

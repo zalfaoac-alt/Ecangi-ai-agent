@@ -79,10 +79,11 @@ object PhoneIntents {
      * A short follow-up ("yes", "إيه", "make it 7:30") counts with the message before it.
      */
     private val NEGATION = Regex("(?i)(?:^|[\\s،,.])(?:لا|ما|مش|مو|بلا|لم|لن|ماتـ?|ما\\s+بدي|don'?t|do not|never|not|no|ne|n'|pas|jamais)\\s*$")
-    private val NO_NOW = Regex("(?i)^\\s*(?:لا|لأ|كلا|لاء|بلاش|خلص|no|non|nope|stop|cancel|annule)(?![\\p{L}])")
+    private val NO_NOW = Regex("(?i)^\\s*(?:لا|لأ|كلا|لاء|بلاش|no|non|nope|cancel|annule)(?![\\p{L}])")
+    private val FRENCH_NOT = Regex("(?i)\\bne\\s+(?:\\p{L}+'|\\p{L}+\\s+)?\\p{L}+\\s+(?:pas|jamais)\\b|\\bdon'?t you\\b")
 
     /** Pure: does [text] ask for it, not just mention it ("لا تتصل بأحمد" / "don't call him" is not a request)? */
-    private fun asks(rule: Regex, text: String): Boolean = rule.findAll(text).any { m ->
+    private fun asks(rule: Regex, text: String): Boolean = !FRENCH_NOT.containsMatchIn(text) && rule.findAll(text).any { m ->
         !NEGATION.containsMatchIn(text.substring(maxOf(0, m.range.first - 14), m.range.first))
     }
 
