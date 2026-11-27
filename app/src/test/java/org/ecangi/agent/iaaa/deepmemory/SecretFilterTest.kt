@@ -1,0 +1,16 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class SecretFilterTest {
+    @Test fun secretsAreRecognised() {
+        listOf("رقم بطاقتي 4111 1111 1111 1111", "IBAN LB62099900000001001901229114", "كلمة السر: Zx9!pq",
+            "my password is hunter2", "key sk-abcdefghijklmnopqrstuv", "رمز التحقق 482913").forEach { assertTrue(it, SecretFilter.isSecret(it)) }
+    }
+
+    @Test fun ordinaryFactsAreKept() {
+        listOf("يعمل من الهاتف فقط", "هاتفه Realme C67 بذاكرة 8 غيغابايت", "يتقن العربية والإنجليزية والفرنسية",
+            "وُلد ابنه سنة 2015", "shopping list for Sunday", "pinned the Eagle app").forEach { assertFalse(it, SecretFilter.isSecret(it)) }
+    }
+}

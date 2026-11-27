@@ -1,0 +1,65 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class FactStoreTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private fun store(name: String = "facts.json") = FactStore(File(tmp.root, name))
+
+    @Test fun factsSurviveAReload() {
+        val file = File(tmp.root, "f.json")
+        FactStore(file).add("يعمل من الهاتف فقط", FactStore.Kind.PROFILE)
+        val again = FactStore(file)
+        assertEquals(listOf("يعمل من الهاتف فقط"), again.profile().map { it.text })
+    }
+
+    @Test fun theSameFactIsNotStoredTwice() {
+        val s = store()
+        val a = s.add("يتقن ثلاث لغات", FactStore.Kind.FACT)
+        val b = s.add("  يتقن ثلاث لغات ", FactStore.Kind.FACT)
+        assertEquals(a!!.id, b!!.id)
+        assertEquals(1, s.all().size)
+    }
+
+    @Test fun secretsAreNeverStored() {
+        assertNull(store().add("كلمة السر: 1234abcd", FactStore.Kind.FACT))
+    }
+
+    @Test fun anUpdateKeepsTheOldWording() {
+        val s = store()
+        val f = s.add("هاتفه Realme C67", FactStore.Kind.FACT, now = 1)!!
+        val u = s.update(f.id, "انتقل إلى هاتف جديد بذاكرة 12 غيغابايت", now = 2)!!
+        assertEquals("انتقل إلى هاتف جديد بذاكرة 12 غيغابايت", u.text)
+        assertEquals(listOf("هاتفه Realme C67"), u.history.map { it.text })
+    }
+
+    @Test fun deleteGoesToTheTrashAndCanBeRestored() {
+        val s = store()
+        val f = s.add("حقيقة", FactStore.Kind.FACT)!!
+        s.trash(f.id)
+        assertTrue(s.all().isEmpty())
+        assertEquals(1, s.all(includeTrashed = true).size)
+        s.restore(f.id)
+        assertEquals(1, s.all().size)
+    }
+
+    @Test fun restoringABackupLosesNothingOnEitherSide() {
+        val phoneA = store("a.json")
+        val shared = phoneA.add("هاتفه Realme C67", FactStore.Kind.FACT, now = 1)!!
+        phoneA.add("يحب القهوة", FactStore.Kind.FACT, now = 1)
+        val backup = phoneA.toJson()
+        phoneA.update(shared.id, "هاتفه الجديد 12 غيغابايت", now = 5)
+        val phoneB = store("b.json")
+        phoneB.add("فقط على الهاتف الجديد", FactStore.Kind.FACT, now = 3)
+        assertEquals(2, phoneB.mergeFrom(backup))
+        assertEquals(1, phoneB.mergeFrom(phoneA.toJson()))
+        val merged = phoneB.all().first { it.id == shared.id }
+        assertEquals("هاتفه الجديد 12 غيغابايت", merged.text)
+        assertTrue(merged.history.any { it.text == "هاتفه Realme C67" })
+        assertEquals(3, phoneB.all().size)
+    }
+}

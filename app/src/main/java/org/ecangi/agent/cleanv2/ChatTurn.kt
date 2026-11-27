@@ -69,6 +69,7 @@ object ChatTurn {
     /** One request; the owner's floating Stop cancels it wherever it is. */
     suspend fun run(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String,
         previous: List<ChatMessage>): AgentAnswer = ScreenPolicy.stoppable { runTurn(context, memory, approvals, prompt, previous) }
+        .also { org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prompt, previous, it) }
 
     private suspend fun runTurn(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String, previous: List<ChatMessage>): AgentAnswer {
         val arithmetic = ArithmeticNativeTool()
@@ -83,10 +84,10 @@ object ChatTurn {
         val readWeb = ModelProviderFactory.createReadWebTool(SourceLedger(context.filesDir))
         val tools = listOf(arithmetic, web, readWeb, read, save, remember, recall, forget, readDoc, clock)
         val registry = ModuleRegistry.forApp(context)
-        val system = DeepAnalysis.systemFor(ActionPolicy.userQuestion(prompt), systemMessages(
+        val system = org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, DeepAnalysis.systemFor(ActionPolicy.userQuestion(prompt), systemMessages(
             (tools + registry.enabledTools().map { it.tool }).map { it.definition.name to it.definition.description },
             registry.rows.value.filter { it.enabled }.map { it.name },
-            java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id))
+            java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id)))
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json"))
         ScreenPolicy.resume() // a new request from the owner clears the floating Stop

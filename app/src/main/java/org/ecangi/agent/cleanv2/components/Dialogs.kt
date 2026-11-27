@@ -77,6 +77,8 @@ fun ChatSettingsDialog(
     var geminiPresent by remember { mutableStateOf(runCatching { geminiStore.read().isNotBlank() }.getOrDefault(false)) }
     var showModules by remember { mutableStateOf(false) }
     var showProposals by remember { mutableStateOf(false) }
+    var showMemory by remember { mutableStateOf(false) }
+    if (showMemory) { DeepMemoryScreen(onDismiss = { showMemory = false }); return }
     if (showModules) { ModulesScreen(onDismiss = { showModules = false }); return }
     if (showProposals) { ProposalsScreen(onDismiss = { showProposals = false }); return }
     AlertDialog(
@@ -120,7 +122,10 @@ fun ChatSettingsDialog(
                 }) { Text("Save Gemini key") }
                 if (geminiStatus.isNotBlank()) Text(geminiStatus)
                 Text("Images are analyzed by Gemini; descriptions are sent to DeepSeek.")
-                TextButton(onClick = { showModules = true }) { Text("الوحدات / Modules") }
+                Row {
+                    TextButton(onClick = { showModules = true }) { Text("الوحدات / Modules") }
+                    TextButton(onClick = { showMemory = true }) { Text("الذاكرة / Memory") }
+                }
                 Spacer(Modifier.height(12.dp))
                 OptionalKeyField("Tavily", "Tavily web search — optional, better sources (free plan: tavily.com)")
                 Text("Search words are sent to Tavily when this key is saved.")

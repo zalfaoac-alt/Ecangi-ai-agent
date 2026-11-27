@@ -1,0 +1,66 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * After each exchange, finds what is worth remembering about the owner. The two-step shape (extract facts,
+ * then ADD / UPDATE / NONE against the related facts already stored) follows mem0's fact-extraction and
+ * memory-update prompts (github.com/mem0ai/mem0, Apache-2.0). Eagle has no DELETE: a change is an UPDATE,
+ * and the store keeps the old wording.
+ */
+object FactExtractor {
+    sealed class Op {
+        data class Add(val text: String, val kind: FactStore.Kind) : Op()
+        data class Update(val id: String, val text: String) : Op()
+    }
+
+    private const val MAX_ANSWER = 1500
+
+    fun messages(question: String, answer: String, related: List<FactStore.Fact>, today: String): JSONArray {
+        val known = JSONArray().apply {
+            related.forEach { put(JSONObject().put("id", it.id).put("text", it.text).put("kind", it.kind.name.lowercase())) }
+        }
+        val system = """You keep the long-term memory of one person, the owner of a personal assistant. Today is $today.
+From the exchange below, extract facts the OWNER stated about himself, his family, work, projects, plans,
+preferences, devices, places and decisions. Only what the owner said: never the assistant's research, advice,
+web results or guesses. Skip greetings, one-off questions and anything temporary for a single conversation.
+Never record passwords, codes, card or account numbers.
+Each fact: one short sentence in the owner's language, written in the third person, with a date when it matters.
+kind "profile" = a lasting fact about who he is or how he wants the assistant to behave; otherwise "fact".
+Compare with the known facts: if a known fact now reads differently (changed, corrected, more precise), return an
+update with its id and the full new sentence; if it is already known, return nothing for it.
+Answer with JSON only: {"memory":[{"op":"add","text":"...","kind":"fact"},{"op":"update","id":"...","text":"..."}]}
+Return {"memory":[]} when there is nothing new."""
+        val user = "Known facts: $known\n\nOwner: $question\n\nAssistant: ${answer.take(MAX_ANSWER)}"
+        return JSONArray().put(JSONObject().put("role", "system").put("content", system))
+            .put(JSONObject().put("role", "user").put("content", user))
+    }
+
+    /** Lenient: takes the first JSON object in the reply; unknown ids and secrets are dropped. */
+    fun parse(reply: String?, knownIds: Set<String>): List<Op> {
+        val raw = reply ?: return emptyList()
+        val start = raw.indexOf('{')
+        val end = raw.lastIndexOf('}')
+        if (start < 0 || end <= start) return emptyList()
+        val array = runCatching { JSONObject(raw.substring(start, end + 1)).optJSONArray("memory") }.getOrNull() ?: return emptyList()
+        return (0 until array.length()).mapNotNull { i ->
+            val o = array.optJSONObject(i) ?: return@mapNotNull null
+            val text = o.optString("text").trim()
+            if (text.isEmpty() || SecretFilter.isSecret(text)) return@mapNotNull null
+            when (o.optString("op").lowercase()) {
+                "add" -> Op.Add(text, if (o.optString("kind").equals("profile", true)) FactStore.Kind.PROFILE else FactStore.Kind.FACT)
+                "update" -> o.optString("id").takeIf { it in knownIds }?.let { Op.Update(it, text) }
+                else -> null
+            }
+        }
+    }
+
+    /** Applies the operations; returns the facts that were added or changed. */
+    fun apply(store: FactStore, ops: List<Op>): List<FactStore.Fact> = ops.mapNotNull { op ->
+        when (op) {
+            is Op.Add -> store.add(op.text, op.kind)
+            is Op.Update -> store.update(op.id, op.text)
+        }
+    }
+}
