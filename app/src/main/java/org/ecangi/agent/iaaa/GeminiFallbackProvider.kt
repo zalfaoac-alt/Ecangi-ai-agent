@@ -36,7 +36,8 @@ class GeminiFallbackProvider(
         }
 
         /** Pure: OpenAI-style messages → a Gemini request (system text, then user/model turns; tool results as text). */
-        fun request(messages: JSONArray): String {
+        fun request(all: JSONArray): String {
+            val messages = org.ecangi.agent.iaaa.governance.OutboundPolicy.forFallback(all)  // never wider than allowed
             val system = StringBuilder(NOTE)
             val contents = JSONArray()
             for (i in 0 until messages.length()) {

@@ -15,7 +15,13 @@ class ScheduleStore(private val file: File) {
     data class Entry(val id: String, val daily: Boolean, val time: String, val text: String,
                      val enabled: Boolean = true, val lastRun: String = "", val lastResult: String = "",
                      /** The reminder came while Eagle's notifications were off: shown in the chat the next time he opens it. */
-                     val missed: Boolean = false)
+                     val missed: Boolean = false,
+                     /** ISO week days (1 = Monday … 7 = Sunday); empty = every day. */
+                     val days: String = "",
+                     /** ok · not_shown · skipped_stopped · retrying · failed — what really happened at the last run. */
+                     val lastStatus: String = "",
+                     /** One retry 15 minutes after a failed daily run (no network, model error). */
+                     val retryAt: String = "")
 
     companion object {
         private val LOCK = Any()
@@ -25,11 +31,29 @@ class ScheduleStore(private val file: File) {
         fun nextDaily(now: LocalDateTime, time: LocalTime): LocalDateTime =
             now.toLocalDate().atTime(time).let { if (it.isAfter(now)) it else it.plusDays(1) }
 
+        /** Pure: next run on one of [days] (ISO 1..7; empty = every day), strictly after [now]. */
+        fun nextOn(now: LocalDateTime, time: LocalTime, days: Set<Int>): LocalDateTime =
+            (0..7).map { now.toLocalDate().plusDays(it.toLong()).atTime(time) }
+                .first { it.isAfter(now) && (days.isEmpty() || it.dayOfWeek.value in days) }
+
+        fun daySet(days: String): Set<Int> = days.split(',').mapNotNull { it.trim().toIntOrNull()?.takeIf { d -> d in 1..7 } }.toSet()
+
+        private val DAY_NAMES = mapOf("mon" to 1, "tue" to 2, "wed" to 3, "thu" to 4, "fri" to 5, "sat" to 6, "sun" to 7,
+            "اثنين" to 1, "ثلاثاء" to 2, "أربعاء" to 3, "اربعاء" to 3, "خميس" to 4, "جمعة" to 5, "سبت" to 6, "أحد" to 7, "احد" to 7,
+            "lun" to 1, "mar" to 2, "mer" to 3, "jeu" to 4, "ven" to 5, "sam" to 6, "dim" to 7)
+
+        /** Pure: "mon,thu" / "الاثنين، الخميس" / "1,4" → "1,4". */
+        fun parseDays(text: String): String = text.split(',', '،', ' ', '/').map { it.trim().lowercase().removePrefix("ال") }
+            .mapNotNull { w -> w.toIntOrNull()?.takeIf { it in 1..7 } ?: DAY_NAMES.entries.firstOrNull { w.startsWith(it.key) }?.value }
+            .toSortedSet().joinToString(",")
+
         fun encode(e: Entry): JSONObject = JSONObject().put("id", e.id).put("daily", e.daily).put("time", e.time).put("text", e.text)
             .put("enabled", e.enabled).put("lastRun", e.lastRun).put("lastResult", e.lastResult).put("missed", e.missed)
+            .put("days", e.days).put("lastStatus", e.lastStatus).put("retryAt", e.retryAt)
 
         fun decode(o: JSONObject) = Entry(o.getString("id"), o.optBoolean("daily"), o.optString("time"), o.optString("text"),
-            o.optBoolean("enabled", true), o.optString("lastRun"), o.optString("lastResult"), o.optBoolean("missed"))
+            o.optBoolean("enabled", true), o.optString("lastRun"), o.optString("lastResult"), o.optBoolean("missed"),
+            o.optString("days"), o.optString("lastStatus"), o.optString("retryAt"))
     }
 
     fun all(): List<Entry> = synchronized(LOCK) { read() }

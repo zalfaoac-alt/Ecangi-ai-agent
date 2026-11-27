@@ -30,7 +30,7 @@ class WebSearchNativeTool(
     )
 
     override suspend fun execute(arguments: JSONObject): String = withContext(Dispatchers.IO) {
-        val query = arguments.optString("query", "").trim()
+        val query = org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query", "").trim())
         if (arguments.length() != 1 || query.length !in 2..200)
             return@withContext result(query, "none", JSONArray(), "Invalid search query")
         tavily(query)?.let { return@withContext it }

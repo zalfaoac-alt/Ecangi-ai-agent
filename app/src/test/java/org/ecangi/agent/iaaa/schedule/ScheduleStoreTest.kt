@@ -25,4 +25,17 @@ class ScheduleStoreTest {
         val again = ScheduleStore(File(tmp.root, "s.json")).all()
         assertEquals(1, again.size); assertFalse(again[0].enabled)
     }
+
+    @Test fun weekDaysAreUnderstoodInThreeLanguages() {
+        assertEquals("1,4", ScheduleStore.parseDays("mon, thu"))
+        assertEquals("1,4", ScheduleStore.parseDays("الاثنين، الخميس"))
+        assertEquals("5", ScheduleStore.parseDays("vendredi"))
+        assertEquals("", ScheduleStore.parseDays(""))
+    }
+
+    @Test fun weeklyRunsLandOnTheChosenDays() {
+        val fri = LocalDateTime.of(2026, 11, 27, 13, 0)  // a Friday
+        assertEquals(LocalDateTime.of(2026, 11, 30, 7, 0), ScheduleStore.nextOn(fri, LocalTime.of(7, 0), setOf(1)))
+        assertEquals(LocalDateTime.of(2026, 11, 28, 7, 0), ScheduleStore.nextOn(fri, LocalTime.of(7, 0), emptySet()))
+    }
 }

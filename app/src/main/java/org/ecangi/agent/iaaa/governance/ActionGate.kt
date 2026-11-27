@@ -1,0 +1,75 @@
+package org.ecangi.agent.iaaa.governance
+
+import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.phone.PhoneIntents
+import org.ecangi.agent.iaaa.screen.EnableService
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.json.JSONObject
+
+/**
+ * One deterministic gate in front of every module tool (phone, screen, personal data, media, schedules).
+ * The model never decides alone: the gate checks the owner's Stop, whether he is present, what kind of action
+ * it is and whether his own words asked for it, before the tool runs. Each tool keeps its own checks as well.
+ * Core tools (web, files, memory) keep their gates in ActionPolicy / the approval flow.
+ */
+object ActionGate {
+    enum class Category {
+        /** Public data only (a YouTube page, his own schedules list). */
+        READ,
+        /** His private data (calendar, contacts, notifications). */
+        PRIVATE_READ,
+        /** Opens an app pre-filled or sets something he can undo (alarm, timer, map, reminder). */
+        DEVICE_REVERSIBLE,
+        /** Leaves the phone toward another person (message, call): the owner presses send/call himself. */
+        EXTERNAL_COMM,
+        /** Acts on the screen of any app (tap, type, scroll, open). */
+        DEVICE_CONTROL
+    }
+
+    data class Request(val tool: String, val ownerText: String?, val ownerEarlier: String, val attended: Boolean, val stopped: Boolean)
+    data class Decision(val allowed: Boolean, val code: String = "", val reason: String = "")
+
+    private val CATEGORY = mapOf(
+        "youtube_video" to Category.READ, "list_schedules" to Category.READ,
+        "read_calendar" to Category.PRIVATE_READ, "find_contact" to Category.PRIVATE_READ, "read_notifications" to Category.PRIVATE_READ,
+        "set_alarm" to Category.DEVICE_REVERSIBLE, "set_timer" to Category.DEVICE_REVERSIBLE, "navigate" to Category.DEVICE_REVERSIBLE,
+        "find_nearby" to Category.DEVICE_REVERSIBLE, "add_calendar_event" to Category.DEVICE_REVERSIBLE,
+        "remind_at" to Category.DEVICE_REVERSIBLE, "schedule_daily" to Category.DEVICE_REVERSIBLE, "cancel_schedule" to Category.DEVICE_REVERSIBLE,
+        "compose_message" to Category.EXTERNAL_COMM, "dial" to Category.EXTERNAL_COMM,
+        "screen_read" to Category.DEVICE_CONTROL, "screen_tap" to Category.DEVICE_CONTROL, "screen_type" to Category.DEVICE_CONTROL,
+        "screen_scroll" to Category.DEVICE_CONTROL, "screen_back" to Category.DEVICE_CONTROL, "screen_home" to Category.DEVICE_CONTROL,
+        "open_app" to Category.DEVICE_CONTROL
+    )
+
+    /** An unknown (future) tool is treated as the strictest kind until it is classified here. */
+    fun categoryOf(tool: String): Category = CATEGORY[tool] ?: Category.DEVICE_CONTROL
+
+    /** Pure: may this tool call run now? */
+    fun decide(r: Request): Decision {
+        val c = categoryOf(r.tool)
+        return when {
+            r.stopped -> Decision(false, "STOPPED_BY_OWNER", EnableService.STOPPED_NOTE)
+            !r.attended && c != Category.READ && c != Category.PRIVATE_READ ->
+                Decision(false, "PERMISSION_DENIED", "Nobody is watching this run (a scheduled task): it may read and answer, never act on the phone.")
+            r.ownerText.isNullOrBlank() && c != Category.READ ->
+                Decision(false, "PERMISSION_DENIED", "No message from the owner started this request.")
+            (c == Category.DEVICE_REVERSIBLE || c == Category.EXTERNAL_COMM) &&
+                !PhoneIntents.ownerAsked(r.tool, PhoneIntents.Owner(r.ownerText.orEmpty(), r.ownerEarlier)) ->
+                Decision(false, "PERMISSION_DENIED", "The owner's own words did not ask for this. Tell him what you would do and let him ask for it.")
+            else -> Decision(true)
+        }
+    }
+
+    /** Wraps a module tool so it cannot run without passing [decide]; [record] keeps the audit trail. */
+    fun guard(tool: NativeTool, record: (allowed: Boolean) -> Unit = {}): NativeTool = object : NativeTool {
+        override val definition = tool.definition
+        override suspend fun execute(arguments: JSONObject): String {
+            val ctx = kotlin.coroutines.coroutineContext
+            val owner = ctx[PhoneIntents.Owner]
+            val d = decide(Request(tool.definition.name, owner?.text, owner?.earlier.orEmpty(),
+                attended = ctx[PhoneIntents.UnattendedKey] == null, stopped = ScreenPolicy.stopped.get()))
+            if (!d.allowed) { runCatching { record(false) }; return ScreenPolicy.error(d.code, d.reason) }
+            return tool.execute(arguments)
+        }
+    }
+}

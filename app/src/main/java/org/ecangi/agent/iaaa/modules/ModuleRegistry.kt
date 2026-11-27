@@ -110,9 +110,11 @@ class ModuleRegistry(
             else -> ModuleAuditLog.Outcome.FAILED
         })
     }
+    /** Every module tool passes the central ActionGate (Stop, presence, kind of action, the owner's words) before it runs. */
     @Synchronized fun enabledTools(): List<BoundTool> = modules.values.filter { isEnabled(it.id) }
         .flatMap { module -> module.tools.map { tool ->
-            BoundTool(module.id, tool, module.toolPermissions.getValue(tool.definition.name))
+            BoundTool(module.id, org.ecangi.agent.iaaa.governance.ActionGate.guard(tool) { recordToolAction(module.id, false, denied = true) },
+                module.toolPermissions.getValue(tool.definition.name))
         } }
 
     private fun permissionAllowed(module: AgentModule): Boolean =

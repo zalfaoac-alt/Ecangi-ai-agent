@@ -37,14 +37,16 @@ class ScheduleTools(private val context: Context) {
             ScheduledWorker.plan(context, e)
             JSONObject().put("reminder", e.id).put("at", e.time).toString()
         },
-        tool("schedule_daily", true, "Every day at HH:MM, run the owner's instruction (e.g. weather and dollar rate) and notify him the answer.",
-            """{"type":"object","properties":{"time":{"type":"string"},"instruction":{"type":"string"}},"required":["time","instruction"]}""") { a ->
+        tool("schedule_daily", true, "Every day (or only on some week days, e.g. days \"mon,thu\") at HH:MM, run the owner's " +
+            "instruction (weather and dollar rate, job alerts) and notify him the answer.",
+            """{"type":"object","properties":{"time":{"type":"string"},"instruction":{"type":"string"},"days":{"type":"string"}},"required":["time","instruction"]}""") { a ->
             ScheduleStore.timeOfDay(a.optString("time")) ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "time must be HH:MM")
             val instruction = a.optString("instruction").trim()
             if (instruction.isEmpty()) return@tool ScreenPolicy.error("INVALID_ARGUMENT", "instruction is missing")
-            val e = store.add(true, a.optString("time").trim(), instruction)
+            val days = ScheduleStore.parseDays(a.optString("days"))
+            val e = store.add(true, a.optString("time").trim(), instruction).let { n -> if (days.isEmpty()) n else store.update(n.id) { it.copy(days = days) } ?: n }
             ScheduledWorker.plan(context, e)
-            JSONObject().put("daily_task", e.id).put("time", e.time).toString()
+            JSONObject().put("daily_task", e.id).put("time", e.time).put("days", e.days.ifEmpty { "every day" }).toString()
         },
         tool("list_schedules", false, "List the owner's reminders and daily tasks (with the last result of each daily task).",
             """{"type":"object","properties":{}}""") { _ ->

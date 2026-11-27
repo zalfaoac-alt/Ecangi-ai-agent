@@ -32,7 +32,8 @@ import java.time.ZoneId
 class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     class Alarm : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == "android.intent.action.MY_PACKAGE_REPLACED") {
+            if (intent.action in setOf(Intent.ACTION_BOOT_COMPLETED, "android.intent.action.MY_PACKAGE_REPLACED",
+                    Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED)) {  // restart, update, new time zone or clock
                 planAll(context); return
             }
             val id = intent.getStringExtra(ID) ?: return
@@ -63,11 +64,15 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         /** Pure: when an entry should run next (null = switched off or unreadable). */
         fun nextRun(e: ScheduleStore.Entry, now: LocalDateTime): LocalDateTime? = when {
             !e.enabled -> null
-            e.daily -> ScheduleStore.timeOfDay(e.time)?.let { ScheduleStore.nextDaily(now, it) }
+            e.retryAt.isNotEmpty() && runCatching { LocalDateTime.parse(e.retryAt) }.getOrNull()?.isAfter(now) == true -> LocalDateTime.parse(e.retryAt)
+            e.daily -> ScheduleStore.timeOfDay(e.time)?.let { ScheduleStore.nextOn(now, it, ScheduleStore.daySet(e.days)) }
             else -> runCatching { LocalDateTime.parse(e.time) }.getOrNull()
         }
 
-        private fun pending(context: Context, id: String) = PendingIntent.getBroadcast(context, id.hashCode(),
+        /** Pure: a stable alarm number per entry (its 8-hex id), so two entries never replace each other's alarm. */
+        fun requestCode(id: String): Int = runCatching { id.toLong(16).toInt() }.getOrElse { id.hashCode() }
+
+        private fun pending(context: Context, id: String) = PendingIntent.getBroadcast(context, requestCode(id),
             Intent(context, Alarm::class.java).putExtra(ID, id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
         fun plan(context: Context, e: ScheduleStore.Entry, now: LocalDateTime = LocalDateTime.now()) {
@@ -89,7 +94,8 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
         fun notificationsAllowed(context: Context): Boolean =
             (android.os.Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED) && context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+                PackageManager.PERMISSION_GRANTED) && context.getSystemService(NotificationManager::class.java).let { m ->
+                m.areNotificationsEnabled() && m.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE }
 
         fun notify(context: Context, id: String, title: String, text: String): Boolean {
             if (!notificationsAllowed(context)) return false
@@ -118,12 +124,14 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val stamp = LocalDateTime.now().toString().take(16)
         if (!e.daily) { remind(ctx, e); return Result.success() }
         if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) {  // the owner's Stop holds until he resumes
+            s.update(e.id) { it.copy(lastRun = stamp, lastStatus = "skipped_stopped", retryAt = "") }
             notify(ctx, e.id, "Eagle — " + e.text.take(60), "لم تُنفَّذ المهمة اليوم لأن Eagle موقوف (Stop). ليعود: اكتب له «فعّل الخدمة» أو اضغط مطولاً على ▶.\n" +
                 "Not run today: Eagle is stopped. To resume, write «فعّل الخدمة» to Eagle or long-press ▶.")
             s.get(e.id)?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }
             return Result.success()
         }
         try {
+            var failed = false
             val answer = try {
                 val memory = MemoryProvider.getOrInit { File(ctx.filesDir, "sovereign_memory.json") }
                 val reply = kotlinx.coroutines.withContext(PhoneIntents.Unattended) {
@@ -131,9 +139,12 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 }
                 org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { "تعذّر الرد ($it)" }, question = e.text).message.content
             } catch (c: CancellationException) { return Result.success() }  // the owner pressed Stop: no false error notice
-            catch (t: Throwable) { "تعذّر تنفيذ المهمة: " + t.javaClass.simpleName }
-            notify(ctx, e.id, "Eagle — " + e.text.take(60), answer)
-            s.update(e.id) { it.copy(lastRun = stamp, lastResult = answer.take(4000)) }
+            catch (t: Throwable) { failed = true; "تعذّر تنفيذ المهمة: " + t.javaClass.simpleName }
+            val retry = failed && e.lastStatus != "retrying"  // one retry in 15 minutes (network back, model back)
+            val shown = if (retry) true else notify(ctx, e.id, "Eagle — " + e.text.take(60), answer)
+            s.update(e.id) { it.copy(lastRun = stamp, lastResult = answer.take(4000), missed = it.missed || !shown,
+                lastStatus = when { retry -> "retrying"; failed -> "failed"; !shown -> "not_shown"; else -> "ok" },
+                retryAt = if (retry) LocalDateTime.now().plusMinutes(15).toString().take(16) else "") }
         } finally {
             s.get(e.id)?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }  // tomorrow's run, whatever happened today
         }
