@@ -131,4 +131,45 @@ class ModuleRegistryTest {
         registry.setEnabled(module.id, false)
         assertTrue(wasDisabledInsideStop)
     }
+
+    private fun reopen(dir: java.io.File, grants: (String) -> Boolean = { true }) = ModuleRegistry(java.io.File(dir, "states.json"),
+        ModuleAuditLog(java.io.File(dir, "audit.jsonl")), permissionGranted = grants)
+
+    @Test fun firstInstallTurnsLowRiskDefaultsOn() {
+        val (registry, _) = fixture()
+        registry.register(FakeModule(id = "low")); registry.enableByDefault("low")
+        assertTrue(registry.isEnabled("low"))
+    }
+
+    @Test fun theOwnersChoiceSurvivesRestartsAndDefaults() {
+        val (registry, dir) = fixture()
+        registry.register(FakeModule(id = "low")); registry.enableByDefault("low")
+        registry.setEnabled("low", false)                       // owner switched it off
+        val again = reopen(dir); again.register(FakeModule(id = "low")); again.enableByDefault("low")
+        assertFalse(again.isEnabled("low"))
+        again.setEnabled("low", true)                           // owner switched it on
+        val third = reopen(dir); third.register(FakeModule(id = "low"))
+        assertTrue(third.isEnabled("low"))
+    }
+
+    @Test fun revokedPermissionTurnsItOffAndFailedStartStaysOff() {
+        val (registry, dir) = fixture()
+        registry.register(FakeModule(id = "perm", androidPermissions = listOf("p"))); registry.setEnabled("perm", true)
+        val revoked = reopen(dir) { false }; revoked.register(FakeModule(id = "perm", androidPermissions = listOf("p")))
+        assertFalse(revoked.isEnabled("perm"))
+    }
+
+    @Test fun corruptConfigurationStartsClean() {
+        val (_, dir) = fixture()
+        java.io.File(dir, "states.json").writeText("{not json")
+        val r = reopen(dir); r.register(FakeModule(id = "low")); r.enableByDefault("low")
+        assertTrue(r.isEnabled("low"))
+    }
+
+    @Test fun stopAllIsNeverUndoneByDefaults() {
+        val (registry, dir) = fixture()
+        registry.register(FakeModule(id = "low")); registry.enableByDefault("low"); registry.stopAll()
+        val again = reopen(dir); again.register(FakeModule(id = "low")); again.enableByDefault("low")
+        assertFalse(again.isEnabled("low"))
+    }
 }

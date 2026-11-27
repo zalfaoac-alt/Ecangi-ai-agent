@@ -22,6 +22,8 @@ class ModuleRegistry(
                    val risk: ModuleRisk, val permissions: List<String>, val enabled: Boolean)
     data class BoundTool(val moduleId: String, val tool: NativeTool, val permission: ToolPermission)
     private val modules = linkedMapOf<String, AgentModule>()
+    /** Modules the owner switched on or off himself: a default never overrides his choice. */
+    private val chosen = mutableSetOf<String>()
     private val saved = readState()
     private val state = MutableStateFlow<List<Row>>(emptyList())
     val rows: StateFlow<List<Row>> = state
@@ -38,16 +40,18 @@ class ModuleRegistry(
         }) { "Duplicate module tool" }
         modules[module.id] = module
         // Persisted permission never bypasses revoked Android permissions or a failing start.
+        // A module never seen before stays "not decided" (absent), so its default can still apply on first run.
         if (saved[module.id] == true && permissionAllowed(module)) {
             try { module.start() } catch (_: Exception) { saved[module.id] = false }
-        } else saved[module.id] = false
+        } else if (saved[module.id] == true) saved[module.id] = false
         persist()
         publish()
         audit.append(module.id, "register", ModuleAuditLog.Outcome.SUCCESS)
     }
 
-    @Synchronized fun setEnabled(id: String, enabled: Boolean, confirmed: Boolean = false): Boolean {
+    @Synchronized fun setEnabled(id: String, enabled: Boolean, confirmed: Boolean = false, byOwner: Boolean = true): Boolean {
         val module = modules[id] ?: return false
+        if (byOwner) chosen += id
         if (enabled) {
             if (saved[id] == true) return true
             if ((module.risk != ModuleRisk.LOW && !confirmed) || !permissionAllowed(module)) {
@@ -77,7 +81,7 @@ class ModuleRegistry(
     }
 
     @Synchronized fun stopAll(): Boolean {
-        modules.keys.forEach { saved[it] = false }
+        modules.keys.forEach { saved[it] = false; chosen += it }  // the owner's "stop all": defaults never undo it
         persist(); publish() // Fail closed before any cleanup begins.
         var success = true
         modules.values.forEach { module ->
@@ -92,7 +96,7 @@ class ModuleRegistry(
     /** A low-risk module the owner has never switched either way starts on; his later choice always wins. */
     @Synchronized fun enableByDefault(id: String) {
         val module = modules[id] ?: return
-        if (module.risk == ModuleRisk.LOW && id !in saved) setEnabled(id, true)
+        if (module.risk == ModuleRisk.LOW && id !in chosen && saved[id] != true) setEnabled(id, true, byOwner = false)
     }
 
     @Synchronized fun isEnabled(id: String): Boolean = saved[id] == true && id in modules
@@ -123,14 +127,16 @@ class ModuleRegistry(
         val result = mutableMapOf<String, Boolean>()
         if (!stateFile.isFile) return result
         try { val root = JSONObject(stateFile.readText())
-            root.keys().forEach { key -> if (root.optBoolean(key, false)) result[key] = true }
+            root.optJSONArray(CHOSEN)?.let { a -> (0 until a.length()).forEach { chosen += a.optString(it) } }
+            root.keys().forEach { key -> if (key != CHOSEN) result[key] = root.optBoolean(key, false) }
         } catch (_: Exception) { /* Corrupt state defaults disabled. */ }
         return result
     }
 
     private fun persist() {
         stateFile.parentFile?.mkdirs()
-        val obj = JSONObject().also { root -> saved.forEach { (k, v) -> root.put(k, v) } }
+        val obj = JSONObject().also { root -> saved.forEach { (k, v) -> root.put(k, v) }
+            root.put(CHOSEN, org.json.JSONArray(chosen.sorted())) }
         val tmp = File(stateFile.parentFile, stateFile.name + ".tmp")
         FileOutputStream(tmp).use { out ->
             out.write(obj.toString().toByteArray(Charsets.UTF_8)); out.fd.sync()
@@ -139,6 +145,7 @@ class ModuleRegistry(
     }
 
     companion object {
+        private const val CHOSEN = "__owner_choices"
         @Volatile private var shared: ModuleRegistry? = null
         fun activeOrNull(): ModuleRegistry? = shared
         @Synchronized fun forApp(context: Context): ModuleRegistry {
