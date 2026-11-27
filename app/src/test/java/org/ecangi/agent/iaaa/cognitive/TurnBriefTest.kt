@@ -49,4 +49,24 @@ class TurnBriefTest {
         val text = sys.getJSONObject(1).getString("content")
         assertTrue(text.contains("Lebanese")); assertTrue(text.contains("table")); assertTrue(text.contains("points back"))
     }
+
+    @Test fun contentIsNotMistakenForALimitOrAFormat() {
+        for (q in listOf("c'est quoi un mot composé", "c'est quoi une ligne de commande", "one line of code that reverses a string",
+                "Explique-moi une phrase de Victor Hugo", "ten words that start with A", "اعطيني 5 كلمات بالفرنسي",
+                "make a table of contents", "in a table tennis match", "what is it?"))
+            assertFalse(q, TurnBrief.format(q).any)
+        assertEquals(2, TurnBrief.format("explique en deux phrases").maxSentences)
+    }
+
+    @Test fun standardArabicAndEnglishAreNotMistakenForDialectOrFrench() {
+        for (q in listOf("بارك الله فيك", "خلص البحث إلى نتيجة", "طريقة قلي البطاطا")) assertEquals(q, TurnBrief.Register.MSA, TurnBrief.register(q))
+        for (q in listOf("what is la la land about", "Explain the le mans race")) assertEquals(q, TurnBrief.Register.ENGLISH, TurnBrief.register(q))
+        assertFalse(TurnBrief.of("what is it?").refersBack); assertFalse(TurnBrief.of("ما هذا؟").refersBack)
+    }
+
+    @Test fun theSameValueSaidDifferentlyIsNotADisagreement() {
+        val confirmed = listOf(fact("residence", "يسكن في بيروت"))
+        assertTrue(TurnBrief.of("أنا ساكن ببيروت هلق", confirmed).contradictions.isEmpty())
+        assertTrue(TurnBrief.of("i live in beirut", confirmed).contradictions.isEmpty())   // other script: not compared
+    }
 }

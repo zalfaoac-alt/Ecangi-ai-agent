@@ -33,4 +33,18 @@ class AnswerQualityTest {
         val r = AnswerQuality.review("Explain DNS in 2 lines", env("a\nb\nc\nd"))!!
         assertTrue(r.contains("at most 2 line")); assertTrue(r.contains("every citation marker")); assertTrue(r.contains("JSON envelope"))
     }
+
+    @Test fun draftsAndTranslationsMayEndWithAQuestion() {
+        assertTrue(AnswerQuality.problems("ترجم: would you like me to call you", "هل تريدني أن أتصل بك؟").isEmpty())
+        assertTrue(AnswerQuality.problems("write an email to Sam", "Hi Sam\nLet me know if that works.").isEmpty())
+    }
+
+    @Test fun anyValidTableSeparatorCountsAndBulletsDoNot() {
+        assertTrue(AnswerQuality.problems("بجدول", "| a | b |\n|:--|-|\n| 1 | 2 |").isEmpty())
+        assertFalse(AnswerQuality.problems("بجدول", "- a\n- b").isEmpty())
+    }
+
+    @Test fun aResearchAnswerIsNotCutShort() {
+        assertTrue(AnswerQuality.problems("Explain DNS in 2 lines", "a\nb\nc", research = true).isEmpty())
+    }
 }

@@ -25,20 +25,22 @@ object TurnBrief {
 
     private fun r(p: String) = Regex("(?i)$p")
     private const val B = "(?<!\\p{L})"; private const val E = "(?!\\p{L})"
-    private val LEBANESE = r("$B(?:شو|هيدا|هيدي|هيك|بدي|بدك|بدو|هلق|هلّق|هلأ|عم|منيح|إنو|انو|ليش|كيفك|فيك|فيي|مش|كتير|شي|قديش|وين|لكان|يلا|خلص|عطيني|قلي|قلّي|الشي|منشان|مشان|كمان|هون|هونيك|بعرف|ما بعرف|تبع|تبعي)$E")
-    private val FRENCH = setOf("le", "la", "les", "des", "est", "une", "du", "et", "pour", "que", "dans", "je", "tu", "vous", "moi", "mon", "ma", "quel", "quelle", "comment", "pourquoi", "fais", "donne")
+    private val LEBANESE = r("$B(?:شو|هيدا|هيدي|هيك|بدي|بدك|بدو|هلق|هلّق|هلأ|منيح|إنو|انو|ليش|كيفك|فيي|مش|كتير|شي|قديش|وين|لكان|يلا|عطيني|الشي|منشان|مشان|كمان|هون|هونيك|بعرف|ما بعرف|تبع|تبعي)$E")
+    private val FRENCH = setOf("le", "la", "les", "des", "est", "une", "du", "et", "pour", "que", "dans", "je", "tu", "vous", "moi", "mon", "ma", "quel", "quelle", "comment", "pourquoi", "fais", "donne", "en", "un", "deux", "avec", "sur", "pas", "réponds", "explique", "phrase", "phrases", "est-ce", "qu", "c")
 
-    private val TABLE = r("(?:بجدول|ب جدول|(?:في|على شكل|كـ?|ضمن|حط(?:ها|هن|لي)? ب|اعمل(?:لي)?|اعملي|أعدّ|اعد|سو(?:ّ)?ي(?:لي)?)\\s*جدول|\\b(?:in|as|into) a table\\b|\\btable format\\b|\\b(?:make|build|create|give me) a table\\b|\\btabular\\b|\\ben tableau\\b|\\bsous forme de tableau\\b|\\bfais(?:-moi)? un tableau\\b)")
+    private val TABLE = r("(?:بجدول|ب جدول|(?:في|على شكل|كـ?|ضمن|حط(?:ها|هن|لي)? ب|اعمل(?:لي)?|اعملي|أعدّ|اعد|سو(?:ّ)?ي(?:لي)?)\\s*جدول|\\b(?:in|as|into) a table\\b(?! (?:tennis|of contents))|\\btable format\\b|\\b(?:make|build|create|give me) a table\\b(?! (?:tennis|of contents))|\\ben tableau\\b|\\bsous forme de tableau\\b|\\bfais(?:-moi)? un tableau\\b)")
     private val LIST = r("(?:على شكل (?:نقاط|بنود|قائمة|لائحة)|بنقاط|بالنقاط|ب(?:بنود|قائمة|لائحة)|نقاط مختصرة|\\b(?:bullet(?:s| points)?|as a list|in a list|list them)\\b|\\b(?:en points|sous forme de liste|en liste)\\b)")
-    private val LIST_N = r("$B(?:ب|في)?\\s*$NUM\\s*(?:نقاط|نقط|بنود|(?:bullet )?points)$E")
-    private val STEPS = r("(?:خطوة (?:ب|بـ)?خطوة|خطوة خطوة|بالخطوات|على شكل خطوات|شو الخطوات|\\bstep[- ]by[- ]step\\b|\\bin steps\\b|\\bwhat are the steps\\b|\\bétape par étape\\b|\\bles étapes\\b)")
-    private val SHORT = r("(?:باختصار|بإختصار|مختصر|بإيجاز|باقتضاب|بكلمتين|بالمختصر|\\bbriefly\\b|\\bshort answer\\b|\\bkeep it short\\b|\\bin short\\b|\\btl;?dr\\b|\\ben bref\\b|\\bbrièvement\\b|\\bcourt\\b)")
-    private val DETAILED = r("(?:بالتفصيل|بالتفاصيل|بشكل مفصل|بشكل مفصّل|مفصّل|مفصل|بإسهاب|\\bin detail\\b|\\bdetailed\\b|\\bthorough(?:ly)?\\b|\\ben détail\\b|\\bdétaillé(?:e)?\\b)")
+    private val LIST_N = r("$FRAME$NUM\\s*(?:نقاط|نقط|بنود|(?:bullet )?points)$E")
+    private val STEPS = r("(?:خطوة (?:ب|بـ)?خطوة|خطوة خطوة|بالخطوات|على شكل خطوات|شو الخطوات|\\bstep[- ]by[- ]step\\b|\\bin steps\\b|\\bwhat are the steps\\b|${B}étape par étape$E|${B}les étapes$E)")
+    private val SHORT = r("(?:باختصار|بإختصار|مختصر|بإيجاز|باقتضاب|بكلمتين|بالمختصر|\\bbriefly\\b|\\bshort answer\\b|\\bkeep it short\\b|\\bin short\\b|\\btl;?dr\\b|\\ben bref\\b|${B}brièvement$E|\\bcourt\\b)")
+    private val DETAILED = r("(?:بالتفصيل|بالتفاصيل|بشكل مفصل|بشكل مفصّل|مفصّل|مفصل|بإسهاب|\\bin detail\\b|\\bdetailed\\b|\\bthorough(?:ly)?\\b|${B}en détail$E|${B}détaillé(?:e)?$E)")
     private const val NUM = "(\\d+|[٠-٩]+|واحد|واحدة|اثنين|اتنين|ثلاث|تلات|ثلاثة|تلاتة|أربع|اربع|أربعة|اربعة|خمس|خمسة|ست|ستة|سبع|سبعة|عشر|عشرة|one|two|three|four|five|six|seven|ten|une|un|deux|trois|quatre|cinq|six|sept|dix)"
-    private val LINES = r("$B(?:ب|في|على)?\\s*$NUM\\s*(?:أسطر|اسطر|سطور|سطر|lines?|lignes?)$E|\\bin (?:one|a single) line\\b|$B(?:بسطر|بسطر واحد|في سطر واحد)$E|$B(?:بسطرين|سطرين)$E|\\ben une ligne\\b")
-    private val SENTENCES = r("$B(?:ب|في)?\\s*$NUM\\s*(?:جمل|جملة|جملات|sentences?|phrases?)$E|\\bin (?:one|a single) sentence\\b|$B(?:بجملة|بجملة واحدة|بجملتين|جملتين)$E|\\ben une phrase\\b")
-    private val WORDS = r("$B(?:ب|في)?\\s*$NUM\\s*(?:كلمة|كلمات|words?|mots?)$E|\\b(?:under|max(?:imum)?|at most|less than) (\\d+) words\\b")
-    private val BACK = r("$B(?:هيدا|هيدي|هذا|هذه|ذلك|نفسه|نفس الشي|نفس الشيء|متل قبل|مثل قبل|متل ما قلت|كمّل|كمل|أكمل|اكمل|الأخير|السابق)$E|\\b(?:it|that|this one|the same|as before|continue|the previous|the last one)\\b|\\b(?:ça|cela|le même|comme avant|continue)\\b")
+    /** A limit only when framed as one ("in 3 lines", "بسطرين", "en une phrase"); "give me 5 words in French" is content. */
+    private const val FRAME = "(?:(?<!\\p{L})(?:ب|في|على|بـ)\\s*|(?<!\\p{L})(?:in|en|within|under|at most|no more than|less than|max(?:imum)?|maximum)\\s+)"
+    private val LINES = r("$FRAME$NUM\\s*(?:أسطر|اسطر|سطور|سطر|lines?|lignes?)$E|$B(?:بسطر|بسطر واحد|في سطر واحد|بسطرين)$E")
+    private val SENTENCES = r("$FRAME$NUM\\s*(?:جمل|جملة|جملات|sentences?|phrases?)$E|$B(?:بجملة|بجملة واحدة|بجملتين)$E")
+    private val WORDS = r("$FRAME$NUM\\s*(?:كلمة|كلمات|words?|mots?)$E")
+    private val BACK = r("$B(?:نفس الشي|نفس الشيء|متل قبل|مثل قبل|متل ما قلت|مثل ما قلت|كمّل|كمل|أكمل|اكمل|المرة الماضية|يلي قلتلي|الذي قلته)$E|\\b(?:the same|as before|continue|the previous one|the last one|same thing)\\b|$B(?:le même|comme avant|continue|pareil)$E")
 
     private fun number(token: String): Int? {
         val t = token.lowercase(java.util.Locale.ROOT)
@@ -62,13 +64,14 @@ object TurnBrief {
         if (question.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC })
             return if (LEBANESE.containsMatchIn(question)) Register.LEBANESE else Register.MSA
         val words = Regex("\\p{L}+").findAll(question.lowercase(java.util.Locale.ROOT)).map { it.value }.toList()
-        return if (words.count { it in FRENCH } > words.size / 6 && words.any { it in FRENCH }) Register.FRENCH else Register.ENGLISH
+        val fr = words.filter { it in FRENCH }.distinct().size   // two French words at least: "la la land", "des moines" stay English
+        return if (fr >= 2 && fr > words.size / 6 || question.any { it in "éèêàçùâîôû" } && fr >= 1) Register.FRENCH else Register.ENGLISH
     }
 
     fun format(question: String): Format = Format(
         table = TABLE.containsMatchIn(question), list = LIST.containsMatchIn(question) || LIST_N.containsMatchIn(question), steps = STEPS.containsMatchIn(question),
         maxLines = count(LINES.find(question), TWO), maxSentences = count(SENTENCES.find(question), TWO),
-        maxWords = WORDS.find(question)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.let(::number),
+        maxWords = WORDS.find(question)?.groupValues?.getOrNull(1)?.let(::number),
         short = SHORT.containsMatchIn(question), detailed = DETAILED.containsMatchIn(question))
 
     /** What he says now about a slot (where he lives, his work…) that differs from the value he confirmed. */
@@ -80,7 +83,14 @@ object TurnBrief {
             if (same(stored.text, item.text)) null else Contradiction(item.text, stored.text)
         }
 
-    private fun same(a: String, b: String) = TextIndex.normalize(a).trim() == TextIndex.normalize(b).trim()
+    /** Same value, or one contains the other ("بيروت" / "بيروت هلق"); different scripts are not compared. */
+    private fun same(a: String, b: String): Boolean {
+        val arabic = { t: String -> t.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC } }
+        if (arabic(a) != arabic(b)) return true
+        val x = TextIndex.normalize(a).split(Regex("\\s+")).filter { it.isNotBlank() }.toSet()
+        val y = TextIndex.normalize(b).split(Regex("\\s+")).filter { it.isNotBlank() }.toSet()
+        return x == y || x.containsAll(y) || y.containsAll(x)
+    }
 
     fun of(question: String, confirmed: List<FactStore.Fact> = emptyList()) =
         Brief(register(question), format(question), contradictions(question, confirmed), BACK.containsMatchIn(question))
@@ -97,8 +107,9 @@ object TurnBrief {
             "short".takeIf { f.short }, "detailed".takeIf { f.detailed }).joinToString(", ") + ". This overrides the default style.")
         if (b.refersBack) appendLine("- His message points back to the conversation (this/that/the same/continue): resolve it from the earlier turns, do not guess a new subject.")
         b.contradictions.forEach {
-            appendLine("- He now says \"${it.said}\" but earlier confirmed \"${it.stored}\". Do not silently pick one: if it matters for this answer, " +
-                "say so in one short sentence and ask which is right. Memory is not changed until he confirms.")
+            appendLine("- He now says \"${it.said}\" but earlier confirmed \"${it.stored}\". Memory takes his new words as a correction " +
+                "(the old value stays in its history). If it matters for this answer, mention the change in one short sentence; " +
+                "if it looks like a slip, ask which is right.")
         }
     }.trim()
 
