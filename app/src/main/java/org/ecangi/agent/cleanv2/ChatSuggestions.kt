@@ -3,6 +3,7 @@ package org.ecangi.agent.cleanv2
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ToolLimitEnding
 import org.ecangi.agent.iaaa.cite.TranslationRequest
+import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.PhoneCommand
 import org.json.JSONArray
 import org.json.JSONObject
@@ -13,13 +14,17 @@ object ChatSuggestions {
 
     /** Pure: is a follow-up worth asking for this exchange? (not commands, translations, errors or tiny answers) */
     fun wanted(question: String, answer: String): Boolean =
-        question.isNotBlank() && answer.length >= 120 && !PhoneCommand.isCommand(question) &&
+        question.isNotBlank() && answer.length >= 120 && !PhoneCommand.isCommand(question) && !PhoneIntents.anyAction(question) &&
             !TranslationRequest.isRequest(question) && !answer.startsWith("⚠️")
 
     /** Pure: the model's lines → at most three clean, distinct questions. */
+    private val MEMORY_WORDS = Regex("(?i)تذك[ّ]?ر|احفظ|انس|انسى|امسح|احذف|\\bremember\\b|\\bforget\\b|\\bdelete\\b|\\bsave\\b|\\boublie\\b|\\bsupprime\\b")
+
+    /** Pure: the model's lines → at most three clean, distinct questions; never one that asks for an action. */
     fun parse(raw: String, question: String): List<String> = raw.lines()
         .map { it.replace(NUMBERING, "").trim().trim('"', '«', '»') }
         .filter { it.length in 4..90 && !it.equals("NONE", true) && !it.equals(question.trim(), true) }
+        .filterNot { PhoneIntents.anyAction(it) || PhoneCommand.isCommand(it) || MEMORY_WORDS.containsMatchIn(it) }
         .distinct().take(3)
 
     fun prompt(question: String, answer: String): JSONArray {

@@ -119,11 +119,12 @@ fun CleanChatScreen() {
         { input = ContinuousRecognizer.append(input, it); if (talk.active && !busy) { voiceSession.stop(); voiceActive = false; sendFromVoice() } },
         { talk.end(); error = "تعذّر الإدخال الصوتي (رمز $it)" }) }
     var permissionSession by remember { mutableStateOf<String?>(null) }
+    var talkAfterPermission by remember { mutableStateOf(false) }
     val voicePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (permissionSession == currentSessionId) {
-            if (it) startVoice() else error = "إذن الميكروفون مطلوب"
+            if (!it) error = "إذن الميكروفون مطلوب" else if (talkAfterPermission) talk.start { if (!voiceActive) startVoice() } else startVoice()
         }
-        permissionSession = null
+        permissionSession = null; talkAfterPermission = false
     }
     fun sendMessage(retry: SendPlan.Failed? = null) {
         if (busy) return
@@ -160,8 +161,9 @@ fun CleanChatScreen() {
                 talk.answered(assistant.content, { if (!voiceActive) startVoice() }) { error = readAloudError(ToolLimitEnding.languageOf(prompt)) }
                 val finalSnapshot = upsertMessages(messages + assistant)
                 withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
-                scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
+                if (!talk.active) scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
+                    .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {
                 if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
                 error = "تم إيقاف الطلب"
@@ -215,7 +217,8 @@ fun CleanChatScreen() {
                     auxiliaryBusy = speaking, listening = voiceActive,
                     onAttach = { fileLauncher.launch("*/*") }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
                     onVoice = {
-                        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                        if (talk.active) { talk.end(); if (voiceActive) startVoice() }
+                        else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                             startVoice()
                         else { permissionSession = currentSessionId; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
                     },
@@ -223,7 +226,7 @@ fun CleanChatScreen() {
                     onTalk = { when {
                         talk.active -> { talk.end(); if (voiceActive) startVoice() }
                         context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> talk.start { if (!voiceActive) startVoice() }
-                        else -> { permissionSession = currentSessionId; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
+                        else -> { permissionSession = currentSessionId; talkAfterPermission = true; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
                     } })
             }
         }
@@ -238,6 +241,7 @@ fun CleanChatScreen() {
             ) {
                 items(messages) { msg ->
                     ChatMessageItem(msg, onSpeak = { spoken ->
+                        if (talk.active) { talk.end(); if (voiceActive) startVoice() }  // one voice at a time; the mic never hears it
                         speaking = true
                         stopController.register("tts") { ttsManager.stop(); speaking = false }
                         val lang = ToolLimitEnding.languageOf(messages.lastOrNull { it.role == "user" }?.content ?: spoken)
@@ -252,7 +256,7 @@ fun CleanChatScreen() {
                         onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
                         onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment } } else null)
                 }
-                if (!busy) item { FollowUpChips(followUps) { input = it; sendMessage() } }
+                if (!busy) item { FollowUpChips(followUps) { input = it; followUps = emptyList() }  // he reads it and presses Send himself }
                 if (busy) item { Text("Thinking...", color = MaterialTheme.colorScheme.primary) }
             }
         }

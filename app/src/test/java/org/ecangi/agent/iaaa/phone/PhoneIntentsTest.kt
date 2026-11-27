@@ -63,5 +63,7 @@ class PhoneIntentsTest {
         assertTrue(PhoneIntents.ownerAsked("find_nearby", owner("restaurants near me")))
         assertTrue(PhoneIntents.ownerAsked("find_nearby", owner("une pharmacie à proximité")))
         assertFalse(PhoneIntents.ownerAsked("find_nearby", owner("ما هي أفضل مطاعم بيروت؟")))
+        assertFalse(PhoneIntents.ownerAsked("find_nearby", owner("سأرسل لك التقرير قريباً")))
+        assertFalse(PhoneIntents.ownerAsked("find_nearby", owner("حديث عن الاقتصاد")))
     }
 }

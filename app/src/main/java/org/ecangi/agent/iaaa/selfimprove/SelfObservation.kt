@@ -8,7 +8,8 @@ import org.json.JSONObject
 object SelfObservation {
     const val LOW_SHARE = 0.6
 
-    fun observe(log: FailureLog, question: String, answer: AgentAnswer, backedShare: Double?, prompt: String = question) {
+    fun observe(log: FailureLog?, question: String, answer: AgentAnswer, backedShare: Double?, prompt: String = question) {
+        log ?: return  // a temporary chat leaves no trace
         runCatching {
             answer.toolResults.filter { !it.success }.forEach { r ->
                 val o = runCatching { JSONObject(r.output) }.getOrNull()
@@ -25,7 +26,8 @@ object SelfObservation {
     }
 
     /** A request that failed with an exception (key, balance, rate limit...). */
-    fun observeError(log: FailureLog, question: String, error: Throwable) {
+    fun observeError(log: FailureLog?, question: String, error: Throwable) {
+        log ?: return
         runCatching {
             val code = Regex("HTTP (\\d{3})").find(error.message.orEmpty())?.value ?: error.javaClass.simpleName
             log.record(FailureLog.Kind.PROVIDER_ERROR, code, question)

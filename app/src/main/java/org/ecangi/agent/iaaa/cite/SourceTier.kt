@@ -11,7 +11,7 @@ object SourceTier {
     const val OFFICIAL = "official"; const val NEWS = "news"; const val REFERENCE = "reference"
     const val OTHER = "other"; const val SOCIAL = "social_or_forum"
 
-    private val OFFICIAL_HOST = Regex("(?:^|\\.)(?:gov|gouv|gob|go|mil|int)(?:\\.[a-z]{2})?$|(?:^|\\.)edu(?:\\.[a-z]{2})?$|(?:^|\\.)ac\\.[a-z]{2}$")
+    private val OFFICIAL_HOST = Regex("(?:^|\\.)(?:gov|gouv|gob|mil|int)(?:\\.[a-z]{2})?$|(?:^|\\.)go\\.(?:jp|kr|id|th|ke|tz|ug|cr)$|(?:^|\\.)edu(?:\\.[a-z]{2})?$|(?:^|\\.)ac\\.[a-z]{2}$")
     private val OFFICIAL_ORGS = setOf("un.org", "who.int", "worldbank.org", "imf.org", "oecd.org", "europa.eu", "bdl.gov.lb",
         "ilo.org", "wfp.org", "unhcr.org", "unicef.org", "iea.org", "fao.org", "federalreserve.gov", "ecb.europa.eu")
     private val NEWS_HOSTS = setOf("reuters.com", "apnews.com", "bbc.com", "bbc.co.uk", "aljazeera.net", "aljazeera.com", "afp.com",
@@ -41,15 +41,17 @@ object SourceTier {
         }
     }
 
-    private val ORDER = listOf(OFFICIAL, NEWS, REFERENCE, OTHER, SOCIAL)
 
-    /** Each hit gets "tier"; the list is re-ordered strongest first (stable within a tier). */
+    /**
+     * Each hit gets "tier". The search engine's relevance order is kept (deep research reads the first pages),
+     * except that social posts and forums move to the end.
+     */
     fun rank(hits: JSONArray): JSONArray {
         val rows = (0 until hits.length()).mapNotNull { hits.optJSONObject(it) }
             .map { JSONObject(it.toString()).put("tier", of(it.optString("url"))) }
-        return JSONArray().apply { rows.sortedBy { ORDER.indexOf(it.optString("tier")) }.forEach { put(it) } }
+        return JSONArray().apply { rows.sortedBy { if (it.optString("tier") == SOCIAL) 1 else 0 }.forEach { put(it) } }
     }
 
-    const val NOTE = "Results are ordered by source tier: read 'official' and 'news' pages first; a 'social_or_forum' " +
+    const val NOTE = "Each result has a source tier: prefer 'official' and 'news' pages that answer the question; a 'social_or_forum' " +
         "page is never evidence for a fact; cite the strongest page that states the fact."
 }

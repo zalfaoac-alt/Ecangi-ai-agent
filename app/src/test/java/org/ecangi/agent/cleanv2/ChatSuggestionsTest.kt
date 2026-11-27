@@ -17,4 +17,10 @@ class ChatSuggestionsTest {
         assertFalse(ChatSuggestions.wanted("مرحبا", "أهلاً"))
         assertFalse(ChatSuggestions.wanted("سؤال", "⚠️ $long"))
     }
+
+    @Test fun chipsNeverAskForActions() {
+        val raw = "أرسل واتساب لأحمد\nذكرني بكرا الساعة 9\nاحذف ذاكرتي\nما هي الرواتب في دبي؟"
+        assertEquals(listOf("ما هي الرواتب في دبي؟"), ChatSuggestions.parse(raw, "q"))
+        assertFalse(ChatSuggestions.wanted("ذكرني بكرا الساعة 9 بالدوا", long))
+    }
 }

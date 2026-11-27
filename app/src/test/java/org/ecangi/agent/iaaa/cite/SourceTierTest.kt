@@ -17,11 +17,13 @@ class SourceTierTest {
         assertEquals(SourceTier.OTHER, SourceTier.of("https://lirarate.org"))
     }
 
-    @Test fun strongestFirst() {
-        val hits = JSONArray().put(JSONObject().put("url", "https://reddit.com/a")).put(JSONObject().put("url", "https://example.com"))
+    @Test fun relevanceKeptSocialLast() {
+        val hits = JSONArray().put(JSONObject().put("url", "https://reddit.com/a")).put(JSONObject().put("url", "https://lirarate.org"))
             .put(JSONObject().put("url", "https://imf.org/b"))
         val r = SourceTier.rank(hits)
-        assertEquals("https://imf.org/b", r.getJSONObject(0).getString("url"))
+        assertEquals("https://lirarate.org", r.getJSONObject(0).getString("url"))
+        assertEquals("official", r.getJSONObject(1).getString("tier"))
         assertEquals("social_or_forum", r.getJSONObject(2).getString("tier"))
+        assertEquals(SourceTier.OTHER, SourceTier.of("https://myhome.go.ro"))
     }
 }
