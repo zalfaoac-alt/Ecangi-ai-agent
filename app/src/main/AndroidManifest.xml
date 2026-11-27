@@ -32,6 +32,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Eagle can be chosen as the phone's assist app (long-press Home / Power on phones that offer it). -->
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
             <!-- Share → Eagle from any app: pictures, PDFs and text/links (nothing is sent until the owner presses Send). -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
