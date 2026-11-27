@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.screen
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import org.json.JSONArray
@@ -23,21 +24,32 @@ object ScreenPolicy {
     val stopped = AtomicBoolean(false)
     private val listeners = CopyOnWriteArrayList<(Boolean) -> Unit>()
 
+    @Volatile private var saved: android.content.SharedPreferences? = null
+
+    /** Stop survives Android closing Eagle: the state is kept on the phone and read back when Eagle starts again. */
+    fun attach(context: android.content.Context) {
+        if (saved != null) return
+        saved = context.applicationContext.getSharedPreferences("eagle_stop", android.content.Context.MODE_PRIVATE)
+            .also { if (it.getBoolean("stopped", false)) stopped.set(true) }
+    }
+    private fun keep(value: Boolean) { runCatching { saved?.edit()?.putBoolean("stopped", value)?.apply() } }
+
     fun addStopListener(listener: (Boolean) -> Unit) { listeners += listener }
     fun removeStopListener(listener: (Boolean) -> Unit) { listeners -= listener }
 
     /** The owner's Stop: ends screen control, the running request and the floating microphone at once. */
-    fun stopAll() { stopped.set(true); listeners.forEach { runCatching { it(true) } } }
+    fun stopAll() { stopped.set(true); keep(true); listeners.forEach { runCatching { it(true) } } }
 
     /** Cleared by the owner only: the Resume button or a new request he sends. */
-    fun resume() { stopped.set(false); listeners.forEach { runCatching { it(false) } } }
+    fun resume() { stopped.set(false); keep(false); listeners.forEach { runCatching { it(false) } } }
 
     /** Runs one request so that the owner's Stop cancels it wherever it is (model call, search, tool). */
     suspend fun <T> stoppable(block: suspend () -> T): T = coroutineScope {
-        val work = async { block() }
+        // The Stop listener is in place before the work starts, so no Stop can slip between the two.
+        val work = async(start = CoroutineStart.LAZY) { block() }
         val listener: (Boolean) -> Unit = { stop -> if (stop) work.cancel(CancellationException("Stopped by the owner")) }
         listeners += listener
-        try { work.await() } finally { listeners -= listener }
+        try { work.start(); work.await() } finally { listeners -= listener }
     }
 
     private val BLOCKED_PACKAGE = Regex("(?i)bank|wallet|\\bpay|paypal|wise|revolut|password|passwd|keepass|bitwarden|" +

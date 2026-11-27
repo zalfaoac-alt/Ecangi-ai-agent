@@ -29,11 +29,12 @@ class EagleNotificationListener : NotificationListenerService() {
             while (recentItems.size > KEEP) recentItems.removeLast()
         }
 
+        @Synchronized fun clear() = recentItems.clear()
         @Synchronized fun recent(limit: Int): JSONArray = JSONArray().apply { recentItems.take(limit).forEach { put(JSONObject(it.toString()).apply { remove("key") }) } }
     }
 
     override fun onListenerConnected() { connected = true }
-    override fun onListenerDisconnected() { connected = false }
+    override fun onListenerDisconnected() { connected = false; clear() }  // access withdrawn: nothing kept
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val n = sbn ?: return

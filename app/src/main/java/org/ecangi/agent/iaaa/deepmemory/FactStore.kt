@@ -102,7 +102,9 @@ class FactStore(private val file: File) {
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp")
         tmp.writeText(toJsonUnlocked().toString())
-        if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
+        // Replaced in one step; if that fails the old file stays whole and the error is reported (never half-written).
+        java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+            java.nio.file.StandardCopyOption.ATOMIC_MOVE)
     }
 
     private fun toJsonUnlocked() = JSONArray().apply { (facts ?: emptyList()).forEach { put(encode(it)) } }

@@ -51,8 +51,13 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         fun store(context: Context) = ScheduleStore(File(context.filesDir, "schedules.json"))
 
         fun remind(context: Context, e: ScheduleStore.Entry) {
-            notify(context, e.id, "تذكير / Reminder", e.text)
-            store(context).update(e.id) { it.copy(enabled = false, lastRun = LocalDateTime.now().toString().take(16)) }
+            val shown = notify(context, e.id, "تذكير / Reminder", e.text)
+            store(context).update(e.id) { it.copy(enabled = false, lastRun = LocalDateTime.now().toString().take(16), missed = !shown) }
+        }
+
+        /** Reminders that could not be shown (notifications off), handed to the chat once, then cleared. */
+        fun takeMissed(context: Context): List<String> = store(context).let { s ->
+            s.all().filter { it.missed }.map { e -> s.update(e.id) { it.copy(missed = false) }; "⏰ " + e.lastRun.replace('T', ' ') + " — " + e.text }
         }
 
         /** Pure: when an entry should run next (null = switched off or unreadable). */
@@ -86,17 +91,21 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             (android.os.Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED) && context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
 
-        fun notify(context: Context, id: String, title: String, text: String) {
-            if (!notificationsAllowed(context)) return
+        fun notify(context: Context, id: String, title: String, text: String): Boolean {
+            if (!notificationsAllowed(context)) return false
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle reminders", NotificationManager.IMPORTANCE_HIGH))
             val builder = Notification.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(title).setContentText(text.take(200))
                 .setStyle(Notification.BigTextStyle().bigText(text.take(3000))).setAutoCancel(true)
+                .setVisibility(Notification.VISIBILITY_PRIVATE)  // the lock screen shows only "Eagle", not the text
+                .setPublicVersion(Notification.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_popup_reminder)
+                    .setContentTitle("Eagle").setContentText("تذكير / Reminder").build())
             context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
                 builder.setContentIntent(PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE))
             }
             manager.notify(id.hashCode() and Int.MAX_VALUE, builder.build())
+            return true
         }
     }
 

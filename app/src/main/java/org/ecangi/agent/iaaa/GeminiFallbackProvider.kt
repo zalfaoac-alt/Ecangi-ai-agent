@@ -17,8 +17,21 @@ class GeminiFallbackProvider(
     private val geminiReady: () -> Boolean
 ) : LLMProvider {
     companion object {
-        const val NOTE = "DeepSeek is unavailable right now, so Gemini answers without web search or tools. Start the " +
-            "answer with one short line in the owner's language saying so (for example: «⚠️ رد احتياطي من Gemini بدون بحث»)."
+        const val NOTE = "DeepSeek is unavailable right now, so you answer without web search or tools."
+
+        /** Pure: the backup notice, added by Eagle itself (not left to the model), in the owner's language. */
+        fun banner(lang: String) = when (lang) {
+            "ar" -> "⚠️ رد احتياطي من Gemini بدون بحث (DeepSeek غير متاح الآن)."
+            "fr" -> "⚠️ Réponse de secours de Gemini, sans recherche (DeepSeek indisponible)."
+            else -> "⚠️ Backup answer from Gemini, without search (DeepSeek unavailable)."
+        }
+
+        /** Pure: puts the banner on the answer, inside Eagle's JSON reply when there is one. */
+        fun withBanner(text: String, lang: String): String {
+            val json = runCatching { JSONObject(text.trim()) }.getOrNull()
+            return if (json != null && json.has("answer")) json.put("answer", banner(lang) + "\n\n" + json.optString("answer")).toString()
+                else banner(lang) + "\n\n" + text
+        }
 
         /** Pure: OpenAI-style messages → a Gemini request (system text, then user/model turns; tool results as text). */
         fun request(messages: JSONArray): String {
@@ -28,7 +41,8 @@ class GeminiFallbackProvider(
                 val m = messages.optJSONObject(i) ?: continue
                 val content = m.optString("content").takeIf { it.isNotBlank() && it != "null" } ?: continue
                 when (m.optString("role")) {
-                    "system" -> system.append("\n\n").append(content)
+                    // The owner's memory never goes to a second company, even in a backup answer.
+                    "system" -> if (!content.contains(org.ecangi.agent.iaaa.deepmemory.DeepMemory.MARKER)) system.append("\n\n").append(content)
                     "assistant" -> contents.put(turn("model", content))
                     // Tool results can hold private data (calendar, notifications, memory): they never go to a second company.
                     "tool" -> contents.put(turn("user", "(A tool result is hidden in this backup answer.)"))
@@ -66,6 +80,7 @@ class GeminiFallbackProvider(
         val text = try { FilePickerHelper.visionTextFromResponse(gemini(request(messages))) }
             catch (c: CancellationException) { throw c } catch (_: Throwable) { throw e }
         if (text.isBlank()) throw e
-        ModelTurn(text, finishReason = "stop")
+        val owner = (messages.length() - 1 downTo 0).mapNotNull { messages.optJSONObject(it) }.firstOrNull { it.optString("role") == "user" }
+        ModelTurn(withBanner(text, ToolLimitEnding.languageOf(owner?.optString("content").orEmpty())), finishReason = "stop")
     }
 }

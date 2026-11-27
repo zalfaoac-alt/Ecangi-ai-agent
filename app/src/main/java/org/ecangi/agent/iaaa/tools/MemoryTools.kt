@@ -29,6 +29,8 @@ class RememberNativeTool(private val memory: SovereignMemory) : NativeTool {
     override suspend fun execute(arguments: JSONObject): String {
         val key = arguments.optString("key", "").trim()
         if (key.isBlank()) return errorJson("missing key")
+        if (kotlin.coroutines.coroutineContext[org.ecangi.agent.cleanv2.TemporaryChat.Key] != null)
+            return errorJson("temporary chat: nothing is saved to memory; tell the owner to ask again in a normal chat")
         val value = arguments.optString("value", "")
         val entry = memory.remember(key, value)
         return JSONObject().apply {

@@ -13,8 +13,9 @@ import org.json.JSONObject
 
 /**
  * Alarm, timer, calendar event, message, call and directions, done the way Gemini does them on Android:
- * the phone's own app opens with everything filled in, and the owner confirms (save, send, call). Nothing is
- * sent or saved by Eagle itself, so these are reversible steps under the owner's eyes.
+ * the phone's own app opens with everything filled in. Messages, calls and calendar events wait for the owner
+ * to press send / call / save. An alarm or timer is usually set at once by the clock app (Android decides this);
+ * it runs only when his own words asked for it, and it is reversible in the clock app. Nothing is sent by Eagle.
  */
 class PhoneActionTools(private val context: Context) {
     private fun tool(name: String, description: String, schema: String, run: (JSONObject) -> String) = object : NativeTool {

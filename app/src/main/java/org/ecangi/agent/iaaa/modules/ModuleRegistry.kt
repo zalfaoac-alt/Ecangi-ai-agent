@@ -142,6 +142,7 @@ class ModuleRegistry(
         @Volatile private var shared: ModuleRegistry? = null
         fun activeOrNull(): ModuleRegistry? = shared
         @Synchronized fun forApp(context: Context): ModuleRegistry {
+            org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(context)
             return shared ?: ModuleRegistry(File(context.filesDir, "agent_modules.json"),
                 ModuleAuditLog(File(context.filesDir, "agent_modules_audit.jsonl")),
                 cancelTag = { WorkManager.getInstance(context).cancelAllWorkByTag(it) },

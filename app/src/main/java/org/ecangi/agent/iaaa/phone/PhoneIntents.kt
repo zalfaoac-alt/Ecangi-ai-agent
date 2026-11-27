@@ -72,16 +72,25 @@ object PhoneIntents {
     )
 
     /** Pure: does this text ask for any phone action or schedule? (follow-up chips never may) */
-    fun anyAction(text: String): Boolean = ASKED.values.any { it.containsMatchIn(text) }
+    fun anyAction(text: String): Boolean = ASKED.values.any { it.containsMatchIn(text) }  // mentions count here (stricter)
 
     /**
      * A phone action runs only when the owner's own words asked for that kind of action (never a web page or file).
      * A short follow-up ("yes", "إيه", "make it 7:30") counts with the message before it.
      */
+    private val NEGATION = Regex("(?i)(?:^|[\\s،,.])(?:لا|ما|مش|مو|بلا|لم|لن|ماتـ?|ما\\s+بدي|don'?t|do not|never|not|no|ne|n'|pas|jamais)\\s*$")
+    private val NO_NOW = Regex("(?i)^\\s*(?:لا|لأ|كلا|لاء|بلاش|خلص|no|non|nope|stop|cancel|annule)(?![\\p{L}])")
+
+    /** Pure: does [text] ask for it, not just mention it ("لا تتصل بأحمد" / "don't call him" is not a request)? */
+    private fun asks(rule: Regex, text: String): Boolean = rule.findAll(text).any { m ->
+        !NEGATION.containsMatchIn(text.substring(maxOf(0, m.range.first - 14), m.range.first))
+    }
+
     fun ownerAsked(tool: String, owner: Owner?): Boolean {
         val rule = ASKED[tool] ?: return false
         if (owner == null) return false
-        if (rule.containsMatchIn(owner.text)) return true
-        return owner.text.trim().split(Regex("\\s+")).size <= 6 && rule.containsMatchIn(owner.earlier)
+        if (asks(rule, owner.text)) return true
+        // A short follow-up ("yes", "make it 7:30") counts with the request before it — but never a "no".
+        return owner.text.trim().split(Regex("\\s+")).size <= 6 && !NO_NOW.containsMatchIn(owner.text) && asks(rule, owner.earlier)
     }
 }

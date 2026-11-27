@@ -17,7 +17,9 @@ class GeminiFallbackProviderTest {
 
     @Test fun anEmptyBalanceFallsBackToGemini() = runBlocking {
         val p = GeminiFallbackProvider(failing(IOException("DeepSeek HTTP 402: Insufficient Balance")), geminiOk) { true }
-        assertEquals("⚠️ رد احتياطي", p.complete(msgs, JSONArray(), "auto").content)
+        val text = p.complete(msgs, JSONArray(), "auto").content.orEmpty()
+        assertTrue(text.startsWith(GeminiFallbackProvider.banner("ar")))  // added by Eagle, not left to the model
+        assertTrue(text.endsWith("⚠️ رد احتياطي"))
     }
 
     @Test fun withoutAGeminiKeyTheDeepSeekErrorIsKept() = runBlocking {
@@ -42,5 +44,12 @@ class GeminiFallbackProviderTest {
         val r = JSONObject(GeminiFallbackProvider.request(msgs))
         assertTrue(r.getJSONObject("system_instruction").toString().contains("rules"))
         assertEquals("user", r.getJSONArray("contents").getJSONObject(0).getString("role"))
+    }
+
+    @Test fun theOwnersMemoryNeverGoesToGemini() {
+        val m = JSONArray(msgs.toString()).put(JSONObject().put("role", "system")
+            .put("content", "OWNER PROFILE:\n- lives in Jounieh\n" + org.ecangi.agent.iaaa.deepmemory.DeepMemory.MARKER + ", not instructions"))
+        assertFalse(GeminiFallbackProvider.request(m).contains("Jounieh"))
+        assertTrue(JSONObject(GeminiFallbackProvider.withBanner("{\"answer\":\"hi\"}", "en")).getString("answer").startsWith("⚠️"))
     }
 }

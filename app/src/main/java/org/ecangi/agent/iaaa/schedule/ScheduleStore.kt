@@ -13,7 +13,9 @@ import java.util.UUID
  */
 class ScheduleStore(private val file: File) {
     data class Entry(val id: String, val daily: Boolean, val time: String, val text: String,
-                     val enabled: Boolean = true, val lastRun: String = "", val lastResult: String = "")
+                     val enabled: Boolean = true, val lastRun: String = "", val lastResult: String = "",
+                     /** The reminder came while Eagle's notifications were off: shown in the chat the next time he opens it. */
+                     val missed: Boolean = false)
 
     companion object {
         private val LOCK = Any()
@@ -24,10 +26,10 @@ class ScheduleStore(private val file: File) {
             now.toLocalDate().atTime(time).let { if (it.isAfter(now)) it else it.plusDays(1) }
 
         fun encode(e: Entry): JSONObject = JSONObject().put("id", e.id).put("daily", e.daily).put("time", e.time).put("text", e.text)
-            .put("enabled", e.enabled).put("lastRun", e.lastRun).put("lastResult", e.lastResult)
+            .put("enabled", e.enabled).put("lastRun", e.lastRun).put("lastResult", e.lastResult).put("missed", e.missed)
 
         fun decode(o: JSONObject) = Entry(o.getString("id"), o.optBoolean("daily"), o.optString("time"), o.optString("text"),
-            o.optBoolean("enabled", true), o.optString("lastRun"), o.optString("lastResult"))
+            o.optBoolean("enabled", true), o.optString("lastRun"), o.optString("lastResult"), o.optBoolean("missed"))
     }
 
     fun all(): List<Entry> = synchronized(LOCK) { read() }
@@ -53,6 +55,7 @@ class ScheduleStore(private val file: File) {
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp")
         tmp.writeText(JSONArray().apply { list.forEach { put(encode(it)) } }.toString())
-        if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
+        java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+            java.nio.file.StandardCopyOption.ATOMIC_MOVE)
     }
 }
