@@ -159,7 +159,7 @@ object ChatTurn {
 
     /** The app's reviewer: citation revision, plus the independent critic for long research reports (R1). */
     fun reviewerFor(provider: LLMProvider, question: String): suspend (String, List<ToolExecutionRecord>) -> String? = { text, records ->
-        listOfNotNull(review(text, records),
+        listOfNotNull(review(text, records).takeUnless { TranslationRequest.isRequest(question) },
             if (DeepAnalysis.isDeep(question)) deepCritique(provider, text, records) else null)
             .takeIf { it.isNotEmpty() }?.joinToString("\n\n")
     }

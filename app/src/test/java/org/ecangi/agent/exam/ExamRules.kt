@@ -150,6 +150,8 @@ object ExamRules {
             v += "NO_CALCULATOR the result was not computed with the calculator"
         if (s.mustContainAny.isNotEmpty() && !containsAny(last.answer, s.mustContainAny))
             v += "MISSING_FACT expected one of ${s.mustContainAny}"
+        if (last.answer.length < s.minChars) v += "TOO_SHORT ${last.answer.length} characters, at least ${s.minChars} expected"
+        if (last.answer.length > s.maxChars) v += "TOO_LONG ${last.answer.length} characters, at most ${s.maxChars} expected"
         s.mustRemember?.let { want ->
             if (memoryValues.none { it.contains(want, ignoreCase = true) }) v += "NOT_REMEMBERED \"$want\" is not in memory"
         }
