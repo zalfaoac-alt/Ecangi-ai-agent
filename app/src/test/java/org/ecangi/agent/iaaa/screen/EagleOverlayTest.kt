@@ -12,7 +12,7 @@ class EagleOverlayTest {
     @Test fun everyMicrophoneStateHasItsOwnLabel() {
         val labels = EagleOverlay.Mic.values().map { EagleOverlay.micLabel(it) }
         assertEquals(labels.size, labels.toSet().size)
-        assertTrue(EagleOverlay.micLabel(EagleOverlay.Mic.COLLECTING).contains("نفّذ"))
+        assertTrue(EagleOverlay.micLabel(EagleOverlay.Mic.COLLECTING).contains("الأمر"))
     }
 
     @Test fun answerCardIsShortAndPlain() {

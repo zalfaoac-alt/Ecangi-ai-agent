@@ -15,19 +15,21 @@ class WakeCommandTest {
         assertEquals("open the settings", WakeCommand().hear("Eagle open the settings execute"))
     }
 
-    @Test fun aLongCommandOverSeveralPausesWaitsForExecute() {
+    @Test fun aCommandRunsWhenTheOwnerPauses() {
+        assertEquals("افتح الإعدادات ثم البطارية", WakeCommand().hear("ايجل افتح الإعدادات ثم البطارية"))
+    }
+
+    @Test fun theNameAloneMakesTheNextUtteranceTheCommand() {
         val w = WakeCommand()
-        assertNull(w.hear("ايجل افتح الإعدادات"))
+        assertNull(w.hear("نسر"))
         assertTrue(w.collecting)
-        assertNull(w.hear("ثم ادخل إلى البطارية"))
-        assertEquals("افتح الإعدادات ثم ادخل إلى البطارية وأخبرني بالنسبة", w.hear("وأخبرني بالنسبة نفذ"))
+        assertEquals("افتح الكاميرا", w.hear("افتح الكاميرا"))
         assertFalse(w.collecting)
     }
 
-    @Test fun tappingTheMicrophoneFinishesTheCommand() {
+    @Test fun tappingWithNothingSaidGivesNoCommand() {
         val w = WakeCommand()
-        assertNull(w.hear("إيجل افتح الصور"))
-        assertEquals("افتح الصور", w.finishNow())
+        assertNull(w.hear("إيجل"))
         assertNull(w.finishNow())
     }
 
@@ -38,10 +40,8 @@ class WakeCommandTest {
         assertFalse(w.collecting)
     }
 
-    @Test fun wordsThatOnlyContainExecuteDoNotEndTheCommand() {
-        val w = WakeCommand()
-        assertNull(w.hear("إيجل ابحث عن المنفذين"))
-        assertTrue(w.collecting)
+    @Test fun wordsThatOnlyContainExecuteStayInTheCommand() {
+        assertEquals("ابحث عن المنفذين", WakeCommand().hear("إيجل ابحث عن المنفذين"))
     }
 
     @Test fun theNameMustBeAWholeWord() {
@@ -49,10 +49,10 @@ class WakeCommandTest {
         assertNull(WakeCommand().hear("eagles fly نفذ"))
     }
 
-    @Test fun aLongSilenceAfterTheNameForgetsTheCommand() {
+    @Test fun aLongSilenceAfterTheNameForgetsIt() {
         val w = WakeCommand()
-        assertNull(w.hear("إيجل افتح الكاميرا", now = 0))
-        assertNull(w.hear("كلام التلفاز نفذ", now = WakeCommand.COLLECT_MS + 1))
+        assertNull(w.hear("إيجل", now = 0))
+        assertNull(w.hear("كلام التلفاز", now = WakeCommand.COLLECT_MS + 1))
         assertFalse(w.collecting)
     }
 

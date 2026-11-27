@@ -15,7 +15,9 @@ class VoiceInputSession(private val context: Context, private val stop: StopCont
     private var recognizer: ContinuousRecognizer? = null
 
     /** Dictation without a time limit: every piece of speech goes to [onResult]; it ends only on stop(). */
-    fun start(onActive: (Boolean) -> Unit, onResult: (String) -> Unit, onError: () -> Unit) {
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    fun start(onActive: (Boolean) -> Unit, onResult: (String) -> Unit, onError: (Int) -> Unit) {
         stop()
         val unavailable = recognitionUnavailable(runCatching {
             SpeechRecognizer.isRecognitionAvailable(context)
@@ -25,18 +27,20 @@ class VoiceInputSession(private val context: Context, private val stop: StopCont
             Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show()
             return
         }
-        val session = ContinuousRecognizer(context, onResult, { _ ->
+        val session = ContinuousRecognizer(context, onResult, { code ->
             stop.remove("voice")
             recognizer = null
             EagleAccessibilityService.instance?.pauseFloatingMic(false)
             onActive(false)
-            onError()
+            onError(code)
         })
         recognizer = session
         stop.register("voice") { stop(); onActive(false) }
         onActive(true)
-        EagleAccessibilityService.instance?.pauseFloatingMic(true)
-        session.start()
+        // The floating microphone gives the recognizer back first; starting at once would find it busy.
+        if (EagleAccessibilityService.instance?.pauseFloatingMic(true) == true)
+            main.postDelayed({ if (recognizer === session) session.start() }, 500)
+        else session.start()
     }
 
     fun stop() {

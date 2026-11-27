@@ -107,7 +107,7 @@ fun CleanChatScreen() {
     }
     val voiceSession = remember(context) { VoiceInputSession(context, stopController) }
     fun startVoice() { if (voiceActive) { voiceSession.stop(); voiceActive = false } else voiceSession.start({ voiceActive = it },
-        { input = ContinuousRecognizer.append(input, it) }, { error = "تعذّر الإدخال الصوتي" }) }
+        { input = ContinuousRecognizer.append(input, it) }, { error = "تعذّر الإدخال الصوتي (رمز $it)" }) }
     var permissionSession by remember { mutableStateOf<String?>(null) }
     val voicePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (permissionSession == currentSessionId) {

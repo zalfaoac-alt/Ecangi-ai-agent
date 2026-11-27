@@ -37,7 +37,7 @@ class EagleAccessibilityService : AccessibilityService() {
     }
 
     /** Called on the main thread by the chat's dictation. */
-    fun pauseFloatingMic(paused: Boolean) { overlay?.pauseForDictation(paused) }
+    fun pauseFloatingMic(paused: Boolean): Boolean = overlay?.pauseForDictation(paused) ?: false
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event?.packageName?.toString()?.let { if (it.isNotBlank()) currentPackage = it }

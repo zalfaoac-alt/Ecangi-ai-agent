@@ -28,6 +28,12 @@ class ContinuousRecognizer(
             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT, SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
             SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, 11 /* SERVER_DISCONNECTED */)
 
+        /** Errors that a request without "on the phone only" may avoid (no offline language pack, server side). */
+        fun fallsBack(error: Int): Boolean = error in setOf(SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_SERVER, 12, 13)
+
+        /** 12 = language not supported, 13 = language unavailable: retry in the phone's own language. */
+        fun isLanguage(error: Int): Boolean = error == 12 || error == 13
+
         /** Silence is not a failure; only real errors count towards giving up. */
         fun isSilence(error: Int): Boolean =
             error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
@@ -43,6 +49,9 @@ class ContinuousRecognizer(
     private val main = Handler(Looper.getMainLooper())
     private var engine: SpeechRecognizer? = null
     private var failures = 0
+    /** Falls back step by step when the phone refuses: first the on-device request, then the fixed language. */
+    private var offline = preferOffline
+    private var arabic = true
     var running = false
         private set
 
@@ -64,9 +73,8 @@ class ContinuousRecognizer(
 
     private fun intent() = VoiceHelper.createSpeechIntent().apply {
         removeExtra(RecognizerIntent.EXTRA_PROMPT)
-        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 5000L)
-        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 5000L)
-        if (preferOffline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        if (!arabic) removeExtra(RecognizerIntent.EXTRA_LANGUAGE)
+        if (offline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
     }
 
     private fun listen() {
@@ -100,8 +108,12 @@ class ContinuousRecognizer(
         override fun onError(error: Int) {
             if (!running) return
             if (!isSilence(error)) failures++
-            if (shouldRestart(error) && failures <= MAX_FAILURES) restart(if (isSilence(error)) 150 else 600, fresh = !isSilence(error))
-            else { stop(); onFatal(error) }
+            when {
+                shouldRestart(error) && failures <= MAX_FAILURES -> restart(if (isSilence(error)) 150 else 600, fresh = !isSilence(error))
+                offline && fallsBack(error) -> { offline = false; restart(300, fresh = true) }
+                arabic && isLanguage(error) -> { arabic = false; restart(300, fresh = true) }
+                else -> { stop(); onFatal(error) }
+            }
         }
     }
 }

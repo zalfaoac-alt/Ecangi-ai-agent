@@ -46,7 +46,7 @@ class EagleOverlay(private val context: Context) {
         fun micLabel(state: Mic): String = when (state) {
             Mic.OFF -> "🎤 الميكروفون مطفأ"
             Mic.LISTENING -> "🎤 يستمع… قل «إيجل»"
-            Mic.COLLECTING -> "🎤 قل «نفّذ» أو اضغط هنا"
+            Mic.COLLECTING -> "🎤 أسمعك… قل الأمر"
             Mic.RUNNING -> "⏳ Eagle ينفّذ…"
         }
 
@@ -76,13 +76,14 @@ class EagleOverlay(private val context: Context) {
     }, preferOffline = true)
 
     /** The chat's own dictation needs the microphone: the floating one steps aside, then comes back. */
-    fun pauseForDictation(paused: Boolean) {
+    fun pauseForDictation(paused: Boolean): Boolean {
         if (paused) {
-            if (mic == Mic.LISTENING || mic == Mic.COLLECTING) { recognizer.stop(); wake.reset(); setMic(Mic.OFF); pausedForDictation = true }
+            if (mic == Mic.LISTENING || mic == Mic.COLLECTING) { recognizer.stop(); wake.reset(); setMic(Mic.OFF); pausedForDictation = true; return true }
         } else if (pausedForDictation) {
             pausedForDictation = false
-            if (micWanted && !ScreenPolicy.stopped.get() && mic == Mic.OFF) startListening()
+            if (micWanted && !ScreenPolicy.stopped.get() && mic == Mic.OFF) main.postDelayed({ if (mic == Mic.OFF) startListening() }, 500)
         }
+        return false
     }
     private val stopListener: (Boolean) -> Unit = { stopped -> main.post { onStopChanged(stopped) } }
     private val density = context.resources.displayMetrics.density

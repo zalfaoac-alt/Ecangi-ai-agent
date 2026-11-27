@@ -21,4 +21,11 @@ class ContinuousRecognizerTest {
         assertEquals("أريد أن أسأل عن العمل", ContinuousRecognizer.append("أريد أن", "أسأل عن العمل"))
         assertEquals("نص", ContinuousRecognizer.append("نص", "  "))
     }
+
+    @Test fun refusedOnDeviceOrLanguageRequestsHaveAFallback() {
+        assertTrue(ContinuousRecognizer.fallsBack(13))
+        assertTrue(ContinuousRecognizer.fallsBack(SpeechRecognizer.ERROR_SERVER))
+        assertTrue(ContinuousRecognizer.isLanguage(12))
+        assertFalse(ContinuousRecognizer.isLanguage(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS))
+    }
 }

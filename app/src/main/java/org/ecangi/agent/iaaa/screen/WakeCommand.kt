@@ -20,7 +20,10 @@ class WakeCommand {
     private val buffer = StringBuilder()
     private var lastHeard = 0L
 
-    /** Feeds one recognised piece of speech; returns the finished command when "نفّذ" was said. */
+    /**
+     * Feeds one recognised utterance. "نسر، افتح الكاميرا" runs as soon as the owner pauses; saying only the name
+     * makes the next utterance the command. "نفّذ" at the end is still understood and removed.
+     */
     fun hear(text: String, now: Long = System.currentTimeMillis()): String? {
         if (collecting && now - lastHeard > COLLECT_MS) reset()
         lastHeard = now
@@ -37,7 +40,7 @@ class WakeCommand {
             return finish()
         }
         add(rest)
-        return null
+        return if (buffer.isNotEmpty()) finish() else null
     }
 
     /** The owner tapped the microphone: whatever was said after "إيجل" is the command. */
