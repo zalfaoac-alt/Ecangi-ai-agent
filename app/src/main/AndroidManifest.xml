@@ -4,6 +4,9 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- VOICE-02 (owner-approved 2026-11-27): Eagle's voice on the speaker-phone path while he may cut in, so the
+         phone's echo canceller removes Eagle's own voice from the microphone; restored as soon as it stops. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Reminders ring on time (the owner's own app, not on Play): exact alarms and re-planning after a restart. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />

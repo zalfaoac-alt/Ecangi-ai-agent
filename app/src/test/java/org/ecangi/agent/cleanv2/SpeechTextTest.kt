@@ -20,4 +20,15 @@ class SpeechTextTest {
     @Test fun arabiziIsSpokenInArabic() {
         assertEquals("ar", SpeechText.parts(SpeechText.clean("kifak, shu 3am ta3mel?")).single().lang)
     }
+
+    @Test fun aLongAnswerIsNeverCutOnlySplitInOrder() {
+        val long = (1..300).joinToString(" ") { "هذه الجملة رقم $it." }
+        assertTrue(SpeechText.clean(long).endsWith("رقم 300."))                     // nothing dropped from the end
+        val pieces = SpeechText.chunks(long, 500)
+        assertTrue(pieces.all { it.length <= 500 }); assertTrue(pieces.size > 10)
+        assertEquals(long.replace(" ", ""), pieces.joinToString("").replace(" ", ""))   // same words, same order
+        val one = "كلمة ".repeat(400).trim()                                        // one endless sentence
+        assertTrue(SpeechText.chunks(one, 300).all { it.length <= 300 })
+        assertEquals(one.replace(" ", ""), SpeechText.chunks(one, 300).joinToString("").replace(" ", ""))
+    }
 }

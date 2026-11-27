@@ -17,7 +17,7 @@ class VoiceInputSession(private val context: Context, private val stop: StopCont
     /** Dictation without a time limit: every piece of speech goes to [onResult]; it ends only on stop(). */
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
-    fun start(onActive: (Boolean) -> Unit, onResult: (String) -> Unit, onError: (Int) -> Unit) {
+    fun start(onActive: (Boolean) -> Unit, onResult: (String) -> Unit, onError: (Int) -> Unit, onSpeaking: (Boolean) -> Unit = {}) {
         stop()
         val unavailable = recognitionUnavailable(runCatching {
             SpeechRecognizer.isRecognitionAvailable(context)
@@ -33,7 +33,7 @@ class VoiceInputSession(private val context: Context, private val stop: StopCont
             EagleAccessibilityService.instance?.pauseFloatingMic(false)
             onActive(false)
             onError(code)
-        })
+        }, onSpeaking = onSpeaking)
         recognizer = session
         stop.register("voice") { stop(); onActive(false) }
         onActive(true)

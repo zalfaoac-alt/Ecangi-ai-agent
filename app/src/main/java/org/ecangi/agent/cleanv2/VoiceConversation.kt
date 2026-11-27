@@ -9,7 +9,7 @@ import androidx.compose.runtime.setValue
  * then Eagle listens again — until he taps 🗣 again or presses Stop. Plain dictation (🎤) is unchanged:
  * there nothing is sent until he presses Send.
  */
-class VoiceConversation(private val tts: TtsManager, private val stop: StopController) {
+class VoiceConversation(private val tts: TtsManager, private val stop: StopController, private val context: android.content.Context? = null) {
     var active by mutableStateOf(false)
         private set
 
@@ -20,24 +20,38 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
 
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     /** Talking over Eagle stops it at once; stopping the voice hands the turn back to him (listen again). */
-    private val barge = BargeIn { tts.stop() }
+    private val barge = BargeIn { context?.let { CallPath.end(it, tts) }; tts.stop() }
 
     /** One microphone user at a time: the floating microphone steps aside for the whole talk. */
     private fun floating(paused: Boolean) { org.ecangi.agent.iaaa.screen.EagleAccessibilityService.instance?.pauseFloatingMic(paused) }
 
     fun start(listen: () -> Unit) { active = true; floating(true); stop.register("talk") { end() }; listen() }
 
-    fun end() { if (!active) return; active = false; stop.remove("talk"); main.removeCallbacksAndMessages(null); barge.stop(); tts.stop(); floating(false) }
+    fun end() { if (!active) return; active = false; stop.remove("talk"); main.removeCallbacksAndMessages(null); barge.stop(); tts.stop(); context?.let { CallPath.end(it, tts) }; floating(false) }
 
-    /** He paused: send only if he stays quiet a moment (a sentence cut by a breath is not sent half-way). */
-    fun heard(send: () -> Unit) { main.removeCallbacksAndMessages(null); main.postDelayed({ if (active) send() }, SpeechMerge.SETTLE_MS) }
+    private var pending: Runnable? = null
+    private var said = ""
+
+    /** He paused: send only when he has finished (SpeechMerge.waitFor — longer after "و…", "and…"), never mid-sentence. */
+    fun heard(text: String, send: () -> Unit) {
+        said = text; pending?.let(main::removeCallbacks)
+        pending = Runnable { pending = null; if (active) send() }.also { main.postDelayed(it, SpeechMerge.waitFor(text)) }
+    }
+
+    /** He is talking again: hold the request; he stopped: the wait starts again. */
+    fun speaking(on: Boolean) {
+        val p = pending ?: return
+        main.removeCallbacks(p)
+        if (!on) main.postDelayed(p, SpeechMerge.waitFor(said))
+    }
 
     /** After each answer: read it aloud, then listen again (a failed voice ends the conversation). */
     fun answered(text: String, listen: () -> Unit, onFail: () -> Unit) {
         if (!active) return
         floating(true)   // dictation just ended and gave it back; keep it aside while Eagle talks
+        context?.let { CallPath.begin(it, tts) }
         tts.speak(speakable(text), onStart = { main.postDelayed({ if (active) barge.start(echo = true) }, 200) }) { failed ->
-            barge.stop()
+            barge.stop(); context?.let { CallPath.end(it, tts) }
             when { !active -> Unit; failed -> { end(); onFail() }; else -> listen() }
         }
     }

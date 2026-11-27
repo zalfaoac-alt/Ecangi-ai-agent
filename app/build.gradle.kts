@@ -42,6 +42,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jsoup:jsoup:1.24.1")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    // Owner-approved 2026-11-27 (VOICE-02): WebRTC voice activity detection, on the phone (MIT, < 1 MB).
+    implementation("com.github.gkonovalov.android-vad:webrtc:2.0.10")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")

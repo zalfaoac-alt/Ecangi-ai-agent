@@ -6,8 +6,10 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import kotlin.math.log10
 import kotlin.math.sqrt
 
@@ -28,14 +30,14 @@ class BargeIn(private val onSpeech: () -> Unit) {
         var floor = 0.0; private set
         val threshold get() = maxOf(floor + marginDb, minDb)
 
-        /** true = speech detected (fires once per start). */
-        fun feed(db: Double): Boolean {
+        /** true = speech detected (fires once per start). [voice] = the frame sounds like a human voice (WebRTC VAD). */
+        fun feed(db: Double, voice: Boolean = true): Boolean {
             if (calibration.size < calibrationFrames) {   // what the phone hears of itself (its own voice, the room)
                 calibration += db
                 if (calibration.size == calibrationFrames) floor = calibration.sorted()[((calibrationFrames - 1) * percentile).toInt()]
                 return false
             }
-            val loud = db >= threshold
+            val loud = db >= threshold && voice
             recent.addLast(loud); if (recent.size > window) recent.removeFirst()
             if (!loud) floor = floor * 0.98 + db * 0.02     // follows slow changes of the background, never his voice
             return recent.size == window && recent.count { it } >= needed
@@ -73,13 +75,20 @@ class BargeIn(private val onSpeech: () -> Unit) {
     @Volatile private var session = 0
     private val running get() = session != 0
     private var thread: Thread? = null
+    /** After a cut-in (Android 13+): the recognizer reads his voice from here, starting ~1 s before he was noticed. */
+    @Volatile private var stream: ParcelFileDescriptor? = null
+
+    /** The recognizer's end of the hand-off (null = the recognizer opens the microphone itself, as before). */
+    fun takeStream(): ParcelFileDescriptor? = stream.also { stream = null }
 
     /**
      * [echo] = Eagle is speaking: calibrate on its own voice (half a second, loud end) and ask for a clearer rise.
      * Without the phone's echo canceller, cutting in over the voice is not attempted (it would hear itself).
+     * [handOff] = after his voice is noticed, keep the microphone and pass the audio (with the second before it) to
+     * the recognizer, so a short «وقّف» is never cut. The audio stays in memory on the phone and is never stored.
      */
     @SuppressLint("MissingPermission")   // callers check RECORD_AUDIO first
-    fun start(echo: Boolean = false) {
+    fun start(echo: Boolean = false, handOff: Boolean = false) {
         if (running) return
         if (echo && !AcousticEchoCanceler.isAvailable()) return
         val mine = (System.nanoTime().toInt() or 1).also { session = it }
@@ -92,17 +101,33 @@ class BargeIn(private val onSpeech: () -> Unit) {
             val aec = if (AcousticEchoCanceler.isAvailable()) runCatching { AcousticEchoCanceler.create(rec.audioSessionId)?.apply { enabled = true } }.getOrNull() else null
             val ns = if (NoiseSuppressor.isAvailable()) runCatching { NoiseSuppressor.create(rec.audioSessionId)?.apply { enabled = true } }.getOrNull() else null
             val vad = if (echo) Vad(calibrationFrames = 25, marginDb = 15.0, percentile = 0.9) else Vad()
-            val frame = ShortArray(FRAME)
+            val speech = SpeechDetector.open()   // WebRTC VAD: a human voice, not a bang, music or a fan
+            val ring = PreRoll(50); val frame = ShortArray(FRAME)
+            var out: java.io.OutputStream? = null; var until = 0L
             try {
                 rec.startRecording()
                 while (live()) {
                     val n = rec.read(frame, 0, FRAME)
                     if (n < 0) break            // the microphone is not ours (another app or an old phone): give up quietly
                     if (n == 0) continue
-                    if (vad.feed(db(frame, n))) { if (live()) { session = 0; main.post(onSpeech) }; break }
+                    if (out != null) {          // handing his voice to the recognizer, up to 15 s or until stop()
+                        if (System.currentTimeMillis() > until) break
+                        out.write(PreRoll.bytes(frame, n)); continue
+                    }
+                    ring.add(frame, n)
+                    if (vad.feed(db(frame, n), speech?.isSpeech(frame) ?: true)) {
+                        if (!live()) break
+                        val pipe = if (handOff && Build.VERSION.SDK_INT >= 33) runCatching { ParcelFileDescriptor.createPipe() }.getOrNull() else null
+                        if (pipe == null) { session = 0; main.post(onSpeech); break }
+                        stream = pipe[0]; out = ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])
+                        out.write(ring.drain()); until = System.currentTimeMillis() + 15_000
+                        main.post(onSpeech)
+                    }
                 }
             } catch (_: Exception) {
-            } finally { runCatching { rec.stop() }; rec.release(); aec?.release(); ns?.release() }
+            } finally {
+                runCatching { out?.close() }; runCatching { rec.stop() }; rec.release(); aec?.release(); ns?.release(); speech?.close(); ring.clear()
+            }
             if (live()) session = 0
         }, "eagle-barge-in").also { it.start() }
     }
@@ -112,5 +137,6 @@ class BargeIn(private val onSpeech: () -> Unit) {
         session = 0
         runCatching { thread?.join(300) }
         thread = null
+        stream?.let { runCatching { it.close() } }; stream = null
     }
 }

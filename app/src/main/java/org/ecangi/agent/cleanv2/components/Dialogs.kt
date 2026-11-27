@@ -78,6 +78,7 @@ fun ChatSettingsDialog(
     var showModules by remember { mutableStateOf(false) }
     var showProposals by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
+    var showVoice by remember { mutableStateOf(false) }
     if (showMemory) { DeepMemoryScreen(onDismiss = { showMemory = false }); return }
     if (showModules) { ModulesScreen(onDismiss = { showModules = false }); return }
     if (showProposals) { ProposalsScreen(onDismiss = { showProposals = false }); return }
@@ -125,7 +126,9 @@ fun ChatSettingsDialog(
                 Row {
                     TextButton(onClick = { showModules = true }) { Text("الوحدات / Modules") }
                     TextButton(onClick = { showMemory = true }) { Text("الذاكرة / Memory") }
+                    TextButton(onClick = { showVoice = true }) { Text("الصوت / Voice") }
                 }
+                if (showVoice) VoiceSettingsDialog(onClose = { showVoice = false })
                 UsageCard()
                 var locked by remember { mutableStateOf(org.ecangi.agent.cleanv2.AppLock.enabled(context)) }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

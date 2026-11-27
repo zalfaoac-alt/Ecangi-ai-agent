@@ -22,8 +22,27 @@ object SpeechText {
         val plain = MarkdownLite.plain(text).replace(MARKERS, "").replace(URL, "")
         val noEmoji = buildString { plain.codePoints().forEach { if (!emoji(it)) appendCodePoint(it) } }
         return noEmoji.replace(Regex("^[|:\\-\\s]+$", RegexOption.MULTILINE), "").replace(Regex("\\s*\\|\\s*"), "، ").replace(Regex("^[•\\-*]\\s*", RegexOption.MULTILINE), "")
-            .replace("—", "، ").replace(Regex("\\n{2,}"), ".\n").replace(Regex("[ \\t]{2,}"), " ").trim().take(3500)
+            .replace("—", "، ").replace(Regex("\\n{2,}"), ".\n").replace(Regex("[ \\t]{2,}"), " ").trim()   // never cut: the whole answer is read (TtsManager plays it in pieces)
             .let { if (Arabizi.detect(it)) Arabizi.toArabic(it) else it }
+    }
+
+    /**
+     * The answer in pieces of at most [max] characters, cut at sentence ends (then commas, then spaces), in order,
+     * nothing dropped — what a TTS engine accepts in one go.
+     */
+    fun chunks(text: String, max: Int = 1_000): List<String> {
+        val out = mutableListOf<String>(); val cur = StringBuilder()
+        fun flush() { if (cur.isNotBlank()) out += cur.toString().trim(); cur.clear() }
+        for (sentence in text.split(Regex("(?<=[.!?؟。\\n])\\s*"))) {
+            var s = sentence
+            while (s.length > max) {   // one very long sentence: cut at the last comma or space before the limit
+                val cut = maxOf(s.lastIndexOf('،', max), s.lastIndexOf(',', max), s.lastIndexOf(' ', max)).takeIf { it > max / 3 } ?: max
+                flush(); out += s.substring(0, cut).trim(); s = s.substring(cut).trimStart(' ', '،', ',')
+            }
+            if (cur.length + s.length + 1 > max) flush()
+            if (s.isNotBlank()) { if (cur.isNotEmpty()) cur.append(' '); cur.append(s.trim()) }
+        }
+        flush(); return out
     }
 
     private fun latinLanguage(text: String): String {
