@@ -127,6 +127,11 @@ fun ChatSettingsDialog(
                     TextButton(onClick = { showMemory = true }) { Text("الذاكرة / Memory") }
                 }
                 UsageCard()
+                var locked by remember { mutableStateOf(org.ecangi.agent.cleanv2.AppLock.enabled(context)) }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("قفل Eagle ببصمة الهاتف / Lock", Modifier.weight(1f))
+                    Switch(checked = locked, onCheckedChange = { org.ecangi.agent.cleanv2.AppLock.setEnabled(context, it); locked = it })
+                }
                 Spacer(Modifier.height(12.dp))
                 OptionalKeyField("Tavily", "Tavily web search — optional, better sources (free plan: tavily.com)")
                 Text("Search words are sent to Tavily when this key is saved.")

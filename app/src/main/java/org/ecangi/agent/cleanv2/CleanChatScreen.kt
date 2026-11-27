@@ -25,6 +25,16 @@ import org.ecangi.agent.iaaa.tools.*
 import java.io.File
 import java.util.UUID
 class CleanChatActivity : ComponentActivity() {
+    private var awaySince: Long? = null
+    private val unlock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == RESULT_OK) awaySince = System.currentTimeMillis() + AppLock.GRACE_MS else finish()
+    }
+    override fun onStart() {
+        super.onStart()  // Optional lock (Settings): the phone's fingerprint / PIN when opening or after a minute away.
+        if (AppLock.shouldLock(AppLock.enabled(this), AppLock.phoneSecure(this), awaySince, System.currentTimeMillis()))
+            AppLock.intent(this)?.let { awaySince = Long.MAX_VALUE / 2; unlock.launch(it) }
+    }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) awaySince = System.currentTimeMillis() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext) }
