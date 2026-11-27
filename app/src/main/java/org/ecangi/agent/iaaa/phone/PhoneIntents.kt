@@ -54,6 +54,9 @@ object PhoneIntents {
     }
 
     private const val A = "(?<!\\p{L})"
+    private const val PHOTO = "(?:صور[ةه]?|الصور[ةه]?|صورتي|صوري|بالصور|بهالصور[ةه]?|هالصور[ةه]?|ألبوم|البوم|المعرض|photos?|pictures?|pics?|images?|screenshots?|gallery|album|selfies?|sowar|soura|sura)"
+    /** A photo rule: the verb and a photo word within the same short phrase, in either order. */
+    private fun photo(verbs: String) = Regex("(?i)$A(?:$verbs)[^.؟?!\\n]{0,40}?$A$PHOTO|$A$PHOTO[^.؟?!\\n]{0,40}?$A(?:$verbs)")
     private val ASKED = mapOf(
         "set_alarm" to Regex("(?i)$A(?:المنب[ّ]?ه|منب[ّ]?ه|نب[ّ]?هني|فيقني|فيّقني|صحيني|صحّيني|قيمني|قيّمني)|\\balarm\\b|\\bwake me\\b|\\bréveil\\b|\\bréveille-moi\\b"),
         "set_timer" to Regex("(?i)$A(?:مؤقت|تايمر|عد تنازلي)|\\btimer\\b|\\bminuteur\\b"),
@@ -73,14 +76,15 @@ object PhoneIntents {
             "\\bnew project\\b|\\bstart a project\\b|\\b(?:close|pause) the project\\b|\\b(?:enregistre|ajoute)\\b|\\bnouveau projet\\b|\\bferme le projet\\b|" +
             "\\bupdate\\b.{0,30}\\bproject\\b|\\b(?:finished|completed)\\b.{0,20}\\bproject\\b|(?:أ|ا)جّل(?:نا)? (?:ال)?مشروع|(?:أ|ا)جلنا (?:ال)?مشروع|" +
             "\\b(?:termin[ée]|mets? à jour|mettre à jour).{0,30}\\bprojet\\b|\\bprojet\\b.{0,30}\\btermin[ée]"),
-        // Photos (any language): his words ask to change, look inside or share pictures.
-        "photos_move" to Regex("(?i)$A(?:انقل|إنقل|نقل|حط|حطه[اـ]?|نظ[ّ]?م|رت[ّ]?ب|جم[ّ]?ع|ألبوم|البوم|ملف)|\\b(?:move|organi[sz]e|sort|album|put)\\b|\\b(?:déplace|range|organise|album)\\b|\\b(?:n2ol|ne2el|nazzem|nazem|rateb|7ot)"),
-        "photos_copy" to Regex("(?i)$A(?:انسخ|إنسخ|نسخ|نسخة|كوبي)|\\b(?:copy|duplicate into)\\b|\\bcopie\\b|\\b(?:nsakh|ensakh|copy)"),
-        "photos_edit" to Regex("(?i)$A(?:دو[ّ]?ر|لف|اقلب|قص|قص[ّ]?ر|صغ[ّ]?ر|كب[ّ]?ر|ضغط|اضغط|خف[ّ]?ف|حو[ّ]?ل|أبيض وأسود|ابيض واسود|عد[ّ]?ل)|\\b(?:rotate|flip|crop|resize|shrink|compress|convert|grey|gray|black and white|edit)\\b|\\b(?:tourne|pivote|recadre|redimensionne|compresse|convertis|noir et blanc)\\b"),
-        "photos_trash" to Regex("(?i)$A(?:احذف|إحذف|امسح|إمسح|امحي|شيل|سلة|زبالة|نظ[ّ]?ف)|\\b(?:delete|remove|trash|clean up|get rid of)\\b|\\b(?:supprime|efface|corbeille)\\b|\\b(?:em7i|ma7i|emsa7|shil|chil)"),
-        "photos_restore" to Regex("(?i)$A(?:رج[ّ]?ع|استرجع|إسترجع|رد[ّ]?)|\\b(?:restore|bring back|undelete|recover)\\b|\\b(?:restaure|récupère)\\b|\\b(?:raje3|rajje3)"),
-        "photos_describe" to Regex("(?i)$A(?:شو في|شو بـ?ال|شو مكتوب|اوصف|أوصف|وصف|اقرأ|اقرا|إقرأ|لاقي|لاقيلي|دو[ّ]?ر على|فتش|محتوى|فيها|فيه)|\\b(?:what'?s in|describe|read|look at|find (?:the |my )?(?:photo|picture)s? (?:of|with)|which photo)\\b|\\b(?:décris|lis|qu'y a-t-il|regarde)\\b|\\b(?:shu fi|shou fi|e2ra|2ra)"),
-        "photos_share" to Regex("(?i)$A(?:شار[ك]|ابعت|ابعث|أرسل|ارسل)|\\b(?:share|send)\\b|\\b(?:partage|envoie)\\b|\\b(?:share|eb3at|ba3at)"),
+        // Photos (any language): his words ask to change, look inside or share PICTURES — a photo word must be close to
+        // the verb ("احذف الصور المكررة", "شو مكتوب بهالصورة", "share these photos"), so "read this page" never counts.
+        "photos_move" to photo("انقل|إنقل|نقل|حط|حطها|نظ[ّ]?م|رت[ّ]?ب|جم[ّ]?ع|move|organi[sz]e|sort|put|déplace|range|organise|n2ol|ne2el|nazzem|nazem|rateb|7ot"),
+        "photos_copy" to photo("انسخ|إنسخ|نسخ|نسخة|كوبي|copy|copie|nsakh|ensakh"),
+        "photos_edit" to photo("دو[ّ]?ر|لف|اقلب|قص|قص[ّ]?ر|صغ[ّ]?ر|كب[ّ]?ر|ضغط|اضغط|خف[ّ]?ف|حو[ّ]?ل|أبيض وأسود|ابيض واسود|عد[ّ]?ل|rotate|flip|crop|resize|shrink|compress|convert|grey|gray|black and white|edit|tourne|pivote|recadre|redimensionne|compresse|convertis|noir et blanc"),
+        "photos_trash" to photo("احذف|إحذف|امسح|إمسح|امحي|شيل|نظ[ّ]?ف|delete|remove|trash|clean up|get rid of|supprime|efface|em7i|ma7i|emsa7|shil|chil"),
+        "photos_restore" to photo("رج[ّ]?ع|استرجع|إسترجع|restore|bring back|undelete|recover|restaure|récupère|raje3|rajje3"),
+        "photos_describe" to photo("شو في|شو بـ?|شو مكتوب|اوصف|أوصف|وصف|اقرأ|اقرا|إقرأ|لاقي|لاقيلي|دو[ّ]?ر على|فتش|فت[ّ]?شلي|what'?s in|describe|read|look at|find|which|show me|décris|lis|qu'y a-t-il|regarde|trouve|shu fi|shou fi|e2ra|2ra|la2ili"),
+        "photos_share" to photo("شار[ك]|شاركلي|ابعت|ابعث|أرسل|ارسل|share|send|partage|envoie|eb3at|ba3at"),
         // A long task: his own words ask for work in steps or in the background.
         "task_start" to Regex("(?i)$A(?:بالخلفي[ةّه]|على مراحل|كمهم[ّ]?[ةه]|اعملها مهم[ّ]?[ةه]|اعمله مهم[ّ]?[ةه]|مهم[ّ]?[ةه] طويل[ةه]|نف[ّ]?ذ(?:ها|ه)? خطوة خطوة|اشتغل عليها|كم[ّ]?ل عليها)|" +
             "\\b(?:in the background|as a task|make (?:it|this) a task|background task|long task|keep working on it)\\b|\\b(?:en arrière-plan|en tâche de fond|comme une tâche)"),

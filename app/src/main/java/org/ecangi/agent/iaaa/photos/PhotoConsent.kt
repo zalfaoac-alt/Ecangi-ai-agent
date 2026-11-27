@@ -23,13 +23,26 @@ class PhotoConsent : Activity() {
         /** Pure helper (tested): only Android's OK is a yes. */
         fun approved(resultCode: Int) = resultCode == RESULT_OK
 
+        @Volatile private var shown: java.lang.ref.WeakReference<PhotoConsent>? = null
+
+        /**
+         * Android shows the dialog only while Eagle is on screen (or its accessibility service is on): otherwise the
+         * owner is told to open Eagle, instead of waiting for a dialog that never appears.
+         */
+        fun canShow(): Boolean {
+            val me = android.app.ActivityManager.RunningAppProcessInfo().also { android.app.ActivityManager.getMyMemoryState(it) }
+            return me.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE ||
+                org.ecangi.agent.iaaa.screen.EagleAccessibilityService.instance != null
+        }
+
         suspend fun ask(context: Context, sender: IntentSender): Boolean {
+            check(canShow()) { "Open Eagle on the screen so Android can ask you to confirm; nothing changed." }
             val id = next.incrementAndGet(); val answer = CompletableDeferred<Boolean>()
             waiting[id] = answer
             return try {
                 context.startActivity(Intent(context, PhotoConsent::class.java).putExtra(EXTRA_SENDER, sender).putExtra(EXTRA_ID, id)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
-                withTimeoutOrNull(5 * 60_000L) { answer.await() } ?: false
+                withTimeoutOrNull(5 * 60_000L) { answer.await() } ?: false.also { shown?.get()?.finish() }   // no late "yes" after a "no"
             } finally { waiting.remove(id) }
         }
     }
@@ -38,7 +51,7 @@ class PhotoConsent : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        id = intent.getIntExtra(EXTRA_ID, 0)
+        id = intent.getIntExtra(EXTRA_ID, 0); shown = java.lang.ref.WeakReference(this)
         @Suppress("DEPRECATION") val sender = intent.getParcelableExtra<IntentSender>(EXTRA_SENDER)
         if (sender == null || savedInstanceState != null) { if (savedInstanceState == null) done(false); return }
         runCatching { startIntentSenderForResult(sender, 1, null, 0, 0, 0) }.onFailure { done(false) }

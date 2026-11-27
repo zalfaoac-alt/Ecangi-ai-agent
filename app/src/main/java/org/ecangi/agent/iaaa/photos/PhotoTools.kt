@@ -83,9 +83,15 @@ class PhotoTools(private val context: Context) {
             """{"type":"object","properties":{"album":{"type":"string"},"similar":{"type":"boolean"},"limit":{"type":"integer"}}}""") { a ->
             val photos = lib.all(a.optInt("limit", 800).coerceIn(10, 3000)).filter { a.optString("album").isBlank() || it.album.equals(a.optString("album"), true) }
             val similar = a.optBoolean("similar", true)
-            val hashed = photos.mapNotNull { p -> lib.bytes(p.id)?.let { PhotoLogic.Hashed(p, PhotoLogic.sha256(it), if (similar) lib.grey9x8(p.id)?.let(PhotoLogic::dHash) else null) } }
+            val until = System.currentTimeMillis() + 3 * 60_000L   // at most 3 minutes; Stop ends it at once
+            val hashed = mutableListOf<PhotoLogic.Hashed>()
+            for (p in photos) {
+                kotlinx.coroutines.yield()   // cancelled (Stop) → ends here
+                if (System.currentTimeMillis() > until || ScreenPolicy.stopped.get()) break
+                lib.sha256(p.id)?.let { hashed += PhotoLogic.Hashed(p, it, if (similar) lib.grey9x8(p.id)?.let(PhotoLogic::dHash) else null) }
+            }
             val groups = PhotoLogic.groups(hashed, similar)
-            JSONObject().put("checked", hashed.size).put("groups", JSONArray().apply { groups.forEach { g -> val keep = PhotoLogic.keep(g)
+            JSONObject().put("checked", hashed.size).put("of", photos.size).put("groups", JSONArray().apply { groups.forEach { g -> val keep = PhotoLogic.keep(g)
                 put(JSONObject().put("keep", keep.photo.id).put("exact", g.map { it.sha }.distinct().size == 1)
                     .put("photos", JSONArray().apply { g.forEach { put(row(it.photo)) } })) } })
                 .put("extra_copies", groups.sumOf { it.size - 1 }).put("note", "Nothing was deleted. Show the owner, and trash only what he chooses.").toString()

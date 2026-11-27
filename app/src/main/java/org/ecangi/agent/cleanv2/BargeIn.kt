@@ -101,9 +101,9 @@ class BargeIn(private val onSpeech: () -> Unit) {
                     if (n == 0) continue
                     if (vad.feed(db(frame, n))) { if (live()) { session = 0; main.post(onSpeech) }; break }
                 }
-            } catch (_: Exception) { }
+            } catch (_: Exception) {
+            } finally { runCatching { rec.stop() }; rec.release(); aec?.release(); ns?.release() }
             if (live()) session = 0
-            finally { runCatching { rec.stop() }; rec.release(); aec?.release(); ns?.release() }
         }, "eagle-barge-in").also { it.start() }
     }
 

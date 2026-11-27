@@ -54,6 +54,13 @@ class PhotoLibrary(private val context: Context) {
         return out
     }
 
+    /** SHA-256 read in small pieces (a 20 MB photo never sits whole in memory). */
+    fun sha256(id: Long): String? = runCatching {
+        val md = java.security.MessageDigest.getInstance("SHA-256"); val buf = ByteArray(64 * 1024)
+        resolver.openInputStream(uri(id))?.use { s -> while (true) { val n = s.read(buf); if (n < 0) break; md.update(buf, 0, n) } } ?: return null
+        md.digest().joinToString("") { "%02x".format(it) }
+    }.getOrNull()
+
     fun bytes(id: Long): ByteArray? = runCatching { resolver.openInputStream(uri(id))?.use { it.readBytes() } }.getOrNull()
 
     /** A small grey 9×8 version for the look-alike hash (decoded at low resolution: fast, little memory). */
@@ -92,6 +99,8 @@ class PhotoLibrary(private val context: Context) {
     /** To the trash (Android keeps it ~30 days) or back, only after the owner confirms on Android's dialog. */
     suspend fun trash(ids: List<Long>, toTrash: Boolean): Boolean {
         if (Build.VERSION.SDK_INT < 30) return false
-        return PhotoConsent.ask(context, MediaStore.createTrashRequest(resolver, ids.map(::uri), toTrash).intentSender)
+        val ok = PhotoConsent.ask(context, MediaStore.createTrashRequest(resolver, ids.map(::uri), toTrash).intentSender)
+        // Android does the change itself when he allows it: report what is really true on the phone, not only the answer.
+        return ok || all(20_000, trashed = toTrash).map { it.id }.toSet().containsAll(ids)
     }
 }
