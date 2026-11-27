@@ -27,7 +27,9 @@ class SourceContractInstrumentationTest : InstrumentationBase() {
         ModelProviderFactory.modelOverride = null
         ModelProviderFactory.readWebToolOverride = null
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
-        assertTrue(ModelProviderFactory.create(app) is DeepSeekNativeProvider)
+        val provider = ModelProviderFactory.create(app)  // real DeepSeek, with Gemini only as the backup around it
+        assertTrue(provider is org.ecangi.agent.iaaa.GeminiFallbackProvider &&
+            (provider as org.ecangi.agent.iaaa.GeminiFallbackProvider).primary is DeepSeekNativeProvider)
         assertTrue(ModelProviderFactory.createReadWebTool(SourceLedger(app.filesDir)) is ReadWebPageNativeTool)
         EmulatorEvidence.capture("01_default_production_factory_no_override")
     }

@@ -12,7 +12,7 @@ import java.io.IOException
  * the answer says so. If Gemini fails too, the original DeepSeek error is reported unchanged.
  */
 class GeminiFallbackProvider(
-    private val primary: LLMProvider,
+    val primary: LLMProvider,
     private val gemini: suspend (String) -> String,
     private val geminiReady: () -> Boolean
 ) : LLMProvider {
