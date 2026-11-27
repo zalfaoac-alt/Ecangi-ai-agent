@@ -18,7 +18,8 @@ object ChatSuggestions {
             !TranslationRequest.isRequest(question) && !answer.startsWith("⚠️")
 
     /** Pure: the model's lines → at most three clean, distinct questions. */
-    private val MEMORY_WORDS = Regex("(?i)تذك[ّ]?ر|احفظ|انس|انسى|امسح|احذف|\\bremember\\b|\\bforget\\b|\\bdelete\\b|\\bsave\\b|\\boublie\\b|\\bsupprime\\b")
+    private val MEMORY_WORDS = Regex("(?i)(?<!\\p{L})(?:تذك[ّ]?ر|احفظ|إحفظ|انسى|إنسى|انس|امسح|إمسح|احذف|إحذف)(?:ي|لي|ه|ها)?(?![\\p{L}\\p{M}])|" +
+        "\\bremember\\b|\\bforget\\b|\\bdelete\\b|\\boublie\\b|\\bsupprime\\b")
 
     /** Pure: the model's lines → at most three clean, distinct questions; never one that asks for an action. */
     fun parse(raw: String, question: String): List<String> = raw.lines()

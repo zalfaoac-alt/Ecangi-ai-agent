@@ -65,5 +65,13 @@ class PhoneIntentsTest {
         assertFalse(PhoneIntents.ownerAsked("find_nearby", owner("ما هي أفضل مطاعم بيروت؟")))
         assertFalse(PhoneIntents.ownerAsked("find_nearby", owner("سأرسل لك التقرير قريباً")))
         assertFalse(PhoneIntents.ownerAsked("find_nearby", owner("حديث عن الاقتصاد")))
+        assertFalse(PhoneIntents.ownerAsked("find_nearby", owner("سأرسله قريبًا")))
+    }
+
+    @Test fun everydayWordsAreNotActions() {
+        listOf("ما سعر الغاز اليوم؟", "طقس الغد في بيروت", "آخر أخبار وقف إطلاق النار", "احكيلي عن تاريخ صور",
+            "how to stop smoking").forEach { assertFalse(it, PhoneIntents.anyAction(it)) }
+        assertTrue(PhoneIntents.ownerAsked("cancel_schedule", owner("وقف التذكير اليومي")))
+        assertTrue(PhoneIntents.ownerAsked("dial", owner("احكي مع أحمد")))
     }
 }

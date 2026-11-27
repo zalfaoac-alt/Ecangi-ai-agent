@@ -22,5 +22,7 @@ class ChatSuggestionsTest {
         val raw = "أرسل واتساب لأحمد\nذكرني بكرا الساعة 9\nاحذف ذاكرتي\nما هي الرواتب في دبي؟"
         assertEquals(listOf("ما هي الرواتب في دبي؟"), ChatSuggestions.parse(raw, "q"))
         assertFalse(ChatSuggestions.wanted("ذكرني بكرا الساعة 9 بالدوا", long))
+        assertEquals(listOf("كم سعر تذكرة الطيران؟", "How much should I save monthly?"),
+            ChatSuggestions.parse("كم سعر تذكرة الطيران؟\nHow much should I save monthly?", "q"))
     }
 }

@@ -61,11 +61,12 @@ object PhoneIntents {
             "|\\bremind me\\b|\\badd (?:an? )?(?:event|appointment|meeting)\\b|\\b(?:to|in|on) (?:my )?calendar\\b|\\bschedule (?:a|an|my)\\b|\\brappelle-moi\\b|\\bagenda\\b"),
         "compose_message" to Regex("(?i)$A(?:ابعت|ابعث|أرسل|ارسل|راسل|بعتلي|ابعتلي)|$A(?:رسالة|مسج|واتساب|واتس|ايميل|إيميل) (?:ل|إلى|الى|على|لـ)" +
             "|\\b(?:send|text|message|whatsapp|email|e-mail)\\s+(?:to\\s+)?(?!this\\b|it\\b|that\\b)\\p{L}+|\\benvoie\\b|\\bécris (?:un )?(?:message|mail|sms)\\b"),
-        "dial" to Regex("(?i)$A(?:اتصل|اتّصل|تلفن|تلفنلي|احكي)\\s*\\p{L}|$A(?:دق|دقّ|رن|رنّ)(?:لي)? (?:ع|ل|على)|\\bcall\\s+(?!it\\b)\\p{L}+|\\bring\\s+\\p{L}+|\\bappelle\\b|\\bdial\\b"),
+        "dial" to Regex("(?i)$A(?:اتصل|اتّصل|تلفن|تلفنلي)\\s*\\p{L}|$A(?:احكي|احكى) مع|$A(?:دق|دقّ|رن|رنّ)(?:لي)? (?:ع|ل|على)|\\bcall\\s+(?!it\\b)\\p{L}+|\\bring\\s+\\p{L}+|\\bappelle\\b|\\bdial\\b"),
         "remind_at" to Regex("(?i)$A(?:ذك[ّ]?رني|نب[ّ]?هني|فك[ّ]?رني)|\\bremind me\\b|\\brappelle-moi\\b"),
         "schedule_daily" to Regex("(?i)$A(?:كل يوم|يومي[اًّ]*|كل صباح|كل صبح|كل مسا|كل مساء|كل ليلة|كل اسبوع|كل أسبوع)|\\bevery (?:day|morning|evening|night|week)\\b|\\bdaily\\b|\\bchaque (?:jour|matin|soir)\\b|\\btous les jours\\b"),
-        "cancel_schedule" to Regex("(?i)$A(?:ألغ|الغ|إلغ|الغي|وق[ّ]?ف|بط[ّ]?ل|شيل)|\\bcancel\\b|\\bstop\\b|\\bturn off\\b|\\bannule\\b|\\barrête\\b"),
-        "find_nearby" to Regex("(?i)$A(?:قريب|قريبة|قريبه|أقرب|اقرب|حدّي|حولي|جنبي|بالمنطقة|بمنطقتي)(?!\\p{L})|\\bnear(?:by| me|est)\\b|\\baround me\\b|\\bprès de moi\\b|\\bà proximité\\b|\\ble plus proche\\b"),
+        "cancel_schedule" to Regex("(?i)$A(?:ألغ|الغ|إلغ)\\p{M}*(?:ي|يه|يها|يلي)?\\p{M}*(?![\\p{L}\\p{M}])|" +
+            "$A(?:وق[ّ]?ف|بط[ّ]?ل|شيل)\\p{M}*(?:ه|ها|و)?\\s+(?:\\p{L}+\\s+)?(?:ال)?(?:تذكير|مهمة|مهمه|تنبيه|منبه|منبّه)|\\bcancel\\b|\\bturn off\\b|\\bannule\\b"),
+        "find_nearby" to Regex("(?i)$A(?:قريب|قريبة|قريبه|أقرب|اقرب|حدّي|حولي|جنبي|بالمنطقة|بمنطقتي)(?![\\p{L}\\p{M}])|\\bnear(?:by| me|est)\\b|\\baround me\\b|\\bprès de moi\\b|\\bà proximité\\b|\\ble plus proche\\b"),
         "navigate" to Regex("(?i)$A(?:خذني|خدني|وصلني|وصّلني|وديني|ودّيني|دلني|دلّني|كيف بروح|كيف أصل|كيف اصل|الطريق (?:ل|إلى|الى)|طريق (?:ل|إلى|الى))" +
             "|\\bnavigate\\b|\\bdirections?\\b|\\btake me to\\b|\\bitinéraire\\b|\\bemmène-moi\\b")
     )

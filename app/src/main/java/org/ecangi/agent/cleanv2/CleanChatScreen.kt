@@ -256,7 +256,7 @@ fun CleanChatScreen() {
                         onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
                         onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment } } else null)
                 }
-                if (!busy) item { FollowUpChips(followUps) { input = it; followUps = emptyList() }  // he reads it and presses Send himself }
+                if (!busy) item { FollowUpChips(followUps) { input = it; followUps = emptyList() } }  // he reads it and presses Send himself
                 if (busy) item { Text("Thinking...", color = MaterialTheme.colorScheme.primary) }
             }
         }
