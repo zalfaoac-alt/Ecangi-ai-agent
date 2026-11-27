@@ -62,4 +62,18 @@ class AnswerLanguageTest {
         assertNotNull(AnswerLanguage.correction("Comparez le salaire minimum en France et en Espagne.",
             "The minimum wage is higher in Germany and the comparison is based on gross pay."))
     }
+
+    @Test fun theLanguageTheOwnerAskedForWins() {
+        assertEquals("en", AnswerLanguage.required("ترجم السيرة الذاتية الى الانجليزية"))
+        assertEquals("fr", AnswerLanguage.required("Traduis en français : \"The meeting is moved to Thursday at 10 a.m.\""))
+        assertEquals("en", AnswerLanguage.required("kifak, fik t2elle shou ekteb bi email? write it in English"))
+        assertEquals("en", AnswerLanguage.required("اكتب لي رسالة بالإنجليزية"))
+        assertEquals("ar", AnswerLanguage.required("ما أهمية اللغة الإنجليزية في لبنان؟"))
+    }
+
+    @Test fun anEnglishTranslationOfAnArabicTextIsNotSentBackToArabic() {
+        val english = "إليك الترجمة: We apologise for the delay in delivering the shipment because of the dock workers' strike, " +
+            "and we will inform you of the new date within two days."
+        assertNull(AnswerLanguage.correction("ترجم إلى الإنجليزية: نعتذر عن التأخير", english))
+    }
 }

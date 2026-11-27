@@ -15,8 +15,27 @@ object AnswerLanguage {
         }
     }
 
+    /** "…in English", "بالإنجليزية", "en français": the owner named the language of the answer. */
+    private val EXPLICIT = Regex("(?i)\\b(?:in|into)\\s+(english|french|arabic)\\b|\\ben\\s+(anglais|français|francais|arabe)\\b|" +
+        "(?:بال|إلى ال|الى ال|الي ال)(إنجليزية|انجليزية|إنجليزي|انجليزي|إنكليزية|انكليزية|انكليزي|فرنسية|فرنسي|عربية|عربي)")
+
+    /** The language the answer must be in: the one the owner asked for, else the language he wrote in. */
+    fun required(question: String): String {
+        if (org.ecangi.agent.iaaa.cite.TranslationRequest.isRequest(question))
+            org.ecangi.agent.iaaa.cite.TranslationRequest.target(question)?.let { return it }
+        EXPLICIT.find(question)?.let { m ->
+            val name = m.groupValues.drop(1).firstOrNull { it.isNotEmpty() }.orEmpty().lowercase(java.util.Locale.ROOT)
+            return when {
+                name.startsWith("eng") || name.startsWith("ang") || "نجليز" in name || "نكليز" in name -> "en"
+                name.startsWith("fr") || "فرنس" in name -> "fr"
+                else -> "ar"
+            }
+        }
+        return ToolLimitEnding.languageOf(question)
+    }
+
     fun correction(question: String, answer: String): String? {
-        val lang = ToolLimitEnding.languageOf(question)
+        val lang = required(question)
         val letters = answer.filter { it.isLetter() }
         if (letters.isEmpty()) return null
         val arabic = letters.count { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC }
