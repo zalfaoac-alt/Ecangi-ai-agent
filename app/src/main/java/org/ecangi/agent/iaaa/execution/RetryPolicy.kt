@@ -1,0 +1,44 @@
+package org.ecangi.agent.iaaa.execution
+
+/**
+ * Part 2 §2 (recovery): what a failed step means and when to try again. Passing failures are retried with a
+ * growing wait (30 s, 1, 2, 4 min… at most 30 min, a few tries); a missing resource waits without using up
+ * tries; refusals and permanent errors stop at once and are reported, never retried in a loop.
+ */
+object RetryPolicy {
+    enum class Kind { TRANSIENT, RESOURCE, PERMANENT, DENIED, STOPPED }
+
+    const val MAX_ATTEMPTS = 4
+    const val BASE_MILLIS = 30_000L
+    const val CAP_MILLIS = 30 * 60_000L
+
+    private val STOPPED = Regex("(?i)STOPPED_BY_OWNER")
+    private val DENIED = Regex("PERMISSION_DENIED|APPROVAL_DENIED")   // the app's own refusals only (a website's "access denied" is not his refusal)
+    private val RESOURCE = Regex("(?i)NO_NETWORK|UnknownHost|Unable to resolve host|network is unreachable|ENETUNREACH|" +
+        "airplane|battery saver|SERVICE_OFF|accessibility service is off|storage full|ENOSPC|No space left")
+    private val TRANSIENT = Regex("(?i)timeout|timed out|SocketTimeout|connection reset|ECONNRESET|\\b429\\b|rate limit|" +
+        "\\b50[0234]\\b|temporarily|try again|unavailable|interrupted")
+
+    fun classify(error: String): Kind = when {
+        STOPPED.containsMatchIn(error) -> Kind.STOPPED
+        DENIED.containsMatchIn(error) -> Kind.DENIED
+        RESOURCE.containsMatchIn(error) -> Kind.RESOURCE
+        TRANSIENT.containsMatchIn(error) -> Kind.TRANSIENT
+        else -> Kind.PERMANENT
+    }
+
+    /** Wait before try number [attempt] (1 = the first retry); [jitter] in 0..1 spreads retries apart. */
+    fun delayMillis(attempt: Int, jitter: Double = 0.0): Long {
+        val base = BASE_MILLIS shl (attempt - 1).coerceIn(0, 10)
+        return (minOf(base, CAP_MILLIS) * (1.0 + 0.2 * jitter.coerceIn(0.0, 1.0))).toLong()
+    }
+
+    /** The event a failure leads to, given how many tries the step already used. */
+    fun eventFor(kind: Kind, attempts: Int): TaskMachine.Event = when (kind) {
+        Kind.STOPPED -> TaskMachine.Event.PAUSE
+        Kind.DENIED -> TaskMachine.Event.NEEDS_APPROVAL
+        Kind.RESOURCE -> TaskMachine.Event.RESOURCE_MISSING
+        Kind.TRANSIENT -> if (attempts < MAX_ATTEMPTS) TaskMachine.Event.TRANSIENT_ERROR else TaskMachine.Event.GIVE_UP
+        Kind.PERMANENT -> TaskMachine.Event.GIVE_UP
+    }
+}

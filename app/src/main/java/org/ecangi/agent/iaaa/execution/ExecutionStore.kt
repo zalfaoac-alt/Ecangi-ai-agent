@@ -1,0 +1,110 @@
+package org.ecangi.agent.iaaa.execution
+
+import org.ecangi.agent.iaaa.deepmemory.SecretFilter
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
+import org.ecangi.agent.iaaa.execution.TaskMachine.Event
+import org.ecangi.agent.iaaa.execution.TaskMachine.State
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+
+/**
+ * Part 2 §2: long tasks that survive the app being closed or the phone restarting. Encrypted like memory
+ * (SecureJson). Every state change goes through TaskMachine and is written to the task's audit trail
+ * (time, event, from → to, short detail); a change the machine refuses is not saved. Step outputs are kept short
+ * and secrets are never stored.
+ */
+class ExecutionStore(private val file: File, private val now: () -> Long = System::currentTimeMillis) {
+    enum class StepState { PENDING, RUNNING, DONE, FAILED, SKIPPED }
+    data class Step(val id: String, val title: String, val tool: String, val args: String, val check: String,
+                    val state: StepState = StepState.PENDING, val attempts: Int = 0, val output: String = "",
+                    val verified: Boolean? = null, val approvedAt: Long? = null)
+    data class AuditEvent(val at: Long, val event: String, val from: String, val to: String, val detail: String)
+    data class Task(val id: String, val goal: String, val ownerText: String, val state: State, val steps: List<Step>,
+                    val next: Int = 0, val approvedAt: Long? = null, val retryAt: Long? = null, val lease: String? = null,
+                    val created: Long = 0, val updated: Long = 0, val audit: List<AuditEvent> = emptyList(), val report: String = "") {
+        val current: Step? get() = steps.getOrNull(next)
+    }
+
+    companion object {
+        const val MAX_STEPS = 20
+        const val MAX_OUTPUT = 2000
+        const val MAX_AUDIT = 200
+        private val LOCK = Any()
+        fun clean(text: String, max: Int) = if (SecretFilter.isSecret(text)) "[hidden: looked like a secret]" else text.take(max)
+    }
+
+    fun all(): List<Task> = synchronized(LOCK) { read() }
+    fun get(id: String): Task? = all().firstOrNull { it.id == id }
+
+    /** A checked plan becomes a task (CREATED → PLANNED). */
+    fun create(goal: String, ownerText: String, steps: List<Step>): Task = synchronized(LOCK) {
+        require(steps.size in 1..MAX_STEPS) { "a task has 1 to $MAX_STEPS steps" }
+        val t = now()
+        val task = Task(UUID.randomUUID().toString(), clean(goal, 500), clean(ownerText, 2000), State.CREATED, steps, created = t, updated = t)
+        val planned = move(task, Event.PLAN_READY, "${steps.size} steps") ?: error("plan refused")
+        write(read() + planned); planned
+    }
+
+    /**
+     * Applies [event] (with an optional [edit] of the task) only when TaskMachine allows it from the current state.
+     * Returns the saved task, or null when the task is unknown or the move is not allowed (nothing written).
+     */
+    fun apply(id: String, event: Event, detail: String = "", edit: (Task) -> Task = { it }): Task? = synchronized(LOCK) {
+        val list = read().toMutableList()
+        val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@synchronized null
+        val moved = move(edit(list[i]), event, detail, from = list[i].state) ?: return@synchronized null
+        list[i] = moved; write(list); moved
+    }
+
+    /** Changes a task without a state change (a step's output, approval of one step), with an audit line. */
+    fun note(id: String, what: String, edit: (Task) -> Task): Task? = synchronized(LOCK) {
+        val list = read().toMutableList()
+        val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@synchronized null
+        val t = edit(list[i]); val e = AuditEvent(now(), what, t.state.name, t.state.name, "")
+        list[i] = t.copy(updated = now(), audit = (t.audit + e).takeLast(MAX_AUDIT)); write(list); list[i]
+    }
+
+    fun delete(id: String): Boolean = synchronized(LOCK) {
+        val before = read(); val after = before.filterNot { it.id == id && it.state.terminal }
+        if (after.size == before.size) false else { write(after); true }
+    }
+
+    private fun move(task: Task, event: Event, detail: String, from: State = task.state): Task? {
+        val to = TaskMachine.next(from, event) ?: return null
+        val e = AuditEvent(now(), event.name, from.name, to.name, clean(detail, 200))
+        return task.copy(state = to, updated = now(), audit = (task.audit + e).takeLast(MAX_AUDIT))
+    }
+
+    private fun read(): List<Task> {
+        var out = emptyList<Task>()
+        SecureJson.read(file) { text -> val a = JSONArray(text); out = (0 until a.length()).map { decode(a.getJSONObject(it)) } }
+        return out
+    }
+
+    private fun write(list: List<Task>) = SecureJson.write(file, JSONArray().apply { list.forEach { put(encode(it)) } }.toString())
+
+    private fun encode(t: Task) = JSONObject().put("id", t.id).put("goal", t.goal).put("owner", t.ownerText).put("state", t.state.name)
+        .put("next", t.next).put("approvedAt", t.approvedAt).put("retryAt", t.retryAt).put("lease", t.lease)
+        .put("created", t.created).put("updated", t.updated).put("report", t.report)
+        .put("steps", JSONArray().apply { t.steps.forEach { s -> put(JSONObject().put("id", s.id).put("title", s.title).put("tool", s.tool)
+            .put("args", s.args).put("check", s.check).put("state", s.state.name).put("attempts", s.attempts)
+            .put("output", s.output).put("verified", s.verified).put("approvedAt", s.approvedAt)) } })
+        .put("audit", JSONArray().apply { t.audit.forEach { e -> put(JSONObject().put("at", e.at).put("event", e.event)
+            .put("from", e.from).put("to", e.to).put("detail", e.detail)) } })
+
+    private fun JSONObject.long(k: String) = if (has(k) && !isNull(k)) getLong(k) else null
+
+    private fun decode(o: JSONObject): Task {
+        val s = o.getJSONArray("steps"); val a = o.optJSONArray("audit") ?: JSONArray()
+        return Task(o.getString("id"), o.getString("goal"), o.optString("owner"), State.valueOf(o.getString("state")),
+            (0 until s.length()).map { i -> s.getJSONObject(i).let { x -> Step(x.getString("id"), x.getString("title"), x.getString("tool"),
+                x.optString("args", "{}"), x.optString("check"), StepState.valueOf(x.getString("state")), x.optInt("attempts"),
+                x.optString("output"), if (x.has("verified") && !x.isNull("verified")) x.getBoolean("verified") else null, x.long("approvedAt")) } },
+            o.optInt("next"), o.long("approvedAt"), o.long("retryAt"), o.optString("lease").takeIf { o.has("lease") && !o.isNull("lease") },
+            o.optLong("created"), o.optLong("updated"),
+            (0 until a.length()).map { i -> a.getJSONObject(i).let { e -> AuditEvent(e.getLong("at"), e.getString("event"),
+                e.getString("from"), e.getString("to"), e.optString("detail")) } }, o.optString("report"))
+    }
+}
