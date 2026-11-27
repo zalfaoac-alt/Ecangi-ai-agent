@@ -1,0 +1,77 @@
+package org.ecangi.agent.iaaa.execution
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.iaaa.deepmemory.DeviceKey
+import org.ecangi.agent.iaaa.execution.TaskMachine.State
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/** The app side of long tasks: where they are stored, when the worker runs next, and what the owner is told. */
+object ExecutionTasks {
+    const val WORK = "eagle-execution"
+    const val RESOURCE_WAIT = 15 * 60_000L
+    private const val CHANNEL = "eagle_long_tasks"
+
+    fun store(context: Context): ExecutionStore {
+        DeviceKey.init(context)
+        return ExecutionStore(File(context.filesDir, "execution/tasks.json").also { it.parentFile?.mkdirs() })
+    }
+
+    /** Pure: when the worker should wake next (null = nothing to do on its own) and whether it needs the network. */
+    data class Wake(val delayMillis: Long, val network: Boolean)
+    fun nextWake(tasks: List<ExecutionStore.Task>, now: Long): Wake? {
+        val live = tasks.filter { it.state == State.QUEUED || it.state == State.RETRYING || it.state == State.WAITING_FOR_RESOURCE || it.state == State.VERIFYING }
+        if (live.isEmpty()) return null
+        if (live.any { it.state == State.QUEUED || it.state == State.VERIFYING }) return Wake(0, false)
+        val retry = live.mapNotNull { if (it.state == State.RETRYING) ((it.retryAt ?: now) - now).coerceAtLeast(0) else null }.minOrNull()
+        // A missing resource is looked at again when the network is there, and not before a quarter of an hour
+        // (a resource other than the network, e.g. the accessibility service, must not make it spin).
+        val resource = if (live.any { it.state == State.WAITING_FOR_RESOURCE }) RESOURCE_WAIT else null
+        val delay = listOfNotNull(retry, resource).min()
+        return Wake(delay, retry == null || resource != null && resource <= (retry ?: Long.MAX_VALUE))
+    }
+
+    fun schedule(context: Context) {
+        val wake = nextWake(store(context).all(), System.currentTimeMillis()) ?: return
+        val request = OneTimeWorkRequestBuilder<ExecutionWorker>().setInitialDelay(wake.delayMillis, TimeUnit.MILLISECONDS)
+            .apply { if (wake.network) setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()) }
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+    }
+
+    /** Pure: the line he sees for a task that needs him or has finished (null = nothing to tell). */
+    fun message(t: ExecutionStore.Task): String? = when (t.state) {
+        State.WAITING_FOR_APPROVAL -> "مهمة «${t.goal.take(60)}» تنتظر موافقتك: ${t.current?.title.orEmpty()}"
+        State.COMPLETED -> "انتهت مهمة «${t.goal.take(60)}» وتم التحقق من كل خطواتها."
+        State.FAILED -> "توقفت مهمة «${t.goal.take(60)}»: ${t.steps.count { it.verified == true }} من ${t.steps.size} خطوات تمّت. افتح إيجل لترى السبب."
+        State.PAUSED -> "مهمة «${t.goal.take(60)}» متوقفة (Stop)."
+        else -> null
+    }
+
+    fun notify(context: Context, t: ExecutionStore.Task) {
+        val text = message(t) ?: return
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle long tasks", NotificationManager.IMPORTANCE_DEFAULT))
+        val open = PendingIntent.getActivity(context, t.id.hashCode(), Intent(context, CleanChatActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        manager.notify(("exec:" + t.id).hashCode() and Int.MAX_VALUE, Notification.Builder(context, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_popup_sync).setContentTitle("Eagle").setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text)).setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setContentIntent(open).setAutoCancel(true).build())
+    }
+}

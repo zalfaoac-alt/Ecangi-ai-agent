@@ -1,0 +1,29 @@
+package org.ecangi.agent.iaaa.execution
+
+import org.ecangi.agent.iaaa.execution.TaskMachine.State
+import org.junit.Assert.*
+import org.junit.Test
+
+class ExecutionTasksTest {
+    private fun t(state: State, retryAt: Long? = null) = ExecutionStore.Task("t$state$retryAt", "قارن التلفونات", "o", state,
+        listOf(ExecutionStore.Step("s", "ابحث", "web_search", "{}", "c")), retryAt = retryAt)
+
+    @Test fun theWorkerWakesOnlyWhenThereIsSomethingToDo() {
+        assertNull(ExecutionTasks.nextWake(listOf(t(State.PAUSED), t(State.WAITING_FOR_APPROVAL), t(State.COMPLETED)), 0))
+        assertEquals(ExecutionTasks.Wake(0, false), ExecutionTasks.nextWake(listOf(t(State.QUEUED), t(State.RETRYING, 500)), 0))
+        assertEquals(ExecutionTasks.Wake(500, false), ExecutionTasks.nextWake(listOf(t(State.RETRYING, 900), t(State.RETRYING, 500)), 0))
+    }
+
+    @Test fun aMissingResourceNeverMakesItSpin() {
+        val w = ExecutionTasks.nextWake(listOf(t(State.WAITING_FOR_RESOURCE)), 0)!!
+        assertEquals(ExecutionTasks.RESOURCE_WAIT, w.delayMillis); assertTrue(w.network)
+        assertEquals(ExecutionTasks.Wake(1000, false), ExecutionTasks.nextWake(listOf(t(State.WAITING_FOR_RESOURCE), t(State.RETRYING, 1000)), 0))
+    }
+
+    @Test fun heIsToldWhatNeedsHimAndWhatFinished() {
+        assertTrue(ExecutionTasks.message(t(State.WAITING_FOR_APPROVAL))!!.contains("تنتظر موافقتك: ابحث"))
+        assertTrue(ExecutionTasks.message(t(State.COMPLETED))!!.contains("تم التحقق"))
+        assertTrue(ExecutionTasks.message(t(State.FAILED))!!.contains("0 من 1"))
+        assertNull(ExecutionTasks.message(t(State.RUNNING)))
+    }
+}
