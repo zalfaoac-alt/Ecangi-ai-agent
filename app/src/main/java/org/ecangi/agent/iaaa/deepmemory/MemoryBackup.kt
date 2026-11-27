@@ -78,10 +78,8 @@ object MemoryBackup {
         val facts = DeepMemory.facts(context).mergeFrom(root.optJSONArray("facts") ?: JSONArray())
         DeepMemory.summaries(context).mergeFrom(root.optJSONObject("summaries") ?: JSONObject())
         val incoming = ChatHistoryManager.deserialize(root.optJSONArray("sessions")?.toString() ?: "[]")
-        val mine = ChatHistoryManager.loadSessions(context)
-        val merged = mergeSessions(mine, incoming)
-        ChatHistoryManager.saveSessions(context, merged)
-        return "facts: $facts, conversations: ${merged.size - mine.size}"
+        val (before, after) = ChatHistoryManager.update(context) { mine -> mergeSessions(mine, incoming) }
+        return "facts: $facts, conversations: ${after - before}"
     }
 
     private fun write(context: Context, tree: Uri, name: String, mime: String, body: String) {

@@ -16,7 +16,9 @@ import android.speech.SpeechRecognizer
 class ContinuousRecognizer(
     private val context: Context,
     private val onText: (String) -> Unit,
-    private val onFatal: (Int) -> Unit
+    private val onFatal: (Int) -> Unit,
+    /** The always-on floating microphone asks for recognition on the phone, not on Google's servers. */
+    private val preferOffline: Boolean = false
 ) {
     companion object {
         private const val MAX_FAILURES = 8
@@ -64,6 +66,7 @@ class ContinuousRecognizer(
         removeExtra(RecognizerIntent.EXTRA_PROMPT)
         putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 5000L)
         putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 5000L)
+        if (preferOffline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
     }
 
     private fun listen() {

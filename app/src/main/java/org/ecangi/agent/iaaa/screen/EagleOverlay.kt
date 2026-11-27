@@ -68,9 +68,20 @@ class EagleOverlay(private val context: Context) {
     private var mic = Mic.OFF
     private var micWanted = true
     private var running: Job? = null
-    private val recognizer = ContinuousRecognizer(context, ::heard) { code ->
+    private var pausedForDictation = false
+    private val recognizer = ContinuousRecognizer(context, ::heard, { code ->
         setMic(Mic.OFF); micWanted = false
         showResult("تعذّر تشغيل الميكروفون (رمز $code). اضغط 🎤 للمحاولة مجدداً.")
+    }, preferOffline = true)
+
+    /** The chat's own dictation needs the microphone: the floating one steps aside, then comes back. */
+    fun pauseForDictation(paused: Boolean) {
+        if (paused) {
+            if (mic == Mic.LISTENING || mic == Mic.COLLECTING) { recognizer.stop(); wake.reset(); setMic(Mic.OFF); pausedForDictation = true }
+        } else if (pausedForDictation) {
+            pausedForDictation = false
+            if (micWanted && !ScreenPolicy.stopped.get() && mic == Mic.OFF) startListening()
+        }
     }
     private val stopListener: (Boolean) -> Unit = { stopped -> main.post { onStopChanged(stopped) } }
     private val density = context.resources.displayMetrics.density

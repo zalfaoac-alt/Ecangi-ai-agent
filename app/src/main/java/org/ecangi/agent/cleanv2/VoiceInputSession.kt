@@ -3,6 +3,7 @@ package org.ecangi.agent.cleanv2
 import android.content.Context
 import android.speech.SpeechRecognizer
 import android.widget.Toast
+import org.ecangi.agent.iaaa.screen.EagleAccessibilityService
 import org.ecangi.agent.R
 
 /** Main-thread only. Each recognition attempt owns its recognizer and callback token. */
@@ -24,15 +25,17 @@ class VoiceInputSession(private val context: Context, private val stop: StopCont
             Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show()
             return
         }
-        val session = ContinuousRecognizer(context, onResult) { _ ->
+        val session = ContinuousRecognizer(context, onResult, { _ ->
             stop.remove("voice")
             recognizer = null
+            EagleAccessibilityService.instance?.pauseFloatingMic(false)
             onActive(false)
             onError()
-        }
+        })
         recognizer = session
         stop.register("voice") { stop(); onActive(false) }
         onActive(true)
+        EagleAccessibilityService.instance?.pauseFloatingMic(true)
         session.start()
     }
 
@@ -41,5 +44,6 @@ class VoiceInputSession(private val context: Context, private val stop: StopCont
         val old = recognizer
         recognizer = null
         old?.stop()
+        if (old != null) EagleAccessibilityService.instance?.pauseFloatingMic(false)
     }
 }

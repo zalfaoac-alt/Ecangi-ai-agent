@@ -18,6 +18,9 @@ data class ChatSession(
 
 object ChatHistoryManager {
     private const val FILE_NAME = "chat_sessions.json"
+    /** AtomicFile.openRead deletes an unfinished ".new" file, so a background read (memory search, backup)
+     *  must never run while the chat screen is writing: both go through this lock. */
+    private val fileLock = Any()
 
     internal fun titleFor(messages: List<ChatMessage>): String {
         val first = messages.firstOrNull { it.role == "user" }?.content?.trim().orEmpty()
@@ -80,7 +83,9 @@ object ChatHistoryManager {
             titleFor(messages), messages, now))
     }
 
-    fun loadSessions(context: Context): List<ChatSession> {
+    fun loadSessions(context: Context): List<ChatSession> = synchronized(fileLock) { loadLocked(context) }
+
+    private fun loadLocked(context: Context): List<ChatSession> {
         val file = File(context.filesDir, FILE_NAME)
         val store = AtomicFile(file)
         if (file.exists() || File(file.path + ".bak").exists()) {
@@ -93,11 +98,21 @@ object ChatHistoryManager {
             }
         }
         val legacy = migrateLegacy(context)
-        if (legacy.isNotEmpty()) saveSessions(context, legacy)
+        if (legacy.isNotEmpty()) saveLocked(context, legacy)
         return legacy
     }
 
-    fun saveSessions(context: Context, sessions: List<ChatSession>) {
+    fun saveSessions(context: Context, sessions: List<ChatSession>) = synchronized(fileLock) { saveLocked(context, sessions) }
+
+    /** Read, change and write as one step (used by restore), so no save from the screen slips in between. */
+    fun update(context: Context, change: (List<ChatSession>) -> List<ChatSession>): Pair<Int, Int> = synchronized(fileLock) {
+        val before = loadLocked(context)
+        val after = change(before)
+        saveLocked(context, after)
+        before.size to after.size
+    }
+
+    private fun saveLocked(context: Context, sessions: List<ChatSession>) {
         val store = AtomicFile(File(context.filesDir, FILE_NAME))
         val payload = serialize(sessions).toByteArray(Charsets.UTF_8)
         var output: java.io.FileOutputStream? = null
