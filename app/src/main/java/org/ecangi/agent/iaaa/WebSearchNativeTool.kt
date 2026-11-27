@@ -160,5 +160,6 @@ class WebSearchNativeTool(
 
     private fun result(query: String, source: String, hits: JSONArray, note: String): String =
         JSONObject().put("query", query).put("source", source)
-            .put("results", hits).put("note", note).toString()
+            .put("results", org.ecangi.agent.iaaa.cite.SourceTier.rank(hits))
+            .put("note", if (hits.length() == 0) note else note + " " + org.ecangi.agent.iaaa.cite.SourceTier.NOTE).toString()
 }
