@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.ecangi.agent.iaaa.diag.AuditRunner
+import org.ecangi.agent.iaaa.diag.ComprehensiveAudit
 import org.ecangi.agent.iaaa.diag.Diagnostics
 import org.ecangi.agent.iaaa.diag.HealthReport
 import org.ecangi.agent.iaaa.diag.Incident
@@ -30,6 +32,7 @@ fun HealthDialog(onClose: () -> Unit) {
     var incidents by remember { mutableStateOf(emptyList<Incident>()) }
     var problem by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var audit by remember { mutableStateOf<AuditRunner.Report?>(null) }
     suspend fun load() {
         incidents = withContext(Dispatchers.IO) { runCatching { Diagnostics.store(app).all() } }
             .onFailure { problem = "تعذّر فتح سجل الصحة الآن (لم يتغيّر شيء)." }.getOrDefault(incidents)
@@ -39,7 +42,7 @@ fun HealthDialog(onClose: () -> Unit) {
     val overall = HealthReport.overall(incidents, last, System.currentTimeMillis(), Diagnostics.exitCoverage())
 
     fun share(markdown: Boolean) {
-        val text = if (markdown) HealthReport.markdown(incidents, overall, Diagnostics.build, last, Diagnostics.exitCoverage(), Diagnostics.resources(app))
+        val text = if (markdown) (audit?.let { ComprehensiveAudit.text(it) + "\n\n" } ?: "") + HealthReport.markdown(incidents, overall, Diagnostics.build, last, Diagnostics.exitCoverage(), Diagnostics.resources(app))
             else HealthReport.json(incidents, overall, Diagnostics.build, last)
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, text), "مشاركة تقرير الصحة"))
@@ -56,6 +59,20 @@ fun HealthDialog(onClose: () -> Unit) {
                 // Stacked, not in a Row: narrow screens hid the third button before.
                 TextButton(enabled = !busy, onClick = { scope.launch { busy = true
                     withContext(Dispatchers.IO) { Diagnostics.check(app, daily = true) }; load(); busy = false } }) { Text("افحص الآن") }
+                TextButton(enabled = !busy, onClick = { scope.launch {
+                    busy = true
+                    audit = null
+                    try {
+                        audit = withContext(Dispatchers.IO) { ComprehensiveAudit.run(app) }
+                        load()
+                    } finally { busy = false }
+                } }) { Text("الفحص الذاتي الشامل") }
+                audit?.let { report ->
+                    Text(if (report.complete) "اكتملت الفحوص المسجلة" else "التغطية غير مكتملة — لا يمكن تأكيد سلامة التطبيق")
+                    report.results.forEach { result ->
+                        Text("${result.domain.name}: ${result.status.name} — ${result.detail}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 TextButton(onClick = { share(true) }) { Text("مشاركة التقرير (لـ ChatGPT / Claude / Codex)") }
                 TextButton(onClick = { share(false) }) { Text("مشاركة بصيغة JSON") }
             }
