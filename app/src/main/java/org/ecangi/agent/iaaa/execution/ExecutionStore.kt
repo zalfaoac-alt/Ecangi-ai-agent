@@ -28,7 +28,10 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
                     val next: Int = 0, val approvedAt: Long? = null, val retryAt: Long? = null, val lease: String? = null, val leaseAt: Long? = null,
                     val created: Long = 0, val updated: Long = 0, val audit: List<AuditEvent> = emptyList(), val report: String = "",
                     /** The plan he approved once for its reversible steps (any change to the plan voids it). */
-                    val approvedPlan: String = "") {
+                    val approvedPlan: String = "",
+                    /** T7: the goal this task serves, its priority (TaskOrder), the tasks it waits for, its deadline. */
+                    val goalId: String = "", val priority: Int = TaskOrder.NORMAL, val dependsOn: List<String> = emptyList(),
+                    val deadline: Long? = null) {
         val current: Step? get() = steps.getOrNull(next)
     }
 
@@ -45,10 +48,12 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
     fun get(id: String): Task? = all().firstOrNull { it.id == id }
 
     /** A checked plan becomes a task (CREATED → PLANNED). */
-    fun create(goal: String, ownerText: String, steps: List<Step>): Task = synchronized(LOCK) {
+    fun create(goal: String, ownerText: String, steps: List<Step>, goalId: String = "", priority: Int = TaskOrder.NORMAL,
+               dependsOn: List<String> = emptyList(), deadline: Long? = null): Task = synchronized(LOCK) {
         require(steps.size in 1..MAX_STEPS) { "a task has 1 to $MAX_STEPS steps" }
         val t = now()
-        val task = Task(UUID.randomUUID().toString(), clean(goal, 500), clean(ownerText, 2000), State.CREATED, steps, created = t, updated = t)
+        val task = Task(UUID.randomUUID().toString(), clean(goal, 500), clean(ownerText, 2000), State.CREATED, steps, created = t, updated = t,
+            goalId = goalId, priority = priority, dependsOn = dependsOn, deadline = deadline)
         val planned = move(task, Event.PLAN_READY, "${steps.size} steps") ?: error("plan refused")
         // Finished tasks beyond the last MAX_FINISHED are dropped so the file stays small.
         val kept = read().let { all -> val done = all.filter { it.state.terminal }; all - done.dropLast(MAX_FINISHED).toSet() }
@@ -97,6 +102,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
     private fun encode(t: Task) = JSONObject().put("id", t.id).put("goal", t.goal).put("owner", t.ownerText).put("state", t.state.name)
         .put("next", t.next).put("approvedAt", t.approvedAt).put("retryAt", t.retryAt).put("lease", t.lease).put("leaseAt", t.leaseAt)
         .put("created", t.created).put("updated", t.updated).put("report", t.report).put("approvedPlan", t.approvedPlan)
+        .put("goalId", t.goalId).put("priority", t.priority).put("deadline", t.deadline).put("dependsOn", JSONArray(t.dependsOn))
         .put("steps", JSONArray().apply { t.steps.forEach { s -> put(JSONObject().put("id", s.id).put("title", s.title).put("tool", s.tool)
             .put("args", s.args).put("check", s.check).put("state", s.state.name).put("attempts", s.attempts)
             .put("output", s.output).put("verified", s.verified).put("approvedAt", s.approvedAt).put("approvedHash", s.approvedHash)) } })
@@ -115,6 +121,8 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
             o.optInt("next"), o.long("approvedAt"), o.long("retryAt"), o.optString("lease").takeIf { o.has("lease") && !o.isNull("lease") }, o.long("leaseAt"),
             o.optLong("created"), o.optLong("updated"),
             (0 until a.length()).map { i -> a.getJSONObject(i).let { e -> AuditEvent(e.getLong("at"), e.getString("event"),
-                e.getString("from"), e.getString("to"), e.optString("detail")) } }, o.optString("report"), o.optString("approvedPlan"))
+                e.getString("from"), e.getString("to"), e.optString("detail")) } }, o.optString("report"), o.optString("approvedPlan"),
+            o.optString("goalId"), o.optInt("priority", TaskOrder.NORMAL),
+            (o.optJSONArray("dependsOn") ?: JSONArray()).let { d -> (0 until d.length()).map { d.getString(it) } }, o.long("deadline"))
     }
 }

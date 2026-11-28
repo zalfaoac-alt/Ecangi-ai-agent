@@ -16,10 +16,10 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
     companion object {
         const val MAX_STEPS_PER_RUN = 25
         /** Pure: tasks this run should try now. */
-        fun due(tasks: List<ExecutionStore.Task>, now: Long) = tasks.filter {
+        fun due(tasks: List<ExecutionStore.Task>, now: Long) = TaskOrder.order(tasks.filter {
             it.state == State.QUEUED || it.state == State.VERIFYING ||
                 (it.state == State.RETRYING && (it.retryAt ?: 0) <= now)
-        }
+        }, tasks)   // T7: only tasks whose dependencies are done; higher priority and nearer deadline first
     }
 
     override suspend fun doWork(): Result {
@@ -28,6 +28,12 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val store = ExecutionTasks.store(ctx)
         try {
             TaskRunner.recover(store, System.currentTimeMillis(), alive = id.toString())
+            // T7: a task whose earlier task failed is never run on a broken basis; he is told and asked for a new plan.
+            store.all().filter { !it.state.terminal && it.state != State.RUNNING }.forEach { t -> TaskOrder.blockedBy(t, store.all())?.let {
+                store.apply(t.id, TaskMachine.Event.CANCEL, "blocked: an earlier task of this goal did not complete — a new plan is needed")
+                    ?.let { c -> ExecutionTasks.notify(ctx, c) } } }
+            // T7 resources: on low battery (not charging) background steps wait.
+            if (!battery(ctx)) { ExecutionTasks.scheduleLater(ctx); return Result.success() }
             // A waiting task goes back in line only when what it waits for is back (the network really working, or a recheck).
             val net = networkUp(ctx); val now = System.currentTimeMillis()
             store.all().filter { it.state == State.WAITING_FOR_RESOURCE &&
@@ -52,6 +58,11 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
         }
         return Result.success()
     }
+
+    private fun battery(ctx: Context): Boolean = runCatching {
+        val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+        TaskOrder.batteryOk(bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY), bm.isCharging)
+    }.getOrDefault(true)
 
     private fun networkUp(ctx: Context): Boolean = runCatching {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager

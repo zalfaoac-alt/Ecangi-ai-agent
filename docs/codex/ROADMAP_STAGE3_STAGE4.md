@@ -84,7 +84,12 @@ Research answers were already verified claim by claim against the fetched source
   that logs host + purpose + size (no content) to an encrypted ledger the owner can open. No new hosts.
 - Network resilience on chat: weak/absent network → clear message, request kept, resent on his tap.
 
-### T7 — Goals, planning, priorities, dependencies, persistence
+### T7 — Goals, planning, priorities, dependencies, persistence — **core done by Claude**
+Done: `goal_plan` tool (GoalPlanner: ≤8 linked tasks, loop/bad-link rejection, deadline, replanning with `goal_id`),
+Task fields goalId/priority/dependsOn/deadline (encrypted store), worker runs only ready tasks by priority → deadline
+→ age, a task whose dependency failed is cancelled and he is notified to ask for a new plan, low battery (<15 %, not
+charging) makes background steps wait. **Left for Codex:** model-call/token/data budget per goal, the emulator
+kill-and-reboot test, and showing goal/priority in the Tasks panel.
 - `Goal` (encrypted store): his goal, success criteria, deadline, status; owns tasks.
 - Planner breaks a goal into tasks/steps; **replanning** after a failed step produces a new plan whose hash voids
   earlier approval — he approves the new plan (existing rule).

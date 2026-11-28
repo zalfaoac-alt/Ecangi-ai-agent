@@ -55,20 +55,46 @@ class ExecutionModule(context: Context) : AgentModule {
                     val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]
                         ?.let { listOf(it.earlier, it.text).filter(String::isNotBlank).joinToString("\n") }.orEmpty()
                     val store = ExecutionTasks.store(app)
-                    val created = store.create(plan.goal, owner, plan.steps)
-                    val needs = created.steps.any { ExecutionPolicy.levelOf(it.tool) != ExecutionPolicy.Level.READ }
-                    val moved = store.apply(created.id, if (needs) TaskMachine.Event.NEEDS_APPROVAL else TaskMachine.Event.QUEUE,
-                        if (needs) "plan shown to the owner" else "reading only") ?: created
-                    if (!needs) ExecutionTasks.schedule(app)
+                    val moved = queue(store, store.create(plan.goal, owner, plan.steps))
+                    if (moved.state == TaskMachine.State.QUEUED) ExecutionTasks.schedule(app)
                     summary(moved)
+                }
+            }
+        },
+        tool("goal_plan", "Plan a larger GOAL the owner set as several tasks that may wait for each other: " +
+            "{\"goal\",\"deadline\":\"YYYY-MM-DD\"(optional),\"goal_id\"(only when replanning an existing goal)," +
+            "\"tasks\":[{\"goal\",\"priority\":\"high|normal|low\",\"after\":[task numbers it waits for, 1 = first],\"steps\":[...]}]}. " +
+            "At most 8 tasks. Each task's actions still wait for the owner's approval; a new plan after a failure is approved again.",
+            """{"type":"object","properties":{"goal":{"type":"string"},"deadline":{"type":"string"},"goal_id":{"type":"string"},"tasks":{"type":"array","items":{"type":"object"}}},"required":["goal","tasks"]}""") { a ->
+            when (val plan = GoalPlanner.check(a.toString(), ExecutionTools.offered(app).keys)) {
+                is GoalPlanner.Result.Rejected -> ScreenPolicy.error("INVALID_PLAN", plan.reasons.joinToString(" "))
+                is GoalPlanner.Result.Ok -> {
+                    val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]
+                        ?.let { listOf(it.earlier, it.text).filter(String::isNotBlank).joinToString("\n") }.orEmpty()
+                    val store = ExecutionTasks.store(app); val ids = arrayOfNulls<String>(plan.items.size)
+                    val saved = GoalPlanner.creationOrder(plan.items).map { i -> val item = plan.items[i]
+                        val created = store.create(item.goal, owner, item.steps, plan.goalId, item.priority, item.after.map { a -> ids[a]!! }, plan.deadline)
+                        ids[i] = created.id; queue(store, created) }
+                    ExecutionTasks.schedule(app)
+                    JSONObject().put("goalId", plan.goalId).put("tasks", JSONArray().apply { saved.forEach { put(JSONObject(summary(it))) } })
+                        .put("note", "Saved as ${saved.size} tasks. Tasks with actions wait for the owner's approval in the Tasks panel (المهام); " +
+                            "each task starts only after the tasks it waits for are done. Tell him that, in his language.").toString()
                 }
             }
         },
         tool("task_status", "Progress of the owner's long tasks: state and a per-step report (✓ verified, ✗ failed, … pending).",
             """{"type":"object","properties":{}}""") { _ ->
             JSONObject().put("tasks", JSONArray().apply { ExecutionTasks.store(app).all().takeLast(10).forEach { t ->
-                put(JSONObject().put("goal", t.goal).put("state", t.state.name).put("report", StepVerifier.report(t))) } }).toString()
+                put(JSONObject().put("goal", t.goal).put("state", t.state.name).put("report", StepVerifier.report(t))
+                    .put("goalId", t.goalId).put("priority", t.priority).put("waitsFor", t.dependsOn.size)) } }).toString()
         })
+    /** A saved plan with any action waits for his approval; a reading-only plan is queued. */
+    private fun queue(store: ExecutionStore, created: ExecutionStore.Task): ExecutionStore.Task {
+        val needs = created.steps.any { ExecutionPolicy.levelOf(it.tool) != ExecutionPolicy.Level.READ }
+        return store.apply(created.id, if (needs) TaskMachine.Event.NEEDS_APPROVAL else TaskMachine.Event.QUEUE,
+            if (needs) "plan shown to the owner" else "reading only") ?: created
+    }
+
     override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
     override fun start() = Unit
     override fun stop() = Unit

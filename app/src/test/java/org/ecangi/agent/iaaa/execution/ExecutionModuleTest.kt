@@ -24,6 +24,13 @@ class ExecutionModuleTest {
         assertEquals(ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.categoryOf("task_start"))
         assertTrue(PhoneIntents.ownerAsked("task_start", PhoneIntents.Owner("ابحثلي عن أسعار التلفونات بالخلفية واحفظ تقرير")))
         assertTrue(PhoneIntents.ownerAsked("task_start", PhoneIntents.Owner("make this a task: compare 3 laptops")))
+        // T7: a goal plan needs his own goal/plan words (or task words); a plain question does not unlock it.
+        assertEquals(ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.categoryOf("goal_plan"))
+        assertTrue(PhoneIntents.ownerAsked("goal_plan", PhoneIntents.Owner("تولّى متابعة ملف التمويل حتى النهاية")))
+        assertTrue(PhoneIntents.ownerAsked("goal_plan", PhoneIntents.Owner("my goal is to find a job in Beirut before March")))
+        assertTrue(PhoneIntents.ownerAsked("goal_plan", PhoneIntents.Owner("occupe-toi de mon dossier de financement")))
+        assertTrue(PhoneIntents.ownerAsked("goal_plan", PhoneIntents.Owner("ابحثلي عن أسعار التلفونات بالخلفية")))
+        assertFalse(PhoneIntents.ownerAsked("goal_plan", PhoneIntents.Owner("شو الطقس اليوم؟")))
         assertFalse(PhoneIntents.ownerAsked("task_start", PhoneIntents.Owner("هذا مهمّ جداً، شو رأيك؟")))
         assertFalse(PhoneIntents.ownerAsked("task_start", PhoneIntents.Owner("what's the most important task today?")))
         assertFalse(PhoneIntents.ownerAsked("task_start", PhoneIntents.Owner("عندي مهمة بكرا بالشغل")))

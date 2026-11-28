@@ -26,6 +26,16 @@ class ExecutionStoreTest {
         assertEquals("WAITING_FOR_APPROVAL", again.audit.last().from)
     }
 
+    /** T7: goal, priority, dependencies and deadline survive a reopen. */
+    @Test fun goalLinksSurviveAReopen() {
+        val a = store().create("collect", "o", steps(), goalId = "goal-1")
+        val b = store().create("compare", "o", steps(), "goal-1", TaskOrder.HIGH, listOf(a.id), 1234L)
+        val again = store().get(b.id)!!
+        assertEquals("goal-1", again.goalId); assertEquals(TaskOrder.HIGH, again.priority)
+        assertEquals(listOf(a.id), again.dependsOn); assertEquals(1234L, again.deadline)
+        assertEquals(TaskOrder.NORMAL, store().get(a.id)!!.priority); assertNull(store().get(a.id)!!.deadline)
+    }
+
     @Test fun aMoveTheMachineRefusesIsNotSaved() {
         val s = store(); val t = s.create("g", "o", steps())
         assertNull(s.apply(t.id, Event.START) { it.copy(next = 1) })          // PLANNED cannot start

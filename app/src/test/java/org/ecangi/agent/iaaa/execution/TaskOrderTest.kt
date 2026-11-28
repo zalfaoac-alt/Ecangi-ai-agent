@@ -1,0 +1,52 @@
+package org.ecangi.agent.iaaa.execution
+
+import org.ecangi.agent.iaaa.execution.TaskMachine.State
+import org.junit.Assert.*
+import org.junit.Test
+
+class TaskOrderTest {
+    private fun t(id: String, state: State = State.QUEUED, priority: Int = TaskOrder.NORMAL, deps: List<String> = emptyList(),
+                  deadline: Long? = null, created: Long = 0) =
+        ExecutionStore.Task(id, "g", "o", state, emptyList(), created = created, priority = priority, dependsOn = deps, deadline = deadline)
+
+    @Test fun aTaskWaitsUntilEveryTaskBeforeItIsDone() {
+        val a = t("a", State.RUNNING); val b = t("b", deps = listOf("a"))
+        assertFalse(TaskOrder.ready(b, listOf(a, b)))
+        assertTrue(TaskOrder.ready(b, listOf(a.copy(state = State.COMPLETED), b)))
+        assertEquals(emptyList<String>(), TaskOrder.order(listOf(b), listOf(a, b)).map { it.id })
+    }
+
+    @Test fun aFailedOrMissingDependencyBlocks() {
+        val b = t("b", deps = listOf("a"))
+        assertEquals("a", TaskOrder.blockedBy(b, listOf(t("a", State.FAILED), b)))
+        assertEquals("a", TaskOrder.blockedBy(b, listOf(t("a", State.CANCELLED), b)))
+        assertEquals("a", TaskOrder.blockedBy(b, listOf(b)))
+        assertNull(TaskOrder.blockedBy(b, listOf(t("a", State.RETRYING), b)))
+    }
+
+    @Test fun priorityThenDeadlineThenAge() {
+        val low = t("low", priority = TaskOrder.LOW); val late = t("late", deadline = 900, created = 1)
+        val soon = t("soon", deadline = 100, created = 2); val old = t("old", created = 0); val high = t("high", priority = TaskOrder.HIGH, created = 9)
+        val all = listOf(low, late, soon, old, high)
+        assertEquals(listOf("high", "soon", "late", "old", "low"), TaskOrder.order(all, all).map { it.id })
+    }
+
+    @Test fun lowBatteryWaitsUnlessCharging() {
+        assertFalse(TaskOrder.batteryOk(10, charging = false))
+        assertTrue(TaskOrder.batteryOk(10, charging = true))
+        assertTrue(TaskOrder.batteryOk(TaskOrder.LOW_BATTERY, charging = false))
+        assertTrue(TaskOrder.batteryOk(-1, charging = false))   // unknown: not blocked
+    }
+
+    @Test fun loopsAreFound() {
+        assertFalse(TaskOrder.hasCycle(listOf(emptyList(), listOf(0), listOf(0, 1))))
+        assertTrue(TaskOrder.hasCycle(listOf(listOf(1), listOf(0))))
+        assertTrue(TaskOrder.hasCycle(listOf(listOf(2), listOf(0), listOf(1))))
+    }
+
+    @Test fun priorityWords() {
+        assertEquals(TaskOrder.HIGH, TaskOrder.priorityOf("عاجل"))
+        assertEquals(TaskOrder.LOW, TaskOrder.priorityOf("low"))
+        assertEquals(TaskOrder.NORMAL, TaskOrder.priorityOf(null))
+    }
+}

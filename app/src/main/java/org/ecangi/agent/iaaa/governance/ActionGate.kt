@@ -41,7 +41,7 @@ object ActionGate {
         "open_app" to Category.DEVICE_CONTROL,
         "project_list" to Category.READ, "project_brief" to Category.PRIVATE_READ, "project_update" to Category.DEVICE_REVERSIBLE,
         // Saving a plan changes nothing on the phone; its steps are approved one level at a time (ExecutionPolicy).
-        "task_start" to Category.DEVICE_REVERSIBLE, "task_status" to Category.PRIVATE_READ,
+        "task_start" to Category.DEVICE_REVERSIBLE, "goal_plan" to Category.DEVICE_REVERSIBLE, "task_status" to Category.PRIVATE_READ,
         // Photos: reading is private; changes and sending a photo to Gemini need his own words (Android also confirms
         // move / trash / restore on its own dialog); sharing opens the share sheet, he presses send himself.
         "photos_find" to Category.PRIVATE_READ, "photos_albums" to Category.PRIVATE_READ, "photos_duplicates" to Category.PRIVATE_READ,
