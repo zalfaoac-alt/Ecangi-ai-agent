@@ -1,0 +1,38 @@
+package org.ecangi.agent.iaaa.diag
+
+/** A missing or failed probe must never be interpreted as evidence of health. */
+object AuditRunner {
+    enum class Status { PASS, FAIL, UNKNOWN, NOT_TESTED }
+    enum class Domain {
+        UNDERSTANDING, REASONING, PLANNING, MEMORY, RESEARCH, CALCULATIONS,
+        EXECUTION, APPROVAL, VOICE, IMAGES, DOCUMENTS, UI, NETWORK, PROVIDERS,
+        PERFORMANCE, RESOURCES, SECURITY, STORAGE, BACKUP, UPDATES, DIAGNOSTICS
+    }
+    data class Evidence(val status: Status, val detail: String)
+    data class Probe(val id: String, val domain: Domain, val run: () -> Evidence)
+    data class Result(val id: String, val domain: Domain, val status: Status, val detail: String)
+    data class Report(val results: List<Result>) {
+        val complete: Boolean get() = results.none { it.status == Status.UNKNOWN || it.status == Status.NOT_TESTED }
+        val healthy: Boolean get() = complete && results.all { it.status == Status.PASS }
+    }
+
+    fun run(probes: List<Probe>): Report {
+        require(probes.all { it.id.isNotBlank() })
+        require(probes.map { it.id }.distinct().size == probes.size)
+        val results = Domain.values().flatMap { domain ->
+            val registered = probes.filter { it.domain == domain }
+            if (registered.isEmpty()) listOf(Result("missing:" + domain.name, domain, Status.NOT_TESTED, "No registered probe"))
+            else registered.map { probe ->
+                val evidence = try {
+                    probe.run()
+                } catch (e: Exception) {
+                    if (e is java.util.concurrent.CancellationException || e is InterruptedException) throw e
+                    Evidence(Status.UNKNOWN, "Probe failed: " + e.javaClass.simpleName)
+                }
+                val checked = if (evidence.detail.isBlank()) Evidence(Status.UNKNOWN, "No evidence supplied") else evidence
+                Result(probe.id, domain, checked.status, Sanitize.text(checked.detail, 500))
+            }
+        }
+        return Report(results)
+    }
+}
