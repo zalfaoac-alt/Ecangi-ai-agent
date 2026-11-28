@@ -29,7 +29,17 @@ jobs:
           docker pull semgrep/semgrep:1.127.0
           docker image inspect semgrep/semgrep:1.127.0 --format '{{json .RepoDigests}}' > audit-results/semgrep-image.txt
           docker run --rm --entrypoint semgrep semgrep/semgrep:1.127.0 --version > audit-results/semgrep-version.txt
-          docker run --rm -v "$PWD:/src:ro" -v "$PWD/audit-results:/reports" -w /src --entrypoint semgrep semgrep/semgrep:1.127.0 scan --config p/kotlin --config p/security-audit --metrics=off --disable-version-check --strict --error --json --output /reports/semgrep.json app/src/main
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/audit-results:/reports" -w /src --entrypoint semgrep semgrep/semgrep:1.127.0 scan --config p/kotlin --config p/security-audit --metrics=off --disable-version-check --strict --error --verbose --json --output /reports/semgrep.json app/src/main
+      - name: Extract Semgrep diagnostic evidence
+        if: always()
+        run: |
+          if [ -f audit-results/semgrep.json ]; then
+            python3 -c 'import json; d=json.load(open("audit-results/semgrep.json")); print(json.dumps({"errors":[{k:e.get(k) for k in ("code","level","type","path","spans")} for e in d.get("errors",[])],"findings":len(d.get("results",[]))},indent=2))' > audit-results/semgrep-diagnostics.json
+            cat audit-results/semgrep-diagnostics.json
+          else
+            echo 'Semgrep JSON report missing' >&2
+            exit 1
+          fi
       - name: Gitleaks historical credential scan
         if: always()
         id: gitleaks
@@ -58,5 +68,6 @@ jobs:
             audit-results/*image.txt
             audit-results/outcomes.txt
             audit-results/gitleaks.json
+            audit-results/semgrep-diagnostics.json
           if-no-files-found: error
           retention-days: 7
