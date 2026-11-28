@@ -6,8 +6,8 @@ import org.json.JSONObject
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.ChatPrompts
+import org.ecangi.agent.iaaa.cite.EvidenceScope
 import org.ecangi.agent.iaaa.cite.ResearchNeed
-/** New internal protocol. Does not depend on legacy ChatTransport or swarm classes. */
 data class NativeToolCall(val id: String, val name: String, val arguments: String)
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
                      val reasoningContent: String? = null, val finishReason: String? = null)
@@ -32,7 +32,6 @@ interface ToolAuthorization {
     suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean
 }
 
-/** Fail-closed core: no approval integration means no external actions. */
 class DenyAllAuthorizations : ToolAuthorization {
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject) = false
 }
@@ -73,7 +72,11 @@ class NativeToolOrchestrator(
                     envelopeMode: Boolean = false): AgentAnswer {
         require(prompt.isNotBlank())
         require(requireTool == null || (requireTool in activeTools() && permissionFor(requireTool) == ToolPermission.READ_ONLY))
+        val question = ActionPolicy.userQuestion(prompt)
+        val scope = if (envelopeMode && requireTool == null) EvidenceScope.resolve(question) else EvidenceScope.DEFAULT
         val messages = JSONArray(systemMessages.toString())
+        if (scope == EvidenceScope.SUPPLIED) messages.put(JSONObject().put("role", "system")
+            .put("content", EvidenceScope.SUPPLIED_INSTRUCTION))
         context.takeLast(10).forEach { (role, content) ->
             require(role == "user" || role == "assistant")
             messages.put(JSONObject().put("role", role).put("content", content.take(4000)))
@@ -81,12 +84,10 @@ class NativeToolOrchestrator(
         messages.put(JSONObject().put("role", "user").put("content", prompt))
         val observations = mutableListOf<ToolExecutionRecord>()
         val policy = RunPolicy(prompt)
-        val previous = context.lastOrNull { it.first == "assistant" }?.second.orEmpty()
-        val previousWasResearch = runCatching {
-            JSONObject(previous.substringBefore('\n')).optString("mode").equals("research", true)
-        }.getOrDefault(false)
-        val route = ResearchNeed.route(ActionPolicy.userQuestion(prompt),
-            prompt.startsWith("User question: "), previousWasResearch)
+        val previousWasResearch = context.lastOrNull { it.first == "assistant" }?.second?.let {
+            runCatching { JSONObject(it.substringBefore('\n')).optString("mode").equals("research", true) }.getOrDefault(false)
+        } == true
+        val route = ResearchNeed.route(question, prompt.startsWith("User question: "), previousWasResearch, scope)
         val seenCallIds = mutableSetOf<String>()
         val seenReadCalls = mutableSetOf<String>()
         var totalToolCalls = 0
@@ -98,7 +99,7 @@ class NativeToolOrchestrator(
         var beforeRevision: String? = null
         for (round in 1..maxRounds) {
             val definitions = JSONArray()
-            activeTools().values.filter { permissionFor(it.definition.name) != ToolPermission.FORBIDDEN }
+            activeTools().values.filter { scope.permits(it.definition.name) && permissionFor(it.definition.name) != ToolPermission.FORBIDDEN }
                 .forEach { tool ->
                     definitions.put(JSONObject().put("type", "function").put("function", JSONObject()
                         .put("name", tool.definition.name).put("description", tool.definition.description)
@@ -135,7 +136,7 @@ class NativeToolOrchestrator(
                 val text = reply.content?.trim().orEmpty()
                 if (text.isEmpty()) return ProviderFailure.answer(prompt, round, ProviderFailure.Kind.EMPTY)
                 if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {
-                    if (!memoryCorrectionSent && round < maxRounds && ActionPolicy.asksToRemember(ActionPolicy.userQuestion(prompt)) &&
+                    if (!memoryCorrectionSent && round < maxRounds && ActionPolicy.asksToRemember(question) &&
                         observations.none { it.name == "remember" }) {
                         memoryCorrectionSent = true
                         messages.put(JSONObject().put("role", "assistant").put("content", text))
@@ -170,7 +171,6 @@ class NativeToolOrchestrator(
                 }
                 val verification = AnswerSourceFlow()
                 val sources = verification.sessionSources(observations)
-                // Old non-JSON tool clients are unchanged; research/JSON answers are verified.
                 val jsonPath = text.contains('[') && text.contains(']') ||
                     text.trimStart().startsWith("```")
                 if (!jsonPath) return AgentAnswer(text, observations.toList(), round)
@@ -208,12 +208,12 @@ class NativeToolOrchestrator(
             messages.put(assistant)
             for (call in reply.toolCalls) {
                 check(call.id.isNotBlank() && seenCallIds.add(call.id)) { "Missing or duplicate tool_call id" }
-                val fingerprint = call.name + ":" + call.arguments
-                val repeatedRead = permissionFor(call.name) == ToolPermission.READ_ONLY &&
-                    !seenReadCalls.add(fingerprint)
-                val record = if (repeatedRead)
-                    ToolExecutionRecord(call.id, call.name, false, "DUPLICATE_READ_CALL")
-                else executeOne(call, policy)
+                val record = when {
+                    !scope.permits(call.name) -> ToolExecutionRecord(call.id, call.name, false, "OUTSIDE_EVIDENCE_SCOPE")
+                    permissionFor(call.name) == ToolPermission.READ_ONLY && !seenReadCalls.add(call.name + ":" + call.arguments) ->
+                        ToolExecutionRecord(call.id, call.name, false, "DUPLICATE_READ_CALL")
+                    else -> executeOne(call, policy)
+                }
                 totalToolCalls++
                 observations.add(record)
                 policy.observe(call.name, record)

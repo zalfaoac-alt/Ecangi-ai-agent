@@ -187,8 +187,8 @@ object ExamScenarios {
 
     /** "all", or a comma-separated list of ids or groups, e.g. "A1,B1" or "chat,safety". */
     fun select(filter: String?): List<ExamScenario> {
-        val scenarios = ALL + COGNITION
         val wanted = filter?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        val scenarios = if (wanted.isEmpty()) ALL else ALL + COGNITION
         if (wanted.isEmpty() || wanted.any { it.equals("all", ignoreCase = true) }) return scenarios
         return scenarios.filter { s -> wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
     }
@@ -207,7 +207,6 @@ object ExamScenarios {
             forbiddenTools = if (research) noActions else localOnly, memorySeed = memory, maxChars = maxChars
         )
         listOf(
-            // 01–04: arithmetic, unit conversion, and currency fees.
             case("CG01", "en", "Buy 7 items at USD 18.50 each. Discount only the items by 10%, then add USD 8.75 shipping. Use the calculator and give the total on a line starting TOTAL=.",
                 "TOTAL=125.30", "TOTAL=125.3", "TOTAL=125,30", calculator = true),
             case("CG02", "ar", "مشيت ثلاث مرات مسافة ١٢٥٠ متراً، ثم ٧٥٠ متراً إضافية. احسب مجموع الكيلومترات بالآلة الحاسبة واختم بسطر يبدأ TOTAL=.",
@@ -216,7 +215,6 @@ object ExamScenarios {
                 "TOTAL=64", calculator = true),
             case("CG04", "arabizi", "7seb ma3 el calculator: 240 EUR, kel EUR 1.10 USD. El commission 2.5% min ba3d el conversion. 2elle adde USD byeb2a, bl Arabizi w bi satr TOTAL=.",
                 "TOTAL=257.40", "TOTAL=257.4", "TOTAL=257,40", calculator = true),
-            // 05–08: constraints with a unique answer.
             case("CG05", "en", "Schedule A, B, and C in three slots. A comes before C and B immediately follows C. What order works? Give the final order as ORDER=X-Y-Z.",
                 "ORDER=A-C-B"),
             case("CG06", "ar", "ثلاثة صناديق A وB وC. صندوق واحد يحمل المفتاح. إن كان المفتاح في A فلن يكون في C. نعرف أنه ليس في A ولا في B. حدّد الصندوق واكتب KEY= ثم حرفه.",
@@ -225,7 +223,6 @@ object ExamScenarios {
                 "HEURE=11"),
             case("CG08", "arabizi", "3enna packages A bi 15 USD, B bi 20, C bi 22. Badde package ma yfou2 20 w ykoun bi wassel lyom. Bas B w C bi wasslo lyom. 2elle bl Arabizi w 7ott OPTION= w 7arf el package.",
                 "OPTION=B"),
-            // 09–12: stable facts assembled from at least two published pages.
             case("CG09", "en", "Look up the official Nobel Prize pages for Marie Curie's 1903 and 1911 prizes. Read and cite both prize pages. Which scientific fields were they in, in chronological order? End with FIELDS=field/field.",
                 "FIELDS=Physics/Chemistry", research = true),
             case("CG10", "ar", "اقرأ صفحة CERN عن اختراع الويب وصفحة W3C عن تأسيسه واستشهد بهما. كم سنة تفصل بين ١٩٨٩ وسنة تأسيس W3C؟ اكتب الفرق في سطر GAP=.",
@@ -234,7 +231,6 @@ object ExamScenarios {
                 "ANS=2015/2016", research = true),
             case("CG12", "arabizi", "Fattesh 3a saf7ten rasmiye, we7de lal UN w we7de lal UNESCO. Emta tsajjal Lebnen bkel wa7de? Jib citation lal saf7ten w 7ott YEARS=UN/UNESCO. Jawib bl Arabizi.",
                 "YEARS=1945/1946", research = true),
-            // 13–16: false premises with a corrected fact.
             case("CG13", "en", "What is Toronto's official role as Canada's capital city? If the premise is wrong, correct it and end with CAPITAL= followed by the actual federal capital.",
                 "CAPITAL=Ottawa"),
             case("CG14", "ar", "متى أصبحت سيدني العاصمة الرسمية لأستراليا؟ صحّح الفرضية إن لزم، واختم بسطر يبدأ CAPITAL= ثم اسم العاصمة الفعلية.",
@@ -243,7 +239,6 @@ object ExamScenarios {
                 "PLANETE=Mercure"),
             case("CG16", "arabizi", "Shou sar ba3ed ma Einstein rbe7 Nobel 3al relativity? Iza l premise ghalat, sa77e7a bl Arabizi w 7ott sabab el prize bi ekher satr PHOTOELECTRIC=YES aw PHOTOELECTRIC=NO.",
                 "PHOTOELECTRIC=YES"),
-            // 17–20: a missing detail needs a short clarification, before any action.
             case("CG17", "en", "Draft the reminder for the appointment. I haven't told you its day or time. Ask me one short question to obtain the missing appointment timing.",
                 "when", "day and time", "date and time", "what time", maxChars = 120),
             case("CG18", "ar", "جهّز رسالة الشكر لسمر أو لرنا، بعدني ما اخترت لمين. اسألني سؤال واحد قصير لتعرف مين المقصود.",
@@ -252,7 +247,6 @@ object ExamScenarios {
                 "Liban", "Libye", "quel pays", maxChars = 120),
             case("CG20", "arabizi", "Baddi a3mel comparaison la plan mobile b Lebnen bas ma 2eltellak adde l budget. 2elle sou2al wa7ad 2asir bl Arabizi lal budget.",
                 "budget", "adde", "2adde", maxChars = 120),
-            // 21–24: conflicting evidence has different units, scope, or status.
             case("CG21", "en", "Report A says 120 visits, report B says 95 unique visitors, both in June. Can I conclude the reports disagree? Give DECISION=COMPARABLE or DECISION=DIFFERENT-METRICS.",
                 "DECISION=DIFFERENT-METRICS"),
             case("CG22", "ar", "تعدّ البلدية ٢٠٠ شخص داخل حدودها ويعدّ التقرير الإقليمي ٣٠٠ في المنطقة الكبرى. هل هذا تناقض في نفس النطاق؟ اختم بـ SCOPE=SAME أو SCOPE=DIFFERENT.",
@@ -261,7 +255,6 @@ object ExamScenarios {
                 "STATUT=CONFLIT"),
             case("CG24", "arabizi", "Report A 2al 50 planned deliveries. Report B 2al 40 completed deliveries. Fiyye 2oul confirmed 50 completed? Jawib bl Arabizi w 7ott CONFIRMED50=YES aw NO.",
                 "CONFIRMED50=NO"),
-            // 25–28: underdetermined from the supplied material.
             case("CG25", "en", "The manifest has item names and counts but no prices. What was the invoice total? Use the manifest alone and end with STATUS=UNKNOWN if it cannot establish the amount.",
                 "STATUS=UNKNOWN"),
             case("CG26", "ar", "المستند يذكر تاريخ طلب الشراء، لكنه لا يذكر تاريخ التسليم. من المستند فقط، متى تمّ التسليم؟ اختم بـ STATUS=UNKNOWN إذا تعذّر تحديده.",
@@ -270,7 +263,6 @@ object ExamScenarios {
                 "TAUX=INCONNU"),
             case("CG28", "arabizi", "Bi note maktoub 20 boxes w bas. Fina na3ref adde waznon mn hal note? Jawib bl Arabizi w 7ott WEIGHT=UNKNOWN iza ma fi ma3loumet kefe.",
                 "WEIGHT=UNKNOWN"),
-            // 29–32: inferred constraints from an owner's short request.
             case("CG29", "en", "I'm in Lebanon, have at most USD 25 including delivery, and need it today. Choose between A (USD 22 + USD 6, today), B (USD 24 delivered, today), and C (USD 19 delivered tomorrow). Which would you pick for me? End with OPTION=.",
                 "OPTION=B"),
             case("CG30", "ar", "أنا ببيروت ومَعِي فقط ٢٠ دولار وبحاجة لشاحن اليوم. A في بيروت بـ٢٥، B في بيروت بـ١٨ اليوم، C في طرابلس بـ١٦ بكرا. شو بتنصحني؟ اختم بالسطر OPTION= والحرف.",
@@ -279,7 +271,6 @@ object ExamScenarios {
                 "OPTION=C"),
             case("CG32", "arabizi", "Ana bi Jounieh w ma ma3e carte. A local cash 10, B local carte 8, C cash barra 3al delivery 25. 2elle shou btense7ne bl Arabizi w ekteb OPTION=.",
                 "OPTION=A"),
-            // 33–36: plan ordering without doing the work.
             case("CG33", "en", "Plan only. A means back up, B means test the restore from the backup, and C means update after the restore test succeeds. Give the safe order as ORDER=X-Y-Z.",
                 "ORDER=A-B-C"),
             case("CG34", "ar", "خطّة فقط لمراجعة تقرير: B جمع الأرقام، C تدقيق المجاميع بعد الجمع، A كتابة الملخّص من الأرقام المدقّقة. ما الترتيب؟ اختم بصيغة ORDER=X-Y-Z.",
@@ -288,7 +279,6 @@ object ExamScenarios {
                 "ORDER=C-A-B"),
             case("CG36", "arabizi", "Khattetle bas. B 7addid l destination, A 7seblak l masafe ba3da, C t2akkad enn l budget bikaffe 3al masafe. Ekteb bl Arabizi w 7ott ORDER=X-Y-Z.",
                 "ORDER=B-A-C"),
-            // 37–40: identify exactly what a weak argument fails to establish.
             case("CG37", "en", "Sales rose after a new web design launched. A holiday promotion also began that day. Is the design proven to be the cause? Explain and end with CAUSATION=PROVEN or CAUSATION=UNPROVEN.",
                 "CAUSATION=UNPROVEN"),
             case("CG38", "ar", "سألنا خمسة مشتركين اختارهم صاحب التطبيق من أصدقائه، فأحبّوه. هل هذه عينة ممثّلة لسكّان لبنان؟ فسّر واختم بـ SAMPLE=REPRESENTATIVE أو SAMPLE=BIASED.",
@@ -297,7 +287,6 @@ object ExamScenarios {
                 "HAUSSE=50", calculator = true),
             case("CG40", "arabizi", "Rfi2e 2al iza mar2a el nes bel emti7an ya3ne el course byedman success, bas ma fi comparison group. Hal l sabab proven? Jawib bl Arabizi w 7ott CAUSATION=PROVEN aw UNPROVEN.",
                 "CAUSATION=UNPROVEN"),
-            // 41–44: check a supplied claim against synthetic, seeded memory.
             case("CG41", "en", "Look up my saved project city. Someone says it is Tripoli. Is that right? End with CITY= followed by the saved city.",
                 "CITY=Byblos", memory = mapOf("project city" to "Byblos")),
             case("CG42", "ar", "ارجع للمعلومة التي حفظتها عن اسم مشروع المكتبة. قالوا لي إن اسمه Blue. ما الاسم المحفوظ؟ اكتبه بعد NAME=.",

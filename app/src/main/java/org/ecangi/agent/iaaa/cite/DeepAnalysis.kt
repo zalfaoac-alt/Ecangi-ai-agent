@@ -30,7 +30,8 @@ object DeepAnalysis {
         "|(?:ادرس|حلّل|حلل|تحليل|قيّم|دراسة|تقرير|استراتيجية|بعمق|معمّق|أنصح|توصي|إيجابيات وسلبيات)")
 
     /** Only an explicit request for analysis gets the method and the critic; simple facts stay simple. */
-    fun isDeep(question: String): Boolean = DEEP.containsMatchIn(question)
+    fun isDeep(question: String): Boolean = DEEP.containsMatchIn(question) &&
+        EvidenceScope.resolve(question) != EvidenceScope.SUPPLIED
 
     /** Adds the method as one more system message for a deep request; other requests are unchanged. */
     fun systemFor(question: String, base: JSONArray): JSONArray =
