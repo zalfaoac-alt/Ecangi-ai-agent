@@ -39,7 +39,7 @@ fun HealthDialog(onClose: () -> Unit) {
     val overall = HealthReport.overall(incidents, last, System.currentTimeMillis(), Diagnostics.exitCoverage())
 
     fun share(markdown: Boolean) {
-        val text = if (markdown) HealthReport.markdown(incidents, overall, Diagnostics.build, last, Diagnostics.exitCoverage())
+        val text = if (markdown) HealthReport.markdown(incidents, overall, Diagnostics.build, last, Diagnostics.exitCoverage(), Diagnostics.resources(app))
             else HealthReport.json(incidents, overall, Diagnostics.build, last)
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, text), "مشاركة تقرير الصحة"))
@@ -52,6 +52,7 @@ fun HealthDialog(onClose: () -> Unit) {
                 Text("الإصدار: ${Diagnostics.build}", style = MaterialTheme.typography.bodySmall)
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 HealthReport.coverage(Diagnostics.exitCoverage()).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                Text(Diagnostics.resources(app), style = MaterialTheme.typography.bodySmall)
                 // Stacked, not in a Row: narrow screens hid the third button before.
                 TextButton(enabled = !busy, onClick = { scope.launch { busy = true
                     withContext(Dispatchers.IO) { Diagnostics.check(app, daily = true) }; load(); busy = false } }) { Text("افحص الآن") }

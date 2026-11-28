@@ -66,13 +66,16 @@ object Diagnostics {
         val last = prefs(c).getLong("lastCheck", 0).takeIf { it > 0 }
         val (ran, found) = IntegrityRules.run(IntegrityRules.Input(tasks, goals, failures, System.currentTimeMillis(), last))
         val store = store(c)
-        found.forEach { store.record(it, build) }
-        store.recheck(ran, found.map { it.fingerprint }.toSet(), build)
+        val sizes = if (daily) Resources.largeStores(Resources.storeFiles(c)) else emptyList()
+        (found + sizes).forEach { store.record(it, build) }
+        store.recheck(ran + if (daily) setOf("store-size") else emptySet(), (found + sizes).map { it.fingerprint }.toSet(), build)
+        if (daily) prefs(c).edit().putString("resources", Resources.sample(c).joinToString("\n") { Resources.line(it) }).apply()
         if (daily || last == null) prefs(c).edit().putLong("lastCheck", System.currentTimeMillis()).apply()
     }.onFailure { e -> runCatching { store(c).record(Incident(Incident.fingerprint("diagnostics", "check-failed", e.javaClass.name),
         "diagnostics", "check-failed", Incident.Severity.P3, "The self-check could not run", "the check runs",
         e.javaClass.simpleName, emptyList(), Incident.Cause.UNKNOWN), build) } }
 
     fun lastCheck(c: Context): Long? = prefs(c).getLong("lastCheck", 0).takeIf { it > 0 }
+    fun resources(c: Context): String = prefs(c).getString("resources", null) ?: "Not measured yet (after the first daily check)."
     fun exitCoverage(): Boolean = Build.VERSION.SDK_INT >= 30
 }

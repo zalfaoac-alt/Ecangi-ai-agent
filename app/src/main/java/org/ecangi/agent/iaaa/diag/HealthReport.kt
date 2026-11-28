@@ -33,9 +33,11 @@ object HealthReport {
         "Not covered: crashes before the app starts, a Force Stop (nothing runs after it), problems inside other apps, " +
             "wrong answers that look consistent. Eagle cannot detect every error.")
 
-    fun markdown(incidents: List<Incident>, overall: Overall, build: String, lastCheck: Long?, exitCoverage: Boolean): String = buildString {
+    fun markdown(incidents: List<Incident>, overall: Overall, build: String, lastCheck: Long?, exitCoverage: Boolean,
+                 resources: String = ""): String = buildString {
         appendLine("# Eagle health report"); appendLine("Build: `$build` · overall: **$overall** · last check: ${lastCheck ?: "never"}")
         coverage(exitCoverage).forEach { appendLine("- $it") }
+        if (resources.isNotBlank()) { appendLine(); appendLine("## Resources (last daily check)"); resources.lines().forEach { appendLine("- $it") } }
         val open = incidents.filter { it.open }.sortedWith(compareBy<Incident> { it.severity }.thenByDescending { it.lastSeen })
         appendLine(); appendLine("## Open incidents (${open.size})")
         open.forEach { i ->
