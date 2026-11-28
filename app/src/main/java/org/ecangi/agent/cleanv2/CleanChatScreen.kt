@@ -139,12 +139,13 @@ fun CleanChatScreen() {
                 }
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = turn != null, channel = "chat-voice-${turn?.session}")?.let { ChatMessage("assistant", it) } ?: run {
+                var attachmentText = ""
                 val response = withContext(Dispatchers.IO + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + (voiceStyle ?: kotlin.coroutines.EmptyCoroutineContext) + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
-                    ChatTurn.run(context, memory, voiceAudit ?: approvals, FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
+                    ChatTurn.run(context, memory, voiceAudit ?: approvals, FilePickerHelper.preparePrompt(context, prompt, attachment) { attachmentText = it }, previous)
                 }
                 approvalBreak = voiceAudit?.detect(response.toolResults) == true
                 val reply = withContext(Dispatchers.Default) {
-                    ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() }
+                    ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt, attachmentText = attachmentText) { coroutineContext.ensureActive() }
                 }
                 check(currentSessionId == sessionId) { "Session changed during request" }
                 reply.lines?.let { sourceLines[reply.message] = it }
