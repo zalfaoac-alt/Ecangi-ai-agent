@@ -72,3 +72,29 @@ Measured on the CI emulator (API 34 x86_64). Device (Realme C67, ARM64) numbers 
 - Cold open of the encrypted archive (key already loaded): under 3 s.
 - Restart recovery: records and count identical after close and reopen.
 - Plaintext: the needle text appears in no file next to the database (db, -wal, -shm, -journal).
+
+## Checkpoint: M1 archive (head 23ba2b7)
+Files added (no existing file changed except build.gradle.kts dependency line and tests):
+- app/src/main/java/org/ecangi/agent/iaaa/archive/ArchiveRecord.kt, FtsQuery.kt, ArchiveKey.kt, ArchiveStore.kt
+- JVM tests: app/src/test/.../archive/ArchiveRecordTest, FtsQueryTest, ArchiveKeyTest, ArchiveStoreTest (write policy)
+- Emulator tests: app/src/androidTest/.../archive/ArchiveStoreTest.kt (round-trip, hostile search words, no plaintext in db/-wal/-shm/-journal, duplicates, corrections, secret refusal, logical delete and purge, wrong key, restart, 10,000-record benchmark)
+
+CI evidence (head 23ba2b7):
+- Quality Gate 46181244627: success
+- Ignacio Minimal Core APK 46181244636: success (JUnit: 1163 unit tests before the new ones; new JVM tests included in this run)
+- Ignacio Emulator UI Tests 46182322242: success (26 instrumented tests, 0 failed). Run 46181244687 had one failure in an EXISTING test, ChatEndToEndTest.stopDuringPendingModelRequestNeverShowsLaterAnswer (45 s timeout). It was NOT excluded; the rerun passed. Recorded as a flaky existing test to investigate.
+
+Benchmark: the 10,000-record test PASSED its thresholds on the emulator. The measured numbers were NOT captured in CI logs (logcat not collected). They must not be quoted until captured.
+
+Fixed during the run (not hidden): PRAGMAs via execSQL refused on this build (use rawQuery); hyphen test expectation was wrong, the code was right; FtsQuery case expectation.
+
+NOT done in M1 yet (auditor's list):
+- WAL/temp-file leakage check is weak: default journal mode leaves no -wal file, so the sibling check mostly checks the main file. Needs WAL mode test.
+- Corrupted database test, interrupted transaction test, concurrent read/write test.
+- Keystore key loss tested only through a software override (JVM), not on the emulator Keystore.
+- Encrypted backup and restore into an independent database (must not depend on the Keystore key).
+- Migration from the old memory (facts/summaries/sessions) and rollback; old memory is untouched.
+- Dependency security scan of sqlcipher 4.16.0 (not done; only licence checked).
+- Capture benchmark numbers in CI output; peak RAM; database size.
+- Physical Realme C67 (ARM64) verification: owner side.
+- M2 to M5: not started.
