@@ -42,12 +42,15 @@ object IntegrityRules {
         if (s.state !in RAN) return null
         return when (ExecutionPolicy.levelOf(s.tool)) {
             ExecutionPolicy.Level.PER_OPERATION -> when {
-                // An interrupted step's approval is cleared by design and he then confirmed it happened: not provable either way.
-                s.approvedHash.isBlank() && t.audit.any { it.event == "UNCERTAIN" } -> "insufficient" to Severity.P4
+                // R7.2: only THIS step's own owner confirmation (after an interrupted run cleared its approval) excuses a blank hash.
+                s.approvedHash.isBlank() && s.ownerConfirmed -> "insufficient" to Severity.P4
                 s.approvedHash.isBlank() -> "missing" to Severity.P1
                 s.approvedHash != ExecutionPolicy.stepHash(s) -> "mismatch" to Severity.P0
-                else -> t.audit.lastOrNull { it.event == "START" && it.detail == s.title.take(200) }?.at?.let { started ->
-                    if (s.approvedAt == null || started - s.approvedAt > ExecutionPolicy.PER_OPERATION_VALID_MS) "expired" to Severity.P1 else null }
+                s.approvedAt == null -> "missing" to Severity.P1
+                s.startedAt == null -> "insufficient" to Severity.P4            // no start time for this step: cannot judge validity
+                s.approvedAt > s.startedAt -> "approved-after-start" to Severity.P0
+                s.startedAt - s.approvedAt > ExecutionPolicy.PER_OPERATION_VALID_MS -> "expired" to Severity.P1
+                else -> null
             }
             ExecutionPolicy.Level.REVERSIBLE -> when {
                 t.approvedPlan.isBlank() -> "missing-plan" to Severity.P1
@@ -74,8 +77,8 @@ object IntegrityRules {
                 "state DONE, verified=${s.verified}", listOf("task=${t.id.take(8)}", "tool=${s.tool}"), t.id + s.id, subject = t.id) } } },
         Rule("dependency-violation", "goals", Severity.P1) { i -> i.tasks.filter { t ->
             val started = t.state == State.RUNNING || t.state == State.VERIFYING || t.state == State.COMPLETED || t.steps.any { it.state != StepState.PENDING }
-            val known = t.dependsOn.all { d -> i.tasks.any { it.id == d } }   // a pruned prerequisite: evidence gone, not a violation
-            t.dependsOn.isNotEmpty() && started && known && !TaskOrder.ready(t, i.tasks) }.map {
+            // R7.4: each dependency on its own; a pruned one is missing evidence and never hides a violation by another.
+            started && t.dependsOn.filter { d -> i.tasks.any { it.id == d } }.any { d -> !TaskOrder.ready(t.copy(dependsOn = listOf(d)), i.tasks) } }.map {
             inc("dependency-violation", "goals", Severity.P1, "A task ran before the task it depends on was completed and proven",
                 "a task starts only when its dependencies are COMPLETED and proven or confirmed by him (TaskOrder.ready)",
                 "started with an unfinished or unproven dependency", listOf("task=${it.id.take(8)}"), it.id, subject = it.id) } },
@@ -131,6 +134,6 @@ object IntegrityRules {
         val found = rules.flatMap { r -> runCatching { r.check(input) }.onSuccess { evaluated += r.id }.getOrElse { e ->
             listOf(Incident(Incident.fingerprint("diagnostics", "rule-crashed", r.id), "diagnostics", "rule-crashed", Severity.P3,
                 "Diagnostic rule ${r.id} failed", "rules never throw", e.javaClass.simpleName, emptyList(), Incident.Cause.CONFIRMED)) } }
-        return Result(evaluated, found)
+        return Result(evaluated, found.map(Sanitize::incident))
     }
 }

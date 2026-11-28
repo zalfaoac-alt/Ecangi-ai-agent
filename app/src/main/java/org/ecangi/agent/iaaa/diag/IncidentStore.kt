@@ -31,19 +31,21 @@ class IncidentStore(private val file: File, private val now: () -> Long = System
             evidence = (o.evidence + i.evidence).distinct().takeLast(MAX_EVIDENCE), traceId = i.traceId.ifBlank { o.traceId },
             cause = if (i.cause.ordinal < o.cause.ordinal) i.cause else o.cause,
             status = if (o.status == Status.VERIFIED_RESOLVED) Status.REOPENED else o.status) }
-        if (k < 0) list += merged else list[k] = merged
-        write(cap(list)); merged
+        val clean = Sanitize.incident(merged)
+        if (k < 0) list += clean else list[k] = clean
+        write(cap(list)); clean
     }
 
     /**
      * Rule-based incidents: [stillFailing] = fingerprints the rules found in this run. An open incident of a rule that
      * passed on a newer build than where it was seen moves to VERIFIED_RESOLVED; a crash needs a quiet week on a newer build.
      */
-    fun recheck(rulesRun: Set<String>, stillFailing: Set<String>, build: String, subjects: Set<String>? = null): Int = synchronized(LOCK) {
-        var changed = 0; val t = now(); val current = Incident.buildNumber(build)
+    fun recheck(rulesRun: Set<String>, stillFailing: Set<String>, build: String, subjects: Set<String>? = null,
+                lineage: BuildLineage? = null): Int = synchronized(LOCK) {
+        var changed = 0; val t = now()
         val list = read().map { i ->
-            // F08: only a build KNOWN to be newer (higher CI number) can verify a fix; unknown or older builds never do.
-            val newer = current > 0 && current > (i.builds.maxOfOrNull { Incident.buildNumber(it) } ?: 0)
+            // R7.3: only a build from the approved line whose history contains every build where it was seen can verify a fix.
+            val newer = lineage?.descendsFrom(build, i.builds) == true
             val gone = subjects != null && i.subject.isNotBlank() && i.subject !in subjects
             val passed = i.rule in rulesRun && i.fingerprint !in stillFailing
             val next = when {

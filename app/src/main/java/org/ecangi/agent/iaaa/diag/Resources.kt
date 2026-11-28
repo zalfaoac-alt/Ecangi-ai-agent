@@ -28,7 +28,8 @@ object Resources {
         val mem = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }
         val battery = runCatching { (c.getSystemService(Context.BATTERY_SERVICE) as BatteryManager)
             .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).toLong() }.getOrNull()?.takeIf { it in 0..100 }
-        return usage { UsageLedger(File(c.filesDir, "usage.json")).day(LocalDate.now()) } + listOf(
+        return usage { UsageLedger(File(c.filesDir, "usage.json")).measuredDay(LocalDate.now()).let {
+            if (!it.complete) throw IllegalStateException(it.reason) else it.day } } + listOf(
             Value("network since boot (this app)", if (rx != null && tx != null) rx + tx else null, "bytes", if (rx != null && tx != null) Basis.MEASURED else Basis.UNAVAILABLE),
             Value("memory (PSS)", mem.totalPss.toLong(), "KB", Basis.MEASURED),
             Value("CPU time of this process", Process.getElapsedCpuTime(), "ms", Basis.MEASURED),

@@ -72,7 +72,7 @@ object Diagnostics {
         val sizes = if (daily) Resources.largeStores(Resources.storeFiles(c)) else emptyList()
         (found + sizes).forEach { store.record(it, build) }
         store.recheck(ran + if (daily) setOf("store-size") else emptySet(), (found + sizes).map { it.fingerprint }.toSet(), build,
-            subjects = (tasks.map { it.id } + goals.map { it.id }).toSet())
+            subjects = (tasks.map { it.id } + goals.map { it.id }).toSet(), lineage = BuildLineage.load(c))
         if (daily) prefs(c).edit().putString("resources", Resources.sample(c).joinToString("\n") { Resources.line(it) }).apply()
         if (daily || last == null) prefs(c).edit().putLong("lastCheck", System.currentTimeMillis()).apply()
     }.onFailure { e -> runCatching { store(c).record(Incident(Incident.fingerprint("diagnostics", "check-failed", e.javaClass.name),

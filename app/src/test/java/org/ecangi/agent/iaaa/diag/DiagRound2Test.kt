@@ -47,4 +47,28 @@ class DiagRound2Test {
         assertFalse(Sanitize.text(nested).contains("syn-secret-88"))
         assertFalse(Sanitize.text("https://user:syn-pass-99@host.example/x").contains("syn-pass-99"))
     }
+
+    /** R7.2: approval granted after the step started, and an expired one, judged on this step's own start time. */
+    @Test fun approvalTimesAreCheckedAgainstThisStepsStart() {
+        fun run(approvedAt: Long, startedAt: Long) = incidents(Task("a", "g", "o", State.COMPLETED,
+            listOf(forget(StepState.DONE, approvedAt = approvedAt).copy(startedAt = startedAt)))).filter { it.rule == "approval-evidence" }
+        assertEquals(Incident.Severity.P0, run(now - 1000, now - 5000).single().severity)                               // approved after start
+        assertEquals(Incident.Severity.P1, run(now - ExecutionPolicy.PER_OPERATION_VALID_MS - 10, now).single().severity)  // expired
+        assertTrue(run(now - 60_000, now - 30_000).isEmpty())                                                          // valid
+    }
+
+    /** R7.2: only this step's own owner confirmation excuses a blank hash (an interrupted run clears it by design). */
+    @Test fun ownConfirmationIsInsufficientEvidenceNotAViolation() {
+        val s = forget(StepState.EXECUTED, hash = false, approvedAt = null).copy(ownerConfirmed = true)
+        assertEquals(Incident.Cause.INSUFFICIENT_EVIDENCE, incidents(Task("a", "g", "o", State.COMPLETED, listOf(s))).single { it.rule == "approval-evidence" }.cause)
+    }
+
+    /** R7.5: incidents returned by the rules are sanitized too, with a stable fingerprint. */
+    @Test fun returnedIncidentsAreSanitizedAndKeepTheirIdentity() {
+        val f = (1..10).map { org.ecangi.agent.iaaa.selfimprove.FailureLog.Event(now - it, org.ecangi.agent.iaaa.selfimprove.FailureLog.Kind.TOOL_FAILURE,
+            """{"token":"syn-tok-55"}""", "x") }
+        val a = IntegrityRules.run(IntegrityRules.Input(emptyList(), emptyList(), f, now, now)).incidents.single()
+        val b = IntegrityRules.run(IntegrityRules.Input(emptyList(), emptyList(), f, now, now)).incidents.single()
+        assertFalse((a.title + a.observed + a.evidence + a.expected).contains("syn-tok-55")); assertEquals(a.fingerprint, b.fingerprint)
+    }
 }

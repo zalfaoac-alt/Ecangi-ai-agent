@@ -38,7 +38,7 @@ object TaskRunner {
             return store.apply(id, Event.NEEDS_APPROVAL, "${step.tool}: runs only while you are using the phone")?.let { Outcome.WAITING_APPROVAL } ?: Outcome.NOTHING
 
         val started = store.apply(id, Event.START, step.title, guard = { it == task }) { t ->
-            t.copy(lease = workerId, leaseAt = env.now, steps = t.steps.mapIndexed { i, s -> if (i == t.next) s.copy(state = StepState.RUNNING, attempts = s.attempts + 1) else s })
+            t.copy(lease = workerId, leaseAt = env.now, steps = t.steps.mapIndexed { i, s -> if (i == t.next) s.copy(state = StepState.RUNNING, attempts = s.attempts + 1, startedAt = env.now) else s })
         } ?: return Outcome.NOTHING
         val attempts = started.current!!.attempts
 
@@ -133,7 +133,7 @@ object TaskRunner {
     fun resolveUnknown(store: ExecutionStore, id: String, happened: Boolean): Boolean = store.apply(id,
         if (happened) Event.OWNER_CONFIRMED_DONE else Event.OWNER_RETRY, if (happened) "he confirmed it happened" else "he asked to run it again") { t ->
         t.copy(next = if (happened) t.next + 1 else t.next, steps = t.steps.mapIndexed { i, s ->
-            if (i != t.next) s else if (happened) s.copy(state = StepState.EXECUTED, verified = null) else s.copy(state = StepState.PENDING) })
+            if (i != t.next) s else if (happened) s.copy(state = StepState.EXECUTED, verified = null, ownerConfirmed = true) else s.copy(state = StepState.PENDING) })
     } != null
 
     /**
