@@ -101,7 +101,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
                 LongTaskAction.PAUSE -> store.apply(task.id, Event.PAUSE, "paused by the owner")
                 LongTaskAction.RESUME -> store.apply(task.id, Event.RESUME, "resumed by the owner")
                 LongTaskAction.CANCEL -> store.apply(task.id, Event.CANCEL, "cancelled by the owner")
-                LongTaskAction.DELETE -> if (!store.delete(task.id)) problem = "لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها."
+                LongTaskAction.DELETE -> if (!store.delete(task.id)) problem = "لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها، أو هي دليل الخطة الحالية لهدف."
                 LongTaskAction.CONFIRM -> store.note(task.id, "result confirmed by the owner") { it.copy(resultConfirmed = true) }
             }
             ExecutionTasks.schedule(context)

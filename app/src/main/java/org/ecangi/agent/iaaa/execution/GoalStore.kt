@@ -61,7 +61,7 @@ class GoalStore(private val file: File, private val now: () -> Long = System::cu
         val g = goal.copy(updated = now(), created = goal.created.takeIf { it > 0 } ?: now())
         val rest = read().filterNot { it.id == g.id }
         val kept = rest.filter { it.status == Status.ACTIVE || it.status == Status.OVERDUE || it.status == Status.REVIEW } +
-            rest.filterNot { it.status == Status.ACTIVE || it.status == Status.OVERDUE }.takeLast(MAX_GOALS)
+            rest.filterNot { it.status == Status.ACTIVE || it.status == Status.OVERDUE || it.status == Status.REVIEW }.takeLast(MAX_GOALS)
         write(kept + g); g
     }
 

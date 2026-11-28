@@ -92,4 +92,27 @@ class ExecutionStoreTest {
         val v2 = s.replacePlan(listOf(ExecutionStore.Spec("c", steps(), TaskOrder.NORMAL, emptyList())), "o", "G", 2, null) { false }!!
         assertEquals(State.CANCELLED, s.get(v1[1].id)!!.state); assertEquals(2, s.get(v2[0].id)!!.planVersion)
     }
+
+    /** PR #8 A-01: the store itself refuses to start a task whose earlier task is not done and proven. */
+    @Test fun theStoreRefusesToStartATaskThatIsNotReady() {
+        val s = store()
+        val made = s.createAll(listOf(ExecutionStore.Spec("a", steps(), TaskOrder.NORMAL, emptyList()),
+            ExecutionStore.Spec("b", steps(), TaskOrder.NORMAL, listOf(0))), "o", "G", 1, null) { false }
+        assertNull(s.apply(made[1].id, Event.START, "worker"))
+        assertNotNull(s.apply(made[0].id, Event.START, "worker"))
+    }
+
+    /** PR #8 A-07 + review: the current plan's evidence is kept and protected; replaced plans' evidence is not kept forever. */
+    @Test fun goalEvidenceIsKeptButBounded() {
+        val s = store()
+        val v1 = s.createAll(listOf(ExecutionStore.Spec("a", steps(), TaskOrder.NORMAL, emptyList())), "o", "G", 1, null) { false }
+        s.apply(v1[0].id, Event.CANCEL, "x")
+        val v2 = s.replacePlan(listOf(ExecutionStore.Spec("b", steps(), TaskOrder.NORMAL, emptyList())), "o", "G", 2, null) { false }!!
+        s.apply(v2[0].id, Event.CANCEL, "x")
+        assertFalse(s.delete(v2[0].id))                                     // current plan: protected
+        assertTrue(s.delete(v1[0].id))                                      // replaced plan: he may delete it
+        repeat(ExecutionStore.MAX_FINISHED + 3) { s.create("n$it", "o", steps()).also { t -> s.apply(t.id, Event.CANCEL, "x") } }
+        assertNotNull(s.get(v2[0].id))
+        assertNull(s.replacePlan(listOf(ExecutionStore.Spec("c", steps(), TaskOrder.NORMAL, emptyList())), "o", "G", 2, null) { false })  // stale version
+    }
 }

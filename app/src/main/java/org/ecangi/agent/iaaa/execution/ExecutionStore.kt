@@ -43,6 +43,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         const val MAX_OUTPUT = 2000
         const val MAX_AUDIT = 200
         const val MAX_FINISHED = 30
+        const val GOAL_RETENTION = 90L * 24 * 60 * 60_000
         private val LOCK = Any()
         fun clean(text: String, max: Int) = if (SecretFilter.isSecret(text)) "[hidden: looked like a secret]" else text.take(max)
     }
@@ -65,7 +66,11 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
     /** Finished tasks beyond the last MAX_FINISHED are dropped, except those a live task still depends on (audit T7-001). */
     private fun prune(all: List<Task>): List<Task> {
         val needed = all.filterNot { it.state.terminal }.flatMap { it.dependsOn }.toSet()
-        val done = all.filter { it.state.terminal && it.id !in needed && it.goalId.isBlank() }
+        val latest = all.filter { it.goalId.isNotBlank() }.groupBy { it.goalId }.mapValues { (_, ts) -> ts.maxOf { it.planVersion } }
+        val old = now() - GOAL_RETENTION
+        // Evidence of a goal's current plan is kept (repair and review need it), but not forever and not for replaced plans.
+        val done = all.filter { it.state.terminal && it.id !in needed &&
+            (it.goalId.isBlank() || it.planVersion < (latest[it.goalId] ?: 0) || it.updated < old) }
         return all - done.dropLast(MAX_FINISHED).toSet()
     }
 
@@ -125,7 +130,9 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
 
     fun delete(id: String): Boolean = synchronized(LOCK) {
         val before = read()
-        if (before.any { it.id == id && it.goalId.isNotBlank() }) return@synchronized false
+        val target = before.firstOrNull { it.id == id }
+        if (target != null && target.goalId.isNotBlank() &&
+            target.planVersion >= before.filter { it.goalId == target.goalId }.maxOf { it.planVersion }) return@synchronized false
         if (before.any { !it.state.terminal && id in it.dependsOn }) return@synchronized false   // a live task still needs it
         val after = before.filterNot { it.id == id && it.state.terminal }
         if (after.size == before.size) false else { write(after); true }
