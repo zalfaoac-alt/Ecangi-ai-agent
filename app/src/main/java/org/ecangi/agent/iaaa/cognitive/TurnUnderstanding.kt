@@ -80,7 +80,15 @@ internal object TurnUnderstanding {
             "(?<!\\p{L})(?:مسود[هة]|صياغ[هة]|نموذج رسال[هة])(?!\\p{L})"
     )
     private val creationVerb = cue("^(?:please\\s+)?(?:write|draft|rédige|écris|اكتب|صغ)(?=\\s|$)")
-    private val transmission = cue("\\b(?:send|open|addressed|to|pour envoyer|à)\\b|(?:ابعت|ابعث|ارسل|واتساب)|\\bwhatsapp\\b")
+    private const val POLITE = "(?:(?:please|(?:can|could|would) you|peux-tu|pouvez-vous|من فضلك|لو سمحت|ممكن|fik|fina)\\s+)*"
+    private val compose = cue("^$POLITE(?:send|text|message|whatsapp|email|compose|open|prepare|envoie|écris|ouvre|prépare|" +
+        "ابعت|ابعث|ارسل|راسل|جهز(?:لي)?|حضر(?:لي)?|افتح|(?:7ad+er|ja[h]+ez)(?:le|li)?)(?!\\p{L})")
+    private val wake = cue("^$POLITE(?:set|wake|réveille-moi|mets|اضبط(?:لي)?|حط(?:لي)?|فيقني|صحيني|نبهني|" +
+        "fay[iye]*2n[ei]|fa[yij]+e2n[ei]|na[bp]+ehn[ei])(?!\\p{L})")
+    private val timer = cue("^$POLITE(?:set|start|need|i (?:need|want)|mets|démarre|lance|شغل|اضبط|حط(?:لي)?|" +
+        "بدي|اريد|7ot(?:le|li)?|badd?[ei])(?!\\p{L})")
+    private val duration = cue("\\b(?:second(?:e)?s?|minutes?|mins?|hours?|heures?|da2i2a|d2ayi2|se3a)\\b|دقيق[هة]|دقائق|ثاني[هة]|ساع[هة]")
+    private val nearbyRequest = cue("^(?:where|is there|show me|find|où|trouve|اين|وين|دلني|لاقيل?ي|wen|wein|wayn)(?!\\p{L})")
     private val fileRead = cue(
         "^(?:(?:please|could you|peux-tu|من فضلك|ممكن)\\s+)*(?:read|look (?:at|in)|summari[sz]e|extract|" +
             "lis|lire|résume|اقرا(?:لي)?|لخص(?:لي)?|شوف|e?2ra(?:li)?|la[5k]+es)\\s+[^\\n؟?]{0,180}" +
@@ -114,7 +122,8 @@ internal object TurnUnderstanding {
         "^(?:if|suppose|imagine|si|(?:law|iza|eza) (?:ana|enta|ente|howwe|hiyye)|لو|اذا|افترض|تخيل)(?!\\p{L})"
     )
     private val actionInquiry = cue(
-        "^(?:how (?:do|can|does)|what (?:is|does)|why|comment|qu['’]est-ce|كيف|شو (?:هو|يعني)|ما (?:هو|هي))\\b"
+        "^(?:how|what (?:is|does)|why|do you know|can i|could i|tell me how|comment|qu['’]est-ce|" +
+            "كيف|شو (?:هو|يعني)|ما (?:هو|هي)|kif|shu ya3ne)(?!\\p{L})"
     )
     private val actionNegation = cue(
         "^(?:do not|don['’]t|never|no|ne|n['’]|non|(?:la|ma)\\s+t[\\p{L}\\d]+|mish|لا|ما|مش|بلا)(?!\\p{L})"
@@ -199,10 +208,14 @@ internal object TurnUnderstanding {
 
     private fun phoneTool(question: String, q: String): String? {
         if (actionNegation.containsMatchIn(q)) return null
-        if (PhoneIntents.asksNearMe(question)) return "find_nearby"
+        if (PhoneIntents.asksNearMe(question) && (q.endsWith('?') || q.endsWith('؟') || nearbyRequest.containsMatchIn(q)))
+            return "find_nearby"
         if (actionInquiry.containsMatchIn(q)) return null
         val owner = PhoneIntents.Owner(question)
-        if (PhoneIntents.ownerAsked("compose_message", owner) && transmission.containsMatchIn(q)) return "compose_message"
-        return listOf("set_alarm", "set_timer").firstOrNull { PhoneIntents.ownerAsked(it, owner) }
+        if (compose.containsMatchIn(q) && PhoneIntents.ownerAsked("compose_message", owner)) return "compose_message"
+        if (wake.containsMatchIn(q) && PhoneIntents.ownerAsked("set_alarm", owner)) return "set_alarm"
+        if ((timer.containsMatchIn(q) || duration.containsMatchIn(q) && Regex("\\bplease[.!]?$").containsMatchIn(q)) &&
+            PhoneIntents.ownerAsked("set_timer", owner)) return "set_timer"
+        return null
     }
 }
