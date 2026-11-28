@@ -19,6 +19,10 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         /** Pure: the longest a piece may take before it is treated as stuck (speech ~15 characters/second, ×2 + 4 s). */
         fun deadline(text: String): Long = 4_000L + text.length * 1000L * 2 / 15
 
+        internal fun localVoices(voices: Set<android.speech.tts.Voice>?) = voices.orEmpty()
+            .filter { !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
+            .sortedByDescending { it.quality }
+
         internal fun voiceTag(preferred: String, installed: List<String>): String? {
             val base = Locale.forLanguageTag(preferred).language
             return installed.firstOrNull { it.equals(preferred, true) }
@@ -147,7 +151,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
             "fr" -> "fr-FR"
             else -> if (language == VoiceSettings.Language.ARABIC) "ar" else "ar-LB"
         }
-        val installed = tts.voices.orEmpty().filter { !it.isNetworkConnectionRequired }.sortedByDescending { it.quality }
+        val installed = localVoices(tts.voices)
         val tag = voiceTag(preferred, installed.map { it.locale.toLanguageTag() }) ?: return false
         val chosen = installed.first { it.locale.toLanguageTag() == tag }
         if (tts.setVoice(chosen) != TextToSpeech.SUCCESS) return false

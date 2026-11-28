@@ -25,9 +25,16 @@ internal class RecordedVoiceRecognition(private val context: Context) {
         var overflow = false
     }
 
-    fun transcribe(pcm: ByteArray, languageTag: String, complete: (Result) -> Unit) {
+    fun transcribe(pcm: ByteArray, languageTag: String, complete: (Result) -> Unit) =
+        recognize(pcm, languageTag, VoiceSettings.recognition(context) == VoiceSettings.Recognition.LOCAL, 12_000, complete)
+
+    /** The probe supplies only artificial silence and runs while Android reports system microphone mute. */
+    fun probeSilence(languageTag: String, complete: (Result) -> Unit) =
+        recognize(ByteArray(BargeIn.RATE * 2), languageTag, VoiceSyntheticSttProbe.systemMuted(context), 4_000, complete)
+
+    private fun recognize(pcm: ByteArray, languageTag: String, allowed: Boolean, timeout: Long, complete: (Result) -> Unit) {
         stop()
-        if (Build.VERSION.SDK_INT < 33 || VoiceSettings.recognition(context) != VoiceSettings.Recognition.LOCAL) {
+        if (Build.VERSION.SDK_INT < 33 || !allowed) {
             pcm.fill(0)
             complete(Result(null, false))
             return
@@ -53,7 +60,7 @@ internal class RecordedVoiceRecognition(private val context: Context) {
             .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
             .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, BargeIn.RATE)
             .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
-        main.postDelayed({ finish(session, Result(null, session.pipe.drained(), SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) }, 12_000)
+        main.postDelayed({ finish(session, Result(null, session.pipe.drained(), SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) }, timeout)
         try {
             engine.setRecognitionListener(listener(session))
             engine.startListening(request)

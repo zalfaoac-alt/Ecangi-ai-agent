@@ -20,6 +20,9 @@ class SpeechDetector private constructor(private val vad: VadWebRTC) : java.io.C
         const val FRAME = 320
     }
 
-    fun isSpeech(frame: ShortArray): Boolean = frame.size == FRAME && runCatching { vad.isSpeech(frame) }.getOrDefault(true)
+    internal fun classify(frame: ShortArray): Boolean? =
+        frame.takeIf { it.size == FRAME }?.let { runCatching { vad.isSpeech(it) }.getOrNull() }
+
+    fun isSpeech(frame: ShortArray): Boolean = frame.size == FRAME && (classify(frame) ?: true)
     override fun close() = runCatching { vad.close() }.let { }
 }

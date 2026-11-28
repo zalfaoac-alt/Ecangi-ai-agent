@@ -21,7 +21,7 @@ object LocalRecognition {
     fun create(context: Context): SpeechRecognizer? =
         if (available(context)) runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }.getOrNull() else null
 
-    private fun request(tag: String) = android.content.Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+    internal fun request(tag: String) = android.content.Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
 
     /** true = Arabic installed on the phone, false = not available, null = this Android cannot tell (12). */

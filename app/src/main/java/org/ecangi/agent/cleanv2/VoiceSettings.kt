@@ -37,16 +37,12 @@ object VoiceSettings {
     }
 
     /** Pure: what to tell him when the microphone could not start (null = use the generic message). */
-    fun problem(code: Int): String? = when (code) {
-        ContinuousRecognizer.LOCAL_UNAVAILABLE -> "هذا الهاتف لا يملك تعرّفاً على الكلام يعمل على الهاتف فقط. افتح إيجل ← ⚙️ ← «🎤 الصوت» واختر «عبر Google»."
-        ContinuousRecognizer.LOCAL_LANGUAGE_MISSING -> "لغة التعرّف المختارة غير متوفرة على هالهاتف. شوف إعدادات الصوت لتغيير اللغة أو تحميلها."
-        else -> null
-    }
+    fun problem(code: Int): String? = VoiceRecovery.message(code)
 
     /** Pure: the line that tells him how his voice is handled right now. */
     fun label(r: Recognition, localAvailable: Boolean?): String = when {
         r == Recognition.CLOUD -> "التعرّف على الكلام: عبر الإنترنت (مثل Google؛ يُرسل الصوت أثناء الاستماع)"
-        localAvailable == false -> "التعرّف على الكلام: على الهاتف — اللغة المختارة غير متوفرة على هذا الهاتف. اختر «تحميل اللغة» أو «عبر Google»."
+        localAvailable == false -> "التعرّف على الكلام: على الهاتف — حزمة اللغة المختارة غير متوفرة. افتح «فحص جاهزية الصوت» لمعرفة السبب."
         else -> "التعرّف على الكلام: على الهاتف فقط (الصوت لا يخرج منه)"
     }
 }

@@ -20,6 +20,8 @@ import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.diag.Diagnostics
 import org.ecangi.agent.iaaa.diag.HealthReport
 import org.ecangi.agent.iaaa.diag.Incident
+import org.ecangi.agent.iaaa.diag.VoiceReadinessStore
+import org.ecangi.agent.cleanv2.VoiceReadinessReport
 
 /** Phase 5A: Eagle's own health — what it found, the evidence, what it cannot see; shared only when he taps it. */
 @Composable
@@ -27,10 +29,12 @@ fun HealthDialog(onClose: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext
     val scope = rememberCoroutineScope()
+    var voice by remember { mutableStateOf<VoiceReadinessReport?>(null) }
     var incidents by remember { mutableStateOf(emptyList<Incident>()) }
     var problem by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     suspend fun load() {
+        voice = withContext(Dispatchers.IO) { runCatching { VoiceReadinessStore.forApp(app).latest() }.getOrNull() }
         incidents = withContext(Dispatchers.IO) { runCatching { Diagnostics.store(app).all() } }
             .onFailure { problem = "تعذّر فتح سجل الصحة الآن (لم يتغيّر شيء)." }.getOrDefault(incidents)
     }
@@ -39,8 +43,10 @@ fun HealthDialog(onClose: () -> Unit) {
     val overall = HealthReport.overall(incidents, last, System.currentTimeMillis(), Diagnostics.exitCoverage())
 
     fun share(markdown: Boolean) {
-        val text = if (markdown) HealthReport.markdown(incidents, overall, Diagnostics.build, last, Diagnostics.exitCoverage(), Diagnostics.resources(app))
-            else HealthReport.json(incidents, overall, Diagnostics.build, last)
+        val text = if (markdown) HealthReport.markdown(incidents, overall, Diagnostics.build, last, Diagnostics.exitCoverage(), Diagnostics.resources(app)) +
+            (voice?.let { "\n\n## Voice readiness\n${it.text()}" }.orEmpty())
+            else org.json.JSONObject(HealthReport.json(incidents, overall, Diagnostics.build, last))
+                .put("voiceReadiness", voice?.json()).toString(2)
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, text), "مشاركة تقرير الصحة"))
     }
@@ -53,6 +59,10 @@ fun HealthDialog(onClose: () -> Unit) {
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 HealthReport.coverage(Diagnostics.exitCoverage()).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Text(Diagnostics.resources(app), style = MaterialTheme.typography.bodySmall)
+                voice?.let {
+                    Text("آخر فحص جاهزية الصوت · ${it.locale.recognitionTag}", style = MaterialTheme.typography.titleSmall)
+                    Text(it.summary(), style = MaterialTheme.typography.bodySmall)
+                }
                 // Stacked, not in a Row: narrow screens hid the third button before.
                 TextButton(enabled = !busy, onClick = { scope.launch { busy = true
                     withContext(Dispatchers.IO) { Diagnostics.check(app, daily = true) }; load(); busy = false } }) { Text("افحص الآن") }

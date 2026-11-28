@@ -11,6 +11,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.LocalRecognition
 import org.ecangi.agent.cleanv2.VoiceMetrics
+import org.ecangi.agent.cleanv2.VoiceSttCapabilities
+import org.ecangi.agent.cleanv2.VoiceReadinessReport
 import org.ecangi.agent.cleanv2.VoiceSettings
 import org.ecangi.agent.cleanv2.VoiceSettings.Answer
 import org.ecangi.agent.cleanv2.VoiceSettings.Recognition
@@ -26,17 +28,32 @@ fun VoiceSettingsDialog(onClose: () -> Unit) {
     var language by remember { mutableStateOf(VoiceSettings.language(context)) }
     var approveCloud by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
-    LaunchedEffect(language) { LocalRecognition.check(context, language.recognitionTag) { local = it } }
+    var showReadiness by remember { mutableStateOf(false) }
+    LaunchedEffect(language, showReadiness) {
+        if (!showReadiness) {
+            val pack = VoiceSttCapabilities.query(context, language.recognitionTag).rows(language.recognitionTag).last()
+            local = when (pack.status) {
+                VoiceReadinessReport.Status.PASS -> true
+                VoiceReadinessReport.Status.FAIL, VoiceReadinessReport.Status.UNSUPPORTED -> false
+                else -> null
+            }
+        }
+    }
+    if (showReadiness) {
+        VoiceReadinessDialog { showReadiness = false }
+        return
+    }
     AlertDialog(onDismissRequest = onClose, title = { Text("الصوت / Voice") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(VoiceSettings.label(rec, local), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { showReadiness = true }) { Text("فحص جاهزية الصوت") }
                 Row {
                     FilterChip(rec == Recognition.LOCAL, { rec = Recognition.LOCAL; VoiceSettings.setRecognition(context, rec) }, { Text("على الهاتف") })
                     Spacer(Modifier.width(8.dp))
                     FilterChip(rec == Recognition.CLOUD, { if (rec != Recognition.CLOUD) approveCloud = true }, { Text("عبر Google") })
                 }
-                if (rec == Recognition.LOCAL && local == false) TextButton(onClick = {
+                if (rec == Recognition.LOCAL && local != true) TextButton(onClick = {
                     note = if (LocalRecognition.download(context, language.recognitionTag)) "طلبت من الهاتف تحميل اللغة؛ قد يأخذ دقائق." else "هذا الهاتف لا يسمح بتحميلها من هنا."
                 }) { Text("تحميل اللغة للهاتف") }
                 if (note.isNotBlank()) Text(note)

@@ -68,7 +68,7 @@ class ContinuousRecognizer(
     private val local get() = locallyCaptured
     private var lastPartial = ""
     private var engineLocal: Boolean? = null
-    /** "ar-LB" first; a phone without it falls back to "ar", then to its own language. */
+    /** Locale is fixed by the user for the lifetime of this recognizer. */
     private var language: String? = preferredLanguage
     private var attempt = 0L
     private var locallyCaptured = true
@@ -193,17 +193,19 @@ class ContinuousRecognizer(
             if (finalOnError && partial.isNotBlank()) onText(partial)
             if (!live()) return
             onSpeaking(false)   // an error also ends "he is talking" (some engines never send end-of-speech)
-            if (source != null) { releaseSource(); restart(150, fresh = true); return }   // the hand-off failed: the mic takes over
-            if (!isSilence(error)) {
-                failures++
-                if (failures == 3 && shouldRestart(error)) VoiceDiagnostics.report(context, VoiceDiagnostics.Event.RETRIES, error)
+            if (isLanguage(error) || error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                stop(); onFatal(error); return
             }
-            when {
-                shouldRestart(error) && failures <= MAX_FAILURES -> restart(if (isSilence(error)) 150 else retryDelay(failures), fresh = !isSilence(error))
-                // Lebanese not available → Arabic; never on to another language without telling him.
-                isLanguage(error) && language == "ar-LB" -> { language = nextLanguage(language); restart(300, fresh = true) }
-                isLanguage(error) -> { stop(); onFatal(if (local) LOCAL_LANGUAGE_MISSING else error) }
-                else -> { stop(); onFatal(error) }
+            if (source != null) { releaseSource(); restart(150, fresh = true); return }
+            if (isSilence(error)) { restart(150, fresh = false); return }
+            failures++
+            val retry = if (local) VoiceRecovery.retryLocal(error, failures)
+                else shouldRestart(error) && failures <= MAX_FAILURES
+            if (retry) {
+                if (failures >= 2) VoiceDiagnostics.report(context, VoiceDiagnostics.Event.RETRIES, error)
+                restart(retryDelay(failures), fresh = true)
+            } else {
+                stop(); onFatal(error)
             }
         }
     }
