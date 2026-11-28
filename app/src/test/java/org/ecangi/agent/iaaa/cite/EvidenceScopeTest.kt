@@ -78,6 +78,30 @@ class EvidenceScopeTest {
         }
     }
 
+    @Test fun aCalculatorRequestForTodaysRateKeepsPublicEvidenceAvailable() {
+        val question = "use the calculator to convert 100 USD at today's rate"
+        val scope = EvidenceScope.resolve(question)
+        assertEquals(EvidenceScope.OUTSIDE, scope)
+        assertEquals(ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.route(question, false, false))
+        assertTrue(scope.permits("web_search"))
+        assertTrue(scope.permits("read_web_page"))
+    }
+
+    @Test fun suppliedTableRetainsAnalysisWithoutStartingExternalResearch() {
+        val question = "analyse this table only from the data\n" +
+            "| Month | Orders |\n| --- | ---: |\n| May | 80 |\n| June | 100 |"
+        val scope = EvidenceScope.resolve(question)
+        assertEquals(EvidenceScope.SUPPLIED, scope)
+        assertEquals(ResearchNeed.Route.CHAT, ResearchNeed.route(question, false, false))
+        assertFalse(DeepAnalysis.isDeep(question))
+        assertFalse(scope.permits("web_search"))
+        assertFalse(scope.permits("read_web_page"))
+        val method = DeepAnalysis.systemFor(question, JSONArray())
+        assertEquals(1, method.length())
+        assertEquals("system", method.getJSONObject(0).getString("role"))
+        assertEquals(DeepAnalysis.SUPPLIED_METHOD, method.getJSONObject(0).getString("content"))
+    }
+
     private class Provider(private vararg val turns: ModelTurn) : LLMProvider {
         val choices = mutableListOf<String>()
         val definitions = mutableListOf<Set<String>>()
