@@ -14,16 +14,18 @@ object AuditRunner {
     data class Report(val results: List<Result>) {
         val complete: Boolean get() = results.map { it.domain }.toSet() == Domain.values().toSet() &&
             results.map { it.id }.distinct().size == results.size &&
-            results.none { it.id.isBlank() || it.detail.isBlank() || it.status == Status.UNKNOWN || it.status == Status.NOT_TESTED }
+            results.none { !validId(it.id) || it.durationMs < 0 || it.detail.isBlank() || it.status == Status.UNKNOWN || it.status == Status.NOT_TESTED }
         val healthy: Boolean get() = complete && results.all { it.status == Status.PASS }
     }
+
+    private fun validId(id: String): Boolean = id.isNotBlank() && !id.trim().startsWith("missing:", ignoreCase = true) && id == id.trim()
 
     fun run(probes: List<Probe>, timeoutMs: Long = 5000): Report {
         require(timeoutMs in 1..60000)
         val worker = java.util.concurrent.Executors.newSingleThreadExecutor { task -> Thread(task, "eagle-audit-probe").apply { isDaemon = true } }
         var timedOut = false
         try {
-        require(probes.all { it.id.isNotBlank() })
+        require(probes.all { validId(it.id) })
         require(probes.map { it.id }.distinct().size == probes.size)
         val results = Domain.values().flatMap { domain ->
             val registered = probes.filter { it.domain == domain }
@@ -50,8 +52,9 @@ object AuditRunner {
                     if (e is java.util.concurrent.CancellationException || e is InterruptedException) throw e
                     Evidence(Status.UNKNOWN, "Probe failed: " + e.javaClass.simpleName)
                 }
-                val checked = if (evidence.detail.isBlank()) Evidence(Status.UNKNOWN, "No evidence supplied") else evidence
-                Result(probe.id, domain, checked.status, Sanitize.text(checked.detail, 500), (System.nanoTime() - started) / 1_000_000)
+                val sanitized = Sanitize.text(evidence.detail, 500)
+                val checked = if (sanitized.isBlank()) Evidence(Status.UNKNOWN, "No evidence supplied") else Evidence(evidence.status, sanitized)
+                Result(probe.id, domain, checked.status, checked.detail, (System.nanoTime() - started) / 1_000_000)
             }
         }
         return Report(results)
