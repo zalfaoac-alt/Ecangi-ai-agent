@@ -7,7 +7,7 @@ import org.json.JSONObject
 
 /** Local audit only. Historical incidents are evidence of a recorded fault, not proof of current failure. */
 object ComprehensiveAudit {
-    fun isCommand(text: String): Boolean = text.trim().trimEnd('.', '!', '؟', '?').trim().lowercase(java.util.Locale.ROOT) in setOf(
+    fun isCommand(text: String): Boolean = text.trim().trimEnd('.', '!').trim().lowercase(java.util.Locale.ROOT) in setOf(
         "الفحص الذاتي الشامل", "ابدأ الفحص الذاتي الشامل", "افحص نفسك", "افحص نفسك بالكامل", "run comprehensive self-audit", "run self-audit", "lance un auto-audit complet")
 
     @Synchronized
@@ -30,7 +30,7 @@ object ComprehensiveAudit {
         val prefs = context.getSharedPreferences("eagle_diag", Context.MODE_PRIVATE)
         val at = prefs.getLong("comprehensiveAt", 0)
         if (!isCurrent(prefs.getString("comprehensiveBuild", null), Diagnostics.build, at, System.currentTimeMillis())) return null
-        return prefs.getString("comprehensiveReport", null)
+        return prefs.getString("comprehensiveReport", null)?.takeIf { it.isNotBlank() }
     }
 
     internal fun isCurrent(savedBuild: String?, build: String, at: Long, now: Long): Boolean =
