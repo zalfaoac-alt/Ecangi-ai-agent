@@ -59,7 +59,7 @@ fun HealthDialog(onClose: () -> Unit) {
                 TextButton(onClick = { share(true) }) { Text("مشاركة التقرير (لـ ChatGPT / Claude / Codex)") }
                 TextButton(onClick = { share(false) }) { Text("مشاركة بصيغة JSON") }
             }
-            val open = incidents.filter { it.open }.sortedWith(compareBy<Incident> { it.severity }.thenByDescending { it.lastSeen })
+            val open = openFirst(incidents)
             if (open.isEmpty()) item { Text("لا حوادث مفتوحة.") }
             items(open, key = { it.fingerprint }) { i ->
                 Column(Modifier.padding(top = 10.dp)) {
@@ -71,3 +71,7 @@ fun HealthDialog(onClose: () -> Unit) {
         }
     }, confirmButton = { TextButton(onClick = onClose) { Text("إغلاق") } })
 }
+
+/** Open incidents, most severe first, newest first within a severity (resolved ones are only counted in the report). */
+internal fun openFirst(incidents: List<Incident>) = incidents.filter { it.open }
+    .sortedWith(compareBy<Incident> { it.severity }.thenByDescending { it.lastSeen })

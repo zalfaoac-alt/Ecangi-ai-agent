@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
 /** Phase 5A: the daily self-check on the app's existing WorkManager (no second scheduler; Doze-friendly; no network). */
 class DiagnosticsWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     companion object {
-        private const val WORK = "eagle-daily-self-check"
+        internal const val WORK = "eagle-daily-self-check"
         fun schedule(context: Context) = runCatching {
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP,
                 PeriodicWorkRequestBuilder<DiagnosticsWorker>(24, TimeUnit.HOURS).build())
