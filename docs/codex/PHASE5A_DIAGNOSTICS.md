@@ -161,7 +161,14 @@ Every batch follows these rules:
 - CI (with authorization): Detekt on a baseline, `lintDebug`, and the LeakCanary instrumentation test.
 - Deliver `docs/PHASE5A_RESULTS.md` covering all 21 items of directive §12, honestly marked IMPLEMENTED, TESTED, VERIFIED or PENDING. Physical-device verification is the owner's.
 
-## 5. Needs the owner's approval before D1, D6
+## 5. Owner's approval — GRANTED 2026-11-28 15:14 (he delegated the decision to Claude: «أنت الخبير… أريد أن يكون كل شيء أفضل ممكن»)
+Authorized, to be quoted in the commits that use them: (1) `app/build.gradle.kts` BuildConfig edit for GIT_SHA/version;
+(2) test-only `com.squareup.okhttp3:mockwebserver:4.12.0` (testImplementation) and LeakCanary instrumentation
+(androidTestImplementation only, version verified for Kotlin 2.0.21/AGP); (3) `.github` CI additions: Detekt with a
+baseline (non-blocking for existing code, blocking for new findings), `lintDebug` report, the leak test in the emulator job.
+Nothing else in frozen files. The original list follows for reference.
+
+### Items covered by this approval
 
 1. Editing `app/build.gradle.kts` for `BuildConfig` (build SHA).
 2. Test-only dependencies: OkHttp `mockwebserver:4.12.0` (`testImplementation`) and LeakCanary instrumentation (`androidTestImplementation`). Neither reaches his phone.
