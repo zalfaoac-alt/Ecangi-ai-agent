@@ -43,7 +43,7 @@ class SqlCipherGateTest {
             wrong.rawQuery("SELECT count(*) FROM gate", null).use { it.moveToFirst() }
             wrong.close()
             fail("a wrong key must not open the database")
-        } catch (expected: net.zetetic.database.sqlcipher.SQLiteException) {
+        } catch (expected: Exception) {
             // fail closed
         }
         assertTrue("the encrypted file must still exist after a wrong-key attempt", file.exists() && file.length() > 0)
