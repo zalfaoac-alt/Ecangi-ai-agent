@@ -129,3 +129,87 @@ No holdout scenario or expected outcome was edited.
 3. Tap «افحص الآن». The status should become «سليم» or show the incidents found.
 4. Tap «مشاركة التقرير» and send it to ChatGPT. The report must contain no key, password or personal text.
 5. The next day, open the screen again: «آخر فحص» must be within 26 h.
+
+## Round 2: ChatGPT's second audit (R7.1–R7.5)
+
+**Decision received:** CONDITIONAL PASS, merge not approved.
+
+**Commits:**
+- `f2d981b`: tests only, run against the unchanged code.
+- `6a0f215`: the corrections.
+- This document update.
+
+### Baseline reproduced first (run 46160811570, commit `f2d981b`)
+
+Four tests were written before any production change and run against the unchanged code. All four **failed**, as the auditor found:
+- `noStartEvidenceIsInsufficientEvidence` (R7.2)
+- `anotherStepsUncertaintyDoesNotExcuseThisOne` (R7.2)
+- `eachDependencyIsJudgedOnItsOwn` (R7.4)
+- `escapedAndNestedSecretsAreRedacted` (R7.5)
+
+R7.1 and R7.3 needed new seams: the ledger read outcome and the build lineage. Their tests were written with the fix.
+
+### After correction (run 46161184618, commit `6a0f215`)
+
+| Gate | Result |
+|---|---|
+| Holdout `DiagHoldoutTest` | 32/32 |
+| `DiagRound2Test` | 7/7 |
+| `BuildLineageTest` | 3/3 |
+| `UsageLedgerReadTest` | 2/2 |
+| Full suite | 1146 tests, 0 failures, 0 errors |
+| Quality Gate | pass |
+| Lint | 0 errors (24 warnings) |
+| APK SHA-256 | `0a2ae0ba884dcaa5124341c0f99c9f8907439746312e10464708e4ea8c817b8f` |
+| Lineage asset in the APK | 501 lines: the ref plus 500 commit ids |
+
+The holdout inputs and expected outcomes are unchanged.
+
+### What each correction does
+
+**R7.1: usage ledger.**
+- `UsageLedger.measuredDay` returns whether the day's count is complete.
+- It is **not** complete when the ledger is unreadable, or when it was reset earlier the same day.
+- The existing recovery is kept: a damaged file is set aside and counting restarts.
+- An incomplete count is reported as UNAVAILABLE.
+- The integration test uses a real truncated ledger file.
+
+**R7.2: approval evidence.**
+- Approval is now bound to the step itself. `Step.startedAt` is set at START, and `Step.ownerConfirmed` is set only when the owner confirms that an uncertain run of **that** step happened.
+
+| Situation | Result |
+|---|---|
+| No start time recorded for the step | INSUFFICIENT_EVIDENCE |
+| Approval timestamp later than the start | P0 |
+| Approval older than the validity window at start | P1 (expired) |
+| Blank approval hash, and the owner confirmed this step's uncertain run | INSUFFICIENT_EVIDENCE |
+| Blank approval hash, with only another step's UNCERTAIN event in the audit | Violation (the other event no longer excuses it) |
+
+**R7.3: build lineage.**
+- The run number is no longer trusted as proof of a newer build.
+- CI checks out 500 commits of history and writes the Git ref plus the last 500 commit ids into the APK. The file is not committed.
+- A fix is verified only when both conditions hold:
+  - the running build comes from `refs/heads/phase8/work`;
+  - its history contains every build where the incident was seen.
+- These never verify a fix: a downgrade, a side branch, a local build, or an unknown origin.
+
+**R7.4: dependencies.**
+- Each dependency is judged on its own.
+- A pruned dependency counts as missing evidence and never hides a violation by another one.
+
+**R7.5: redaction.**
+- `Sanitize` now covers:
+  - escaped (`\"`) and nested JSON credentials, including escaped quotes inside values;
+  - URL credentials.
+- Incidents are sanitized wherever they are produced: returned by the rules, returned by `IncidentStore.record`, stored, and exported.
+- Fingerprints stay stable.
+
+### Still open
+
+These stay explicitly open until independently verified:
+- R6 performance measurements.
+- The emulator run, which happens on the `phase8/work` merge.
+- Verification on the physical device.
+- Detekt and LeakCanary.
+
+The first build that can auto-verify a fix is the first `phase8/work` build after merge. Builds of this branch are side-branch builds, correctly untrusted.
