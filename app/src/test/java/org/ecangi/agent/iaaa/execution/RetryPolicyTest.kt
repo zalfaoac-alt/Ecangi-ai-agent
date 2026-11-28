@@ -30,4 +30,13 @@ class RetryPolicyTest {
         assertEquals(Event.RESOURCE_MISSING, RetryPolicy.eventFor(Kind.RESOURCE, 99))   // waiting does not use up tries
         assertEquals(Event.GIVE_UP, RetryPolicy.eventFor(Kind.PERMANENT, 1))
     }
+
+    /** Audit P8-007: only the network wakes a task waiting for the network; other waits are rechecked by time. */
+    @Test fun aWaitingTaskResumesOnlyWhenWhatItWaitsForIsBack() {
+        assertTrue(RetryPolicy.resourceBack("UnknownHostException: api.x", networkUp = true, waitedMillis = 0))
+        assertFalse(RetryPolicy.resourceBack("UnknownHostException: api.x", networkUp = false, waitedMillis = 99 * 60_000L))
+        assertFalse(RetryPolicy.resourceBack("storage full (ENOSPC)", networkUp = true, waitedMillis = 60_000))
+        assertTrue(RetryPolicy.resourceBack("storage full (ENOSPC)", networkUp = false, waitedMillis = RetryPolicy.RECHECK_MILLIS))
+        assertFalse(RetryPolicy.resourceBack("accessibility service is off", networkUp = true, waitedMillis = 0))
+    }
 }

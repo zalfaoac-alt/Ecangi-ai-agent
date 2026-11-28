@@ -28,9 +28,11 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val store = ExecutionTasks.store(ctx)
         try {
             TaskRunner.recover(store, System.currentTimeMillis(), alive = id.toString())
-            // Tasks waiting for the network go back in line only when it is really there.
-            if (networkUp(ctx)) store.all().filter { it.state == State.WAITING_FOR_RESOURCE }
-                .forEach { store.apply(it.id, TaskMachine.Event.RESOURCE_BACK, "network back") }
+            // A waiting task goes back in line only when what it waits for is back (the network really working, or a recheck).
+            val net = networkUp(ctx); val now = System.currentTimeMillis()
+            store.all().filter { it.state == State.WAITING_FOR_RESOURCE &&
+                RetryPolicy.resourceBack(it.current?.output.orEmpty(), net, now - it.updated) }
+                .forEach { store.apply(it.id, TaskMachine.Event.RESOURCE_BACK, "resource back") }
             val tried = mutableSetOf<String>(); var moved = false
             var budget = MAX_STEPS_PER_RUN
             while (budget-- > 0) {
@@ -53,6 +55,9 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
     private fun networkUp(ctx: Context): Boolean = runCatching {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        cm.getNetworkCapabilities(cm.activeNetwork)?.let { c ->
+            // Audit P8-006: "validated" means Android has checked the internet really answers (not a dead Wi-Fi).
+            c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) } == true
     }.getOrDefault(false)
 }

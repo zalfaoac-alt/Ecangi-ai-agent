@@ -84,6 +84,7 @@ class TaskRunnerTest {
         val a = queued("web_search")
         assertEquals(Outcome.WAITING_RESOURCE, TaskRunner.advance(store, a, "w", present, exec(false to "UnknownHostException")))
         assertEquals(State.WAITING_FOR_RESOURCE, store.get(a)!!.state)
+        assertTrue(store.get(a)!!.current!!.output.contains("UnknownHost"))   // what it waits for is kept (P8-007)
         val b = queued("youtube_video")
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, b, "w", present,
             exec(true to """{"ok":false,"code":"PERMISSION_DENIED","reason":"x"}""")))

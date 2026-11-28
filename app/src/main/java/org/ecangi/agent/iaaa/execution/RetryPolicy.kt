@@ -19,6 +19,15 @@ object RetryPolicy {
     private val TRANSIENT = Regex("(?i)timeout|timed out|SocketTimeout|connection reset|ECONNRESET|\\b429\\b|rate limit|" +
         "\\b50[0234]\\b|temporarily|try again|unavailable|interrupted")
 
+    private val NETWORK = Regex("(?i)NO_NETWORK|UnknownHost|Unable to resolve host|network is unreachable|ENETUNREACH|airplane")
+    /** A resource other than the network (battery saver, service off, storage full) is checked again after this wait. */
+    const val RECHECK_MILLIS = 15 * 60_000L
+
+    /** Audit P8-007: a task waiting for the network resumes only when the network is back; one waiting for something
+     *  else is not woken by the network, it is simply tried again after [RECHECK_MILLIS] (waits never use up tries). */
+    fun resourceBack(lastError: String, networkUp: Boolean, waitedMillis: Long): Boolean =
+        if (NETWORK.containsMatchIn(lastError)) networkUp else waitedMillis >= RECHECK_MILLIS
+
     fun classify(error: String): Kind = when {
         STOPPED.containsMatchIn(error) -> Kind.STOPPED
         DENIED.containsMatchIn(error) -> Kind.DENIED

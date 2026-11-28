@@ -75,7 +75,8 @@ object TaskRunner {
             t.copy(lease = null, retryAt = if (event == Event.TRANSIENT_ERROR) env.now + RetryPolicy.delayMillis(attempts, env.jitter) else null,
                 steps = t.steps.mapIndexed { i, s -> if (i != t.next) s else if (failed)
                     s.copy(state = StepState.FAILED, verified = false, output = ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT))
-                    else s.copy(state = StepState.PENDING) })
+                    else s.copy(state = StepState.PENDING, output = if (kind == RetryPolicy.Kind.RESOURCE)
+                        ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT) else s.output) })   // what it waits for
         } ?: return Outcome.NOTHING
         if (failed) store.note(id, "report") { it.copy(report = StepVerifier.report(it)) }
         return when (event) {

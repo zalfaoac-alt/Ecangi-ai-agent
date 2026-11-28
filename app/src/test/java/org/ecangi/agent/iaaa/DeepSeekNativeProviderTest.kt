@@ -128,4 +128,12 @@ class DeepSeekNativeProviderTest {
         assertTrue(!DeepSeekNativeProvider.isUnknownModel(400, "Invalid request: messages"))
         assertTrue(!DeepSeekNativeProvider.isUnknownModel(401, "model"))
     }
+
+    /** Audit P8-001: after a fallback, the main model is tried first again once the wait has passed. */
+    @Test fun aFallbackIsTemporary() {
+        val wait = DeepSeekNativeProvider.RETRY_MAIN_MILLIS
+        assertEquals(0, DeepSeekNativeProvider.startIndex(0, 0, 10))
+        assertEquals(1, DeepSeekNativeProvider.startIndex(1, 1_000, 1_000 + wait - 1))
+        assertEquals(0, DeepSeekNativeProvider.startIndex(1, 1_000, 1_000 + wait))
+    }
 }

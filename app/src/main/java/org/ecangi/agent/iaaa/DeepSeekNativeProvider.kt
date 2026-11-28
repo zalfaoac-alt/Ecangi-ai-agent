@@ -34,6 +34,13 @@ class DeepSeekNativeProvider(
         val DEFAULT_MODELS = listOf("deepseek-flash", "deepseek-chat")
         /** Index into the model list that last worked; shared by chat and background work. */
         @Volatile internal var preferred = 0
+        /** When the main model last failed over to a fallback. */
+        @Volatile internal var fellBackAt = 0L
+        const val RETRY_MAIN_MILLIS = 30 * 60_000L
+
+        /** Audit P8-001: a fallback is temporary — after [RETRY_MAIN_MILLIS] the main model is tried first again. */
+        internal fun startIndex(preferred: Int, fellBackAt: Long, now: Long): Int =
+            if (preferred > 0 && now - fellBackAt >= RETRY_MAIN_MILLIS) 0 else preferred
 
         /**
          * HTTP 400/404 naming the model (or the thinking switch, which only the new name receives) means
@@ -46,11 +53,12 @@ class DeepSeekNativeProvider(
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
         require(models.isNotEmpty())
-        val start = preferred.coerceIn(0, models.lastIndex)
+        val start = startIndex(preferred, fellBackAt, System.currentTimeMillis()).coerceIn(0, models.lastIndex)
         var lastError: IOException? = null
         for (index in start..models.lastIndex) {
             try {
                 val turn = completeWith(models[index], messages, tools, toolChoice)
+                if (index > 0 && index != preferred) fellBackAt = System.currentTimeMillis()
                 preferred = index
                 return turn
             } catch (e: UnknownModelException) {
