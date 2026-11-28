@@ -108,6 +108,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
     fun apply(id: String, event: Event, detail: String = "", guard: (Task) -> Boolean = { true }, edit: (Task) -> Task = { it }): Task? = synchronized(LOCK) {
         val list = read().toMutableList()
         val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@synchronized null
+        if (event == Event.START && !TaskOrder.ready(list[i], list)) return@synchronized null
         if (!guard(list[i])) return@synchronized null   // e.g. the step is no longer this worker's (lease)
         val moved = move(edit(list[i]), event, detail, from = list[i].state) ?: return@synchronized null
         list[i] = moved; write(list); moved
