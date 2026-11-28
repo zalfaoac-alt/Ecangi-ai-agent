@@ -96,7 +96,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         val id = "$turn#$index#${++attempt}"
         clearWatchdog()
         watchdog = Runnable { pieceEnded(id, failed = true) }.also { main.postDelayed(it, deadline(p.text)) }
-        if (!voiceFor(p.lang) || tts.speak(p.text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) {
+        if (!voiceFor(p.lang) || tts.speak(if (retried) p.text else VoicePronunciation.apply(p.text), TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) {
             main.post { pieceEnded(id, failed = true) }
         }
     }

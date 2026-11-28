@@ -87,7 +87,6 @@ class EagleOverlay(private val context: Context) {
     private var cutIn = false
 
     @Volatile private var dictating = false
-
     fun pauseForDictation(paused: Boolean): Boolean {
         dictating = paused
         if (!paused) return false
@@ -99,6 +98,7 @@ class EagleOverlay(private val context: Context) {
         org.ecangi.agent.cleanv2.CallPath.end(context, voice)
         return wasListening
     }
+    internal fun afterMicReleased(ready: () -> Unit) = bargeIn.stop(ready)
     private val stopListener: (Boolean) -> Unit = { stopped -> main.post { onStopChanged(stopped) } }
     private fun dp(v: Int) = (v * context.resources.displayMetrics.density).toInt()
 
@@ -251,7 +251,7 @@ class EagleOverlay(private val context: Context) {
 
     private fun listenForCutIn(echo: Boolean = false) {
         if (dictating || org.ecangi.agent.cleanv2.VoiceAudioLease.occupied) return
-        if (alive && !dictating && !ScreenPolicy.stopped.get() && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) bargeIn.start(echo, handOff = true)
+        if (alive && !ScreenPolicy.stopped.get() && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) bargeIn.start(echo, handOff = true)
     }
 
     private fun execute(command: String) {

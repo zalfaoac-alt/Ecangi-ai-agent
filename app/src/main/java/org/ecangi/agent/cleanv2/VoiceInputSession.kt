@@ -35,7 +35,7 @@ class VoiceInputSession(private val context: Context, private val stop: StopCont
         recognizer = session
         stop.register("voice") { stop(); onActive(false) }
         onActive(true)
-        session.start()
+        VoiceAudioLease.whenReady(this) { if (recognizer === session) session.start() }
     }
 
     fun stop() {

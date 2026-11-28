@@ -72,15 +72,16 @@ class BargeIn(private val onSpeech: () -> Unit) {
 
     private val main = Handler(Looper.getMainLooper())
     /** Each start is its own session: a late thread from an earlier one can never come back to life. */
-    @Volatile private var session = 0
+    private val session = java.util.concurrent.atomic.AtomicInteger()
     @Volatile private var callbackSession = 0
-    private val running get() = session != 0
+    private val streamLock = Any()
+    private val running get() = session.get() != 0
     private var thread: Thread? = null
     /** After a cut-in (Android 13+): the recognizer reads his voice from here, starting ~1 s before he was noticed. */
     @Volatile private var stream: ParcelFileDescriptor? = null
 
     /** The recognizer's end of the hand-off (null = the recognizer opens the microphone itself, as before). */
-    fun takeStream(): ParcelFileDescriptor? = stream.also { stream = null }
+    fun takeStream(): ParcelFileDescriptor? = synchronized(streamLock) { stream.also { stream = null } }
 
     /**
      * [echo] = Eagle is speaking: calibrate on its own voice (half a second, loud end) and ask for a clearer rise.
@@ -90,17 +91,23 @@ class BargeIn(private val onSpeech: () -> Unit) {
      */
     @SuppressLint("MissingPermission")   // callers check RECORD_AUDIO first
     fun start(echo: Boolean = false, handOff: Boolean = false) {
-        if (running) return
+        if (running || thread?.isAlive == true) return
         if (echo && !AcousticEchoCanceler.isAvailable()) return
-        val mine = (System.nanoTime().toInt() or 1).also { session = it; callbackSession = it }
-        fun live() = session == mine
+        val mine = (System.nanoTime().toInt() or 1).also { session.set(it); callbackSession = it }
+        fun live() = session.get() == mine
         fun postSpeech() = main.post { if (callbackSession == mine) onSpeech() }
         thread = Thread({
             val size = maxOf(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), FRAME * 4)
             val rec = runCatching { AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, RATE, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, size) }.getOrNull()
-            if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) { rec?.release(); if (live()) session = 0; return@Thread }
+            if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) { rec?.release(); session.compareAndSet(mine, 0); return@Thread }
             val aec = if (AcousticEchoCanceler.isAvailable()) runCatching { AcousticEchoCanceler.create(rec.audioSessionId)?.apply { enabled = true } }.getOrNull() else null
+            if (echo && aec?.enabled != true) {
+                aec?.release()
+                rec.release()
+                session.compareAndSet(mine, 0)
+                return@Thread
+            }
             val ns = if (NoiseSuppressor.isAvailable()) runCatching { NoiseSuppressor.create(rec.audioSessionId)?.apply { enabled = true } }.getOrNull() else null
             val vad = if (echo) Vad(calibrationFrames = 25, marginDb = 15.0, percentile = 0.9) else Vad()
             val speech = SpeechDetector.open()   // WebRTC VAD: a human voice, not a bang, music or a fan
@@ -121,12 +128,16 @@ class BargeIn(private val onSpeech: () -> Unit) {
                         continue
                     }
                     ring.add(frame, n)
-                    if (vad.feed(db(frame, n), speech?.isSpeech(frame) ?: true)) {
+                    if (vad.feed(db(frame, n), speech?.isSpeech(frame) ?: !echo)) {
                         if (!live()) break
                         val pipe = if (handOff && Build.VERSION.SDK_INT >= 33) runCatching { ParcelFileDescriptor.createPipe() }.getOrNull() else null
                         if (pipe == null) { detectedWithoutPipe = true; break }
                         if (Build.VERSION.SDK_INT >= 30) runCatching { android.system.Os.fcntlInt(pipe[1].fileDescriptor, android.system.OsConstants.F_SETFL, android.system.OsConstants.O_NONBLOCK) }
-                        stream = pipe[0]; out = ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])
+                        val accepted = synchronized(streamLock) {
+                            if (live()) { stream = pipe[0]; true } else false
+                        }
+                        if (!accepted) { pipe.forEach { runCatching { it.close() } }; break }
+                        out = ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])
                         runCatching { out.write(ring.drain()) }; until = System.currentTimeMillis() + 15_000
                         postSpeech()
                     }
@@ -135,16 +146,18 @@ class BargeIn(private val onSpeech: () -> Unit) {
             } finally {
                 runCatching { out?.close() }; runCatching { rec.stop() }; rec.release(); aec?.release(); ns?.release(); speech?.close(); ring.clear()
             }
-            if (live()) { session = 0; if (detectedWithoutPipe) postSpeech() }
+            if (session.compareAndSet(mine, 0) && detectedWithoutPipe) postSpeech()
         }, "eagle-barge-in").also { it.start() }
     }
 
     /** Cancel callbacks immediately. Wait for native audio release away from the main thread. */
     fun stop(onReleased: (() -> Unit)? = null) {
-        session = 0
-        callbackSession = 0
-        stream?.let { runCatching { it.close() } }
-        stream = null
+        synchronized(streamLock) {
+            session.set(0)
+            callbackSession = 0
+            stream?.let { runCatching { it.close() } }
+            stream = null
+        }
         val worker = thread
         if (worker == null || !worker.isAlive) {
             thread = null

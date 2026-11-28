@@ -66,7 +66,7 @@ internal class VoiceConversation(
         onRequest = send
         stop.register("talk", ::end)
         ScreenPolicy.addStopListener(stoppedListener)
-        listen(turn)
+        VoiceAudioLease.whenReady(this) { listen(turn) }
         return true
     }
 

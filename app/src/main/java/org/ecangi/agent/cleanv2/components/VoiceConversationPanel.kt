@@ -43,7 +43,7 @@ internal fun VoiceConversationPanel(
         }
         Text(problem ?: voiceStatus(phase), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.titleLarge)
-        recognition?.let { Text("التعرّف: $it", style = MaterialTheme.typography.bodySmall) }
+        recognition?.let { Text("لغة التعرّف المطلوبة: $it", style = MaterialTheme.typography.bodySmall) }
         voice?.let { Text("صوت Android محلّي: $it", style = MaterialTheme.typography.bodySmall) }
         when (phase) {
             Phase.ERROR -> OutlinedButton(onClick = onMute) { Text("جرّب مرّة تانية") }

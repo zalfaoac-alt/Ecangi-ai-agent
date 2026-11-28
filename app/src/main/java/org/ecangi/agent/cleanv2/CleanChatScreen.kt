@@ -161,6 +161,7 @@ fun CleanChatScreen() {
             } catch (e: CancellationException) {
                 if (turn == null && currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
                 if (turn == null) error = "تم إيقاف الطلب"
+                throw e
             } catch (e: Exception) {
                 turn?.let { talk.fail(it, ChatErrorText.forError(e, prompt)) }
                 if (turn == null && currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
@@ -183,9 +184,9 @@ fun CleanChatScreen() {
         VoiceConversationPanel(active.phase, active.problem, caption, recognition, locale, talk::muteOrResume, talk::end)
     }
     if (voiceState == VoiceTurnState.State.Idle) {
-    LaunchedEffect(currentSessionId, messages.size, busy, voiceState is VoiceTurnState.State.Idle) {
+    LaunchedEffect(currentSessionId, messages.size, busy) {
         val total = messages.size + if (busy) 1 else 0
-        if (total > 0 && voiceState == VoiceTurnState.State.Idle) scroll.animateScrollToItem(total - 1)
+        if (total > 0) scroll.animateScrollToItem(total - 1)
     }
     Scaffold(
         topBar = {
@@ -234,14 +235,16 @@ fun CleanChatScreen() {
                 items(messages) { msg ->
                     ChatMessageItem(msg, onSpeak = { spoken ->
                         voice.finishDictation()
-                        ttsManager.stop()
+                        ttsManager.stop(); VoiceAudioLease.release(ttsManager)
                         if (!VoiceAudioLease.acquire(ttsManager)) return@ChatMessageItem
                         speaking = true
                         stopController.register("tts") { ttsManager.stop(); speaking = false; VoiceAudioLease.release(ttsManager) }
                         val lang = ToolLimitEnding.languageOf(messages.lastOrNull { it.role == "user" }?.content ?: spoken)
-                        ttsManager.speak(spoken) { failed ->
-                            speaking = false; stopController.remove("tts"); VoiceAudioLease.release(ttsManager)
-                            if (failed) error = readAloudError(lang)
+                        VoiceAudioLease.whenReady(ttsManager) {
+                            ttsManager.speak(spoken) { failed ->
+                                speaking = false; stopController.remove("tts"); VoiceAudioLease.release(ttsManager)
+                                if (failed) error = readAloudError(lang)
+                            }
                         }
                     },
                         sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
