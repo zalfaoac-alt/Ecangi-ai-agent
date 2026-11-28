@@ -13,17 +13,21 @@ object TranslationRequest {
         "(?:(?:\\binto|\\bto|\\ben)\\s+|(?:إلى|الى|الي)\\s+(?:ال)?|(?<!\\p{L})لل)$LANGS")
 
     private val QUESTION = Regex("(?i)^\\s*(?:ما|ماذا|ما هي|ما هو|هل|كيف|متى|ليش|لماذا|what|which|who|when|why|is|are|quel|quelle|qui|est-ce)(?!\\p{L})")
+    /** Quoted words plus a target distinguish a request to render a phrase from a question about language. */
+    private val HOW_TO_SAY = Regex(
+        """(?iu)^\s*(?:how (?:do|would|can) (?:i|you|we) say|comment (?:dit[- ]on|dire)|كيف [أا]قول|شو بيقولوا|kif (?:b2oul|men2oul|b[a]?2ul))(?!\p{L}).{1,140}?["«‘“']"""
+    )
 
     /** "ما هي أفضل ترجمة … إلى الإنجليزية؟" asks about a translation; it does not order one. */
     fun isRequest(question: String): Boolean {
-        if (ORDER.containsMatchIn(question)) return true
+        if (ORDER.containsMatchIn(question) || HOW_TO_SAY.containsMatchIn(question) && target(question) != null) return true
         val q = question.trim()
         if (q.endsWith("?") || q.endsWith("؟") || QUESTION.containsMatchIn(q)) return false
         return INTO.containsMatchIn(q)
     }
 
     private val TO_EN = Regex("(?i)(?:الإنجليزية|الانجليزية|الإنجليزيه|الانجليزيه|الإنكليزية|الانكليزية|English|anglais)")
-    private val TO_FR = Regex("(?i)(?:الفرنسية|الفرنسيه|French|français|francais)")
+    private val TO_FR = Regex("(?i)(?:الفرنسية|الفرنسيه|الفرنساوي|French|français|francais|farans[ei])")
     private val TO_AR = Regex("(?i)(?:العربية|العربيه|Arabic|arabe)")
 
     /** The language asked for ("into English" → "en"); null when the owner named none or several. */

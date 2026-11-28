@@ -33,6 +33,30 @@ class IAAACoreTest {
         assertTrue(retry.getJSONObject(retry.length() - 1).getString("content").contains("requires research"))
     }
 
+    @Test fun ambiguousReferenceRequestsClarificationWithoutTheResearchRound() = runBlocking {
+        val clarification = """{"mode":"chat","answer":"Which proposal are you asking about?","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(clarification)))
+        val result = core(provider).run("What do you think of that?", envelopeMode = true)
+        val first = provider.observed.single()
+        assertTrue(first.toString().contains("Ask one short clarification"))
+        assertTrue(result.toolResults.isEmpty())
+        assertEquals(1, result.modelRounds)
+        assertEquals(clarification, result.text)
+    }
+
+    @Test fun aShortContextualFollowUpUsesTheEarlierSubjectOnTheFirstCall() = runBlocking {
+        val answer = """{"mode":"chat","answer":"The next option is wool insulation.","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(answer)))
+        val result = core(provider).run("And the next option?",
+            context = listOf("user" to "Compare these insulation options.", "assistant" to "The first option is cellulose."),
+            envelopeMode = true)
+        val first = provider.observed.single()
+        assertTrue(first.toString().contains("Resolve the reference from the earlier turns"))
+        assertTrue(first.toString().contains("Compare these insulation options"))
+        assertEquals(1, result.modelRounds)
+        assertEquals(answer, result.text)
+    }
+
     @Test fun factualResearchEnvelopeWithoutToolsGetsOneCorrection() = runBlocking {
         val research = """{"mode":"research","answer":"I will research in the next request.","citations":[]}"""
         val provider = ScriptedProvider(listOf(ModelTurn(research), ModelTurn(research)))
@@ -42,6 +66,52 @@ class IAAACoreTest {
         assertTrue(result.toolResults.isEmpty())
         val retry = provider.observed[1]
         assertTrue(retry.getJSONObject(retry.length() - 1).getString("content").contains("requires research"))
+    }
+
+    @Test fun recallQuestionOffersNoMemoryWritesAndDoesNotPromptTheModelToSave() = runBlocking {
+        val calls = mutableListOf<String>()
+        val recall = recordingTool("recall", """{"value":"42"}""", calls)
+        val remember = recordingTool("remember", """{"status":"saved"}""", calls)
+        val forget = recordingTool("forget", """{"status":"removed"}""", calls)
+        val seenTools = mutableListOf<String>()
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                seenTools.add(tools.toString())
+                return ModelTurn("""{"mode":"chat","answer":"The project number is 42.","citations":[]}""")
+            }
+        }
+        val result = core(provider, listOf(recall, remember, forget), mapOf(
+            "recall" to ToolPermission.READ_ONLY,
+            "remember" to ToolPermission.APPROVAL_REQUIRED,
+            "forget" to ToolPermission.APPROVAL_REQUIRED
+        )).run("Do you remember the saved project number in my notes?", envelopeMode = true)
+        assertEquals(listOf("recall"), seenTools.single().let { definitions ->
+            val offered = JSONArray(definitions)
+            (0 until offered.length()).map { offered.getJSONObject(it).getJSONObject("function").getString("name") }
+        })
+        assertEquals(1, result.modelRounds)
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test fun aMemoryWriteProposedDuringRecallIsRefusedBeforeApproval() = runBlocking {
+        val calls = mutableListOf<String>()
+        val requests = mutableListOf<String>()
+        val remember = recordingTool("remember", """{"status":"saved"}""", calls)
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("write", "remember", """{"key":"project","value":"42"}"""))),
+            ModelTurn("""{"mode":"chat","answer":"I could not retrieve that number.","citations":[]}""")
+        ))
+        val approval = object : ToolAuthorization {
+            override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
+                requests += call.name
+                return true
+            }
+        }
+        val result = core(provider, listOf(remember), mapOf("remember" to ToolPermission.APPROVAL_REQUIRED), approval)
+            .run("Do you remember the saved project number in my notes?", envelopeMode = true)
+        assertEquals("OUTSIDE_EVIDENCE_SCOPE", result.toolResults.single().output)
+        assertTrue(requests.isEmpty())
+        assertTrue(calls.isEmpty())
     }
 
     @Test fun rememberRequestCorrectsMissingToolAndExecutesRemember() = runBlocking {
