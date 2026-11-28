@@ -17,6 +17,15 @@ class ComprehensiveAuditTest {
         assertEquals(AuditRunner.Status.UNKNOWN, report.results.single { it.id == "storage.incident-ledger" }.status)
         assertFalse(report.healthy)
     }
+    @Test fun arithmeticProbeDetectsWrongResults() {
+        assertEquals(AuditRunner.Status.FAIL, ComprehensiveAudit.arithmeticEvidence { _, _, _ -> 0.0 }.status)
+    }
+    @Test fun arithmeticProbeAcceptsCorrectResults() {
+        val result = ComprehensiveAudit.arithmeticEvidence { op, a, b ->
+            when (op) { "add" -> a+b; "subtract" -> a-b; "multiply" -> a*b; "divide" -> a/b; else -> error(op) }
+        }
+        assertEquals(AuditRunner.Status.PASS, result.status)
+    }
     @Test fun historicalIncidentsDoNotProveCurrentCapability() {
         val report = ComprehensiveAudit.evaluate(true, true) { 3 }
         val history = report.results.filter { it.id.startsWith("history.") }
