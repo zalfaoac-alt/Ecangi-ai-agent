@@ -98,3 +98,37 @@ NOT done in M1 yet (auditor's list):
 - Capture benchmark numbers in CI output; peak RAM; database size.
 - Physical Realme C67 (ARM64) verification: owner side.
 - M2 to M5: not started.
+
+## Checkpoint: M1 closure round (head ecef7b6). M1 is NOT accepted.
+CI on ecef7b6: Quality Gate 46184154382 success; APK 46184154331 success, APK SHA-256 66926c37ea502b491c9467a47fa24c3269d9dcd6ab92fdda75f2bfdff6caf62d (debug build); Emulator UI 46184154577 success (31 instrumented tests). JUnit XML is in the workflow artifacts of each run.
+
+### Done with evidence (emulator, x86_64)
+- WAL mode on; the -wal file exists during writes and contains no probe text (ArchiveFaultTest.walFileExists...).
+- Interrupted batch with a refused record: whole batch rolled back, count 0.
+- Corrupted pages (every page after the first overwritten): open or read fails; file kept, not rewritten.
+- Duplicate after restart refused.
+- Concurrent writer (2,000 records) and reader (300 queries): no error, final count 2,000.
+- Dependency audit (E): INCONCLUSIVE, not SAFE. See below.
+- Flaky test G: classified as an OPEN RISK (below).
+
+### Dependency audit (E), 28 Nov 2026
+- CVE-2026-51936 (sqlcipher_export SQL injection, CWE-89). Published 30 Sep 2026. Sources disagree on the fixed version: Mend lists 4.16.0 as the fix; Zetetic's 4.19.0 advisory says 4.18.0 and earlier are affected. Result: INCONCLUSIVE for 4.16.0.
+- Reachability in this app: no call to sqlcipher_export and no SQL ATTACH in app code (grep of app/src/main). Low practical exposure, but not a proof of safety.
+- OpenSSL: Zetetic's community discussion lists several OpenSSL CVEs; 4.19.0 moved the crypto provider to 3.5.8 LTS. Whether 4.16.0's bundled OpenSSL is affected was NOT confirmed. INCONCLUSIVE.
+- Transitive dependencies (androidx.sqlite 2.7.0, native build inputs) were NOT audited. INCONCLUSIVE.
+- Decision needed by the owner: upgrading to 4.19.0 requires compileSdk 37 (a build change). Not done without authorization.
+
+### Flaky test G: ChatEndToEndTest.stopDuringPendingModelRequestNeverShowsLaterAnswer
+- Failing run 46181244687: screenshots 01–03 were captured, 04_stop_confirmed was NOT, and 99_failure was. So the wait for the stop acknowledgement text ("تم إيقاف الطلب", 45 s) timed out after the Stop click.
+- Passing runs with the same test: 46179623417, 46180335896, 46182322242, 46184154577.
+- Cause: NOT proven. Assertions were not weakened. Open risk: a timing race between the stop action and the acknowledgement in the UI layer. Next step: capture logcat on failure.
+
+### Not done in M1 (honest list)
+- Disk-full simulation; process kill during a write (crash); real Keystore key loss on the emulator (only a software override is tested).
+- Encrypted archive backup and restore into an independent database with another key (C). The existing EGB1 passphrase backup has NOT been connected to the archive.
+- Migration and rollback from the old memory (D). Old memory is untouched.
+- Memory-integrity suite (H): conflicting corrections, orphan records, expired facts, injected instructions inside stored content.
+- Benchmark numbers are still NOT captured in CI output or as artifacts. The 10,000-record test passes its thresholds, but the measured values are not published. Peak RSS, database size and WAL size not measured.
+- Temp-file and secure_delete residue inside the database file after purge: PRAGMA set; residue scan NOT done.
+- Physical Realme C67 (ARM64) verification: owner side.
+- M2–M5: not started. M2 must not start before M1 is accepted.
