@@ -1,4 +1,4 @@
-only=translation,writing,live
+only=COGNITION
 judge=1
 enforce=0
-run=35
+run=36

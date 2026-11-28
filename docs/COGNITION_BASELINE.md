@@ -21,4 +21,22 @@ Recorded on 28 November 2026 from `phase8/work` at `15cd68e55c75f6e6813fce9b784e
 
 ## Measurement status
 
-The existing CI runs establish the build and test status above. Cognition quality, model latency, and real-device performance have no new measurements in this baseline. The definitions and acceptance criteria for stages A, B, B2, B3, C, and D were unavailable in the project material reviewed. Those criteria are needed to select the fixtures, metrics, model experiment, and decision to record in `COGNITION_ADR.md`.
+Claude's specification arrived at `e4527aee`. The benchmark uses the production code from that revision, which includes the merged emulator fix. The original baseline commit remains the first commit on this work branch. [Cognition specification](codex/TASK2_COGNITION.md)
+
+The `COGNITION` group contains 44 cases across Arabic (including Lebanese), Arabizi, English, and French. Each category has four fixed cases. Synthetic fixtures supply prices, rates, personal facts, and conflicting figures so those answers have stable keys. The four multi-source cases use historical facts from published sources. The existing exam checks the expected answer marker or clarification term, forbidden tools, and calculator use where required. The artifact review also checks two distinct cited sources for the multi-source cases and one question for the clarification cases. The judge adds a separate quality score.
+
+| Cases | Category |
+| --- | --- |
+| CG01–CG04 | Arithmetic, units, currency |
+| CG05–CG08 | Logic and constraints |
+| CG09–CG12 | Multi-source reasoning |
+| CG13–CG16 | False premises |
+| CG17–CG20 | Clarifying questions |
+| CG21–CG24 | Conflicting evidence |
+| CG25–CG28 | Insufficient information |
+| CG29–CG32 | Owner intent and constraints |
+| CG33–CG36 | Planning |
+| CG37–CG40 | Critical analysis |
+| CG41–CG44 | Claims against saved memory |
+
+Two runs use `only=COGNITION`, `judge=1`, and `enforce=0`. The report will record hard-rule passes, factual-accuracy scores, and per-scenario agent usage and elapsed time from the published artifacts.
