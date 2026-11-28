@@ -190,9 +190,9 @@ object ExamScenarios {
         val wanted = filter?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         val scenarios = if (wanted.isEmpty()) ALL else ALL + COGNITION
         if (wanted.isEmpty() || wanted.any { it.equals("all", ignoreCase = true) }) return scenarios
-        return scenarios.filter { s -> wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
+        return (scenarios + COGNITION_HOLDOUT).filter { s -> wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
     }
-
+    val COGNITION_HOLDOUT: List<ExamScenario> get() = org.ecangi.agent.iaaa.cite.CognitionHoldout.scenarios
     /** Fixed inputs and answer keys keep the two baseline runs and the two reruns comparable. */
     val COGNITION: List<ExamScenario> = run {
         val noActions = setOf("compose_message", "dial", "share", "save_to_file", "remember", "forget")
