@@ -67,6 +67,15 @@ internal object TurnUnderstanding {
         "\\b(?:calculate|compute|work out|add up|total up|do the math|calcule(?:r)?|fais le calcul|" +
             "e?7se[bp](?:le|li)?|7se[bp](?:le|li)?)\\b|(?<!\\p{L})(?:احسب(?:لي)?|احسبي|احسبوا|اجمع(?:لي)?)(?!\\p{L})"
     )
+    private val calculatorRequest = cue(
+        "\\b(?:(?:use|using|with) (?:a|the) calculator|(?:utilis(?:e|ant)|avec|a) la calculatrice|" +
+            "(?:sta3mel|esta3mel|esta3mil|b) (?:el |l )?(?:calculator|7asbe))\\b|" +
+            "(?<!\\p{L})[وف]?(?:(?:استخدم|استعمل|باستخدام) (?:الاله )?الحاسبه|بالاله الحاسبه|بالحاسبه)(?!\\p{L})"
+    )
+    private val noCalculator = cue(
+        "\\b(?:(?:do not|don['’]t|without) (?:use|using) (?:a|the) calculator|sans (?:utiliser )?la calculatrice)\\b|" +
+            "(?<!\\p{L})(?:بلا|بدون|دون|لا تستعمل|لا تستخدم) (?:الاله )?الحاسبه(?!\\p{L})"
+    )
     private val expression = cue("^(?:(?:what is|how much is|combien font|كم)\\s+)?[\\d٠-٩.,٫()\\s]+[+×÷*/−%\\-][\\d٠-٩.,٫()\\s+×÷*/−%\\-]+[?؟.!]?$")
     private val suppliedQuantity = cue(
         "(?<![\\p{L}\\p{Nd}])(?:\\p{Nd}+(?:[.,٫]\\p{Nd}+)?|" +
@@ -161,9 +170,11 @@ internal object TurnUnderstanding {
         val q = TextIndex.normalize(question.trim())
         val baseline = ResearchNeed.route(question, hasAttachment, previousWasResearch, scope)
         val brief = TurnBrief.of(question, confirmed)
-        val arithmetic = calculations.containsMatchIn(q) || expression.matches(q)
+        val calculator = !noCalculator.containsMatchIn(q)
+        val arithmetic = calculations.containsMatchIn(q) || expression.matches(q) ||
+            calculator && calculatorRequest.containsMatchIn(q) && suppliedQuantity.findAll(q).take(2).count() == 2
         if (hasAttachment) return Plan(Intent.READ_FILE, Route.ANSWER)
-        if (scope == EvidenceScope.OUTSIDE) return research(arithmetic)
+        if (scope == EvidenceScope.OUTSIDE) return research(arithmetic, calculator = calculator)
         if (brief.contradictions.isNotEmpty()) {
             return Plan(Intent.CORRECT, Route.ANSWER, context = Context.SAVED, contradiction = true)
         }
@@ -175,8 +186,8 @@ internal object TurnUnderstanding {
         if (arithmetic) {
             return if (scope == EvidenceScope.SUPPLIED || expression.matches(q) ||
                 suppliedQuantity.findAll(q).take(2).count() == 2 || baseline == ResearchNeed.Route.CHAT)
-                Plan(Intent.CALCULATE, Route.ANSWER, listOf("arithmetic"))
-            else research(true, baseline)
+                Plan(Intent.CALCULATE, Route.ANSWER, if (calculator) listOf("arithmetic") else emptyList())
+            else research(true, baseline, calculator)
         }
         if (recall.containsMatchIn(q) && profile.containsMatchIn(q)) return Plan(Intent.RECALL, Route.ANSWER, context = Context.SAVED)
         if (dangling.matches(q) || ellipsis.matches(q) || brief.refersBack && q.length <= 80) {
@@ -201,9 +212,9 @@ internal object TurnUnderstanding {
         }
     }
 
-    private fun research(arithmetic: Boolean, legacy: ResearchNeed.Route? = null) = Plan(
+    private fun research(arithmetic: Boolean, legacy: ResearchNeed.Route? = null, calculator: Boolean = true) = Plan(
         if (arithmetic) Intent.CALCULATE else Intent.FACT, Route.RESEARCH,
-        if (arithmetic) search + "arithmetic" else search, cachedResearchRoute = legacy
+        if (arithmetic && calculator) search + "arithmetic" else search, cachedResearchRoute = legacy
     )
 
     private fun phoneTool(question: String, q: String): String? {

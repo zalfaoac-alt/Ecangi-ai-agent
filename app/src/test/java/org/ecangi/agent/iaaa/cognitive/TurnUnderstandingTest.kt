@@ -33,6 +33,18 @@ class TurnUnderstandingTest {
         assertEquals(listOf("arithmetic"), local.tools)
     }
 
+    @Test fun requestsForACalculatorAreRecognizedAcrossDifferentWording() {
+        val prompts = listOf(
+            "لدينا ٦ رفوف فيها ٩ قطع لكل رف. اعتمد على الأعداد وحدها واستخدم الحاسبة.",
+            "Two boxes list 6 and 9 pieces. Use a calculator from these numbers alone.",
+            "Avec la calculatrice et seulement les chiffres fournis, traite 6 lots de 9 pièces.",
+            "3enna 6 sessions w 9 minutes kel marra. Sta3mel el calculator mn hal ar2am bas."
+        )
+        prompts.forEach { assertEquals(it, listOf("arithmetic"), plan(it).tools) }
+        assertNotEquals(Intent.CALCULATE, plan("Which scientific calculator has the longest warranty?").intent)
+        assertTrue(plan("Calculate 42 plus 18 without using a calculator.").tools.isEmpty())
+    }
+
     @Test fun directTranslationsAndFilesDoNotInvokeResearchCorrection() {
         val translated = plan("How do I say “thank you very much” in Arabic?")
         assertEquals(Intent.TRANSLATE, translated.intent)
