@@ -74,6 +74,9 @@ class NativeToolOrchestrator(
         val question = ActionPolicy.userQuestion(prompt)
         val scope = if (envelopeMode && requireTool == null) EvidenceScope.resolve(question) else EvidenceScope.DEFAULT
         val messages = JSONArray(systemMessages.toString())
+        val understanding = if (envelopeMode && requireTool == null) org.ecangi.agent.iaaa.cognitive.TurnUnderstanding
+            .resolvePrompt(question, prompt.startsWith("User question: "), context, scope) else null
+        understanding?.addHint(messages, activeTools().keys) { scope.permits(it) && permissionFor(it) != ToolPermission.FORBIDDEN }
         if (scope == EvidenceScope.SUPPLIED) messages.put(JSONObject().put("role", "system")
             .put("content", EvidenceScope.SUPPLIED_INSTRUCTION))
         context.takeLast(10).forEach { (role, content) ->
@@ -83,10 +86,7 @@ class NativeToolOrchestrator(
         messages.put(JSONObject().put("role", "user").put("content", prompt))
         val observations = mutableListOf<ToolExecutionRecord>()
         val policy = RunPolicy(prompt)
-        val previousWasResearch = context.lastOrNull { it.first == "assistant" }?.second?.let {
-            runCatching { JSONObject(it.substringBefore('\n')).optString("mode").equals("research", true) }.getOrDefault(false)
-        } == true
-        val route = ResearchNeed.route(question, prompt.startsWith("User question: "), previousWasResearch, scope)
+        val route = org.ecangi.agent.iaaa.cognitive.TurnUnderstanding.route(understanding, question, prompt, context, scope)
         val seenCallIds = mutableSetOf<String>()
         val seenReadCalls = mutableSetOf<String>()
         var totalToolCalls = 0

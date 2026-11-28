@@ -54,6 +54,7 @@ object PhoneIntents {
     }
 
     private const val A = "(?<!\\p{L})"
+    private const val ARABIZI_LOCATION = "(?<!ma )\\b(?:wen|wein|wayn)\\b[^.؟?!\\n]{0,56}\\b(?:7add[ei]|7awale menne|7awali menni)\\b"
     private const val PHOTO = "(?:صور[ةه]?|الصور[ةه]?|صورتي|صوري|بالصور|بهالصور[ةه]?|هالصور[ةه]?|ألبوم|البوم|المعرض|photos?|pictures?|pics?|images?|screenshots?|gallery|album|selfies?|sowar|soura|sura)"
     /** A photo rule: the verb and a photo word within the same short phrase, in either order. */
     private fun photo(verbs: String) = Regex("(?i)$A(?:$verbs)[^.؟?!\\n]{0,40}?$A$PHOTO|$A$PHOTO[^.؟?!\\n]{0,40}?$A(?:$verbs)")
@@ -62,12 +63,13 @@ object PhoneIntents {
             "\\b(?:in the background|as a task|make (?:it|this) a task|background task|long task|keep working on it)\\b|\\b(?:en arrière-plan|en tâche de fond|comme une tâche)")
 
     private val ASKED = mapOf(
-        "set_alarm" to Regex("(?i)$A(?:المنب[ّ]?ه|منب[ّ]?ه|نب[ّ]?هني|فيقني|فيّقني|صحيني|صحّيني|قيمني|قيّمني)|\\balarm\\b|\\bwake me\\b|\\bréveil\\b|\\bréveille-moi\\b"),
+        "set_alarm" to Regex("(?i)$A(?:المنب[ّ]?ه|منب[ّ]?ه|نب[ّ]?هني|فيقني|فيّقني|صحيني|صحّيني|قيمني|قيّمني)|\\balarm\\b|\\bwake me\\b|\\bréveil\\b|\\bréveille-moi\\b|(?<!ma |la |mish )\\b(?:fay[iye]*2n[ei]|fa[yij]+e2n[ei]|na[bp]+ehn[ei])\\b"),
         "set_timer" to Regex("(?i)$A(?:مؤقت|تايمر|عد تنازلي)|\\btimer\\b|\\bminuteur\\b"),
         "add_calendar_event" to Regex("(?i)$A(?:ذك[ّ]?رني|سج[ّ]?ل(?:لي)? موعد|ضيف موعد|أضف موعد|اضف موعد|حط موعد|احجز|بالتقويم|على التقويم|في التقويم|ع التقويم)" +
             "|\\bremind me\\b|\\badd (?:an? )?(?:event|appointment|meeting)\\b|\\b(?:to|in|on) (?:my )?calendar\\b|\\bschedule (?:a|an|my)\\b|\\brappelle-moi\\b|\\bagenda\\b"),
         "compose_message" to Regex("(?i)$A(?:ابعت|ابعث|أرسل|ارسل|راسل|بعتلي|ابعتلي)|$A(?:رسالة|مسج|واتساب|واتس|ايميل|إيميل) (?:ل|إلى|الى|على|لـ)" +
-            "|\\b(?:send|text|message|whatsapp|email|e-mail)\\s+(?:to\\s+)?(?!this\\b|it\\b|that\\b)\\p{L}+|\\benvoie\\b|\\bécris (?:un )?(?:message|mail|sms)\\b|\\b(?:eb3at|ba3at|eb3atlo|eb3atla|b3atlo|b3atla)\\b"),
+            "|\\b(?:send|text|message|whatsapp|email|e-mail)\\s+(?:to\\s+)?(?!this\\b|it\\b|that\\b)\\p{L}+|\\benvoie\\b|\\bécris (?:un )?(?:message|mail|sms)\\b|\\b(?:eb3at|ba3at|eb3atlo|eb3atla|b3atlo|b3atla)\\b" +
+            "|(?<!ma |la |mish )\\b(?:7ad+er|ja[h]+ez)(?:le|li)?\\s+(?:masaj|message|sms|whatsapp)\\b"),
         "dial" to Regex("(?i)$A(?:اتصل|اتّصل|تلفن|تلفنلي)\\s*\\p{L}|$A(?:احكي|احكى) مع|$A(?:دق|دقّ|رن|رنّ)(?:لي)? (?:ع|ل|على)|\\bcall\\s+(?!it\\b)\\p{L}+|\\bring\\s+\\p{L}+|\\bappelle\\b|\\bdial\\b|\\b(?:ettesel|ettisil|etisil|da22|de2|ra2em)\\s+(?:la|3a|3la|b)\\b"),
         "remind_at" to Regex("(?i)$A(?:ذك[ّ]?رني|نب[ّ]?هني|فك[ّ]?رني)|\\bremind me\\b|\\brappelle-moi\\b"),
         "schedule_daily" to Regex("(?i)$A(?:كل يوم|يومي[اًّ]*|كل صباح|كل صبح|كل مسا|كل مساء|كل ليلة|كل اسبوع|كل أسبوع|أيام الأسبوع|ايام الاسبوع|" +
@@ -106,14 +108,15 @@ object PhoneIntents {
             "\\b(?:fta7|efta7|eftah|ftah|3mol|e3mol|a3mel|7ot|7otle|nazem|nazzem|rateb|ratteb|ba3at|eb3at|ektob|kteb|em7i|emsa7|ma7i|sakker|sakkir|wa2ef|shaghel|sha8el|daber|jib|jible|zid|ghayer|8ayer)(?:li|le|lo|la|lna|ilna)?\\b"),
         "cancel_schedule" to Regex("(?i)$A(?:ألغ|الغ|إلغ)\\p{M}*(?:ي|يه|يها|يلي)?\\p{M}*(?![\\p{L}\\p{M}])|" +
             "$A(?:وق[ّ]?ف|بط[ّ]?ل|شيل)\\p{M}*(?:ه|ها|و)?\\s+(?:\\p{L}+\\s+)?(?:ال)?(?:تذكير|مهمة|مهمه|تنبيه|منبه|منبّه)|\\bcancel\\b|\\bturn off\\b|\\bannule\\b"),
-        "find_nearby" to Regex("(?i)$A(?:قريب|قريبة|قريبه|أقرب|اقرب|حدّي|حولي|جنبي|بالمنطقة|بمنطقتي)(?![\\p{L}\\p{M}])|\\bnear(?:by| me|est)\\b|\\baround me\\b|\\bprès de moi\\b|\\bà proximité\\b|\\ble plus proche\\b"),
+        "find_nearby" to Regex("(?i)$A(?:قريب|قريبة|قريبه|أقرب|اقرب|حدّي|حولي|جنبي|بالمنطقة|بمنطقتي)(?![\\p{L}\\p{M}])|\\bnear(?:by| me|est)\\b|\\baround me\\b|\\bprès de moi\\b|\\bà proximité\\b|\\ble plus proche\\b|\\bla plus proche de (?:moi|chez moi)\\b|$ARABIZI_LOCATION"),
         "navigate" to Regex("(?i)$A(?:خذني|خدني|وصلني|وصّلني|وديني|ودّيني|دلني|دلّني|كيف بروح|كيف أصل|كيف اصل|الطريق (?:ل|إلى|الى)|طريق (?:ل|إلى|الى))" +
             "|\\bnavigate\\b|\\bdirections?\\b|\\btake me to\\b|\\bitinéraire\\b|\\bemmène-moi\\b")
     )
 
     /** Pure: does this text ask for any phone action or schedule? (follow-up chips never may) */
     private val NEAR_ME = Regex("(?i)(?:قريب|قريبة|قريبه)\\s+(?:مني|منّي|لعندي)|(?<!\\p{L})(?:حدّي|حدي|جنبي|حولي|بمنطقتي)(?![\\p{L}\\p{M}])|" +
-        "\\bnear(?:by| me)\\b|\\baround me\\b|\\bclose to me\\b|\\bprès de (?:moi|chez moi)\\b|\\bà proximité\\b")
+        "\\bnear(?:by| me)\\b|\\baround me\\b|\\bclose to me\\b|\\b(?:près|(?:la|le) plus proche) de (?:moi|chez moi)\\b|\\bà proximité\\b|" +
+        "$A(?:إلى|الى|من) موقعي(?!\\p{L})|$ARABIZI_LOCATION")
     private val NEAREST = Regex("(?i)(?<!\\p{L})(?:أقرب|اقرب)(?![\\p{L}\\p{M}])|\\bnearest\\b|\\ble plus proche\\b|\\bla plus proche\\b")
     /** "أقرب نجمة إلى الأرض", "nearest airport to Beirut": a place named → research, not the owner's map. */
     private val ELSEWHERE = Regex("(?i)(?:أقرب|اقرب)[^\\n؟?]{0,30}(?:إلى|الى|لـ|من|عن)\\s|\\bnearest\\b[^\\n?]{0,30}\\b(?:to|from)\\b|\\bproche\\b[^\\n?]{0,30}\\b(?:de|du|des)\\b")

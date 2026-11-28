@@ -1,0 +1,57 @@
+package org.ecangi.agent.iaaa.cognitive
+
+import org.ecangi.agent.iaaa.cite.EvidenceScope
+import org.ecangi.agent.iaaa.cite.ResearchNeed
+import org.ecangi.agent.iaaa.cognitive.TurnUnderstanding.Context
+import org.ecangi.agent.iaaa.cognitive.TurnUnderstanding.Intent
+import org.ecangi.agent.iaaa.cognitive.TurnUnderstanding.Route
+import org.json.JSONArray
+import org.junit.Assert.*
+import org.junit.Test
+
+class TurnUnderstandingTest {
+    private fun plan(text: String, history: Boolean = false) = TurnUnderstanding.resolve(text, false, false, history)
+
+    @Test fun defaultsToNoActionForAnInquiryOrAnUnspecifiedReference() {
+        assertNotEquals(Route.ACT, plan("How does an alarm work?").route)
+        assertNotEquals(Route.ACT, plan("Don't set a timer today.").route)
+        assertNotEquals(Route.ACT, plan("Never open a map to cafés near me.").route)
+        assertEquals(Route.CLARIFY, plan("وماذا عن الحل الثاني؟").route)
+        assertEquals(Route.CLARIFY, plan("And the next option?").route)
+        assertEquals(Context.EARLIER, plan("And the next option?", history = true).context)
+    }
+
+    @Test fun externalNumbersPrecedeArithmeticWhileSuppliedInputStaysLocal() {
+        val outside = plan("Calculate the cost for 4 adults using the latest rate according to the park service.")
+        assertEquals(Route.RESEARCH, outside.route)
+        assertEquals(listOf("web_search", "read_web_page", "arithmetic"), outside.tools)
+        val local = plan("Calculate 31 × 6 without using the internet.")
+        assertEquals(Route.ANSWER, local.route)
+        assertEquals(listOf("arithmetic"), local.tools)
+    }
+
+    @Test fun directTranslationsAndFilesDoNotInvokeResearchCorrection() {
+        val translated = plan("How do I say “thank you very much” in Arabic?")
+        assertEquals(Intent.TRANSLATE, translated.intent)
+        assertEquals(ResearchNeed.Route.CHAT, translated.orchestratorRoute())
+        val file = plan("Please read field-notes.txt and summarize it.")
+        assertEquals(Intent.READ_FILE, file.intent)
+        assertEquals(listOf("read_document"), file.tools)
+        assertEquals(ResearchNeed.Route.CHAT, file.orchestratorRoute())
+    }
+
+    @Test fun firstTurnGuidanceUsesOnlyOfferedToolsWithoutClaimingAuthorization() {
+        val context = listOf("user" to "Please compare the routes", "assistant" to """{"mode":"research"}""")
+        val ask = "And the next option?"
+        val plan = TurnUnderstanding.resolvePrompt(ask, false, context, EvidenceScope.DEFAULT)
+        assertEquals(Route.RESEARCH, plan.route)
+        assertEquals(ResearchNeed.Route.RESEARCH_STRONG, plan.orchestratorRoute())
+        val words = JSONArray()
+        plan.addHint(words, setOf("web_search", "read_web_page")) { true }
+        assertTrue(words.getJSONObject(0).getString("content").contains("web_search then read_web_page"))
+        val narrowed = JSONArray()
+        plan.addHint(narrowed, setOf("web_search", "read_web_page")) { it != "read_web_page" }
+        assertFalse(narrowed.getJSONObject(0).getString("content").contains("web_search"))
+        assertTrue(narrowed.getJSONObject(0).getString("content").contains("earlier turns"))
+    }
+}

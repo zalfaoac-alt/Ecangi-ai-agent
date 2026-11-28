@@ -30,6 +30,7 @@ object LocalExtractor {
         Rule(r("(?<!\\p{L})(?:ساكن|ساكنة|عايش|عايشة|أسكن|اسكن|بسكن|أعيش|اعيش|بعيش|منسكن)\\s+(?:(?:في|فى|ع|على|بـ)\\s+|ب(?=\\p{L}{3}))$V"), "residence", P) { v, _ -> "يسكن في $v" },
         Rule(r("\\bi live in\\s+$V"), "residence", P) { v, _ -> "Lives in $v" },
         Rule(r("\\bj'habite (?:à|a|en|au|aux)\\s+$V"), "residence", P) { v, _ -> "Habite à $v" },
+        Rule(r("^(?:ana\\s+)?(?:seken|saken|sekne|sakne)\\s+(?:bi\\s+|b\\s*)$V"), "residence", P) { v, _ -> "Lives in $v" },
         Rule(r("(?<!\\p{L})(?:بشتغل|أشتغل|أعمل)\\s+(?:(?:في|ك|كـ|مع|عند|لدى|بـ)\\s+|ب(?=\\p{L}{3})|ك(?=\\p{L}{3}))$V"), "work", P) { v, _ -> "يعمل: $v" },
         Rule(r("\\bi work (?:at|for|as)\\s+$V"), "work", P) { v, _ -> "Works: $v" },
         Rule(r("\\bje travaille (?:chez|à|a|dans|comme|en tant que|pour)\\s+$V"), "work", P) { v, _ -> "Travaille : $v" },

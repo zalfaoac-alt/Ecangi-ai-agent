@@ -33,6 +33,30 @@ class IAAACoreTest {
         assertTrue(retry.getJSONObject(retry.length() - 1).getString("content").contains("requires research"))
     }
 
+    @Test fun ambiguousReferenceRequestsClarificationWithoutTheResearchRound() = runBlocking {
+        val clarification = """{"mode":"chat","answer":"Which proposal are you asking about?","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(clarification)))
+        val result = core(provider).run("What do you think of that?", envelopeMode = true)
+        val first = provider.observed.single()
+        assertTrue(first.toString().contains("Ask one short clarification"))
+        assertTrue(result.toolResults.isEmpty())
+        assertEquals(1, result.modelRounds)
+        assertEquals(clarification, result.text)
+    }
+
+    @Test fun aShortContextualFollowUpUsesTheEarlierSubjectOnTheFirstCall() = runBlocking {
+        val answer = """{"mode":"chat","answer":"The next option is wool insulation.","citations":[]}"""
+        val provider = ScriptedProvider(listOf(ModelTurn(answer)))
+        val result = core(provider).run("And the next option?",
+            context = listOf("user" to "Compare these insulation options.", "assistant" to "The first option is cellulose."),
+            envelopeMode = true)
+        val first = provider.observed.single()
+        assertTrue(first.toString().contains("Resolve the reference from the earlier turns"))
+        assertTrue(first.toString().contains("Compare these insulation options"))
+        assertEquals(1, result.modelRounds)
+        assertEquals(answer, result.text)
+    }
+
     @Test fun factualResearchEnvelopeWithoutToolsGetsOneCorrection() = runBlocking {
         val research = """{"mode":"research","answer":"I will research in the next request.","citations":[]}"""
         val provider = ScriptedProvider(listOf(ModelTurn(research), ModelTurn(research)))

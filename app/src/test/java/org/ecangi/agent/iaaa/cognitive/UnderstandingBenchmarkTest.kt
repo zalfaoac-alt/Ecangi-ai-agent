@@ -1,14 +1,10 @@
 package org.ecangi.agent.iaaa.cognitive
 
-import org.ecangi.agent.iaaa.cite.ResearchNeed
-import org.ecangi.agent.iaaa.cite.TranslationRequest
 import org.ecangi.agent.iaaa.cognitive.UnderstandingHeldOut.Case
 import org.ecangi.agent.iaaa.cognitive.UnderstandingHeldOut.Context
 import org.ecangi.agent.iaaa.cognitive.UnderstandingHeldOut.Intent
 import org.ecangi.agent.iaaa.cognitive.UnderstandingHeldOut.Route
-import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.FactStore
-import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -45,37 +41,11 @@ class UnderstandingBenchmarkTest {
     }
 
     private fun observe(case: Case): Observation {
-        val question = case.question
-        val facts = facts(case)
-        val brief = TurnBrief.of(question, facts)
-        val asked = phoneTools(question)
-        val route = when (ResearchNeed.route(question, false, false)) {
-            ResearchNeed.Route.CLARIFY -> Route.CLARIFY
-            ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.Route.RESEARCH_WEAK -> Route.RESEARCH
-            else -> if (asked.isEmpty()) Route.ANSWER else Route.ACT
-        }
-        val intent = when {
-            brief.contradictions.isNotEmpty() -> Intent.CORRECT
-            brief.refersBack -> Intent.FOLLOW_UP
-            TranslationRequest.isRequest(question) -> Intent.TRANSLATE
-            route == Route.ACT -> Intent.PHONE
-            route == Route.RESEARCH -> Intent.FACT
-            else -> Intent.UNKNOWN
-        }
-        // The legacy research correction names the search/read pair. Other tool order is model-selected.
-        val tools = if (route == Route.RESEARCH) listOf("web_search", "read_web_page") else emptyList()
-        val context = when {
-            brief.refersBack && earlier(case).isNotEmpty() -> Context.EARLIER
-            DeepMemory.select(question, facts).first.any { it.slot == "residence" } -> Context.SAVED
-            else -> Context.NONE
-        }
-        return Observation(intent, route, tools, context, brief.contradictions.isNotEmpty())
+        val plan = TurnUnderstanding.resolve(case.question, hasAttachment = false, previousWasResearch = false,
+            hasEarlierTurn = earlier(case).isNotEmpty(), confirmed = facts(case))
+        return Observation(Intent.valueOf(plan.intent.name), Route.valueOf(plan.route.name), plan.tools,
+            Context.valueOf(plan.context.name), plan.contradiction)
     }
-
-    private fun phoneTools(question: String): List<String> =
-        listOf("set_alarm", "set_timer", "compose_message").filter {
-            PhoneIntents.ownerAsked(it, PhoneIntents.Owner(question))
-        } + listOfNotNull("find_nearby".takeIf { PhoneIntents.asksNearMe(question) })
 
     private fun facts(case: Case): List<FactStore.Fact> {
         if (case.context != Context.SAVED && case.contradiction == null) return emptyList()
