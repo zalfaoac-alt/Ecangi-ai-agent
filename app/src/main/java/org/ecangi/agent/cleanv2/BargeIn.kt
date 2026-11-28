@@ -122,7 +122,7 @@ class BargeIn(private val onSpeech: () -> Unit) {
                         if (!live()) break
                         val pipe = if (handOff && Build.VERSION.SDK_INT >= 33) runCatching { ParcelFileDescriptor.createPipe() }.getOrNull() else null
                         if (pipe == null) { session = 0; main.post(onSpeech); break }
-                        runCatching { android.system.Os.fcntlInt(pipe[1].fileDescriptor, android.system.OsConstants.F_SETFL, android.system.OsConstants.O_NONBLOCK) }
+                        if (Build.VERSION.SDK_INT >= 30) runCatching { android.system.Os.fcntlInt(pipe[1].fileDescriptor, android.system.OsConstants.F_SETFL, android.system.OsConstants.O_NONBLOCK) }
                         stream = pipe[0]; out = ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])
                         runCatching { out.write(ring.drain()) }; until = System.currentTimeMillis() + 15_000
                         main.post(onSpeech)

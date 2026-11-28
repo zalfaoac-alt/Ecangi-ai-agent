@@ -74,7 +74,7 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
         }
         return
     }
-    val thumb by produceState<Bitmap?>(null, name) { value = withContext(Dispatchers.IO) { decode(file, sizeDp * 3) } }
+    val thumb by produceState<Bitmap?>(null, name) { val bmp = withContext(Dispatchers.IO) { decode(file, sizeDp * 3) }; value = bmp }
     Box {
         val image = thumb
         if (image != null) Image(image.asImageBitmap(), contentDescription = "Attached image",
@@ -87,7 +87,7 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
         }
     }
     if (full) {
-        val large by produceState<Bitmap?>(null, name) { value = withContext(Dispatchers.IO) { decode(file, 1440) } }
+        val large by produceState<Bitmap?>(null, name) { val bmp = withContext(Dispatchers.IO) { decode(file, 1440) }; value = bmp }
         Dialog(onDismissRequest = { full = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable { full = false },
                 contentAlignment = Alignment.Center) {
