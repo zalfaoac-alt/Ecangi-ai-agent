@@ -87,6 +87,35 @@ class EvidenceScopeTest {
         assertTrue(scope.permits("read_web_page"))
     }
 
+    @Test fun namedSourcesCanSupplyMissingOperandsInAllFiveRegisters() {
+        val requests = listOf(
+            "احسب رسم ٣٠ طلبًا حسب تعرفة الوزارة للطلب الواحد",
+            "حسب سعر المصرف، خبرني قديش بيطلعوا ٢٥٠ دولار بالليرة واستعمل الحاسبة",
+            "7seb 70 kWh 7asab se3r el masraf w esta3mel el calculator",
+            "Using the regulator's rate, use the calculator to estimate the charge for 25 kWh",
+            "Vérifie auprès de l’institut la taxe unitaire puis calcule le total pour 12 dossiers à la calculatrice"
+        )
+        for (question in requests) {
+            val scope = EvidenceScope.resolve(question)
+            assertEquals(question, EvidenceScope.OUTSIDE, scope)
+            assertEquals(question, ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.route(question, false, false))
+            assertTrue(question, scope.permits("read_web_page"))
+        }
+    }
+
+    @Test fun aNamedSourceDoesNotOverrideAGivenRateOrAnExplicitLocalBoundary() {
+        val requests = listOf(
+            "Use the calculator for 25 kWh according to the agency. The tariff rate is 3 cents per kWh.",
+            "Calcule 12 dossiers à la calculatrice, selon l’institut. Le taux est de 2 euros.",
+            "احسب ٣٠ طلبًا حسب تعرفة الوزارة. التعرفة: ٢ دولار للطلب",
+            "حسب سعر المصرف اللي عطيتك ياه، احسب ٥٠ دولار من المعطيات وبس",
+            "Use the calculator for 70 kWh 7asab se3r el masraf, se3r=2."
+        )
+        for (question in requests) {
+            assertEquals(question, EvidenceScope.SUPPLIED, EvidenceScope.resolve(question))
+        }
+    }
+
     @Test fun suppliedTableRetainsAnalysisWithoutStartingExternalResearch() {
         val question = "analyse this table only from the data\n" +
             "| Month | Orders |\n| --- | ---: |\n| May | 80 |\n| June | 100 |"

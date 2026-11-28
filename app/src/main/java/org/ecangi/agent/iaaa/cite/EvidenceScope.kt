@@ -40,6 +40,17 @@ internal enum class EvidenceScope {
                 """\b(?:cours du jour|(?:taux|tarifs?|prix) actuel(?:s)?|prix du jour|se3r (?:el |l )?(?:lyom|yom))\b|""" +
                 """(?:(?:الأسعار|سعر الصرف|الطقس|النتائج)[^.!?؟]{0,22}(?:الحالي|اليوم|المباشر)|أحدث (?:سعر|نتيجة|أرقام))"""
         )
+        private val namedOperand = pattern(
+            """\b(?:according to|based on|using|from|at|check with|verify with)\s+(?:the\s+)?(?:central bank|bank of|agency|bureau|department|institute|ministry|office|regulator)\b|""" +
+                """\b(?:according to|based on|using|at)\s+(?:the\s+)?(?-i:[\p{Lu}][\p{L}.-]*(?:\s+[\p{Lu}][\p{L}.-]*){0,3})['’]s\s+(?:rate|tariff|price|count)\b|""" +
+                """\b(?:selon|d['’]après|auprès de|au taux de)\s+(?:(?:l['’]|la\s+|le\s+|les\s+))?(?:agence|banque|bureau|institut|ministère|office|autorité|commission)\b|""" +
+                """\b(?:according to|check with|verify with|selon|d['’]après|auprès de)\s+(?:(?:the|la|le|les)\s+|l['’])?(?-i:[\p{Lu}]{2,})\b|""" +
+                """(?:حسب|وفقا ل|بناء على|عند|من لدى)\s*(?:(?:سعر|تسعيرة|تعرفة|معدل|عدد)\s+)?(?:ال)?(?:بنك|مصرف|وزارة|هيئة|وكالة|مكتب|مؤسسة)(?!\p{L})|""" +
+                """\b(?:7asab|hasab|3a|men 3and)\s+(?:(?:se3r|sa3er|ta3rife|rate)\s+)?(?:(?:el|l)[ -])?(?:bank|banke|masraf|wezara|wizar[ae]|hay2a|maktab|agency)\b"""
+        )
+        private val suppliedRate = pattern(
+            """(?:\b(?:rates?|taux|tarif|se3r|sa3er)\b|(?:السعر|سعر الصرف|التعرفة))\s*(?:(?:is|of|est de|howwe|هو)\s+|[:=]\s*)\p{Nd}"""
+        )
 
         private val boundedEvidence = pattern(
             """\b(?:only|solely|just)\b[^.!?]{0,32}\b(?:data|figures|numbers|evidence|material|information|given|provided|supplied|table|text|here|above|below)\b|""" +
@@ -103,6 +114,10 @@ internal enum class EvidenceScope {
                 return SUPPLIED
             }
             val quantityCount = quantities.findAll(text).take(2).count()
+            // A locally computable expression still depends on research if a named source supplies an operand.
+            if (quantityCount > 0 && namedOperand.containsMatchIn(text) && !suppliedRate.containsMatchIn(text)) {
+                return OUTSIDE
+            }
             if (quantityCount > 0 && calculator.containsMatchIn(text)) return SUPPLIED
             val severalLabels = optionLabels.findAll(text).map { it.value }.distinct().take(3).count() == 3
             if (choosing.containsMatchIn(text) &&
