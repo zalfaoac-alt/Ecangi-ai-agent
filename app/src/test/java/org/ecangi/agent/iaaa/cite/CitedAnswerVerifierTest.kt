@@ -228,4 +228,14 @@ class CitedAnswerVerifierTest {
         assertEquals("لا أعرف من.", CitedAnswerVerifier.stripMarkers("لا أعرف من."))
         assertEquals("call f() now", CitedAnswerVerifier.stripMarkers("call f() now"))
     }
+
+    @Test fun T1_orphanCitationIsReplacedInTextAndSegments() {
+        val r = verify("Beirut is large [1]. It is old [2].", listOf(Citation(1, sourceA, quoteA)))
+        assertEquals("Beirut is large. It is old بدون مصدر.", r.plainText)
+        assertEquals(listOf(1), r.segments[0].markers)
+        assertTrue(r.segments[1].markers.isEmpty())
+        assertEquals("It is old بدون مصدر.", r.segments[1].text)
+        assertEquals("unknown_citation", r.segments[1].reason)
+        assertEquals(setOf(1), r.validCitations.keys)
+    }
 }
