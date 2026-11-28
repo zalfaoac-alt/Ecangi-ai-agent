@@ -56,3 +56,11 @@ Not yet read in full: MemoryBackup, SessionSummaries, LocalExtractor, FactExtrac
 - Real-device checks (Realme C67) are owner-side. I cannot run them.
 - Benchmarks (LoCoMo, LongMemEval) need datasets and an acceptance threshold set before tuning. Thresholds not yet defined.
 - Quota: M1–M5 is several sessions of work. Each milestone will be committed and checkpointed here.
+
+## Checkpoint: M1 compatibility gate (verified on CI, head 5bf03e6)
+- Dependency: net.zetetic:sqlcipher-android 4.16.0 (+ androidx.sqlite 2.7.0). Not beta.
+- 4.19.0 and 4.18.0 fail the AAR check: they require compileSdk 37. The app compiles against 35. Raising compileSdk is a build change not covered by the dependency authority, so it was NOT done. Pinned 4.16.0 instead.
+- Verified on the emulator (API 34, x86_64): native library loads; FTS5 is compiled in; encrypted round-trip with MATCH works; the database file contains no plaintext of the test word; a wrong key fails closed and the file is kept.
+- Runs: APK 46177383977 success; Emulator UI 46177384101 success; Quality Gate 46177384020 success.
+- NOT verified: arm64 device (Realme C67) behaviour; PRAGMA temp_store and temp/WAL file leakage check (still open); backup and restore; any M2–M5 item.
+- Open: compileSdk 37 decision (owner-level build change) if a newer SQLCipher is required later.
