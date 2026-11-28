@@ -136,7 +136,7 @@ class NativeToolOrchestrator(
                 val text = reply.content?.trim().orEmpty()
                 if (text.isEmpty()) return ProviderFailure.answer(prompt, round, ProviderFailure.Kind.EMPTY)
                 if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {
-                    if (!memoryCorrectionSent && round < maxRounds && ActionPolicy.asksToRemember(question) &&
+                    if (!memoryCorrectionSent && round < maxRounds && offered("remember") && ActionPolicy.asksToRemember(question) &&
                         observations.none { it.name == "remember" }) {
                         memoryCorrectionSent = true
                         messages.put(JSONObject().put("role", "assistant").put("content", text))

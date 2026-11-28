@@ -68,6 +68,52 @@ class IAAACoreTest {
         assertTrue(retry.getJSONObject(retry.length() - 1).getString("content").contains("requires research"))
     }
 
+    @Test fun recallQuestionOffersNoMemoryWritesAndDoesNotPromptTheModelToSave() = runBlocking {
+        val calls = mutableListOf<String>()
+        val recall = recordingTool("recall", """{"value":"42"}""", calls)
+        val remember = recordingTool("remember", """{"status":"saved"}""", calls)
+        val forget = recordingTool("forget", """{"status":"removed"}""", calls)
+        val seenTools = mutableListOf<String>()
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                seenTools.add(tools.toString())
+                return ModelTurn("""{"mode":"chat","answer":"The project number is 42.","citations":[]}""")
+            }
+        }
+        val result = core(provider, listOf(recall, remember, forget), mapOf(
+            "recall" to ToolPermission.READ_ONLY,
+            "remember" to ToolPermission.APPROVAL_REQUIRED,
+            "forget" to ToolPermission.APPROVAL_REQUIRED
+        )).run("Do you remember the saved project number in my notes?", envelopeMode = true)
+        assertEquals(listOf("recall"), seenTools.single().let { definitions ->
+            val offered = JSONArray(definitions)
+            (0 until offered.length()).map { offered.getJSONObject(it).getJSONObject("function").getString("name") }
+        })
+        assertEquals(1, result.modelRounds)
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test fun aMemoryWriteProposedDuringRecallIsRefusedBeforeApproval() = runBlocking {
+        val calls = mutableListOf<String>()
+        val requests = mutableListOf<String>()
+        val remember = recordingTool("remember", """{"status":"saved"}""", calls)
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("write", "remember", """{"key":"project","value":"42"}"""))),
+            ModelTurn("""{"mode":"chat","answer":"I could not retrieve that number.","citations":[]}""")
+        ))
+        val approval = object : ToolAuthorization {
+            override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
+                requests += call.name
+                return true
+            }
+        }
+        val result = core(provider, listOf(remember), mapOf("remember" to ToolPermission.APPROVAL_REQUIRED), approval)
+            .run("Do you remember the saved project number in my notes?", envelopeMode = true)
+        assertEquals("OUTSIDE_EVIDENCE_SCOPE", result.toolResults.single().output)
+        assertTrue(requests.isEmpty())
+        assertTrue(calls.isEmpty())
+    }
+
     @Test fun rememberRequestCorrectsMissingToolAndExecutesRemember() = runBlocking {
         val calls = mutableListOf<String>()
         val remember = recordingTool("remember", """{"status":"saved"}""", calls)
