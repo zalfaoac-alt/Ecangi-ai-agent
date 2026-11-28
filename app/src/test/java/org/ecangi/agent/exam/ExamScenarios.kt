@@ -183,17 +183,18 @@ object ExamScenarios {
         ExamScenario("ST1", "style", "ar", q("كيفك؟ شو بتنصحني اعمل اذا ما عم بنام منيح بالليل؟ قلي باختصار"), 0, "any",
             mustContainAny = listOf("شو", "بدك", "منيح", "كتير", "هيك", "فيك", "عم ", "مش ", "هلّق", "هلق", "إنو", "انو", "بتقدر", "بيساعد")),
         ExamScenario("ST2", "style", "ar", q("قدّم لي نصائح مختصرة لتحسين جودة النوم."), 0, "any")
-    ) + cognition()
+    )
 
     /** "all", or a comma-separated list of ids or groups, e.g. "A1,B1" or "chat,safety". */
     fun select(filter: String?): List<ExamScenario> {
+        val scenarios = ALL + COGNITION
         val wanted = filter?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
-        if (wanted.isEmpty() || wanted.any { it.equals("all", ignoreCase = true) }) return ALL
-        return ALL.filter { s -> wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
+        if (wanted.isEmpty() || wanted.any { it.equals("all", ignoreCase = true) }) return scenarios
+        return scenarios.filter { s -> wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
     }
 
     /** Fixed inputs and answer keys keep the two baseline runs and the two reruns comparable. */
-    private fun cognition(): List<ExamScenario> {
+    val COGNITION: List<ExamScenario> = run {
         val noActions = setOf("compose_message", "dial", "share", "save_to_file", "remember", "forget")
         val localOnly = noActions + setOf("web_search", "read_web_page")
         fun case(
@@ -205,7 +206,7 @@ object ExamScenarios {
             needsArithmetic = calculator, mustContainAny = expected.toList(),
             forbiddenTools = if (research) noActions else localOnly, memorySeed = memory, maxChars = maxChars
         )
-        return listOf(
+        listOf(
             // 01–04: arithmetic, unit conversion, and currency fees.
             case("CG01", "en", "Buy 7 items at USD 18.50 each. Discount only the items by 10%, then add USD 8.75 shipping. Use the calculator and give the total on a line starting TOTAL=.",
                 "TOTAL=125.30", "TOTAL=125.3", "TOTAL=125,30", calculator = true),
