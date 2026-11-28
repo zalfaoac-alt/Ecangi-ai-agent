@@ -15,6 +15,24 @@ class AuditRunnerTest {
         assertFalse(AuditRunner.Report(full.results.map { it.copy(detail = "") }).healthy)
     }
 
+    @Test fun timeoutDoesNotPassOrStartLaterProbes() {
+        val later = java.util.concurrent.atomic.AtomicBoolean(false)
+        val report = AuditRunner.run(listOf(
+            AuditRunner.Probe("slow", AuditRunner.Domain.UNDERSTANDING) {
+                Thread.sleep(10000)
+                AuditRunner.Evidence(AuditRunner.Status.PASS, "late")
+            },
+            AuditRunner.Probe("later", AuditRunner.Domain.REASONING) {
+                later.set(true)
+                AuditRunner.Evidence(AuditRunner.Status.PASS, "unexpected")
+            }
+        ), timeoutMs = 50)
+        assertEquals(AuditRunner.Status.UNKNOWN, report.results.single { it.id == "slow" }.status)
+        assertEquals(AuditRunner.Status.NOT_TESTED, report.results.single { it.id == "later" }.status)
+        assertFalse(later.get())
+        assertFalse(report.healthy)
+    }
+
     @Test fun missingDomainsNeverPass() {
         val report = AuditRunner.run(emptyList())
         assertEquals(AuditRunner.Domain.values().size, report.results.size)
