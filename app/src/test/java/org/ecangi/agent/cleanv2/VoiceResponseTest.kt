@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2
 
+import org.ecangi.agent.iaaa.AnswerSourceFlow.Status
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -33,5 +34,11 @@ class VoiceResponseTest {
         assertFalse(uncertain.spoken.contains("250"))
         assertFalse(denied.spoken.contains("Transfer completed"))
         assertTrue(denied.spoken.contains("required approval"))
+    }
+
+    @Test fun aLinkWithoutAnEvidenceMatchStillRequiresAQualification() {
+        assertTrue(VoiceResponse.needsQualification(Status.LINKED_UNSUPPORTED))
+        assertTrue(VoiceResponse.needsQualification(Status.UNVERIFIED))
+        assertFalse(VoiceResponse.needsQualification(Status.SUPPORTED))
     }
 }

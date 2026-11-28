@@ -45,10 +45,12 @@ internal class VoiceResponse private constructor(
         private val decoration = Regex("(?m)^\\s{0,3}(?:#{1,6}|[>]|[-*+]) +|\\*\\*|__|^[\\s|:\\-]+$")
         private val spaces = Regex("[ \\t]{2,}")
 
+        internal fun needsQualification(status: AnswerSourceFlow.Status) = status != AnswerSourceFlow.Status.SUPPORTED
+
         fun qualification(reply: ChatTurn.Reply, language: VoiceSettings.Language): String? {
             val unchecked = reply.message.unverifiedLabel != null ||
                 reply.cited?.segments?.any { it.status == CitedAnswerVerifier.Status.UNVERIFIED } == true ||
-                reply.lines?.any { it.status == AnswerSourceFlow.Status.UNVERIFIED } == true
+                reply.lines?.any { needsQualification(it.status) } == true
             if (!unchecked) return null
             return when (language) {
                 VoiceSettings.Language.LEBANESE -> "في معلومات بهالجواب بعد ما تأكّدنا منها."
