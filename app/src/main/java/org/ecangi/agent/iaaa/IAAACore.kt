@@ -8,6 +8,7 @@ import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.cite.EvidenceScope
 import org.ecangi.agent.iaaa.cite.ResearchNeed
+/** New internal protocol. Does not depend on legacy ChatTransport or swarm classes. */
 data class NativeToolCall(val id: String, val name: String, val arguments: String)
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
                      val reasoningContent: String? = null, val finishReason: String? = null)
@@ -24,14 +25,13 @@ interface NativeTool {
     /** A tool implementation must validate its own argument schema and inputs. */
     suspend fun execute(arguments: JSONObject): String
 }
-
 enum class ToolPermission { READ_ONLY, APPROVAL_REQUIRED, FORBIDDEN }
 
 /** The adapter must be backed by the existing SovereignApprovalGate before enabling writes. */
 interface ToolAuthorization {
     suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean
 }
-
+/** Fail-closed core: no approval integration means no external actions. */
 class DenyAllAuthorizations : ToolAuthorization {
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject) = false
 }
@@ -65,7 +65,6 @@ class NativeToolOrchestrator(
         require(maxRounds in 1..24 && maxCallsPerRound in 1..16 && maxTotalToolCalls in 1..128)
         require(registered.keys.all { it in permissions }) { "Missing explicit tool permission" }
     }
-
     suspend fun run(prompt: String, context: List<Pair<String, String>> = emptyList(),
                     requireTool: String? = null,
                     systemMessages: JSONArray = IAAAPrompts.systemMessages(),
@@ -171,6 +170,7 @@ class NativeToolOrchestrator(
                 }
                 val verification = AnswerSourceFlow()
                 val sources = verification.sessionSources(observations)
+                // Old non-JSON tool clients are unchanged; research/JSON answers are verified.
                 val jsonPath = text.contains('[') && text.contains(']') ||
                     text.trimStart().startsWith("```")
                 if (!jsonPath) return AgentAnswer(text, observations.toList(), round)
