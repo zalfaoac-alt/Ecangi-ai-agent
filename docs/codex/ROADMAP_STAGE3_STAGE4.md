@@ -32,7 +32,7 @@ This file is the binding spec. It **extends** what exists; nothing that works is
 | Self-correction | `AnswerQuality` one revision | T5 |
 | Document intelligence, scanned PDF | `PdfFormatAdapter`, `ReadDocumentNativeTool`, Gemini vision for photos | T3 (+ OCR) |
 | Network resilience | `RetryPolicy`, validated network, model fallback | T6 (chat path) |
-| Voice | done; owner field test pending | — (no Codex work) |
+| Voice | done; owner field test pending | T9: voice cases (dialect, interruption, «وقّف») in the acceptance suite |
 | Security & governance | `ActionGate`, approvals, AUD-001..007 | T6 (AUD-005 privacy gateway) |
 | Goal management, planning, replanning | `TaskMachine`, `TaskPlanner`, `TaskRunner` | T7 |
 | Persistent execution | WorkManager + `recover()` + leases | T7 (reboot test) |
@@ -97,7 +97,7 @@ held-out; report honestly if not met.
 
 ### T9 — Recovery drill and acceptance
 - Backup → wipe app data → restore: memory, tasks, goals, chats, settings all back (emulator test).
-- Acceptance suite (held-out, judged, run twice): intent, route, tool choice ≥95 %; fabricated successes 0;
+- Acceptance suite (held-out, judged, run twice): intent, route, tool choice, routine tasks completed successfully ≥95 %; fabricated successes 0;
   actions without required approval 0; repeated consequential step on resume 0; lost approved tasks on restart 0;
   secrets in logs/ledger 0. Results table in `docs/ACCEPTANCE.md`. Claude audits; GPT may audit independently.
 
