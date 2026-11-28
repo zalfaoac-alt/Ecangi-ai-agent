@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.diag
 
 import android.content.Context
+import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.ArithmeticNativeTool
+import org.json.JSONObject
 
 /** Local audit only. Historical incidents are evidence of a recorded fault, not proof of current failure. */
 object ComprehensiveAudit {
@@ -37,7 +40,21 @@ object ComprehensiveAudit {
                     else "Open recorded incidents: " + count + "; independent current capability test required")
             }
         }
-        return AuditRunner.run(probes)
+        return AuditRunner.run(probes + AuditRunner.Probe("calculations.arithmetic", AuditRunner.Domain.CALCULATIONS) {
+            arithmeticEvidence { operation, a, b ->
+                runBlocking { JSONObject(ArithmeticNativeTool().execute(JSONObject().put("operation", operation).put("a", a).put("b", b))).getDouble("result") }
+            }
+        })
+    }
+
+    internal fun arithmeticEvidence(calculate: (String, Double, Double) -> Double): AuditRunner.Evidence {
+        val cases = listOf(Triple("add", 2.5, 3.5) to 6.0, Triple("subtract", 3.0, 7.0) to -4.0,
+            Triple("multiply", -3.0, 4.0) to -12.0, Triple("divide", 9.0, 4.0) to 2.25)
+        for ((input, expected) in cases) {
+            val actual = calculate(input.first, input.second, input.third)
+            if (actual != expected) return AuditRunner.Evidence(AuditRunner.Status.FAIL, "Arithmetic synthetic case failed: " + input.first)
+        }
+        return AuditRunner.Evidence(AuditRunner.Status.PASS, "Four synthetic arithmetic operations matched expected results")
     }
 
     fun text(report: AuditRunner.Report): String = buildString {
