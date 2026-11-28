@@ -24,6 +24,9 @@ class PhotoToolsTest {
         val owner = { t: String -> org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(t) }
         val asked = { tool: String, t: String -> org.ecangi.agent.iaaa.phone.PhoneIntents.ownerAsked(tool, owner(t)) }
         assertTrue(asked("photos_trash", "احذف الصور المكررة"))
+        assertTrue(asked("photos_trash", "بدي اتخلص من الصور المكررة"))                // owner's wording, 2026-11-28
+        assertTrue(asked("photos_trash", "ادمج الصور المكررة"))
+        assertFalse(asked("photos_trash", "لا تتخلص من الصور"))
         assertTrue(asked("photos_move", "نظّملي صور العرس بألبوم"))
         assertTrue(asked("photos_describe", "شو مكتوب بهالصورة؟"))
         assertFalse(asked("photos_trash", "لا تحذف شي"))                               // a "no" is never a yes

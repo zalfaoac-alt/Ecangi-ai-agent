@@ -81,7 +81,7 @@ object PhoneIntents {
         "photos_move" to photo("انقل|إنقل|نقل|حط|حطها|نظ[ّ]?م|رت[ّ]?ب|جم[ّ]?ع|move|organi[sz]e|sort|put|déplace|range|organise|n2ol|ne2el|nazzem|nazem|rateb|7ot"),
         "photos_copy" to photo("انسخ|إنسخ|نسخ|نسخة|كوبي|copy|copie|nsakh|ensakh"),
         "photos_edit" to photo("دو[ّ]?ر|لف|اقلب|قص|قص[ّ]?ر|صغ[ّ]?ر|كب[ّ]?ر|ضغط|اضغط|خف[ّ]?ف|حو[ّ]?ل|أبيض وأسود|ابيض واسود|عد[ّ]?ل|rotate|flip|crop|resize|shrink|compress|convert|grey|gray|black and white|edit|tourne|pivote|recadre|redimensionne|compresse|convertis|noir et blanc"),
-        "photos_trash" to photo("احذف|إحذف|امسح|إمسح|امحي|شيل|نظ[ّ]?ف|delete|remove|trash|clean up|get rid of|supprime|efface|em7i|ma7i|emsa7|shil|chil"),
+        "photos_trash" to photo("احذف|إحذف|امسح|إمسح|امحي|شيل|نظ[ّ]?ف|[اإ]?تخل[ّ]?ص|خل[ّ]?صني|[اإ]?دمج|دمج|merge|et5alas|et5allas|delete|remove|trash|clean up|get rid of|supprime|efface|em7i|ma7i|emsa7|shil|chil"),
         "photos_restore" to photo("رج[ّ]?ع|استرجع|إسترجع|restore|bring back|undelete|recover|restaure|récupère|raje3|rajje3"),
         "photos_describe" to photo("شو في|شو بـ?|شو مكتوب|اوصف|أوصف|وصف|اقرأ|اقرا|إقرأ|لاقي|لاقيلي|دو[ّ]?ر على|فتش|فت[ّ]?شلي|what'?s in|describe|read|look at|find|which|show me|décris|lis|qu'y a-t-il|regarde|trouve|shu fi|shou fi|e2ra|2ra|la2ili"),
         "photos_share" to photo("شار[ك]|شاركلي|ابعت|ابعث|أرسل|ارسل|share|send|partage|envoie|eb3at|ba3at"),
