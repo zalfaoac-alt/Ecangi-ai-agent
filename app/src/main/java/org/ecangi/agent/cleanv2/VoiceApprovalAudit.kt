@@ -11,7 +11,7 @@ import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.json.JSONObject
 
 /** Observes the existing authorization adapter and correlates it with completed records from the same turn. */
-internal class VoiceApprovalAudit private constructor(
+internal class VoiceApprovalAudit(
     private val delegate: ToolAuthorization,
     private val required: Set<String>,
     private val auditMissing: () -> Unit

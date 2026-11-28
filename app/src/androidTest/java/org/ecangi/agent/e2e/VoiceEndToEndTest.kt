@@ -157,6 +157,7 @@ class VoiceCoordinatorInstrumentationTest {
             val clip = byteArrayOf(1, 2, 3, 4)
             harness.capture.finish(clip)
             assertArrayEquals(clip, harness.recognition.recorded)
+            assertEquals("ar", harness.recognition.recordedLanguage)
             assertEquals(1, harness.recognition.starts)
             harness.recognition.finishRecorded(RecordedVoiceRecognition.Result("صحّح القياس $round", true))
             assertEquals(Phase.THINKING, harness.phase)
@@ -221,7 +222,7 @@ class VoiceCoordinatorInstrumentationTest {
             instrumentation.runOnMainSync {
                 VoiceSettings.setRecognition(context, VoiceSettings.Recognition.LOCAL)
                 engine = RecordedVoiceRecognition(context)
-                engine.transcribe(ByteArray(32_000)) {
+                engine.transcribe(ByteArray(32_000), "ar") {
                     result.set(it)
                     complete.countDown()
                 }
@@ -301,13 +302,15 @@ class VoiceCoordinatorInstrumentationTest {
         var starts = 0
         var active = false
         lateinit var recorded: ByteArray
+        lateinit var recordedLanguage: String
         lateinit var finishRecorded: (RecordedVoiceRecognition.Result) -> Unit
 
         override fun supportsRecorded() = true
 
-        override fun transcribe(pcm: ByteArray, complete: (RecordedVoiceRecognition.Result) -> Unit) {
+        override fun transcribe(pcm: ByteArray, languageTag: String, complete: (RecordedVoiceRecognition.Result) -> Unit) {
             check(!active)
             recorded = pcm.copyOf()
+            recordedLanguage = languageTag
             finishRecorded = complete
         }
 
@@ -317,7 +320,7 @@ class VoiceCoordinatorInstrumentationTest {
             this.callbacks = callbacks
             active = true
             starts++
-            callbacks.ready("ar-LB", true)
+            callbacks.ready("ar", true)
         }
 
         override fun stop() { active = false }

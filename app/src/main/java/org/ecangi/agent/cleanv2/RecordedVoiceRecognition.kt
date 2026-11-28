@@ -22,9 +22,10 @@ internal class RecordedVoiceRecognition(private val context: Context) {
 
     private class Session(val engine: SpeechRecognizer, val pipe: CapturedAudioPipe, val complete: (Result) -> Unit) {
         val segments = mutableListOf<String>()
+        var overflow = false
     }
 
-    fun transcribe(pcm: ByteArray, complete: (Result) -> Unit) {
+    fun transcribe(pcm: ByteArray, languageTag: String, complete: (Result) -> Unit) {
         stop()
         if (Build.VERSION.SDK_INT < 33 || VoiceSettings.recognition(context) != VoiceSettings.Recognition.LOCAL) {
             pcm.fill(0)
@@ -45,7 +46,7 @@ internal class RecordedVoiceRecognition(private val context: Context) {
         active = session
         val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, VoiceSettings.language(context).recognitionTag)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pipe.read)
             .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
@@ -86,11 +87,12 @@ internal class RecordedVoiceRecognition(private val context: Context) {
     private fun listener(session: Session) = object : RecognitionListener {
         private fun Bundle?.top() = this?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
         override fun onSegmentResults(results: Bundle) {
-            if (session !== active || session.segments.size >= 32) return
-            results.top()?.takeIf { it.isNotBlank() && it != session.segments.lastOrNull() }?.let(session.segments::add)
+            if (session !== active) return
+            val text = results.top()?.takeIf(String::isNotBlank) ?: return
+            if (session.segments.size < 32) session.segments.add(text) else session.overflow = true
         }
         override fun onEndOfSegmentedSession() {
-            finish(session, Result(session.segments.joinToString(" "), session.pipe.drained()))
+            finish(session, Result(session.segments.joinToString(" ").takeUnless { session.overflow }, session.pipe.drained()))
         }
         override fun onResults(results: Bundle?) = finish(session, Result(results.top(), session.pipe.drained()))
         override fun onError(error: Int) = finish(session, Result(null, session.pipe.drained(), error))

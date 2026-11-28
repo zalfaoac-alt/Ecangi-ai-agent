@@ -48,6 +48,7 @@ internal class VoiceConversation(
         currentTurn()?.let { fail(it, "توقّف الصوت لأن تطبيق تاني عم يستخدمه. فيك ترجع تجرّب.") }
     }
     private var bargeTurn: Turn? = null
+    private var recognitionTag = VoiceSettings.language(context).recognitionTag
     private var endpoint: Job? = null
     private var request: Job? = null
     private var onRequest: ((Turn, String) -> Unit)? = null
@@ -116,6 +117,7 @@ internal class VoiceConversation(
             ready = { tag, local ->
                 if (accepts(turn, listening)) {
                     if (accepts(turn, setOf(Phase.STARTING, Phase.TRANSCRIBING))) machine.move(turn, Phase.LISTENING)
+                    recognitionTag = tag
                     recognizerLocale.value = if (local) "$tag · على الهاتف" else "$tag · عبر الإنترنت"
                     recoveringAt?.let { VoiceMetrics.add(context, VoiceMetrics.Kind.RECOVERY_MS, now() - it) }
                     recoveringAt = null
@@ -229,7 +231,7 @@ internal class VoiceConversation(
                 barge.resetRoute()
                 barge.stop {
                     if (!accepts(turn, setOf(Phase.INTERRUPTED))) { event.pcm.fill(0); return@stop }
-                    recognition.transcribe(event.pcm) { captured -> capturedResult(turn, captured) }
+                    recognition.transcribe(event.pcm, recognitionTag) { captured -> capturedResult(turn, captured) }
                 }
             }
         }
