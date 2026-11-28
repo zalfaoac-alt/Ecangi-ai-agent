@@ -132,3 +132,11 @@ CI on ecef7b6: Quality Gate 46184154382 success; APK 46184154331 success, APK SH
 - Temp-file and secure_delete residue inside the database file after purge: PRAGMA set; residue scan NOT done.
 - Physical Realme C67 (ARM64) verification: owner side.
 - M2–M5: not started. M2 must not start before M1 is accepted.
+
+## Security resolution (directive 164a0967), 28 Nov 2026
+- Vendor statement (Zetetic, SQLCipher 4.19.0 release, 8 Sep 2026): fixes for two security issues "affecting SQLCipher 4.18.0 and earlier", one being sqlcipher_export.
+- Mend database: lists 4.16.0 as the fix. Conflict recorded. The vendor statement is preferred.
+- Binary evidence (APK 66926c37...): version "4.16.0"; sqlcipher_export present; no OpenSSL; crypto is embedded LibTomCrypt.
+- Result: CVE-2026-51936 = AFFECTED per vendor. RELEASE BLOCKER (owner decision: upgrade or written risk acceptance).
+- SBOM: docs/SBOM_M1.md (partial; transitive Java dependencies not enumerated).
+- Upgrade plan (not executed): AGP 8.7.3 → 9.3.x and Gradle 9.5 are required for compileSdk 37. Owner approval needed.
