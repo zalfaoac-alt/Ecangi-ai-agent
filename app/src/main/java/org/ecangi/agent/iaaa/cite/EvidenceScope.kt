@@ -1,6 +1,6 @@
 package org.ecangi.agent.iaaa.cite
 
-/** Uses the owner's wording to keep supplied-evidence turns out of the public research path. */
+/** Resolves the evidence boundary from the owner's request before choosing a research route. */
 internal enum class EvidenceScope {
     DEFAULT, SUPPLIED, OUTSIDE;
 
@@ -9,66 +9,113 @@ internal enum class EvidenceScope {
 
     companion object {
         const val SUPPLIED_INSTRUCTION =
-            "Use chat mode for this turn. Keep to the evidence specified by the owner. " +
-                "Use local memory for a request about saved facts. " +
-                "Use the calculator when needed. If a required detail is absent, say what is missing or ask one short question."
+            "Use chat mode and stay within the evidence specified by the owner. " +
+                "Use the calculator for computations and local memory for saved facts. " +
+                "If the owner asks you to clarify, ask only the necessary question. " +
+                "For an unresolved factual request, state which information is missing."
 
         private fun pattern(source: String) = Regex(source, RegexOption.IGNORE_CASE)
+        private val arabicMarks = Regex("[\u064B-\u065F\u0670]")
+        private val quantities = Regex("""(?<![\p{L}\p{N}])\p{Nd}+(?:[.,٫]\p{Nd}+)?(?![\p{L}\p{N}])""")
+        private val optionLabels = Regex("""(?<![\p{L}\p{N}])[A-Z](?![\p{L}\p{N}])""")
 
         private val noWeb = pattern(
             """\b(?:no web (?:search|browsing)|(?:do not|don['’]t|never|without)\s+(?:search(?:ing)? (?:online|(?:the )?(?:web|internet))|brows(?:e|ing)))\b|""" +
-                """\b(?:sans recherche (?:web|en ligne)|ne (?:cherche|vérifie) pas en ligne)\b|""" +
-                """(?:(?:بلا|بدون) بحث (?:عالويب|على الويب)|بدون الإنترنت|لا (?:تبحث|تفتش) (?:ع الإنترنت|على الإنترنت|على الويب))"""
+                """\b(?:sans (?:recherche (?:web|en ligne)|internet|naviguer en ligne)|ne (?:cherche|vérifie) pas en ligne)\b|""" +
+                """(?:(?:بلا|بدون|دون) (?:بحث (?:عالويب|على الويب)|الإنترنت)|لا (?:تبحث|تفتش) (?:ع الإنترنت|على الإنترنت|على الويب))|""" +
+                """\b(?:bala|bedoun|bidoun)\b[^.!?؟]{0,30}\b(?:web|internet|net|ba7th|tfattesh)\b"""
         )
-        private val outside = pattern(
-            """\b(?:search (?:the )?(?:web|internet|online)|look (?:it )?up online|find\b[^.!?]{0,32}\bonline|browse (?:the )?web|""" +
-                """verif(?:y|iez) (?:online|en ligne)|check (?:online|the web|current prices)|""" +
-                """(?:latest|current|today['’]s|live) (?:exchange rates?|prices?|figures?)|""" +
-                """(?:look up|find|check|read|cite)\b[^.!?]{0,48}\b(?:official|published)\b[^.!?]{0,28}\b(?:sources?|pages?|reports?))\b|""" +
-                """\b(?:cherche[rz]?|vérifie[rz]?|compare[rz]?)\b[^.!?]{0,28}\b(?:sur le web|en ligne)|""" +
-                """\b(?:lis|cite)\b[^.!?]{0,32}\bpages? officielles?|\bfattesh\b[^.!?]{0,32}\brasmiye\b|""" +
-                """(?:ابحث|فتش|تحقق)[^.!?؟]{0,30}(?:على الويب|على الإنترنت|ع الإنترنت|مصادر رسمية)"""
+        private val sourceAction = pattern(
+            """\b(?:search|browse|look up|find|check|verify|read|cite|consult|cherch\w*|vérifi\w*|consult\w*|cite\w*|lis|fattesh|teftesh|jib|chouf)\b|""" +
+                """(?:ابحث|فتش|تحقق|تأكد|اقرأ|وثق|استعن|راجع|تصفح|استشهد|شفلي|جيب)"""
         )
-        private val supplied = pattern(
-            """\b(?:use only (?:the|this|these|what)|(?:from|use|using) (?:the|this|these) (?:document|manifest|note|figures|data|table) (?:alone|only)|""" +
-                """(?:based|rely) solely on|according to (?:the )?supplied (?:data|figures)|(?:ce|du) (?:relevé|document|tableau) seul)\b|""" +
-                """(?:من (?:المستند|النص|الجدول|الأرقام) فقط|فقط من (?:المستند|النص|الجدول|الأرقام)|\bmn hal note\b)"""
+        private val publicSource = pattern(
+            """\b(?:web(?:site)?|online|internet|official\b[^.!?]{0,25}\b(?:sources?|pages?|reports?|sites?)|""" +
+                """public (?:sources?|pages?|records?)|en ligne|sources? institutionnelles?|(?:site|pages?|sources?) officiel(?:le)?s?|""" +
+                """(?:saf[7h]|masdar|marja3)\w*\b[^.!?]{0,20}\brasmi\w*|(?:published|independent) (?:sources?|references?))\b|""" +
+                """(?:الإنترنت|الويب|موقع|مصدر رسمي|مرجع رسمي|مصادر رسمية|المصادر المنشورة)"""
         )
-        private val plan = pattern(
-            """\b(?:plan only|only (?:make |write )?a plan|seulement un plan|juste un plan|khattetle bas)\b|(?:خطة فقط|خطط فقط)"""
+        private val liveFacts = pattern(
+            """\b(?:today['’]s|live|latest|current)\s+(?:\p{L}+\s+){0,2}(?:rates?|prices?|figures?|forecasts?|member count)\b|""" +
+                """\b(?:cours du jour|(?:taux|tarifs?|prix) actuel(?:s)?|prix du jour|se3r (?:el |l )?(?:lyom|yom))\b|""" +
+                """(?:(?:الأسعار|سعر الصرف|الطقس|النتائج)[^.!?؟]{0,22}(?:الحالي|اليوم|المباشر)|أحدث (?:سعر|نتيجة|أرقام))"""
         )
-        private val clarify = pattern(
-            """\b(?:ask me (?:exactly )?one\b[^.!?]{0,22}\bquestion|pose(?:-moi)? une seule question|2elle sou2al wa7ad)\b|""" +
-                """(?:اسألني سؤال (?:واحد|واحدا)|اسألني سؤالا واحدا)"""
+
+        private val boundedEvidence = pattern(
+            """\b(?:only|solely|just)\b[^.!?]{0,32}\b(?:data|figures|numbers|evidence|material|information|given|provided|supplied|table|text|here|above|below)\b|""" +
+                """\b(?:from|use|using) (?:the|this|these) (?:\p{L}+\s+){0,2}(?:alone|only)\b|""" +
+                """\b(?:uniquement|seulement)\b[^.!?]{0,30}\b(?:données|valeurs|chiffres|fourni\w*|tableau|texte|ci-dessous)\b|""" +
+                """\b(?:données|valeurs|relevé|document|tableau) seul(?:es?)?\b|""" +
+                """(?:(?:المعطيات|الأعداد|الأرقام|المستند|النص|الجدول|البيانات)[^.!?؟]{0,15}(?:فقط|وحدها|فحسب|وبس)|""" +
+                """(?:فقط|بس) من [^.?!؟]{0,12}(?:معطيات|أرقام|مستند|نص|جدول|بيانات))|""" +
+                """\bm[ei]?n\s+(?:hal|hayd[ae])\s+(?:note|ar2am|ma3loumet|data|tableau|nass)\b|""" +
+                """\b(?:ar2am|ma3loumet)\b[^.!?؟]{0,15}\b(?:bas|fa2at)\b"""
         )
-        private val calculator = pattern("""\b(?:calculator|calculatrice)\b|(?:الآلة الحاسبة|الالة الحاسبة)""")
-        private val values = Regex("""(?<![\p{L}\p{N}])\p{Nd}+(?![\p{L}\p{N}])""")
-        private val labels = Regex("""(?<![\p{L}\p{N}])[ABC](?![\p{L}\p{N}])""")
-        private val choice = pattern(
-            """\b(?:choose|pick|which\b[^.!?]{0,35}\bworks|what order|choisis|quel ordre|badde package|btense7ne)\b|""" +
-                """(?:حدد|أي خيار|ما الترتيب|شو بتنصحني)"""
+        private val planWords = pattern(
+            """\b(?:plan(?:ning)?|outline|sequence|étapes?|ordre|khatt\w*|tartib)\b|(?:خطة|خطط|تخطيط|ترتيب|خطوات)"""
         )
-        private val timeOptions = pattern("""\b(?:available (?:time )?slots|créneaux possibles)\b|(?:الأوقات المتاحة)""")
-        private val reports = pattern("""\b(?:two reports|deux rapports|report [AB]|rapport [AB])\b|(?:تناقض[^؟.!]{0,24}النطاق)""")
-        private val argument = pattern(
-            """\b(?:proven to be the cause|does (?:this|that) prove|hal l sabab proven|augmentation relative)\b|(?:هل هذه عينة ممثلة)"""
+        private val planningLimit = pattern(
+            """\b(?:only|just|on paper|for later|without executing|seulement|sur papier|sans (?:les )?exécuter|bas|fa2at|wara2)\b|""" +
+                """(?:فقط|فحسب|على الورق|مستوى التخطيط|دون تنفيذ|ما تعمل شي)"""
         )
-        private val memory = pattern(
-            """\b(?:my saved\b[^.!?]{0,30}|dans ma mémoire|shouf\b[^.!?]{0,32}7afezto)\b|(?:ارجع للمعلومة التي حفظتها)"""
+        private val asking = pattern(
+            """\b(?:ask|question|clarif\w*|demand\w*|précis\w*|es2al\w*|sou2al\w*)\b|(?:اسألني|تسألني|استفسار|استوضح)"""
         )
-        private val arabicMarks = Regex("[\u064B-\u065F\u0670]")
+        private val askLimit = pattern(
+            """\b(?:one|single|only|before (?:looking|searching)|une seule|uniquement|avant toute recherche|wa7ad|bas)\b|""" +
+                """(?:سؤال واحد|سؤالا واحدا|الوحيد|قبل أي بحث|تسألني بس)"""
+        )
+        private val savedFacts = pattern(
+            """\b(?:saved|stored|remembered|mémoire|mémoris\w*|gardé\w*|enregistr\w*|ma7fouz\w*|7afez\w*)\b|""" +
+                """(?:المحفوظ|حفظت|سجلت|معلوماتي|ذاكرتي)"""
+        )
+        private val recall = pattern(
+            """\b(?:my|for me|recall|read back|mon|ma|mes|moi|shouf|tzakkar|el|lli)\b|""" +
+                """(?:معلوماتي|عندي|عندك|سجلته|محفوظ في|تذكر|ارجع|ملفي)"""
+        )
+
+        private val calculator = pattern("""\b(?:calculator|calculatrice|7asbe)\b|(?:الحاسبة|احسب)""")
+        private val choosing = pattern(
+            """\b(?:choose|pick|order|decide|select|choisi\w*|sélection\w*|ordre|badd?[ei]|2elle|shou)\b|(?:حدد|ترتيب|اختر|اختار|خيار|بتنصحني)"""
+        )
+        private val availability = pattern("""\b(?:available|possible[s]?|disponible[s]?|peut)\b|(?:متاح|ممكن|فاضي)""")
+        private val attribution = pattern(
+            """\b(?:reports?|statements?|estimates?|observations?|rapports?|relevés?|constats?)\b|(?:التقرير|تقارير|التقدير|التقديرات)"""
+        )
+        private val assessment = pattern(
+            """\b(?:conclu\w*|compar\w*|confli\w*|confirmed|consisten\w*|prove[nd]?|representative|tranch\w*|échantillon)\b|""" +
+                """(?:تناقض|اختلاف|تعارض|ممثل|عينة|استنتج|يثبت)"""
+        )
+        private val arithmeticRelation = pattern(
+            """\b(?:relative|increase|decrease|ratio|doubled|augmentation|baisse|doubl\w*)\b|(?:زيادة|انخفاض|نسبة|تضاعف)"""
+        )
 
         fun resolve(question: String): EvidenceScope {
             val text = question.trim().replace(arabicMarks, "")
             if (noWeb.containsMatchIn(text)) return SUPPLIED
-            if (outside.containsMatchIn(text)) return OUTSIDE
-            val hasInputs = values.findAll(text).take(2).count() == 2
-            val hasOptions = labels.findAll(text).map { it.value }.toSet().size >= 3
-            return if (supplied.containsMatchIn(text) || plan.containsMatchIn(text) || clarify.containsMatchIn(text) ||
-                memory.containsMatchIn(text) || hasInputs && (calculator.containsMatchIn(text) || reports.containsMatchIn(text)) ||
-                (hasOptions || hasInputs && timeOptions.containsMatchIn(text)) && choice.containsMatchIn(text) ||
-                argument.containsMatchIn(text) && (hasInputs || text.count { it in ".,،;" } >= 2)
-            ) SUPPLIED else DEFAULT
+            if (liveFacts.containsMatchIn(text) || (sourceAction.containsMatchIn(text) && publicSource.containsMatchIn(text))) {
+                return OUTSIDE
+            }
+            if (boundedEvidence.containsMatchIn(text) ||
+                (planWords.containsMatchIn(text) && planningLimit.containsMatchIn(text)) ||
+                (asking.containsMatchIn(text) && askLimit.containsMatchIn(text)) ||
+                (savedFacts.containsMatchIn(text) && recall.containsMatchIn(text))) {
+                return SUPPLIED
+            }
+            val quantityCount = quantities.findAll(text).take(2).count()
+            if (quantityCount > 0 && calculator.containsMatchIn(text)) return SUPPLIED
+            val severalLabels = optionLabels.findAll(text).map { it.value }.distinct().take(3).count() == 3
+            if (choosing.containsMatchIn(text) &&
+                (severalLabels || quantityCount == 2 && availability.containsMatchIn(text))) {
+                return SUPPLIED
+            }
+            val percentageComparison = quantityCount == 2 && text.count { it == '%' || it == '٪' } >= 2 &&
+                arithmeticRelation.containsMatchIn(text)
+            val evidenceAssessment = assessment.containsMatchIn(text) && (
+                quantityCount == 2 && attribution.containsMatchIn(text) ||
+                    text.count { it in ".,،;" } >= 2 && (text.contains('?') || text.contains('؟'))
+                )
+            return if (percentageComparison || evidenceAssessment) SUPPLIED else DEFAULT
         }
     }
 }
