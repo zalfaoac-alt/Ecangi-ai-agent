@@ -31,8 +31,9 @@ class ArchiveStore private constructor(private val db: SQLiteDatabase) : AutoClo
         }
 
         private fun migrate(db: SQLiteDatabase) {
-            db.execSQL("PRAGMA secure_delete = ON")
-            db.execSQL("PRAGMA temp_store = MEMORY")
+            // PRAGMAs that return a row must go through rawQuery (execSQL refuses them on this SQLCipher build).
+            db.rawQuery("PRAGMA secure_delete = ON", null).use { it.moveToFirst() }
+            db.rawQuery("PRAGMA temp_store = MEMORY", null).use { it.moveToFirst() }
             db.execSQL(
                 "CREATE TABLE IF NOT EXISTS records (" +
                     "rowid INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, source_ref TEXT NOT NULL, kind TEXT NOT NULL, " +
