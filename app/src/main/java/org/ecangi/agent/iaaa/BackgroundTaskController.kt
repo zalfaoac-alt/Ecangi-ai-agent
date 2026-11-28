@@ -44,8 +44,12 @@ class BackgroundTaskController(
                 if (scheduler.isActive(id)) return false
                 if (!store.reclaimDeadLease(id, task.lease)) return false
             }
-            BackgroundTaskStore.State.PAUSED -> if (!store.resume(id)) return false
-            BackgroundTaskStore.State.QUEUED -> if (scheduler.isActive(id)) return false
+            BackgroundTaskStore.State.PAUSED -> {
+                if (!store.resume(id)) return false
+            }
+            BackgroundTaskStore.State.QUEUED -> {
+                if (scheduler.isActive(id)) return false
+            }
             else -> return false
         }
         if (store.get(id)?.state != BackgroundTaskStore.State.QUEUED) return false
