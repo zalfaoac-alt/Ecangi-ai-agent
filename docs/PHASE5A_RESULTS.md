@@ -50,16 +50,16 @@ Built by Claude on 2026-11-28, on branch `phase8-claude/diag`, from baseline `b8
 5. **Baseline SHA:** `b8328bf`.
 6. **Commits:** `851c107` and the commits after it on `phase8-claude/diag`.
 7. **Unit tests:** run 46151730163 passed 1074 tests with 0 failures. Six of the test classes are new diagnostics tests.
-8. **Integration tests:** PENDING. The emulator suite runs when this is merged into `phase8/work`.
+8. **Integration tests:** the emulator suite passed on `3bfe697`, with the diagnostics included.
 9. **Fault injection:** see the map below.
 10. **Independent holdout:** PENDING. To keep it independent, ChatGPT should write the holdout faults, not the author of the rules.
 11. **Regression:** the full existing suite passes.
 12. **Security and privacy:** `Sanitize` is tested against keys, bearer tokens, card numbers, passwords, e-mails and URL queries. No contents are stored.
 13. **Performance benchmark:** PENDING. Sampling exists (PSS, CPU time). A before/after measurement on the emulator is still needed.
 14. **Quality Gate:** passed.
-15. **Emulator:** PENDING until merge.
-16. **APK:** run 46151730163.
-17. **APK SHA-256:** `db6828e0181dd1c1d4bcfe3f8434d9409dc04db49b2b73dfff6f8eee76c087b2` (commit `22849cf`).
+15. **Emulator:** passed on `3bfe697`.
+16. **APK:** run 46153232270 on `phase8/work`.
+17. **APK SHA-256:** `ec1821c812af37977b418d1f30102b56015f43b624adcbbadf2872b33fa90116` (commit `587d7aa`).
 18. **Known limits:**
     - Nothing runs after a Force Stop.
     - A crash before `Diagnostics.install` is not captured.
