@@ -56,9 +56,15 @@ class GoalStore(private val file: File, private val now: () -> Long = System::cu
     fun save(goal: Goal): Goal = synchronized(LOCK) {
         val g = goal.copy(updated = now(), created = goal.created.takeIf { it > 0 } ?: now())
         val rest = read().filterNot { it.id == g.id }
-        val kept = rest.filter { it.status == Status.ACTIVE || it.status == Status.OVERDUE } +
+        val kept = rest.filter { it.status == Status.ACTIVE || it.status == Status.OVERDUE || it.status == Status.REVIEW } +
             rest.filterNot { it.status == Status.ACTIVE || it.status == Status.OVERDUE }.takeLast(MAX_GOALS)
         write(kept + g); g
+    }
+
+    fun confirm(id: String, version: Int, tasks: List<ExecutionStore.Task>): Boolean = synchronized(LOCK) {
+        val g = get(id) ?: return@synchronized false
+        if (g.version != version || g.status != Status.REVIEW || tasks.any { it.goalId == id && it.planVersion > version } || status(g, tasks, now()) != Status.REVIEW) return@synchronized false
+        save(g.copy(status = Status.DONE)); true
     }
 
     private fun read(): List<Goal> {
