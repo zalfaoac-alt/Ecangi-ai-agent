@@ -34,6 +34,8 @@ class ArchiveStore private constructor(private val db: SQLiteDatabase) : AutoClo
             // PRAGMAs that return a row must go through rawQuery (execSQL refuses them on this SQLCipher build).
             db.rawQuery("PRAGMA secure_delete = ON", null).use { it.moveToFirst() }
             db.rawQuery("PRAGMA temp_store = MEMORY", null).use { it.moveToFirst() }
+            // WAL: readers and the writer do not block each other; the -wal file is part of what must stay encrypted.
+            db.rawQuery("PRAGMA journal_mode = WAL", null).use { it.moveToFirst() }
             db.execSQL(
                 "CREATE TABLE IF NOT EXISTS records (" +
                     "rowid INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, source_ref TEXT NOT NULL, kind TEXT NOT NULL, " +
