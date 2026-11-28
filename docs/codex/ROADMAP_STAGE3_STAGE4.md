@@ -64,7 +64,11 @@ Held-out benchmark (≥60 cases): intent incl. implicit requests, route (answer 
 Improve with zero extra model calls where possible (routing, prompt context). Target 95 % per category on
 held-out; report honestly if not met.
 
-### T5 — Verification and self-correction (chat path)
+### T5 — Verification and self-correction (chat path) — **done by Claude** (`cleanv2/ActionHonesty.kt`)
+Status: action honesty implemented (StepVerifier rules on every chat/overlay/scheduled answer; a failed action always
+shown, an unproven one shown whenever the answer claims it; zero model calls; `ActionHonestyTest` is the benchmark).
+Research answers were already verified claim by claim against the fetched sources (`CitedAnswerVerifier`,
+`SourceSupportChecker`, `AnswerSourceFlow.verifyClaims`), so no extra CoVe model call was added. Codex: skip T5.
 - Every consequential tool result in chat is checked like `StepVerifier` does for long tasks: the answer may say
   "done" only when the tool's own result proves it; otherwise "sent but not confirmed" / "failed".
   Benchmark: **zero** claimed successes that the tool did not prove.

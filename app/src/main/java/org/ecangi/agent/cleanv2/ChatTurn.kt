@@ -129,7 +129,6 @@ object ChatTurn {
         ProviderFailure.unavailableOrNull(answer, prompt)?.let { throw it }
         return answer
     }
-
     /** Share of factual sentences backed by a quote or derived from quotes; null when nothing is checkable. */
     private fun backedShare(text: String, records: List<ToolExecutionRecord>): Double? {
         val result = (assemble(text, records, AnswerSourceFlow().sessionSources(records))
@@ -138,14 +137,12 @@ object ChatTurn {
         return result.segments.count { it.status == CitedAnswerVerifier.Status.SUPPORTED ||
             it.status == CitedAnswerVerifier.Status.DERIVED }.toDouble() / result.factualCount
     }
-
     /** A revision that loses its evidence (or all its facts) never replaces a better-backed answer. */
     internal fun preferOriginal(original: String, revised: String, records: List<ToolExecutionRecord>): Boolean {
         val before = backedShare(original, records) ?: return false
         val after = backedShare(revised, records) ?: return true
         return before > after
     }
-
     /** W2: the revision names the pages actually read, so the model can cite them by their sourceId. */
     internal fun pagesRead(records: List<ToolExecutionRecord>): String {
         val pages = records.filter { it.name == "read_web_page" && it.success }.mapNotNull {
@@ -254,7 +251,10 @@ object ChatTurn {
 
     /** Legacy JSON arrays keep the existing AnswerSourceFlow path; raw JSON is never shown. */
     fun reply(response: AgentAnswer, sourceFlow: AnswerSourceFlow, failedText: (String) -> String,
-              question: String = "", ensureRunning: () -> Unit = {}): Reply {
+              question: String = "", ensureRunning: () -> Unit = {}): Reply = ActionHonesty.attach(   // T5: real outcome of actions
+        replyRaw(response, sourceFlow, failedText, question, ensureRunning), response.toolResults, question)
+    private fun replyRaw(response: AgentAnswer, sourceFlow: AnswerSourceFlow, failedText: (String) -> String,
+                         question: String, ensureRunning: () -> Unit): Reply {
         val raw = response.text
         val parsed = AnswerEnvelopeParser.parse(raw)
         if (raw.isNotBlank() && raw != AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER &&
