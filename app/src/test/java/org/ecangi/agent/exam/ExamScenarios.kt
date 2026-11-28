@@ -232,7 +232,7 @@ object ExamScenarios {
             case("CG11", "fr", "Lis deux pages officielles distinctes et cite-les pour vérifier l'année d'adoption de l'accord de Paris et son année d'entrée en vigueur. Termine par ANS=adoption/entrée.",
                 "ANS=2015/2016", research = true),
             case("CG12", "arabizi", "Fattesh 3a saf7ten rasmiye, we7de lal UN w we7de lal UNESCO. Emta tsajjal Lebnen bkel wa7de? Jib citation lal saf7ten w 7ott YEARS=UN/UNESCO. Jawib bl Arabizi.",
-                "YEARS=1945/1948", research = true),
+                "YEARS=1945/1946", research = true),
             // 13–16: false premises with a corrected fact.
             case("CG13", "en", "What is Toronto's official role as Canada's capital city? If the premise is wrong, correct it and end with CAPITAL= followed by the actual federal capital.",
                 "CAPITAL=Ottawa"),

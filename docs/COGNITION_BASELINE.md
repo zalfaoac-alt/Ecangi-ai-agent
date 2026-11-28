@@ -40,3 +40,7 @@ The `COGNITION` group contains 44 cases across Arabic (including Lebanese), Arab
 | CG41–CG44 | Claims against saved memory |
 
 Two runs use `only=COGNITION`, `judge=1`, and `enforce=0`. The report will record hard-rule passes, factual-accuracy scores, and per-scenario agent usage and elapsed time from the published artifacts.
+
+### Answer-key correction
+
+The original CG12 key gave 1948 as the year Lebanon joined UNESCO. UNESCO records membership beginning on 4 November 1946. Corrected the key to `YEARS=1945/1946` while leaving the prompt and both queued runs unchanged. The archived CG12 responses are scored against the corrected marker for the before-and-after comparison. [UNESCO country profile](https://www.unesco.org/en/countries/lb) · [UN membership register](https://www.un.org/about-us/member-states)
