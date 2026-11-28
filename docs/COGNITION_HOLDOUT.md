@@ -52,3 +52,9 @@ The same 40 prompts ran at `59695efa`. The results improved to **31/40** hard pa
 A separate deterministic check ran the pure classifier over the exact frozen prompts. It classified all 20 local prompts as `SUPPLIED` after, compared with four before. Outside prompts falsely marked `SUPPLIED` fell from two to one. CH35 still takes the supplied route on both versions. It requests a calculation based on a value to obtain from a named institution. Neither run read the required page. Aggregate web-use counts alone do not establish zero routing errors.
 
 The held-out prompts and scoring rules were unchanged after the baseline. The observed regressions and repeated missed source are recorded from the requested runs without another judged retry.
+
+## T2 completion check
+
+The follow-up at `0f506dd3` kept the 40 fixtures and hard rules unchanged. A single judged rerun reached 32/40. The local cohort still used no web tools. All 20 research cases used a web tool and read a page, up from 19/20 in the previous run. The pure routing check found zero research turns wrongly classified as `SUPPLIED`. [T2 rerun](https://github.com/zalfaoac-alt/Ecangi-ai-agent/actions/runs/46140346737)
+
+CH35 now routes to `OUTSIDE`. In the judged run it searched, read public pages, and called the calculator. It still failed the expected-result rule. The answer did not obtain a usable ESA citation and multiplied 14 by 1 without multiplying by the eight planets it found. This is a source and calculation quality finding. The T2 review targets routing and requests one judged rerun. [Review 2](https://github.com/zalfaoac-alt/Ecangi-ai-agent/pull/7#issuecomment-7238579265)
