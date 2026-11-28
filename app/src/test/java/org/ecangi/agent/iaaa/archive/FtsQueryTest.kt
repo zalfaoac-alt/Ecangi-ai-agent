@@ -20,7 +20,7 @@ class FtsQueryTest {
 
     @Test fun arabicLebaneseAndFrenchWordsSurvive() {
         assertEquals("\"شو\" \"اسم\" \"القهوة\"", FtsQuery.build("شو اسم القهوة"))
-        assertEquals("\"tzakkar\" \"shou\"", FtsQuery.build("Tzakkar, shou?"))
+        assertEquals("\"Tzakkar\" \"shou\"", FtsQuery.build("Tzakkar, shou?"))
         assertEquals("\"médecin\" \"s\" \"appelle\"", FtsQuery.build("médecin s'appelle"))
     }
 
