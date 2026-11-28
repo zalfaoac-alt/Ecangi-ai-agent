@@ -13,6 +13,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 500   # Phase 5A R7.3: the APK records the history it contains (build lineage)
       - name: Java 17
         uses: actions/setup-java@v4
         with:
@@ -26,6 +28,11 @@ jobs:
         run: echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: Unit tests
         run: gradle --no-daemon :app:testDebugUnitTest --stacktrace
+      - name: Build lineage (Phase 5A R7.3, owner-approved CI change)
+        run: |
+          mkdir -p app/src/main/assets
+          { echo "ref=$GITHUB_REF"; git rev-list --max-count=500 HEAD | cut -c1-12; } > app/src/main/assets/eagle-lineage.txt
+          wc -l app/src/main/assets/eagle-lineage.txt
       - name: Build minimal APK
         run: gradle --no-daemon :app:assembleDebug --stacktrace
       - name: APK SHA-256

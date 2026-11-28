@@ -51,6 +51,21 @@ class UsageLedger(private val file: File) : Interceptor {
         if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
     }
 
+    /** R7.1: [complete] = the ledger was read and nothing was lost for [day]; an unreadable or reset ledger is not a measured zero. */
+    data class Measured(val day: Day?, val complete: Boolean, val reason: String = "")
+
+    @Synchronized fun measuredDay(day: LocalDate, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Measured {
+        if (file.exists() && runCatching { JSONObject(file.readText()) }.isFailure) {
+            read()   // existing recovery: the damaged file is set aside, counting restarts
+            return Measured(null, false, "usage ledger unreadable; set aside")
+        }
+        val since = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val resetToday = file.parentFile?.listFiles()?.any { f -> f.name.startsWith(file.name + ".damaged-") &&
+            (f.name.substringAfterLast('-').toLongOrNull() ?: 0) >= since } == true
+        return if (resetToday) Measured(day(day), false, "usage ledger was reset today; today's count is partial")
+        else Measured(day(day), true)
+    }
+
     @Synchronized fun day(day: LocalDate): Day? = read().optJSONObject(day.toString())?.let {
         Day(it.optLong("calls"), it.optLong("input"), it.optLong("cached"), it.optLong("output"))
     }
