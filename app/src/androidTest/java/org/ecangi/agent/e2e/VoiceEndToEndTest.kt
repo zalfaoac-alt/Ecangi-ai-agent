@@ -214,27 +214,31 @@ class VoiceCoordinatorInstrumentationTest {
     @Test fun installedAndroidRecognizerDoesNotTurnSyntheticSilenceIntoAnInstruction() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext.applicationContext
-        val complete = java.util.concurrent.CountDownLatch(1)
-        val result = java.util.concurrent.atomic.AtomicReference<RecordedVoiceRecognition.Result>()
-        lateinit var engine: RecordedVoiceRecognition
         val previous = VoiceSettings.recognition(context)
+        var engine: RecordedVoiceRecognition? = null
         try {
             instrumentation.runOnMainSync {
                 VoiceSettings.setRecognition(context, VoiceSettings.Recognition.LOCAL)
                 engine = RecordedVoiceRecognition(context)
-                engine.transcribe(ByteArray(32_000), "ar") {
-                    result.set(it)
-                    complete.countDown()
-                }
             }
-            assertTrue(complete.await(20, java.util.concurrent.TimeUnit.SECONDS))
-            val outcome = checkNotNull(result.get())
-            android.util.Log.i("VoiceCutInProbe", "consumed=${outcome.inputConsumed} error=${outcome.error}")
-            assertNull(outcome.acceptedText())
+            for (language in listOf("ar-LB", "ar", "en-US")) {
+                val complete = java.util.concurrent.CountDownLatch(1)
+                val result = java.util.concurrent.atomic.AtomicReference<RecordedVoiceRecognition.Result>()
+                instrumentation.runOnMainSync {
+                    checkNotNull(engine).transcribe(ByteArray(32_000), language) {
+                        result.set(it)
+                        complete.countDown()
+                    }
+                }
+                assertTrue("No result for the $language recognition probe", complete.await(20, java.util.concurrent.TimeUnit.SECONDS))
+                val outcome = checkNotNull(result.get())
+                android.util.Log.i("VoiceCutInProbe", "language=$language consumed=${outcome.inputConsumed} error=${outcome.error}")
+                assertNull(outcome.acceptedText())
+            }
         } finally {
             instrumentation.runOnMainSync {
                 if (VoiceSettings.recognition(context) != previous) VoiceSettings.setRecognition(context, previous)
-                engine.stop()
+                engine?.stop()
             }
         }
     }
