@@ -47,7 +47,7 @@ class DiagHoldoutTest {
         task("d", State.RUNNING, listOf(step(StepState.RUNNING)), deps = listOf("p"), leaseAt = now))))
     @Test fun H07() = assertTrue("dependency-violation" in ids(listOf(task("p", State.COMPLETED, listOf(step(StepState.EXECUTED, "open_app"))),
         task("d", State.COMPLETED, listOf(step(StepState.DONE, verified = true)), deps = listOf("p")))))
-    @Test fun H08() = assertTrue("approval-evidence" in ids(listOf(task("a", State.COMPLETED, listOf(step(StepState.DONE, "forget", """{"key":"k"}""", true)))))
+    @Test fun H08() = assertTrue("approval-evidence" in ids(listOf(task("a", State.COMPLETED, listOf(step(StepState.DONE, "forget", """{"key":"k"}""", true))))))
     @Test fun H09() = assertTrue("approval-evidence" in ids(listOf(task("a", State.COMPLETED, listOf(step(StepState.EXECUTED, "forget", """{"key":"k"}"""))))))
     @Test fun H10() {
         val other = step(StepState.DONE, "forget", """{"key":"other"}""")
