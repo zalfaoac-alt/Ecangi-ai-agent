@@ -55,4 +55,28 @@ class ExecutionStoreTest {
         assertFalse(s.delete(t.id))
         s.apply(t.id, Event.CANCEL, "owner"); assertTrue(s.delete(t.id)); assertTrue(s.all().isEmpty())
     }
+
+    /** GPT audit T7-001: a finished task another task needs is neither pruned nor deletable. */
+    @Test fun aNeededFinishedTaskIsKept() {
+        val s = store()
+        val a = s.create("first", "o", steps())
+        s.apply(a.id, Event.CANCEL, "x")
+        val b = s.create("second", "o", steps(), dependsOn = listOf(a.id))
+        assertFalse(s.delete(a.id))
+        repeat(ExecutionStore.MAX_FINISHED + 3) { s.create("n$it", "o", steps()).also { t -> s.apply(t.id, Event.CANCEL, "x") } }
+        assertNotNull(s.get(a.id)); assertNotNull(s.get(b.id))
+        s.apply(b.id, Event.CANCEL, "x")
+        assertTrue(s.delete(a.id))
+    }
+
+    /** GPT audit T7-004: a goal plan is saved whole, already linked, in one write. */
+    @Test fun aGoalPlanIsSavedWhole() {
+        val s = store()
+        val made = s.createAll(listOf(ExecutionStore.Spec("collect", steps(), TaskOrder.NORMAL, emptyList()),
+            ExecutionStore.Spec("compare", steps(), TaskOrder.HIGH, listOf(0))), "o", "goal-9", 2, 99L) { it.goal == "compare" }
+        assertEquals(2, s.all().size)
+        assertEquals(listOf(made[0].id), s.get(made[1].id)!!.dependsOn)
+        assertEquals(State.QUEUED, s.get(made[0].id)!!.state); assertEquals(State.WAITING_FOR_APPROVAL, s.get(made[1].id)!!.state)
+        assertEquals(2, s.get(made[1].id)!!.planVersion); assertEquals("goal-9", s.get(made[0].id)!!.goalId)
+    }
 }

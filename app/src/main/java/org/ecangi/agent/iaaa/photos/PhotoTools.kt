@@ -99,21 +99,23 @@ class PhotoTools(private val context: Context) {
         tool("photos_move", "Move photos into an album (a folder under Pictures). Android asks the owner to allow it.",
             """{"type":"object","properties":{$IDS,"album":{"type":"string"}},"required":["ids","album"]}""") { a ->
             val album = PhotoLogic.safeAlbum(a.optString("album")) ?: return@tool err("INVALID_ARGUMENT", "album name needed")
-            when (val n = lib.move(known(ids(a)), album)) { -1 -> err("UNSUPPORTED", "moving photos needs Android 11 or newer; use the Gallery app through the screen")
-                0 -> err("NOT_APPROVED", "the owner did not allow it on Android's dialog; nothing moved"); else -> JSONObject().put("moved", n).put("album", album).toString() }
+            val asked = known(ids(a))
+            when (val n = lib.move(asked, album)) { -1 -> err("UNSUPPORTED", "moving photos needs Android 11 or newer; use the Gallery app through the screen")
+                0 -> err("NOT_APPROVED", "the owner did not allow it on Android's dialog; nothing moved"); else -> JSONObject().put("moved", n).put("requested", ids(a).size).put("album", album).toString() }
         },
         tool("photos_copy", "Copy photos into an album (new files; the originals stay where they are).",
             """{"type":"object","properties":{$IDS,"album":{"type":"string"}},"required":["ids","album"]}""") { a ->
             val album = PhotoLogic.safeAlbum(a.optString("album")) ?: return@tool err("INVALID_ARGUMENT", "album name needed")
             val byId = lib.all(20_000).associateBy { it.id }
-            val made = known(ids(a, 200)).count { id -> val p = byId.getValue(id); val b = lib.bytes(id)
+            val asked = known(ids(a, 200))
+            val made = asked.count { id -> val p = byId.getValue(id); val b = lib.bytes(id)
                 b != null && lib.create(p.name, album, p.mime.ifBlank { "image/jpeg" }) { it.write(b) } != null }
-            JSONObject().put("copied", made).put("album", album).toString()
+            JSONObject().put("copied", made).put("requested", ids(a, 200).size).put("album", album).toString()
         },
         tool("photos_trash", "Put photos in the phone's trash (restorable for about 30 days). Android asks the owner to confirm. Never permanent.",
             """{"type":"object","properties":{$IDS},"required":["ids"]}""") { a ->
             val ids = known(ids(a))
-            if (lib.trash(ids, true)) JSONObject().put("trashed", ids.size).put("note", "In the trash; photos_restore brings them back.").toString()
+            if (lib.trash(ids, true)) JSONObject().put("trashed", ids.size).put("requested", ids.size).put("note", "In the trash; photos_restore brings them back.").toString()
             else err("NOT_APPROVED", "not confirmed on Android's dialog (or Android older than 11); nothing changed")
         },
         tool("photos_restore", "Bring photos back from the trash (ids from photos_find with trashed=true).",

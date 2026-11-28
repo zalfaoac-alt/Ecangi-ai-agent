@@ -49,4 +49,14 @@ class TaskOrderTest {
         assertEquals(TaskOrder.LOW, TaskOrder.priorityOf("low"))
         assertEquals(TaskOrder.NORMAL, TaskOrder.priorityOf(null))
     }
+
+    /** GPT audit T7-002: a result without proof does not unblock until he confirms it. */
+    @Test fun anUnprovenResultWaitsForHisConfirmation() {
+        val unproven = ExecutionStore.Step("s", "open", "open_app", "{}", "c", ExecutionStore.StepState.EXECUTED)
+        val a = t("a", State.COMPLETED).copy(steps = listOf(unproven)); val b = t("b", deps = listOf("a"))
+        assertFalse(TaskOrder.ready(b, listOf(a, b)))
+        assertEquals(listOf("a"), TaskOrder.awaitingConfirmation(b, listOf(a, b)).map { it.id })
+        assertTrue(TaskOrder.ready(b, listOf(a.copy(resultConfirmed = true), b)))
+        assertTrue(TaskOrder.ready(b, listOf(t("a", State.COMPLETED), b)))   // no unproven step
+    }
 }

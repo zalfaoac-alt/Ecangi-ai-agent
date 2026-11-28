@@ -62,23 +62,35 @@ class ExecutionModule(context: Context) : AgentModule {
             }
         },
         tool("goal_plan", "Plan a larger GOAL the owner set as several tasks that may wait for each other: " +
-            "{\"goal\",\"deadline\":\"YYYY-MM-DD\"(optional),\"goal_id\"(only when replanning an existing goal)," +
+            "{\"goal\",\"criteria\"(how we know it is achieved),\"deadline\":\"YYYY-MM-DD\"(optional),\"goal_id\"+\"reason\"(only when replanning an existing goal)," +
             "\"tasks\":[{\"goal\",\"priority\":\"high|normal|low\",\"after\":[task numbers it waits for, 1 = first],\"steps\":[...]}]}. " +
             "At most 8 tasks. Each task's actions still wait for the owner's approval; a new plan after a failure is approved again.",
-            """{"type":"object","properties":{"goal":{"type":"string"},"deadline":{"type":"string"},"goal_id":{"type":"string"},"tasks":{"type":"array","items":{"type":"object"}}},"required":["goal","tasks"]}""") { a ->
+            """{"type":"object","properties":{"goal":{"type":"string"},"criteria":{"type":"string"},"reason":{"type":"string"},"deadline":{"type":"string"},"goal_id":{"type":"string"},"tasks":{"type":"array","items":{"type":"object"}}},"required":["goal","tasks"]}""") { a ->
             when (val plan = GoalPlanner.check(a.toString(), ExecutionTools.offered(app).keys)) {
                 is GoalPlanner.Result.Rejected -> ScreenPolicy.error("INVALID_PLAN", plan.reasons.joinToString(" "))
                 is GoalPlanner.Result.Ok -> {
                     val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]
                         ?.let { listOf(it.earlier, it.text).filter(String::isNotBlank).joinToString("\n") }.orEmpty()
-                    val store = ExecutionTasks.store(app); val ids = arrayOfNulls<String>(plan.items.size)
-                    val saved = GoalPlanner.creationOrder(plan.items).map { i -> val item = plan.items[i]
-                        val created = store.create(item.goal, owner, item.steps, plan.goalId, item.priority, item.after.map { a -> ids[a]!! }, plan.deadline)
-                        ids[i] = created.id; queue(store, created) }
+                    val store = ExecutionTasks.store(app); val goals = ExecutionTasks.goals(app)
+                    val old = goals.get(plan.goalId)
+                    val live = store.all().filter { it.goalId == plan.goalId && !it.state.terminal }
+                    // Audit T7-003: a step that may be acting now is settled first — never two plans at once, never a repeat.
+                    if (live.any { it.state == TaskMachine.State.RUNNING || it.state == TaskMachine.State.OUTCOME_UNKNOWN })
+                        return@tool ScreenPolicy.error("SETTLE_FIRST", "A step of this goal is running or its outcome is unknown. " +
+                            "Ask the owner to settle it in the Tasks panel (المهام) before a new plan replaces it.")
+                    val version = (old?.version ?: 0) + 1
+                    live.forEach { store.apply(it.id, TaskMachine.Event.CANCEL, "replaced by plan v$version") }
+                    val reason = a.optString("reason").trim().take(300)
+                    goals.save(GoalStore.Goal(plan.goalId, plan.goal, a.optString("criteria").trim().take(500).ifBlank { old?.criteria.orEmpty() },
+                        GoalStore.Status.ACTIVE, version, (old?.reasons.orEmpty() + listOfNotNull(reason.ifBlank { null }?.let { "v$version: $it" })).takeLast(10),
+                        plan.deadline, plan.items.sumOf { it.steps.size }, old?.created ?: 0))
+                    val saved = store.createAll(plan.items.map { ExecutionStore.Spec(it.goal, it.steps, it.priority, it.after) },
+                        owner, plan.goalId, version, plan.deadline) { t -> t.steps.any { ExecutionPolicy.levelOf(it.tool) != ExecutionPolicy.Level.READ } }
                     ExecutionTasks.schedule(app)
-                    JSONObject().put("goalId", plan.goalId).put("tasks", JSONArray().apply { saved.forEach { put(JSONObject(summary(it))) } })
-                        .put("note", "Saved as ${saved.size} tasks. Tasks with actions wait for the owner's approval in the Tasks panel (المهام); " +
-                            "each task starts only after the tasks it waits for are done. Tell him that, in his language.").toString()
+                    JSONObject().put("goalId", plan.goalId).put("planVersion", version).put("tasks", JSONArray().apply { saved.forEach { put(JSONObject(summary(it))) } })
+                        .put("note", "Saved as ${saved.size} tasks (plan v$version${if (version > 1) ", the previous plan's waiting tasks were cancelled" else ""}). " +
+                            "Tasks with actions wait for the owner's approval in the Tasks panel (المهام); each task starts only after the tasks it " +
+                            "waits for are done and proven (or confirmed by him). Tell him that, in his language.").toString()
                 }
             }
         },

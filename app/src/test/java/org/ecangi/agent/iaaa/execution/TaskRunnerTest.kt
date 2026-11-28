@@ -26,7 +26,7 @@ class TaskRunnerTest {
         store.apply(t.id, TaskMachine.Event.QUEUE); return t.id
     }
     private val searchOk = true to """{"results":[{"url":"https://a.b"}]}"""
-    private val savedOk = true to """{"saved":true,"filename":"a.txt"}"""
+    private val savedOk = true to """{"saved":true,"filename":"a.txt","bytes":12,"readBack":true}"""
 
     @Test fun readingStepsRunAloneAndTheTaskIsVerifiedAtTheEnd() = runBlocking {
         val id = queued("web_search", "arithmetic")

@@ -32,6 +32,7 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
             store.all().filter { !it.state.terminal && it.state != State.RUNNING }.forEach { t -> TaskOrder.blockedBy(t, store.all())?.let {
                 store.apply(t.id, TaskMachine.Event.CANCEL, "blocked: an earlier task of this goal did not complete — a new plan is needed")
                     ?.let { c -> ExecutionTasks.notify(ctx, c) } } }
+            goalUpkeep(ctx, store)
             // T7 resources: on low battery (not charging) background steps wait.
             if (!battery(ctx)) { ExecutionTasks.scheduleLater(ctx); return Result.success() }
             // A waiting task goes back in line only when what it waits for is back (the network really working, or a recheck).
@@ -57,6 +58,20 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
             ExecutionTasks.scheduleLater(ctx)
         }
         return Result.success()
+    }
+
+    /** Goal status follows its tasks; an overdue goal and a result waiting for his confirmation are told to him. */
+    private fun goalUpkeep(ctx: Context, store: ExecutionStore) {
+        val goals = ExecutionTasks.goals(ctx); val tasks = store.all(); val now = System.currentTimeMillis()
+        goals.all().filter { it.status == GoalStore.Status.ACTIVE || it.status == GoalStore.Status.OVERDUE }.forEach { g ->
+            val next = GoalStore.status(g, tasks, now)
+            if (next != g.status) goals.save(g.copy(status = next))
+            if (next == GoalStore.Status.OVERDUE && g.status != GoalStore.Status.OVERDUE) ExecutionTasks.notifyText(ctx, "goal:" + g.id,
+                "فات موعد الهدف «${g.text.take(60)}» ولم يكتمل. افتح إيجل: نكمل كما هو، أم نضع خطة جديدة؟")
+        }
+        tasks.filter { !it.state.terminal }.flatMap { TaskOrder.awaitingConfirmation(it, tasks) }.distinctBy { it.id }.forEach { d ->
+            ExecutionTasks.notifyText(ctx, "confirm:" + d.id, "انتهت مهمة «${d.goal.take(60)}» دون دليل مستقل على نتيجتها، " +
+                "والمهمة التالية تنتظر تأكيدك. افتح المهام وتحقّق، ثم اضغط «النتيجة صحيحة، تابع».") }
     }
 
     private fun battery(ctx: Context): Boolean = runCatching {

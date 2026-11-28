@@ -11,7 +11,7 @@ import org.junit.Test
 /** T5 benchmark: an answer never shows an action as done unless the tool's own output proves it. */
 class ActionHonestyTest {
     private fun rec(tool: String, ok: Boolean, out: String) = ToolExecutionRecord("1", tool, ok, out)
-    private val savedOk = rec("save_to_file", true, """{"saved":true,"name":"a.txt"}""")
+    private val savedOk = rec("save_to_file", true, """{"saved":true,"name":"a.txt","bytes":9,"readBack":true}""")
     private val savedNoProof = rec("save_to_file", true, """{"name":"a.txt"}""")
     private val savedFailed = rec("save_to_file", false, "TOOL_FAILED: disk")
     private val reminder = rec("remind_at", true, """{"id":"r1","at":"9:00"}""")
@@ -52,13 +52,36 @@ class ActionHonestyTest {
     @Test fun theStatusIsAddedToPlainAndCitedAnswers() {
         val plain = ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "تمّ"), null, null)
         val out = ActionHonesty.attach(plain, listOf(savedFailed), "احفظ الملف")
-        assertTrue(out.message.content.startsWith("تمّ\n\n⚠️ ما جرى فعلاً:"))
+        assertTrue(out.message.content.startsWith("⚠️ ما جرى فعلاً:"))   // contradicts "done": the real status comes first
+        assertTrue(out.message.content.endsWith("تمّ"))
         val cited = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.CHAT,
             listOf(CitedAnswerVerifier.Segment("Saved.", CitedAnswerVerifier.Status.PLAIN, emptyList(), null)), emptyMap(), emptyMap())
         val withCited = ActionHonesty.attach(ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "Saved."), null, cited),
             listOf(savedFailed), "save it")
         assertEquals(2, withCited.cited!!.segments.size)
+        assertTrue(withCited.cited!!.segments.first().text.startsWith("⚠️"))
         assertTrue(withCited.message.verification != null)
         assertTrue(ActionHonesty.attach(plain, listOf(savedOk), "q") === plain)
+    }
+
+    /** GPT audit T5-001: "done" with no action at all, when he asked for one. */
+    @Test fun aClaimWithoutAnyActionIsCaught() {
+        val c = ActionHonesty.check(emptyList(), "تمّ إرسال الرسالة لأحمد", "ar", asked = true)!!
+        assertTrue(c.contradicts); assertTrue(c.text.contains("لم يُنفَّذ أي إجراء"))
+        assertNull(ActionHonesty.check(emptyList(), "Done — here is the summary you asked for.", "en", asked = false))
+        assertNull(ActionHonesty.check(listOf(search), "I searched; nothing found.", "en", asked = true))
+    }
+
+    /** GPT audit T5-006: a negated claim is not a claim. */
+    @Test fun negatedClaimsAreNotClaims() {
+        listOf("لم يتمّ الحفظ", "The file wasn't saved.", "Le fichier n'a pas été enregistré.", "ma 3melt shi", "مش عملت شي")
+            .forEach { assertFalse(it, ActionHonesty.claimsDone(it)) }
+        assertTrue(ActionHonesty.claimsDone("لم أجد خطأ، وتمّ الحفظ"))
+    }
+
+    /** GPT audit T5-005: a partial action is always shown. */
+    @Test fun aPartialActionIsShown() {
+        val f = ActionHonesty.footer(listOf(rec("photos_move", true, """{"moved":1,"requested":100}""")), "Here you go", "en")!!
+        assertTrue(f.contains("only partly done")); assertTrue(f.contains("1 of 100"))
     }
 }

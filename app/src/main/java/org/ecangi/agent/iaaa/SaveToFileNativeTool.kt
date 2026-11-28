@@ -37,7 +37,10 @@ class SaveToFileNativeTool(context: Context) : NativeTool {
             target.delete()
             throw e
         }
+        // Audit T5-004: read back what was written (text compared exactly; a PDF must exist and not be empty).
+        val readBack = target.isFile && target.length() > 0 &&
+            (filename.endsWith(".pdf") || target.readText(Charsets.UTF_8) == content)
         JSONObject().put("saved", true).put("filename", filename)
-            .put("bytes", target.length()).toString()
+            .put("bytes", target.length()).put("readBack", readBack).toString()
     }
 }

@@ -114,7 +114,8 @@ kill-and-reboot test, and showing goal/priority in the Tasks panel.
 Reviews each PR on GitHub (code, frozen files, fixture fitting, tests that can fail), posts findings on the PR,
 merges sound work into `phase8/work`, fixes small gaps directly, and stops loops.
 
-## T5/T7 hardening — GPT audit of 2026-11-28 (Claude reviewed: all 13 findings valid; do this BEFORE T4)
+## T5/T7 hardening — GPT audit of 2026-11-28 — **DONE by Claude** (owner's decision), except the kill-and-reboot
+## emulator test, which stays with Codex (T9). Codex: skip items 1–13 below; they are kept as the record of what was fixed.
 Branch `phase8-codex/t5-t7-hardening`. Held-out tests for each item first (the ten "mandatory tests" of the audit).
 1. **T5-001** Claim with no action: if the answer claims an action was done and no consequential tool ran in the turn,
    the status says "no action was executed" (use `PhoneIntents`/`ActionGate` to know an action was asked). Zero model calls.
