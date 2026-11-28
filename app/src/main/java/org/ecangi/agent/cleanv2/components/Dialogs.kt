@@ -126,8 +126,9 @@ fun ChatSettingsDialog(
                 Row {
                     TextButton(onClick = { showModules = true }) { Text("الوحدات / Modules") }
                     TextButton(onClick = { showMemory = true }) { Text("الذاكرة / Memory") }
-                    TextButton(onClick = { showVoice = true }) { Text("الصوت / Voice") }
                 }
+                // Own row: a third button in the row above was pushed off narrow screens (owner could not find it).
+                TextButton(onClick = { showVoice = true }) { Text("🎤 الصوت / Voice") }
                 if (showVoice) VoiceSettingsDialog(onClose = { showVoice = false })
                 UsageCard()
                 var locked by remember { mutableStateOf(org.ecangi.agent.cleanv2.AppLock.enabled(context)) }
