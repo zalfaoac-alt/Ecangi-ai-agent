@@ -130,6 +130,9 @@ fun ChatSettingsDialog(
                 // Own row: a third button in the row above was pushed off narrow screens (owner could not find it).
                 TextButton(onClick = { showVoice = true }) { Text("🎤 الصوت / Voice") }
                 if (showVoice) VoiceSettingsDialog(onClose = { showVoice = false })
+                var showHealth by remember { mutableStateOf(false) }
+                TextButton(onClick = { showHealth = true }) { Text("🩺 صحة إيجل / Health") }
+                if (showHealth) HealthDialog(onClose = { showHealth = false })
                 UsageCard()
                 var locked by remember { mutableStateOf(org.ecangi.agent.cleanv2.AppLock.enabled(context)) }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
