@@ -31,7 +31,7 @@ class TaskRunnerTest {
     @Test fun readingStepsRunAloneAndTheTaskIsVerifiedAtTheEnd() = runBlocking {
         val id = queued("web_search", "arithmetic")
         assertEquals(Outcome.STEP_DONE, TaskRunner.advance(store, id, "w", away, exec(searchOk)))
-        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", away, exec(true to "42")))
+        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", away, exec(true to """{"result":42}""")))
         val t = store.get(id)!!
         assertEquals(State.COMPLETED, t.state); assertTrue(t.report.contains("✓ 2."))
         assertEquals(listOf("PLAN_READY", "QUEUE", "START", "STEP_DONE", "START", "ALL_DONE", "VERIFIED"), t.audit.map { it.event })
