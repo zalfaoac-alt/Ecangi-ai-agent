@@ -80,3 +80,21 @@ jobs:
             exit 1
           fi
           echo "OK: test count = $COUNT (>= baseline 44)"
+
+      - name: Check 4 — self-audit source inventory matches production
+        run: |
+          if [ ! -f docs/PHASE5B_COMPONENT_INVENTORY.md ]; then
+            echo "Phase 5B inventory not present on this branch"
+            exit 0
+          fi
+          python3 - <<'PY'
+          import pathlib, re, sys
+          actual = {p.as_posix() for p in pathlib.Path("app/src/main").rglob("*.kt")}
+          entries = re.findall(r"^- \[[ x]\] `([^`]+\.kt)`", pathlib.Path("docs/PHASE5B_COMPONENT_INVENTORY.md").read_text(), re.M)
+          recorded = set(entries)
+          print("Unregistered:", sorted(actual - recorded))
+          print("Stale:", sorted(recorded - actual))
+          if actual != recorded or len(entries) != len(recorded):
+              sys.exit("Self-audit inventory mismatch or duplicate entry")
+          print("Inventory matches", len(actual), "production Kotlin files; functional coverage is separate")
+          PY
