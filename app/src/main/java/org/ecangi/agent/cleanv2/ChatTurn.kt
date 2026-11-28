@@ -251,8 +251,12 @@ object ChatTurn {
 
     /** Legacy JSON arrays keep the existing AnswerSourceFlow path; raw JSON is never shown. */
     fun reply(response: AgentAnswer, sourceFlow: AnswerSourceFlow, failedText: (String) -> String,
-              question: String = "", ensureRunning: () -> Unit = {}): Reply = ActionHonesty.attach(   // T5: real outcome of actions
-        replyRaw(response, sourceFlow, failedText, question, ensureRunning), response.toolResults, question)
+              question: String = "", attachmentText: String = "", ensureRunning: () -> Unit = {}): Reply {
+        val reply = replyRaw(response, sourceFlow, failedText, question, ensureRunning)
+        val decision = AttachmentEchoGuard.check(attachmentText, reply.message.content)
+        if (decision.reason != null) return Reply(ChatMessage("assistant", decision.text), null, null)
+        return ActionHonesty.attach(reply, response.toolResults, question)
+    }
     private fun replyRaw(response: AgentAnswer, sourceFlow: AnswerSourceFlow, failedText: (String) -> String,
                          question: String, ensureRunning: () -> Unit): Reply {
         val raw = response.text
