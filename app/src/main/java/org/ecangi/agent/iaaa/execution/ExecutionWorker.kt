@@ -52,6 +52,7 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 if (out != TaskRunner.Outcome.STEP_DONE && out != TaskRunner.Outcome.RETRY_LATER && out != TaskRunner.Outcome.NOTHING)
                     store.get(task.id)?.let { ExecutionTasks.notify(ctx, it) }
             }
+            goalUpkeep(ctx, store)
             ExecutionTasks.schedule(ctx, minDelay = if (moved) 0 else 60_000)
         } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
             // The task file cannot be opened right now (phone key unavailable): nothing is changed; try again later.
