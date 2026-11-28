@@ -61,7 +61,8 @@ object StepVerifier {
         "remind_at", "schedule_daily" -> j.optString("id").isNotBlank()
         "cancel_schedule" -> j.optBoolean("cancelled") || j.optString("id").isNotBlank() && j.optBoolean("ok")
         "project_update" -> j.optBoolean("saved") || j.optString("project").isNotBlank() && j.optBoolean("ok")
-        "create_document" -> j.opt("saved") == true && j.opt("verified") == true
+        "create_document" -> !j.has("error") && j.optBoolean("ok", true) &&
+            j.opt("saved") == true && j.opt("verified") == true
         "photos_copy" -> j.optInt("copied") > 0
         "photos_move" -> j.optInt("moved") > 0
         "photos_edit" -> j.optLong("new_id") > 0

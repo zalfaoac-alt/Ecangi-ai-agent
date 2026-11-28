@@ -62,9 +62,9 @@ object PhoneIntents {
     private val documentCreate = Regex(
         "^(?:\\s|[،,])*(?:(?:eagle|ايجل)[\\s،,]+)?(?:" +
             "(?:(?:please|(?:can|could|would) you)\\s+)*(?:make|create|generate|build|write|prepare|export|draft)|" +
-            "(?:(?:s'il (?:te|vous) plaît|peux-tu|pouvez-vous)\\s+)?(?:fais|crée|prépare|génère|rédige|exporte)(?:-moi)?|" +
+            "(?:(?:s'il (?:te|vous) plaît|peux-tu|pouvez-vous)\\s+)?(?:fais|faire|créer?|préparer?|générer?|rédiger?|exporter?)(?:-moi)?|" +
             "(?:(?:من فضلك|لو سمحت|فيني اطلب منك|ممكن)\\s+)?" +
-            "(?:انش[ئي]|اعد|اعمل|جهز|حضر|اكتب|صمم|صدر|حول)(?:ي|\\s*لي)?" +
+            "(?:انش[ئي]|اعد|اعمل|جهز|حضر|اكتب|صمم|صدر|حول|سوي)(?:ي|\\s*لي)?" +
             "|(?:(?:please|plz|fina|fik|momkin)\\s+)?(?:[ae]?3m[aeo]l|jah[hz]e[zj]|7ad[de]+er|[ei]?kt[eo]b)(?:le|li|elle|elli)?" +
             ")[\\s،,]+[^.؟?!;\\n]{0,48}?" +
             "(?:\\b(?:files?|documents?|reports?|tables?|spreadsheets?|word|excel|pdf|csv|json|html|markdown|" +
