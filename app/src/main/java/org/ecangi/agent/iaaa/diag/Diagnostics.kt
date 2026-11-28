@@ -17,7 +17,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object Diagnostics {
     private val installed = AtomicBoolean(false)
-    val build: String get() = "${BuildConfig.VERSION_NAME}@${BuildConfig.GIT_SHA}"
+    /** "name@sha#N": N = the CI build number, so a newer build can be told from an older or unknown one (F08). */
+    val build: String get() = "${BuildConfig.VERSION_NAME}@${BuildConfig.GIT_SHA}#${BuildConfig.BUILD_NUMBER}"
 
     private fun dir(c: Context) = File(c.filesDir, "diag").also { it.mkdirs() }
     fun store(c: Context): IncidentStore { DeviceKey.init(c); return IncidentStore(File(dir(c), "incidents.json")) }
@@ -27,6 +28,7 @@ object Diagnostics {
     fun install(context: Context) {
         val app = context.applicationContext
         if (!installed.compareAndSet(false, true)) return
+        runCatching { prefs(app).let { if (!it.contains("installedAt")) it.edit().putLong("installedAt", System.currentTimeMillis()).apply() } }
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching { crash(app, thread.name, error) }
@@ -64,11 +66,13 @@ object Diagnostics {
         val tasks = ExecutionTasks.store(c).all(); val goals = ExecutionTasks.goals(c).all()
         val failures = FailureLog(File(c.filesDir, "improvement_log.json")).all()
         val last = prefs(c).getLong("lastCheck", 0).takeIf { it > 0 }
-        val (ran, found) = IntegrityRules.run(IntegrityRules.Input(tasks, goals, failures, System.currentTimeMillis(), last))
+        val installedAt = prefs(c).getLong("installedAt", 0).takeIf { it > 0 }
+        val (ran, found) = IntegrityRules.run(IntegrityRules.Input(tasks, goals, failures, System.currentTimeMillis(), last, installedAt))
         val store = store(c)
         val sizes = if (daily) Resources.largeStores(Resources.storeFiles(c)) else emptyList()
         (found + sizes).forEach { store.record(it, build) }
-        store.recheck(ran + if (daily) setOf("store-size") else emptySet(), (found + sizes).map { it.fingerprint }.toSet(), build)
+        store.recheck(ran + if (daily) setOf("store-size") else emptySet(), (found + sizes).map { it.fingerprint }.toSet(), build,
+            subjects = (tasks.map { it.id } + goals.map { it.id }).toSet())
         if (daily) prefs(c).edit().putString("resources", Resources.sample(c).joinToString("\n") { Resources.line(it) }).apply()
         if (daily || last == null) prefs(c).edit().putLong("lastCheck", System.currentTimeMillis()).apply()
     }.onFailure { e -> runCatching { store(c).record(Incident(Incident.fingerprint("diagnostics", "check-failed", e.javaClass.name),

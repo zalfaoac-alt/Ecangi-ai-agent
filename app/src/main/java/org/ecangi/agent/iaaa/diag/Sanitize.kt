@@ -9,8 +9,10 @@ import org.ecangi.agent.iaaa.deepmemory.SecretFilter
  */
 object Sanitize {
     private val RULES = listOf(
+        Regex("(?i)\"((?:access_|refresh_|id_)?token|api[_-]?key|apikey|secret|client_secret|password|passwd|pwd|authorization|auth|key|cookie|session)\"\\s*:\\s*\"[^\"]*\"") to "\"$1\":\"•••\"",
+        Regex("(https?://)[^/\\s:@]+:[^/\\s@]+@") to "$1•••@",
         Regex("(?i)bearer\\s+[A-Za-z0-9._~+/=-]+") to "bearer •••",
-        Regex("(?i)\\b(?:api[_-]?key|token|secret|authorization|auth)\\s*[:=]\\s*\\S+") to "•••=•••",
+        Regex("(?i)\\b(?:api[_-]?key|token|secret|authorization|auth|password|passwd|cookie)\\s*[:=]\\s*\\S+") to "•••=•••",
         Regex("(https?://[^\\s?#]+)[?#]\\S*") to "$1?•••",
         Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}") to "•••@•••",
         Regex("(?<![A-Za-z0-9])[A-Za-z0-9_+/=-]{32,}(?![A-Za-z0-9])") to "•••"

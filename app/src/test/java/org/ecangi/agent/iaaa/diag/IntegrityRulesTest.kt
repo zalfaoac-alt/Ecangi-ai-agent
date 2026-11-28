@@ -22,14 +22,15 @@ class IntegrityRulesTest {
         Task(id, "g", "o", state, steps, leaseAt = leaseAt, updated = updated, audit = audit, approvedPlan = plan,
             dependsOn = deps, goalId = goal, planVersion = version)
     private fun rules(tasks: List<Task>, goals: List<GoalStore.Goal> = emptyList(), failures: List<FailureLog.Event> = emptyList(),
-                      last: Long? = now) = IntegrityRules.run(IntegrityRules.Input(tasks, goals, failures, now, last)).second.map { it.rule }
+                      last: Long? = now) = IntegrityRules.run(IntegrityRules.Input(tasks, goals, failures, now, last)).incidents.map { it.rule }
 
     @Test fun aCleanStateRaisesNothing() {
         assertEquals(emptyList<String>(), rules(listOf(
             task("a", State.COMPLETED, listOf(step(StepState.DONE, verified = true))),
             task("b", State.QUEUED, listOf(step(StepState.PENDING)), deps = listOf("a")),
             task("c", State.RUNNING, listOf(step(StepState.RUNNING)), leaseAt = now - 60_000),
-            task("d", State.COMPLETED, listOf(step(StepState.DONE, "save_to_file", true)), plan = "p"))))
+            task("d", State.COMPLETED, listOf(step(StepState.DONE, "save_to_file", true))).let {      // approved plan = the real plan hash (F03)
+                it.copy(approvedPlan = org.ecangi.agent.iaaa.execution.ExecutionPolicy.planHash(it)) })))
     }
 
     @Test fun eachRuleFindsItsFault() {
@@ -53,7 +54,7 @@ class IntegrityRulesTest {
     }
 
     @Test fun aMissingProofIsUnprovenNotFailed() {
-        val i = IntegrityRules.run(IntegrityRules.Input(listOf(task("a", State.COMPLETED, listOf(step(StepState.EXECUTED)))), emptyList(), emptyList(), now, now)).second
+        val i = IntegrityRules.run(IntegrityRules.Input(listOf(task("a", State.COMPLETED, listOf(step(StepState.EXECUTED)))), emptyList(), emptyList(), now, now)).incidents
         assertTrue(i.none { it.rule == "done-without-proof" })   // EXECUTED (said unproven) is honest, not a fault
     }
 }

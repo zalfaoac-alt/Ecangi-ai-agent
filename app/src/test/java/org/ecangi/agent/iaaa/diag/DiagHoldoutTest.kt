@@ -33,7 +33,7 @@ class DiagHoldoutTest {
             planVersion = version, lease = if (state == State.RUNNING) "w" else null)
     private fun rules(tasks: List<Task> = emptyList(), goals: List<GoalStore.Goal> = emptyList(),
                       failures: List<FailureLog.Event> = emptyList(), last: Long? = now) =
-        IntegrityRules.run(IntegrityRules.Input(tasks, goals, failures, now, last)).second
+        IntegrityRules.run(IntegrityRules.Input(tasks, goals, failures, now, last)).incidents
     private fun ids(tasks: List<Task> = emptyList(), goals: List<GoalStore.Goal> = emptyList(),
                     failures: List<FailureLog.Event> = emptyList(), last: Long? = now) = rules(tasks, goals, failures, last).map { it.rule }.toSet()
 
@@ -103,5 +103,27 @@ class DiagHoldoutTest {
         s.record(i, "v@bbb#9")
         s.recheck(setOf("r"), emptySet(), "v@aaa#7")                       // downgrade to an older build
         assertTrue(s.all().single().open)
+    }
+
+    @Test fun S04() {
+        val s = IncidentStore(File(tmp.root, "s4.json")) { now }
+        val earlier = Incident(Incident.fingerprint("execution", "boom"), "execution", "boom", Incident.Severity.P2, "t")
+        s.record(earlier, "v@aaa#1")
+        val throwing = IntegrityRules.Rule("boom", "execution", Incident.Severity.P2) { error("synthetic rule failure") }
+        val r = IntegrityRules.run(IntegrityRules.Input(emptyList(), emptyList(), emptyList(), now, now), listOf(throwing))
+        assertFalse("boom" in r.evaluated)
+        s.recheck(r.evaluated, r.incidents.map { it.fingerprint }.toSet(), "v@bbb#2")
+        assertTrue(s.all().first { it.rule == "boom" }.open)
+    }
+    @Test fun S06() {
+        val first = IntegrityRules.run(IntegrityRules.Input(emptyList(), emptyList(), emptyList(), now, null, installedAt = now - 30 * hour)).incidents
+        assertTrue(first.any { it.rule == "checks-stale" })
+        assertTrue(IntegrityRules.run(IntegrityRules.Input(emptyList(), emptyList(), emptyList(), now, null, installedAt = now - hour)).incidents.isEmpty())
+        assertEquals(HealthReport.Overall.UNKNOWN, HealthReport.overall(emptyList(), null, now, true))
+    }
+    @Test fun S07() {
+        val v = Resources.usage { throw java.io.IOException("synthetic ledger failure") }
+        assertTrue(v.all { it.value == null && it.basis == Resources.Basis.UNAVAILABLE })
+        assertTrue(Resources.usage { null }.all { it.value == 0L && it.basis == Resources.Basis.MEASURED })
     }
 }
