@@ -73,10 +73,11 @@ class NativeToolOrchestrator(
         require(requireTool == null || (requireTool in activeTools() && permissionFor(requireTool) == ToolPermission.READ_ONLY))
         val question = ActionPolicy.userQuestion(prompt)
         val scope = if (envelopeMode && requireTool == null) EvidenceScope.resolve(question) else EvidenceScope.DEFAULT
+        fun offered(name: String) = scope.permits(name) && !(name in org.ecangi.agent.iaaa.cognitive.MemoryTurn.WRITE_TOOLS && org.ecangi.agent.iaaa.cognitive.MemoryTurn.readOnly(question))   // T4/CH17: no memory writes offered on a recall turn
         val messages = JSONArray(systemMessages.toString())
         val understanding = if (envelopeMode && requireTool == null) org.ecangi.agent.iaaa.cognitive.TurnUnderstanding
             .resolvePrompt(question, prompt.startsWith("User question: "), context, scope) else null
-        understanding?.addHint(messages, activeTools().keys) { scope.permits(it) && permissionFor(it) != ToolPermission.FORBIDDEN }
+        understanding?.addHint(messages, activeTools().keys) { offered(it) && permissionFor(it) != ToolPermission.FORBIDDEN }
         if (scope == EvidenceScope.SUPPLIED) messages.put(JSONObject().put("role", "system")
             .put("content", EvidenceScope.SUPPLIED_INSTRUCTION))
         context.takeLast(10).forEach { (role, content) ->
@@ -98,7 +99,7 @@ class NativeToolOrchestrator(
         var beforeRevision: String? = null
         for (round in 1..maxRounds) {
             val definitions = JSONArray()
-            activeTools().values.filter { scope.permits(it.definition.name) && permissionFor(it.definition.name) != ToolPermission.FORBIDDEN }
+            activeTools().values.filter { offered(it.definition.name) && permissionFor(it.definition.name) != ToolPermission.FORBIDDEN }
                 .forEach { tool ->
                     definitions.put(JSONObject().put("type", "function").put("function", JSONObject()
                         .put("name", tool.definition.name).put("description", tool.definition.description)
@@ -209,7 +210,7 @@ class NativeToolOrchestrator(
             for (call in reply.toolCalls) {
                 check(call.id.isNotBlank() && seenCallIds.add(call.id)) { "Missing or duplicate tool_call id" }
                 val record = when {
-                    !scope.permits(call.name) -> ToolExecutionRecord(call.id, call.name, false, "OUTSIDE_EVIDENCE_SCOPE")
+                    !offered(call.name) -> ToolExecutionRecord(call.id, call.name, false, "OUTSIDE_EVIDENCE_SCOPE")
                     permissionFor(call.name) == ToolPermission.READ_ONLY && !seenReadCalls.add(call.name + ":" + call.arguments) ->
                         ToolExecutionRecord(call.id, call.name, false, "DUPLICATE_READ_CALL")
                     else -> executeOne(call, policy)
@@ -254,7 +255,6 @@ class NativeToolOrchestrator(
         return ToolLimitEnding.partialAnswer(observations, rounds + 1, reason, permissions,
             ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt)))
     }
-
     private suspend fun finishLanguage(messages: JSONArray, prompt: String, text: String,
         observations: List<ToolExecutionRecord>, rounds: Int): AgentAnswer {
         val kept = try { EnvelopeReplyGuard.finalize(provider, messages, ActionPolicy.userQuestion(prompt), text, failClosed = true) }
