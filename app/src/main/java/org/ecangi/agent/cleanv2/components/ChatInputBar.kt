@@ -8,7 +8,9 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -34,17 +36,23 @@ fun ChatInputBar(
     onTalk: (() -> Unit)? = null,
     talking: Boolean = false
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier.fillMaxWidth().padding(8.dp).navigationBarsPadding().imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         attachment?.let { Box(Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 6.dp)) { AttachmentThumb(it, 64, onRemoveAttachment) } }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            IconButton(
-                onClick = onAttach,
-                enabled = !busy,
-                modifier = Modifier.padding(bottom = 4.dp)
-            ) { Icon(Icons.Default.AttachFile, contentDescription = "Attach image or PDF") }
+            Box {
+                IconButton(onClick = { menuOpen = true }, enabled = !busy) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "More actions")
+                }
+                DropdownMenu(expanded = menuOpen && !busy, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(text = { Text("إرفاق ملف") }, onClick = { menuOpen = false; onAttach() })
+                    if (showBackgroundTaskButton(input, busy)) DropdownMenuItem(
+                        text = { Text("مهمة خلفية") }, onClick = { menuOpen = false; onBackgroundTask() })
+                }
+            }
 
             OutlinedTextField(
                 value = input,
@@ -63,7 +71,9 @@ fun ChatInputBar(
                 )
             )
             Spacer(Modifier.width(8.dp))
-            if (busy) {
+            if (talking && onTalk != null) {
+                IconButton(onClick = onTalk) { Icon(Icons.Default.Close, contentDescription = "End voice conversation", tint = MaterialTheme.colorScheme.error) }
+            } else if (busy) {
                 IconButton(onClick = onStop, modifier = Modifier.padding(bottom = 4.dp)) {
                     Icon(Icons.Default.Stop, contentDescription = "Stop response")
                 }
@@ -102,9 +112,6 @@ fun ChatInputBar(
                     else Icon(Icons.Default.ArrowUpward, contentDescription = "Send")
                 }
             }
-        }
-        if (showBackgroundTaskButton(input, busy)) TextButton(onClick = onBackgroundTask) {
-            Text("مهمة خلفية")
         }
         Text(
             "Eagle can make mistakes. Check important info.",
