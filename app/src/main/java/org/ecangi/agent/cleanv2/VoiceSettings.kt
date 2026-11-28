@@ -45,7 +45,7 @@ object VoiceSettings {
 
     /** Pure: the line that tells him how his voice is handled right now. */
     fun label(r: Recognition, localAvailable: Boolean?): String = when {
-        r == Recognition.CLOUD -> "التعرّف على الكلام: عبر الإنترنت (يُرسل الصوت أثناء الاستماع)"
+        r == Recognition.CLOUD -> "التعرّف على الكلام: عبر الإنترنت (مثل Google؛ يُرسل الصوت أثناء الاستماع)"
         localAvailable == false -> "التعرّف على الكلام: على الهاتف — اللغة المختارة غير متوفرة على هذا الهاتف. اختر «تحميل اللغة» أو «عبر Google»."
         else -> "التعرّف على الكلام: على الهاتف فقط (الصوت لا يخرج منه)"
     }

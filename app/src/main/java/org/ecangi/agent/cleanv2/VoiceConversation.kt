@@ -25,7 +25,9 @@ internal class VoiceConversation(
     private val stop: StopController,
     private val tts: TtsManager,
     private val recognition: VoiceRecognition = AndroidVoiceRecognition(context),
-    private val playback: VoicePlayback = AndroidVoicePlayback(tts)
+    private val playback: VoicePlayback = AndroidVoicePlayback(tts),
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
+    focusFactory: ((() -> Unit) -> VoiceFocus.Control) = { VoiceFocus(context).control(it) }
 ) {
     companion object {
         fun speakable(text: String): String = SpeechText.clean(text)
@@ -42,7 +44,7 @@ internal class VoiceConversation(
     private val speech = SpeechMerge()
     private val main = Handler(Looper.getMainLooper())
     private val barge = BargeIn(::interrupt)
-    private val focus = VoiceFocus(context) {
+    private val focus = focusFactory {
         currentTurn()?.let { fail(it, "توقّف الصوت لأن تطبيق تاني عم يستخدمه. فيك ترجع تجرّب.") }
     }
     private var bargeTurn: Turn? = null
@@ -107,7 +109,6 @@ internal class VoiceConversation(
         speech.clear()
         caption.value = ""
         lastSpeechEnd = null
-        machine.move(turn, Phase.LISTENING)
         recognition.start(VoiceRecognition.Callbacks(
             final = { text -> heard(turn, text) },
             partial = { if (accepts(turn, listening)) caption.value = it },
@@ -119,7 +120,8 @@ internal class VoiceConversation(
             released = { barge.stop() },
             ready = { tag, local ->
                 if (accepts(turn, listening)) {
-                    recognizerLocale.value = if (local) "$tag · على الهاتف" else "$tag · عبر Google"
+                    if (accepts(turn, setOf(Phase.STARTING, Phase.TRANSCRIBING))) machine.move(turn, Phase.LISTENING)
+                    recognizerLocale.value = if (local) "$tag · على الهاتف" else "$tag · عبر الإنترنت"
                     recoveringAt?.let { VoiceMetrics.add(context, VoiceMetrics.Kind.RECOVERY_MS, now() - it) }
                     recoveringAt = null
                 }
@@ -140,7 +142,12 @@ internal class VoiceConversation(
         if (!accepts(turn, listening)) return
         if (speaking) lastSpeechEnd = null else if (lastSpeechEnd == null) lastSpeechEnd = now()
         speech.speaking(speaking, now())
-        machine.move(turn, if (speaking) Phase.USER_SPEAKING else if (speech.active) Phase.ENDPOINTING else Phase.LISTENING)
+        val phase = when {
+            speaking -> Phase.USER_SPEAKING
+            speech.active -> Phase.ENDPOINTING
+            else -> Phase.TRANSCRIBING
+        }
+        machine.move(turn, phase)
         armEndpoint(turn)
     }
 
@@ -177,7 +184,7 @@ internal class VoiceConversation(
             if (machine.move(turn, Phase.SPEAKING)) {
                 synthesisLocale.value = playback.localeTag
                 VoiceMetrics.add(context, VoiceMetrics.Kind.FIRST_AUDIO_MS, now() - submittedAt)
-                if (cutIn) { bargeTurn = turn; barge.start(echo = true, handOff = true) }
+                if (cutIn) { bargeTurn = turn; barge.start(echo = true) }
             }
         }, onFinished = { failed ->
             if (!accepts(turn, setOf(Phase.BUFFERING, Phase.SPEAKING))) return@play
@@ -198,13 +205,12 @@ internal class VoiceConversation(
         if (!machine.move(turn, Phase.INTERRUPTED)) return
         bargeTurn = null
         val at = now()
-        val source = barge.takeStream()
         playback.stop()
         VoiceMetrics.add(context, VoiceMetrics.Kind.CUT_IN_MS, now() - at)
         CallPath.end(context, tts)
         focus.release()
         val next = machine.next(turn) ?: return
-        listen(next, source)
+        barge.stop { if (currentTurn() == next) listen(next) }
     }
 
     fun fail(turn: Turn, message: String) {
@@ -238,6 +244,6 @@ internal class VoiceConversation(
         }
     }
 
-    private fun now() = SystemClock.elapsedRealtime()
-    private val listening = setOf(Phase.LISTENING, Phase.USER_SPEAKING, Phase.ENDPOINTING)
+    private fun now() = clock()
+    private val listening = setOf(Phase.STARTING, Phase.LISTENING, Phase.USER_SPEAKING, Phase.TRANSCRIBING, Phase.ENDPOINTING)
 }

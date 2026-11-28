@@ -128,6 +128,12 @@ object ActionHonesty {
         else -> "— What Eagle wrote before the check (contains a claim that did not happen):"
     }
 
+    /** Only the checked action summary is spoken when the written reply also contains a contradicted claim. */
+    internal fun verifiedSpeech(written: String, lang: String): String? {
+        if (!written.startsWith(header(lang))) return null
+        return written.substringBefore("\n\n" + before(lang), "").takeIf(String::isNotEmpty)
+    }
+
     /** Adds the status where the answer is drawn (plain text, cited view, legacy lines): first when it contradicts. */
     fun attach(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply {
         val lang = ToolLimitEnding.languageOf(question.ifBlank { reply.message.content })

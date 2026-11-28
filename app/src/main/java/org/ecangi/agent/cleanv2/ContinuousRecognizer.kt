@@ -29,6 +29,8 @@ class ContinuousRecognizer(
 ) {
     companion object {
         private const val MAX_FAILURES = 8
+
+        internal fun retryDelay(failures: Int) = 250L shl (failures - 1).coerceIn(0, 4)
         /** On-device recognition was chosen but this phone has none, or no Arabic installed: tell him, do not switch. */
         const val LOCAL_UNAVAILABLE = -100
         const val LOCAL_LANGUAGE_MISSING = -101
@@ -36,7 +38,7 @@ class ContinuousRecognizer(
         /** Pauses and transient errors restart listening; anything else ends it. */
         fun shouldRestart(error: Int): Boolean = error in setOf(
             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT, SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
-            SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, 11 /* SERVER_DISCONNECTED */)
+            SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, 11 /* SERVER_DISCONNECTED */)
 
         /** Errors that a request without "on the phone only" may avoid (no offline language pack, server side). */
         fun fallsBack(error: Int): Boolean = error in setOf(SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_SERVER, 12, 13)
@@ -194,7 +196,7 @@ class ContinuousRecognizer(
             if (source != null) { releaseSource(); restart(150, fresh = true); return }   // the hand-off failed: the mic takes over
             if (!isSilence(error)) failures++
             when {
-                shouldRestart(error) && failures <= MAX_FAILURES -> restart(if (isSilence(error)) 150 else 600, fresh = !isSilence(error))
+                shouldRestart(error) && failures <= MAX_FAILURES -> restart(if (isSilence(error)) 150 else retryDelay(failures), fresh = !isSilence(error))
                 // Lebanese not available → Arabic; never on to another language without telling him.
                 isLanguage(error) && language == "ar-LB" -> { language = nextLanguage(language); restart(300, fresh = true) }
                 isLanguage(error) -> { stop(); onFatal(if (local) LOCAL_LANGUAGE_MISSING else error) }

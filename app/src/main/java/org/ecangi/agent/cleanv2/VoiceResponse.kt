@@ -1,5 +1,7 @@
 package org.ecangi.agent.cleanv2
 
+import org.ecangi.agent.iaaa.AnswerSourceFlow
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -43,14 +45,29 @@ internal data class VoiceResponse(
         private val decoration = Regex("(?m)^\\s{0,3}(?:#{1,6}|[>]|[-*+]) +|\\*\\*|__|^[\\s|:\\-]+$")
         private val spaces = Regex("[ \\t]{2,}")
 
-        fun prepare(written: String, language: VoiceSettings.Language, full: Boolean): VoiceResponse {
+        fun qualification(reply: ChatTurn.Reply, language: VoiceSettings.Language): String? {
+            val unchecked = reply.message.unverifiedLabel != null ||
+                reply.cited?.segments?.any { it.status == CitedAnswerVerifier.Status.UNVERIFIED } == true ||
+                reply.lines?.any { it.status == AnswerSourceFlow.Status.UNVERIFIED } == true
+            if (!unchecked) return null
+            return when (language) {
+                VoiceSettings.Language.LEBANESE -> "في معلومات بهالجواب بعد ما تأكّدنا منها."
+                VoiceSettings.Language.ARABIC -> "بعض المعلومات في هذا الجواب غير متحقَّق منها."
+                VoiceSettings.Language.ENGLISH -> "Some information in this answer could not be verified."
+                VoiceSettings.Language.FRENCH -> "Certaines informations de cette réponse n’ont pas pu être vérifiées."
+            }
+        }
+
+        fun prepare(written: String, language: VoiceSettings.Language, full: Boolean,
+                    qualification: String? = null, contradiction: String? = null): VoiceResponse {
             val label = when (language) {
                 VoiceSettings.Language.ENGLISH -> "Details are on screen."
                 VoiceSettings.Language.FRENCH -> "Les détails sont à l’écran."
                 VoiceSettings.Language.ARABIC -> "التفاصيل معروضة على الشاشة."
                 VoiceSettings.Language.LEBANESE -> "التفاصيل موجودة عالشاشة."
             }
-            val body = linkedLabel.replace(written) { it.groupValues[1] }
+            val facts = contradiction ?: written
+            val body = linkedLabel.replace(facts) { it.groupValues[1] }
             val omitted = !full && visual.containsMatchIn(body)
             val plain = (if (full) body else visual.replace(body, " "))
                 .replace(marks, "")
@@ -62,8 +79,9 @@ internal data class VoiceResponse(
                 }
                 .replace('|', '،')
                 .replace(spaces, " ").trim()
-            val speak = if (omitted) listOf(plain, label).filter(String::isNotBlank).joinToString("\n") else plain
-            return VoiceResponse(written, speak, language, value.findAll(plain).map { it.value }.toList(), omitted)
+            val speak = listOfNotNull(qualification, plain, label.takeIf { omitted || contradiction != null })
+                .filter(String::isNotBlank).joinToString("\n")
+            return VoiceResponse(written, speak, language, value.findAll(speak).map { it.value }.toList(), omitted || contradiction != null)
         }
     }
 }

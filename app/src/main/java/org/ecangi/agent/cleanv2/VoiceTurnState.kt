@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** Main-thread state machine. Every callback must carry the identifier it received when work was started. */
 internal class VoiceTurnState {
-    enum class Phase { STARTING, LISTENING, USER_SPEAKING, ENDPOINTING, THINKING, BUFFERING,
+    enum class Phase { STARTING, LISTENING, USER_SPEAKING, TRANSCRIBING, ENDPOINTING, THINKING, BUFFERING,
         SPEAKING, INTERRUPTED, MUTED, ERROR, STOPPING }
 
     data class Turn(val session: Long, val sequence: Long)
@@ -50,9 +50,10 @@ internal class VoiceTurnState {
 
     companion object {
         private val transitions = mapOf(
-            Phase.STARTING to setOf(Phase.LISTENING, Phase.ERROR, Phase.MUTED),
+            Phase.STARTING to setOf(Phase.LISTENING, Phase.USER_SPEAKING, Phase.TRANSCRIBING, Phase.ENDPOINTING, Phase.ERROR, Phase.MUTED),
             Phase.LISTENING to setOf(Phase.USER_SPEAKING, Phase.ENDPOINTING, Phase.MUTED, Phase.ERROR),
-            Phase.USER_SPEAKING to setOf(Phase.LISTENING, Phase.ENDPOINTING, Phase.MUTED, Phase.ERROR),
+            Phase.USER_SPEAKING to setOf(Phase.LISTENING, Phase.TRANSCRIBING, Phase.ENDPOINTING, Phase.MUTED, Phase.ERROR),
+            Phase.TRANSCRIBING to setOf(Phase.LISTENING, Phase.ENDPOINTING, Phase.USER_SPEAKING, Phase.MUTED, Phase.ERROR),
             Phase.ENDPOINTING to setOf(Phase.LISTENING, Phase.USER_SPEAKING, Phase.THINKING, Phase.MUTED, Phase.ERROR),
             Phase.THINKING to setOf(Phase.BUFFERING, Phase.ERROR),
             Phase.BUFFERING to setOf(Phase.SPEAKING, Phase.ERROR),

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -42,6 +43,8 @@ class BackgroundTaskEndToEndTest : InstrumentationBase() {
         }
         awaitText(lines)
         editor.assertTextEquals(lines)
+        compose.onNodeWithContentDescription("More actions").assertIsDisplayed().performClick()
+        awaitText("مهمة خلفية")
         val create = compose.onNodeWithText("مهمة خلفية")
         create.assertIsDisplayed().assertIsEnabled()
         EmulatorEvidence.capture("01_three_line_plan_entered")

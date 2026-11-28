@@ -130,6 +130,8 @@ fun CleanChatScreen() {
         val voiceStyle = turn?.let { VoiceResponse.Preference(VoiceSettings.language(context), VoiceSettings.answer(context)) }
         runningJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
+                var qualification: String? = null
+                var contradicted: String? = null
                 withContext(Dispatchers.IO) {
                     ChatHistoryManager.saveSessions(context, firstSnapshot)
                 }
@@ -144,10 +146,15 @@ fun CleanChatScreen() {
                 check(currentSessionId == sessionId) { "Session changed during request" }
                 reply.lines?.let { sourceLines[reply.message] = it }
                 reply.cited?.let { citedAnswers[reply.message] = it }
+                if (turn != null) {
+                    qualification = VoiceResponse.qualification(reply, voiceStyle?.language ?: VoiceSettings.Language.LEBANESE)
+                    contradicted = ActionHonesty.verifiedSpeech(reply.message.content, ToolLimitEnding.languageOf(prompt))
+                }
                 reply.message }
                 val finalSnapshot = upsertMessages(messages + assistant)
                 withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
-                if (turn != null && voiceStyle != null) talk.answered(turn, VoiceResponse.prepare(assistant.content, voiceStyle.language, voiceStyle.answer == VoiceSettings.Answer.FULL))
+                if (turn != null && voiceStyle != null) talk.answered(turn, VoiceResponse.prepare(assistant.content, voiceStyle.language,
+                    voiceStyle.answer == VoiceSettings.Answer.FULL, qualification, contradicted))
                 if (turn == null) scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }

@@ -33,11 +33,11 @@ object SpeechText {
     fun chunks(text: String, max: Int = 1_000): List<String> {
         val out = mutableListOf<String>(); val cur = StringBuilder()
         fun flush() { if (cur.isNotBlank()) out += cur.toString().trim(); cur.clear() }
-        for (sentence in text.split(Regex("(?<=[.!?؟。\\n])\\s*"))) {
+        for (sentence in text.split(Regex("(?<=[.!?؟。])\\s+|\\n+"))) {
             var s = sentence
             while (s.length > max) {   // one very long sentence: cut at the last comma or space before the limit
                 val cut = maxOf(s.lastIndexOf('،', max), s.lastIndexOf(',', max), s.lastIndexOf(' ', max)).takeIf { it > max / 3 } ?: max
-                flush(); out += s.substring(0, cut).trim(); s = s.substring(cut).trimStart(' ', '،', ',')
+                flush(); out += s.substring(0, cut).trim(); s = s.substring(cut).trimStart()
             }
             if (cur.length + s.length + 1 > max) flush()
             if (s.isNotBlank()) { if (cur.isNotEmpty()) cur.append(' '); cur.append(s.trim()) }

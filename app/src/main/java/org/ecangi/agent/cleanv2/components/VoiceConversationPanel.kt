@@ -48,7 +48,7 @@ internal fun VoiceConversationPanel(
         when (phase) {
             Phase.ERROR -> OutlinedButton(onClick = onMute) { Text("جرّب مرّة تانية") }
             Phase.MUTED -> OutlinedButton(onClick = onMute) { Text("شغّل الميكروفون") }
-            Phase.STARTING, Phase.LISTENING, Phase.USER_SPEAKING, Phase.ENDPOINTING ->
+            Phase.STARTING, Phase.LISTENING, Phase.USER_SPEAKING, Phase.TRANSCRIBING, Phase.ENDPOINTING ->
                 OutlinedButton(onClick = onMute) { Text("سكّت الميكروفون") }
             else -> Unit
         }
@@ -63,6 +63,7 @@ internal fun voiceStatus(phase: Phase): String = when (phase) {
     Phase.STARTING -> "عم جهّز الميكروفون…"
     Phase.LISTENING -> "عم بسمعك…"
     Phase.USER_SPEAKING -> "عم بسمع كلامك…"
+    Phase.TRANSCRIBING -> "عم حوّل كلامك لنصّ…"
     Phase.ENDPOINTING -> "عم كمّل التعرّف عالكلام…"
     Phase.THINKING -> "عم فكّر…"
     Phase.BUFFERING -> "عم جهّز الجواب الصوتي…"

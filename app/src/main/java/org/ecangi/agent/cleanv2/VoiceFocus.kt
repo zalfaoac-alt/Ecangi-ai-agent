@@ -8,11 +8,20 @@ import android.os.Handler
 import android.os.Looper
 
 /** Only owns focus during response playback. Loss never restarts speech or recognition on its own. */
-internal class VoiceFocus(context: Context, private val onLoss: () -> Unit) {
+internal class VoiceFocus(context: Context) {
+    interface Control {
+        fun acquire(): Boolean
+        fun release()
+    }
+
+    fun control(onLoss: () -> Unit): Control = object : Control {
+        override fun acquire() = this@VoiceFocus.acquire(onLoss)
+        override fun release() = this@VoiceFocus.release()
+    }
     private val audio = context.getSystemService(AudioManager::class.java)
     private var active: AudioFocusRequest? = null
 
-    fun acquire(): Boolean {
+    private fun acquire(onLoss: () -> Unit): Boolean {
         release()
         if (audio == null) return false
         lateinit var request: AudioFocusRequest
@@ -29,7 +38,7 @@ internal class VoiceFocus(context: Context, private val onLoss: () -> Unit) {
         return false
     }
 
-    fun release() {
+    private fun release() {
         val request = active ?: return
         active = null
         audio?.abandonAudioFocusRequest(request)

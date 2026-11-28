@@ -105,7 +105,11 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         if (id != current() || state.activeId != turn || paused) return   // an old piece, a stopped turn, or paused
         clearWatchdog()
         if (failed && !retried) { retried = true; play(); return }          // one more try for this piece
-        if (failed) { failures++; VoiceMetrics.add(app, VoiceMetrics.Kind.TTS_SEGMENT_FAILED) }
+        if (failed) {
+            failures++
+            VoiceMetrics.add(app, VoiceMetrics.Kind.TTS_SEGMENT_FAILED)
+            if (language != null) { tts.stop(); end(failed = true); return }
+        }
         retried = false; index++; play()
     }
 
