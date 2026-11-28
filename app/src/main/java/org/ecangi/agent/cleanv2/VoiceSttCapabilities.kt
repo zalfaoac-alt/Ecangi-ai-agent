@@ -42,8 +42,8 @@ internal object VoiceSttCapabilities {
     data class Query(val packs: Packs? = null, val error: Int? = null, val timedOut: Boolean = false) {
         fun rows(tag: String): List<Row> {
             if (packs != null) return packs.rows(tag)
-            val unsupported = error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
-            val missing = error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+            val unsupported = error == ContinuousRecognizer.LANGUAGE_NOT_SUPPORTED
+            val missing = error == ContinuousRecognizer.LANGUAGE_UNAVAILABLE
             val finding = when {
                 timedOut -> Finding.TIMEOUT
                 missing -> Finding.ABSENT

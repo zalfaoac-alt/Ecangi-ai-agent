@@ -41,8 +41,8 @@ internal object VoiceSyntheticSttProbe {
         val error = result.error
         val status = when {
             result.inputConsumed -> Status.PASS
-            error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> Status.UNSUPPORTED
-            error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> Status.FAIL
+            error == ContinuousRecognizer.LANGUAGE_NOT_SUPPORTED -> Status.UNSUPPORTED
+            error == ContinuousRecognizer.LANGUAGE_UNAVAILABLE -> Status.FAIL
             else -> Status.INCONCLUSIVE
         }
         val input = Row(Check.STT_INPUT, status, Evidence.DEVICE,

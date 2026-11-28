@@ -30,6 +30,11 @@ class ContinuousRecognizer(
     companion object {
         private const val MAX_FAILURES = 8
 
+        // These are integer service callbacks, including when a newer system recognizer is used on an older SDK.
+        internal const val SERVER_DISCONNECTED = 11
+        internal const val LANGUAGE_NOT_SUPPORTED = 12
+        internal const val LANGUAGE_UNAVAILABLE = 13
+
         internal fun retryDelay(failures: Int) = 250L shl (failures - 1).coerceIn(0, 4)
         /** On-device recognition was chosen but this phone has none, or no Arabic installed: tell him, do not switch. */
         const val LOCAL_UNAVAILABLE = -100
@@ -38,13 +43,13 @@ class ContinuousRecognizer(
         /** Pauses and transient errors restart listening; anything else ends it. */
         fun shouldRestart(error: Int): Boolean = error in setOf(
             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT, SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
-            SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, 11 /* SERVER_DISCONNECTED */)
+            SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SERVER_DISCONNECTED)
 
         /** Errors that a request without "on the phone only" may avoid (no offline language pack, server side). */
-        fun fallsBack(error: Int): Boolean = error in setOf(SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_SERVER, 12, 13)
+        fun fallsBack(error: Int): Boolean = error in setOf(SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_SERVER, LANGUAGE_NOT_SUPPORTED, LANGUAGE_UNAVAILABLE)
 
         /** 12 = language not supported, 13 = language unavailable: retry in the phone's own language. */
-        fun isLanguage(error: Int): Boolean = error == 12 || error == 13
+        fun isLanguage(error: Int): Boolean = error == LANGUAGE_NOT_SUPPORTED || error == LANGUAGE_UNAVAILABLE
 
         /** Pure: the language to try after the phone refused [current]. */
         fun nextLanguage(current: String?): String? = if (current == "ar-LB") "ar" else null
