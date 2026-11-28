@@ -194,7 +194,8 @@ class ChatTurnTest {
         val raw = "The area is 500 [1]."
         val r = ChatTurn.reply(AgentAnswer(raw, emptyList(), 2), AnswerSourceFlow(),
             { code -> "FAILED:$code" }, question = "Quelle est la superficie ?")
-        assertEquals("The area is 500.", r.message.content)
+        // P1 explicitly requires the missing-source label rather than silent removal.
+        assertEquals("The area is 500 بدون مصدر.", r.message.content)
         assertNull(r.message.rawReply)
         assertNull(r.message.unverifiedLabel)
         assertEquals(CitedAnswerVerifier.Mode.RESEARCH, r.cited!!.mode)
