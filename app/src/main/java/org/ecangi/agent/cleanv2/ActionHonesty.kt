@@ -27,9 +27,26 @@ object ActionHonesty {
     /** A negation just before the claim word ("لم يتمّ", "wasn't saved", "pas enregistré", "ma 3melt"). */
     private val NEGATION = Regex("(?iu)(?:(?<!\\p{L})(?:لم|لن|ما|مش|مو|ليس|لا|not|never|pas|jamais|ma|mesh|mish)|n['’]t)(?!\\p{L})[^.!؟?,،;\\n]{0,20}$")
 
-    fun claimsDone(answer: String) = CLAIM.findAll(answer).any { m ->
-        !NEGATION.containsMatchIn(answer.substring(maxOf(0, m.range.first - 24), m.range.first))
+    fun claimsDone(answer: String) = CLAIM.findAll(answer).any { m -> !negated(answer, m.range.first) }
+
+    private fun negated(text: String, at: Int) = NEGATION.containsMatchIn(text.substring(maxOf(0, at - 24), at))
+
+    /**
+     * Re-audit R-T5-01: a specific claim needs an action of the same kind ("sent" needs a sending action, "saved" a
+     * saving one…), not just any action in the turn.
+     */
+    enum class Kind(val words: Regex, val tools: Regex) {
+        SEND(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:أرسلت|ارسلت|بعثت|بعتت)\\p{L}{0,4}|sent|envoy\\p{L}*|ba3at\\p{L}{0,6})(?!\\p{L})"),
+            Regex("compose_message|dial|photos_share|screen_(?:tap|type)")),
+        SAVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?حفظت\\p{L}{0,4}|saved|enregistr\\p{L}*|7fazt\\p{L}{0,4})(?!\\p{L})"),
+            Regex("save_to_file|project_update|remember|photos_edit|photos_copy|add_calendar_event")),
+        MOVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?نقلت\\p{L}{0,4}|moved|déplac\\p{L}*)(?!\\p{L})"), Regex("photos_move|photos_copy|screen_(?:tap|type)")),
+        DELETE(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:حذفت|مسحت)\\p{L}{0,4}|deleted|supprim\\p{L}*)(?!\\p{L})"), Regex("photos_trash|cancel_schedule|screen_(?:tap|type)")),
+        SCHEDULE(Regex("(?iu)(?<!\\p{L})[وف]?(?:scheduled|programm\\p{L}*|ذك[ّ]?رتك|ضبطت)(?!\\p{L})"),
+            Regex("remind_at|schedule_daily|set_alarm|set_timer|add_calendar_event|task_start|goal_plan"))
     }
+
+    fun claimedKinds(answer: String): Set<Kind> = Kind.values().filter { k -> k.words.findAll(answer).any { !negated(answer, it.range.first) } }.toSet()
 
     fun unproven(records: List<ToolExecutionRecord>): List<Item> = records
         .filter { ExecutionPolicy.consequential(it.name) }
@@ -42,12 +59,30 @@ object ActionHonesty {
     /** [asked] = his words asked for an action (so a bare "done" with no action is a false claim). */
     fun check(records: List<ToolExecutionRecord>, answer: String, lang: String, asked: Boolean): Check? {
         val claimed = claimsDone(answer)
-        val acted = records.any { ExecutionPolicy.consequential(it.name) }
-        if (claimed && asked && !acted) return Check(header(lang) + "\n" + noAction(lang), contradicts = true)
+        val actions = records.filter { ExecutionPolicy.consequential(it.name) }
+        val actionContext = asked || actions.isNotEmpty()
+        // Kinds of action the answer claims but that no action of that kind backs (a failed one counts as not done).
+        val missing = if (!actionContext) emptyList() else claimedKinds(answer).filter { k ->
+            actions.none { r -> k.tools.containsMatchIn(r.name) && StepVerifier.verify(r.name, r.success, r.output).status != Status.FAILED } }
+        val lines = mutableListOf<String>()
+        if (claimed && asked && actions.isEmpty()) lines += noAction(lang)
+        else missing.forEach { lines += noKind(it, lang) }
         val items = unproven(records).filter { it.status == Status.FAILED || it.status == Status.PARTIAL || claimed }
-        if (items.isEmpty()) return null
-        return Check(items.joinToString("\n", prefix = header(lang) + "\n") { line(it, lang) },
-            contradicts = claimed && items.any { it.status == Status.FAILED || it.status == Status.PARTIAL })
+        items.forEach { lines += line(it, lang) }
+        if (lines.isEmpty()) return null
+        return Check(lines.joinToString("\n", prefix = header(lang) + "\n"),
+            contradicts = lines.size > items.size || (claimed && items.any { it.status == Status.FAILED || it.status == Status.PARTIAL }))
+    }
+
+    private fun noKind(k: Kind, lang: String): String {
+        val what = when (k) { Kind.SEND -> listOf("إرسال", "sent", "envoi"); Kind.SAVE -> listOf("حفظ", "saved", "enregistrement")
+            Kind.MOVE -> listOf("نقل", "moved", "déplacement"); Kind.DELETE -> listOf("حذف", "deleted", "suppression")
+            Kind.SCHEDULE -> listOf("جدولة/تذكير", "scheduled", "programmation") }
+        return when (lang) {
+            "ar" -> "✗ الجواب يقول إن «${what[0]}» تمّ، لكن لم تنجح أي عملية ${what[0]} في هذا الرد."
+            "fr" -> "✗ La réponse affirme un(e) ${what[2]}, mais aucune action de ce type n'a réussi."
+            else -> "✗ The answer says something was ${what[1]}, but no such action succeeded in this reply."
+        }
     }
 
     fun footer(records: List<ToolExecutionRecord>, answer: String, lang: String, asked: Boolean = false): String? =
@@ -76,16 +111,23 @@ object ActionHonesty {
             else -> "? «${i.tool}» ran without an error, but there is no independent proof of the result — please check." }
     }
 
+    /** Re-audit R-T5-02: the model's wording stays visible (nothing is silently rewritten) but is marked as unchecked. */
+    private fun before(lang: String) = when (lang) {
+        "ar" -> "— ما كتبه إيجل قبل التحقق (فيه ما لا يطابق ما جرى):"; "fr" -> "— Texte écrit avant la vérification (contient une affirmation inexacte) :"
+        else -> "— What Eagle wrote before the check (contains a claim that did not happen):"
+    }
+
     /** Adds the status where the answer is drawn (plain text, cited view, legacy lines): first when it contradicts. */
     fun attach(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply {
-        val c = check(records, reply.message.content, ToolLimitEnding.languageOf(question.ifBlank { reply.message.content }),
-            asked = PhoneIntents.anyAction(question)) ?: return reply
+        val lang = ToolLimitEnding.languageOf(question.ifBlank { reply.message.content })
+        val c = check(records, reply.message.content, lang, asked = PhoneIntents.anyAction(question)) ?: return reply
         val seg = CitedAnswerVerifier.Segment(c.text, CitedAnswerVerifier.Status.PLAIN, emptyList(), null)
-        val cited = reply.cited?.let { it.copy(segments = if (c.contradicts) listOf(seg) + it.segments else it.segments + seg) }
+        val label = CitedAnswerVerifier.Segment(before(lang), CitedAnswerVerifier.Status.PLAIN, emptyList(), null)
+        val cited = reply.cited?.let { it.copy(segments = if (c.contradicts) listOf(seg, label) + it.segments else it.segments + seg) }
         val line = AnswerSourceFlow.Line(c.text, AnswerSourceFlow.Status.UNVERIFIED, type = "action")
         val body = reply.message.content.trim()
         return reply.copy(
-            message = reply.message.copy(content = if (c.contradicts) c.text + "\n\n" + body else body + "\n\n" + c.text,
+            message = reply.message.copy(content = if (c.contradicts) c.text + "\n\n" + before(lang) + "\n" + body else body + "\n\n" + c.text,
                 verification = if (cited != null) VerificationCodec.encode(cited) else reply.message.verification),
             lines = reply.lines?.let { if (c.contradicts) listOf(line) + it else it + line },
             cited = cited)

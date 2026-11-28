@@ -53,12 +53,12 @@ class ActionHonestyTest {
         val plain = ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "تمّ"), null, null)
         val out = ActionHonesty.attach(plain, listOf(savedFailed), "احفظ الملف")
         assertTrue(out.message.content.startsWith("⚠️ ما جرى فعلاً:"))   // contradicts "done": the real status comes first
-        assertTrue(out.message.content.endsWith("تمّ"))
+        assertTrue(out.message.content.endsWith("ما كتبه إيجل قبل التحقق (فيه ما لا يطابق ما جرى):\nتمّ"))
         val cited = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.CHAT,
             listOf(CitedAnswerVerifier.Segment("Saved.", CitedAnswerVerifier.Status.PLAIN, emptyList(), null)), emptyMap(), emptyMap())
         val withCited = ActionHonesty.attach(ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "Saved."), null, cited),
             listOf(savedFailed), "save it")
-        assertEquals(2, withCited.cited!!.segments.size)
+        assertEquals(3, withCited.cited!!.segments.size)   // status, "written before the check", the answer
         assertTrue(withCited.cited!!.segments.first().text.startsWith("⚠️"))
         assertTrue(withCited.message.verification != null)
         assertTrue(ActionHonesty.attach(plain, listOf(savedOk), "q") === plain)
@@ -83,5 +83,17 @@ class ActionHonestyTest {
     @Test fun aPartialActionIsShown() {
         val f = ActionHonesty.footer(listOf(rec("photos_move", true, """{"moved":1,"requested":100}""")), "Here you go", "en")!!
         assertTrue(f.contains("only partly done")); assertTrue(f.contains("1 of 100"))
+    }
+
+    /** Re-audit R-T5-01: "saved and sent" with only a save — the send claim is caught. */
+    @Test fun eachClaimedKindNeedsItsOwnAction() {
+        val c = ActionHonesty.check(listOf(savedOk), "حفظت التقرير وأرسلته لأحمد", "ar", asked = true)!!
+        assertTrue(c.contradicts); assertTrue(c.text.contains("«إرسال»")); assertFalse(c.text.contains("«حفظ»"))
+        assertNull(ActionHonesty.check(listOf(savedOk), "حفظت التقرير", "ar", asked = true))
+        val sent = rec("compose_message", true, """{"opened":"whatsapp"}""")
+        assertFalse(ActionHonesty.check(listOf(savedOk, sent), "Saved it and sent it.", "en", asked = true)!!.text.contains("no such action"))
+        assertEquals(setOf(ActionHonesty.Kind.SEND), ActionHonesty.claimedKinds("ba3atetlo ya"))
+        assertTrue(ActionHonesty.claimedKinds("ما بعتتلو شي").isEmpty())
+        assertTrue(ActionHonesty.claimedKinds("Here is a sentence about it.").isEmpty())
     }
 }

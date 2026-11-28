@@ -79,4 +79,17 @@ class ExecutionStoreTest {
         assertEquals(State.QUEUED, s.get(made[0].id)!!.state); assertEquals(State.WAITING_FOR_APPROVAL, s.get(made[1].id)!!.state)
         assertEquals(2, s.get(made[1].id)!!.planVersion); assertEquals("goal-9", s.get(made[0].id)!!.goalId)
     }
+
+    /** Re-audit R-T7-01: replanning is one transaction, refused while a step of the goal may be acting. */
+    @Test fun replanningIsOneTransaction() {
+        val s = store()
+        val v1 = s.createAll(listOf(ExecutionStore.Spec("a", steps(), TaskOrder.NORMAL, emptyList()),
+            ExecutionStore.Spec("b", steps(), TaskOrder.NORMAL, emptyList())), "o", "G", 1, null) { false }
+        s.apply(v1[0].id, Event.START, "worker")
+        assertNull(s.replacePlan(listOf(ExecutionStore.Spec("c", steps(), TaskOrder.NORMAL, emptyList())), "o", "G", 2, null) { false })
+        assertEquals(State.QUEUED, s.get(v1[1].id)!!.state)                                  // nothing changed
+        s.apply(v1[0].id, Event.CANCEL, "x")
+        val v2 = s.replacePlan(listOf(ExecutionStore.Spec("c", steps(), TaskOrder.NORMAL, emptyList())), "o", "G", 2, null) { false }!!
+        assertEquals(State.CANCELLED, s.get(v1[1].id)!!.state); assertEquals(2, s.get(v2[0].id)!!.planVersion)
+    }
 }

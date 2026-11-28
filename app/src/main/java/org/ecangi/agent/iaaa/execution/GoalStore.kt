@@ -12,7 +12,8 @@ import java.io.File
  * runs nothing beyond them and retries are capped, so the budget is the plan). Its status follows its tasks.
  */
 class GoalStore(private val file: File, private val now: () -> Long = System::currentTimeMillis) {
-    enum class Status { ACTIVE, DONE, OVERDUE, STOPPED }
+    /** REVIEW = every task of the plan finished and proven (or confirmed): HE judges whether the goal is achieved (DONE). */
+    enum class Status { ACTIVE, REVIEW, DONE, OVERDUE, STOPPED }
     data class Goal(val id: String, val text: String, val criteria: String = "", val status: Status = Status.ACTIVE,
                     val version: Int = 1, val reasons: List<String> = emptyList(), val deadline: Long? = null,
                     val budgetSteps: Int = 0, val created: Long = 0, val updated: Long = 0)
@@ -24,11 +25,28 @@ class GoalStore(private val file: File, private val now: () -> Long = System::cu
         /** Pure: the goal's status from its tasks (current plan version only) and the clock. */
         fun status(goal: Goal, tasks: List<ExecutionStore.Task>, now: Long): Status {
             val mine = tasks.filter { it.goalId == goal.id && it.planVersion == goal.version }
-            if (goal.status == Status.STOPPED || mine.isEmpty()) return goal.status
-            if (mine.all { it.state == State.COMPLETED }) return Status.DONE
-            if (mine.all { it.state.terminal }) return Status.STOPPED
+            if (goal.status == Status.STOPPED || goal.status == Status.DONE || mine.isEmpty()) return goal.status
+            // Re-audit R-T7-03: finishing the steps is not achieving the goal; only he says it is DONE.
+            if (mine.all { it.state == State.COMPLETED && (StepVerifier.allVerified(it) || it.resultConfirmed) }) return Status.REVIEW
+            if (mine.all { it.state.terminal } && mine.any { it.state != State.COMPLETED }) return Status.STOPPED
             if (goal.deadline != null && now > goal.deadline) return Status.OVERDUE
             return Status.ACTIVE
+        }
+    }
+
+    /**
+     * Re-audit R-T7-02: tasks are written first, the goal record second. If the app died between the two, the record
+     * is rebuilt from the tasks (missing goal, or a newer plan version than the record knows).
+     */
+    fun repair(tasks: List<ExecutionStore.Task>): List<Goal> = synchronized(LOCK) {
+        val goals = read().associateBy { it.id }
+        tasks.filter { it.goalId.isNotBlank() }.groupBy { it.goalId }.mapNotNull { (id, ts) ->
+            val v = ts.maxOf { it.planVersion }; val g = goals[id]
+            if (g != null && g.version >= v) return@mapNotNull null
+            val newest = ts.filter { it.planVersion == v }
+            save(Goal(id, g?.text ?: newest.first().goal, g?.criteria.orEmpty(), Status.ACTIVE, v,
+                g?.reasons.orEmpty() + "v$v: rebuilt after an interruption", newest.firstNotNullOfOrNull { it.deadline },
+                newest.sumOf { it.steps.size }, g?.created ?: 0))
         }
     }
 

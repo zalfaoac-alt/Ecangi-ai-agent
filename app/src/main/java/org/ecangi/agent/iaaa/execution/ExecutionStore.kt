@@ -17,7 +17,8 @@ import java.util.UUID
  */
 class ExecutionStore(private val file: File, private val now: () -> Long = System::currentTimeMillis) {
     /** DONE = done and verified by the tool's own output; EXECUTED = done, no independent proof (reported as such). */
-    enum class StepState { PENDING, RUNNING, DONE, EXECUTED, FAILED, SKIPPED, OUTCOME_UNKNOWN }
+    /** PARTIAL = only part of what was asked was done ("N of M"): not done, so the task does not complete (re-audit R-T5-04). */
+    enum class StepState { PENDING, RUNNING, DONE, EXECUTED, PARTIAL, FAILED, SKIPPED, OUTCOME_UNKNOWN }
     data class Step(val id: String, val title: String, val tool: String, val args: String, val check: String,
                     val state: StepState = StepState.PENDING, val attempts: Int = 0, val output: String = "",
                     val verified: Boolean? = null, val approvedAt: Long? = null,
@@ -75,8 +76,20 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
      * his approval ([needsApproval]); a cut in the middle leaves either the whole plan or nothing.
      */
     fun createAll(specs: List<Spec>, ownerText: String, goalId: String, version: Int, deadline: Long?,
-                  needsApproval: (Task) -> Boolean): List<Task> = synchronized(LOCK) {
+                  needsApproval: (Task) -> Boolean): List<Task> = replacePlan(specs, ownerText, goalId, version, deadline, needsApproval)!!
+
+    /**
+     * Re-audit R-T7-01: replanning is ONE locked transaction — refused (null) if a step of the goal is running or its
+     * outcome is unknown; otherwise the old plan's live tasks are cancelled and the new plan saved in the same write,
+     * so the worker (same lock) can never start a step of a replaced plan.
+     */
+    fun replacePlan(specs: List<Spec>, ownerText: String, goalId: String, version: Int, deadline: Long?,
+                    needsApproval: (Task) -> Boolean): List<Task>? = synchronized(LOCK) {
         require(specs.isNotEmpty() && specs.all { it.steps.size in 1..MAX_STEPS })
+        val current = read()
+        val old = current.filter { it.goalId == goalId && goalId.isNotBlank() && !it.state.terminal }
+        if (old.any { it.state == State.RUNNING || it.state == State.OUTCOME_UNKNOWN }) return@synchronized null
+        val kept = current.map { c -> if (c in old) move(c, Event.CANCEL, "replaced by plan v$version") ?: c else c }
         val t = now(); val ids = specs.map { UUID.randomUUID().toString() }
         val made = specs.mapIndexed { i, s ->
             val task = Task(ids[i], clean(s.goal, 500), clean(ownerText, 2000), State.CREATED, s.steps, created = t, updated = t,
@@ -85,7 +98,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
             val needs = needsApproval(planned)
             move(planned, if (needs) Event.NEEDS_APPROVAL else Event.QUEUE, if (needs) "plan shown to the owner" else "reading only") ?: planned
         }
-        write(prune(read()) + made); made
+        write(prune(kept) + made); made
     }
 
     /**

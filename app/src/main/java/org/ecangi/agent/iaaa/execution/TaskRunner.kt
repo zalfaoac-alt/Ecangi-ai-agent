@@ -55,8 +55,9 @@ object TaskRunner {
             val last = started.next + 1 >= started.steps.size
             store.apply(id, if (last) Event.ALL_DONE else Event.STEP_DONE, verdict.reason, guard = { it.lease == workerId }) { t ->
                 t.copy(lease = null, next = t.next + 1, steps = t.steps.mapIndexed { i, s ->
-                    if (i == t.next) s.copy(state = if (verdict.verified) StepState.DONE else StepState.EXECUTED,
-                        verified = if (verdict.verified) true else null, output = ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT)) else s })
+                    if (i == t.next) s.copy(state = when { verdict.verified -> StepState.DONE
+                            verdict.status == StepVerifier.Status.PARTIAL -> StepState.PARTIAL; else -> StepState.EXECUTED },
+                        verified = if (verdict.verified) true else if (verdict.status == StepVerifier.Status.PARTIAL) false else null, output = ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT)) else s })
             } ?: return Outcome.NOTHING
             return if (last) finish(store, id) else Outcome.STEP_DONE
         }

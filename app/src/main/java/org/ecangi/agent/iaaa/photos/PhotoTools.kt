@@ -115,13 +115,13 @@ class PhotoTools(private val context: Context) {
         tool("photos_trash", "Put photos in the phone's trash (restorable for about 30 days). Android asks the owner to confirm. Never permanent.",
             """{"type":"object","properties":{$IDS},"required":["ids"]}""") { a ->
             val ids = known(ids(a))
-            if (lib.trash(ids, true)) JSONObject().put("trashed", ids.size).put("requested", ids.size).put("note", "In the trash; photos_restore brings them back.").toString()
+            if (lib.trash(ids, true)) JSONObject().put("trashed", ids.size).put("requested", ids(a).size).put("note", "In the trash; photos_restore brings them back.").toString()
             else err("NOT_APPROVED", "not confirmed on Android's dialog (or Android older than 11); nothing changed")
         },
         tool("photos_restore", "Bring photos back from the trash (ids from photos_find with trashed=true).",
             """{"type":"object","properties":{$IDS},"required":["ids"]}""") { a ->
             val ids = known(ids(a), trashed = true)
-            if (lib.trash(ids, false)) JSONObject().put("restored", ids.size).toString() else err("NOT_APPROVED", "not confirmed; nothing changed")
+            if (lib.trash(ids, false)) JSONObject().put("restored", ids.size).put("requested", ids(a).size).toString() else err("NOT_APPROVED", "not confirmed; nothing changed")
         },
         tool("photos_edit", "Make an edited copy of one photo (the original is kept): rotate 90/180/270, flip, crop [left,top,right,bottom %], " +
             "max_side (resize), grey, format jpeg/png/webp, quality 10-100 (compress). Saved in Pictures/Eagle edits.",

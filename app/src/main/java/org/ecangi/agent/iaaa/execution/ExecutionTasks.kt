@@ -53,7 +53,7 @@ object ExecutionTasks {
         // (a resource other than the network, e.g. the accessibility service, must not make it spin).
         val resource = if (live.any { it.state == State.WAITING_FOR_RESOURCE }) RESOURCE_WAIT else null
         val delay = listOfNotNull(retry, resource, stale, deadline).min()
-        return Wake(delay, resource != null && resource <= minOf(retry ?: Long.MAX_VALUE, stale ?: Long.MAX_VALUE))
+        return Wake(delay, resource != null && resource <= minOf(retry ?: Long.MAX_VALUE, stale ?: Long.MAX_VALUE, deadline ?: Long.MAX_VALUE))
     }
 
     /** The worker could not read the task file: look again in a quarter of an hour, changing nothing. */

@@ -51,6 +51,7 @@ fun priorityMark(p: Int) = when (p) { TaskOrder.HIGH -> " ⬆ عاجلة"; TaskO
 fun goalLabel(s: org.ecangi.agent.iaaa.execution.GoalStore.Status) = when (s) {
     org.ecangi.agent.iaaa.execution.GoalStore.Status.ACTIVE -> "جارٍ"; org.ecangi.agent.iaaa.execution.GoalStore.Status.DONE -> "تحقّق"
     org.ecangi.agent.iaaa.execution.GoalStore.Status.OVERDUE -> "فات موعده"; org.ecangi.agent.iaaa.execution.GoalStore.Status.STOPPED -> "توقّف"
+    org.ecangi.agent.iaaa.execution.GoalStore.Status.REVIEW -> "انتهت الخطة — هل تحقّق الهدف؟"
 }
 
 /** The step he is asked about, with what approving it allows (from ExecutionPolicy, never from the model). */
@@ -116,7 +117,10 @@ fun LongTasksDialog(onClose: () -> Unit) {
                 items(tasks, key = { it.id }) { t ->
                     Column(Modifier.padding(bottom = 14.dp)) {
                         goals[t.goalId]?.let { g -> Text("🎯 ${g.text.take(80)} — ${goalLabel(g.status)} · خطة ${g.version}" +
-                            (if (t.planVersion != g.version) " (خطة قديمة)" else ""), style = MaterialTheme.typography.labelMedium) }
+                            (if (t.planVersion != g.version) " (خطة قديمة)" else ""), style = MaterialTheme.typography.labelMedium)
+                            if (g.status == org.ecangi.agent.iaaa.execution.GoalStore.Status.REVIEW) TextButton(enabled = !busy, onClick = { scope.launch {
+                                withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).save(g.copy(status = org.ecangi.agent.iaaa.execution.GoalStore.Status.DONE)) } }
+                                refresh() } }) { Text("نعم، تحقّق الهدف") } }
                         Text(t.goal + priorityMark(t.priority), style = MaterialTheme.typography.titleSmall)
                         if (!t.state.terminal && !TaskOrder.ready(t, tasks)) Text("تنتظر مهمة قبلها (أو تأكيدك لنتيجتها)", style = MaterialTheme.typography.bodySmall)
                         Text(longTaskStateLabel(t.state), color = MaterialTheme.colorScheme.primary)

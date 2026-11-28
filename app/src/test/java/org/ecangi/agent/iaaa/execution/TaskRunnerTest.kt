@@ -178,4 +178,15 @@ class TaskRunnerTest {
         assertEquals(ExecutionStore.StepState.EXECUTED, t.steps[0].state); assertNull(t.steps[0].verified)
         assertFalse(StepVerifier.allVerified(t)); assertTrue(t.report.contains("دون تحقق مستقل"))
     }
+
+    /** Re-audit R-T5-04: a partial step stays PARTIAL in the store and report, and the task does not complete. */
+    @Test fun aPartialStepIsKeptAsPartial() = runBlocking {
+        val id = queued("photos_move")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, now = 5))
+        val out = TaskRunner.advance(store, id, "w", present, exec(true to """{"moved":1,"requested":3,"album":"Trip"}"""))
+        val t = store.get(id)!!
+        assertEquals(ExecutionStore.StepState.PARTIAL, t.steps[0].state); assertEquals(false, t.steps[0].verified)
+        assertEquals(Outcome.FAILED, out); assertTrue(StepVerifier.report(t).contains("◐ 1."))
+    }
 }

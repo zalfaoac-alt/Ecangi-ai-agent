@@ -63,9 +63,12 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
     /** Goal status follows its tasks; an overdue goal and a result waiting for his confirmation are told to him. */
     private fun goalUpkeep(ctx: Context, store: ExecutionStore) {
         val goals = ExecutionTasks.goals(ctx); val tasks = store.all(); val now = System.currentTimeMillis()
+        goals.repair(tasks)
         goals.all().filter { it.status == GoalStore.Status.ACTIVE || it.status == GoalStore.Status.OVERDUE }.forEach { g ->
             val next = GoalStore.status(g, tasks, now)
             if (next != g.status) goals.save(g.copy(status = next))
+            if (next == GoalStore.Status.REVIEW) ExecutionTasks.notifyText(ctx, "goal:" + g.id,
+                "انتهت خطة الهدف «${g.text.take(60)}» وكل نتائجها مثبتة. هل تحقّق الهدف فعلاً؟ افتح المهام وأكّد.")
             if (next == GoalStore.Status.OVERDUE && g.status != GoalStore.Status.OVERDUE) ExecutionTasks.notifyText(ctx, "goal:" + g.id,
                 "فات موعد الهدف «${g.text.take(60)}» ولم يكتمل. افتح إيجل: نكمل كما هو، أم نضع خطة جديدة؟")
         }
