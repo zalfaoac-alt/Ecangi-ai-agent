@@ -53,6 +53,11 @@ object CitedAnswerVerifier {
 
     private val MARKER = Regex("\\[(\\d{1,2})]")
 
+    fun replaceMissingMarkers(text: String, listed: Set<Int>): String =
+        MARKER.replace(CitationMarkers.normalize(text)) { marker ->
+            if (marker.groupValues[1].toInt() in listed) marker.value else "بدون مصدر"
+        }
+
     fun stripMarkers(s: String): String =
         MARKER.replace(DANGLING.replace(PAREN_MARKER.replace(s, ""), "$1"), "")
             .replace(Regex("[ \\t]{2,}"), " ").replace(Regex("\\s+([.,;:!?)\u061F\u060C])"), "$1").trim()
@@ -144,6 +149,11 @@ object CitedAnswerVerifier {
                 else -> Segment(sentence, Status.PLAIN, markers, null)
             }
         }
-        return Result(mode, segments, valid, failures, answer, rejected)
+        // Keep the verification verdict, but never expose an orphan marker in the answer.
+        val displaySegments = segments.map { segment ->
+            segment.copy(text = replaceMissingMarkers(segment.text, valid.keys),
+                markers = segment.markers.filter { it in valid })
+        }
+        return Result(mode, displaySegments, valid, failures, replaceMissingMarkers(answer, valid.keys), rejected)
     }
 }
