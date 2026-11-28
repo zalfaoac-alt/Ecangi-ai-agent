@@ -113,3 +113,23 @@ kill-and-reboot test, and showing goal/priority in the Tasks panel.
 ## 3. What Claude does
 Reviews each PR on GitHub (code, frozen files, fixture fitting, tests that can fail), posts findings on the PR,
 merges sound work into `phase8/work`, fixes small gaps directly, and stops loops.
+
+## T5/T7 hardening — GPT audit of 2026-11-28 (Claude reviewed: all 13 findings valid; do this BEFORE T4)
+Branch `phase8-codex/t5-t7-hardening`. Held-out tests for each item first (the ten "mandatory tests" of the audit).
+1. **T5-001** Claim with no action: if the answer claims an action was done and no consequential tool ran in the turn,
+   the status says "no action was executed" (use `PhoneIntents`/`ActionGate` to know an action was asked). Zero model calls.
+2. **T5-002** Put the real status **first** (above the answer) when it contradicts a claim; do not keep a bare "done" line on top.
+3. **T5-006** Status decisions come from structured tool outcomes only; the claim regex only decides whether to *show* an
+   unproven-but-ran line. Handle negation («لم يتمّ», "was not saved", "pas enregistré") in tests.
+4. **T5-003** `arithmetic` is verified only from its JSON `result` field (numeric, no error field).
+5. **T5-004** `save_to_file`: check whether the tool already reads back what it wrote; if not, read-after-write + size/hash in its output, and StepVerifier requires it.
+6. **T5-005** Photo copy/move/trash: compare requested vs done; add `Status.PARTIAL` (counts as not verified; report "N of M").
+7. **T7-001** Finished tasks that a live task depends on are never pruned or deletable; a missing dependency of a pruned COMPLETED task must not cancel.
+8. **T7-002** A dependent task starts only when its dependency is COMPLETED **and** `StepVerifier.allVerified`; otherwise it
+   waits and he is asked to confirm the earlier result (Tasks panel action "confirm result"). PARTIAL/OUTCOME_UNKNOWN never unblock.
+9. **T7-003** `goal_plan` with `goal_id` = new plan version: cancel the old plan's not-yet-running tasks of that goal first;
+   a RUNNING/OUTCOME_UNKNOWN step is settled first (never duplicated); store `planVersion` and the replan reason.
+10. **T7-004** Create all tasks of a goal in **one** store write (`ExecutionStore.createAll`), queued only after the write succeeds.
+11. **T7-005** Deadline passed → notify him once and mark the goal "overdue — replan?" (no automatic action).
+12. **T7-006** `ExecutionTasks.nextWake` counts only tasks that are ready (`TaskOrder.ready`) — no wake loop while a dependency waits for approval.
+13. **T7-007** A `Goal` record (encrypted): text, success criteria, status, plan versions, replan reasons, results, budget (calls/tokens/data); shown in the Tasks panel. Plus the T7 leftovers above (budget enforcement, kill-and-reboot emulator test).
