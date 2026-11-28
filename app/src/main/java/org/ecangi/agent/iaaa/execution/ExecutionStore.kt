@@ -65,7 +65,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
     /** Finished tasks beyond the last MAX_FINISHED are dropped, except those a live task still depends on (audit T7-001). */
     private fun prune(all: List<Task>): List<Task> {
         val needed = all.filterNot { it.state.terminal }.flatMap { it.dependsOn }.toSet()
-        val done = all.filter { it.state.terminal && it.id !in needed }
+        val done = all.filter { it.state.terminal && it.id !in needed && it.goalId.isBlank() }
         return all - done.dropLast(MAX_FINISHED).toSet()
     }
 
@@ -124,6 +124,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
 
     fun delete(id: String): Boolean = synchronized(LOCK) {
         val before = read()
+        if (before.any { it.id == id && it.goalId.isNotBlank() }) return@synchronized false
         if (before.any { !it.state.terminal && id in it.dependsOn }) return@synchronized false   // a live task still needs it
         val after = before.filterNot { it.id == id && it.state.terminal }
         if (after.size == before.size) false else { write(after); true }
