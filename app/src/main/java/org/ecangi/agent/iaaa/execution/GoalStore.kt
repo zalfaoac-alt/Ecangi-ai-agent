@@ -44,9 +44,11 @@ class GoalStore(private val file: File, private val now: () -> Long = System::cu
             val v = ts.maxOf { it.planVersion }; val g = goals[id]
             if (g != null && g.version >= v) return@mapNotNull null
             val newest = ts.filter { it.planVersion == v }
-            save(Goal(id, g?.text ?: newest.first().goal, g?.criteria.orEmpty(), Status.ACTIVE, v,
-                g?.reasons.orEmpty() + "v$v: rebuilt after an interruption", newest.firstNotNullOfOrNull { it.deadline },
-                newest.sumOf { it.steps.size }, g?.created ?: 0))
+            val meta = runCatching { JSONObject(newest.first().goalMetadata) }.getOrNull()
+            val reasons = meta?.optJSONArray("reasons")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: g?.reasons.orEmpty()
+            save(Goal(id, meta?.optString("text") ?: g?.text ?: newest.first().goal, meta?.optString("criteria") ?: g?.criteria.orEmpty(), Status.ACTIVE, v,
+                reasons + "v$v: rebuilt after an interruption", newest.firstNotNullOfOrNull { it.deadline },
+                newest.sumOf { it.steps.size }, meta?.optLong("created") ?: g?.created ?: 0))
         }
     }
 
@@ -54,6 +56,8 @@ class GoalStore(private val file: File, private val now: () -> Long = System::cu
     fun get(id: String) = all().firstOrNull { it.id == id }
 
     fun save(goal: Goal): Goal = synchronized(LOCK) {
+        val existing = get(goal.id)
+        if (existing != null && existing.version > goal.version) return@synchronized existing
         val g = goal.copy(updated = now(), created = goal.created.takeIf { it > 0 } ?: now())
         val rest = read().filterNot { it.id == g.id }
         val kept = rest.filter { it.status == Status.ACTIVE || it.status == Status.OVERDUE || it.status == Status.REVIEW } +
