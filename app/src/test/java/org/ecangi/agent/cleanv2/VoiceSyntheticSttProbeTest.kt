@@ -14,5 +14,9 @@ class VoiceSyntheticSttProbeTest {
         val hallucinated = VoiceSyntheticSttProbe.rows("ar", RecordedVoiceRecognition.Result("unexpected", true))
         assertEquals(listOf(Status.PASS, Status.FAIL), hallucinated.map { it.status })
         assertEquals(Status.INCONCLUSIVE, VoiceSyntheticSttProbe.deferred("ar").status)
+        val missingPack = VoiceSyntheticSttProbe.rows("ar", RecordedVoiceRecognition.Result(null, false,
+            SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)).first()
+        assertEquals(Status.FAIL, missingPack.status)
+        assertEquals(Advice.DOWNLOAD, missingPack.advice)
     }
 }

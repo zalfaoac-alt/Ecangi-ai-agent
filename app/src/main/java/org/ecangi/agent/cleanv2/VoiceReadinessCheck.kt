@@ -11,17 +11,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.VoiceReadinessReport.*
 import org.ecangi.agent.iaaa.diag.Diagnostics
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Coordinates the one-click self-test. The microphone is checked without opening it directly. */
 internal object VoiceReadinessCheck {
     enum class Network { DISCONNECTED, CONNECTED, UNKNOWN }
 
-    private fun network(context: Context) = runCatching {
-        if (context.checkSelfPermission(Manifest.permission.ACCESS_NETWORK_STATE) != PackageManager.PERMISSION_GRANTED)
-            return Network.UNKNOWN
-        val service = context.getSystemService(ConnectivityManager::class.java) ?: return Network.UNKNOWN
-        if (service.activeNetwork == null) Network.DISCONNECTED else Network.CONNECTED
-    }.getOrDefault(Network.UNKNOWN)
+    private class NetworkWatch(context: Context) : AutoCloseable {
+        private val service = context.getSystemService(ConnectivityManager::class.java)
+        private val seen = AtomicBoolean(false)
+        private val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) { seen.set(true) }
+        }
+        private val active = if (context.checkSelfPermission(Manifest.permission.ACCESS_NETWORK_STATE) == PackageManager.PERMISSION_GRANTED) {
+            runCatching {
+                service?.registerDefaultNetworkCallback(callback)
+                service != null
+            }.getOrDefault(false)
+        } else false
+
+        fun state() = if (!active) Network.UNKNOWN else runCatching {
+            if (seen.get() || service?.activeNetwork != null) Network.CONNECTED else Network.DISCONNECTED
+        }.getOrDefault(Network.UNKNOWN)
+
+        override fun close() { if (active) runCatching { service?.unregisterNetworkCallback(callback) } }
+    }
 
     fun offline(before: Network, after: Network, deviceSpeech: Boolean): Row {
         val observed = when {
@@ -34,7 +48,11 @@ internal object VoiceReadinessCheck {
     }
 
     suspend fun run(context: Context): VoiceReadinessReport = withContext(Dispatchers.Main.immediate) {
-        val startNetwork = network(context)
+        NetworkWatch(context).use { watch -> runChecks(context, watch) }
+    }
+
+    private suspend fun runChecks(context: Context, watch: NetworkWatch): VoiceReadinessReport {
+        val startNetwork = watch.state()
         val selected = VoiceSettings.language(context)
         val tags = VoiceSettings.Language.entries.map { it.recognitionTag }
         val local = LocalRecognition.available(context)
@@ -81,9 +99,9 @@ internal object VoiceReadinessCheck {
         results += try { VoiceTtsProbe.run(context, selected) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (_: Exception) { listOf(Row(Check.TTS_ENGINE, Status.FAIL, Evidence.DEVICE, Finding.ERROR, advice = Advice.LOCAL_VOICE)) }
         val selectedProbePassed = results.any { it.check == Check.STT_DECODE && it.languageTag == selected.recognitionTag && it.status == Status.PASS }
-        results += offline(startNetwork, network(context), selectedProbePassed && results.any { it.check == Check.TTS_FILE && it.status == Status.PASS })
+        results += offline(startNetwork, watch.state(), selectedProbePassed && results.any { it.check == Check.TTS_FILE && it.status == Status.PASS })
         results += Row(Check.ACOUSTIC, Status.REQUIRES_USER_TEST, Evidence.USER, Finding.NEEDS_LISTENING, advice = Advice.ACOUSTIC)
-        VoiceReadinessReport(System.currentTimeMillis(), Diagnostics.build, selected, results)
+        return VoiceReadinessReport(System.currentTimeMillis(), Diagnostics.build, selected, results)
     }
 
     private fun vad(): Row {
