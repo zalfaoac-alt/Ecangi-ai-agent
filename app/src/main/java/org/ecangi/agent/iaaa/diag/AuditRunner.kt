@@ -10,7 +10,7 @@ object AuditRunner {
     }
     data class Evidence(val status: Status, val detail: String)
     data class Probe(val id: String, val domain: Domain, val run: () -> Evidence)
-    data class Result(val id: String, val domain: Domain, val status: Status, val detail: String)
+    data class Result(val id: String, val domain: Domain, val status: Status, val detail: String, val durationMs: Long = 0)
     data class Report(val results: List<Result>) {
         val complete: Boolean get() = results.map { it.domain }.toSet() == Domain.values().toSet() &&
             results.map { it.id }.distinct().size == results.size &&
@@ -25,6 +25,7 @@ object AuditRunner {
             val registered = probes.filter { it.domain == domain }
             if (registered.isEmpty()) listOf(Result("missing:" + domain.name, domain, Status.NOT_TESTED, "No registered probe"))
             else registered.map { probe ->
+                val started = System.nanoTime()
                 val evidence = try {
                     probe.run()
                 } catch (e: Exception) {
@@ -32,7 +33,7 @@ object AuditRunner {
                     Evidence(Status.UNKNOWN, "Probe failed: " + e.javaClass.simpleName)
                 }
                 val checked = if (evidence.detail.isBlank()) Evidence(Status.UNKNOWN, "No evidence supplied") else evidence
-                Result(probe.id, domain, checked.status, Sanitize.text(checked.detail, 500))
+                Result(probe.id, domain, checked.status, Sanitize.text(checked.detail, 500), (System.nanoTime() - started) / 1_000_000)
             }
         }
         return Report(results)
