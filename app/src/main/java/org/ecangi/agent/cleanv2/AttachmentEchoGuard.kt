@@ -1,6 +1,8 @@
 package org.ecangi.agent.cleanv2
 
 import java.util.Locale
+import org.ecangi.agent.cleanv2.components.ChatMessage
+import org.ecangi.agent.iaaa.ToolExecutionRecord
 
 /** Multiset word overlap: copied words divided by all reply words, including repeated words. */
 internal object AttachmentEchoGuard {
@@ -13,6 +15,13 @@ internal object AttachmentEchoGuard {
         WORD.findAll(text.lowercase(Locale.ROOT)).map { it.value }
 
     data class Decision(val text: String, val reason: String?)
+
+    fun finish(attachment: String, reply: ChatTurn.Reply, records: List<ToolExecutionRecord>,
+               question: String): ChatTurn.Reply {
+        val decision = check(attachment, reply.message.content)
+        if (decision.reason != null) return ChatTurn.Reply(ChatMessage("assistant", decision.text), null, null)
+        return ActionHonesty.attach(reply, records, question)
+    }
 
     fun check(attachment: String, reply: String): Decision {
         val remaining = words(attachment).groupingBy { it }.eachCount().toMutableMap()
