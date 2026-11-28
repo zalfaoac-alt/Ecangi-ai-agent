@@ -14,7 +14,8 @@ internal class DocumentFiles(
 
     fun create(request: DocumentRequest, checkActive: () -> Unit = {}): Receipt {
         val dir = File(root, AUTHORED)
-        require((dir.isDirectory || dir.mkdirs()) && dir.canonicalFile == File(root.canonicalFile, AUTHORED)) {
+        if (!dir.isDirectory) dir.mkdirs()
+        require(dir.isDirectory && dir.canonicalFile == File(root.canonicalFile, AUTHORED)) {
             "تعذّر فتح مجلّد المستندات"
         }
         val staging = File.createTempFile(".pending-", ".tmp", dir)
