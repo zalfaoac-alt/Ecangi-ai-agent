@@ -7,13 +7,28 @@ import org.json.JSONObject
 
 /** Local audit only. Historical incidents are evidence of a recorded fault, not proof of current failure. */
 object ComprehensiveAudit {
+    @Synchronized
     fun run(context: Context): AuditRunner.Report {
         val app = context.applicationContext
         val check = Diagnostics.check(app, daily = true)
         val incidents = runCatching { Diagnostics.store(app).all() }
-        return evaluate(check.isSuccess, incidents.isSuccess) { components ->
+        val report = evaluate(check.isSuccess, incidents.isSuccess) { components ->
             incidents.getOrNull()?.count { it.open && it.component in components }
         }
+        val saved = app.getSharedPreferences("eagle_diag", Context.MODE_PRIVATE).edit()
+            .putString("comprehensiveReport", text(report))
+            .putLong("comprehensiveAt", System.currentTimeMillis())
+            .putString("comprehensiveBuild", Diagnostics.build).commit()
+        check(saved) { "Audit report persistence failed" }
+        return report
+    }
+
+    fun lastReport(context: Context): String? {
+        val prefs = context.getSharedPreferences("eagle_diag", Context.MODE_PRIVATE)
+        if (prefs.getString("comprehensiveBuild", null) != Diagnostics.build) return null
+        val at = prefs.getLong("comprehensiveAt", 0)
+        if (at <= 0 || at > System.currentTimeMillis()) return null
+        return prefs.getString("comprehensiveReport", null)
     }
 
     internal fun evaluate(checkSucceeded: Boolean, ledgerReadable: Boolean, countOpen: (Set<String>) -> Int?): AuditRunner.Report {
@@ -74,6 +89,7 @@ object ComprehensiveAudit {
     fun text(report: AuditRunner.Report): String = buildString {
         appendLine("Phase 5B — " + Diagnostics.build)
         appendLine("Coverage complete: " + report.complete)
-        report.results.forEach { appendLine(it.domain.name + " | " + it.status.name + " | " + it.detail) }
+        appendLine("Healthy: " + report.healthy)
+        report.results.forEach { appendLine(it.domain.name + " | " + it.status.name + " | " + it.detail + " | " + it.durationMs + " ms") }
     }
 }
