@@ -1,0 +1,62 @@
+name: EAGLE Independent Audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [phase8/self-audit, phase8/work]
+  pull_request:
+    branches: [phase8/work]
+permissions:
+  contents: read
+concurrency:
+  group: independent-audit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  static-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Record audited revision
+        run: |
+          mkdir -p audit-results
+          git rev-parse HEAD > audit-results/commit.txt
+      - name: Semgrep community static analysis
+        id: semgrep
+        run: |
+          python3 -m venv /tmp/eagle-audit-venv
+          /tmp/eagle-audit-venv/bin/pip install 'semgrep==1.127.0'
+          /tmp/eagle-audit-venv/bin/semgrep --version > audit-results/semgrep-version.txt
+          /tmp/eagle-audit-venv/bin/semgrep scan --config p/kotlin --config p/security-audit --metrics=off --disable-version-check --strict --error --json --output audit-results/semgrep.json app/src/main
+      - name: Gitleaks historical credential scan
+        if: always()
+        id: gitleaks
+        run: |
+          mkdir -p audit-results
+          docker pull ghcr.io/gitleaks/gitleaks:v8.24.3
+          docker image inspect ghcr.io/gitleaks/gitleaks:v8.24.3 --format '{{json .RepoDigests}}' > audit-results/gitleaks-image.txt
+          docker run --rm --network none -v "$PWD:/repo:ro" -v "$PWD/audit-results:/reports" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --redact=100 --report-format json --report-path /reports/gitleaks.json --no-banner
+      - name: Record scanner outcomes
+        if: always()
+        env:
+          SEMGREP: ${{ steps.semgrep.outcome }}
+          GITLEAKS: ${{ steps.gitleaks.outcome }}
+        run: |
+          mkdir -p audit-results
+          printf 'Semgrep=%s\nGitleaks=%s\n' "$SEMGREP" "$GITLEAKS" > audit-results/outcomes.txt
+          cat audit-results/outcomes.txt
+      - name: Preserve audit metadata
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: independent-audit-metadata
+          path: |
+            audit-results/commit.txt
+            audit-results/*version.txt
+            audit-results/*image.txt
+            audit-results/outcomes.txt
+            audit-results/gitleaks.json
+          if-no-files-found: error
+          retention-days: 7
