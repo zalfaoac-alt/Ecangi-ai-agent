@@ -47,11 +47,15 @@ class ArchiveFaultTest {
         val file = fresh("corrupt")
         ArchiveStore.open(file, key).use { s -> s.insertAll((1..200).map { rec(it) }) }
         val before = file.length()
+        // Corrupt every page after the first (a single small patch can land on an unused page and go unnoticed).
         RandomAccessFile(file, "rw").use { raf ->
-            raf.seek(8192L * 2)
-            raf.write(ByteArray(256) { 0x5A })
+            raf.seek(4096L)
+            val junk = ByteArray(4096) { 0x5A }
+            while (raf.filePointer < raf.length()) raf.write(junk, 0, minOf(junk.size.toLong(), raf.length() - raf.filePointer).toInt())
         }
-        assertThrows(Exception::class.java) { ArchiveStore.open(file, key).use { it.count() } }
+        assertThrows(Exception::class.java) {
+            ArchiveStore.open(file, key).use { s -> s.count(); s.search("owner", 5) }
+        }
         assertTrue("a corrupted archive must be kept, not deleted", file.exists())
         assertEquals("a corrupted archive must not be rewritten", before, file.length())
         file.delete()
