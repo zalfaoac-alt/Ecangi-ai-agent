@@ -37,15 +37,16 @@ class SqlCipherGateTest {
 
         assertFalse("database file must not contain plaintext", file.readBytes().toString(Charsets.ISO_8859_1).contains(needle))
 
-        val wrong = SQLiteDatabase.openOrCreateDatabase(file, "wrong-key".toByteArray(), null, null, null)
+        // The library rejects a wrong key while opening (SQLiteNotADatabaseException): fail closed, nothing rewritten.
         try {
+            val wrong = SQLiteDatabase.openOrCreateDatabase(file, "wrong-key".toByteArray(), null, null, null)
             wrong.rawQuery("SELECT count(*) FROM gate", null).use { it.moveToFirst() }
-            fail("a wrong key must not open the database")
-        } catch (expected: Exception) {
-            // fail closed
-        } finally {
             wrong.close()
+            fail("a wrong key must not open the database")
+        } catch (expected: net.zetetic.database.sqlcipher.SQLiteException) {
+            // fail closed
         }
+        assertTrue("the encrypted file must still exist after a wrong-key attempt", file.exists() && file.length() > 0)
         file.delete()
     }
 }
