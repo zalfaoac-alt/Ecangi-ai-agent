@@ -233,8 +233,9 @@ class CitedAnswerVerifierTest {
         val r = verify("Beirut is large [1]. It is old [2].", listOf(Citation(1, sourceA, quoteA)))
         assertEquals("Beirut is large. It is old بدون مصدر.", r.plainText)
         assertEquals(listOf(1), r.segments[0].markers)
-        assertTrue(r.segments[1].markers.isEmpty())
-        assertEquals("It is old بدون مصدر.", r.segments[1].text)
+        assertEquals(listOf(2), r.segments[1].markers)
+        assertEquals("It is old [2].", r.segments[1].text)
+        assertEquals("Beirut is large [1]. It is old [2].", r.answer)
         assertEquals("unknown_citation", r.segments[1].reason)
         assertEquals(setOf(1), r.validCitations.keys)
     }
