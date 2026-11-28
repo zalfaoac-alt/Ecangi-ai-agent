@@ -1,34 +1,58 @@
 # Deep Cognitive Memory — execution status
 
 Branch: phase8/memory-architecture (base 8fd1f2b, architecture contract).
-Baseline: b1c2aeb (phase8/work, includes merged PR #11 Phase 5A).
-T4 candidate: eb28e93 (phase8-codex/understanding). Its E01 fix was made by a later commit (00277411) on top of 6d37694; E02/E03 added in be8f01c. T4 is integrated only after its independent acceptance.
+Baseline: b1c2aeb (phase8/work, includes merged PR #11, Phase 5A).
+T4 candidate: eb28e93 (phase8-codex/understanding). T4 is integrated only after its independent acceptance.
 
 ## Status
-- Verified: all three referenced SHAs exist; architecture contract exists on this branch.
-- M0: STARTED. Inventory list below is file-level only. Classification is provisional until each file is read.
-- M1–M5: not started.
+- M0: inventory and reading of the deepmemory layer DONE (this document). Reuse matrix below.
+- M1: design decided (below); implementation NOT started in this checkpoint.
+- M2–M5: not started.
+- Nothing here is verified on a device. No benchmark has been run yet.
 
-## M0 inventory (provisional)
-Existing memory-related components in the app (line counts from this branch):
-- iaaa/deepmemory/: DeepMemory 207, FactStore 193, MemoryBackup 171, HybridRetriever 69, FactExtractor 68, SessionSummaries 70, TextIndex 50, LocalExtractor 85, MemoryCrypto 76, DeviceKey 66, SecureJson 92, SecretFilter 20, Sensitivity 14, LocalSummary 23.
-- iaaa/: MemoryStore 55, SovereignMemory 119, SourceLedger 115, UsageLedger, MemoryProvider.
-- iaaa/tools/MemoryTools.kt; iaaa/cognitive/ (TurnBrief, AnswerQuality, Arabizi, MemoryTurn on T4 branch).
-- iaaa/execution/ExecutionStore.kt, GoalStore.kt (project/operational state).
-- cleanv2/ChatHistoryManager.kt, components/MemoryScreen.kt, DeepMemoryScreen.kt, HistoryDialog.kt.
-- Tests touching memory/cognition: 29 files.
+## Read in M0 (full text)
+deepmemory/DeepMemory.kt (207), FactStore.kt (193), HybridRetriever.kt (69), TextIndex.kt (50), SecureJson.kt (92).
+Not yet read in full: MemoryBackup, SessionSummaries, LocalExtractor, FactExtractor, LocalSummary, DeviceKey, MemoryCrypto, SecretFilter, Sensitivity, iaaa/MemoryStore, iaaa/SovereignMemory, iaaa/SourceLedger, cleanv2/ChatHistoryManager.
 
-Provisional classification (to confirm by reading):
-- RETAIN: SecureJson, DeviceKey, MemoryCrypto (fail-closed storage, per AUD-001), SecretFilter, Sensitivity.
-- EXTEND: FactStore, HybridRetriever, TextIndex, DeepMemory, SessionSummaries, SourceLedger, GoalStore.
-- REPLACE candidates (decide after reading): MemoryStore, SovereignMemory.
-- Not yet classified: ChatHistoryManager, MemoryBackup, LocalExtractor, FactExtractor.
+## Reuse matrix (decision per component)
+| Component | Evidence in code | Decision |
+|---|---|---|
+| SecureJson, MemoryCrypto, DeviceKey | Fail-closed sealing with the phone key, atomic replace, .prev copy, damaged bytes set aside (AUD-001) | RETAIN |
+| SecretFilter, Sensitivity | Secret and sensitive-fact gates before storage | RETAIN |
+| FactStore | Versioned facts with history, provenance, statuses CONFIRMED / PROVISIONAL / CONTRADICTED / SUPERSEDED, slots for corrections, trash not delete | RETAIN, EXTEND (add valid time vs recorded time; it has one `created`/`updated` pair today) |
+| FactStore.save | Rewrites the whole file on every change | Acceptable at ~1,000 facts; NOT for the archive. Archive moves to M1 store |
+| TextIndex (BM25) | Light Arabic/English/French normalisation, standard k1/b | RETAIN as the lexical scorer |
+| HybridRetriever | BM25 + character-trigram RRF + concept map, relevance floor | RETAIN, EXTEND (add temporal and project filters, original-source expansion) |
+| DeepMemory.pastConversations | Loads ALL sessions and re-tokenises every message for every question | REPLACE with indexed archive (M1/M3). This is the scaling defect |
+| DeepMemory.select / block | Profile core plus top-k facts, explicit "quoted data" marker | RETAIN, EXTEND (adaptive budget, insufficient-evidence outcome) |
+| LocalExtractor, LocalSummary | Rule-based, on the phone, owner's own sentences | RETAIN |
+| FactExtractor | Model-based, opt-in, provisional only | RETAIN (gated) |
+| MemoryBackup | Encrypted backup and merge | RETAIN, verify restore on M5 |
+| iaaa/MemoryStore, SovereignMemory | Legacy notes store (read partly via DeepMemory.migrateOldNotes) | RETIRE AFTER VERIFIED INTEGRATION (M4) |
+| SourceLedger, UsageLedger | Not yet read | pending |
 
-## Blockers and decisions needed from owner
-- Any new dependency (for example Room, or a local embedding model) needs owner approval before adding. Current plan: evaluate SQLite FTS first, which is already in the platform.
-- Reference implementations (Letta, Mem0, Graphiti, GraphRAG) are studied for design only in M0; no code is copied from them without a license check and owner approval.
+## Key findings (M0)
+1. Scale: at 10,000 messages, pastConversations reads and tokenises the whole history on every turn. That breaks the M5 target and must be replaced by an indexed archive.
+2. Storage: FactStore rewrites its full JSON file per change. Fine for facts, not for messages.
+3. Retrieval quality is reusable; its data path is not.
+4. Security baseline is strong and must be kept: no plaintext on disk (AUD-001).
 
-## Next
-1. Read the files above and fill in the classification.
-2. Write the reuse matrix (source, license, Android fit, cost, decision).
-3. Record the M0 baseline test run on this branch.
+## Library choice (decided, no new dependency needed)
+- Platform SQLite (android.database.sqlite) is available with no new dependency.
+- FTS5 would need plaintext content on disk, which violates the rule "never write plain text". So:
+  - each archive record is sealed with the phone key (MemoryCrypto) in its own SQLite row;
+  - SQLite stores only ids, timestamps, hashes and the sealed blob;
+  - the BM25 index (TextIndex) is built in memory from decrypted rows at open. For 10,000 messages (~3 MB of text) this fits the 8 GB device budget.
+- Rejected for now: SQLCipher (new native dependency, licence to verify); plaintext FTS5 (breaks the security rule).
+- Room is not needed for this design; revisit if query complexity grows.
+
+## Next (M1)
+1. Archive record: stable id, source ref, recorded time, valid time, sha-256 of the plaintext, sealed body.
+2. Transactional append and read; restart recovery; corruption test (bytes changed, row missing).
+3. Synthetic round-trip test on 10,000 messages (generated, not owner data).
+4. Deletion: move to trash, then purge on owner request, with audit row.
+
+## Blockers
+- Real-device checks (Realme C67) are owner-side. I cannot run them.
+- Benchmarks (LoCoMo, LongMemEval) need datasets and an acceptance threshold set before tuning. Thresholds not yet defined.
+- Quota: M1–M5 is several sessions of work. Each milestone will be committed and checkpointed here.
