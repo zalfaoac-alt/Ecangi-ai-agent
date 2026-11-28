@@ -37,11 +37,11 @@ object ActionHonesty {
      */
     enum class Kind(val words: Regex, val tools: Regex) {
         SEND(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:أرسلت|ارسلت|بعثت|بعتت)\\p{L}{0,4}|sent|envoy\\p{L}*|ba3at\\p{L}{0,6})(?!\\p{L})"),
-            Regex("compose_message|dial|photos_share|screen_(?:tap|type)")),
+            Regex("send_message|send_email")),
         SAVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?حفظت\\p{L}{0,4}|saved|enregistr\\p{L}*|7fazt\\p{L}{0,4})(?!\\p{L})"),
             Regex("save_to_file|project_update|remember|photos_edit|photos_copy|add_calendar_event")),
-        MOVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?نقلت\\p{L}{0,4}|moved|déplac\\p{L}*)(?!\\p{L})"), Regex("photos_move|photos_copy|screen_(?:tap|type)")),
-        DELETE(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:حذفت|مسحت)\\p{L}{0,4}|deleted|supprim\\p{L}*)(?!\\p{L})"), Regex("photos_trash|cancel_schedule|screen_(?:tap|type)")),
+        MOVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?نقلت\\p{L}{0,4}|moved|déplac\\p{L}*)(?!\\p{L})"), Regex("photos_move")),
+        DELETE(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:حذفت|مسحت)\\p{L}{0,4}|deleted|supprim\\p{L}*)(?!\\p{L})"), Regex("photos_trash|cancel_schedule")),
         SCHEDULE(Regex("(?iu)(?<!\\p{L})[وف]?(?:scheduled|programm\\p{L}*|ذك[ّ]?رتك|ضبطت)(?!\\p{L})"),
             Regex("remind_at|schedule_daily|set_alarm|set_timer|add_calendar_event|task_start|goal_plan"))
     }
@@ -63,7 +63,7 @@ object ActionHonesty {
         val actionContext = asked || actions.isNotEmpty()
         // Kinds of action the answer claims but that no action of that kind backs (a failed one counts as not done).
         val missing = if (!actionContext) emptyList() else claimedKinds(answer).filter { k ->
-            actions.none { r -> k.tools.containsMatchIn(r.name) && StepVerifier.verify(r.name, r.success, r.output).status != Status.FAILED } }
+            actions.none { r -> k.tools.matches(r.name) && StepVerifier.verify(r.name, r.success, r.output).status == Status.VERIFIED } }
         val lines = mutableListOf<String>()
         if (claimed && asked && actions.isEmpty()) lines += noAction(lang)
         else missing.forEach { lines += noKind(it, lang) }
