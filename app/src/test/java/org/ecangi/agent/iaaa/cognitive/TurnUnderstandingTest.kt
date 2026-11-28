@@ -40,6 +40,16 @@ class TurnUnderstandingTest {
         assertEquals(ResearchNeed.Route.CHAT, file.orchestratorRoute())
     }
 
+    @Test fun theDeepResearchEntryPointKeepsDraftsLocalAndRetainsRealAnalysis() {
+        val draft = "I need a draft invitation for our study group."
+        assertFalse(TurnUnderstanding.shouldRunDeepResearch(draft))
+        assertEquals(0, TurnUnderstanding.deepSystem(draft, JSONArray()).length())
+        assertTrue(TurnUnderstanding.shouldRunDeepResearch("Study the current evidence on insulation demand."))
+        val supplied = "Analyse only the supplied table A, B, C."
+        assertFalse(TurnUnderstanding.shouldRunDeepResearch(supplied))
+        assertEquals(1, TurnUnderstanding.deepSystem(supplied, JSONArray()).length())
+    }
+
     @Test fun firstTurnGuidanceUsesOnlyOfferedToolsWithoutClaimingAuthorization() {
         val context = listOf("user" to "Please compare the routes", "assistant" to """{"mode":"research"}""")
         val ask = "And the next option?"

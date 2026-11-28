@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.cognitive
 
+import org.ecangi.agent.iaaa.cite.DeepAnalysis
 import org.ecangi.agent.iaaa.cite.EvidenceScope
 import org.ecangi.agent.iaaa.cite.ResearchNeed
 import org.ecangi.agent.iaaa.cite.TranslationRequest
@@ -131,6 +132,14 @@ internal object TurnUnderstanding {
     fun route(plan: Plan?, question: String, prompt: String, context: List<Pair<String, String>>, scope: EvidenceScope):
         ResearchNeed.Route = plan?.orchestratorRoute() ?: ResearchNeed.route(
             question, prompt.startsWith("User question: "), previousWasResearch(context), scope)
+
+    /** The separate research engine must honor a local drafting or explanation intent, too. */
+    fun shouldRunDeepResearch(question: String): Boolean = DeepAnalysis.isDeep(question) &&
+        resolve(question, false, false, false).route == Route.RESEARCH
+
+    fun deepSystem(question: String, system: JSONArray): JSONArray =
+        if (EvidenceScope.resolve(question) == EvidenceScope.SUPPLIED || shouldRunDeepResearch(question))
+            DeepAnalysis.systemFor(question, system) else system
 
     fun resolve(
         question: String,
