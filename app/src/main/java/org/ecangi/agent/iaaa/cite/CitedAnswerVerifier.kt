@@ -31,8 +31,8 @@ object CitedAnswerVerifier {
         val factualCount: Int get() = segments.count { it.status != Status.PLAIN }
         /** Prose without markers, line breaks kept; used for history, copy, read-aloud and chat display. */
         val plainText: String get() =
-            if (answer.isBlank()) segments.joinToString(" ") { stripMarkers(it.text) }
-            else answer.replace("\r\n", "\n").split('\n').joinToString("\n") { stripMarkers(it) }
+            if (answer.isBlank()) segments.joinToString(" ") { stripMarkers(replaceMissingMarkers(it.text, validCitations.keys)) }
+            else answer.replace("\r\n", "\n").split('\n').joinToString("\n") { stripMarkers(replaceMissingMarkers(it, validCitations.keys)) }
                 .replace(Regex("\n{3,}"), "\n\n").trim()
     }
 
@@ -149,11 +149,6 @@ object CitedAnswerVerifier {
                 else -> Segment(sentence, Status.PLAIN, markers, null)
             }
         }
-        // Keep the verification verdict, but never expose an orphan marker in the answer.
-        val displaySegments = segments.map { segment ->
-            segment.copy(text = replaceMissingMarkers(segment.text, valid.keys),
-                markers = segment.markers.filter { it in valid })
-        }
-        return Result(mode, displaySegments, valid, failures, replaceMissingMarkers(answer, valid.keys), rejected)
+        return Result(mode, segments, valid, failures, answer, rejected)
     }
 }
