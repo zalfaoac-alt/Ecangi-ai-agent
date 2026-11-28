@@ -18,19 +18,28 @@ object ComprehensiveAudit {
         val report = evaluate(check.isSuccess, incidents.isSuccess) { components ->
             incidents.getOrNull()?.count { it.open && it.component in components }
         }
+        org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(app)
+        val at = System.currentTimeMillis()
+        val payload = JSONObject().put("build", Diagnostics.build).put("at", at).put("report", text(report)).toString()
+        val sealed = org.ecangi.agent.iaaa.deepmemory.SecureJson.encode(payload)
+        check(org.ecangi.agent.iaaa.deepmemory.MemoryCrypto.isSealed(sealed)) { "Audit encryption unavailable" }
         val saved = app.getSharedPreferences("eagle_diag", Context.MODE_PRIVATE).edit()
-            .putString("comprehensiveReport", text(report))
-            .putLong("comprehensiveAt", System.currentTimeMillis())
-            .putString("comprehensiveBuild", Diagnostics.build).commit()
+            .remove("comprehensiveReport").remove("comprehensiveAt").remove("comprehensiveBuild")
+            .putString("comprehensiveSealed", android.util.Base64.encodeToString(sealed, android.util.Base64.NO_WRAP)).commit()
         check(saved) { "Audit report persistence failed" }
         return report
     }
 
     fun lastReport(context: Context): String? {
         val prefs = context.getSharedPreferences("eagle_diag", Context.MODE_PRIVATE)
-        val at = prefs.getLong("comprehensiveAt", 0)
-        if (!isCurrent(prefs.getString("comprehensiveBuild", null), Diagnostics.build, at, System.currentTimeMillis())) return null
-        return prefs.getString("comprehensiveReport", null)?.takeIf { it.isNotBlank() }
+        return runCatching {
+            org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(context)
+            val bytes = android.util.Base64.decode(prefs.getString("comprehensiveSealed", null) ?: return null, android.util.Base64.NO_WRAP)
+            if (!org.ecangi.agent.iaaa.deepmemory.MemoryCrypto.isSealed(bytes)) return null
+            val payload = JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(bytes))
+            if (!isCurrent(payload.getString("build"), Diagnostics.build, payload.getLong("at"), System.currentTimeMillis())) return null
+            payload.getString("report").takeIf { it.isNotBlank() }
+        }.getOrNull()
     }
 
     internal fun isCurrent(savedBuild: String?, build: String, at: Long, now: Long): Boolean =
