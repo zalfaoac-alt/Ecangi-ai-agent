@@ -194,7 +194,10 @@ class ContinuousRecognizer(
             if (!live()) return
             onSpeaking(false)   // an error also ends "he is talking" (some engines never send end-of-speech)
             if (source != null) { releaseSource(); restart(150, fresh = true); return }   // the hand-off failed: the mic takes over
-            if (!isSilence(error)) failures++
+            if (!isSilence(error)) {
+                failures++
+                if (failures == 3 && shouldRestart(error)) VoiceDiagnostics.report(context, VoiceDiagnostics.Event.RETRIES, error)
+            }
             when {
                 shouldRestart(error) && failures <= MAX_FAILURES -> restart(if (isSilence(error)) 150 else retryDelay(failures), fresh = !isSilence(error))
                 // Lebanese not available → Arabic; never on to another language without telling him.

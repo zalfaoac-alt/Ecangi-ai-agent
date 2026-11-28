@@ -25,6 +25,7 @@ internal fun VoiceConversationPanel(
     voice: String?,
     onMute: () -> Unit,
     onEnd: () -> Unit,
+    onInterrupt: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showTranscript by remember { mutableStateOf(false) }
@@ -46,6 +47,7 @@ internal fun VoiceConversationPanel(
         recognition?.let { Text("لغة التعرّف المطلوبة: $it", style = MaterialTheme.typography.bodySmall) }
         voice?.let { Text("صوت Android محلّي: $it", style = MaterialTheme.typography.bodySmall) }
         when (phase) {
+            Phase.SPEAKING -> OutlinedButton(onClick = onInterrupt) { Text("قاطع واحكي") }
             Phase.ERROR -> OutlinedButton(onClick = onMute) { Text("جرّب مرّة تانية") }
             Phase.MUTED -> OutlinedButton(onClick = onMute) { Text("شغّل الميكروفون") }
             Phase.STARTING, Phase.LISTENING, Phase.USER_SPEAKING, Phase.TRANSCRIBING, Phase.ENDPOINTING ->

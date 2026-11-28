@@ -15,11 +15,25 @@ internal interface VoiceRecognition {
     )
 
     fun start(callbacks: Callbacks, source: ParcelFileDescriptor? = null)
+    fun supportsRecorded(): Boolean = false
+    fun transcribe(pcm: ByteArray, complete: (RecordedVoiceRecognition.Result) -> Unit) {
+        pcm.fill(0)
+        complete(RecordedVoiceRecognition.Result(null, false))
+    }
     fun stop()
 }
 
 internal class AndroidVoiceRecognition(private val context: Context) : VoiceRecognition {
     private var current: ContinuousRecognizer? = null
+    private val recorded = RecordedVoiceRecognition(context)
+
+    override fun supportsRecorded() = android.os.Build.VERSION.SDK_INT >= 33 &&
+        VoiceSettings.recognition(context) == VoiceSettings.Recognition.LOCAL && LocalRecognition.available(context)
+
+    override fun transcribe(pcm: ByteArray, complete: (RecordedVoiceRecognition.Result) -> Unit) {
+        stop()
+        recorded.transcribe(pcm, complete)
+    }
 
     override fun start(callbacks: VoiceRecognition.Callbacks, source: ParcelFileDescriptor?) {
         stop()
@@ -34,5 +48,6 @@ internal class AndroidVoiceRecognition(private val context: Context) : VoiceReco
         val previous = current
         current = null
         previous?.stop()
+        recorded.stop()
     }
 }

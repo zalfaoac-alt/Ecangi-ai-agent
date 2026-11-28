@@ -24,7 +24,10 @@ class VoiceInputSession(private val context: Context, private val stop: StopCont
             Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show()
             return
         }
-        if (!VoiceAudioLease.acquire(this)) { onActive(false); return }
+        if (!VoiceAudioLease.acquire(this)) {
+            VoiceDiagnostics.report(context, VoiceDiagnostics.Event.SESSION_CONFLICT)
+            onActive(false); return
+        }
         val session = ContinuousRecognizer(context, onResult, { code ->
             stop.remove("voice")
             recognizer = null

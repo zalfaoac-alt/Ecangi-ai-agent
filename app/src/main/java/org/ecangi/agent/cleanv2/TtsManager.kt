@@ -35,6 +35,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     private val tts = TextToSpeech(app, this)
     private var queue: List<SpeechText.Part> = emptyList()
     private var index = 0
+    private var audiblePiece: String? = null
     private var retried = false
     private var failures = 0
     private var turn = ""
@@ -54,7 +55,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         if (closed) return
         if (status != TextToSpeech.SUCCESS) { failedToStart(); return }
         val listener = tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String) { main.post { if (utteranceId == current() && state.activeId == turn && !paused) { started?.invoke(); started = null } } }
+            override fun onStart(utteranceId: String) { main.post { if (utteranceId == current() && state.activeId == turn && !paused) { audiblePiece = utteranceId; started?.invoke(); started = null } } }
             override fun onDone(utteranceId: String) { main.post { pieceEnded(utteranceId, failed = false) } }
             @Deprecated("old engines") override fun onError(utteranceId: String) { main.post { pieceEnded(utteranceId, failed = true) } }
             override fun onError(utteranceId: String, errorCode: Int) { main.post { pieceEnded(utteranceId, failed = true) } }
@@ -104,7 +105,10 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     private fun pieceEnded(id: String, failed: Boolean) {
         if (id != current() || state.activeId != turn || paused) return   // an old piece, a stopped turn, or paused
         clearWatchdog()
-        if (failed && !retried) { retried = true; play(); return }          // one more try for this piece
+        if (failed && !retried && audiblePiece != id) {
+            VoiceDiagnostics.report(app, VoiceDiagnostics.Event.TTS_RETRY)
+            retried = true; play(); return
+        }
         if (failed) {
             failures++
             VoiceMetrics.add(app, VoiceMetrics.Kind.TTS_SEGMENT_FAILED)
@@ -124,7 +128,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
 
     fun stop() {
         clearWatchdog(); paused = false
-        state.stop(); started = null
+        state.stop(); started = null; audiblePiece = null
         val callback = completion
         completion = null
         tts.stop()

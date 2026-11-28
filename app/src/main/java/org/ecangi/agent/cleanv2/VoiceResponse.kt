@@ -8,7 +8,7 @@ import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
 /** Builds speech from the verified, displayed answer. Spoken text never goes back into tools or chat history. */
-internal data class VoiceResponse(
+internal class VoiceResponse private constructor(
     val written: String,
     val spoken: String,
     val language: VoiceSettings.Language,
@@ -59,13 +59,24 @@ internal data class VoiceResponse(
         }
 
         fun prepare(written: String, language: VoiceSettings.Language, full: Boolean,
-                    qualification: String? = null, contradiction: String? = null): VoiceResponse {
+                    qualification: String? = null, contradiction: String? = null, approvalUncertain: Boolean = false): VoiceResponse {
             val label = when (language) {
                 VoiceSettings.Language.ENGLISH -> "Details are on screen."
                 VoiceSettings.Language.FRENCH -> "Les détails sont à l’écran."
                 VoiceSettings.Language.ARABIC -> "التفاصيل معروضة على الشاشة."
                 VoiceSettings.Language.LEBANESE -> "التفاصيل موجودة عالشاشة."
             }
+            if (approvalUncertain) {
+                val notice = when (language) {
+                    VoiceSettings.Language.ENGLISH -> "I could not verify the required approval. Check the conversation before taking action."
+                    VoiceSettings.Language.FRENCH -> "Je n’ai pas pu vérifier l’autorisation requise. Vérifiez la conversation avant d’agir."
+                    VoiceSettings.Language.ARABIC -> "تعذّر التحقّق من الموافقة المطلوبة. راجع المحادثة قبل اتخاذ أي إجراء."
+                    VoiceSettings.Language.LEBANESE -> "ما قدرت اتأكّد من الموافقة المطلوبة. راجع المحادثة قبل أي إجراء."
+                }
+                return VoiceResponse(written, notice, language, emptyList(), true)
+            }
+            if (qualification != null && contradiction == null)
+                return VoiceResponse(written, "$qualification $label", language, emptyList(), true)
             val facts = contradiction ?: written
             val body = linkedLabel.replace(facts) { it.groupValues[1] }
             val omitted = !full && visual.containsMatchIn(body)

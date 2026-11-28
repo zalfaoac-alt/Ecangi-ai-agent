@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
-import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -13,6 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.ecangi.agent.cleanv2.VoiceDiagnostics.Event
 import org.ecangi.agent.cleanv2.VoiceTurnState.Phase
 import org.ecangi.agent.cleanv2.VoiceTurnState.Turn
 import org.ecangi.agent.iaaa.screen.EnableService
@@ -27,6 +27,7 @@ internal class VoiceConversation(
     private val recognition: VoiceRecognition = AndroidVoiceRecognition(context),
     private val playback: VoicePlayback = AndroidVoicePlayback(tts),
     private val clock: () -> Long = SystemClock::elapsedRealtime,
+    private val barge: VoiceCutIn = AndroidVoiceCutIn(context, tts),
     focusFactory: ((() -> Unit) -> VoiceFocus.Control) = { VoiceFocus(context).control(it) }
 ) {
     companion object {
@@ -43,7 +44,6 @@ internal class VoiceConversation(
     val recognitionLocale = recognizerLocale.asStateFlow()
     private val speech = SpeechMerge()
     private val main = Handler(Looper.getMainLooper())
-    private val barge = BargeIn(::interrupt)
     private val focus = focusFactory {
         currentTurn()?.let { fail(it, "توقّف الصوت لأن تطبيق تاني عم يستخدمه. فيك ترجع تجرّب.") }
     }
@@ -55,13 +55,12 @@ internal class VoiceConversation(
     private var submittedAt = 0L
     private var recoveringAt: Long? = null
     private val stoppedListener: (Boolean) -> Unit = { if (it) main.post { if (ScreenPolicy.stopped.get()) end() } }
-
     private fun currentTurn() = machine.active?.turn
     private fun accepts(turn: Turn, phases: Set<Phase>) =
         machine.active?.let { it.turn == turn && it.phase in phases } == true
-
     fun start(send: (Turn, String) -> Unit): Boolean {
-        if (machine.active != null || ScreenPolicy.stopped.get() || !VoiceAudioLease.acquire(this)) return false
+        if (machine.active != null || ScreenPolicy.stopped.get()) return false
+        if (!VoiceAudioLease.acquire(this)) { report(Event.SESSION_CONFLICT); return false }
         val turn = machine.start() ?: return false
         onRequest = send
         stop.register("talk", ::end)
@@ -69,11 +68,9 @@ internal class VoiceConversation(
         VoiceAudioLease.whenReady(this) { listen(turn) }
         return true
     }
-
     fun track(turn: Turn, job: Job) {
         if (accepts(turn, setOf(Phase.THINKING))) request = job else job.cancel()
     }
-
     fun end() {
         val turn = machine.stop() ?: return
         stop.remove("talk")
@@ -82,8 +79,7 @@ internal class VoiceConversation(
         onRequest = null
         bargeTurn = null
         endpoint?.cancel()
-        request?.cancel()
-        request = null
+        cancelRequest()
         recognizerLocale.value = null
         synthesisLocale.value = null
         caption.value = ""
@@ -91,18 +87,14 @@ internal class VoiceConversation(
         recoveringAt = null
         recognition.stop()
         playback.stop()
-        CallPath.end(context, tts)
+        barge.resetRoute()
         focus.release()
         barge.stop { VoiceAudioLease.release(this); machine.stopped(turn) }
     }
-
-    private fun listen(turn: Turn, source: ParcelFileDescriptor? = null) {
-        if (!accepts(turn, setOf(Phase.STARTING))) {
-            source?.close()
-            return
-        }
+    private fun listen(turn: Turn) {
+        if (!accepts(turn, setOf(Phase.STARTING))) return
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            source?.close()
+            report(Event.MICROPHONE)
             fail(turn, "اسمح بالميكروفون من إعدادات الهاتف وجرّب مرّة تانية.")
             return
         }
@@ -115,6 +107,9 @@ internal class VoiceConversation(
             speaking = { speaking(turn, it) },
             failure = { code ->
                 VoiceMetrics.add(context, VoiceMetrics.Kind.RECOGNITION_ERROR)
+                report(Event.STT, code)
+                if (code == android.speech.SpeechRecognizer.ERROR_AUDIO || code == android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)
+                    report(Event.MICROPHONE, code)
                 fail(turn, VoiceSettings.problem(code) ?: "توقّف التعرّف على الكلام (رمز $code). جرّب مرّة تانية.")
             },
             released = { barge.stop() },
@@ -126,9 +121,8 @@ internal class VoiceConversation(
                     recoveringAt = null
                 }
             }
-        ), source)
+        ))
     }
-
     private fun heard(turn: Turn, text: String) {
         if (!accepts(turn, listening)) return
         lastSpeechEnd?.let { VoiceMetrics.add(context, VoiceMetrics.Kind.TRANSCRIPT_MS, now() - it) }
@@ -137,7 +131,6 @@ internal class VoiceConversation(
         machine.move(turn, Phase.ENDPOINTING)
         armEndpoint(turn)
     }
-
     private fun speaking(turn: Turn, speaking: Boolean) {
         if (!accepts(turn, listening)) return
         if (speaking) lastSpeechEnd = null else if (lastSpeechEnd == null) lastSpeechEnd = now()
@@ -150,7 +143,6 @@ internal class VoiceConversation(
         machine.move(turn, phase)
         armEndpoint(turn)
     }
-
     private fun armEndpoint(turn: Turn) {
         endpoint?.cancel()
         val wait = speech.remaining(now()) ?: return
@@ -168,9 +160,8 @@ internal class VoiceConversation(
             onRequest?.invoke(turn, utterance)
         }
     }
-
     fun answered(turn: Turn, response: VoiceResponse) {
-        if (!machine.move(turn, Phase.BUFFERING)) return
+        if (!machine.move(turn, Phase.BUFFERING)) { report(Event.LATE_REPLY); return }
         request = null
         VoiceMetrics.add(context, VoiceMetrics.Kind.MODEL_REPLY_MS, now() - submittedAt)
         if (response.spoken.isBlank()) {
@@ -179,19 +170,28 @@ internal class VoiceConversation(
             return
         }
         if (!focus.acquire()) { fail(turn, "الصوت مش متاح هلّق. فيك تشوف الجواب عالشاشة."); return }
-        val cutIn = CallPath.begin(context, tts)
+        val cutIn = recognition.supportsRecorded() && barge.prepare()
         playback.play(response, onStart = {
             if (machine.move(turn, Phase.SPEAKING)) {
                 synthesisLocale.value = playback.localeTag
                 VoiceMetrics.add(context, VoiceMetrics.Kind.FIRST_AUDIO_MS, now() - submittedAt)
-                if (cutIn) { bargeTurn = turn; barge.start(echo = true) }
-            }
+                if (cutIn) {
+                    bargeTurn = turn
+                    barge.capture({ onCapture(turn, it) }, {
+                        report(Event.MICROPHONE)
+                        if (accepts(turn, setOf(Phase.INTERRUPTED)) || barge.finishingInterruption) lostInterruption(turn)
+                    })
+                }
+            } else report(Event.LATE_PLAYBACK)
         }, onFinished = { failed ->
-            if (!accepts(turn, setOf(Phase.BUFFERING, Phase.SPEAKING))) return@play
-            CallPath.end(context, tts)
+            if (!accepts(turn, setOf(Phase.BUFFERING, Phase.SPEAKING)) || barge.finishingInterruption) return@play
+            barge.resetRoute()
             focus.release()
             bargeTurn = null
-            if (failed) fail(turn, "ما قدرنا نشغّل كل الجواب بصوت متوفّر عالهاتف. الجواب مكتوب بالمحادثة.")
+            if (failed) {
+                report(Event.TTS)
+                fail(turn, "ما قدرنا نشغّل كل الجواب بصوت متوفّر عالهاتف. الجواب مكتوب بالمحادثة.")
+            }
             else {
                 machine.move(turn, Phase.SPEAKING)
                 val next = machine.next(turn) ?: return@play
@@ -199,33 +199,79 @@ internal class VoiceConversation(
             }
         })
     }
-
-    private fun interrupt() {
-        val turn = bargeTurn ?: return
-        if (!machine.move(turn, Phase.INTERRUPTED)) return
+    fun interruptManually() {
+        val turn = currentTurn() ?: return
+        if (!interrupt(turn)) return
         bargeTurn = null
+        barge.resetRoute()
+        val next = machine.next(turn) ?: return
+        barge.stop { listen(next) }
+    }
+    private fun interrupt(turn: Turn): Boolean {
+        if (!machine.move(turn, Phase.INTERRUPTED)) return false
         val at = now()
         playback.stop()
         VoiceMetrics.add(context, VoiceMetrics.Kind.CUT_IN_MS, now() - at)
-        CallPath.end(context, tts)
         focus.release()
-        val next = machine.next(turn) ?: return
-        barge.stop { if (currentTurn() == next) listen(next) }
+        return true
     }
-
+    private fun onCapture(turn: Turn, event: InterruptCapture.Event) {
+        if (bargeTurn != turn) {
+            if (event is InterruptCapture.Event.Complete) event.pcm.fill(0)
+            return
+        }
+        when (event) {
+            InterruptCapture.Event.Started -> interrupt(turn)
+            InterruptCapture.Event.TooLong -> lostInterruption(turn)
+            is InterruptCapture.Event.Complete -> {
+                if (!accepts(turn, setOf(Phase.INTERRUPTED))) { event.pcm.fill(0); return }
+                bargeTurn = null
+                barge.resetRoute()
+                barge.stop {
+                    if (!accepts(turn, setOf(Phase.INTERRUPTED))) { event.pcm.fill(0); return@stop }
+                    recognition.transcribe(event.pcm) { captured -> capturedResult(turn, captured) }
+                }
+            }
+        }
+    }
+    private fun capturedResult(turn: Turn, captured: RecordedVoiceRecognition.Result) {
+        if (!accepts(turn, setOf(Phase.INTERRUPTED))) return
+        val text = captured.acceptedText() ?: run {
+            captured.error?.let { report(Event.STT, it) }
+            lostInterruption(turn)
+            return
+        }
+        if (BargeIn.meaning(text) == BargeIn.Companion.Meaning.STOP) { end(); return }
+        val next = machine.next(turn) ?: return
+        machine.move(next, Phase.ENDPOINTING)
+        if (!machine.move(next, Phase.THINKING)) return
+        caption.value = text
+        submittedAt = now()
+        onRequest?.invoke(next, text)
+    }
+    private fun lostInterruption(turn: Turn) {
+        report(Event.PREFIX_UNPROVEN)
+        fail(turn, "ما تأكّدنا من أوّل كلامك. اضغط «جرّب مرّة تانية» وقل الطلب من جديد.")
+    }
+    private fun cancelRequest() {
+        val job = request
+        request = null
+        if (job?.isActive != true) return
+        job.invokeOnCompletion { if (it == null) report(Event.CANCELLATION) }
+        job.cancel()
+    }
+    private fun report(event: Event, code: Int? = null) = VoiceDiagnostics.report(context, event, code)
     fun fail(turn: Turn, message: String) {
         if (!machine.move(turn, Phase.ERROR, message)) return
         endpoint?.cancel()
-        request?.cancel()
-        request = null
+        cancelRequest()
         bargeTurn = null
         recognition.stop()
         barge.stop()
         playback.stop()
-        CallPath.end(context, tts)
+        barge.resetRoute()
         focus.release()
     }
-
     fun muteOrResume() {
         val active = machine.active ?: return
         val turn = active.turn
@@ -243,7 +289,6 @@ internal class VoiceConversation(
             else -> Unit
         }
     }
-
     private fun now() = clock()
     private val listening = setOf(Phase.STARTING, Phase.LISTENING, Phase.USER_SPEAKING, Phase.TRANSCRIBING, Phase.ENDPOINTING)
 }

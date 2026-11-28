@@ -132,14 +132,17 @@ fun CleanChatScreen() {
             try {
                 var qualification: String? = null
                 var contradicted: String? = null
+                var approvalBreak = false
+                val voiceAudit = turn?.let { VoiceApprovalAudit(context, approvals, prompt) }
                 withContext(Dispatchers.IO) {
                     ChatHistoryManager.saveSessions(context, firstSnapshot)
                 }
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = turn != null, channel = "chat-voice-${turn?.session}")?.let { ChatMessage("assistant", it) } ?: run {
                 val response = withContext(Dispatchers.IO + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + (voiceStyle ?: kotlin.coroutines.EmptyCoroutineContext) + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
-                    ChatTurn.run(context, memory, approvals, FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
+                    ChatTurn.run(context, memory, voiceAudit ?: approvals, FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
                 }
+                approvalBreak = voiceAudit?.detect(response.toolResults) == true
                 val reply = withContext(Dispatchers.Default) {
                     ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() }
                 }
@@ -149,12 +152,13 @@ fun CleanChatScreen() {
                 if (turn != null) {
                     qualification = VoiceResponse.qualification(reply, voiceStyle?.language ?: VoiceSettings.Language.LEBANESE)
                     contradicted = ActionHonesty.verifiedSpeech(reply.message.content, ToolLimitEnding.languageOf(prompt))
+                    if (qualification != null || contradicted != null) VoiceDiagnostics.report(context, VoiceDiagnostics.Event.SPEECH_MISMATCH)
                 }
                 reply.message }
                 val finalSnapshot = upsertMessages(messages + assistant)
                 withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
                 if (turn != null && voiceStyle != null) talk.answered(turn, VoiceResponse.prepare(assistant.content, voiceStyle.language,
-                    voiceStyle.answer == VoiceSettings.Answer.FULL, qualification, contradicted))
+                    voiceStyle.answer == VoiceSettings.Answer.FULL, qualification, contradicted, approvalBreak || approvals.pending.value != null))
                 if (turn == null) scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
@@ -181,7 +185,7 @@ fun CleanChatScreen() {
         val caption by talk.transcript.collectAsState()
         val recognition by talk.recognitionLocale.collectAsState()
         val locale by talk.voiceLocale.collectAsState()
-        VoiceConversationPanel(active.phase, active.problem, caption, recognition, locale, talk::muteOrResume, talk::end)
+        VoiceConversationPanel(active.phase, active.problem, caption, recognition, locale, talk::muteOrResume, talk::end, talk::interruptManually)
     }
     if (voiceState == VoiceTurnState.State.Idle) {
     LaunchedEffect(currentSessionId, messages.size, busy) {

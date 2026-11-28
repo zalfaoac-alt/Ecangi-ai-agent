@@ -24,4 +24,14 @@ class VoiceResponseTest {
         assertTrue(answer.spoken.contains("Approval is still required."))
         assertTrue(VoiceResponse.prepare(source, VoiceSettings.Language.ENGLISH, true).spoken.contains("const result"))
     }
+
+    @Test fun uncertainOrUnauthorizedClaimsStayOnScreen() {
+        val claim = "Transfer completed: 250 USD."
+        val uncertain = VoiceResponse.prepare(claim, VoiceSettings.Language.ENGLISH, false, "Some information is unverified.")
+        val denied = VoiceResponse.prepare(claim, VoiceSettings.Language.ENGLISH, true, approvalUncertain = true)
+        assertEquals(claim, denied.written)
+        assertFalse(uncertain.spoken.contains("250"))
+        assertFalse(denied.spoken.contains("Transfer completed"))
+        assertTrue(denied.spoken.contains("required approval"))
+    }
 }

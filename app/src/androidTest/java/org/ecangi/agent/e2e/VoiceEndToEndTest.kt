@@ -19,7 +19,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
+import org.ecangi.agent.cleanv2.CapturedAudioPipe
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.InterruptCapture
+import org.ecangi.agent.cleanv2.RecordedVoiceRecognition
+import org.ecangi.agent.cleanv2.VoiceCutIn
 import org.ecangi.agent.cleanv2.SpeechMerge
 import org.ecangi.agent.cleanv2.StopController
 import org.ecangi.agent.cleanv2.TtsManager
@@ -142,6 +146,98 @@ class VoiceCoordinatorInstrumentationTest {
         }
     }
 
+    @Test fun twoShortInterruptionsUseRecordedInputAndNeverReopenALiveRecognizer() = withVoice { harness ->
+        harness.start()
+        harness.utterance("مرحبا إيجل")
+        repeat(2) { round ->
+            harness.voice.answered(harness.sent.last().first, answer())
+            harness.playback.start()
+            harness.capture.begin()
+            assertEquals(Phase.INTERRUPTED, harness.phase)
+            val clip = byteArrayOf(1, 2, 3, 4)
+            harness.capture.finish(clip)
+            assertArrayEquals(clip, harness.recognition.recorded)
+            assertEquals(1, harness.recognition.starts)
+            harness.recognition.finishRecorded(RecordedVoiceRecognition.Result("صحّح القياس $round", true))
+            assertEquals(Phase.THINKING, harness.phase)
+        }
+        assertEquals(listOf("مرحبا إيجل", "صحّح القياس 0", "صحّح القياس 1"), harness.sent.map { it.second })
+    }
+
+    @Test fun unconsumedCaptureAndCanceledCallbackCannotSubmitARequest() = withVoice { harness ->
+        harness.start()
+        harness.utterance("مرحبا إيجل")
+        harness.voice.answered(harness.sent.last().first, answer())
+        harness.playback.start()
+        harness.capture.begin()
+        harness.capture.finish(byteArrayOf(1, 2))
+        harness.recognition.finishRecorded(RecordedVoiceRecognition.Result("امسح الملف", false))
+        assertEquals(Phase.ERROR, harness.phase)
+        assertEquals(1, harness.recognition.starts)
+        harness.voice.end()
+        harness.recognition.finishRecorded(RecordedVoiceRecognition.Result("امسح الملف", true))
+        assertEquals(1, harness.sent.size)
+        assertEquals(VoiceTurnState.State.Idle, harness.voice.state.value)
+    }
+
+    @Test fun liveMicrophoneAndCaptureNeverCoexist() = withVoice { harness ->
+        harness.start()
+        val another = org.ecangi.agent.cleanv2.VoiceAudioLease.acquire(Any())
+        assertFalse(another)
+        harness.utterance("يا إيجل احكي")
+        harness.voice.answered(harness.sent.last().first, answer())
+        harness.playback.start()
+        assertFalse(harness.recognition.active)
+        assertTrue(harness.capture.armed)
+        harness.capture.begin()
+        harness.capture.finish(byteArrayOf(1, 2))
+        harness.recognition.finishRecorded(RecordedVoiceRecognition.Result("وقّف", true))
+        assertEquals(VoiceTurnState.State.Idle, harness.voice.state.value)
+        assertFalse(harness.capture.armed)
+        assertFalse(harness.recognition.active)
+    }
+
+    @Test fun androidPipeProvesARealReaderAndPreservesTheFirstFrame() {
+        val pcm = byteArrayOf(0x11, 0x23, 0x45, 0x67)
+        val pipe = CapturedAudioPipe.open()
+        pipe.use {
+            pipe.write(pcm)
+            assertFalse(pipe.drained())
+            val reader = ParcelFileDescriptor.dup(pipe.read.fileDescriptor)
+            val observed = ParcelFileDescriptor.AutoCloseInputStream(reader).use { it.readBytes() }
+            assertArrayEquals(pcm, observed)
+            assertTrue(pipe.drained())
+        }
+    }
+
+    @Test fun installedAndroidRecognizerDoesNotTurnSyntheticSilenceIntoAnInstruction() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext.applicationContext
+        val complete = java.util.concurrent.CountDownLatch(1)
+        val result = java.util.concurrent.atomic.AtomicReference<RecordedVoiceRecognition.Result>()
+        lateinit var engine: RecordedVoiceRecognition
+        val previous = VoiceSettings.recognition(context)
+        try {
+            instrumentation.runOnMainSync {
+                VoiceSettings.setRecognition(context, VoiceSettings.Recognition.LOCAL)
+                engine = RecordedVoiceRecognition(context)
+                engine.transcribe(ByteArray(32_000)) {
+                    result.set(it)
+                    complete.countDown()
+                }
+            }
+            assertTrue(complete.await(20, java.util.concurrent.TimeUnit.SECONDS))
+            val outcome = checkNotNull(result.get())
+            android.util.Log.i("VoiceCutInProbe", "consumed=${outcome.inputConsumed} error=${outcome.error}")
+            assertNull(outcome.acceptedText())
+        } finally {
+            instrumentation.runOnMainSync {
+                if (VoiceSettings.recognition(context) != previous) VoiceSettings.setRecognition(context, previous)
+                engine.stop()
+            }
+        }
+    }
+
     private fun withVoice(block: (Harness) -> Unit) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         var result: Result<Unit>? = null
@@ -161,9 +257,10 @@ class VoiceCoordinatorInstrumentationTest {
             val root = SupervisorJob()
             val recognition = Recognition()
             val playback = Playback()
+            val capture = Capture()
             var loseFocus: () -> Unit = {}
             val voice = VoiceConversation(context, CoroutineScope(root + StandardTestDispatcher(time)), StopController(),
-                tts, recognition, playback, { time.currentTime }, focusFactory = { onLoss ->
+                tts, recognition, playback, { time.currentTime }, barge = capture, focusFactory = { onLoss ->
                     loseFocus = onLoss
                     object : VoiceFocus.Control {
                         override fun acquire() = true
@@ -171,7 +268,7 @@ class VoiceCoordinatorInstrumentationTest {
                     }
                 })
             try {
-                block(Harness(voice, recognition, playback, time) { loseFocus() })
+                block(Harness(voice, recognition, playback, capture, time) { loseFocus() })
             } finally {
                 voice.end()
                 root.cancel()
@@ -183,7 +280,7 @@ class VoiceCoordinatorInstrumentationTest {
     private fun answer() = VoiceResponse.prepare("القيمة 12 سم.", VoiceSettings.Language.LEBANESE, false)
 
     private class Harness(val voice: VoiceConversation, val recognition: Recognition, val playback: Playback,
-                          val time: TestCoroutineScheduler, val loseFocus: () -> Unit) {
+                          val capture: Capture, val time: TestCoroutineScheduler, val loseFocus: () -> Unit) {
         val sent = mutableListOf<Pair<VoiceTurnState.Turn, String>>()
         val phase get() = (voice.state.value as? VoiceTurnState.State.Active)?.phase
 
@@ -203,6 +300,16 @@ class VoiceCoordinatorInstrumentationTest {
         lateinit var callbacks: VoiceRecognition.Callbacks
         var starts = 0
         var active = false
+        lateinit var recorded: ByteArray
+        lateinit var finishRecorded: (RecordedVoiceRecognition.Result) -> Unit
+
+        override fun supportsRecorded() = true
+
+        override fun transcribe(pcm: ByteArray, complete: (RecordedVoiceRecognition.Result) -> Unit) {
+            check(!active)
+            recorded = pcm.copyOf()
+            finishRecorded = complete
+        }
 
         override fun start(callbacks: VoiceRecognition.Callbacks, source: ParcelFileDescriptor?) {
             check(!active)
@@ -214,6 +321,32 @@ class VoiceCoordinatorInstrumentationTest {
         }
 
         override fun stop() { active = false }
+    }
+
+    private class Capture : VoiceCutIn {
+        override var finishingInterruption = false
+        private lateinit var event: (InterruptCapture.Event) -> Unit
+        var armed = false
+        override fun prepare() = true
+        override fun resetRoute() {}
+        override fun capture(onEvent: (InterruptCapture.Event) -> Unit, onMicError: () -> Unit) {
+            event = onEvent
+            armed = true
+        }
+
+        fun begin() {
+            check(armed)
+            finishingInterruption = true
+            event(InterruptCapture.Event.Started)
+        }
+
+        fun finish(pcm: ByteArray) = event(InterruptCapture.Event.Complete(pcm))
+
+        override fun stop(onReleased: (() -> Unit)?) {
+            finishingInterruption = false
+            armed = false
+            onReleased?.invoke()
+        }
     }
 
     private class Playback : VoicePlayback {
