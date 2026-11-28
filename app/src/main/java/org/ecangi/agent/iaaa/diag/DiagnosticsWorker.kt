@@ -15,6 +15,11 @@ class DiagnosticsWorker(context: Context, params: WorkerParameters) : CoroutineW
         fun schedule(context: Context) = runCatching {
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP,
                 PeriodicWorkRequestBuilder<DiagnosticsWorker>(24, TimeUnit.HOURS).build())
+            if (ComprehensiveAudit.lastReport(context) == null) {
+                WorkManager.getInstance(context).enqueueUniqueWork("eagle-audit-current-build",
+                    androidx.work.ExistingWorkPolicy.KEEP,
+                    androidx.work.OneTimeWorkRequestBuilder<DiagnosticsWorker>().build())
+            }
         }
     }
 
