@@ -148,7 +148,8 @@ fun CleanChatScreen() {
                     ChatHistoryManager.saveSessions(context, firstSnapshot)
                 }
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
-                val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = talk.active, channel = "chat-talk")?.let { ChatMessage("assistant", it) } ?: run {
+                val localAudit = attachment == null && temporaryId != sessionId && org.ecangi.agent.iaaa.diag.ComprehensiveAudit.isCommand(prompt)
+                val assistant = if (localAudit) ChatMessage("assistant", withContext(Dispatchers.IO) { org.ecangi.agent.iaaa.diag.ComprehensiveAudit.text(org.ecangi.agent.iaaa.diag.ComprehensiveAudit.run(context)) }) else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = talk.active, channel = "chat-talk")?.let { ChatMessage("assistant", it) } ?: run {
                 val response = withContext(Dispatchers.IO + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, approvals, FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
                 }
@@ -162,7 +163,7 @@ fun CleanChatScreen() {
                 talk.answered(assistant.content, { if (!voiceActive) startVoice() }) { error = readAloudError(ToolLimitEnding.languageOf(prompt)) }
                 val finalSnapshot = upsertMessages(messages + assistant)
                 withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
-                if (!talk.active) scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
+                if (!talk.active && !localAudit) scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {
