@@ -64,3 +64,11 @@ Not yet read in full: MemoryBackup, SessionSummaries, LocalExtractor, FactExtrac
 - Runs: APK 46177383977 success; Emulator UI 46177384101 success; Quality Gate 46177384020 success.
 - NOT verified: arm64 device (Realme C67) behaviour; PRAGMA temp_store and temp/WAL file leakage check (still open); backup and restore; any M2–M5 item.
 - Open: compileSdk 37 decision (owner-level build change) if a newer SQLCipher is required later.
+
+## M1 acceptance thresholds (fixed BEFORE the benchmark runs; not to be changed to fit results)
+Measured on the CI emulator (API 34 x86_64). Device (Realme C67, ARM64) numbers are NOT claimed by these tests.
+- Insert 10,000 synthetic records in batches of 500: total time under 120 s.
+- Search over 10,000 records, 200 queries: P95 under 250 ms, P99 under 500 ms.
+- Cold open of the encrypted archive (key already loaded): under 3 s.
+- Restart recovery: records and count identical after close and reopen.
+- Plaintext: the needle text appears in no file next to the database (db, -wal, -shm, -journal).
