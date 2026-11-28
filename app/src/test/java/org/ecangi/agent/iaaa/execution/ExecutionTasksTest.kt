@@ -41,4 +41,23 @@ class ExecutionTasksTest {
         assertNull(ExecutionTasks.nextWake(listOf(first, second), 0))
         assertEquals(ExecutionTasks.Wake(700, false), ExecutionTasks.nextWake(listOf(first, second.copy(deadline = 700)), 0))
     }
+
+    @Test fun failedMessagePreservesExactArabicAndCountsExecutedSteps() {
+        val task = t(State.FAILED)
+        val step = task.steps.single()
+        val mixed = task.copy(steps = listOf(
+            step.copy(id = "a", state = ExecutionStore.StepState.DONE),
+            step.copy(id = "b", state = ExecutionStore.StepState.EXECUTED),
+            step.copy(id = "c")
+        ))
+        assertEquals("توقفت مهمة «قارن التلفونات»: 2 من 3 خطوات تمّت. افتح إيجل لترى السبب.", ExecutionTasks.message(mixed))
+    }
+
+    @Test fun cancelledMessageRequiresGoalAndDependency() {
+        val task = t(State.CANCELLED)
+        assertNull(ExecutionTasks.message(task.copy(goalId = "", dependsOn = listOf("a"))))
+        assertNull(ExecutionTasks.message(task.copy(goalId = "g", dependsOn = emptyList())))
+        assertEquals("مهمة «قارن التلفونات» لم تبدأ لأن مهمة قبلها في الهدف نفسه لم تكتمل. اطلب من إيجل خطة جديدة للهدف.",
+            ExecutionTasks.message(task.copy(goalId = "g", dependsOn = listOf("a"))))
+    }
 }
