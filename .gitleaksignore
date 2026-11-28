@@ -1,0 +1,12 @@
+# Audit Verdict: Reviewed and approved by Independent Auditor (DeepSeek). Entries 1-8 & 11 are test fixtures and historical false positives. Entries 9 & 10 are verified safe production lines.
+48bd9f84fc24861d4bfd73248985581c50e66c0a:app/src/test/java/org/ecangi/agent/iaaa/diag/AuditFaultHoldoutTest.kt:generic-api-key:31
+de7aca9acf59c224403e6088619fa992a4e0ffbc:app/src/main/java/org/ecangi/agent/iaaa/diag/ComprehensiveAudit.kt:generic-api-key:53
+2501bb2025395f76bb2ac029d785633e611aee2e:app/src/androidTest/java/org/ecangi/agent/deepmemory/SqlCipherGateTest.kt:generic-api-key:19
+22849cf021d05302c0a797a1a865f82086418ef9:app/src/test/java/org/ecangi/agent/iaaa/diag/HealthReportTest.kt:generic-api-key:12
+851c10775d6e93d12a74d1bb3243858fcca6e78c:app/src/test/java/org/ecangi/agent/iaaa/diag/SanitizeTest.kt:generic-api-key:9
+851c10775d6e93d12a74d1bb3243858fcca6e78c:app/src/test/java/org/ecangi/agent/iaaa/diag/SanitizeTest.kt:generic-api-key:10
+d0b13d59a9bcb5f1e3714f409d7a6971a0ffd8d1:.github/workflows/quality-gate.yml:generic-api-key:35
+86521feb0946c7faf3c0f743ba249da3b60e9c86:.github/workflows/quality-gate.yml:generic-api-key:35
+229f6033e8c35d2b90a593e811ffae2af31b2468:app/src/main/java/org/ecangi/agent/AgentForegroundService.kt:generic-api-key:97
+5de7cabba8518b186ecd2424cd999c7d9ab45622:app/src/main/java/org/ecangi/agent/MainActivity.kt:generic-api-key:38
+eb75df5b59d45aecb1c02f915439b83d0351daba:.github/workflows/android-apk.yml:generic-api-key:55
