@@ -32,4 +32,22 @@ class MemoryTurnTest {
     @Test fun ordinaryQuestionsAreUntouched() {
         listOf("What is the capital of Peru?", "اكتبلي رسالة لأحمد", "3melle jadwal").forEach { assertFalse(it, MemoryTurn.readOnly(it)) }
     }
+
+    /** E01 (ChatGPT audit of 79058c4): "remember my" inside a question matched SAVE and re-enabled writes. */
+    @Test fun interrogativeRememberOnRecallStaysReadOnly() {
+        listOf(
+            "Do you remember my coffee preference?",
+            "Did you remember that my car is blue?",
+            "Do you remember my saved coffee?"
+        ).forEach { assertTrue(it, MemoryTurn.readOnly(it)) }
+    }
+
+    @Test fun explicitSaveForgetAndMixedRequestsKeepWriteTools() {
+        listOf(
+            "Remember that my coffee is Najjar.",
+            "Remember this: my car is a Kia.",
+            "Forget my coffee preference.",
+            "Do you remember my coffee? Update my saved memory: it is now Najjar."
+        ).forEach { assertFalse(it, MemoryTurn.readOnly(it)) }
+    }
 }
