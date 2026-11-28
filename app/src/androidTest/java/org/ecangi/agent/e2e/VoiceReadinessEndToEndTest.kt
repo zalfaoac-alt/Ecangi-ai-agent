@@ -45,7 +45,11 @@ class VoiceReadinessEndToEndTest : InstrumentationBase() {
         assertEquals(Evidence.ANDROID, report.rows.single { it.check == Check.SOURCE_API }.evidence)
         assertEquals(Status.REQUIRES_USER_TEST, report.rows.single { it.check == Check.ACOUSTIC }.status)
         assertTrue(report.rows.any { it.check == Check.TTS_ENGINE })
-        assertTrue(report.rows.none { it.check == Check.STT_INPUT && it.status == Status.PASS })
+        val safeToProbe = report.rows.single { it.check == Check.MIC_SYSTEM }.status == Status.PASS &&
+            report.rows.single { it.check == Check.MIC_PERMISSION }.status == Status.PASS
+        if (!safeToProbe) assertTrue(report.rows.none { it.check == Check.STT_INPUT && it.status == Status.PASS })
+        val stored = java.io.File(app.filesDir, "diag/voice-readiness.json")
+        assertTrue(org.ecangi.agent.iaaa.deepmemory.MemoryCrypto.isSealed(stored.readBytes()))
         assertEquals(0, app.cacheDir.listFiles().orEmpty().count { it.name.startsWith("eagle-voice-check-") })
     }
 }

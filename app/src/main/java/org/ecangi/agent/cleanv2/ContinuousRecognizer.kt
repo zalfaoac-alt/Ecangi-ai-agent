@@ -177,10 +177,13 @@ class ContinuousRecognizer(
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
         override fun onResults(results: Bundle?) {
             if (!live()) return
-            failures = 0
             val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() } ?: lastPartial.takeIf { finalOnError && it.isNotBlank() }
             lastPartial = ""
-            text?.let(onText); if (!live()) return
+            if (text != null) {
+                failures = 0
+                onText(text)
+            }
+            if (!live()) return
             onSpeaking(false)   // a sentence ended, whatever the engine reported before
             val sourced = source != null; releaseSource()
             restart(150, fresh = sourced)

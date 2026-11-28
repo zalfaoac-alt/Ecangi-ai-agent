@@ -240,7 +240,7 @@ internal class VoiceConversation(
         if (!accepts(turn, setOf(Phase.INTERRUPTED))) return
         val text = captured.acceptedText() ?: run {
             captured.error?.let { report(Event.STT, it) }
-            lostInterruption(turn)
+            lostInterruption(turn, captured.error)
             return
         }
         if (BargeIn.meaning(text) == BargeIn.Companion.Meaning.STOP) { end(); return }
@@ -251,9 +251,9 @@ internal class VoiceConversation(
         submittedAt = now()
         onRequest?.invoke(next, text)
     }
-    private fun lostInterruption(turn: Turn) {
+    private fun lostInterruption(turn: Turn, code: Int? = null) {
         report(Event.PREFIX_UNPROVEN)
-        fail(turn, "ما تأكّدنا من أوّل كلامك. اضغط «جرّب مرّة تانية» وقل الطلب من جديد.")
+        fail(turn, code?.let(VoiceSettings::problem) ?: "ما تأكّدنا من أوّل كلامك. اضغط «جرّب مرّة تانية» وقل الطلب من جديد.")
     }
     private fun cancelRequest() {
         val job = request

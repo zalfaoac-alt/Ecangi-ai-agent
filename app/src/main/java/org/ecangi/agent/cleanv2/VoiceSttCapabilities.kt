@@ -30,7 +30,11 @@ internal object VoiceSttCapabilities {
                     Finding.INSTALLED -> Status.PASS
                     Finding.PENDING_DOWNLOAD, Finding.DOWNLOADABLE -> Status.FAIL
                     else -> Status.INCONCLUSIVE
-                }, Evidence.ANDROID, pack, tag, advice = Advice.DOWNLOAD.takeIf { listed && pack != Finding.INSTALLED })
+                }, Evidence.ANDROID, pack, tag, advice = when (pack) {
+                    Finding.PENDING_DOWNLOAD -> Advice.WAIT_DOWNLOAD
+                    Finding.DOWNLOADABLE -> Advice.DOWNLOAD
+                    else -> null
+                })
             )
         }
     }

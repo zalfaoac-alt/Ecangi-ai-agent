@@ -61,6 +61,7 @@ fun HealthDialog(onClose: () -> Unit) {
                 Text(Diagnostics.resources(app), style = MaterialTheme.typography.bodySmall)
                 voice?.let {
                     Text("آخر فحص جاهزية الصوت · ${it.locale.recognitionTag}", style = MaterialTheme.typography.titleSmall)
+                    Text(java.time.Instant.ofEpochMilli(it.checkedAt).toString(), style = MaterialTheme.typography.bodySmall)
                     Text(it.summary(), style = MaterialTheme.typography.bodySmall)
                 }
                 // Stacked, not in a Row: narrow screens hid the third button before.
