@@ -3,6 +3,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ComprehensiveAuditTest {
+    @Test fun reportFreshnessRejectsWrongBuildAndInvalidTime() {
+        val now = 100 * 3600000L
+        assertTrue(ComprehensiveAudit.isCurrent("a", "a", now, now))
+        assertTrue(ComprehensiveAudit.isCurrent("a", "a", now - 26 * 3600000L, now))
+        assertFalse(ComprehensiveAudit.isCurrent("a", "a", now - 26 * 3600000L - 1, now))
+        assertFalse(ComprehensiveAudit.isCurrent("a", "b", now, now))
+        assertFalse(ComprehensiveAudit.isCurrent(null, "b", now, now))
+        assertFalse(ComprehensiveAudit.isCurrent("a", "a", now + 1, now))
+        assertFalse(ComprehensiveAudit.isCurrent("a", "a", 0, now))
+    }
     @Test fun successfulInvocationDoesNotProveOverallHealth() {
         val report = ComprehensiveAudit.evaluate(true, true) { 0 }
         assertEquals(AuditRunner.Domain.values().toSet(), report.results.map { it.domain }.toSet())
