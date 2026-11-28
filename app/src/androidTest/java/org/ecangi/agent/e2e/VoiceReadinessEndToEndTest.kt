@@ -9,7 +9,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.VoiceSettings
+import org.ecangi.agent.cleanv2.VoiceTtsProbe
 import org.ecangi.agent.cleanv2.VoiceReadinessReport.Check
 import org.ecangi.agent.cleanv2.VoiceReadinessReport.Evidence
 import org.ecangi.agent.cleanv2.VoiceReadinessReport.Status
@@ -50,6 +53,24 @@ class VoiceReadinessEndToEndTest : InstrumentationBase() {
         if (!safeToProbe) assertTrue(report.rows.none { it.check == Check.STT_INPUT && it.status == Status.PASS })
         val stored = java.io.File(app.filesDir, "diag/voice-readiness.json")
         assertTrue(org.ecangi.agent.iaaa.deepmemory.MemoryCrypto.isSealed(stored.readBytes()))
+        assertEquals(0, app.cacheDir.listFiles().orEmpty().count { it.name.startsWith("eagle-voice-check-") })
+    }
+
+    @Test fun advertisedLocalEnglishVoiceSynthesizesWithoutPlayingOrRetainingTheFixture() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        val rows = runBlocking { VoiceTtsProbe.run(app, VoiceSettings.Language.ENGLISH) }
+        val declared = rows.singleOrNull { it.check == Check.TTS_VOICES && it.languageTag == "en-US" }
+        val generated = rows.singleOrNull { it.check == Check.TTS_FILE }
+        assertNotNull(declared)
+        if (declared?.status == Status.PASS) {
+            assertEquals(Status.PASS, generated?.status)
+            assertEquals(Evidence.DEVICE, generated?.evidence)
+            assertEquals(declared.actualTag, generated?.actualTag)
+        } else {
+            assertEquals(Status.UNSUPPORTED, declared?.status)
+            assertNull(generated)
+        }
+        android.util.Log.i("VoiceReadinessTest", "TTS_FILE en-US ${generated?.status} ${generated?.finding} ${generated?.actualTag}")
         assertEquals(0, app.cacheDir.listFiles().orEmpty().count { it.name.startsWith("eagle-voice-check-") })
     }
 }
