@@ -12,7 +12,9 @@ object AuditRunner {
     data class Probe(val id: String, val domain: Domain, val run: () -> Evidence)
     data class Result(val id: String, val domain: Domain, val status: Status, val detail: String)
     data class Report(val results: List<Result>) {
-        val complete: Boolean get() = results.none { it.status == Status.UNKNOWN || it.status == Status.NOT_TESTED }
+        val complete: Boolean get() = results.map { it.domain }.toSet() == Domain.values().toSet() &&
+            results.map { it.id }.distinct().size == results.size &&
+            results.none { it.id.isBlank() || it.detail.isBlank() || it.status == Status.UNKNOWN || it.status == Status.NOT_TESTED }
         val healthy: Boolean get() = complete && results.all { it.status == Status.PASS }
     }
 
