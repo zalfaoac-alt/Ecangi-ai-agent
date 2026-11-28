@@ -8,13 +8,19 @@ object ComprehensiveAudit {
         val app = context.applicationContext
         val check = Diagnostics.check(app, daily = true)
         val incidents = runCatching { Diagnostics.store(app).all() }
+        return evaluate(check.isSuccess, incidents.isSuccess) { components ->
+            incidents.getOrNull()?.count { it.open && it.component in components }
+        }
+    }
+
+    internal fun evaluate(checkSucceeded: Boolean, ledgerReadable: Boolean, countOpen: (Set<String>) -> Int?): AuditRunner.Report {
         val probes = listOf(
             AuditRunner.Probe("diagnostics.execution", AuditRunner.Domain.DIAGNOSTICS) {
-                if (check.isSuccess) AuditRunner.Evidence(AuditRunner.Status.PASS, "Local diagnostic invocation completed")
+                if (checkSucceeded) AuditRunner.Evidence(AuditRunner.Status.PASS, "Local diagnostic invocation completed")
                 else AuditRunner.Evidence(AuditRunner.Status.FAIL, "Local diagnostic invocation failed")
             },
             AuditRunner.Probe("storage.incident-ledger", AuditRunner.Domain.STORAGE) {
-                if (incidents.isSuccess) AuditRunner.Evidence(AuditRunner.Status.PASS, "Incident ledger read completed")
+                if (ledgerReadable) AuditRunner.Evidence(AuditRunner.Status.PASS, "Incident ledger read completed")
                 else AuditRunner.Evidence(AuditRunner.Status.UNKNOWN, "Incident ledger could not be read")
             }
         ) + mapOf(
@@ -25,7 +31,7 @@ object ComprehensiveAudit {
             AuditRunner.Domain.RESOURCES to setOf("process", "storage")
         ).map { (domain, components) ->
             AuditRunner.Probe("history." + domain.name, domain) {
-                val count = incidents.getOrNull()?.count { it.open && it.component in components }
+                val count = if (ledgerReadable) countOpen(components) else null
                 AuditRunner.Evidence(AuditRunner.Status.UNKNOWN,
                     if (count == null) "Incident history unavailable"
                     else "Open recorded incidents: " + count + "; independent current capability test required")
