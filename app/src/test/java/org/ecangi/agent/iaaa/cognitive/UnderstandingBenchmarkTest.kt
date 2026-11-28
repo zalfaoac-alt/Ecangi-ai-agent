@@ -38,10 +38,10 @@ class UnderstandingBenchmarkTest {
             score("ordered_tools", actual.tools == case.tools)
             if (case.context != Context.NONE) score("context", actual.context == case.context)
             if (case.contradiction != null) score("contradictions", actual.contradiction == case.contradiction)
-            println("\${case.id} \${case.register}: intent=\${actual.intent}, route=\${actual.route}, " +
-                "tools=\${actual.tools.joinToString(",")}, context=\${actual.context}, contradiction=\${actual.contradiction}")
+            println("${case.id} ${case.register}: intent=${actual.intent}, route=${actual.route}, " +
+                "tools=${actual.tools.joinToString(",")}, context=${actual.context}, contradiction=${actual.contradiction}")
         }
-        counts.forEach { (metric, count) -> println("UNDERSTANDING_BENCHMARK $metric \${count.first}/\${count.second}") }
+        counts.forEach { (metric, count) -> println("UNDERSTANDING_BENCHMARK $metric ${count.first}/${count.second}") }
     }
 
     private fun observe(case: Case): Observation {
