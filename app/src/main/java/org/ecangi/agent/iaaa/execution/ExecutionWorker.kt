@@ -24,7 +24,7 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
     override suspend fun doWork(): Result {
         val ctx = applicationContext
-        ScreenPolicy.attach(ctx)   // the owner's saved Stop is loaded before anything runs (fresh process after a restart)
+        ScreenPolicy.attach(ctx); org.ecangi.agent.iaaa.diag.Diagnostics.install(ctx)   // the owner's saved Stop is loaded before anything runs (fresh process after a restart)
         val store = ExecutionTasks.store(ctx)
         try {
             TaskRunner.recover(store, System.currentTimeMillis(), alive = id.toString())

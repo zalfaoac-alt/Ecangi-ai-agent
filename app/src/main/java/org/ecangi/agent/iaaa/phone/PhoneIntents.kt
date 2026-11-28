@@ -58,11 +58,31 @@ object PhoneIntents {
     private const val PHOTO = "(?:صور[ةه]?|الصور[ةه]?|صورتي|صوري|بالصور|بهالصور[ةه]?|هالصور[ةه]?|ألبوم|البوم|المعرض|photos?|pictures?|pics?|images?|screenshots?|gallery|album|selfies?|sowar|soura|sura)"
     /** A photo rule: the verb and a photo word within the same short phrase, in either order. */
     private fun photo(verbs: String) = Regex("(?i)$A(?:$verbs)[^.؟?!\\n]{0,40}?$A$PHOTO|$A$PHOTO[^.؟?!\\n]{0,40}?$A(?:$verbs)")
+
+    /** Require an imperative or polite request at the start, so a format question cannot authorize writing. */
+    private val documentCreate = Regex(
+        "^(?:\\s|[،,])*(?:(?:eagle|ايجل)[\\s،,]+)?(?:" +
+            "(?:(?:please|(?:can|could|would) you)\\s+)*(?:make|create|generate|build|write|prepare|export|draft)|" +
+            "(?:(?:s'il (?:te|vous) plaît|peux-tu|pouvez-vous)\\s+)?(?:fais|faire|créer?|préparer?|générer?|rédiger?|exporter?)(?:-moi)?|" +
+            "(?:(?:من فضلك|لو سمحت|فيني اطلب منك|ممكن)\\s+)?" +
+            "(?:انش[ئي]|اعد|اعمل|جهز|حضر|اكتب|صمم|صدر|حول|سوي)(?:ي|\\s*لي)?" +
+            "|(?:(?:please|plz|fina|fik|momkin)\\s+)?(?:[ae]?3m[aeo]l|jah[hz]e[zj]|7ad[de]+er|[ei]?kt[eo]b)(?:le|li|elle|elli)?" +
+            ")[\\s،,]+[^.؟?!;\\n]{0,48}?" +
+            "(?:\\b(?:files?|documents?|reports?|tables?|spreadsheets?|word|excel|pdf|csv|json|html|markdown|" +
+            "fichiers?|rapports?|tableaux?|classeurs?|jadwal|malaf|malaff|ta2rir)\\b|" +
+            "$A(?:ال)?(?:ملف[ًا]?|وثيق[ةه]|مستند[ًا]?|تقرير[ًا]?|جدول[ًا]?)(?!\\p{L}))",
+        RegexOption.IGNORE_CASE
+    )
+    private val documentExclusion = Regex(
+        "(?iu)(?:^|[\\s،,])(?:not|no|never|about|how to|pas|jamais|comment|ما|مش|بدون|بلا|كيف|ma|mish|kif)(?=[\\s،,]|$)"
+    )
+
     /** Words that ask for a long task (also accepted for a goal plan). */
     private val TASK = Regex("(?i)$A(?:بالخلفي[ةّه]|على مراحل|كمهم[ّ]?[ةه]|اعملها مهم[ّ]?[ةه]|اعمله مهم[ّ]?[ةه]|مهم[ّ]?[ةه] طويل[ةه]|نف[ّ]?ذ(?:ها|ه)? خطوة خطوة|اشتغل عليها|كم[ّ]?ل عليها)|" +
             "\\b(?:in the background|as a task|make (?:it|this) a task|background task|long task|keep working on it)\\b|\\b(?:en arrière-plan|en tâche de fond|comme une tâche)")
 
     private val ASKED = mapOf(
+        "create_document" to documentCreate,
         "set_alarm" to Regex("(?i)$A(?:المنب[ّ]?ه|منب[ّ]?ه|نب[ّ]?هني|فيقني|فيّقني|صحيني|صحّيني|قيمني|قيّمني)|\\balarm\\b|\\bwake me\\b|\\bréveil\\b|\\bréveille-moi\\b|(?<!ma |la |mish )\\b(?:fay[iye]*2n[ei]|fa[yij]+e2n[ei]|na[bp]+ehn[ei])\\b"),
         "set_timer" to Regex("(?i)$A(?:مؤقت|تايمر|عد تنازلي)|\\btimer\\b|\\bminuteur\\b"),
         "add_calendar_event" to Regex("(?i)$A(?:ذك[ّ]?رني|سج[ّ]?ل(?:لي)? موعد|ضيف موعد|أضف موعد|اضف موعد|حط موعد|احجز|بالتقويم|على التقويم|في التقويم|ع التقويم)" +
@@ -148,6 +168,11 @@ object PhoneIntents {
     fun ownerAsked(tool: String, owner: Owner?): Boolean {
         val rule = ASKED[tool] ?: return false
         if (owner == null) return false
+        if (tool == "create_document") {
+            val normalized = owner.text.replace(Regex("[\\u064B-\\u065F\\u0670]"), "").replace("أ", "ا").replace("إ", "ا")
+            val request = rule.find(normalized) ?: return false
+            return !documentExclusion.containsMatchIn(request.value)
+        }
         if (asks(rule, owner.text)) return true
         // A short follow-up ("yes", "make it 7:30") counts with the request before it — but never a "no".
         return owner.text.trim().split(Regex("\\s+")).size <= 6 && !NO_NOW.containsMatchIn(owner.text) && asks(rule, owner.earlier)

@@ -59,7 +59,7 @@ class AndroidPdfPages(file: File) : PdfPages {
     override val count: Int get() = renderer.pageCount
 
     override fun renderJpeg(index: Int, maxPx: Int): ByteArray = renderer.openPage(index).use { page ->
-        val scale = maxPx.toFloat() / maxOf(page.width, page.height)
+        val scale = minOf(1f, maxPx.toFloat() / maxOf(page.width, page.height))
         val width = maxOf(1, (page.width * scale).toInt())
         val height = maxOf(1, (page.height * scale).toInt())
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -76,7 +76,7 @@ class AndroidPdfPages(file: File) : PdfPages {
     }
 
     override fun close() {
+        // PdfRenderer takes ownership of the descriptor when construction succeeds.
         renderer.close()
-        descriptor.close()
     }
 }

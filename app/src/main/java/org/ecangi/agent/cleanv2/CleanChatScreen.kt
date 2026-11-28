@@ -39,6 +39,7 @@ class CleanChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext) }; org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(this)  // storage fails closed from here on
+        org.ecangi.agent.iaaa.diag.Diagnostics.install(this); org.ecangi.agent.iaaa.diag.DiagnosticsWorker.schedule(this)   // Phase 5A
         Thread { org.ecangi.agent.iaaa.schedule.ScheduledWorker.planAll(applicationContext) }.start()  // reminders re-planned on every open
         if (savedInstanceState == null) IncomingShare.accept(intent)
         setContent { MaterialTheme { CleanChatScreen() } }
@@ -78,7 +79,7 @@ fun CleanChatScreen() {
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
     val memory = remember(context) { MemoryProvider.getOrInit {
         File(context.filesDir, "sovereign_memory.json") } }
-    val approvals = remember { SessionToolApproval { args -> forgetPreview(memory, args) } }
+    val approvals = remember { SessionToolApproval({ org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) }) { args -> forgetPreview(memory, args) } }
     val pending by approvals.pending.collectAsState()
     val ttsManager = remember(context) { TtsManager(context) }
     DisposableEffect(ttsManager) { onDispose { stopController.stopAll(); ttsManager.shutdown() } }
@@ -148,7 +149,7 @@ fun CleanChatScreen() {
                 }
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = talk.active, channel = "chat-talk")?.let { ChatMessage("assistant", it) } ?: run {
-                val response = withContext(Dispatchers.IO + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                val response = withContext(Dispatchers.IO + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, approvals, FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
                 }
                 val reply = withContext(Dispatchers.Default) {

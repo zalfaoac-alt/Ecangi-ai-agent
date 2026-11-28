@@ -25,6 +25,7 @@ internal fun approvalTitle(tool: String): String = when (tool) {
     "forget" -> "Approve deleting memory?"
     "remember" -> "Approve saving to memory?"
     "read_web_page" -> "Approve opening this page?"
+    "create_document" -> "الموافقة على إنشاء المستند؟"
     else -> "Approve saving a file?"
 }
 
@@ -34,6 +35,7 @@ internal fun approvalExplanation(tool: String): String = when (tool) {
         "document it read, so check that it is really yours:"
     "read_web_page" -> "This address was not written by you and did not come from a search result. " +
         "Opening it could send information to that site. Address:"
+    "create_document" -> "رح ينحفظ هذا المحتوى كمستند على تلفونك:"
     else -> "This text will be saved as a file:"
 }
 
@@ -130,6 +132,9 @@ fun ChatSettingsDialog(
                 // Own row: a third button in the row above was pushed off narrow screens (owner could not find it).
                 TextButton(onClick = { showVoice = true }) { Text("🎤 الصوت / Voice") }
                 if (showVoice) VoiceSettingsDialog(onClose = { showVoice = false })
+                var showHealth by remember { mutableStateOf(false) }
+                TextButton(onClick = { showHealth = true }) { Text("🩺 صحة إيجل / Health") }
+                if (showHealth) HealthDialog(onClose = { showHealth = false })
                 UsageCard()
                 var locked by remember { mutableStateOf(org.ecangi.agent.cleanv2.AppLock.enabled(context)) }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

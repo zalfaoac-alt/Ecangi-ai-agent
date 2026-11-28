@@ -173,6 +173,8 @@ class ModuleRegistry(
                 it.enableByDefault(org.ecangi.agent.iaaa.schedule.ScheduleModule.ID)
                 it.enableByDefault(org.ecangi.agent.iaaa.phone.PhoneModule.ID)
                 it.register(org.ecangi.agent.iaaa.photos.PhotosModule(context))
+                it.register(org.ecangi.agent.iaaa.documents.DocumentsModule(context))
+                it.enableByDefault(org.ecangi.agent.iaaa.documents.DocumentsModule.ID)
                 it.register(org.ecangi.agent.iaaa.execution.ExecutionModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.execution.ExecutionModule.ID)
             }

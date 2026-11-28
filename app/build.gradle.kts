@@ -13,6 +13,8 @@ android {
         versionCode = 10000
         versionName = "minimal-recovery-1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Phase 5A (owner-approved 2026-11-28): every incident names the exact build it happened on.
+        buildConfigField("String", "GIT_SHA", "\"${(System.getenv("GITHUB_SHA") ?: "local").take(12)}\"")
     }
     // One fixed debug key for every CI build, so each new APK installs over the old one and keeps keys and memory.
     signingConfigs {
@@ -23,7 +25,7 @@ android {
             keyPassword = "android"
         }
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

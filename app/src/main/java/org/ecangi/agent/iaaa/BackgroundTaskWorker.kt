@@ -116,6 +116,7 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
 
     override suspend fun doWork(): Result {
         org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(applicationContext)   // storage fails closed in this process too
+        org.ecangi.agent.iaaa.diag.Diagnostics.install(applicationContext)
         val taskId = inputData.getString(TASK_ID) ?: return Result.failure()
         val expectedStepId = inputData.getString(EXPECTED_STEP_ID) ?: return Result.failure()
         val store = BackgroundTaskStore(applicationContext.filesDir)

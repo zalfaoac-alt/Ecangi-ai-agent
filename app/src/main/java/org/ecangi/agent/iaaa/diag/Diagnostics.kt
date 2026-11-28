@@ -1,0 +1,81 @@
+package org.ecangi.agent.iaaa.diag
+
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Build
+import org.ecangi.agent.BuildConfig
+import org.ecangi.agent.iaaa.deepmemory.DeviceKey
+import org.ecangi.agent.iaaa.execution.ExecutionTasks
+import org.ecangi.agent.iaaa.selfimprove.FailureLog
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Phase 5A entry point. Level 0 (Android-native: uncaught-exception capture, ApplicationExitInfo) and level 1–2
+ * (deterministic rules over the app's own stores, local correlation). No network, no model call, no automatic sending.
+ * Diagnostics never break the app: every call here is fenced, and a failure inside becomes, at most, an incident.
+ */
+object Diagnostics {
+    private val installed = AtomicBoolean(false)
+    val build: String get() = "${BuildConfig.VERSION_NAME}@${BuildConfig.GIT_SHA}"
+
+    private fun dir(c: Context) = File(c.filesDir, "diag").also { it.mkdirs() }
+    fun store(c: Context): IncidentStore { DeviceKey.init(c); return IncidentStore(File(dir(c), "incidents.json")) }
+    private fun prefs(c: Context) = c.getSharedPreferences("eagle_diag", Context.MODE_PRIVATE)
+
+    /** Installed once per process (activity, worker, accessibility service): records a crash, then lets it crash. */
+    fun install(context: Context) {
+        val app = context.applicationContext
+        if (!installed.compareAndSet(false, true)) return
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching { crash(app, thread.name, error) }
+            previous?.uncaughtException(thread, error)
+        }
+        Thread({ runCatching { onStart(app) } }, "eagle-diag-start").apply { isDaemon = true }.start()   // never on the UI thread
+    }
+
+    internal fun crashIncident(threadName: String, e: Throwable): Incident {
+        val frames = Sanitize.frames(e); val root = generateSequence(e) { it.cause }.last()
+        return Incident(Incident.fingerprint("crash", "uncaught", root.javaClass.name, frames), "crash", "uncaught", Incident.Severity.P1,
+            "The app crashed: ${root.javaClass.simpleName}", "no uncaught exception", Sanitize.text(root.message, 200),
+            listOf("thread=${Sanitize.text(threadName, 40)}", "exception=${root.javaClass.name}") + frames.map { "at $it" },
+            if (frames.isNotEmpty()) Incident.Cause.PROBABLE else Incident.Cause.INSUFFICIENT_EVIDENCE)
+    }
+
+    private fun crash(c: Context, thread: String, e: Throwable) { store(c).record(crashIncident(thread, e), build) }
+
+    /** At start: new process exits since last time, then the cheap rules. */
+    fun onStart(c: Context) {
+        if (Build.VERSION.SDK_INT >= 30) runCatching {
+            val am = c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val exits = am.getHistoricalProcessExitReasons(c.packageName, 0, 10).map {
+                ExitHistory.Exit(it.reason, it.status, it.timestamp, it.description.orEmpty(), it.pss) }
+            val seen = prefs(c).getLong("exitSeen", 0)
+            val store = store(c)
+            ExitHistory.newFaults(exits, seen).forEach { (e, m) -> store.record(ExitHistory.incident(e, m), build) }
+            exits.maxOfOrNull { it.time }?.let { prefs(c).edit().putLong("exitSeen", maxOf(seen, it)).apply() }
+        } else prefs(c).edit().putBoolean("exitUnavailable", true).apply()
+        check(c, daily = false)
+    }
+
+    /** Runs the rules; [daily] also records the heartbeat that says the self-check is alive. */
+    fun check(c: Context, daily: Boolean) = runCatching {
+        val tasks = ExecutionTasks.store(c).all(); val goals = ExecutionTasks.goals(c).all()
+        val failures = FailureLog(File(c.filesDir, "improvement_log.json")).all()
+        val last = prefs(c).getLong("lastCheck", 0).takeIf { it > 0 }
+        val (ran, found) = IntegrityRules.run(IntegrityRules.Input(tasks, goals, failures, System.currentTimeMillis(), last))
+        val store = store(c)
+        val sizes = if (daily) Resources.largeStores(Resources.storeFiles(c)) else emptyList()
+        (found + sizes).forEach { store.record(it, build) }
+        store.recheck(ran + if (daily) setOf("store-size") else emptySet(), (found + sizes).map { it.fingerprint }.toSet(), build)
+        if (daily) prefs(c).edit().putString("resources", Resources.sample(c).joinToString("\n") { Resources.line(it) }).apply()
+        if (daily || last == null) prefs(c).edit().putLong("lastCheck", System.currentTimeMillis()).apply()
+    }.onFailure { e -> runCatching { store(c).record(Incident(Incident.fingerprint("diagnostics", "check-failed", e.javaClass.name),
+        "diagnostics", "check-failed", Incident.Severity.P3, "The self-check could not run", "the check runs",
+        e.javaClass.simpleName, emptyList(), Incident.Cause.UNKNOWN), build) } }
+
+    fun lastCheck(c: Context): Long? = prefs(c).getLong("lastCheck", 0).takeIf { it > 0 }
+    fun resources(c: Context): String = prefs(c).getString("resources", null) ?: "Not measured yet (after the first daily check)."
+    fun exitCoverage(): Boolean = Build.VERSION.SDK_INT >= 30
+}
