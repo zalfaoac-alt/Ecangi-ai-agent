@@ -40,7 +40,7 @@ class GoalPlannerTest {
     }
 
     @Test fun replanningKeepsTheGoalId() {
-        val r = GoalPlanner.check(plan(task("again"), extra = ""","goal_id":"abcd-1234-efgh"""), offered) as GoalPlanner.Result.Ok
+        val r = GoalPlanner.check(plan(task("again"), extra = ""","goal_id":"abcd-1234-efgh""""), offered) as GoalPlanner.Result.Ok
         assertEquals("abcd-1234-efgh", r.goalId)
     }
 }
