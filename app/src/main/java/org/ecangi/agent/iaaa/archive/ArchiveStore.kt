@@ -13,6 +13,10 @@ import java.io.File
 class ArchiveStore private constructor(private val db: SQLiteDatabase) : AutoCloseable {
 
     companion object {
+        /** Pure write policy: why a record must not be stored, or null when it may be stored. */
+        fun refusal(r: ArchiveRecord): String? =
+            if (SecretFilter.isSecret(r.body)) "secret-looking content is never archived" else null
+
         fun open(file: File, key: ByteArray): ArchiveStore {
             System.loadLibrary("sqlcipher")
             file.parentFile?.mkdirs()
@@ -46,7 +50,7 @@ class ArchiveStore private constructor(private val db: SQLiteDatabase) : AutoClo
         db.beginTransaction()
         try {
             for (r in records) {
-                require(!SecretFilter.isSecret(r.body)) { "secret-looking content is never archived" }
+                refusal(r)?.let { throw IllegalArgumentException(it) }
                 db.execSQL(
                     "INSERT OR IGNORE INTO records(id, source_ref, kind, recorded_at, valid_at, sha256, body, supersedes) " +
                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
