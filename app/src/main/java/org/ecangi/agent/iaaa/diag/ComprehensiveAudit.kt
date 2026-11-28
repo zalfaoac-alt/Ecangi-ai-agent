@@ -25,11 +25,13 @@ object ComprehensiveAudit {
 
     fun lastReport(context: Context): String? {
         val prefs = context.getSharedPreferences("eagle_diag", Context.MODE_PRIVATE)
-        if (prefs.getString("comprehensiveBuild", null) != Diagnostics.build) return null
         val at = prefs.getLong("comprehensiveAt", 0)
-        if (at <= 0 || at > System.currentTimeMillis()) return null
+        if (!isCurrent(prefs.getString("comprehensiveBuild", null), Diagnostics.build, at, System.currentTimeMillis())) return null
         return prefs.getString("comprehensiveReport", null)
     }
+
+    internal fun isCurrent(savedBuild: String?, build: String, at: Long, now: Long): Boolean =
+        savedBuild == build && at > 0 && at <= now && now - at <= 26 * 3600000L
 
     internal fun evaluate(checkSucceeded: Boolean, ledgerReadable: Boolean, countOpen: (Set<String>) -> Int?): AuditRunner.Report {
         val probes = listOf(
