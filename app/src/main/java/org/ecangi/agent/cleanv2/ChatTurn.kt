@@ -87,7 +87,7 @@ object ChatTurn {
         val system = org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(ActionPolicy.userQuestion(prompt), org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context), org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, org.ecangi.agent.iaaa.cognitive.TurnUnderstanding.deepSystem(ActionPolicy.userQuestion(prompt), systemMessages(
             (tools + registry.enabledTools().map { it.tool }).map { it.definition.name to it.definition.description },
             registry.rows.value.filter { it.enabled }.map { it.name },
-            java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id))))
+            java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id)))).let { kotlin.coroutines.coroutineContext[VoiceResponse.Preference]?.attach(it) ?: it }
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
         // A new request never lifts the owner's Stop: only «فعّل الخدمة» or a long press on ▶ does (EnableService).

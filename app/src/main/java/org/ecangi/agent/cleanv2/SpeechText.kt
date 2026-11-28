@@ -51,8 +51,8 @@ object SpeechText {
     }
 
     /** Runs of one script; digits, spaces and punctuation stay with the run they are in. */
-    fun parts(text: String): List<Part> {
-        val latin = latinLanguage(text)
+    fun parts(text: String, latinHint: String? = null): List<Part> {
+        val latin = latinHint ?: latinLanguage(text)
         val out = mutableListOf<Part>(); val cur = StringBuilder(); var lang: String? = null
         for (ch in text) {
             val l = when {
@@ -64,7 +64,7 @@ object SpeechText {
             if (l != null) lang = l
             cur.append(ch)
         }
-        if (cur.isNotBlank()) out += Part(lang ?: "ar", cur.toString())
+        if (cur.isNotBlank()) out += Part(lang ?: latinHint ?: "ar", cur.toString())
         // Neighbouring pieces of the same language are one piece (fewer pauses between voices).
         return out.filter { it.text.isNotBlank() }.fold(mutableListOf()) { acc, p ->
             if (acc.lastOrNull()?.lang == p.lang) acc[acc.size - 1] = acc.last().copy(text = acc.last().text + p.text) else acc += p

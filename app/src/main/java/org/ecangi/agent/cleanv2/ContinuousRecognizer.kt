@@ -22,7 +22,10 @@ class ContinuousRecognizer(
     /** true while he is speaking (start of speech, words arriving), false when he stops: endpointing follows him. */
     private val onSpeaking: (Boolean) -> Unit = {},
     /** Words recognised so far in the current sentence (shown live; kept if the recognizer fails before the end). */
-    private val onPartial: (String) -> Unit = {}
+    private val onPartial: (String) -> Unit = {},
+    private val finalOnError: Boolean = true,
+    private val preferredLanguage: String = VoiceSettings.language(context).recognitionTag,
+    private val onReady: (String, Boolean) -> Unit = { _, _ -> }
 ) {
     companion object {
         private const val MAX_FAILURES = 8
@@ -60,11 +63,13 @@ class ContinuousRecognizer(
     private val beep = RecognizerBeep(context)
     private var engine: SpeechRecognizer? = null
     private var failures = 0
-    private val local get() = VoiceSettings.recognition(context) == VoiceSettings.Recognition.LOCAL
+    private val local get() = locallyCaptured
     private var lastPartial = ""
     private var engineLocal: Boolean? = null
     /** "ar-LB" first; a phone without it falls back to "ar", then to its own language. */
-    private var language: String? = "ar-LB"
+    private var language: String? = preferredLanguage
+    private var attempt = 0L
+    private var locallyCaptured = true
     var running = false
         private set
 
@@ -85,12 +90,16 @@ class ContinuousRecognizer(
         source = from
         if (from != null) main.postDelayed(sourceCheck, 1_500)   // the recognizer did not take the stream: back to the mic
         running = true
+        locallyCaptured = VoiceSettings.recognition(context) == VoiceSettings.Recognition.LOCAL
+        language = preferredLanguage
         failures = 0
         listen()
     }
 
     fun stop() {
         running = false
+        attempt++
+        lastPartial = ""
         main.removeCallbacksAndMessages(null)
         releaseSource()
         beep.restore()
@@ -107,7 +116,7 @@ class ContinuousRecognizer(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
             // Mixed Arabic/English/French — on the phone only the Arabic pack is asked for (a missing English pack
             // must not be reported as "Arabic missing").
-            if (!local) {
+            if (!local && android.os.Build.VERSION.SDK_INT >= 34) {
                 putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION", true)
                 putExtra("android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES", arrayListOf(tag, "en-US", "fr-FR"))
                 putExtra("android.speech.extra.ENABLE_LANGUAGE_SWITCH", "balanced")
@@ -138,42 +147,49 @@ class ContinuousRecognizer(
             // On the phone: Android's on-device recognizer (guaranteed local). Its absence is reported, never replaced by the cloud.
             val made = if (local) LocalRecognition.create(context) ?: run { stop(); onFatal(LOCAL_UNAVAILABLE); return }
                 else SpeechRecognizer.createSpeechRecognizer(context)
-            made.also { it.setRecognitionListener(listener); engine = it; engineLocal = local }
+            made.also { engine = it; engineLocal = local }
         } catch (_: Exception) { stop(); onFatal(SpeechRecognizer.ERROR_CLIENT); return }
         beep.quiet()  // no "ding" on every restart
-        try { current.startListening(intent()) } catch (_: Exception) { stop(); onFatal(SpeechRecognizer.ERROR_CLIENT) }
+        try { current.setRecognitionListener(listener(++attempt)); current.startListening(intent()) } catch (_: Exception) { stop(); onFatal(SpeechRecognizer.ERROR_CLIENT) }
     }
 
     private fun restart(delayMs: Long, fresh: Boolean) {
+        if (!running) return
+        attempt++
         if (fresh) { val old = engine; engine = null; runCatching { old?.destroy() } }
         main.postDelayed({ listen() }, delayMs)
     }
 
-    private val listener = object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) { failures = 0; main.removeCallbacks(sourceCheck) }
-        override fun onBeginningOfSpeech() { if (running) onSpeaking(true) }
+    private fun listener(id: Long) = object : RecognitionListener {
+        private fun live() = running && attempt == id
+        override fun onReadyForSpeech(params: Bundle?) { if (live()) { main.removeCallbacks(sourceCheck); language?.let { onReady(it, local) } } }
+        override fun onBeginningOfSpeech() { if (live()) onSpeaking(true) }
         override fun onRmsChanged(rmsdB: Float) = Unit
         override fun onBufferReceived(buffer: ByteArray?) = Unit
-        override fun onEndOfSpeech() { if (running) onSpeaking(false) }
+        override fun onEndOfSpeech() { if (live()) onSpeaking(false) }
         override fun onPartialResults(partialResults: Bundle?) {
             val p = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
-            if (!running || p.isEmpty()) return
+            if (!live() || p.isEmpty() || lastPartial == p) return
             lastPartial = p; onSpeaking(true); onPartial(p)
         }
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
         override fun onResults(results: Bundle?) {
-            if (!running) return
+            if (!live()) return
             failures = 0
-            val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() } ?: lastPartial.takeIf { it.isNotBlank() }
+            val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() } ?: lastPartial.takeIf { finalOnError && it.isNotBlank() }
             lastPartial = ""
-            text?.let(onText); onSpeaking(false)   // a sentence ended, whatever the engine reported before
+            text?.let(onText); if (!live()) return
+            onSpeaking(false)   // a sentence ended, whatever the engine reported before
             val sourced = source != null; releaseSource()
             restart(150, fresh = sourced)
         }
         override fun onError(error: Int) {
-            if (!running) return
+            if (!live()) return
             // Words already heard are never lost because the recognizer failed before the end of the sentence.
-            lastPartial.takeIf { it.isNotBlank() }?.let { lastPartial = ""; onText(it) }
+            val partial = lastPartial
+            lastPartial = ""
+            if (finalOnError && partial.isNotBlank()) onText(partial)
+            if (!live()) return
             onSpeaking(false)   // an error also ends "he is talking" (some engines never send end-of-speech)
             if (source != null) { releaseSource(); restart(150, fresh = true); return }   // the hand-off failed: the mic takes over
             if (!isSilence(error)) failures++

@@ -23,8 +23,10 @@ fun VoiceSettingsDialog(onClose: () -> Unit) {
     var answer by remember { mutableStateOf(VoiceSettings.answer(context)) }
     var cutIn by remember { mutableStateOf(VoiceSettings.cutIn(context)) }
     var local by remember { mutableStateOf<Boolean?>(null) }
+    var language by remember { mutableStateOf(VoiceSettings.language(context)) }
+    var approveCloud by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { LocalRecognition.check(context) { local = it } }
+    LaunchedEffect(language) { LocalRecognition.check(context, language.recognitionTag) { local = it } }
     AlertDialog(onDismissRequest = onClose, title = { Text("الصوت / Voice") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -32,13 +34,25 @@ fun VoiceSettingsDialog(onClose: () -> Unit) {
                 Row {
                     FilterChip(rec == Recognition.LOCAL, { rec = Recognition.LOCAL; VoiceSettings.setRecognition(context, rec) }, { Text("على الهاتف") })
                     Spacer(Modifier.width(8.dp))
-                    FilterChip(rec == Recognition.CLOUD, { rec = Recognition.CLOUD; VoiceSettings.setRecognition(context, rec) }, { Text("عبر Google") })
+                    FilterChip(rec == Recognition.CLOUD, { if (rec != Recognition.CLOUD) approveCloud = true }, { Text("عبر Google") })
                 }
                 if (rec == Recognition.LOCAL && local == false) TextButton(onClick = {
-                    note = if (LocalRecognition.download(context)) "طلبت من الهاتف تحميل العربية؛ قد يأخذ دقائق." else "هذا الهاتف لا يسمح بتحميلها من هنا."
-                }) { Text("تحميل العربية للهاتف") }
+                    note = if (LocalRecognition.download(context, language.recognitionTag)) "طلبت من الهاتف تحميل اللغة؛ قد يأخذ دقائق." else "هذا الهاتف لا يسمح بتحميلها من هنا."
+                }) { Text("تحميل اللغة للهاتف") }
                 if (note.isNotBlank()) Text(note)
                 Spacer(Modifier.height(8.dp))
+                Text("لغة المحادثة")
+                VoiceSettings.Language.entries.chunked(2).forEach { group ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        group.forEach { option ->
+                            FilterChip(language == option, {
+                                language = option
+                                local = null
+                                VoiceSettings.setLanguage(context, option)
+                            }, { Text(option.label) })
+                        }
+                    }
+                }
                 Text("الأجوبة المسموعة")
                 Row {
                     FilterChip(answer == Answer.FULL, { answer = Answer.FULL; VoiceSettings.setAnswer(context, answer) }, { Text("كاملة") })
@@ -55,4 +69,15 @@ fun VoiceSettingsDialog(onClose: () -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text("إغلاق") } })
+    if (approveCloud) AlertDialog(
+        onDismissRequest = { approveCloud = false },
+        title = { Text("التعرّف عبر الإنترنت") },
+        text = { Text("هالخيار بيرسل صوت الميكروفون لمزوّد التعرّف على الكلام أثناء الاستماع. فيك ترجع لخيار على الهاتف بأي وقت.") },
+        confirmButton = { TextButton(onClick = {
+            rec = Recognition.CLOUD
+            VoiceSettings.setRecognition(context, rec)
+            approveCloud = false
+        }) { Text("موافق، فعّل التعرّف عبر الإنترنت") } },
+        dismissButton = { TextButton(onClick = { approveCloud = false }) { Text("إلغاء") } }
+    )
 }

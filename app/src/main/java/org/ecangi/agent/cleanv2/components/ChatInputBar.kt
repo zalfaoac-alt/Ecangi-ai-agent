@@ -13,6 +13,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
@@ -49,6 +51,11 @@ fun ChatInputBar(
                 }
                 DropdownMenu(expanded = menuOpen && !busy, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("إرفاق ملف") }, onClick = { menuOpen = false; onAttach() })
+                    if (input.isNotBlank() || attachment != null) {
+                        DropdownMenuItem(text = { Text("إملاء صوتي") }, onClick = { menuOpen = false; onVoice() })
+                        if (onTalk != null) DropdownMenuItem(text = { Text("محادثة صوتية") },
+                            onClick = { menuOpen = false; onTalk() })
+                    }
                     if (showBackgroundTaskButton(input, busy)) DropdownMenuItem(
                         text = { Text("مهمة خلفية") }, onClick = { menuOpen = false; onBackgroundTask() })
                 }
@@ -79,7 +86,8 @@ fun ChatInputBar(
                 }
             } else if (showVoiceInput(input) && !listening && attachment == null) {
                 // 🗣 voice conversation: speak, Eagle answers aloud and listens again (tap again to end).
-                if (onTalk != null) IconButton(onClick = onTalk, modifier = Modifier.padding(bottom = 4.dp)) {
+                if (onTalk != null) IconButton(onClick = onTalk, modifier = Modifier.padding(bottom = 4.dp)
+                    .semantics { contentDescription = "Start voice conversation" }) {
                     Text("🗣", color = if (talking) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(

@@ -18,6 +18,12 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     companion object {
         /** Pure: the longest a piece may take before it is treated as stuck (speech ~15 characters/second, ×2 + 4 s). */
         fun deadline(text: String): Long = 4_000L + text.length * 1000L * 2 / 15
+
+        internal fun voiceTag(preferred: String, installed: List<String>): String? {
+            val base = Locale.forLanguageTag(preferred).language
+            return installed.firstOrNull { it.equals(preferred, true) }
+                ?: installed.firstOrNull { Locale.forLanguageTag(it).language == base }
+        }
     }
 
     private val app = context.applicationContext
@@ -32,27 +38,30 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     private var retried = false
     private var failures = 0
     private var turn = ""
+    private var attempt = 0L
+    private var language: VoiceSettings.Language? = null
+    private var closed = false
+    var localeTag: String? = null
+        private set
     var paused = false; private set
-    private val watchdog = Runnable { pieceEnded(current(), failed = true) }
+    private var watchdog: Runnable? = null
 
     override fun onInit(status: Int) { main.post { initialize(status) } }
 
     private fun failedToStart() { initialised = true; isReady = false; if (state.activeId == turn && queue.isNotEmpty()) end(failed = true) }
 
     private fun initialize(status: Int) {
+        if (closed) return
         if (status != TextToSpeech.SUCCESS) { failedToStart(); return }
         val listener = tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String) { main.post { if (utteranceId.startsWith("$turn#")) { started?.invoke(); started = null } } }
+            override fun onStart(utteranceId: String) { main.post { if (utteranceId == current() && state.activeId == turn && !paused) { started?.invoke(); started = null } } }
             override fun onDone(utteranceId: String) { main.post { pieceEnded(utteranceId, failed = false) } }
             @Deprecated("old engines") override fun onError(utteranceId: String) { main.post { pieceEnded(utteranceId, failed = true) } }
             override fun onError(utteranceId: String, errorCode: Int) { main.post { pieceEnded(utteranceId, failed = true) } }
             override fun onStop(utteranceId: String, interrupted: Boolean) = Unit
         })
         if (listener == TextToSpeech.ERROR) { failedToStart(); return }
-        val arabic = tts.setLanguage(arabicLocale())
-        val ok = arabic != TextToSpeech.LANG_MISSING_DATA && arabic != TextToSpeech.LANG_NOT_SUPPORTED
-        val fallback = if (!ok) tts.setLanguage(Locale.getDefault()) else arabic
-        isReady = fallback != TextToSpeech.LANG_MISSING_DATA && fallback != TextToSpeech.LANG_NOT_SUPPORTED
+        isReady = true
         initialised = true
         // The first answer arrived while the engine was still starting: read it now instead of losing it.
         if (state.activeId == turn && queue.isNotEmpty() && index == 0) { if (isReady) play() else end(failed = true) }
@@ -66,46 +75,51 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     }
 
     /** [onStart] once, when the voice is first heard; [onFinished](failed) once, after the last piece (or stop). */
-    fun speak(text: String, onStart: () -> Unit = {}, onFinished: (Boolean) -> Unit = {}) {
-        main.removeCallbacks(watchdog); tts.stop()
-        completion?.let { previous -> completion = null; previous(false) }   // the earlier turn is told it ended
+    fun speak(text: String, onStart: () -> Unit = {}, language: VoiceSettings.Language? = null,
+              onFinished: (Boolean) -> Unit = {}) {
+        if (closed) { onFinished(true); return }
+        stop()
+        this.language = language
         turn = state.begin(); completion = onFinished; started = onStart
         val max = runCatching { TextToSpeech.getMaxSpeechInputLength() }.getOrDefault(4000)
-        queue = SpeechText.chunks(text, minOf(1_000, max - 1)).flatMap { SpeechText.parts(it) }.filter { it.text.isNotBlank() }
-        index = 0; retried = false; failures = 0; paused = false
+        queue = SpeechText.chunks(text, minOf(1_000, max - 1)).flatMap { SpeechText.parts(it, when (language) { VoiceSettings.Language.ENGLISH -> "en"; VoiceSettings.Language.FRENCH -> "fr"; else -> null }) }.filter { it.text.isNotBlank() }
+        index = 0; retried = false; failures = 0; paused = false; localeTag = null
         if (queue.isEmpty() || (initialised && !isReady)) { end(failed = true); return }
         if (initialised) play()   // otherwise initialize() starts it
     }
 
-    private fun current() = "$turn#$index"
+    private fun current() = "$turn#$index#$attempt"
 
     private fun play() {
-        if (paused || index >= queue.size) { if (!paused) end(failures > 0 && failures == queue.size); return }
+        if (paused || index >= queue.size) { if (!paused) end(failures > 0); return }
         val p = queue[index]
-        voiceFor(p.lang)
-        main.removeCallbacks(watchdog); main.postDelayed(watchdog, deadline(p.text))
-        if (tts.speak(p.text, TextToSpeech.QUEUE_FLUSH, null, current()) == TextToSpeech.ERROR) pieceEnded(current(), failed = true)
+        val id = "$turn#$index#${++attempt}"
+        clearWatchdog()
+        watchdog = Runnable { pieceEnded(id, failed = true) }.also { main.postDelayed(it, deadline(p.text)) }
+        if (!voiceFor(p.lang) || tts.speak(p.text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) {
+            main.post { pieceEnded(id, failed = true) }
+        }
     }
 
     private fun pieceEnded(id: String, failed: Boolean) {
         if (id != current() || state.activeId != turn || paused) return   // an old piece, a stopped turn, or paused
-        main.removeCallbacks(watchdog)
+        clearWatchdog()
         if (failed && !retried) { retried = true; play(); return }          // one more try for this piece
         if (failed) { failures++; VoiceMetrics.add(app, VoiceMetrics.Kind.TTS_SEGMENT_FAILED) }
         retried = false; index++; play()
     }
 
     private fun end(failed: Boolean) {
-        main.removeCallbacks(watchdog)
+        clearWatchdog()
         if (state.finish(turn)) { val c = completion; completion = null; started = null; c?.invoke(failed) }
     }
 
     /** Pause keeps the place in the answer; resume continues from the piece that was playing. */
-    fun pause() { if (state.activeId == turn && !paused) { paused = true; main.removeCallbacks(watchdog); tts.stop() } }
+    fun pause() { if (state.activeId == turn && !paused) { paused = true; clearWatchdog(); tts.stop() } }
     fun resume() { if (paused && state.activeId == turn) { paused = false; retried = false; play() } }
 
     fun stop() {
-        main.removeCallbacks(watchdog); paused = false
+        clearWatchdog(); paused = false
         state.stop(); started = null
         val callback = completion
         completion = null
@@ -113,17 +127,25 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         callback?.invoke(false)
     }
 
-    /** A language the phone has no voice for falls back to the Arabic voice (never the previous piece's language). */
-    private fun voiceFor(lang: String) {
-        val locale = when (lang) { "en" -> Locale.US; "fr" -> Locale.FRANCE; else -> arabicLocale() }
-        tts.setLanguage(if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) locale else arabicLocale())
+    private fun clearWatchdog() {
+        watchdog?.let(main::removeCallbacks)
+        watchdog = null
     }
 
-    /** Prefer a Lebanese voice when the installed engine actually supports it. */
-    private fun arabicLocale(): Locale {
-        val lebanese = Locale("ar", "LB")
-        return if (tts.isLanguageAvailable(lebanese) >= TextToSpeech.LANG_COUNTRY_AVAILABLE) lebanese else Locale("ar")
-    }
+    /** Never select a network voice as a side effect of setting the language. */
+    private fun voiceFor(lang: String): Boolean = runCatching {
+        val preferred = when (lang) {
+            "en" -> "en-US"
+            "fr" -> "fr-FR"
+            else -> if (language == VoiceSettings.Language.ARABIC) "ar" else "ar-LB"
+        }
+        val installed = tts.voices.orEmpty().filter { !it.isNetworkConnectionRequired }.sortedByDescending { it.quality }
+        val tag = voiceTag(preferred, installed.map { it.locale.toLanguageTag() }) ?: return false
+        val chosen = installed.first { it.locale.toLanguageTag() == tag }
+        if (tts.setVoice(chosen) != TextToSpeech.SUCCESS) return false
+        localeTag = tag
+        true
+    }.getOrDefault(false)
 
-    fun shutdown() { isReady = false; stop(); tts.shutdown() }
+    fun shutdown() { closed = true; isReady = false; stop(); tts.shutdown() }
 }

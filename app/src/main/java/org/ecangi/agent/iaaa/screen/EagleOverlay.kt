@@ -64,9 +64,8 @@ class EagleOverlay(private val context: Context) {
     private lateinit var stopButton: TextView
     private lateinit var micButton: TextView
     private var mic = Mic.OFF
-    private var micWanted = true
+    private var micWanted = false
     private var running: Job? = null
-    private var pausedForDictation = false
     @Volatile private var alive = false
     private val recognizer = ContinuousRecognizer(context, ::heard, { code ->
         setMic(Mic.OFF); micWanted = false
@@ -87,23 +86,21 @@ class EagleOverlay(private val context: Context) {
     private val bargeIn = org.ecangi.agent.cleanv2.BargeIn { onCutIn() }
     private var cutIn = false
 
-    /** The chat's own dictation needs the microphone: the floating one steps aside, then comes back. */
     @Volatile private var dictating = false
 
     fun pauseForDictation(paused: Boolean): Boolean {
         dictating = paused
-        if (paused) {
-            bargeIn.stop(); main.removeCallbacks(settle); main.removeCallbacks(noise); merge.clear(); cutIn = false   // the chat's dictation takes the mic
-            if (mic == Mic.LISTENING || mic == Mic.COLLECTING) { recognizer.stop(); wake.reset(); setMic(Mic.OFF); pausedForDictation = true; return true }
-        } else if (pausedForDictation) {
-            pausedForDictation = false
-            if (micWanted && !ScreenPolicy.stopped.get() && mic == Mic.OFF) main.postDelayed({ if (mic == Mic.OFF && !dictating) startListening() }, 500)
-        }
-        return false
+        if (!paused) return false
+        val wasListening = mic == Mic.LISTENING || mic == Mic.COLLECTING
+        micWanted = false; bargeIn.stop(); main.removeCallbacks(settle); main.removeCallbacks(noise)
+        merge.clear(); cutIn = false; recognizer.stop(); wake.reset()
+        if (wasListening) setMic(Mic.OFF)
+        voice?.stop()
+        org.ecangi.agent.cleanv2.CallPath.end(context, voice)
+        return wasListening
     }
     private val stopListener: (Boolean) -> Unit = { stopped -> main.post { onStopChanged(stopped) } }
-    private val density = context.resources.displayMetrics.density
-    private fun dp(v: Int) = (v * density).toInt()
+    private fun dp(v: Int) = (v * context.resources.displayMetrics.density).toInt()
 
     /** Two small round buttons at the screen edge (drag to move) and an answer card that never takes touches. */
     fun show() {
@@ -175,6 +172,7 @@ class EagleOverlay(private val context: Context) {
     }
 
     private fun onMicTapped() {
+        if (dictating || org.ecangi.agent.cleanv2.VoiceAudioLease.occupied) return
         when (mic) {
             Mic.COLLECTING -> (merge.take(0, force = true) ?: wake.finishNow())?.let(::dispatch) ?: setMic(Mic.LISTENING)
             Mic.LISTENING -> { micWanted = false; recognizer.stop(); wake.reset(); setMic(Mic.OFF) }
@@ -184,7 +182,7 @@ class EagleOverlay(private val context: Context) {
     }
 
     private fun startListening(from: android.os.ParcelFileDescriptor? = null) {
-        if (!alive || dictating) { from?.let { runCatching { it.close() } }; bargeIn.stop(); return }
+        if (!alive || dictating || org.ecangi.agent.cleanv2.VoiceAudioLease.occupied) { from?.let { runCatching { it.close() } }; bargeIn.stop(); return }
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             showResult("افتح Eagle واسمح له بالميكروفون، ثم اضغط زر الميكروفون هنا."); setMic(Mic.OFF); return
         }
@@ -195,6 +193,7 @@ class EagleOverlay(private val context: Context) {
 
     private var voice: org.ecangi.agent.cleanv2.TtsManager? = null
     private fun speak(text: String, then: () -> Unit) {
+        if (dictating || org.ecangi.agent.cleanv2.VoiceAudioLease.occupied) { then(); return }
         if (cutIn) return   // he is talking: the answer stays on the card, never read over him (nor heard as his words)
         recognizer.stop()   // the microphone never transcribes Eagle's own voice
         // The card shows a preview; the voice reads the whole answer (or its start, if he chose short answers).
@@ -251,6 +250,7 @@ class EagleOverlay(private val context: Context) {
     }
 
     private fun listenForCutIn(echo: Boolean = false) {
+        if (dictating || org.ecangi.agent.cleanv2.VoiceAudioLease.occupied) return
         if (alive && !dictating && !ScreenPolicy.stopped.get() && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) bargeIn.start(echo, handOff = true)
     }
 

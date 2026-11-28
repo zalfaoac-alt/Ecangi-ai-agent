@@ -1,6 +1,4 @@
 package org.ecangi.agent.cleanv2
-import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -63,7 +61,6 @@ fun CleanChatScreen() {
     var busy by remember { mutableStateOf(false) }
     var runningJob by remember { mutableStateOf<Job?>(null) }
     val stopController = remember { StopController() }
-    var voiceActive by remember { mutableStateOf(false) }
     var speaking by remember { mutableStateOf(false) }
     val sourceFlow = remember { AnswerSourceFlow() }
     val sourceLines = remember { mutableStateMapOf<ChatMessage, List<AnswerSourceFlow.Line>>() }
@@ -114,42 +111,31 @@ fun CleanChatScreen() {
             else error = "File import failed"
         }
     }
-    val voiceSession = remember(context) { VoiceInputSession(context, stopController) }
-    val talk = remember(ttsManager) { VoiceConversation(ttsManager, stopController, context) }
-    lateinit var sendFromVoice: () -> Unit
-    fun startVoice() { if (voiceActive) { voiceSession.stop(); voiceActive = false } else voiceSession.start({ voiceActive = it },
-        { input = ContinuousRecognizer.append(input, it); if (talk.active && !busy) talk.heard(input) { if (!busy) { voiceSession.stop(); voiceActive = false; sendFromVoice() } } },
-        { talk.end(); error = VoiceSettings.problem(it) ?: "تعذّر الإدخال الصوتي (رمز $it)" }, onSpeaking = talk::speaking) }
-    var permissionSession by remember { mutableStateOf<String?>(null) }
-    var talkAfterPermission by remember { mutableStateOf(false) }
-    val voicePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (permissionSession == currentSessionId) {
-            if (!it) error = "إذن الميكروفون مطلوب" else if (talkAfterPermission) talk.start { if (!voiceActive) startVoice() } else startVoice()
-        }
-        permissionSession = null; talkAfterPermission = false
-    }
-    fun sendMessage(retry: SendPlan.Failed? = null) {
+    val talk = remember(ttsManager) { VoiceConversation(context, scope, stopController, ttsManager) }
+    val voiceState by talk.state.collectAsState()
+    fun sendMessage(retry: SendPlan.Failed? = null, turn: VoiceTurnState.Turn? = null, voiceText: String? = null) {
         if (busy) return
         val plan = if (retry != null) SendPlan.retry(messages, retry)
-            else SendPlan.fresh(messages, input, selectedAttachment) ?: return
+            else SendPlan.fresh(messages, voiceText ?: input, selectedAttachment.takeIf { turn == null }) ?: return
         val prompt = plan.prompt
         val previous = plan.previous
         val attachment = plan.attachment
-        if (retry == null) { selectedAttachment = null; input = "" }
+        if (retry == null && turn == null) { selectedAttachment = null; input = "" }
         failedSend = null
         error = ""
         followUps = emptyList()
         busy = true
         val sessionId = currentSessionId
         val firstSnapshot = upsertMessages(plan.messages)
-        runningJob = scope.launch {
+        val voiceStyle = turn?.let { VoiceResponse.Preference(VoiceSettings.language(context), VoiceSettings.answer(context)) }
+        runningJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 withContext(Dispatchers.IO) {
                     ChatHistoryManager.saveSessions(context, firstSnapshot)
                 }
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
-                val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = talk.active, channel = "chat-talk")?.let { ChatMessage("assistant", it) } ?: run {
-                val response = withContext(Dispatchers.IO + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = turn != null, channel = "chat-voice-${turn?.session}")?.let { ChatMessage("assistant", it) } ?: run {
+                val response = withContext(Dispatchers.IO + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + (voiceStyle ?: kotlin.coroutines.EmptyCoroutineContext) + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, approvals, FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
                 }
                 val reply = withContext(Dispatchers.Default) {
@@ -159,18 +145,18 @@ fun CleanChatScreen() {
                 reply.lines?.let { sourceLines[reply.message] = it }
                 reply.cited?.let { citedAnswers[reply.message] = it }
                 reply.message }
-                talk.answered(assistant.content, { if (!voiceActive) startVoice() }) { error = readAloudError(ToolLimitEnding.languageOf(prompt)) }
                 val finalSnapshot = upsertMessages(messages + assistant)
                 withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
-                if (!talk.active) scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
+                if (turn != null && voiceStyle != null) talk.answered(turn, VoiceResponse.prepare(assistant.content, voiceStyle.language, voiceStyle.answer == VoiceSettings.Answer.FULL))
+                if (turn == null) scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {
-                if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
-                error = "تم إيقاف الطلب"
+                if (turn == null && currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
+                if (turn == null) error = "تم إيقاف الطلب"
             } catch (e: Exception) {
-                talk.end()
-                if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
+                turn?.let { talk.fail(it, ChatErrorText.forError(e, prompt)) }
+                if (turn == null && currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
                 error = ChatErrorText.forError(e, prompt)
             } finally {
                 stopController.remove("chat")
@@ -179,11 +165,20 @@ fun CleanChatScreen() {
             }
         }
         stopController.register("chat") { runningJob?.cancel() }
+        runningJob?.let { job -> turn?.let { talk.track(it, job) } }
     }
-    sendFromVoice = { sendMessage() }
-    LaunchedEffect(currentSessionId, messages.size, busy) {
+    val voice = rememberChatVoiceControls(currentSessionId, busy, talk, stopController,
+        { input = ContinuousRecognizer.append(input, it) }, { error = it }) { turn, text -> sendMessage(turn = turn, voiceText = text) }
+    (voiceState as? VoiceTurnState.State.Active)?.let { active ->
+        val caption by talk.transcript.collectAsState()
+        val recognition by talk.recognitionLocale.collectAsState()
+        val locale by talk.voiceLocale.collectAsState()
+        VoiceConversationPanel(active.phase, active.problem, caption, recognition, locale, talk::muteOrResume, talk::end)
+    }
+    if (voiceState == VoiceTurnState.State.Idle) {
+    LaunchedEffect(currentSessionId, messages.size, busy, voiceState is VoiceTurnState.State.Idle) {
         val total = messages.size + if (busy) 1 else 0
-        if (total > 0) scroll.animateScrollToItem(total - 1)
+        if (total > 0 && voiceState == VoiceTurnState.State.Idle) scroll.animateScrollToItem(total - 1)
     }
     Scaffold(
         topBar = {
@@ -214,21 +209,10 @@ fun CleanChatScreen() {
                 OutputFilesRow(context, export) { error = it }
                 BackgroundTaskInputs(
                     input = input, onInputChange = { input = it }, busy = busy,
-                    onSend = { if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
-                    auxiliaryBusy = speaking, listening = voiceActive,
+                    onSend = { voice.finishDictation(); sendMessage() }, onNormalStop = { stopController.stopAll() },
+                    auxiliaryBusy = speaking, listening = voice.dictating,
                     onAttach = { fileLauncher.launch("*/*") }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
-                    onVoice = {
-                        if (talk.active) { talk.end(); if (voiceActive) startVoice() }
-                        else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-                            startVoice()
-                        else { permissionSession = currentSessionId; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
-                    },
-                    onError = { error = it }, talking = talk.active,
-                    onTalk = { when {
-                        talk.active -> { talk.end(); if (voiceActive) startVoice() }
-                        context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> talk.start { if (!voiceActive) startVoice() }
-                        else -> { permissionSession = currentSessionId; talkAfterPermission = true; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
-                    } })
+                    onVoice = voice.dictation, onError = { error = it }, onTalk = voice.conversation)
             }
         }
     ) { padding ->
@@ -242,12 +226,14 @@ fun CleanChatScreen() {
             ) {
                 items(messages) { msg ->
                     ChatMessageItem(msg, onSpeak = { spoken ->
-                        if (talk.active) { talk.end(); if (voiceActive) startVoice() }  // one voice at a time; the mic never hears it
+                        voice.finishDictation()
+                        ttsManager.stop()
+                        if (!VoiceAudioLease.acquire(ttsManager)) return@ChatMessageItem
                         speaking = true
-                        stopController.register("tts") { ttsManager.stop(); speaking = false }
+                        stopController.register("tts") { ttsManager.stop(); speaking = false; VoiceAudioLease.release(ttsManager) }
                         val lang = ToolLimitEnding.languageOf(messages.lastOrNull { it.role == "user" }?.content ?: spoken)
                         ttsManager.speak(spoken) { failed ->
-                            speaking = false; stopController.remove("tts")
+                            speaking = false; stopController.remove("tts"); VoiceAudioLease.release(ttsManager)
                             if (failed) error = readAloudError(lang)
                         }
                     },
@@ -269,6 +255,7 @@ fun CleanChatScreen() {
         },
         onDismiss = { showHistory = false }
     )
+    }
     pending?.let { request ->
         ToolApprovalDialog(request, { id, allowed -> approvals.decide(id, allowed) },
             onStop = { stopController.stopAll() })

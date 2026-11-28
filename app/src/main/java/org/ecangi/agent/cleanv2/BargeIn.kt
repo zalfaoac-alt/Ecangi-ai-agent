@@ -73,6 +73,7 @@ class BargeIn(private val onSpeech: () -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     /** Each start is its own session: a late thread from an earlier one can never come back to life. */
     @Volatile private var session = 0
+    @Volatile private var callbackSession = 0
     private val running get() = session != 0
     private var thread: Thread? = null
     /** After a cut-in (Android 13+): the recognizer reads his voice from here, starting ~1 s before he was noticed. */
@@ -91,8 +92,9 @@ class BargeIn(private val onSpeech: () -> Unit) {
     fun start(echo: Boolean = false, handOff: Boolean = false) {
         if (running) return
         if (echo && !AcousticEchoCanceler.isAvailable()) return
-        val mine = (System.nanoTime().toInt() or 1).also { session = it }
+        val mine = (System.nanoTime().toInt() or 1).also { session = it; callbackSession = it }
         fun live() = session == mine
+        fun postSpeech() = main.post { if (callbackSession == mine) onSpeech() }
         thread = Thread({
             val size = maxOf(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), FRAME * 4)
             val rec = runCatching { AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, RATE, AudioFormat.CHANNEL_IN_MONO,
@@ -104,6 +106,7 @@ class BargeIn(private val onSpeech: () -> Unit) {
             val speech = SpeechDetector.open()   // WebRTC VAD: a human voice, not a bang, music or a fan
             val ring = PreRoll(50); val frame = ShortArray(FRAME)
             var out: java.io.OutputStream? = null; var until = 0L; var dropped = 0
+            var detectedWithoutPipe = false
             try {
                 rec.startRecording()
                 while (live()) {
@@ -121,26 +124,39 @@ class BargeIn(private val onSpeech: () -> Unit) {
                     if (vad.feed(db(frame, n), speech?.isSpeech(frame) ?: true)) {
                         if (!live()) break
                         val pipe = if (handOff && Build.VERSION.SDK_INT >= 33) runCatching { ParcelFileDescriptor.createPipe() }.getOrNull() else null
-                        if (pipe == null) { session = 0; main.post(onSpeech); break }
+                        if (pipe == null) { detectedWithoutPipe = true; break }
                         if (Build.VERSION.SDK_INT >= 30) runCatching { android.system.Os.fcntlInt(pipe[1].fileDescriptor, android.system.OsConstants.F_SETFL, android.system.OsConstants.O_NONBLOCK) }
                         stream = pipe[0]; out = ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])
                         runCatching { out.write(ring.drain()) }; until = System.currentTimeMillis() + 15_000
-                        main.post(onSpeech)
+                        postSpeech()
                     }
                 }
             } catch (_: Exception) {
             } finally {
                 runCatching { out?.close() }; runCatching { rec.stop() }; rec.release(); aec?.release(); ns?.release(); speech?.close(); ring.clear()
             }
-            if (live()) session = 0
+            if (live()) { session = 0; if (detectedWithoutPipe) postSpeech() }
         }, "eagle-barge-in").also { it.start() }
     }
 
-    /** Stops listening and gives the microphone back (waits briefly so the recognizer can take it at once). */
-    fun stop() {
+    /** Cancel callbacks immediately. Wait for native audio release away from the main thread. */
+    fun stop(onReleased: (() -> Unit)? = null) {
         session = 0
-        runCatching { thread?.join(300) }
-        thread = null
-        stream?.let { runCatching { it.close() } }; stream = null
+        callbackSession = 0
+        stream?.let { runCatching { it.close() } }
+        stream = null
+        val worker = thread
+        if (worker == null || !worker.isAlive) {
+            thread = null
+            onReleased?.invoke()
+        } else if (onReleased != null) {
+            Thread({
+                worker.join()
+                main.post {
+                    if (thread === worker) thread = null
+                    onReleased()
+                }
+            }, "eagle-barge-release").start()
+        }
     }
 }
