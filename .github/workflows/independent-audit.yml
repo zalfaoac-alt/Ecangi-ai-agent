@@ -26,10 +26,10 @@ jobs:
       - name: Semgrep community static analysis
         id: semgrep
         run: |
-          docker pull semgrep/semgrep:1.127.0
-          docker image inspect semgrep/semgrep:1.127.0 --format '{{json .RepoDigests}}' > audit-results/semgrep-image.txt
-          docker run --rm --entrypoint semgrep semgrep/semgrep:1.127.0 --version > audit-results/semgrep-version.txt
-          docker run --rm -v "$PWD:/src:ro" -v "$PWD/audit-results:/reports" -w /src --entrypoint semgrep semgrep/semgrep:1.127.0 scan --config p/kotlin --config p/security-audit --metrics=off --disable-version-check --strict --error --verbose --json --output /reports/semgrep.json app/src/main
+          docker pull semgrep/semgrep:1.187.0
+          docker image inspect semgrep/semgrep:1.187.0 --format '{{json .RepoDigests}}' > audit-results/semgrep-image.txt
+          docker run --rm --entrypoint semgrep semgrep/semgrep:1.187.0 --version > audit-results/semgrep-version.txt
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/audit-results:/reports" -w /src --entrypoint semgrep semgrep/semgrep:1.187.0 scan --config p/kotlin --config p/security-audit --metrics=off --disable-version-check --strict --error --verbose --json --output /reports/semgrep.json app/src/main
       - name: Extract Semgrep diagnostic evidence
         if: always()
         run: |
