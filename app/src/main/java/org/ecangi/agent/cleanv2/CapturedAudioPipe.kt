@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2
 
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.Os
@@ -28,7 +29,9 @@ internal class CapturedAudioPipe private constructor(
     fun write(pcm: ByteArray) {
         val fd = write.fileDescriptor
         try {
-            Os.fcntlInt(fd, OsConstants.F_SETFL, OsConstants.O_NONBLOCK)
+            if (Build.VERSION.SDK_INT >= 30) {
+                Os.fcntlInt(fd, OsConstants.F_SETFL, OsConstants.O_NONBLOCK)
+            } else error("Nonblocking recorded audio needs Android API 30")
             val ready = StructPollfd().apply { this.fd = fd; events = OsConstants.POLLOUT.toShort() }
             var sent = 0
             while (!closed.get() && sent < pcm.size) {

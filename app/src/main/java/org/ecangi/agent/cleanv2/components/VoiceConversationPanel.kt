@@ -25,7 +25,7 @@ internal fun VoiceConversationPanel(
     voice: String?,
     onMute: () -> Unit,
     onEnd: () -> Unit,
-    onInterrupt: () -> Unit = {},
+    onInterrupt: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showTranscript by remember { mutableStateOf(false) }
