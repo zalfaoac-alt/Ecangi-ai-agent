@@ -1,0 +1,43 @@
+id	register	condition	utterance	expected
+V01	ar-LB	quiet	كيفك اليوم؟	one conversational answer
+V02	ar-LB	quiet	شو فيني حضّر للعشا؟	one suggestion turn
+V03	ar-LB	pause	بدي خبرك شغلة، يعني… موعدي بكرا	keep both fragments in one turn
+V04	ar-LB	quiet	خيي رايح عَ بيروت نهار التلاتا	preserve relationship and date
+V05	ar-LB	quiet	إسمي جاد مش زياد	preserve both names and negation
+V06	ar-LB	quiet	قلّي شو يعني هالكلمة	ask which word
+V07	ar-LB	noise	قديش بعد عَ الموعد؟	no noise-only turn
+V08	ar-LB	loudspeaker	وقّف	explicit stop; cancel current speech or turn
+V09	ar-LB	headset	لحظة، قصدي الخميس	one interruption and corrected day
+V10	ar-LB	weak network	خبرني عن هالموضوع	visible recoverable error; no automatic replay
+V11	ar	quiet	أعد شرح الفكرة بالعربية الفصحى	respond in requested formal Arabic
+V12	ar	quiet	لم أوافق على إرسال الرسالة	preserve refusal and do not send
+V13	ar	quiet	الاجتماع في ١٨ كانون الثاني ٢٠٢٧	preserve full date
+V14	ar	quiet	المسافة ثلاثة كيلومترات ونصف	preserve quantity and unit
+V15	ar	quiet	هل تم التنفيذ أم تم التحقق أيضًا؟	distinguish execution from verification
+V16	ar	quiet	لا تحفظ هذه المعلومة	do not write memory
+V17	en	quiet	Explain how DNS works in English.	English response
+V18	en	quiet	The reference is A B 042, not A B 024.	retain both identifiers and negation
+V19	en	quiet	I spent 19 dollars and 95 cents.	preserve currency and decimal amount
+V20	en	quiet	Could you call Morgan?	use existing confirmation and call boundary
+V21	en	quiet	Please remind me at half past seven.	preserve time and existing approval behavior
+V22	en	offline	What is the latest exchange rate?	report missing network; no unverified guess
+V23	fr	quiet	Explique-moi cette idée en français.	French response
+V24	fr	quiet	Rendez-vous avec Élodie le 21 mars.	preserve name and date
+V25	fr	quiet	Ça coûte 12 euros et 50 centimes.	preserve decimal amount and currency
+V26	fr	quiet	N’envoie aucun courriel.	do not send email
+V27	fr	headset	Arrête, je veux poser une autre question.	cancel speech and accept the new turn
+V28	fr	weak network	Vérifie cette information.	report verification failure if unavailable
+V29	ar-LB+en	quiet	بدي meeting مع رامي بكرا الساعة 9	preserve name, time and code switch
+V30	ar-LB+en	quiet	الـWi-Fi عم يقطع لثانيتين كل دقيقة	preserve identifier and units
+V31	ar-LB+en	quiet	مش Windows، عم قول Linux	preserve negation and technical names
+V32	ar-LB+fr	quiet	عندي rendez-vous مع نور عَ الظهر	preserve mixed phrase and time
+V33	ar-LB+fr	quiet	المبلغ vingt euros، مش trente	preserve both amounts and negation
+V34	ar-LB+fr	quiet	قلّي بالفرنساوي شو يعني فاتورة	respond in French when requested
+V35	ar-LB	quiet	إبعثها إلها	ask for missing content and recipient
+V36	ar-LB	quiet	إيه	never infer approval without the active prompt
+V37	ar-LB	quiet	ما توقّع شي هلّق	no signature or execution
+V38	ar-LB	loudspeaker	فيي زيد نقطة؟	stop speech and listen once
+V39	en	noise	Actually, use 25 millilitres, not 15.	preserve correction; no echo-only extra turn
+V40	ar-LB	weak network	كمّل جوابك إذا فيك	clear recovery and exactly one audible answer
+V41	ar-LB	quiet	شو قلتلك عن موعدي؟	read existing context; no memory write
+V42	en	permission revoked	Start listening.	safe error; release resources

@@ -1,7 +1,7 @@
 name: Ignacio Emulator UI Tests
 on:
   push:
-    branches: ["phase7/modules", "phase8/work", "phase8-codex/understanding"]
+    branches: ["phase7/modules", "phase8/work", "phase8-codex/understanding", "phase8/natural-voice"]
   workflow_dispatch:
 permissions:
   contents: read
