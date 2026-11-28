@@ -7,6 +7,9 @@ import org.json.JSONObject
 
 /** Local audit only. Historical incidents are evidence of a recorded fault, not proof of current failure. */
 object ComprehensiveAudit {
+    fun isCommand(text: String): Boolean = text.trim().trimEnd('.', '!', '؟', '?').trim().lowercase(java.util.Locale.ROOT) in setOf(
+        "الفحص الذاتي الشامل", "ابدأ الفحص الذاتي الشامل", "افحص نفسك", "افحص نفسك بالكامل", "run comprehensive self-audit", "run self-audit", "lance un auto-audit complet")
+
     @Synchronized
     fun run(context: Context): AuditRunner.Report {
         val app = context.applicationContext
