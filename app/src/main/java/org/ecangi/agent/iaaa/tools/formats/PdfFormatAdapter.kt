@@ -1,31 +1,121 @@
 package org.ecangi.agent.iaaa.tools.formats
 
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageTree
 import com.tom_roush.pdfbox.text.PDFTextStripper
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import org.ecangi.agent.iaaa.tools.PdfOcrRequest
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
+import java.io.Writer
 
 class PdfFormatAdapter : FileFormatAdapter {
-    private val maxBytes = 20L * 1024 * 1024
-    private val maxPages = 50
+    override fun supports(file: File): Boolean = file.extension.equals("pdf", ignoreCase = true)
 
-    override fun supports(file: File): Boolean =
-        file.extension.equals("pdf", ignoreCase = true)
+    override suspend fun extractText(file: File): String = inspect(file, null).let {
+        it.text + partialNote(it.total, MAX_PAGES)
+    }
 
-    override suspend fun extractText(file: File): String {
-        require(file.exists()) { "file not found: ${file.name}" }
-        require(file.length() <= maxBytes) {
-            "file too large (max 20MB): ${file.length()} bytes"
+    internal data class Reading(
+        val text: String,
+        val total: Int,
+        val local: List<Int>,
+        val scanned: List<Int>,
+        val unread: List<Int>,
+        val truncated: Boolean,
+        val visionStatus: String?
+    ) {
+        fun coverage(): JSONObject = JSONObject().put("total_pages", total)
+            .put("text_pages", JSONArray(local)).put("ocr_pages", JSONArray(scanned))
+            .put("unread_pages", JSONArray(unread))
+            .put("text_truncated", truncated)
+            .also {
+                if (visionStatus != null) it.put("ocr_status", visionStatus)
+                if (total > MAX_PAGES) it.put("unread_after_page", MAX_PAGES)
+            }
+    }
+
+    internal suspend fun inspect(file: File, ocr: (suspend (Int) -> String?)?): Reading {
+        require(file.isFile) { "file not found: ${file.name}" }
+        require(file.length() <= MAX_BYTES) { "file too large (max 20MB): ${file.length()} bytes" }
+        val local = mutableListOf<Int>()
+        val scanned = mutableListOf<Int>()
+        val unread = mutableListOf<Int>()
+        val text = StringBuilder()
+        var truncated = false
+        var attempts = 0
+        var visionStatus: String? = null
+        val total = PDDocument.load(file).use { document ->
+            val count = document.numberOfPages
+            for (index in 0 until minOf(count, MAX_PAGES)) {
+                currentCoroutineContext().ensureActive()
+                val number = index + 1
+                val page = PageText()
+                SinglePageText(document.getPage(index)).writeText(document, page)
+                val localText = page.text.toString()
+                val content = when {
+                    localText.isNotBlank() -> localText.also { local += number; truncated = truncated || page.truncated }
+                    ocr == null -> null.also { visionStatus = "owner_read_request_required" }
+                    visionStatus == "unavailable" -> null
+                    attempts >= PdfOcrRequest.Budget.MAX_PAGES -> null.also { visionStatus = "page_limit" }
+                    else -> {
+                        attempts++
+                        try {
+                            val observation = ocr(number)
+                            if (observation == null) visionStatus = "page_limit"
+                            observation?.trim()?.takeIf { it.isNotBlank() }?.also { scanned += number }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            visionStatus = "unavailable"
+                            null
+                        }
+                    }
+                }
+                if (content == null) unread += number
+                else {
+                    val label = if (number in scanned) "Page $number / OCR (unverified)" else "Page $number"
+                    val section = "\n[$label]\n$content"
+                    val room = TEXT_LIMIT - text.length
+                    if (section.length > room) truncated = true
+                    text.append(section.take(room))
+                }
+            }
+            count
         }
-        return PDDocument.load(file).use { doc ->
-            PDFTextStripper().apply {
-                startPage = 1
-                endPage = minOf(doc.numberOfPages, maxPages)
-            }.getText(doc) + partialNote(doc.numberOfPages, maxPages)
+        return Reading(text.toString().trim(), total, local, scanned, unread, truncated, visionStatus)
+    }
+
+    /** Process just the selected page using PDFBox's page-level API instead of traversing the tree per page. */
+    private class SinglePageText(private val page: PDPage) : PDFTextStripper() {
+        init { startPage = 0 }
+        override fun processPages(pages: PDPageTree) {
+            if (page.hasContents()) processPage(page)
         }
     }
 
+    private class PageText : Writer() {
+        val text = StringBuilder()
+        var truncated = false
+        override fun write(buffer: CharArray, offset: Int, count: Int) {
+            val available = minOf(count, TEXT_LIMIT - text.length)
+            text.append(buffer, offset, available)
+            if (available < count) truncated = true
+        }
+        override fun flush() = Unit
+        override fun close() = Unit
+    }
+
     companion object {
-        /** Audit PDF-02: a long PDF must say it was read only in part, so the answer never claims the whole file. */
+        private const val MAX_BYTES = 20L * 1024 * 1024
+        private const val MAX_PAGES = 50
+        private const val TEXT_LIMIT = 100_000
+
+        /** Audit PDF-02: retain the existing disclosure when some pages were beyond the text limit. */
         internal fun partialNote(total: Int, read: Int): String =
             if (total <= read) "" else "\n\n[Only pages 1–$read of $total were read. Tell the owner the rest was not read.]"
     }

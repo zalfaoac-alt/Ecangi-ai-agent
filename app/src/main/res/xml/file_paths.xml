@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the agent's output folder can be shared with other apps (Share a CV PDF to WhatsApp or e-mail). -->
+<!-- Only authored outputs can be shared. Files imported by the owner stay outside these roots. -->
 <paths>
     <files-path name="outputs" path="agent_outputs/" />
+    <files-path name="created_documents" path="documents/created/" />
 </paths>

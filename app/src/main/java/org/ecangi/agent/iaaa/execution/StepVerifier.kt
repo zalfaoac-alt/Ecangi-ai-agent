@@ -30,6 +30,8 @@ object StepVerifier {
             "read_web_page" -> if (json == null || json.isNull("sourceId") || json.optString("sourceId").isBlank()) Verdict(false, "page not read") else ok("page read")
             "arithmetic" -> if (Regex("-?\\d").containsMatchIn(out)) ok("computed") else Verdict(false, "no number in the result")
             "save_to_file" -> if (json?.optBoolean("saved") == true) ok("file saved") else Verdict(false, "no confirmation that the file was saved")
+            "create_document" -> if (proves(tool, json)) ok("document saved and checked")
+                else Verdict(false, "no confirmation of a saved and verified document")
             else -> when {
                 json?.optBoolean("ok", true) == false || json?.has("error") == true -> Verdict(false, json!!.optString("error").ifBlank { "the tool said it failed" })
                 proves(tool, json) -> ok("the tool returned the saved result")
@@ -46,6 +48,7 @@ object StepVerifier {
         "remind_at", "schedule_daily" -> j.optString("id").isNotBlank()
         "cancel_schedule" -> j.optBoolean("cancelled") || j.optString("id").isNotBlank() && j.optBoolean("ok")
         "project_update" -> j.optBoolean("saved") || j.optString("project").isNotBlank() && j.optBoolean("ok")
+        "create_document" -> j.opt("saved") == true && j.opt("verified") == true
         "photos_copy" -> j.optInt("copied") > 0
         "photos_move" -> j.optInt("moved") > 0
         "photos_edit" -> j.optLong("new_id") > 0
