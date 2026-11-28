@@ -1,21 +1,33 @@
 package org.ecangi.agent.e2e
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.ecangi.agent.cleanv2.CleanChatActivity
 import org.ecangi.agent.iaaa.BackgroundTaskStore
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
+@OptIn(ExperimentalTestApi::class)
 class BackgroundTaskEndToEndTest : InstrumentationBase() {
-    @get:org.junit.Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+    // Queue recomposition after worker completions so Compose's test clock runs it on main.
+    @get:org.junit.Rule(order = 2)
+    val compose = createAndroidComposeRule<CleanChatActivity>(effectContext = StandardTestDispatcher())
 
     private fun awaitText(text: String, timeout: Long = 120_000L) {
         compose.waitUntil(timeout) {
@@ -23,16 +35,25 @@ class BackgroundTaskEndToEndTest : InstrumentationBase() {
         }
     }
     private fun createFromUi(lines: String) {
-        compose.onNodeWithText("Message Eagle...").performTextInput(lines)
+        // Enter the plan through the editor's semantics without opening a competing IME session.
+        val editor = compose.onNode(hasSetTextAction())
+        editor.performSemanticsAction(SemanticsActions.SetText) { setText ->
+            assertTrue("The chat editor rejected the background plan", setText(AnnotatedString(lines)))
+        }
+        awaitText(lines)
+        editor.assertTextEquals(lines)
+        val create = compose.onNodeWithText("مهمة خلفية")
+        create.assertIsDisplayed().assertIsEnabled()
         EmulatorEvidence.capture("01_three_line_plan_entered")
-        compose.onNodeWithText("مهمة خلفية").performClick()
+        create.performClick()
         EmulatorEvidence.capture("02_task_created")
     }
 
     @Test fun threeStepBackgroundTaskCompletesWithCheckpointTimestamps() {
         useFake(FakeModelProvider.Mode.FACT)
         val unique = "TASK-COMPLETE-${System.nanoTime()}"
-        createFromUi("$unique A\n$unique B\n$unique C")
+        val instructions = listOf("$unique A", "$unique B", "$unique C")
+        createFromUi(instructions.joinToString("\n"))
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
         val store = BackgroundTaskStore(app.filesDir)
         try {
@@ -53,6 +74,7 @@ class BackgroundTaskEndToEndTest : InstrumentationBase() {
         awaitText("اكتملت:")
         EmulatorEvidence.capture("04_completed_panel_with_times")
         val task = store.list().first { it.steps.first().instruction.startsWith(unique) }
+        assertEquals(instructions, task.steps.map { it.instruction })
         assertEquals(3, task.steps.count { it.completedAt != null })
     }
 
@@ -61,8 +83,9 @@ class BackgroundTaskEndToEndTest : InstrumentationBase() {
         val unique = "TASK-STOP-${System.nanoTime()}"
         createFromUi("$unique A\n$unique B\n$unique C")
         awaitText(unique)
+        awaitText("إيقاف")
         EmulatorEvidence.capture("03_active_task_in_panel")
-        compose.onNodeWithText("إيقاف").performClick()
+        compose.onNodeWithText("إيقاف").assertIsDisplayed().assertIsEnabled().performClick()
         awaitText("تم إيقاف المهمة")
         awaitText("المهام الموقوفة")
         EmulatorEvidence.capture("04_stop_confirmed_and_cancelled")
