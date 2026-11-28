@@ -45,4 +45,22 @@ class GoalStoreTest {
         assertEquals("Other goal", store.get("H")!!.text)
         assertTrue(store.repair(listOf(task("a", State.QUEUED, 2))).isEmpty())
     }
+
+    /** PR #8 A-04/A-06 + review: rebuild uses the metadata saved with the tasks; an old version never overwrites a newer one;
+     *  confirming needs the current version in REVIEW; a REVIEW goal is listed once. */
+    @Test fun recoveryAndConfirmationAreVersionSafe() {
+        val store = GoalStore(File(tmp.root, "g3.json"))
+        val meta = """{"text":"Finance file","criteria":"offer signed","reasons":["v2: bank refused"],"created":7}"""
+        store.repair(listOf(task("a", State.COMPLETED, 2).copy(goalMetadata = meta)))
+        val g = store.get("G")!!
+        assertEquals("offer signed", g.criteria); assertEquals(7L, g.created); assertTrue(g.reasons.first() == "v2: bank refused")
+        assertEquals(2, store.save(g.copy(version = 1, text = "stale")).version)
+        assertEquals("Finance file", store.get("G")!!.text)
+        store.save(g.copy(status = Status.REVIEW))
+        assertEquals(1, store.all().count { it.id == "G" })
+        assertFalse(store.confirm("G", 1, listOf(task("a", State.COMPLETED, 2))))
+        assertFalse(store.confirm("G", 2, listOf(task("a", State.COMPLETED, 2), task("n", State.QUEUED, 3))))
+        assertTrue(store.confirm("G", 2, listOf(task("a", State.COMPLETED, 2))))
+        assertEquals(Status.DONE, store.get("G")!!.status)
+    }
 }

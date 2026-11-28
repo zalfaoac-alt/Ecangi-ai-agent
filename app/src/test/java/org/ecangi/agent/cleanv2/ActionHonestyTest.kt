@@ -96,4 +96,13 @@ class ActionHonestyTest {
         assertTrue(ActionHonesty.claimedKinds("ما بعتتلو شي").isEmpty())
         assertTrue(ActionHonesty.claimedKinds("Here is a sentence about it.").isEmpty())
     }
+
+    /** PR #8 A-02: an opened message window is not proof of sending — said as "not proven", not as "did not happen". */
+    @Test fun anOpenedMessageIsNotProofOfSending() {
+        val composed = rec("compose_message", true, """{"opened":"whatsapp"}""")
+        val c = ActionHonesty.check(listOf(composed), "بعتتلو الرسالة", "ar", asked = true)!!
+        assertTrue(c.text.contains("لا دليل على أن «إرسال» حصل")); assertFalse(c.text.contains("لم تنجح أي عملية"))
+        val none = ActionHonesty.check(listOf(savedOk), "Sent!", "en", asked = true)!!
+        assertTrue(none.text.contains("no such action succeeded"))
+    }
 }

@@ -34,7 +34,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
                     val goalId: String = "", val priority: Int = TaskOrder.NORMAL, val dependsOn: List<String> = emptyList(),
                     val deadline: Long? = null,
                     /** He confirmed a result that had no independent proof, so tasks after it may start (audit T7-002). */
-                    val resultConfirmed: Boolean = false, val planVersion: Int = 1) {
+                    val resultConfirmed: Boolean = false, val planVersion: Int = 1, val goalMetadata: String = "") {
         val current: Step? get() = steps.getOrNull(next)
     }
 
@@ -43,6 +43,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         const val MAX_OUTPUT = 2000
         const val MAX_AUDIT = 200
         const val MAX_FINISHED = 30
+        const val GOAL_RETENTION = 90L * 24 * 60 * 60_000
         private val LOCK = Any()
         fun clean(text: String, max: Int) = if (SecretFilter.isSecret(text)) "[hidden: looked like a secret]" else text.take(max)
     }
@@ -65,7 +66,11 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
     /** Finished tasks beyond the last MAX_FINISHED are dropped, except those a live task still depends on (audit T7-001). */
     private fun prune(all: List<Task>): List<Task> {
         val needed = all.filterNot { it.state.terminal }.flatMap { it.dependsOn }.toSet()
-        val done = all.filter { it.state.terminal && it.id !in needed }
+        val latest = all.filter { it.goalId.isNotBlank() }.groupBy { it.goalId }.mapValues { (_, ts) -> ts.maxOf { it.planVersion } }
+        val old = now() - GOAL_RETENTION
+        // Evidence of a goal's current plan is kept (repair and review need it), but not forever and not for replaced plans.
+        val done = all.filter { it.state.terminal && it.id !in needed &&
+            (it.goalId.isBlank() || it.planVersion < (latest[it.goalId] ?: 0) || it.updated < old) }
         return all - done.dropLast(MAX_FINISHED).toSet()
     }
 
@@ -76,7 +81,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
      * his approval ([needsApproval]); a cut in the middle leaves either the whole plan or nothing.
      */
     fun createAll(specs: List<Spec>, ownerText: String, goalId: String, version: Int, deadline: Long?,
-                  needsApproval: (Task) -> Boolean): List<Task> = replacePlan(specs, ownerText, goalId, version, deadline, needsApproval)!!
+                  needsApproval: (Task) -> Boolean): List<Task> = replacePlan(specs, ownerText, goalId, version, deadline, needsApproval = needsApproval)!!
 
     /**
      * Re-audit R-T7-01: replanning is ONE locked transaction — refused (null) if a step of the goal is running or its
@@ -84,16 +89,17 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
      * so the worker (same lock) can never start a step of a replaced plan.
      */
     fun replacePlan(specs: List<Spec>, ownerText: String, goalId: String, version: Int, deadline: Long?,
-                    needsApproval: (Task) -> Boolean): List<Task>? = synchronized(LOCK) {
+                    goalMetadata: String = "", needsApproval: (Task) -> Boolean): List<Task>? = synchronized(LOCK) {
         require(specs.isNotEmpty() && specs.all { it.steps.size in 1..MAX_STEPS })
         val current = read()
+        if (current.any { it.goalId == goalId && goalId.isNotBlank() && it.planVersion >= version }) return@synchronized null
         val old = current.filter { it.goalId == goalId && goalId.isNotBlank() && !it.state.terminal }
         if (old.any { it.state == State.RUNNING || it.state == State.OUTCOME_UNKNOWN }) return@synchronized null
         val kept = current.map { c -> if (c in old) move(c, Event.CANCEL, "replaced by plan v$version") ?: c else c }
         val t = now(); val ids = specs.map { UUID.randomUUID().toString() }
         val made = specs.mapIndexed { i, s ->
             val task = Task(ids[i], clean(s.goal, 500), clean(ownerText, 2000), State.CREATED, s.steps, created = t, updated = t,
-                goalId = goalId, priority = s.priority, dependsOn = s.after.map { ids[it] }, deadline = deadline, planVersion = version)
+                goalId = goalId, priority = s.priority, dependsOn = s.after.map { ids[it] }, deadline = deadline, planVersion = version, goalMetadata = goalMetadata)
             val planned = move(task, Event.PLAN_READY, "${s.steps.size} steps, plan v$version") ?: error("plan refused")
             val needs = needsApproval(planned)
             move(planned, if (needs) Event.NEEDS_APPROVAL else Event.QUEUE, if (needs) "plan shown to the owner" else "reading only") ?: planned
@@ -108,6 +114,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
     fun apply(id: String, event: Event, detail: String = "", guard: (Task) -> Boolean = { true }, edit: (Task) -> Task = { it }): Task? = synchronized(LOCK) {
         val list = read().toMutableList()
         val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@synchronized null
+        if (event == Event.START && !TaskOrder.ready(list[i], list)) return@synchronized null
         if (!guard(list[i])) return@synchronized null   // e.g. the step is no longer this worker's (lease)
         val moved = move(edit(list[i]), event, detail, from = list[i].state) ?: return@synchronized null
         list[i] = moved; write(list); moved
@@ -123,6 +130,9 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
 
     fun delete(id: String): Boolean = synchronized(LOCK) {
         val before = read()
+        val target = before.firstOrNull { it.id == id }
+        if (target != null && target.goalId.isNotBlank() &&
+            target.planVersion >= before.filter { it.goalId == target.goalId }.maxOf { it.planVersion }) return@synchronized false
         if (before.any { !it.state.terminal && id in it.dependsOn }) return@synchronized false   // a live task still needs it
         val after = before.filterNot { it.id == id && it.state.terminal }
         if (after.size == before.size) false else { write(after); true }
@@ -146,7 +156,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         .put("next", t.next).put("approvedAt", t.approvedAt).put("retryAt", t.retryAt).put("lease", t.lease).put("leaseAt", t.leaseAt)
         .put("created", t.created).put("updated", t.updated).put("report", t.report).put("approvedPlan", t.approvedPlan)
         .put("goalId", t.goalId).put("priority", t.priority).put("deadline", t.deadline).put("dependsOn", JSONArray(t.dependsOn))
-        .put("confirmed", t.resultConfirmed).put("planVersion", t.planVersion)
+        .put("confirmed", t.resultConfirmed).put("planVersion", t.planVersion).put("goalMetadata", t.goalMetadata)
         .put("steps", JSONArray().apply { t.steps.forEach { s -> put(JSONObject().put("id", s.id).put("title", s.title).put("tool", s.tool)
             .put("args", s.args).put("check", s.check).put("state", s.state.name).put("attempts", s.attempts)
             .put("output", s.output).put("verified", s.verified).put("approvedAt", s.approvedAt).put("approvedHash", s.approvedHash)) } })
@@ -168,6 +178,6 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
                 e.getString("from"), e.getString("to"), e.optString("detail")) } }, o.optString("report"), o.optString("approvedPlan"),
             o.optString("goalId"), o.optInt("priority", TaskOrder.NORMAL),
             (o.optJSONArray("dependsOn") ?: JSONArray()).let { d -> (0 until d.length()).map { d.getString(it) } }, o.long("deadline"),
-            o.optBoolean("confirmed"), o.optInt("planVersion", 1))
+            o.optBoolean("confirmed"), o.optInt("planVersion", 1), o.optString("goalMetadata"))
     }
 }

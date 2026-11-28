@@ -40,8 +40,8 @@ object ActionHonesty {
             Regex("compose_message|dial|photos_share|screen_(?:tap|type)")),
         SAVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?حفظت\\p{L}{0,4}|saved|enregistr\\p{L}*|7fazt\\p{L}{0,4})(?!\\p{L})"),
             Regex("save_to_file|project_update|remember|photos_edit|photos_copy|add_calendar_event")),
-        MOVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?نقلت\\p{L}{0,4}|moved|déplac\\p{L}*)(?!\\p{L})"), Regex("photos_move|photos_copy|screen_(?:tap|type)")),
-        DELETE(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:حذفت|مسحت)\\p{L}{0,4}|deleted|supprim\\p{L}*)(?!\\p{L})"), Regex("photos_trash|cancel_schedule|screen_(?:tap|type)")),
+        MOVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?نقلت\\p{L}{0,4}|moved|déplac\\p{L}*)(?!\\p{L})"), Regex("photos_move")),
+        DELETE(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:حذفت|مسحت)\\p{L}{0,4}|deleted|supprim\\p{L}*)(?!\\p{L})"), Regex("photos_trash|cancel_schedule")),
         SCHEDULE(Regex("(?iu)(?<!\\p{L})[وف]?(?:scheduled|programm\\p{L}*|ذك[ّ]?رتك|ضبطت)(?!\\p{L})"),
             Regex("remind_at|schedule_daily|set_alarm|set_timer|add_calendar_event|task_start|goal_plan"))
     }
@@ -62,11 +62,12 @@ object ActionHonesty {
         val actions = records.filter { ExecutionPolicy.consequential(it.name) }
         val actionContext = asked || actions.isNotEmpty()
         // Kinds of action the answer claims but that no action of that kind backs (a failed one counts as not done).
-        val missing = if (!actionContext) emptyList() else claimedKinds(answer).filter { k ->
-            actions.none { r -> k.tools.containsMatchIn(r.name) && StepVerifier.verify(r.name, r.success, r.output).status != Status.FAILED } }
+        fun of(k: Kind) = actions.filter { k.tools.matches(it.name) }.map { StepVerifier.verify(it.name, it.success, it.output).status }
+        // Kinds the answer claims that no PROVEN action of that kind backs; "ran but unproven" is told apart from "none".
+        val missing = if (!actionContext) emptyList() else claimedKinds(answer).filter { k -> of(k).none { it == Status.VERIFIED } }
         val lines = mutableListOf<String>()
         if (claimed && asked && actions.isEmpty()) lines += noAction(lang)
-        else missing.forEach { lines += noKind(it, lang) }
+        else missing.forEach { k -> lines += if (of(k).any { it == Status.EXECUTED }) unprovenKind(k, lang) else noKind(k, lang) }
         val items = unproven(records).filter { it.status == Status.FAILED || it.status == Status.PARTIAL || claimed }
         items.forEach { lines += line(it, lang) }
         if (lines.isEmpty()) return null
@@ -74,10 +75,20 @@ object ActionHonesty {
             contradicts = lines.size > items.size || (claimed && items.any { it.status == Status.FAILED || it.status == Status.PARTIAL }))
     }
 
-    private fun noKind(k: Kind, lang: String): String {
-        val what = when (k) { Kind.SEND -> listOf("إرسال", "sent", "envoi"); Kind.SAVE -> listOf("حفظ", "saved", "enregistrement")
+    private fun what(k: Kind) = when (k) { Kind.SEND -> listOf("إرسال", "sent", "envoi"); Kind.SAVE -> listOf("حفظ", "saved", "enregistrement")
             Kind.MOVE -> listOf("نقل", "moved", "déplacement"); Kind.DELETE -> listOf("حذف", "deleted", "suppression")
             Kind.SCHEDULE -> listOf("جدولة/تذكير", "scheduled", "programmation") }
+
+    /** Something of that kind ran but nothing proves the result (e.g. a message window opened; he presses Send). */
+    private fun unprovenKind(k: Kind, lang: String): String { val what = what(k)
+        return when (lang) {
+            "ar" -> "? الجواب يقول إن «${what[0]}» تمّ؛ نُفّذت خطوة من هذا النوع لكن لا دليل على أن «${what[0]}» حصل فعلاً — تحقّق بنفسك."
+            "fr" -> "? La réponse affirme un(e) ${what[2]} ; une action de ce type a eu lieu, sans preuve du résultat — vérifiez."
+            else -> "? The answer says something was ${what[1]}; an action of that kind ran, but nothing proves it happened — please check."
+        }
+    }
+
+    private fun noKind(k: Kind, lang: String): String { val what = what(k)
         return when (lang) {
             "ar" -> "✗ الجواب يقول إن «${what[0]}» تمّ، لكن لم تنجح أي عملية ${what[0]} في هذا الرد."
             "fr" -> "✗ La réponse affirme un(e) ${what[2]}, mais aucune action de ce type n'a réussi."

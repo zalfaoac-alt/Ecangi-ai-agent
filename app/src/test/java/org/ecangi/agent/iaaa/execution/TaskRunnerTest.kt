@@ -189,4 +189,14 @@ class TaskRunnerTest {
         assertEquals(ExecutionStore.StepState.PARTIAL, t.steps[0].state); assertEquals(false, t.steps[0].verified)
         assertEquals(Outcome.FAILED, out); assertTrue(StepVerifier.report(t).contains("◐ 1."))
     }
+
+    /** PR #8 A-05: after a partial step nothing further runs. */
+    @Test fun nothingRunsAfterAPartialStep() = runBlocking {
+        val id = queued("photos_move", "web_search")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, now = 5))
+        assertEquals(Outcome.FAILED, TaskRunner.advance(store, id, "w", present, exec(true to """{"moved":2,"requested":5}""")))
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "w", present, exec(searchOk)))
+        assertEquals(ExecutionStore.StepState.PENDING, store.get(id)!!.steps[1].state)
+    }
 }

@@ -74,12 +74,15 @@ class ExecutionModule(context: Context) : AgentModule {
                     val store = ExecutionTasks.store(app); val goals = ExecutionTasks.goals(app)
                     val old = goals.get(plan.goalId)
                     val version = maxOf(old?.version ?: 0, store.all().filter { it.goalId == plan.goalId }.maxOfOrNull { it.planVersion } ?: 0) + 1
+                    val reason = a.optString("reason").trim().take(300)
+                    val criteria = a.optString("criteria").trim().take(500).ifBlank { old?.criteria.orEmpty() }
+                    val reasons = (old?.reasons.orEmpty() + listOfNotNull(reason.ifBlank { null }?.let { "v$version: $it" })).takeLast(10)
+                    val metadata = JSONObject().put("text", ExecutionStore.clean(plan.goal, 500)).put("criteria", ExecutionStore.clean(criteria, 500)).put("reasons", JSONArray(reasons.map { ExecutionStore.clean(it, 300) })).put("created", old?.created ?: 0).toString()
                     val saved = store.replacePlan(plan.items.map { ExecutionStore.Spec(it.goal, it.steps, it.priority, it.after) },
-                        owner, plan.goalId, version, plan.deadline) { t -> t.steps.any { ExecutionPolicy.levelOf(it.tool) != ExecutionPolicy.Level.READ } }
+                        owner, plan.goalId, version, plan.deadline, goalMetadata = metadata) { t -> t.steps.any { ExecutionPolicy.levelOf(it.tool) != ExecutionPolicy.Level.READ } }
                         // A step that may be acting now is settled first — never two plans at once, never a repeat.
                         ?: return@tool ScreenPolicy.error("SETTLE_FIRST", "A step of this goal is running or its outcome is unknown. " +
                             "Ask the owner to settle it in the Tasks panel (المهام) before a new plan replaces it.")
-                    val reason = a.optString("reason").trim().take(300)
                     goals.save(GoalStore.Goal(plan.goalId, plan.goal, a.optString("criteria").trim().take(500).ifBlank { old?.criteria.orEmpty() },
                         GoalStore.Status.ACTIVE, version, (old?.reasons.orEmpty() + listOfNotNull(reason.ifBlank { null }?.let { "v$version: $it" })).takeLast(10),
                         plan.deadline, plan.items.sumOf { it.steps.size }, old?.created ?: 0))
