@@ -66,6 +66,18 @@ class EvidenceScopeTest {
         assertTrue(ResearchNeed.requiresResearch(publicFact))
     }
 
+    @Test fun aNegatedWebRequestDoesNotTriggerResearch() {
+        val requests = listOf(
+            "Please don’t search the internet. Use the prices above.",
+            "Ne vérifie pas en ligne. Réponds avec les chiffres du devis.",
+            "لا تبحث على الويب، استخدم الأرقام اللي عطيتك ياها."
+        )
+        for (question in requests) {
+            assertEquals(question, EvidenceScope.SUPPLIED, EvidenceScope.resolve(question))
+            assertEquals(question, ResearchNeed.Route.CHAT, ResearchNeed.route(question, false, true))
+        }
+    }
+
     private class Provider(private vararg val turns: ModelTurn) : LLMProvider {
         val choices = mutableListOf<String>()
         val definitions = mutableListOf<Set<String>>()

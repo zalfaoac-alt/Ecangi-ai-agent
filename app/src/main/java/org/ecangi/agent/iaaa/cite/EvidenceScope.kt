@@ -16,11 +16,12 @@ internal enum class EvidenceScope {
         private fun pattern(source: String) = Regex(source, RegexOption.IGNORE_CASE)
 
         private val noWeb = pattern(
-            """\b(?:no web (?:search|browsing)|(?:do not|don't|without)\s+(?:search(?:ing)? (?:the )?web|brows(?:e|ing)))\b|""" +
-                """\b(?:sans recherche (?:web|en ligne)|ne cherche pas en ligne)\b|(?:(?:بلا|بدون) بحث (?:عالويب|على الويب)|بدون الإنترنت|لا تبحث على الإنترنت)"""
+            """\b(?:no web (?:search|browsing)|(?:do not|don['’]t|never|without)\s+(?:search(?:ing)? (?:online|(?:the )?(?:web|internet))|brows(?:e|ing)))\b|""" +
+                """\b(?:sans recherche (?:web|en ligne)|ne (?:cherche|vérifie) pas en ligne)\b|""" +
+                """(?:(?:بلا|بدون) بحث (?:عالويب|على الويب)|بدون الإنترنت|لا (?:تبحث|تفتش) (?:ع الإنترنت|على الإنترنت|على الويب))"""
         )
         private val outside = pattern(
-            """\b(?:search (?:the )?(?:web|internet|online)|look (?:it )?up online|browse (?:the )?web|""" +
+            """\b(?:search (?:the )?(?:web|internet|online)|look (?:it )?up online|find\b[^.!?]{0,32}\bonline|browse (?:the )?web|""" +
                 """verif(?:y|iez) (?:online|en ligne)|check (?:online|the web|current prices)|""" +
                 """(?:latest|current|today['’]s|live) (?:exchange rates?|prices?|figures?)|""" +
                 """(?:look up|find|check|read|cite)\b[^.!?]{0,48}\b(?:official|published)\b[^.!?]{0,28}\b(?:sources?|pages?|reports?))\b|""" +
