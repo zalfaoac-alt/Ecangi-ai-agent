@@ -32,8 +32,8 @@ object VoiceSettings {
 
     /** Pure: what to tell him when the microphone could not start (null = use the generic message). */
     fun problem(code: Int): String? = when (code) {
-        ContinuousRecognizer.LOCAL_UNAVAILABLE -> "هذا الهاتف لا يملك تعرّفاً على الكلام يعمل على الهاتف فقط. من الإعدادات ← الصوت اختر «عبر Google» إن شئت."
-        ContinuousRecognizer.LOCAL_LANGUAGE_MISSING -> "العربية غير مثبّتة للتعرّف على الهاتف. من الإعدادات ← الصوت اضغط «تحميل العربية» أو اختر «عبر Google»."
+        ContinuousRecognizer.LOCAL_UNAVAILABLE -> "هذا الهاتف لا يملك تعرّفاً على الكلام يعمل على الهاتف فقط. افتح إيجل ← ⚙️ ← «🎤 الصوت» واختر «عبر Google»."
+        ContinuousRecognizer.LOCAL_LANGUAGE_MISSING -> "العربية غير متوفرة للتعرّف داخل هذا الهاتف. افتح إيجل ← ⚙️ ← «🎤 الصوت» واختر «عبر Google»."
         else -> null
     }
 
