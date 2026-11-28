@@ -20,11 +20,13 @@ object AuditRunner {
 
     private fun validId(id: String): Boolean = id.isNotBlank() && !id.trim().startsWith("missing:", ignoreCase = true) && id == id.trim()
 
+    private val worker = java.util.concurrent.ThreadPoolExecutor(1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+        java.util.concurrent.ArrayBlockingQueue<Runnable>(1), { task -> Thread(task, "eagle-audit-probe").apply { isDaemon = true } })
+
+    @Synchronized
     fun run(probes: List<Probe>, timeoutMs: Long = 5000): Report {
         require(timeoutMs in 1..60000)
-        val worker = java.util.concurrent.Executors.newSingleThreadExecutor { task -> Thread(task, "eagle-audit-probe").apply { isDaemon = true } }
         var timedOut = false
-        try {
         require(probes.all { validId(it.id) })
         require(probes.map { it.id }.distinct().size == probes.size)
         val results = Domain.values().flatMap { domain ->
@@ -35,18 +37,23 @@ object AuditRunner {
                 val evidence = try {
                     if (timedOut) Evidence(Status.NOT_TESTED, "Skipped after earlier probe timeout")
                     else {
-                        val future = worker.submit(java.util.concurrent.Callable { probe.run() })
+                        val future = try { worker.submit(java.util.concurrent.Callable { probe.run() }) }
+                        catch (e: java.util.concurrent.RejectedExecutionException) {
+                            timedOut = true
+                            throw IllegalStateException("Previous probe still running")
+                        }
                         try { future.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS) }
                         catch (e: java.util.concurrent.TimeoutException) {
                             timedOut = true
                             future.cancel(true)
+                            worker.purge()
                             Evidence(Status.UNKNOWN, "Probe exceeded time budget")
                         } catch (e: java.util.concurrent.ExecutionException) {
                             val cause = e.cause
                             if (cause is java.util.concurrent.CancellationException) throw cause
                             if (cause is InterruptedException) throw cause
                             Evidence(Status.UNKNOWN, "Probe failed: " + (cause?.javaClass?.simpleName ?: "Unknown"))
-                        } catch (e: InterruptedException) { future.cancel(true); throw e }
+                        } catch (e: InterruptedException) { future.cancel(true); worker.purge(); throw e }
                     }
                 } catch (e: Exception) {
                     if (e is java.util.concurrent.CancellationException || e is InterruptedException) throw e
@@ -58,6 +65,5 @@ object AuditRunner {
             }
         }
         return Report(results)
-        } finally { worker.shutdownNow() }
     }
 }
