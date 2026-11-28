@@ -15,7 +15,7 @@ import java.io.File
  */
 class SqlCipherGateTest {
     private val dir: File get() = InstrumentationRegistry.getInstrumentation().targetContext.filesDir
-    private val needle = "zxqvorbital-needle-7741"
+    private val needle = "zxqvorbitalneedle7741"
     private val key = "gate-key-0123456789abcdef".toByteArray()
 
     @Test fun sqlcipherFts5RoundTripLeavesNoPlaintextAndRejectsWrongKey() {
