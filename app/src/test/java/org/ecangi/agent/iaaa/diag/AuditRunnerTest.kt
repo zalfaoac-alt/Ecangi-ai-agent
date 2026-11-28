@@ -7,6 +7,14 @@ class AuditRunnerTest {
     private fun probe(domain: AuditRunner.Domain, status: AuditRunner.Status = AuditRunner.Status.PASS) =
         AuditRunner.Probe(domain.name, domain) { AuditRunner.Evidence(status, "synthetic evidence") }
 
+    @Test fun fabricatedEmptyOrPartialReportCannotBeHealthy() {
+        assertFalse(AuditRunner.Report(emptyList()).healthy)
+        val full = AuditRunner.run(AuditRunner.Domain.values().map { probe(it) })
+        assertFalse(AuditRunner.Report(full.results.dropLast(1)).healthy)
+        assertFalse(AuditRunner.Report(full.results + full.results.first()).healthy)
+        assertFalse(AuditRunner.Report(full.results.map { it.copy(detail = "") }).healthy)
+    }
+
     @Test fun missingDomainsNeverPass() {
         val report = AuditRunner.run(emptyList())
         assertEquals(AuditRunner.Domain.values().size, report.results.size)
