@@ -18,7 +18,11 @@ object AuditRunner {
         val healthy: Boolean get() = complete && results.all { it.status == Status.PASS }
     }
 
-    fun run(probes: List<Probe>): Report {
+    fun run(probes: List<Probe>, timeoutMs: Long = 5000): Report {
+        require(timeoutMs in 1..60000)
+        val worker = java.util.concurrent.Executors.newSingleThreadExecutor { task -> Thread(task, "eagle-audit-probe").apply { isDaemon = true } }
+        var timedOut = false
+        try {
         require(probes.all { it.id.isNotBlank() })
         require(probes.map { it.id }.distinct().size == probes.size)
         val results = Domain.values().flatMap { domain ->
@@ -27,7 +31,21 @@ object AuditRunner {
             else registered.map { probe ->
                 val started = System.nanoTime()
                 val evidence = try {
-                    probe.run()
+                    if (timedOut) Evidence(Status.NOT_TESTED, "Skipped after earlier probe timeout")
+                    else {
+                        val future = worker.submit(java.util.concurrent.Callable { probe.run() })
+                        try { future.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS) }
+                        catch (e: java.util.concurrent.TimeoutException) {
+                            timedOut = true
+                            future.cancel(true)
+                            Evidence(Status.UNKNOWN, "Probe exceeded time budget")
+                        } catch (e: java.util.concurrent.ExecutionException) {
+                            val cause = e.cause
+                            if (cause is java.util.concurrent.CancellationException) throw cause
+                            if (cause is InterruptedException) throw cause
+                            Evidence(Status.UNKNOWN, "Probe failed: " + (cause?.javaClass?.simpleName ?: "Unknown"))
+                        } catch (e: InterruptedException) { future.cancel(true); throw e }
+                    }
                 } catch (e: Exception) {
                     if (e is java.util.concurrent.CancellationException || e is InterruptedException) throw e
                     Evidence(Status.UNKNOWN, "Probe failed: " + e.javaClass.simpleName)
@@ -37,5 +55,6 @@ object AuditRunner {
             }
         }
         return Report(results)
+        } finally { worker.shutdownNow() }
     }
 }
