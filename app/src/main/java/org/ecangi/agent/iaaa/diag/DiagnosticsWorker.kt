@@ -20,7 +20,12 @@ class DiagnosticsWorker(context: Context, params: WorkerParameters) : CoroutineW
 
     override suspend fun doWork(): Result {
         Diagnostics.install(applicationContext)
-        Diagnostics.check(applicationContext, daily = true)
-        return Result.success()
+        return try {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                ComprehensiveAudit.run(applicationContext)
+            }
+            Result.success()
+        } catch (e: java.util.concurrent.CancellationException) { throw e }
+        catch (e: Exception) { Result.failure() }
     }
 }
