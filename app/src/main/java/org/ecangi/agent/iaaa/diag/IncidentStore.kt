@@ -62,18 +62,10 @@ class IncidentStore(private val file: File, private val now: () -> Long = System
         return list - drop
     }
 
-    /** A damaged incidents file is moved aside and a new one starts (diagnostics never block the app); key trouble is left as it is. */
+    /** Damage is handled by SecureJson: a broken file is set aside and a new one starts; key trouble leaves it untouched (Damaged). */
     private fun read(): List<Incident> {
         var out = emptyList<Incident>()
-        try {
-            SecureJson.read(file) { text -> val a = JSONObject(text).getJSONArray("incidents"); out = (0 until a.length()).map { decode(a.getJSONObject(it)) } }
-        } catch (e: SecureJson.Damaged) { throw e
-        } catch (_: Exception) {
-            org.ecangi.agent.iaaa.StorageRecovery.moveAside(file, "diagnostics incidents")
-            out = listOf(Incident(Incident.fingerprint("diagnostics", "store-reset"), "diagnostics", "store-reset", Incident.Severity.P3,
-                "The diagnostics file was damaged and was set aside", "a readable incidents file", "unreadable; a new one started",
-                emptyList(), Incident.Cause.CONFIRMED, firstSeen = now(), lastSeen = now()))
-        }
+        SecureJson.read(file) { text -> val a = JSONObject(text).getJSONArray("incidents"); out = (0 until a.length()).map { decode(a.getJSONObject(it)) } }
         return out
     }
 

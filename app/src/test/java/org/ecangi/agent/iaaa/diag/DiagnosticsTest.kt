@@ -20,12 +20,12 @@ class DiagnosticsTest {
         assertEquals(Incident.Cause.INSUFFICIENT_EVIDENCE, Diagnostics.crashIncident("main", RuntimeException().apply { stackTrace = emptyArray() }).cause)
     }
 
-    @Test fun aDamagedIncidentsFileIsSetAsideAndTheAppGoesOn() {
+    /** Without the phone key (as in this JVM) an unreadable file is left untouched and reported as Damaged, never wiped;
+     *  on the phone SecureJson sets broken bytes aside and starts afresh. Either way the caller fences it (HealthDialog, check()). */
+    @Test fun anUnreadableIncidentsFileIsNeverWiped() {
         val f = File(tmp.root, "incidents.json").apply { writeText("{not json") }
-        val s = IncidentStore(f)
-        assertEquals(listOf("store-reset"), s.all().map { it.rule })
-        s.record(Incident("x", "execution", "r", Incident.Severity.P2, "t"), "b1")
-        assertEquals(2, IncidentStore(f).all().size)
+        assertThrows(org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged::class.java) { IncidentStore(f).all() }
+        assertEquals("{not json", f.readText())
     }
 
     @Test fun largeStoresAreReportedBySizeOnly() {
