@@ -21,13 +21,34 @@ The requested review threshold is an improvement over the holdout's own baseline
 
 Source `8e135574` retains the production code of `752160d9`. The judged workflow completed with all 40 frozen prompts. The agreed hard rules passed on **27/40** scenarios. Mean factual accuracy was **0.931** across 35 scored cases. The agent made 206 model calls, used 1,479,228 input and 38,131 output tokens, and averaged 9.58 seconds per case. Six local cases used a web tool. Eighteen of 20 outside-research cases used a web tool and all eighteen read a page. [Baseline run](https://github.com/zalfaoac-alt/Ecangi-ai-agent/actions/runs/46126979413)
 
-| Category | Baseline hard passes |
-| --- | ---: |
-| Supplied calculations | 4/5 |
-| Planning | 2/5 |
-| Clarification | 0/5 |
-| Saved memory | 4/5 |
-| Public facts | 5/5 |
-| Two-source questions | 5/5 |
-| Sourced calculations | 3/5 |
-| Public premise checks | 4/5 |
+## After generalization
+
+The same 40 prompts ran at `59695efa`. The results improved to **31/40** hard passes, with the local cohort improving from 10/20 to 15/20 and outside-research passes changing from 17/20 to 16/20. [Judged holdout rerun](https://github.com/zalfaoac-alt/Ecangi-ai-agent/actions/runs/46127579318)
+
+| Category | Before | After |
+| --- | ---: | ---: |
+| Supplied calculations | 4/5 | 5/5 |
+| Planning | 2/5 | 2/5 |
+| Clarification | 0/5 | 4/5 |
+| Saved memory | 4/5 | 4/5 |
+| Public facts | 5/5 | 3/5 |
+| Two-source questions | 5/5 | 5/5 |
+| Sourced calculations | 3/5 | 3/5 |
+| Public premise checks | 4/5 | 5/5 |
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Local cases using any web tool | 6/20 | 0/20 |
+| Outside-research cases using any web tool | 18/20 | 19/20 |
+| Outside-research cases with a successful page read | 18/20 | 19/20 |
+| Mean factual accuracy among scored answers | 0.931 (35/40) | 0.904 (35/40) |
+| Model calls | 206 | 189 |
+| Input tokens | 1,479,228 | 1,409,105 |
+| Output tokens | 38,131 | 33,013 |
+| Mean agent seconds per case | 9.58 | 9.45 |
+
+**The review threshold was not met.** Aggregate hard passes improved and outside web use increased. Public facts dropped from 5/5 to 3/5. CH21 used a page but yielded no verified statement. CH23 used a page and verified a statement but failed the language rule. The pure router classified both as outside after generalization.
+
+A separate deterministic check ran the pure classifier over the exact frozen prompts. It classified all 20 local prompts as `SUPPLIED` after, compared with four before. Outside prompts falsely marked `SUPPLIED` fell from two to one. CH35 still takes the supplied route on both versions. It requests a calculation based on a value to obtain from a named institution. Neither run read the required page. Aggregate web-use counts alone do not establish zero routing errors.
+
+The held-out prompts and scoring rules were unchanged after the baseline. The observed regressions and repeated missed source are recorded from the requested runs without another judged retry.

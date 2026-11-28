@@ -53,3 +53,25 @@ No category lost hard-rule passes in either paired comparison. Judge scores dipp
 The unit/APK workflow passed at `79894970`. JUnit recorded 1,001 passes, zero failures, and the expected skip of the separately dispatched live exam. The new evidence-scope suite passed 8/8, and both unchanged suites passed 12/12. The emulator report recorded 16 passes with zero skips. [Quality Gate](https://github.com/zalfaoac-alt/Ecangi-ai-agent/actions/runs/46124069733) · [Unit tests and debug APK](https://github.com/zalfaoac-alt/Ecangi-ai-agent/actions/runs/46124069680) · [Android API 34 emulator](https://github.com/zalfaoac-alt/Ecangi-ai-agent/actions/runs/46124069583)
 
 The two live reruns cover the cognition group. They do not establish live-model performance across the legacy exam groups or on the owner's phone. The separate B2 preflight measured published model sizes only. [ADR](COGNITION_ADR.md) · [B2 preflight](https://github.com/zalfaoac-alt/Ecangi-ai-agent/blob/phase8-codex/ondevice-models-experiment/experiments/ondevice-models/README.md)
+
+## PR #7 review rerun after generalizing the cues
+
+The held-out review froze 40 additional problems in five registers and captured a baseline before editing `EvidenceScope`. The generalized code at `59695efa` ran both the held-out and original inventories. The held-out aggregate improved from 27/40 to 31/40. The review threshold remains unmet because public-fact hard passes fell from 5/5 to 3/5 and CH35 still took the supplied route despite requiring a public source. [Review comment](https://github.com/zalfaoac-alt/Ecangi-ai-agent/pull/7#issuecomment-7236697894) · [Held-out protocol, baseline and results](COGNITION_HOLDOUT.md)
+
+| Original category | D1 | D2 | Generalized rerun |
+| --- | ---: | ---: | ---: |
+| Arithmetic, units, currency | 2/4 | 2/4 | 0/4 |
+| Logic and constraints | 4/4 | 4/4 | 4/4 |
+| Multi-source reasoning | 3/4 | 3/4 | 2/4 |
+| False premises | 1/4 | 1/4 | 1/4 |
+| Clarifying questions | 4/4 | 4/4 | 4/4 |
+| Conflicting evidence | 3/4 | 4/4 | 4/4 |
+| Insufficient information | 4/4 | 4/4 | 4/4 |
+| Owner intent and constraints | 3/4 | 3/4 | 3/4 |
+| Planning | 2/4 | 2/4 | 2/4 |
+| Critical analysis | 3/4 | 3/4 | 2/4 |
+| Saved memory | 4/4 | 4/4 | 4/4 |
+
+The original inventory passed 30/44 after generalization, compared with 33/44 and 34/44 on the earlier Stage D runs and 18/44 in both original baselines. The rerun used 93 agent calls, 502,732 input tokens, and 17,994 output tokens and averaged 3.32 seconds per case. Judge factual accuracy was 0.993 on 42 scored responses. The 36 local cases again used zero web tools. [Judged original-inventory rerun](https://github.com/zalfaoac-alt/Ecangi-ai-agent/actions/runs/46127614903)
+
+CG01, CG02 and CG04 used the calculator and returned the correct values with formatting that failed the strict answer markers. CG03 and the multi-source case CG10 failed language checks. CG40 missed the expected decision marker. CG39 again returned the right percentage without calling the calculator. The comparison preserves the original scoring rules and stops with the observed results.
