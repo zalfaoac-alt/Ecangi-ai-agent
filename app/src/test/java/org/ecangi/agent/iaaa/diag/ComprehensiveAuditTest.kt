@@ -26,6 +26,13 @@ class ComprehensiveAuditTest {
         }
         assertEquals(AuditRunner.Status.PASS, result.status)
     }
+    @Test fun redactionProbeRejectsLeakingOrBlankOutput() {
+        assertEquals(AuditRunner.Status.FAIL, ComprehensiveAudit.redactionEvidence { it }.status)
+        assertEquals(AuditRunner.Status.FAIL, ComprehensiveAudit.redactionEvidence { "" }.status)
+    }
+    @Test fun productionRedactionPassesSyntheticCases() {
+        assertEquals(AuditRunner.Status.PASS, ComprehensiveAudit.redactionEvidence { Sanitize.text(it) }.status)
+    }
     @Test fun historicalIncidentsDoNotProveCurrentCapability() {
         val report = ComprehensiveAudit.evaluate(true, true) { 3 }
         val history = report.results.filter { it.id.startsWith("history.") }
