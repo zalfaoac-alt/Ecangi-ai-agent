@@ -30,11 +30,14 @@ class ArchiveStoreTest {
     @Test fun roundTripSearchWithHostileWordsAndNoPlaintextOnDisk() {
         val file = fresh("rt")
         ArchiveStore.open(file, key).use { s ->
-            assertEquals(1, s.insertAll(listOf(ArchiveRecord.create("chat:x", "message", "my $needle is here", 1L, 1L, id = "x"))))
-            assertEquals("my $needle is here", s.get("x")!!.body)
+            val body = "my $needle-note شو اسم القهوة is here"
+            assertEquals(1, s.insertAll(listOf(ArchiveRecord.create("chat:x", "message", body, 1L, 1L, id = "x"))))
+            assertEquals(body, s.get("x")!!.body)
             assertTrue(s.verify("x"))
-            assertEquals(1, s.search("zx-needle", 5).size)
-            assertEquals(1, s.search("NEAR(\"$needle\") OR * ^", 5).size)
+            // A hyphen separates two words: both must be present ("$needle" and "note").
+            assertEquals(1, s.search("$needle-note", 5).size)
+            // Operators are plain words, never syntax: no exception, and no match since "NEAR" and "OR" are not in the text.
+            assertEquals(0, s.search("NEAR(\"$needle\") OR * ^", 5).size)
             assertEquals(0, s.search("\"\" : ( ) NOT", 5).size)
             assertEquals(1, s.search("شو اسم القهوة \"$needle\"", 5).size)
         }
