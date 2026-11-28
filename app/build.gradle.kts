@@ -48,8 +48,8 @@ dependencies {
     // Owner-approved 2026-11-27 (VOICE-02): WebRTC voice activity detection, on the phone (MIT, < 1 MB).
     implementation("com.github.gkonovalov.android-vad:webrtc:2.0.9")
     // Deep memory M1 (authorized by the owner's directive and the binding architecture decision, 2026-11-28):
-    // SQLCipher Community 4.19.0 (BSD-style, Maven Central, not beta) with its SQLite companion, for encrypted storage and FTS5.
-    implementation("net.zetetic:sqlcipher-android:4.19.0@aar")
+    // SQLCipher Community 4.18.0 (4.19.0 needs compileSdk 37; app compiles against 35) (BSD-style, Maven Central, not beta) with its SQLite companion, for encrypted storage and FTS5.
+    implementation("net.zetetic:sqlcipher-android:4.18.0@aar")
     implementation("androidx.sqlite:sqlite:2.7.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
