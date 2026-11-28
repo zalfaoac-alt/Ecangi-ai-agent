@@ -49,7 +49,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
             override fun onStop(utteranceId: String, interrupted: Boolean) = Unit
         })
         if (listener == TextToSpeech.ERROR) { failedToStart(); return }
-        val arabic = tts.setLanguage(Locale("ar"))
+        val arabic = tts.setLanguage(arabicLocale())
         val ok = arabic != TextToSpeech.LANG_MISSING_DATA && arabic != TextToSpeech.LANG_NOT_SUPPORTED
         val fallback = if (!ok) tts.setLanguage(Locale.getDefault()) else arabic
         isReady = fallback != TextToSpeech.LANG_MISSING_DATA && fallback != TextToSpeech.LANG_NOT_SUPPORTED
@@ -115,8 +115,14 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
 
     /** A language the phone has no voice for falls back to the Arabic voice (never the previous piece's language). */
     private fun voiceFor(lang: String) {
-        val locale = when (lang) { "en" -> Locale.US; "fr" -> Locale.FRANCE; else -> Locale("ar") }
-        tts.setLanguage(if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) locale else Locale("ar"))
+        val locale = when (lang) { "en" -> Locale.US; "fr" -> Locale.FRANCE; else -> arabicLocale() }
+        tts.setLanguage(if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) locale else arabicLocale())
+    }
+
+    /** Prefer a Lebanese voice when the installed engine actually supports it. */
+    private fun arabicLocale(): Locale {
+        val lebanese = Locale("ar", "LB")
+        return if (tts.isLanguageAvailable(lebanese) >= TextToSpeech.LANG_COUNTRY_AVAILABLE) lebanese else Locale("ar")
     }
 
     fun shutdown() { isReady = false; stop(); tts.shutdown() }
