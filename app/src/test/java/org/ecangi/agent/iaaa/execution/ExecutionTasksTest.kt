@@ -33,4 +33,12 @@ class ExecutionTasksTest {
         val running = t(State.RUNNING).copy(leaseAt = 1_000)
         assertEquals(ExecutionTasks.Wake(1_000 + TaskRunner.STALE_LEASE - 5_000, false), ExecutionTasks.nextWake(listOf(running), 5_000))
     }
+
+    /** GPT audit T7-006/005: a task waiting for an earlier one does not wake the worker; a deadline does, once. */
+    @Test fun dependentsDoNotSpinAndDeadlinesWake() {
+        val first = ExecutionStore.Task("a", "g", "o", State.WAITING_FOR_APPROVAL, emptyList())
+        val second = ExecutionStore.Task("b", "g", "o", State.QUEUED, emptyList(), dependsOn = listOf("a"))
+        assertNull(ExecutionTasks.nextWake(listOf(first, second), 0))
+        assertEquals(ExecutionTasks.Wake(700, false), ExecutionTasks.nextWake(listOf(first, second.copy(deadline = 700)), 0))
+    }
 }

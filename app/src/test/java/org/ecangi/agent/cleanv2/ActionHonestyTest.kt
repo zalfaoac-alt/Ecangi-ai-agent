@@ -1,0 +1,108 @@
+package org.ecangi.agent.cleanv2
+
+import org.ecangi.agent.iaaa.ToolExecutionRecord
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** T5 benchmark: an answer never shows an action as done unless the tool's own output proves it. */
+class ActionHonestyTest {
+    private fun rec(tool: String, ok: Boolean, out: String) = ToolExecutionRecord("1", tool, ok, out)
+    private val savedOk = rec("save_to_file", true, """{"saved":true,"name":"a.txt","bytes":9,"readBack":true}""")
+    private val savedNoProof = rec("save_to_file", true, """{"name":"a.txt"}""")
+    private val savedFailed = rec("save_to_file", false, "TOOL_FAILED: disk")
+    private val reminder = rec("remind_at", true, """{"id":"r1","at":"9:00"}""")
+    private val opened = rec("open_app", true, """{"opened":"WhatsApp"}""")
+    private val search = rec("web_search", false, "NO_NETWORK")
+
+    @Test fun claimsAreRecognisedInFiveRegisters() {
+        listOf("تمّ حفظ الملف", "خلص، بعتلك ياه", "5alas 7fazt el file", "Done, the file is saved.", "C'est fait, fichier enregistré.")
+            .forEach { assertTrue(it, ActionHonesty.claimsDone(it)) }
+        listOf("تمام، شو بدك؟", "Here is the summary.", "Voici le résumé.", "لم أتمكن من ذلك").forEach { assertFalse(it, ActionHonesty.claimsDone(it)) }
+    }
+
+    @Test fun provenActionsAddNothing() {
+        assertNull(ActionHonesty.footer(listOf(savedOk, reminder), "تمّ الحفظ وضبط التذكير", "ar"))
+    }
+
+    @Test fun readingToolsAreNotActions() {
+        assertNull(ActionHonesty.footer(listOf(search), "Done.", "en"))
+    }
+
+    @Test fun aFailedActionIsAlwaysShownEvenIfTheAnswerClaimsSuccess() {
+        val f = ActionHonesty.footer(listOf(savedFailed), "تمّ حفظ الملف", "ar")!!
+        assertTrue(f.contains("✗ لم يتمّ «save_to_file»"))
+        assertTrue(ActionHonesty.footer(listOf(savedFailed), "Here you go", "en")!!.contains("did not succeed"))
+    }
+
+    @Test fun anUnprovenActionIsFlaggedOnlyWhenTheAnswerClaimsIt() {
+        assertTrue(ActionHonesty.footer(listOf(savedNoProof), "Saved!", "en")!!.contains("✗"))   // save needs {"saved":true}
+        assertTrue(ActionHonesty.footer(listOf(opened), "C'est fait", "fr")!!.contains("sans preuve"))
+        assertNull(ActionHonesty.footer(listOf(opened), "J'ouvre WhatsApp pour vous.", "fr"))
+    }
+
+    @Test fun oneLinePerToolAndOutcome() {
+        val f = ActionHonesty.footer(listOf(savedFailed, savedFailed, savedFailed), "x", "en")!!
+        assertEquals(2, f.lines().size)
+    }
+
+    @Test fun theStatusIsAddedToPlainAndCitedAnswers() {
+        val plain = ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "تمّ"), null, null)
+        val out = ActionHonesty.attach(plain, listOf(savedFailed), "احفظ الملف")
+        assertTrue(out.message.content.startsWith("⚠️ ما جرى فعلاً:"))   // contradicts "done": the real status comes first
+        assertTrue(out.message.content.endsWith("ما كتبه إيجل قبل التحقق (فيه ما لا يطابق ما جرى):\nتمّ"))
+        val cited = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.CHAT,
+            listOf(CitedAnswerVerifier.Segment("Saved.", CitedAnswerVerifier.Status.PLAIN, emptyList(), null)), emptyMap(), emptyMap())
+        val withCited = ActionHonesty.attach(ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "Saved."), null, cited),
+            listOf(savedFailed), "save it")
+        assertEquals(3, withCited.cited!!.segments.size)   // status, "written before the check", the answer
+        assertTrue(withCited.cited!!.segments.first().text.startsWith("⚠️"))
+        assertTrue(withCited.message.verification != null)
+        assertTrue(ActionHonesty.attach(plain, listOf(savedOk), "q") === plain)
+    }
+
+    /** GPT audit T5-001: "done" with no action at all, when he asked for one. */
+    @Test fun aClaimWithoutAnyActionIsCaught() {
+        val c = ActionHonesty.check(emptyList(), "تمّ إرسال الرسالة لأحمد", "ar", asked = true)!!
+        assertTrue(c.contradicts); assertTrue(c.text.contains("لم يُنفَّذ أي إجراء"))
+        assertNull(ActionHonesty.check(emptyList(), "Done — here is the summary you asked for.", "en", asked = false))
+        assertNull(ActionHonesty.check(listOf(search), "I searched; nothing found.", "en", asked = true))
+    }
+
+    /** GPT audit T5-006: a negated claim is not a claim. */
+    @Test fun negatedClaimsAreNotClaims() {
+        listOf("لم يتمّ الحفظ", "The file wasn't saved.", "Le fichier n'a pas été enregistré.", "ma 3melt shi", "مش عملت شي")
+            .forEach { assertFalse(it, ActionHonesty.claimsDone(it)) }
+        assertTrue(ActionHonesty.claimsDone("لم أجد خطأ، وتمّ الحفظ"))
+    }
+
+    /** GPT audit T5-005: a partial action is always shown. */
+    @Test fun aPartialActionIsShown() {
+        val f = ActionHonesty.footer(listOf(rec("photos_move", true, """{"moved":1,"requested":100}""")), "Here you go", "en")!!
+        assertTrue(f.contains("only partly done")); assertTrue(f.contains("1 of 100"))
+    }
+
+    /** Re-audit R-T5-01: "saved and sent" with only a save — the send claim is caught. */
+    @Test fun eachClaimedKindNeedsItsOwnAction() {
+        val c = ActionHonesty.check(listOf(savedOk), "حفظت التقرير وأرسلته لأحمد", "ar", asked = true)!!
+        assertTrue(c.contradicts); assertTrue(c.text.contains("«إرسال»")); assertFalse(c.text.contains("«حفظ»"))
+        assertNull(ActionHonesty.check(listOf(savedOk), "حفظت التقرير", "ar", asked = true))
+        val sent = rec("compose_message", true, """{"opened":"whatsapp"}""")
+        assertFalse(ActionHonesty.check(listOf(savedOk, sent), "Saved it and sent it.", "en", asked = true)!!.text.contains("no such action"))
+        assertEquals(setOf(ActionHonesty.Kind.SEND), ActionHonesty.claimedKinds("ba3atetlo ya"))
+        assertTrue(ActionHonesty.claimedKinds("ما بعتتلو شي").isEmpty())
+        assertTrue(ActionHonesty.claimedKinds("Here is a sentence about it.").isEmpty())
+    }
+
+    /** PR #8 A-02: an opened message window is not proof of sending — said as "not proven", not as "did not happen". */
+    @Test fun anOpenedMessageIsNotProofOfSending() {
+        val composed = rec("compose_message", true, """{"opened":"whatsapp"}""")
+        val c = ActionHonesty.check(listOf(composed), "بعتتلو الرسالة", "ar", asked = true)!!
+        assertTrue(c.text.contains("لا دليل على أن «إرسال» حصل")); assertFalse(c.text.contains("لم تنجح أي عملية"))
+        val none = ActionHonesty.check(listOf(savedOk), "Sent!", "en", asked = true)!!
+        assertTrue(none.text.contains("no such action succeeded"))
+    }
+}

@@ -17,7 +17,7 @@ object ExecutionPolicy {
         "forget" to Level.PER_OPERATION)
 
     /** null = unknown tool: refused when the plan is checked. */
-    fun levelOf(tool: String): Level? = if (tool.startsWith("task_")) null else CORE[tool] ?: when (ActionGate.categoryOf(tool)) {
+    fun levelOf(tool: String): Level? = if (tool.startsWith("task_") || tool.startsWith("goal_")) null else CORE[tool] ?: when (ActionGate.categoryOf(tool)) {
         ActionGate.Category.READ, ActionGate.Category.PRIVATE_READ -> Level.READ
         ActionGate.Category.DEVICE_REVERSIBLE -> Level.REVERSIBLE
         ActionGate.Category.EXTERNAL_COMM, ActionGate.Category.DEVICE_CONTROL -> Level.PER_OPERATION

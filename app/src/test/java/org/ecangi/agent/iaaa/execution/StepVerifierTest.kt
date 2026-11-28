@@ -17,8 +17,8 @@ class StepVerifierTest {
         assertFalse(StepVerifier.verify("web_search", true, """{"results":[]}""").ok)
         assertTrue(StepVerifier.verify("read_web_page", true, """{"sourceId":"s1","text":"..."}""").ok)
         assertFalse(StepVerifier.verify("read_web_page", true, """{"error":"blocked"}""").ok)
-        assertTrue(StepVerifier.verify("arithmetic", true, "42").ok)
-        assertTrue(StepVerifier.verify("save_to_file", true, """{"saved":true,"filename":"phones.md"}""").ok)
+        assertTrue(StepVerifier.verify("arithmetic", true, """{"result":42}""").ok)
+        assertTrue(StepVerifier.verify("save_to_file", true, """{"saved":true,"filename":"phones.md","bytes":40,"readBack":true}""").ok)
         assertFalse(StepVerifier.verify("read_web_page", true, """{"httpCode":403,"sourceId":null,"text":""}""").ok)
         assertFalse(StepVerifier.verify("save_to_file", true, "I wrote it").ok)       // no confirmation from the tool
         assertFalse(StepVerifier.verify("set_alarm", true, """{"error":"no clock app"}""").ok)
@@ -32,5 +32,25 @@ class StepVerifierTest {
         val r = StepVerifier.report(t)
         assertTrue(r.contains("✓ 1. ابحث")); assertTrue(r.contains("✗ 2. احفظ"))
         assertTrue(StepVerifier.allVerified(t.copy(steps = s.map { it.copy(state = ExecutionStore.StepState.DONE, verified = true) })))
+    }
+
+    /** GPT audit T5-003/004/005 (2026-11-28). */
+    @Test fun aNumberSomewhereIsNotAResult() {
+        assertFalse(StepVerifier.verify("arithmetic", true, "Error at position 5").ok)
+        assertFalse(StepVerifier.verify("arithmetic", true, """{"error":"division by zero","result":0}""").ok)
+        assertTrue(StepVerifier.verify("arithmetic", true, """{"result":"12.5"}""").ok)
+    }
+
+    @Test fun aSaveCountsOnlyWhenReadBack() {
+        assertFalse(StepVerifier.verify("save_to_file", true, """{"saved":true,"filename":"a.txt"}""").ok)
+        assertFalse(StepVerifier.verify("save_to_file", true, """{"saved":true,"filename":"a.txt","bytes":9,"readBack":false}""").ok)
+        assertFalse(StepVerifier.verify("save_to_file", true, """{"saved":true,"filename":"a.txt","bytes":0,"readBack":true}""").ok)
+    }
+
+    @Test fun oneOfAHundredIsPartialNotVerified() {
+        val v = StepVerifier.verify("photos_move", true, """{"moved":1,"requested":100,"album":"Trip"}""")
+        assertEquals(StepVerifier.Status.PARTIAL, v.status); assertFalse(v.verified); assertTrue(v.reason.contains("1 of 100"))
+        assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_move", true, """{"moved":100,"requested":100}""").status)
+        assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_copy", true, """{"copied":3}""").status)
     }
 }

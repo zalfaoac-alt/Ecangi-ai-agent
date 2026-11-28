@@ -57,6 +57,7 @@ object PhoneIntents {
     private const val PHOTO = "(?:صور[ةه]?|الصور[ةه]?|صورتي|صوري|بالصور|بهالصور[ةه]?|هالصور[ةه]?|ألبوم|البوم|المعرض|photos?|pictures?|pics?|images?|screenshots?|gallery|album|selfies?|sowar|soura|sura)"
     /** A photo rule: the verb and a photo word within the same short phrase, in either order. */
     private fun photo(verbs: String) = Regex("(?i)$A(?:$verbs)[^.؟?!\\n]{0,40}?$A$PHOTO|$A$PHOTO[^.؟?!\\n]{0,40}?$A(?:$verbs)")
+
     /** Require an imperative or polite request at the start, so a format question cannot authorize writing. */
     private val documentCreate = Regex(
         "^(?:\\s|[،,])*(?:(?:eagle|ايجل)[\\s،,]+)?(?:" +
@@ -74,6 +75,11 @@ object PhoneIntents {
     private val documentExclusion = Regex(
         "(?iu)(?:^|[\\s،,])(?:not|no|never|about|how to|pas|jamais|comment|ما|مش|بدون|بلا|كيف|ma|mish|kif)(?=[\\s،,]|$)"
     )
+
+    /** Words that ask for a long task (also accepted for a goal plan). */
+    private val TASK = Regex("(?i)$A(?:بالخلفي[ةّه]|على مراحل|كمهم[ّ]?[ةه]|اعملها مهم[ّ]?[ةه]|اعمله مهم[ّ]?[ةه]|مهم[ّ]?[ةه] طويل[ةه]|نف[ّ]?ذ(?:ها|ه)? خطوة خطوة|اشتغل عليها|كم[ّ]?ل عليها)|" +
+            "\\b(?:in the background|as a task|make (?:it|this) a task|background task|long task|keep working on it)\\b|\\b(?:en arrière-plan|en tâche de fond|comme une tâche)")
+
     private val ASKED = mapOf(
         "create_document" to documentCreate,
         "set_alarm" to Regex("(?i)$A(?:المنب[ّ]?ه|منب[ّ]?ه|نب[ّ]?هني|فيقني|فيّقني|صحيني|صحّيني|قيمني|قيّمني)|\\balarm\\b|\\bwake me\\b|\\bréveil\\b|\\bréveille-moi\\b"),
@@ -104,8 +110,9 @@ object PhoneIntents {
         "photos_describe" to photo("شو في|شو بـ?|شو مكتوب|اوصف|أوصف|وصف|اقرأ|اقرا|إقرأ|لاقي|لاقيلي|دو[ّ]?ر على|فتش|فت[ّ]?شلي|what'?s in|describe|read|look at|find|which|show me|décris|lis|qu'y a-t-il|regarde|trouve|shu fi|shou fi|e2ra|2ra|la2ili"),
         "photos_share" to photo("شار[ك]|شاركلي|ابعت|ابعث|أرسل|ارسل|share|send|partage|envoie|eb3at|ba3at"),
         // A long task: his own words ask for work in steps or in the background.
-        "task_start" to Regex("(?i)$A(?:بالخلفي[ةّه]|على مراحل|كمهم[ّ]?[ةه]|اعملها مهم[ّ]?[ةه]|اعمله مهم[ّ]?[ةه]|مهم[ّ]?[ةه] طويل[ةه]|نف[ّ]?ذ(?:ها|ه)? خطوة خطوة|اشتغل عليها|كم[ّ]?ل عليها)|" +
-            "\\b(?:in the background|as a task|make (?:it|this) a task|background task|long task|keep working on it)\\b|\\b(?:en arrière-plan|en tâche de fond|comme une tâche)"),
+        "task_start" to TASK,
+        // T7: a larger goal with several linked tasks — his words ask for it (task words, or goal/plan words).
+        "goal_plan" to Regex(TASK.pattern + "|(?i)$A(?:هدف|خط[ّ]?ة|خطط ل|تول[ّ]?ى|تابع(?:لي)? (?:ملف|موضوع))|\\b(?:my goal|a plan for|plan (?:out|for)|take care of|follow up on)\\b|\\b(?:mon objectif|un plan pour|occupe-toi de)|\\b(?:hadafe|5otta|tab3li)\\b"),
         // Acting on the screen of any app: only when his own words ask for it (never because a page or file says so).
         "screen_control" to Regex("(?i)$A(?:افتح|إفتح|فتاح|فتحلي|اضغط|إضغط|كبوس|اكبس|دوس|اكتب|إكتب|ابعت|إبعت|ابعث|ارسل|أرسل|شغ[ّ]?ل|ادخل|إدخل|روح ع|روح على|سك[ّ]?ر|طف[ّ]?ي|ول[ّ]?ع|امسح|إمسح|احذف|إحذف|غي[ّ]?ر|عد[ّ]?ل|نز[ّ]?ل|حم[ّ]?ل|ثب[ّ]?ت|فو[ّ]?ت|رج[ّ]?ع|ارجع|إرجع|مر[ّ]?ر|سكرول)|" +
             // Any job he gives the phone, not only taps: Eagle finds the way inside the app (screen) when no tool exists.

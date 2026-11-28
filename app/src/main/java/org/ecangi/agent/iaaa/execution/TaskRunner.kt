@@ -21,6 +21,7 @@ object TaskRunner {
 
     suspend fun advance(store: ExecutionStore, id: String, workerId: String, env: Env, executor: StepExecutor): Outcome {
         var task = store.get(id) ?: return Outcome.NOTHING
+        if (!TaskOrder.ready(task, store.all())) return Outcome.NOTHING
         if (task.state.terminal) return Outcome.NOTHING
         if (env.stopped) return if (store.apply(id, Event.PAUSE, "STOPPED_BY_OWNER") { it.copy(lease = null) } != null) Outcome.PAUSED else Outcome.NOTHING
         if (task.state == State.RETRYING) {
@@ -36,7 +37,7 @@ object TaskRunner {
         if (!env.attended && !ExecutionPolicy.backgroundAllowed(step.tool))
             return store.apply(id, Event.NEEDS_APPROVAL, "${step.tool}: runs only while you are using the phone")?.let { Outcome.WAITING_APPROVAL } ?: Outcome.NOTHING
 
-        val started = store.apply(id, Event.START, step.title) { t ->
+        val started = store.apply(id, Event.START, step.title, guard = { it == task }) { t ->
             t.copy(lease = workerId, leaseAt = env.now, steps = t.steps.mapIndexed { i, s -> if (i == t.next) s.copy(state = StepState.RUNNING, attempts = s.attempts + 1) else s })
         } ?: return Outcome.NOTHING
         val attempts = started.current!!.attempts
@@ -53,11 +54,16 @@ object TaskRunner {
         val verdict = StepVerifier.verify(step.tool, success, output)
         if (verdict.ok) {
             val last = started.next + 1 >= started.steps.size
-            store.apply(id, if (last) Event.ALL_DONE else Event.STEP_DONE, verdict.reason, guard = { it.lease == workerId }) { t ->
+            store.apply(id, if (verdict.status == StepVerifier.Status.PARTIAL) Event.GIVE_UP else if (last) Event.ALL_DONE else Event.STEP_DONE, verdict.reason, guard = { it.lease == workerId }) { t ->
                 t.copy(lease = null, next = t.next + 1, steps = t.steps.mapIndexed { i, s ->
-                    if (i == t.next) s.copy(state = if (verdict.verified) StepState.DONE else StepState.EXECUTED,
-                        verified = if (verdict.verified) true else null, output = ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT)) else s })
+                    if (i == t.next) s.copy(state = when { verdict.verified -> StepState.DONE
+                            verdict.status == StepVerifier.Status.PARTIAL -> StepState.PARTIAL; else -> StepState.EXECUTED },
+                        verified = if (verdict.verified) true else if (verdict.status == StepVerifier.Status.PARTIAL) false else null, output = ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT)) else s })
             } ?: return Outcome.NOTHING
+            if (verdict.status == StepVerifier.Status.PARTIAL) {
+                store.note(id, "partial result; remaining steps blocked") { it.copy(report = StepVerifier.report(it)) }
+                return Outcome.FAILED
+            }
             return if (last) finish(store, id) else Outcome.STEP_DONE
         }
 

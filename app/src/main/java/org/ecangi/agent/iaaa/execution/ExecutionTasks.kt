@@ -26,6 +26,11 @@ object ExecutionTasks {
     const val RESOURCE_WAIT = 15 * 60_000L
     private const val CHANNEL = "eagle_long_tasks"
 
+    fun goals(context: Context): GoalStore {
+        DeviceKey.init(context)
+        return GoalStore(File(context.filesDir, "execution/goals.json").also { it.parentFile?.mkdirs() })
+    }
+
     fun store(context: Context): ExecutionStore {
         DeviceKey.init(context)
         return ExecutionStore(File(context.filesDir, "execution/tasks.json").also { it.parentFile?.mkdirs() })
@@ -36,15 +41,19 @@ object ExecutionTasks {
     fun nextWake(tasks: List<ExecutionStore.Task>, now: Long): Wake? {
         // A step left RUNNING is looked at again once its lease is stale (the worker or app died mid-step).
         val stale = tasks.filter { it.state == State.RUNNING }.map { ((it.leaseAt ?: 0) + TaskRunner.STALE_LEASE - now).coerceAtLeast(0) }.minOrNull()
-        val live = tasks.filter { it.state == State.QUEUED || it.state == State.RETRYING || it.state == State.WAITING_FOR_RESOURCE || it.state == State.VERIFYING }
-        if (live.isEmpty()) return stale?.let { Wake(it, false) }
+        // Audit T7-006: a task waiting for an earlier one does not wake the worker; the earlier one's progress or his
+        // approval/confirmation does. A deadline wakes it once to tell him (T7-005).
+        val live = tasks.filter { (it.state == State.QUEUED || it.state == State.RETRYING || it.state == State.WAITING_FOR_RESOURCE ||
+            it.state == State.VERIFYING) && TaskOrder.ready(it, tasks) }
+        val deadline = tasks.filter { !it.state.terminal && it.deadline != null && it.deadline > now }.minOfOrNull { it.deadline!! - now }
+        if (live.isEmpty()) return listOfNotNull(stale, deadline).minOrNull()?.let { Wake(it, false) }
         if (live.any { it.state == State.QUEUED || it.state == State.VERIFYING }) return Wake(0, false)
         val retry = live.mapNotNull { if (it.state == State.RETRYING) ((it.retryAt ?: now) - now).coerceAtLeast(0) else null }.minOrNull()
         // A missing resource is looked at again when the network is there, and not before a quarter of an hour
         // (a resource other than the network, e.g. the accessibility service, must not make it spin).
         val resource = if (live.any { it.state == State.WAITING_FOR_RESOURCE }) RESOURCE_WAIT else null
-        val delay = listOfNotNull(retry, resource, stale).min()
-        return Wake(delay, resource != null && resource <= minOf(retry ?: Long.MAX_VALUE, stale ?: Long.MAX_VALUE))
+        val delay = listOfNotNull(retry, resource, stale, deadline).min()
+        return Wake(delay, resource != null && resource <= minOf(retry ?: Long.MAX_VALUE, stale ?: Long.MAX_VALUE, deadline ?: Long.MAX_VALUE))
     }
 
     /** The worker could not read the task file: look again in a quarter of an hour, changing nothing. */
@@ -69,21 +78,26 @@ object ExecutionTasks {
         State.COMPLETED -> if (StepVerifier.allVerified(t)) "انتهت مهمة «${t.goal.take(60)}» وتم التحقق من كل خطواتها."
             else "انتهت مهمة «${t.goal.take(60)}»؛ بعض خطواتها تمّت دون تحقق مستقل (التفاصيل في التطبيق)."
         State.FAILED -> "توقفت مهمة «${t.goal.take(60)}»: ${t.steps.count { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }} من ${t.steps.size} خطوات تمّت. افتح إيجل لترى السبب."
+        State.CANCELLED -> if (t.goalId.isBlank() || t.dependsOn.isEmpty()) null
+            else "مهمة «${t.goal.take(60)}» لم تبدأ لأن مهمة قبلها في الهدف نفسه لم تكتمل. اطلب من إيجل خطة جديدة للهدف."
         State.PAUSED -> "مهمة «${t.goal.take(60)}» متوقفة (Stop)."
         State.OUTCOME_UNKNOWN -> "مهمة «${t.goal.take(60)}»: انقطعت خطوة «${t.current?.title.orEmpty()}» أثناء تنفيذها. لن أعيدها وحدي — افتح إيجل وقل لي إن حصلت."
         else -> null
     }
 
     fun notify(context: Context, t: ExecutionStore.Task) {
-        val text = message(t) ?: return
+        notifyText(context, "exec:" + t.id, message(t) ?: return)
+    }
+
+    fun notifyText(context: Context, key: String, text: String) {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle long tasks", NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(context, t.id.hashCode(), Intent(context, CleanChatActivity::class.java),
+        val open = PendingIntent.getActivity(context, key.hashCode(), Intent(context, CleanChatActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        manager.notify(("exec:" + t.id).hashCode() and Int.MAX_VALUE, Notification.Builder(context, CHANNEL)
+        manager.notify(key.hashCode() and Int.MAX_VALUE, Notification.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_sync).setContentTitle("Eagle").setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text)).setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setContentIntent(open).setAutoCancel(true).build())
+            .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build())
     }
 }

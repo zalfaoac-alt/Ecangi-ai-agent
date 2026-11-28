@@ -1,0 +1,146 @@
+package org.ecangi.agent.cleanv2
+
+import org.ecangi.agent.iaaa.AnswerSourceFlow
+import org.ecangi.agent.iaaa.ToolExecutionRecord
+import org.ecangi.agent.iaaa.ToolLimitEnding
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
+import org.ecangi.agent.iaaa.cite.VerificationCodec
+import org.ecangi.agent.iaaa.execution.ExecutionPolicy
+import org.ecangi.agent.iaaa.execution.StepVerifier
+import org.ecangi.agent.iaaa.execution.StepVerifier.Status
+import org.ecangi.agent.iaaa.phone.PhoneIntents
+
+/**
+ * Stage 3 T5 (execution verification on the chat path): what happened is decided from the tools' own outputs
+ * ([StepVerifier], the rules of long tasks), never from the answer's wording. The wording only decides when a
+ * "ran, but not proven" action must be pointed out. When the real status contradicts the answer — an action failed,
+ * or the answer says something was done although no action ran at all — the status is shown FIRST, above the
+ * answer (audit T5-001/002). Zero model calls.
+ */
+object ActionHonesty {
+    data class Item(val tool: String, val status: Status, val reason: String)
+
+    /** "Done"-type claims in the five registers he uses. */
+    private val CLAIM = Regex("(?iu)(?<!\\p{L})[وف]?(?:تم[ّ]?|تمت|أنجزت|انجزت|حفظت|أرسلت|ارسلت|بعثت|نقلت|حذفت|مسحت|خلص|خلصت|عملت|" +
+        "done|saved|sent|moved|deleted|created|completed|finished|scheduled|fait|enregistr\\p{L}*|envoy\\p{L}*|" +
+        "supprim\\p{L}*|déplac\\p{L}*|créé\\p{L}*|programm\\p{L}*|5alas|5lso|3melt|3amalt|tamm|ba3att|7fazt)(?!\\p{L})")
+    /** A negation just before the claim word ("لم يتمّ", "wasn't saved", "pas enregistré", "ma 3melt"). */
+    private val NEGATION = Regex("(?iu)(?:(?<!\\p{L})(?:لم|لن|ما|مش|مو|ليس|لا|not|never|pas|jamais|ma|mesh|mish)|n['’]t)(?!\\p{L})[^.!؟?,،;\\n]{0,20}$")
+
+    fun claimsDone(answer: String) = CLAIM.findAll(answer).any { m -> !negated(answer, m.range.first) }
+
+    private fun negated(text: String, at: Int) = NEGATION.containsMatchIn(text.substring(maxOf(0, at - 24), at))
+
+    /**
+     * Re-audit R-T5-01: a specific claim needs an action of the same kind ("sent" needs a sending action, "saved" a
+     * saving one…), not just any action in the turn.
+     */
+    enum class Kind(val words: Regex, val tools: Regex) {
+        SEND(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:أرسلت|ارسلت|بعثت|بعتت)\\p{L}{0,4}|sent|envoy\\p{L}*|ba3at\\p{L}{0,6})(?!\\p{L})"),
+            Regex("compose_message|dial|photos_share|screen_(?:tap|type)")),
+        SAVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?حفظت\\p{L}{0,4}|saved|enregistr\\p{L}*|7fazt\\p{L}{0,4})(?!\\p{L})"),
+            Regex("save_to_file|project_update|remember|photos_edit|photos_copy|add_calendar_event")),
+        MOVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?نقلت\\p{L}{0,4}|moved|déplac\\p{L}*)(?!\\p{L})"), Regex("photos_move")),
+        DELETE(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:حذفت|مسحت)\\p{L}{0,4}|deleted|supprim\\p{L}*)(?!\\p{L})"), Regex("photos_trash|cancel_schedule")),
+        SCHEDULE(Regex("(?iu)(?<!\\p{L})[وف]?(?:scheduled|programm\\p{L}*|ذك[ّ]?رتك|ضبطت)(?!\\p{L})"),
+            Regex("remind_at|schedule_daily|set_alarm|set_timer|add_calendar_event|task_start|goal_plan"))
+    }
+
+    fun claimedKinds(answer: String): Set<Kind> = Kind.values().filter { k -> k.words.findAll(answer).any { !negated(answer, it.range.first) } }.toSet()
+
+    fun unproven(records: List<ToolExecutionRecord>): List<Item> = records
+        .filter { ExecutionPolicy.consequential(it.name) }
+        .map { r -> StepVerifier.verify(r.name, r.success, r.output).let { Item(r.name, it.status, it.reason.take(120)) } }
+        .filter { it.status != Status.VERIFIED }
+        .distinctBy { it.tool to it.status }
+
+    data class Check(val text: String, val contradicts: Boolean)
+
+    /** [asked] = his words asked for an action (so a bare "done" with no action is a false claim). */
+    fun check(records: List<ToolExecutionRecord>, answer: String, lang: String, asked: Boolean): Check? {
+        val claimed = claimsDone(answer)
+        val actions = records.filter { ExecutionPolicy.consequential(it.name) }
+        val actionContext = asked || actions.isNotEmpty()
+        // Kinds of action the answer claims but that no action of that kind backs (a failed one counts as not done).
+        fun of(k: Kind) = actions.filter { k.tools.matches(it.name) }.map { StepVerifier.verify(it.name, it.success, it.output).status }
+        // Kinds the answer claims that no PROVEN action of that kind backs; "ran but unproven" is told apart from "none".
+        val missing = if (!actionContext) emptyList() else claimedKinds(answer).filter { k -> of(k).none { it == Status.VERIFIED } }
+        val lines = mutableListOf<String>()
+        if (claimed && asked && actions.isEmpty()) lines += noAction(lang)
+        else missing.forEach { k -> lines += if (of(k).any { it == Status.EXECUTED }) unprovenKind(k, lang) else noKind(k, lang) }
+        val items = unproven(records).filter { it.status == Status.FAILED || it.status == Status.PARTIAL || claimed }
+        items.forEach { lines += line(it, lang) }
+        if (lines.isEmpty()) return null
+        return Check(lines.joinToString("\n", prefix = header(lang) + "\n"),
+            contradicts = lines.size > items.size || (claimed && items.any { it.status == Status.FAILED || it.status == Status.PARTIAL }))
+    }
+
+    private fun what(k: Kind) = when (k) { Kind.SEND -> listOf("إرسال", "sent", "envoi"); Kind.SAVE -> listOf("حفظ", "saved", "enregistrement")
+            Kind.MOVE -> listOf("نقل", "moved", "déplacement"); Kind.DELETE -> listOf("حذف", "deleted", "suppression")
+            Kind.SCHEDULE -> listOf("جدولة/تذكير", "scheduled", "programmation") }
+
+    /** Something of that kind ran but nothing proves the result (e.g. a message window opened; he presses Send). */
+    private fun unprovenKind(k: Kind, lang: String): String { val what = what(k)
+        return when (lang) {
+            "ar" -> "? الجواب يقول إن «${what[0]}» تمّ؛ نُفّذت خطوة من هذا النوع لكن لا دليل على أن «${what[0]}» حصل فعلاً — تحقّق بنفسك."
+            "fr" -> "? La réponse affirme un(e) ${what[2]} ; une action de ce type a eu lieu, sans preuve du résultat — vérifiez."
+            else -> "? The answer says something was ${what[1]}; an action of that kind ran, but nothing proves it happened — please check."
+        }
+    }
+
+    private fun noKind(k: Kind, lang: String): String { val what = what(k)
+        return when (lang) {
+            "ar" -> "✗ الجواب يقول إن «${what[0]}» تمّ، لكن لم تنجح أي عملية ${what[0]} في هذا الرد."
+            "fr" -> "✗ La réponse affirme un(e) ${what[2]}, mais aucune action de ce type n'a réussi."
+            else -> "✗ The answer says something was ${what[1]}, but no such action succeeded in this reply."
+        }
+    }
+
+    fun footer(records: List<ToolExecutionRecord>, answer: String, lang: String, asked: Boolean = false): String? =
+        check(records, answer, lang, asked)?.text
+
+    private fun header(lang: String) = when (lang) {
+        "ar" -> "⚠️ ما جرى فعلاً:"; "fr" -> "⚠️ Ce qui s'est réellement passé :"; else -> "⚠️ What actually happened:"
+    }
+
+    private fun noAction(lang: String) = when (lang) {
+        "ar" -> "✗ لم يُنفَّذ أي إجراء في هذا الرد — ما يقوله الجواب عن «تمّ» غير صحيح. اطلبه مجدداً إن أردت."
+        "fr" -> "✗ Aucune action n'a été exécutée dans cette réponse — ce qu'elle dit avoir fait n'a pas eu lieu."
+        else -> "✗ No action was executed in this reply — what it says was done did not happen."
+    }
+
+    private fun line(i: Item, lang: String): String = when (i.status) {
+        Status.FAILED -> when (lang) {
+            "ar" -> "✗ لم يتمّ «${i.tool}» — ${i.reason}"; "fr" -> "✗ « ${i.tool} » n'a pas abouti — ${i.reason}"
+            else -> "✗ «${i.tool}» did not succeed — ${i.reason}" }
+        Status.PARTIAL -> when (lang) {
+            "ar" -> "◐ «${i.tool}» تمّ جزئياً فقط — ${i.reason}"; "fr" -> "◐ « ${i.tool} » partiellement — ${i.reason}"
+            else -> "◐ «${i.tool}» only partly done — ${i.reason}" }
+        else -> when (lang) {
+            "ar" -> "? «${i.tool}» نُفّذ بلا خطأ، لكن لا دليل مستقلاً على النتيجة — تحقّق بنفسك."
+            "fr" -> "? « ${i.tool} » exécuté sans erreur, mais sans preuve du résultat — vérifiez."
+            else -> "? «${i.tool}» ran without an error, but there is no independent proof of the result — please check." }
+    }
+
+    /** Re-audit R-T5-02: the model's wording stays visible (nothing is silently rewritten) but is marked as unchecked. */
+    private fun before(lang: String) = when (lang) {
+        "ar" -> "— ما كتبه إيجل قبل التحقق (فيه ما لا يطابق ما جرى):"; "fr" -> "— Texte écrit avant la vérification (contient une affirmation inexacte) :"
+        else -> "— What Eagle wrote before the check (contains a claim that did not happen):"
+    }
+
+    /** Adds the status where the answer is drawn (plain text, cited view, legacy lines): first when it contradicts. */
+    fun attach(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply {
+        val lang = ToolLimitEnding.languageOf(question.ifBlank { reply.message.content })
+        val c = check(records, reply.message.content, lang, asked = PhoneIntents.anyAction(question)) ?: return reply
+        val seg = CitedAnswerVerifier.Segment(c.text, CitedAnswerVerifier.Status.PLAIN, emptyList(), null)
+        val label = CitedAnswerVerifier.Segment(before(lang), CitedAnswerVerifier.Status.PLAIN, emptyList(), null)
+        val cited = reply.cited?.let { it.copy(segments = if (c.contradicts) listOf(seg, label) + it.segments else it.segments + seg) }
+        val line = AnswerSourceFlow.Line(c.text, AnswerSourceFlow.Status.UNVERIFIED, type = "action")
+        val body = reply.message.content.trim()
+        return reply.copy(
+            message = reply.message.copy(content = if (c.contradicts) c.text + "\n\n" + before(lang) + "\n" + body else body + "\n\n" + c.text,
+                verification = if (cited != null) VerificationCodec.encode(cited) else reply.message.verification),
+            lines = reply.lines?.let { if (c.contradicts) listOf(line) + it else it + line },
+            cited = cited)
+    }
+}

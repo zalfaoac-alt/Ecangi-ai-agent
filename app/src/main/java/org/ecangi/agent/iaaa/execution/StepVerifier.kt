@@ -10,7 +10,8 @@ import org.json.JSONObject
  */
 object StepVerifier {
     /** VERIFIED = the output proves the result; EXECUTED = the tool ran and reported no error, without proof; FAILED. */
-    enum class Status { VERIFIED, EXECUTED, FAILED }
+    /** PARTIAL (audit T5-005): only part of what was asked was done ("N of M") — not verified, never retried on its own. */
+    enum class Status { VERIFIED, EXECUTED, PARTIAL, FAILED }
     data class Verdict(val status: Status, val reason: String) {
         constructor(ok: Boolean, reason: String) : this(if (ok) Status.VERIFIED else Status.FAILED, reason)
         val ok get() = status != Status.FAILED
@@ -28,12 +29,17 @@ object StepVerifier {
         return when (tool) {
             "web_search" -> if ((json?.optJSONArray("results")?.length() ?: 0) > 0) ok("results found") else Verdict(false, "no search results")
             "read_web_page" -> if (json == null || json.isNull("sourceId") || json.optString("sourceId").isBlank()) Verdict(false, "page not read") else ok("page read")
-            "arithmetic" -> if (Regex("-?\\d").containsMatchIn(out)) ok("computed") else Verdict(false, "no number in the result")
-            "save_to_file" -> if (json?.optBoolean("saved") == true) ok("file saved") else Verdict(false, "no confirmation that the file was saved")
+            // Audit T5-003: the number must be the tool's own "result" field, not any digit in the text.
+            "arithmetic" -> if (json != null && !json.has("error") && json.opt("result").let { it is Number || it?.toString()?.toDoubleOrNull() != null })
+                ok("computed") else Verdict(false, "no computed result")
+            // Audit T5-004: the tool reads the file back after writing it.
+            "save_to_file" -> if (json?.optBoolean("saved") == true && json.optBoolean("readBack") && json.optLong("bytes") > 0) ok("file saved and read back")
+                else Verdict(false, "no confirmation that the file was saved and read back")
             "create_document" -> if (proves(tool, json)) ok("document saved and checked")
                 else Verdict(false, "no confirmation of a saved and verified document")
             else -> when {
                 json?.optBoolean("ok", true) == false || json?.has("error") == true -> Verdict(false, json!!.optString("error").ifBlank { "the tool said it failed" })
+                partial(json) != null -> Verdict(Status.PARTIAL, partial(json)!!)
                 proves(tool, json) -> ok("the tool returned the saved result")
                 // Receiving an answer is not proof (an app opened for him, a tap done): reported as done, unverified.
                 else -> Verdict(Status.EXECUTED, "ran without an error; no independent proof of the result")
@@ -42,6 +48,13 @@ object StepVerifier {
     }
 
     private fun ok(why: String) = Verdict(true, why)
+
+    /** "N of M" when the tool says it did fewer items than it was asked to do. */
+    private fun partial(j: JSONObject?): String? {
+        if (j == null || !j.has("requested")) return null
+        val asked = j.optInt("requested"); val done = listOf("copied", "moved", "trashed", "restored").maxOf { j.optInt(it) }
+        return if (done in 1 until asked) "only $done of $asked done" else null
+    }
 
     /** Tools whose own output carries the record they created or changed (the proof). */
     private fun proves(tool: String, j: JSONObject?): Boolean = j != null && when (tool) {
@@ -69,8 +82,9 @@ object StepVerifier {
         task.steps.forEachIndexed { i, s ->
             val mark = when { s.state == ExecutionStore.StepState.DONE && s.verified == true -> "✓"
                 s.state == ExecutionStore.StepState.DONE || s.state == ExecutionStore.StepState.EXECUTED -> "?"
-                s.state == ExecutionStore.StepState.FAILED -> "✗"; s.state == ExecutionStore.StepState.OUTCOME_UNKNOWN -> "⚠"; else -> "…" }
+                s.state == ExecutionStore.StepState.PARTIAL -> "◐"; s.state == ExecutionStore.StepState.FAILED -> "✗"; s.state == ExecutionStore.StepState.OUTCOME_UNKNOWN -> "⚠"; else -> "…" }
             val note = when (s.state) { ExecutionStore.StepState.EXECUTED -> " (تمّ دون تحقق مستقل)"
+                ExecutionStore.StepState.PARTIAL -> " (تمّ جزئياً فقط: ${s.output.take(60)})"
                 ExecutionStore.StepState.OUTCOME_UNKNOWN -> " (انقطع أثناء التنفيذ: تحقّق إن حصل)"; else -> "" }
             appendLine("$mark ${i + 1}. ${s.title}$note")
         }

@@ -24,8 +24,11 @@ internal object ResearchNeed {
         vagueCue.containsMatchIn(q) && Regex("""[\p{L}\p{M}']+""").findAll(q)
             .all { it.value in vagueWords } && q.none { it.isDigit() }
 
-    fun route(question: String, hasAttachment: Boolean, previousWasResearch: Boolean): Route {
+    fun route(question: String, hasAttachment: Boolean, previousWasResearch: Boolean,
+              scope: EvidenceScope = EvidenceScope.resolve(question)): Route {
         if (hasAttachment) return Route.ATTACHMENT
+        if (scope == EvidenceScope.SUPPLIED) return Route.CHAT
+        if (scope == EvidenceScope.OUTSIDE) return Route.RESEARCH_STRONG
         val q = question.trim().lowercase(java.util.Locale.ROOT)
         // An explicit request to study, analyse or recommend is always researched, even without a number or "?".
         if (DeepAnalysis.isDeep(q)) return Route.RESEARCH_STRONG

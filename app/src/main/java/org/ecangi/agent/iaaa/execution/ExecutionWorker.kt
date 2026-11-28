@@ -16,10 +16,10 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
     companion object {
         const val MAX_STEPS_PER_RUN = 25
         /** Pure: tasks this run should try now. */
-        fun due(tasks: List<ExecutionStore.Task>, now: Long) = tasks.filter {
+        fun due(tasks: List<ExecutionStore.Task>, now: Long) = TaskOrder.order(tasks.filter {
             it.state == State.QUEUED || it.state == State.VERIFYING ||
                 (it.state == State.RETRYING && (it.retryAt ?: 0) <= now)
-        }
+        }, tasks)   // T7: only tasks whose dependencies are done; higher priority and nearer deadline first
     }
 
     override suspend fun doWork(): Result {
@@ -28,6 +28,13 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val store = ExecutionTasks.store(ctx)
         try {
             TaskRunner.recover(store, System.currentTimeMillis(), alive = id.toString())
+            // T7: a task whose earlier task failed is never run on a broken basis; he is told and asked for a new plan.
+            store.all().filter { !it.state.terminal && it.state != State.RUNNING }.forEach { t -> TaskOrder.blockedBy(t, store.all())?.let {
+                store.apply(t.id, TaskMachine.Event.CANCEL, "blocked: an earlier task of this goal did not complete — a new plan is needed")
+                    ?.let { c -> ExecutionTasks.notify(ctx, c) } } }
+            goalUpkeep(ctx, store)
+            // T7 resources: on low battery (not charging) background steps wait.
+            if (!battery(ctx)) { ExecutionTasks.scheduleLater(ctx); return Result.success() }
             // A waiting task goes back in line only when what it waits for is back (the network really working, or a recheck).
             val net = networkUp(ctx); val now = System.currentTimeMillis()
             store.all().filter { it.state == State.WAITING_FOR_RESOURCE &&
@@ -45,6 +52,7 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 if (out != TaskRunner.Outcome.STEP_DONE && out != TaskRunner.Outcome.RETRY_LATER && out != TaskRunner.Outcome.NOTHING)
                     store.get(task.id)?.let { ExecutionTasks.notify(ctx, it) }
             }
+            goalUpkeep(ctx, store)
             ExecutionTasks.schedule(ctx, minDelay = if (moved) 0 else 60_000)
         } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
             // The task file cannot be opened right now (phone key unavailable): nothing is changed; try again later.
@@ -52,6 +60,28 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
         }
         return Result.success()
     }
+
+    /** Goal status follows its tasks; an overdue goal and a result waiting for his confirmation are told to him. */
+    private fun goalUpkeep(ctx: Context, store: ExecutionStore) {
+        val goals = ExecutionTasks.goals(ctx); val tasks = store.all(); val now = System.currentTimeMillis()
+        goals.repair(tasks)
+        goals.all().filter { it.status == GoalStore.Status.ACTIVE || it.status == GoalStore.Status.OVERDUE }.forEach { g ->
+            val next = GoalStore.status(g, tasks, now)
+            if (next != g.status) goals.save(g.copy(status = next))
+            if (next == GoalStore.Status.REVIEW) ExecutionTasks.notifyText(ctx, "goal:" + g.id,
+                "انتهت خطة الهدف «${g.text.take(60)}» وكل نتائجها مثبتة. هل تحقّق الهدف فعلاً؟ افتح المهام وأكّد.")
+            if (next == GoalStore.Status.OVERDUE && g.status != GoalStore.Status.OVERDUE) ExecutionTasks.notifyText(ctx, "goal:" + g.id,
+                "فات موعد الهدف «${g.text.take(60)}» ولم يكتمل. افتح إيجل: نكمل كما هو، أم نضع خطة جديدة؟")
+        }
+        tasks.filter { !it.state.terminal }.flatMap { TaskOrder.awaitingConfirmation(it, tasks) }.distinctBy { it.id }.forEach { d ->
+            ExecutionTasks.notifyText(ctx, "confirm:" + d.id, "انتهت مهمة «${d.goal.take(60)}» دون دليل مستقل على نتيجتها، " +
+                "والمهمة التالية تنتظر تأكيدك. افتح المهام وتحقّق، ثم اضغط «النتيجة صحيحة، تابع».") }
+    }
+
+    private fun battery(ctx: Context): Boolean = runCatching {
+        val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+        TaskOrder.batteryOk(bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY), bm.isCharging)
+    }.getOrDefault(true)
 
     private fun networkUp(ctx: Context): Boolean = runCatching {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
