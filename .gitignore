@@ -7,3 +7,4 @@ local.properties
 *.jks
 *.keystore
 .env
+app/src/main/assets/eagle-lineage.txt

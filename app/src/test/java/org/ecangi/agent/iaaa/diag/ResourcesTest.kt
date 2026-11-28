@@ -17,7 +17,7 @@ class ResourcesTest {
     @Test fun sizesAreSummedAndOnlyLargeStoresAreReported() {
         File(tmp.root, "a").writeBytes(ByteArray(10)); File(tmp.root, "d").mkdirs(); File(tmp.root, "d/b").writeBytes(ByteArray(5))
         assertEquals(15L, Resources.dirSize(tmp.root))
-        assertTrue(Resources.largeStores(listOf("x" to Resources.STORE_WARN_BYTES)).isEmpty())
-        assertEquals(1, Resources.largeStores(listOf("x" to Resources.STORE_WARN_BYTES + 1)).size)
+        assertTrue(Resources.largeStores(listOf("x.json" to Resources.STORE_WARN_BYTES)).isEmpty())   // operational stores only (F06)
+        assertEquals(1, Resources.largeStores(listOf("x.json" to Resources.STORE_WARN_BYTES + 1)).size)
     }
 }

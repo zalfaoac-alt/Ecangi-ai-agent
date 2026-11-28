@@ -15,6 +15,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Phase 5A (owner-approved 2026-11-28): every incident names the exact build it happened on.
         buildConfigField("String", "GIT_SHA", "\"${(System.getenv("GITHUB_SHA") ?: "local").take(12)}\"")
+        buildConfigField("int", "BUILD_NUMBER", System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.toString() ?: "0")
     }
     // One fixed debug key for every CI build, so each new APK installs over the old one and keeps keys and memory.
     signingConfigs {

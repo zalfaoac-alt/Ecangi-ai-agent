@@ -1,0 +1,36 @@
+package org.ecangi.agent.iaaa
+
+import org.ecangi.agent.iaaa.diag.Resources
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+/** ChatGPT R7.1: a real malformed ledger file is reported as unavailable, never as a measured zero; recovery still works. */
+class UsageLedgerReadTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private val today = LocalDate.now(ZoneOffset.UTC)
+
+    @Test fun aMalformedLedgerIsNotAMeasuredZero() {
+        val f = File(tmp.root, "usage.json").apply { writeText("{\"${today}\": {\"calls\": 3,") }   // truncated write
+        val ledger = UsageLedger(f)
+        val m = ledger.measuredDay(today, ZoneOffset.UTC)
+        assertFalse(m.complete)
+        assertTrue(tmp.root.listFiles()!!.any { it.name.startsWith("usage.json.damaged-") })      // set aside, not overwritten
+        val again = ledger.measuredDay(today, ZoneOffset.UTC)
+        assertFalse(again.complete); assertTrue(again.reason.contains("reset today"))           // today's count stays partial
+        val v = Resources.usage { ledger.measuredDay(today, ZoneOffset.UTC).let { if (!it.complete) throw IllegalStateException(it.reason) else it.day } }
+        assertTrue(v.all { it.value == null && it.basis == Resources.Basis.UNAVAILABLE })
+    }
+
+    @Test fun aReadableLedgerIsMeasured_includingARealZero() {
+        val f = File(tmp.root, "usage.json")
+        assertTrue(UsageLedger(f).measuredDay(today, ZoneOffset.UTC).complete)                  // no file yet: nothing used
+        UsageLedger(f).add(today, UsageLedger.Day(2, 10, 0, 5))
+        val m = UsageLedger(f).measuredDay(today, ZoneOffset.UTC)
+        assertTrue(m.complete); assertEquals(2L, m.day!!.calls)
+    }
+}

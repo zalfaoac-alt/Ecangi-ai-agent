@@ -7,7 +7,9 @@ data class Incident(
     val fingerprint: String, val component: String, val rule: String, val severity: Severity, val title: String,
     val expected: String = "", val observed: String = "", val evidence: List<String> = emptyList(),
     val cause: Cause = Cause.UNKNOWN, val status: Status = Status.DETECTED, val count: Int = 1,
-    val firstSeen: Long = 0, val lastSeen: Long = 0, val builds: List<String> = emptyList(), val traceId: String = ""
+    val firstSeen: Long = 0, val lastSeen: Long = 0, val builds: List<String> = emptyList(), val traceId: String = "",
+    /** The task or goal the incident is about; when it no longer exists, a passing rule proves nothing (F08). */
+    val subject: String = ""
 ) {
     enum class Severity { P0, P1, P2, P3, P4 }
     enum class Status { DETECTED, TRIAGED, FIX_PROPOSED, FIX_DEPLOYED, VERIFICATION_PENDING, VERIFIED_RESOLVED, REOPENED, INSUFFICIENT_EVIDENCE }
@@ -16,6 +18,9 @@ data class Incident(
     val open get() = status != Status.VERIFIED_RESOLVED
 
     companion object {
+        /** CI build number carried in the build id ("name@sha#N"); 0 = unknown (local build or older id). */
+        fun buildNumber(build: String): Int = build.substringAfterLast('#', "").toIntOrNull() ?: 0
+
         /** Same component, rule, exception type, top frames and code = same cause. */
         fun fingerprint(component: String, rule: String, exceptionType: String = "", frames: List<String> = emptyList(), code: String = ""): String {
             val key = listOf(component, rule, exceptionType, frames.take(3).joinToString(">"), code).joinToString("|")
