@@ -50,4 +50,19 @@ class MemoryTurnTest {
             "Do you remember my coffee? Update my saved memory: it is now Najjar."
         ).forEach { assertFalse(it, MemoryTurn.readOnly(it)) }
     }
+    @Test fun recallModifiersDoNotEnableWrites() {
+        listOf(
+            "Do you still remember that my car is blue?",
+            "Did you actually remember my coffee preference?",
+            "Do you really remember this detail?"
+        ).forEach { assertTrue(it, MemoryTurn.readOnly(it)) }
+    }
+
+    @Test fun imperativeRememberInMixedTurnKeepsWrites() {
+        listOf(
+            "Do you remember my coffee preference? Remember my new preference: Najjar.",
+            "Recall my coffee preference and remember my new preference: Najjar.",
+            "Do you remember my coffee? Please remember that it is Najjar."
+        ).forEach { assertFalse(it, MemoryTurn.readOnly(it)) }
+    }
 }
