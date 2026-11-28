@@ -1,0 +1,103 @@
+package org.ecangi.agent.iaaa.documents
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+
+internal enum class DocumentFormat(val extension: String, val mime: String) {
+    CSV("csv", "text/csv"),
+    JSON("json", "application/json"),
+    MD("md", "text/markdown"),
+    HTML("html", "text/html"),
+    DOCX("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    XLSX("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    PDF("pdf", "application/pdf");
+
+    companion object {
+        fun from(extension: String) = entries.firstOrNull { it.extension == extension.lowercase(Locale.ROOT) }
+    }
+}
+
+internal sealed interface DocumentBlock {
+    data class Heading(val text: String, val level: Int) : DocumentBlock
+    data class Paragraph(val text: String) : DocumentBlock
+    data class Bullets(val items: List<String>) : DocumentBlock
+    data class Table(val data: DocumentTable) : DocumentBlock
+}
+
+internal data class DocumentTable(val header: List<Any>, val rows: List<List<Any>>) {
+    val allRows: List<List<Any>> get() = if (header.isEmpty()) rows else listOf(header) + rows
+}
+
+/** Validate the whole request before any file is reserved or written. */
+internal data class DocumentRequest(
+    val format: DocumentFormat,
+    val title: String,
+    val blocks: List<DocumentBlock>,
+    val table: DocumentTable?,
+    val content: JSONObject
+) {
+    companion object {
+        fun parse(args: JSONObject): DocumentRequest {
+            val format = requireNotNull(DocumentFormat.from(args.optString("format"))) { "صيغة المستند غير مدعومة" }
+            val title = text(args.get("title")).trim()
+            require(title.isNotBlank() && title.length <= 120) { "عنوان المستند مطلوب (حتى 120 حرفًا)" }
+            val content = args.getJSONObject("content")
+            require(content.toString().length <= 250_000) { "محتوى المستند كبير جدًا" }
+            if (format == DocumentFormat.CSV || format == DocumentFormat.XLSX) {
+                return DocumentRequest(format, title, emptyList(), table(content), content)
+            }
+            val blocks = content.getJSONArray("blocks").items().map {
+                require(it is JSONObject) { "قسم المستند ليس كائنًا" }
+                block(it)
+            }
+            require(blocks.isNotEmpty()) { "محتوى المستند فارغ" }
+            return DocumentRequest(format, title, blocks, null, content)
+        }
+
+        private fun block(input: JSONObject) = when (input.optString("type")) {
+            "heading" -> {
+                val level = input.optInt("level", 2)
+                require(level in 1..6) { "مستوى العنوان بين 1 و6" }
+                DocumentBlock.Heading(text(input.get("text")), level)
+            }
+            "paragraph" -> DocumentBlock.Paragraph(text(input.get("text")))
+            "bullets" -> DocumentBlock.Bullets(input.getJSONArray("items").items().map(::text))
+            "table" -> DocumentBlock.Table(table(input))
+            else -> throw IllegalArgumentException("نوع قسم المستند غير مدعوم")
+        }
+
+        private fun table(input: JSONObject): DocumentTable {
+            val header = if (input.has("header")) row(input.getJSONArray("header")) else emptyList()
+            val rows = input.getJSONArray("rows").items().map {
+                require(it is JSONArray) { "كل صف يجب أن يكون مصفوفة" }
+                row(it)
+            }
+            val columns = header.takeIf { it.isNotEmpty() }?.size ?: rows.firstOrNull()?.size ?: 0
+            require(columns in 1..256 && rows.size <= 10_000 && rows.all { it.size == columns }) {
+                "صفوف الجدول يجب أن تحتوي على العدد نفسه من الأعمدة"
+            }
+            return DocumentTable(header, rows)
+        }
+
+        private fun row(array: JSONArray): List<Any> = array.items().map {
+            when (it) {
+                is String -> text(it)
+                is Number, is Boolean -> it
+                JSONObject.NULL -> ""
+                else -> throw IllegalArgumentException("خلية الجدول يجب أن تكون نصًا أو رقمًا أو قيمة منطقية")
+            }
+        }
+
+        private fun JSONArray.items() = (0 until length()).map { get(it) }
+
+        private fun text(value: Any): String {
+            require(value is String) { "قيمة نصّية مطلوبة" }
+            require(value.codePoints().allMatch { it == 9 || it == 10 || it == 13 ||
+                it in 0x20..0xD7FF || it in 0xE000..0xFFFD || it in 0x10000..0x10FFFF }) {
+                "النص يحتوي على محارف غير مدعومة"
+            }
+            return value
+        }
+    }
+}

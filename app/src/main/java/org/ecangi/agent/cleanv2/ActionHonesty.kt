@@ -39,7 +39,7 @@ object ActionHonesty {
         SEND(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:أرسلت|ارسلت|بعثت|بعتت)\\p{L}{0,4}|sent|envoy\\p{L}*|ba3at\\p{L}{0,6})(?!\\p{L})"),
             Regex("compose_message|dial|photos_share|screen_(?:tap|type)")),
         SAVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?حفظت\\p{L}{0,4}|saved|enregistr\\p{L}*|7fazt\\p{L}{0,4})(?!\\p{L})"),
-            Regex("save_to_file|project_update|remember|photos_edit|photos_copy|add_calendar_event")),
+            Regex("save_to_file|create_document|project_update|remember|photos_edit|photos_copy|add_calendar_event")),
         MOVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?نقلت\\p{L}{0,4}|moved|déplac\\p{L}*)(?!\\p{L})"), Regex("photos_move")),
         DELETE(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:حذفت|مسحت)\\p{L}{0,4}|deleted|supprim\\p{L}*)(?!\\p{L})"), Regex("photos_trash|cancel_schedule")),
         SCHEDULE(Regex("(?iu)(?<!\\p{L})[وف]?(?:scheduled|programm\\p{L}*|ذك[ّ]?رتك|ضبطت)(?!\\p{L})"),

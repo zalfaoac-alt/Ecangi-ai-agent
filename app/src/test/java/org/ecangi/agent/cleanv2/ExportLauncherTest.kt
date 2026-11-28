@@ -17,4 +17,15 @@ class ExportLauncherTest {
         assertFalse(canExport(other, tmp.root))
         assertFalse(canExport(null, tmp.root))
     }
+
+    @Test fun authoredDocumentsGetTheirOwnMimeTypesButImportedFilesStayPrivate() {
+        val documents = File(tmp.root, "documents")
+        val authored = File(documents, "created").apply { mkdirs() }
+        val word = File(authored, "report.docx").apply { writeText("test") }
+        val imported = File(documents, "imported.pdf").apply { writeText("private") }
+        assertTrue(canExport(word, tmp.root))
+        assertEquals("application/vnd.openxmlformats-officedocument.wordprocessingml.document", outputMime(word))
+        assertFalse(canExport(imported, tmp.root))
+        assertFalse(canExport(File(authored, "unverified.tmp").apply { writeText("partial") }, tmp.root))
+    }
 }

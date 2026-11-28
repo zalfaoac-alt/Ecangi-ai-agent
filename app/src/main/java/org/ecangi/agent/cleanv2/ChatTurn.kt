@@ -79,7 +79,7 @@ object ChatTurn {
         val remember = RememberNativeTool(memory)
         val recall = RecallNativeTool(memory)
         val forget = ForgetNativeTool(memory)
-        val readDoc = ReadDocumentNativeTool(File(context.filesDir, "documents").also { it.mkdirs() })
+        val readDoc = FilePickerHelper.documentTool(context)
         val clock = ClockNativeTool()
         val readWeb = ModelProviderFactory.createReadWebTool(SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext)))
         val tools = listOf(arithmetic, web, readWeb, read, save, remember, recall, forget, readDoc, clock)

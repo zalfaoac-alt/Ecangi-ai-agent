@@ -35,6 +35,8 @@ object StepVerifier {
             // Audit T5-004: the tool reads the file back after writing it.
             "save_to_file" -> if (json?.optBoolean("saved") == true && json.optBoolean("readBack") && json.optLong("bytes") > 0) ok("file saved and read back")
                 else Verdict(false, "no confirmation that the file was saved and read back")
+            "create_document" -> if (proves(tool, json)) ok("document saved and checked")
+                else Verdict(false, "no confirmation of a saved and verified document")
             else -> when {
                 json?.optBoolean("ok", true) == false || json?.has("error") == true -> Verdict(false, json!!.optString("error").ifBlank { "the tool said it failed" })
                 partial(json) != null -> Verdict(Status.PARTIAL, partial(json)!!)
@@ -59,6 +61,8 @@ object StepVerifier {
         "remind_at", "schedule_daily" -> j.optString("id").isNotBlank()
         "cancel_schedule" -> j.optBoolean("cancelled") || j.optString("id").isNotBlank() && j.optBoolean("ok")
         "project_update" -> j.optBoolean("saved") || j.optString("project").isNotBlank() && j.optBoolean("ok")
+        "create_document" -> !j.has("error") && j.optBoolean("ok", true) &&
+            j.opt("saved") == true && j.opt("verified") == true
         "photos_copy" -> j.optInt("copied") > 0
         "photos_move" -> j.optInt("moved") > 0
         "photos_edit" -> j.optLong("new_id") > 0

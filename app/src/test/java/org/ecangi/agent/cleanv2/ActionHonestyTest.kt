@@ -28,6 +28,16 @@ class ActionHonestyTest {
         assertNull(ActionHonesty.footer(listOf(savedOk, reminder), "تمّ الحفظ وضبط التذكير", "ar"))
     }
 
+    @Test fun verifiedDocumentsBackSaveClaimsButDoNotBackSharingClaims() {
+        val verified = rec("create_document", true, """{"saved":true,"verified":true}""")
+        val unverified = rec("create_document", true, """{"saved":true,"verified":false}""")
+        assertNull(ActionHonesty.footer(listOf(verified), "Saved the document.", "en"))
+        assertTrue(ActionHonesty.footer(listOf(verified), "Saved and sent the document.", "en")!!
+            .contains("sent, but no such action succeeded"))
+        assertTrue(ActionHonesty.footer(listOf(unverified), "Saved the document.", "en")!!
+            .contains("create_document» did not succeed"))
+    }
+
     @Test fun readingToolsAreNotActions() {
         assertNull(ActionHonesty.footer(listOf(search), "Done.", "en"))
     }
