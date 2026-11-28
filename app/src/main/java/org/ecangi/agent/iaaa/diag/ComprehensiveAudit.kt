@@ -44,7 +44,21 @@ object ComprehensiveAudit {
             arithmeticEvidence { operation, a, b ->
                 runBlocking { JSONObject(ArithmeticNativeTool().execute(JSONObject().put("operation", operation).put("a", a).put("b", b))).getDouble("result") }
             }
+        } + AuditRunner.Probe("security.redaction", AuditRunner.Domain.SECURITY) {
+            redactionEvidence { Sanitize.text(it) }
         })
+    }
+
+    internal fun redactionEvidence(mask: (String) -> String): AuditRunner.Evidence {
+        val cases = listOf("password=syntheticPass123" to "syntheticPass123",
+            "Bearer syntheticToken123" to "syntheticToken123",
+            "https://demo:syntheticUrlPass@example.org/path" to "syntheticUrlPass",
+            "sample@example.org" to "sample@example.org")
+        if (cases.any { (input, secret) -> val output = mask(input); output.isBlank() || output.contains(secret) })
+            return AuditRunner.Evidence(AuditRunner.Status.FAIL, "Synthetic redaction case failed")
+        if (!mask("ordinary diagnostic message").contains("ordinary diagnostic message"))
+            return AuditRunner.Evidence(AuditRunner.Status.FAIL, "Redaction destroyed ordinary evidence")
+        return AuditRunner.Evidence(AuditRunner.Status.PASS, "Four synthetic secret cases masked; ordinary evidence preserved")
     }
 
     internal fun arithmeticEvidence(calculate: (String, Double, Double) -> Double): AuditRunner.Evidence {
