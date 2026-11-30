@@ -4,7 +4,7 @@ import org.json.JSONObject
 
 internal data class LabConfig(val project: String, val appId: String, val apiKey: String, val sender: String) {
     companion object {
-        const val PACKAGE = "org.ecangi.voicelab"
+        const val PACKAGE = "org.ignacio.aiagent"
         const val PROJECT = "eagle-voice-lab"
         fun parse(raw: String): LabConfig {
             require(raw.length in 1..65536)
