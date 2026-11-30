@@ -63,6 +63,7 @@
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
             </intent-filter>
         </activity>
+        <activity android:name="org.ecangi.agent.voice.live.MainActivity" android:exported="false" />
         <!-- Recent notifications for "what did I miss?": memory only; codes and banking apps dropped. -->
         <service
             android:name="org.ecangi.agent.iaaa.personal.EagleNotificationListener"

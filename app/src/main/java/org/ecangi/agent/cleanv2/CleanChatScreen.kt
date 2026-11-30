@@ -219,6 +219,15 @@ fun CleanChatScreen() {
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 12.dp))
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
+                if (org.ecangi.agent.BuildConfig.DEBUG) {
+                    TextButton(
+                        enabled = !busy && !speaking && !voice.dictating,
+                        onClick = {
+                            context.startActivity(android.content.Intent(context, org.ecangi.agent.voice.live.MainActivity::class.java)
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    ) { Text("Gemini Live") }
+                }
                 OutputFilesRow(context, export) { error = it }
                 BackgroundTaskInputs(
                     input = input, onInputChange = { input = it }, busy = busy,
