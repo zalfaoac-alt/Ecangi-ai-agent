@@ -27,13 +27,23 @@ class EagleAccessibilityService : AccessibilityService() {
         private set
     private val snapshot = mutableListOf<Pair<ScreenElement, AccessibilityNodeInfo>>()
     private var overlay: EagleOverlay? = null
+    private val ownerControlListener: (Boolean) -> Unit = { android.os.Handler(mainLooper).post { refreshOwnerControls() } }
 
     override fun onServiceConnected() {
         instance = this; org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(this); org.ecangi.agent.iaaa.diag.Diagnostics.install(this)   // storage fails closed; crashes recorded
         // Turning Eagle on in Android Accessibility (behind Android's own warning) is the owner's consent
         // for screen control, so the Screen module is switched on with it; the owner can still turn it off.
         runCatching { ModuleRegistry.forApp(applicationContext).setEnabled(ScreenModule.ID, true, confirmed = true) }
-        overlay = EagleOverlay(this).also { it.show() }
+        ScreenPolicy.attach(this)
+        ScreenPolicy.addStopListener(ownerControlListener)
+        refreshOwnerControls()
+    }
+
+    /** Prefer notification controls; retain the safety overlay if notifications are unavailable. */
+    internal fun refreshOwnerControls() {
+        if (EagleOwnerControlReceiver.publish(this)) {
+            overlay?.remove(); overlay = null
+        } else if (overlay == null) overlay = EagleOverlay(this).also { it.show() }
     }
 
     /** Called on the main thread by the chat's dictation. */
@@ -49,6 +59,8 @@ class EagleAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         instance = null
+        ScreenPolicy.removeStopListener(ownerControlListener)
+        EagleOwnerControlReceiver.cancel(this)
         overlay?.remove()
         overlay = null
         super.onDestroy()

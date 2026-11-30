@@ -1,18 +1,15 @@
 package org.ecangi.agent.voice.live
 
 import android.Manifest
-import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.Spinner
 import android.widget.ArrayAdapter
-import android.media.AudioTrack
-import android.media.AudioFormat
 import android.widget.Toast
 import android.util.AtomicFile
 import android.widget.LinearLayout
@@ -20,19 +17,19 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
-import com.google.firebase.ai.FirebaseAI
 import com.google.firebase.ai.type.*
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collectLatest
 import java.io.File
 
 @OptIn(PublicPreviewAPI::class)
 class MainActivity : Activity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var conversation: Job? = null
-    @Volatile private var foreground = false
-    private val stopListener: (Boolean) -> Unit = { if (it) runOnUiThread { halt() } }
+    private var observing: Job? = null
+    private var starting = false
+    private val active get() = LiveVoiceService.state.value.active
     private var app: FirebaseApp? = null
     private lateinit var status: TextView
     private lateinit var configUi: LiveConfigUi
@@ -54,7 +51,6 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(this)
-        org.ecangi.agent.iaaa.screen.ScreenPolicy.addStopListener(stopListener)
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val p = (20 * resources.displayMetrics.density).toInt()
@@ -64,7 +60,7 @@ class MainActivity : Activity() {
             TextView(this).apply { text = value; textSize = size; column.addView(this) }
         fun button(value: String, action: () -> Unit): Button =
             Button(this).apply { text = value; setOnClickListener { action() }; column.addView(this) }
-        label("Eagle Voice Lab — v0.4", 24f)
+        label("Eagle AI — المحادثة الصوتية", 24f)
         label("الصوت يرسل إلى Google. طلبات Eagle وإرسال نتائجها للنطق يتطلبان موافقتك على الشاشة.")
         label(modelName, 13f)
         fun picker(options: List<String>, selected: Int): Spinner = Spinner(this).apply {
@@ -122,7 +118,7 @@ class MainActivity : Activity() {
     }
 
     private fun importRaw(read: () -> String) {
-        if (importing || conversation != null) return
+        if (importing || active || starting) return
         importing = true
         refresh()
         status.text = "قراءة الملف…"
@@ -157,9 +153,9 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
-        val busy = conversation != null || importing
+        val busy = active || starting || importing
         start.isEnabled = app != null && !busy
-        stop.isEnabled = conversation != null
+        stop.isEnabled = active || starting
         tokenButton.isEnabled = app != null && !busy
         importButton.isEnabled = !busy
         alternativeButton.isEnabled = !busy
@@ -173,112 +169,56 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 20 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) begin()
         else if (requestCode == 20) status.text = "إذن الميكروفون مطلوب."
+        else if (requestCode == 21 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) begin()
+        else if (requestCode == 21) status.text = "إذن الإشعارات مطلوب لاستمرار الجلسة خارج الشاشة."
     }
 
-    @SuppressLint("MissingPermission")
     private fun begin() {
-        val configured = app ?: return
-        if (conversation != null || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        status.text = "اتصال…"
-        transcript.text = "النص المؤقت: —"
-        metrics.text = "القياسات: —"
+        if (app == null || active || starting || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 21); return
+        }
+        if (!LiveVoiceService.canNotify(this)) { status.text = "فعّل إشعارات Eagle لإبقاء الصوت آمناً خارج الشاشة."; return }
+        if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) {
+            AlertDialog.Builder(this).setMessage("هل تريد إعادة تفعيل خدمة Eagle؟")
+                .setPositiveButton("تفعيل") { _, _ -> org.ecangi.agent.iaaa.screen.ScreenPolicy.resume(byOwner = true); begin() }
+                .setNegativeButton("إلغاء", null).show()
+            return
+        }
         val language = if (languagePicker.selectedItemPosition == 1) VoiceProfile.Language.MSA else VoiceProfile.Language.LEBANESE
-        val bufferMs = VoiceProfile.bufferMs(bufferPicker.selectedItemPosition)
-        val voiceName = VoiceProfile.voice(voicePicker.selectedItemPosition)
-        val started = SystemClock.elapsedRealtime()
-        val job = scope.launch(start = CoroutineStart.LAZY) {
-            var session: LiveSession? = null
-            var failure = false
-            try {
-                val ownerUi = LiveEagleOwnerUi(this@MainActivity, { foreground }, coroutineContext[Job]!!,
-                    if (language == VoiceProfile.Language.MSA) org.ecangi.agent.cleanv2.VoiceSettings.Language.ARABIC else org.ecangi.agent.cleanv2.VoiceSettings.Language.LEBANESE)
-                val model = FirebaseAI.getInstance(configured).liveModel(
-                    modelName = modelName,
-                    tools = EagleLiveBridge.tools(),
-                    systemInstruction = content { text(VoiceProfile.instruction(language, voiceName) + "\n" + EagleLiveBridge.instruction) },
-                    generationConfig = liveGenerationConfig {
-                        responseModality = ResponseModality.AUDIO
-                        if (voiceName != null) speechConfig = SpeechConfig(voice = Voice(voiceName))
-                        inputAudioTranscription = AudioTranscriptionConfig()
-                        outputAudioTranscription = AudioTranscriptionConfig()
-                    }
-                )
-                session = withTimeout(25_000) { model.connect() }
-                val connectedMs = SystemClock.elapsedRealtime() - started
-                metrics.text = "اتصال: ${connectedMs} ms | مخزن التشغيل المطلوب: ${bufferMs} ms (0 = Google)"
-                val activeSession = session
-                var firstInput = -1L
-                var firstOutput = -1L
-                var input = ""
-                var output = ""
-                status.text = "جلسة صوتية — تحدّث بالعربية"
-                val onTranscript: (Transcription?, Transcription?) -> Unit = { incoming, outgoing ->
-                        runOnUiThread {
-                            if (conversation?.isActive != true) return@runOnUiThread
-                            val now = SystemClock.elapsedRealtime() - started
-                            incoming?.text?.let {
-                                if (firstInput < 0) firstInput = now
-                                input = (input + it).takeLast(500)
-                            }
-                            outgoing?.text?.let {
-                                if (firstOutput < 0) firstOutput = now
-                                output = (output + it).takeLast(500)
-                            }
-                            metrics.text = "اتصال: ${connectedMs}ms | مخزن مطلوب: ${bufferMs}ms | أول نص وارد: ${firstInput}ms | أول نص صادر: ${firstOutput}ms"
-                            transcript.text = "أنت: $input\nEagle: $output"
-                        }
-                    }
-                if (bufferMs == 0) {
-                    // Preserve the working v0.2 SDK path for A/B comparison.
-                    activeSession.startAudioConversation(functionCallHandler = ownerUi::handle, transcriptHandler = onTranscript, enableInterruptions = false)
-                } else {
-                    val minimum = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
-                    require(minimum > 0) { "Unsupported PCM playback format" }
-                    val bufferBytes = VoiceProfile.playbackBytes(bufferMs, minimum)
-                    val audioConfig = LiveAudioConversationConfig.Builder()
-                        .setEnableInterruptions(false)
-                        .setFunctionCallHandler(ownerUi::handle)
-                        .setTranscriptHandler(onTranscript)
-                        .setInitializationHandler { _, playback -> playback.setBufferSizeInBytes(bufferBytes) }
-                        .build()
-                    activeSession.startAudioConversation(audioConfig)
-                }
-                while (isActive && activeSession.isAudioConversationActive()) delay(250)
-                status.text = "انتهت الجلسة. يمكنك البدء مجدداً."
-            } catch (e: TimeoutCancellationException) {
-                failure = true
-                status.text = "انتهت مهلة الاتصال. تحقق من الإنترنت وApp Check."
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                failure = true
-                status.text = "تعذّر الاتصال أو الصوت: ${e.javaClass.simpleName}. تحقق من App Check والحصة والشبكة."
-            } finally {
-                withContext(NonCancellable) {
-                    try { session?.close() } catch (_: Exception) {}
-                    if (!failure && status.text.toString().startsWith("إيقاف")) status.text = "متوقف."
-                    conversation = null
-                    transcript.text = "النص المؤقت: —"
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        starting = true; refresh()
+        status.text = "اتصال…"
+        try { LiveVoiceService.start(this, language, VoiceProfile.bufferMs(bufferPicker.selectedItemPosition), VoiceProfile.voice(voicePicker.selectedItemPosition)) }
+        catch (e: Exception) { starting = false; refresh(); status.text = "تعذّر بدء الخدمة: ${e.javaClass.simpleName}" }
+        scope.launch { delay(5000); starting = false; refresh() }
+    }
+
+    private fun halt() { starting = false; LiveVoiceService.stop(this); refresh() }
+
+    override fun onResume() {
+        super.onResume()
+        org.ecangi.agent.iaaa.screen.EagleAccessibilityService.instance?.refreshOwnerControls()
+        observing = scope.launch {
+            launch { LiveVoiceService.state.collect { s ->
+                if (s.active || s.status.isNotBlank()) {
+                    starting = false
+                    status.text = s.status; metrics.text = s.metrics; transcript.text = s.transcript
+                    if (s.active) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     refresh()
                 }
-            }
+            } }
+            launch { LiveVoiceService.approvals.pending.collectLatest { pending ->
+                if (pending == null) return@collectLatest
+                val dialog = AlertDialog.Builder(this@MainActivity).setTitle(pending.title).setMessage(pending.message)
+                    .setPositiveButton(pending.positive) { _, _ -> LiveVoiceService.approvals.decide(pending.id, true) }
+                    .setNegativeButton("رفض") { _, _ -> LiveVoiceService.approvals.decide(pending.id, false) }
+                    .setOnCancelListener { LiveVoiceService.approvals.decide(pending.id, false) }.create()
+                dialog.show(); dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                try { awaitCancellation() } finally { dialog.dismiss() }
+            } }
         }
-        conversation = job
-        refresh()
-        job.start()
     }
-
-    private fun halt() {
-        if (conversation != null) {
-            status.text = "إيقاف الجلسة…"
-            conversation?.cancel()
-        }
-    }
-
-    override fun onResume() { super.onResume(); foreground = true }
-    override fun onPause() { foreground = false; super.onPause() }
-    override fun onStop() { halt(); super.onStop() }
-    override fun onDestroy() { org.ecangi.agent.iaaa.screen.ScreenPolicy.removeStopListener(stopListener); scope.cancel(); super.onDestroy() }
+    override fun onPause() { observing?.cancel(); observing = null; super.onPause() }
+    override fun onDestroy() { scope.cancel(); super.onDestroy() }
 }

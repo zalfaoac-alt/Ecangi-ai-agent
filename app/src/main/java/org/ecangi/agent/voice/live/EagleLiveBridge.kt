@@ -1,9 +1,7 @@
 package org.ecangi.agent.voice.live
 
-import android.app.Activity
-import android.app.AlertDialog
+import android.content.Context
 import android.os.Looper
-import android.view.WindowManager
 import com.google.firebase.ai.type.FunctionCallPart
 import com.google.firebase.ai.type.FunctionDeclaration
 import com.google.firebase.ai.type.FunctionResponsePart
@@ -37,7 +35,7 @@ internal class EagleLiveBridge(
     private val runCore: suspend (String) -> Result,
     private val confirmShare: suspend (Result) -> Boolean
 ) {
-    data class Result(val written: String, val spoken: String)
+    data class Result(val written: String, val spoken: String, val safeActionStatus: String? = null)
     private val busy = AtomicBoolean(false)
     private val seen = mutableSetOf<String>()
 
@@ -54,7 +52,10 @@ internal class EagleLiveBridge(
                 return reply("DUPLICATE_OR_LIMIT")
             if (!confirmRequest(question) || !available()) return reply("NOT_AUTHORIZED")
             val answer = runCore(question)
-            if (!available() || !confirmShare(answer) || !available()) return reply("SHARE_NOT_AUTHORIZED")
+            if (!available()) return reply("CANCELLED")
+            // The request dialog explicitly permits a fixed, non-private open-app status only.
+            answer.safeActionStatus?.let { return reply("ANSWER", it) }
+            if (!confirmShare(answer) || !available()) return reply("SHARE_NOT_AUTHORIZED")
             return reply("ANSWER", answer.spoken)
         } finally {
             busy.set(false)
@@ -74,16 +75,16 @@ internal class EagleLiveBridge(
 
 /** A session-scoped adapter. Never executes a model-generated request without the owner's local confirmation. */
 internal class LiveEagleOwnerUi(
-    private val activity: Activity,
-    private val foreground: () -> Boolean,
+    private val context: Context,
+    private val sessionActive: () -> Boolean,
     private val parent: Job,
-    private val language: VoiceSettings.Language
+    private val language: VoiceSettings.Language,
+    private val confirm: suspend (String, String, String) -> Boolean
 ) {
     private val history = mutableListOf<ChatMessage>()
-    private fun available() = parent.isActive && foreground() && !activity.isFinishing &&
-        !activity.isDestroyed && !ScreenPolicy.stopped.get()
+    private fun available() = parent.isActive && sessionActive() && !ScreenPolicy.stopped.get()
     private val bridge = EagleLiveBridge(::available,
-        { question -> confirm("إرسال الطلب إلى عقل Eagle", question, "تنفيذ الطلب") },
+        { question -> confirm("إرسال الطلب إلى عقل Eagle", question + "\n\nالموافقة تشمل إبلاغ Gemini بحالة فتح التطبيق فقط دون مشاركة بيانات الشاشة.", "تنفيذ الطلب") },
         ::runCore,
         { answer -> confirm("نتيجة Eagle — هل تسمح بإرسالها إلى Google للنطق؟",
             answer.written + "\n\nالنص المسموع:\n" + answer.spoken, "السماح بالنطق") })
@@ -100,23 +101,8 @@ internal class LiveEagleOwnerUi(
         catch (_: Exception) { failed("CORE_UNAVAILABLE") }
     }
 
-    private suspend fun confirm(title: String, message: String, positive: String): Boolean =
-        withContext(Dispatchers.Main.immediate) {
-            if (!available()) return@withContext false
-            val decision = CompletableDeferred<Boolean>()
-            val dialog = AlertDialog.Builder(activity).setTitle(title).setMessage(message)
-                .setPositiveButton(positive) { _, _ -> decision.complete(true) }
-                .setNegativeButton("رفض") { _, _ -> decision.complete(false) }
-                .setOnCancelListener { decision.complete(false) }.create()
-            dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            dialog.show()
-            dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            try { decision.await() } finally { dialog.dismiss() }
-        }
-
     private suspend fun runCore(question: String): EagleLiveBridge.Result = coroutineScope {
         check(available())
-        val context = activity.applicationContext
         val memory = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
         val approvals = SessionToolApproval({ DocumentsModule.approvalPreview(it) }) { args -> forgetPreview(memory, args) }
         val audit = VoiceApprovalAudit(context, approvals, question)
@@ -144,7 +130,7 @@ internal class LiveEagleOwnerUi(
             history.add(ChatMessage("user", question))
             history.add(reply.message)
             while (history.size > 10) history.removeAt(0)
-            EagleLiveBridge.Result(voice.written, voice.spoken)
+            EagleLiveBridge.Result(voice.written, voice.spoken, if (audit.detect(result.toolResults)) null else LiveOpenStatus.from(result.toolResults))
         } finally { watcher.cancelAndJoin() }
     }
 }
