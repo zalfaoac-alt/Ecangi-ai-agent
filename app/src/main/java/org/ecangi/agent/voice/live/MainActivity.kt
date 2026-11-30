@@ -31,6 +31,8 @@ import java.io.File
 class MainActivity : Activity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var conversation: Job? = null
+    @Volatile private var foreground = false
+    private val stopListener: (Boolean) -> Unit = { if (it) runOnUiThread { halt() } }
     private var app: FirebaseApp? = null
     private lateinit var status: TextView
     private lateinit var configUi: LiveConfigUi
@@ -51,6 +53,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(this)
+        org.ecangi.agent.iaaa.screen.ScreenPolicy.addStopListener(stopListener)
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val p = (20 * resources.displayMetrics.density).toInt()
@@ -61,7 +65,7 @@ class MainActivity : Activity() {
         fun button(value: String, action: () -> Unit): Button =
             Button(this).apply { text = value; setOnClickListener { action() }; column.addView(this) }
         label("Eagle Voice Lab — v0.4", 24f)
-        label("نسخة اختبار مستقلة — الصوت يرسل إلى Google. لا تستخدم بيانات شخصية أو سرية.")
+        label("الصوت يرسل إلى Google. طلبات Eagle وإرسال نتائجها للنطق يتطلبان موافقتك على الشاشة.")
         label(modelName, 13f)
         fun picker(options: List<String>, selected: Int): Spinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options)
@@ -187,9 +191,12 @@ class MainActivity : Activity() {
             var session: LiveSession? = null
             var failure = false
             try {
+                val ownerUi = LiveEagleOwnerUi(this@MainActivity, { foreground }, coroutineContext[Job]!!,
+                    if (language == VoiceProfile.Language.MSA) org.ecangi.agent.cleanv2.VoiceSettings.Language.ARABIC else org.ecangi.agent.cleanv2.VoiceSettings.Language.LEBANESE)
                 val model = FirebaseAI.getInstance(configured).liveModel(
                     modelName = modelName,
-                    systemInstruction = content { text(VoiceProfile.instruction(language, voiceName)) },
+                    tools = EagleLiveBridge.tools(),
+                    systemInstruction = content { text(VoiceProfile.instruction(language, voiceName) + "\n" + EagleLiveBridge.instruction) },
                     generationConfig = liveGenerationConfig {
                         responseModality = ResponseModality.AUDIO
                         if (voiceName != null) speechConfig = SpeechConfig(voice = Voice(voiceName))
@@ -224,13 +231,14 @@ class MainActivity : Activity() {
                     }
                 if (bufferMs == 0) {
                     // Preserve the working v0.2 SDK path for A/B comparison.
-                    activeSession.startAudioConversation(transcriptHandler = onTranscript, enableInterruptions = false)
+                    activeSession.startAudioConversation(functionCallHandler = ownerUi::handle, transcriptHandler = onTranscript, enableInterruptions = false)
                 } else {
                     val minimum = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
                     require(minimum > 0) { "Unsupported PCM playback format" }
                     val bufferBytes = VoiceProfile.playbackBytes(bufferMs, minimum)
                     val audioConfig = LiveAudioConversationConfig.Builder()
                         .setEnableInterruptions(false)
+                        .setFunctionCallHandler(ownerUi::handle)
                         .setTranscriptHandler(onTranscript)
                         .setInitializationHandler { _, playback -> playback.setBufferSizeInBytes(bufferBytes) }
                         .build()
@@ -269,6 +277,8 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onResume() { super.onResume(); foreground = true }
+    override fun onPause() { foreground = false; super.onPause() }
     override fun onStop() { halt(); super.onStop() }
-    override fun onDestroy() { scope.cancel(); super.onDestroy() }
+    override fun onDestroy() { org.ecangi.agent.iaaa.screen.ScreenPolicy.removeStopListener(stopListener); scope.cancel(); super.onDestroy() }
 }
