@@ -1,6 +1,9 @@
 package org.ecangi.agent.cleanv2
 
 import android.Manifest
+import android.content.Context
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
@@ -81,4 +84,18 @@ internal fun rememberChatVoiceControls(
         }
     }
     return ChatVoiceControls(dictating, ::finish, { request(false) }, { request(true) })
+}
+
+/** The experimental Live screen is a separate, debug-only entry point. */
+@Composable
+internal fun GeminiLiveEntry(context: Context, enabled: Boolean) {
+    if (org.ecangi.agent.BuildConfig.DEBUG) {
+        TextButton(
+            enabled = enabled,
+            onClick = {
+                context.startActivity(android.content.Intent(context, org.ecangi.agent.voice.live.MainActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        ) { Text("Gemini Live") }
+    }
 }
