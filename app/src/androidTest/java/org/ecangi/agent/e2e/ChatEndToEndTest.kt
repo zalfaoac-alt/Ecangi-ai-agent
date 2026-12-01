@@ -171,4 +171,16 @@ class ChatEndToEndTest : InstrumentationBase() {
         compose.onNodeWithText("Thinking...").assertDoesNotExist()
         EmulatorEvidence.capture("05_no_late_response")
     }
+
+    @Test fun lateAnswerArrivingAfterStopIsNeverShown() {
+        useFake(FakeModelProvider.Mode.LATE_AFTER_STOP)
+        send("Start a long processing task")
+        awaitText("Thinking...")
+        compose.onNodeWithContentDescription("Stop response").performClick()
+        awaitText("تم إيقاف الطلب")
+        Thread.sleep(8_000)   // the late answer is produced 3 s after Stop; wait past it
+        compose.waitForIdle()
+        compose.onNodeWithText("LATE-ANSWER-7731").assertDoesNotExist()
+        EmulatorEvidence.capture("06_late_answer_blocked")
+    }
 }

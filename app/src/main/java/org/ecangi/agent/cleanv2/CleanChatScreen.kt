@@ -156,7 +156,7 @@ fun CleanChatScreen() {
                     if (qualification != null || contradicted != null) VoiceDiagnostics.report(context, VoiceDiagnostics.Event.SPEECH_MISMATCH)
                 }
                 reply.message }
-                val finalSnapshot = upsertMessages(messages + assistant)
+                ensureLive(); val finalSnapshot = upsertMessages(messages + assistant)
                 withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
                 if (turn != null && voiceStyle != null) talk.answered(turn, VoiceResponse.prepare(assistant.content, voiceStyle.language,
                     voiceStyle.answer == VoiceSettings.Answer.FULL, qualification, contradicted, approvalBreak || approvals.pending.value != null))

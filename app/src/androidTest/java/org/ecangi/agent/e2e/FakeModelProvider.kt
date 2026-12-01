@@ -9,7 +9,7 @@ import org.json.JSONObject
 
 /** Instrumentation-only scripted model. Never calls a remote API. */
 class FakeModelProvider(private val mode: Mode) : LLMProvider {
-    enum class Mode { FACT, MIXED, ANALYSIS, INVALID, TRUNCATED, WAIT_FOR_STOP, ENVELOPE_CHAT, ENVELOPE_RESEARCH, PLAIN_PROSE, ENVELOPE_RICH }
+    enum class Mode { FACT, MIXED, ANALYSIS, INVALID, TRUNCATED, WAIT_FOR_STOP, LATE_AFTER_STOP, ENVELOPE_CHAT, ENVELOPE_RESEARCH, PLAIN_PROSE, ENVELOPE_RICH }
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
         when (mode) {
@@ -18,6 +18,11 @@ class FakeModelProvider(private val mode: Mode) : LLMProvider {
                 .put("citations", JSONArray()).toString(), finishReason = "stop")
             Mode.PLAIN_PROSE -> return ModelTurn("Hello there, how can I help you today?", finishReason = "stop")
             Mode.WAIT_FOR_STOP -> awaitCancellation()
+            // Ignores cancellation on purpose: a late answer arrives after the owner pressed Stop.
+            Mode.LATE_AFTER_STOP -> {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { kotlinx.coroutines.delay(3_000) }
+                return ModelTurn("LATE-ANSWER-7731", finishReason = "stop")
+            }
             Mode.TRUNCATED -> return ModelTurn("[{\"type\":\"fact\",", finishReason = "length")
             Mode.INVALID -> return ModelTurn("[{broken-json]", finishReason = "stop")
             else -> Unit
