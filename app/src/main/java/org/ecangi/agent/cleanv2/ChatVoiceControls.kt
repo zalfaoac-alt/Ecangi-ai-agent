@@ -8,6 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -89,4 +94,17 @@ internal fun openGeminiLive(context: Context) {
     context.startActivity(android.content.Intent(context, org.ecangi.agent.voice.live.MainActivity::class.java)
         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
         .putExtra("eagle_live_start", true))
+}
+
+/** Session status stays visible in the composer without another permanent action button. */
+@Composable
+internal fun LiveStatusLine() {
+    val state by org.ecangi.agent.voice.live.LiveVoiceService.state.collectAsState()
+    val pending by org.ecangi.agent.voice.live.LiveVoiceService.approvals.pending.collectAsState()
+    if (state.active) Text(
+        if (pending != null) "Eagle Live — بانتظار موافقتك" else "Eagle Live — " + state.status,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary
+    )
 }

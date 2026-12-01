@@ -20,6 +20,8 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.cleanv2.VoiceAudioLease
 import org.ecangi.agent.cleanv2.VoiceSettings
@@ -85,6 +87,7 @@ class LiveVoiceService : Service() {
             addDataScheme(APPROVAL_SCHEME)
         }
         ContextCompat.registerReceiver(this, approvalReceiver, approvalFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        scope.launch { state.map { it.status }.distinctUntilChanged().collect { if (foregroundStarted) publishNotification() } }
         scope.launch { approvals.pending.collect {
             android.util.Log.i("EagleLive", if (it == null) "APPROVAL_CLEAR" else "APPROVAL_PENDING")
             if (foregroundStarted) publishNotification()
@@ -178,7 +181,7 @@ class LiveVoiceService : Service() {
             val connectedMs = SystemClock.elapsedRealtime() - started
             var firstInput = -1L; var firstOutput = -1L
             var input = ""; var output = ""
-            mutableState.value = LiveSessionState(true, "جلسة صوتية — تحدّث بالعربية",
+            mutableState.value = LiveSessionState(true, "متصل — جارٍ التحقق من الميكروفون",
                 "اتصال: ${connectedMs}ms | مخزن مطلوب: ${bufferMs}ms")
             val onTranscript: (Transcription?, Transcription?) -> Unit = { incoming, outgoing ->
                 val now = SystemClock.elapsedRealtime() - started
@@ -189,10 +192,10 @@ class LiveVoiceService : Service() {
                     transcript = "أنت: $input\nEagle: $output") }
             }
             val transport = LiveDuplexTransport(bufferMs, authority, ownerUi::handle, onTranscript,
-                { busy -> mutableState.update { it.copy(status = if (busy) "Eagle ينفّذ طلبك…" else "جلسة صوتية — تحدّث بالعربية") }
-                    scope.launch { publishNotification() } },
-                { silenced -> mutableState.update { it.copy(status = if (silenced) "Android أوقف وصول الميكروفون مؤقتاً" else "جلسة صوتية — تحدّث بالعربية") }
-                    scope.launch { publishNotification() } }, SystemClock::elapsedRealtime)
+                { phase -> mutableState.update { it.copy(status = phase.label) } }, SystemClock::elapsedRealtime)
+            // Runtime permission can be revoked after service start, especially during a reconnect.
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+                throw SecurityException("RECORD_AUDIO unavailable")
             audioStarted = SystemClock.elapsedRealtime()
             android.util.Log.i("EagleLive", "DUPLEX_TRANSPORT_STARTED")
             transport.run(activeSession)
@@ -203,6 +206,8 @@ class LiveVoiceService : Service() {
         } catch (e: CancellationException) {
             mutableState.value = mutableState.value.copy(status = "متوقف.")
             throw e
+        } catch (_: SecurityException) {
+            mutableState.value = mutableState.value.copy(status = "إذن الميكروفون غير متاح — أعد تفعيله قبل البدء.")
         } catch (e: Exception) {
             mutableState.value = mutableState.value.copy(status = "تعذّر الاتصال أو الصوت: ${e.javaClass.simpleName}.")
         } finally {

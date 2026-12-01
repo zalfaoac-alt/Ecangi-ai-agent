@@ -19,8 +19,7 @@ internal class LiveDuplexTransport(
     private val authority: LiveVoiceAuthority,
     private val handle: suspend (FunctionCallPart) -> FunctionResponsePart,
     private val onTranscript: (Transcription?, Transcription?) -> Unit,
-    private val onBusy: (Boolean) -> Unit,
-    private val onSilenced: (Boolean) -> Unit,
+    private val onStatus: (LiveReadiness.Phase) -> Unit,
     private val clock: () -> Long
 ) {
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
@@ -28,15 +27,27 @@ internal class LiveDuplexTransport(
         coroutineScope {
             val audio = LivePcmAudio.open(bufferMs)
             val writer = Mutex()
+            val readiness = LiveReadiness()
             val pump = LiveToolPump(handle, { responses ->
                 writer.withLock { session.sendFunctionResponse(responses) }
-            }, onBusy)
+            }, readiness::toolBusy)
+            val statusJob = launch {
+                var previous: LiveReadiness.Phase? = null
+                while (isActive) {
+                    val phase = readiness.phase(clock(), audio.output.muted)
+                    if (phase != previous) { previous = phase; onStatus(phase) }
+                    delay(100)
+                }
+            }
             val toolJob = launch { pump.run() }
             val playbackJob = launch { audio.play() }
             val microphoneJob = launch {
-                audio.capture({ !pump.busy }, onSilenced) { pcm ->
+                audio.capture({ !pump.busy }, readiness::microphoneSilenced) { pcm ->
                     writer.withLock {
-                        if (!pump.busy && !audio.output.muted) session.sendAudioRealtime(InlineData(pcm, "audio/pcm;rate=16000"))
+                        if (!pump.busy && !audio.output.muted) {
+                            session.sendAudioRealtime(InlineData(pcm, "audio/pcm;rate=16000"))
+                            readiness.microphoneSent(clock())
+                        }
                     }
                 }
             }
@@ -51,7 +62,7 @@ internal class LiveDuplexTransport(
                             else message.content?.parts?.filterIsInstance<InlineDataPart>()
                                 ?.filter { it.mimeType.startsWith("audio/pcm") }
                                 ?.forEach { audio.output.offer(it.inlineData) }
-                            if (message.turnComplete) authority.nextTurn()
+                            if (message.turnComplete) { authority.nextTurn(); readiness.turnComplete() }
                         }
                         is LiveServerToolCall -> pump.submit(message.functionCalls)
                         is LiveServerToolCallCancellation -> pump.cancel(message.functionIds)
@@ -61,9 +72,9 @@ internal class LiveDuplexTransport(
                 }
             } finally {
                 pump.close()
-                toolJob.cancel(); microphoneJob.cancel(); playbackJob.cancel()
+                statusJob.cancel(); toolJob.cancel(); microphoneJob.cancel(); playbackJob.cancel()
                 withContext(NonCancellable) {
-                    joinAll(toolJob, microphoneJob, playbackJob)
+                    joinAll(statusJob, toolJob, microphoneJob, playbackJob)
                     audio.close()
                 }
             }
