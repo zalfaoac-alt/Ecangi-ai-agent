@@ -228,14 +228,6 @@ class VoiceCoordinatorInstrumentationTest {
     }
 
     @Test fun installedAndroidRecognizerDoesNotTurnSyntheticSilenceIntoAnInstruction() {
-        // If the emulator image has no working recognizer service, the test is SKIPPED with its reason, not passed.
-        // The silence rule must then be proven on a real phone (open item in the status document).
-        try { installedRecognizerProbe() } catch (e: RuntimeException) {
-            if (e.message?.contains("doInBackground") == true) org.junit.Assume.assumeNoException("Recognizer service unavailable on this emulator image", e) else throw e
-        }
-    }
-
-    private fun installedRecognizerProbe() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext.applicationContext
         val previous = VoiceSettings.recognition(context)
