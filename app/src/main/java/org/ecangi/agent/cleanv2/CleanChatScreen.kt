@@ -219,14 +219,13 @@ fun CleanChatScreen() {
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 12.dp))
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
-                GeminiLiveEntry(context, !busy && !speaking && !voice.dictating)
                 OutputFilesRow(context, export) { error = it }
                 BackgroundTaskInputs(
                     input = input, onInputChange = { input = it }, busy = busy,
                     onSend = { voice.finishDictation(); sendMessage() }, onNormalStop = { stopController.stopAll() },
                     auxiliaryBusy = speaking, listening = voice.dictating,
                     onAttach = { fileLauncher.launch("*/*") }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
-                    onVoice = voice.dictation, onError = { error = it }, onTalk = voice.conversation)
+                    onVoice = voice.dictation, onError = { error = it }, onTalk = if (org.ecangi.agent.BuildConfig.DEBUG && !voice.dictating) ({ openGeminiLive(context) }) else null)
             }
         }
     ) { padding ->

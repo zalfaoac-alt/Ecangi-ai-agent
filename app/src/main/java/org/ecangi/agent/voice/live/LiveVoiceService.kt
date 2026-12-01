@@ -95,7 +95,17 @@ class LiveVoiceService : Service() {
                 VoiceAudioLease.whenReady(this@LiveVoiceService) { ready.complete(Unit) }
                 withTimeout(5000) { ready.await() }
                 EagleAccessibilityService.instance?.refreshOwnerControls()
-                runSession(configured, language, buffer, voice)
+                var failures = 0
+                while (isActive && !ScreenPolicy.stopped.get()) {
+                    val duration = runSession(configured, language, buffer, voice)
+                    ensureActive()
+                    failures = LiveRetryPolicy.failures(failures, duration)
+                    val wait = LiveRetryPolicy.delayMs(failures, !ScreenPolicy.stopped.get() &&
+                        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
+                        canNotify(this@LiveVoiceService)) ?: break
+                    mutableState.value = mutableState.value.copy(status = "إعادة الاتصال بالصوت تلقائياً…", transcript = "")
+                    delay(wait)
+                }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { mutableState.value = LiveSessionState(status = "تعذّر بدء الجلسة.") }
             finally {
@@ -111,13 +121,16 @@ class LiveVoiceService : Service() {
         return START_NOT_STICKY
     }
 
-    private suspend fun runSession(configured: FirebaseApp, language: VoiceProfile.Language, bufferMs: Int, voiceName: String?) {
+    private suspend fun runSession(configured: FirebaseApp, language: VoiceProfile.Language, bufferMs: Int, voiceName: String?): Long = coroutineScope {
         var session: LiveSession? = null
         val started = SystemClock.elapsedRealtime()
+        var audioStarted = -1L
+        val speech = LiveRoutineOpen()
+        val attemptJob = SupervisorJob(currentCoroutineContext()[Job])
         try {
-            val ownerUi = LiveEagleOwnerUi(applicationContext, { mutableState.value.active }, currentCoroutineContext()[Job]!!,
+            val ownerUi = LiveEagleOwnerUi(applicationContext, { mutableState.value.active && attemptJob.isActive }, attemptJob,
                 if (language == VoiceProfile.Language.MSA) VoiceSettings.Language.ARABIC else VoiceSettings.Language.LEBANESE,
-                approvals::request)
+                approvals::request, speech)
             val model = FirebaseAI.getInstance(configured).liveModel(
                 modelName = "gemini-3.1-flash-live-preview", tools = EagleLiveBridge.tools(),
                 systemInstruction = content { text(VoiceProfile.instruction(language, voiceName) + "\n" + EagleLiveBridge.instruction) },
@@ -136,8 +149,10 @@ class LiveVoiceService : Service() {
             mutableState.value = LiveSessionState(true, "جلسة صوتية — تحدّث بالعربية",
                 "اتصال: ${connectedMs}ms | مخزن مطلوب: ${bufferMs}ms")
             val onTranscript: (Transcription?, Transcription?) -> Unit = { incoming, outgoing ->
+                if (outgoing?.text?.isNotBlank() == true) speech.output()
+                incoming?.text?.let { speech.input(it, SystemClock.elapsedRealtime()) }
                 scope.launch {
-                    if (!mutableState.value.active) return@launch
+                    if (!mutableState.value.active || !attemptJob.isActive) return@launch
                     val now = SystemClock.elapsedRealtime() - started
                     incoming?.text?.let { if (firstInput < 0) firstInput = now; input = (input + it).takeLast(500) }
                     outgoing?.text?.let { if (firstOutput < 0) firstOutput = now; output = (output + it).takeLast(500) }
@@ -157,8 +172,9 @@ class LiveVoiceService : Service() {
                     .build()
                 activeSession.startAudioConversation(audioConfig)
             }
+            audioStarted = SystemClock.elapsedRealtime()
             android.util.Log.i("EagleLive", "AUDIO_CONVERSATION_STARTED")
-            while (currentCoroutineContext().isActive && activeSession.isAudioConversationActive()) delay(250)
+            while (currentCoroutineContext().isActive && !activeSession.isClosed() && activeSession.isAudioConversationActive()) delay(250)
             android.util.Log.i("EagleLive", "AUDIO_CONVERSATION_ENDED")
             mutableState.value = mutableState.value.copy(status = "انتهت الجلسة الصوتية من المحرك. يمكنك البدء مجدداً.")
         } catch (_: TimeoutCancellationException) {
@@ -169,8 +185,15 @@ class LiveVoiceService : Service() {
         } catch (e: Exception) {
             mutableState.value = mutableState.value.copy(status = "تعذّر الاتصال أو الصوت: ${e.javaClass.simpleName}.")
         } finally {
-            withContext(NonCancellable) { runCatching { session?.close() } }
+            attemptJob.cancel()
+            approvals.cancel()
+            withContext(NonCancellable) {
+                attemptJob.join()
+                session?.stopAudioConversation()
+                session?.close()
+            }
         }
+        if (audioStarted < 0) 0L else SystemClock.elapsedRealtime() - audioStarted
     }
 
     private fun notification(): Notification {

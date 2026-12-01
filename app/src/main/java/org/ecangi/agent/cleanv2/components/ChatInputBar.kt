@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -53,7 +54,7 @@ fun ChatInputBar(
                     DropdownMenuItem(text = { Text("إرفاق ملف") }, onClick = { menuOpen = false; onAttach() })
                     if (input.isNotBlank() || attachment != null) {
                         DropdownMenuItem(text = { Text("إملاء صوتي") }, onClick = { menuOpen = false; onVoice() })
-                        if (onTalk != null) DropdownMenuItem(text = { Text("محادثة صوتية") },
+                        if (onTalk != null) DropdownMenuItem(text = { Text("Gemini Live") },
                             onClick = { menuOpen = false; onTalk() })
                     }
                     if (showBackgroundTaskButton(input, busy)) DropdownMenuItem(
@@ -87,8 +88,8 @@ fun ChatInputBar(
             } else if (showVoiceInput(input) && !listening && attachment == null) {
                 // 🗣 voice conversation: speak, Eagle answers aloud and listens again (tap again to end).
                 if (onTalk != null) IconButton(onClick = onTalk, modifier = Modifier.padding(bottom = 4.dp)
-                    .semantics { contentDescription = "Start voice conversation" }) {
-                    Text("🗣", color = if (talking) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                    .semantics { contentDescription = "Gemini Live" }) {
+                    Icon(Icons.Default.GraphicEq, contentDescription = "Gemini Live", tint = MaterialTheme.colorScheme.primary)
                 }
                 IconButton(
                     onClick = onVoice,

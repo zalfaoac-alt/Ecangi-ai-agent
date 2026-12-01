@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         fun button(value: String, action: () -> Unit): Button =
             Button(this).apply { text = value; setOnClickListener { action() }; column.addView(this) }
         label("Eagle AI — المحادثة الصوتية", 24f)
-        label("الصوت يرسل إلى Google. طلبات Eagle وإرسال نتائجها للنطق يتطلبان موافقتك على الشاشة.")
+        label("الصوت يرسل إلى Google. الأوامر الصوتية المطابقة لفتح التطبيقات العادية تُنفّذ مباشرة. الإجراءات الحساسة ومشاركة النتائج الخاصة تتطلب موافقتك.")
         label(modelName, 13f)
         fun picker(options: List<String>, selected: Int): Spinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options)
@@ -83,10 +83,7 @@ class MainActivity : Activity() {
         alternativeButton = button("اختيار من مدير الملفات — بديل") { configUi.chooseFile(true) }
         pasteButton = button("لصق محتوى ملف JSON — بديل") { configUi.pasteConfig() }
         tokenButton = button("رمز App Check الخاص بالاختبار") { configUi.showDebugToken(app) }
-        start = button("بدء المحادثة الصوتية") {
-            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin()
-            else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 20)
-        }
+        start = button("بدء المحادثة الصوتية") { startFromOwner() }
         stop = button("إيقاف الميكروفون والمحادثة") { halt() }
         metrics = label("القياسات: —")
         transcript = label("النص المؤقت: —")
@@ -171,6 +168,27 @@ class MainActivity : Activity() {
         else if (requestCode == 20) status.text = "إذن الميكروفون مطلوب."
         else if (requestCode == 21 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) begin()
         else if (requestCode == 21) status.text = "إذن الإشعارات مطلوب لاستمرار الجلسة خارج الشاشة."
+    }
+
+    private fun startFromOwner() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin()
+        else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 20)
+    }
+
+    private fun consumeStartIntent() {
+        if (!intent.getBooleanExtra("eagle_live_start", false)) return
+        intent.removeExtra("eagle_live_start")
+        if (app != null && !active && !starting) startFromOwner()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent); setIntent(intent)
+        if (hasWindowFocus()) consumeStartIntent()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) consumeStartIntent()
     }
 
     private fun begin() {

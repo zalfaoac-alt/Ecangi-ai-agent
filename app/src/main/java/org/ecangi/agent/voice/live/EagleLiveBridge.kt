@@ -33,7 +33,8 @@ internal class EagleLiveBridge(
     private val available: () -> Boolean,
     private val confirmRequest: suspend (String) -> Boolean,
     private val runCore: suspend (String) -> Result,
-    private val confirmShare: suspend (Result) -> Boolean
+    private val confirmShare: suspend (Result) -> Boolean,
+    private val routineOpen: suspend (String) -> String? = { null }
 ) {
     data class Result(val written: String, val spoken: String, val safeActionStatus: String? = null)
     private val busy = AtomicBoolean(false)
@@ -50,6 +51,7 @@ internal class EagleLiveBridge(
         try {
             if (call.id != null && synchronized(seen) { seen.size >= 128 || !seen.add(call.id!!) })
                 return reply("DUPLICATE_OR_LIMIT")
+            routineOpen(question)?.let { return if (available()) reply("ANSWER", it) else reply("CANCELLED") }
             if (!confirmRequest(question) || !available()) return reply("NOT_AUTHORIZED")
             val answer = runCore(question)
             if (!available()) return reply("CANCELLED")
@@ -64,7 +66,7 @@ internal class EagleLiveBridge(
 
     companion object {
         const val NAME = "ask_eagle"
-        val instruction = "For requests about Eagle's memory, tools, research, tasks or phone, call ask_eagle with the owner's exact request. " +
+        val instruction = "For requests about Eagle's memory, tools, research, tasks or phone, call ask_eagle with the owner's exact spoken words, without rewriting the request. " +
             "Never invent authorization or action success. A result with status ANSWER contains Eagle's approved spoken answer; " +
             "relay it faithfully, preserving qualifications. Any other status is a refusal or unavailable result, not success."
         fun tools() = listOf(Tool.functionDeclarations(listOf(FunctionDeclaration(
@@ -79,7 +81,8 @@ internal class LiveEagleOwnerUi(
     private val sessionActive: () -> Boolean,
     private val parent: Job,
     private val language: VoiceSettings.Language,
-    private val confirm: suspend (String, String, String) -> Boolean
+    private val confirm: suspend (String, String, String) -> Boolean,
+    private val speech: LiveRoutineOpen
 ) {
     private val history = mutableListOf<ChatMessage>()
     private fun available() = parent.isActive && sessionActive() && !ScreenPolicy.stopped.get()
@@ -87,7 +90,8 @@ internal class LiveEagleOwnerUi(
         { question -> confirm("إرسال الطلب إلى عقل Eagle", question + "\n\nالموافقة تشمل إبلاغ Gemini بحالة فتح التطبيق فقط دون مشاركة بيانات الشاشة.", "تنفيذ الطلب") },
         ::runCore,
         { answer -> confirm("نتيجة Eagle — هل تسمح بإرسالها إلى Google للنطق؟",
-            answer.written + "\n\nالنص المسموع:\n" + answer.spoken, "السماح بالنطق") })
+            answer.written + "\n\nالنص المسموع:\n" + answer.spoken, "السماح بالنطق") },
+        { question -> speech.claim(question, android.os.SystemClock.elapsedRealtime())?.let { LiveRoutineOpen.execute(context, it) } })
 
     /** Firebase's callback is synchronous. Never block the Android UI thread; a stopped session cancels all work. */
     fun handle(call: FunctionCallPart): FunctionResponsePart {
