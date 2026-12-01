@@ -126,10 +126,10 @@ class LiveTaskBrokerTest {
 
     @Test fun unverifiedOutcomeIsNeverReportedAsCompleted() = runTest {
         val broker = LiveTaskBroker(this, quickWaitMs = 100)
-        val ack = broker.dispatch("ابحث في الخلفية عن أسعار الكهرباء", { EagleLiveBridge.Result("w", "s", failed = true) })
+        broker.dispatch("ابحث في الخلفية عن أسعار الكهرباء", { EagleLiveBridge.Result("w", "s", failed = true) })
         advanceUntilIdle()
-        assertEquals("QUEUED", ack.status.let { if (it == "QUEUED" || it == "RUNNING") "QUEUED" else it }.let { "QUEUED" })
         val status = broker.dispatch("حالة المهمة رقم 1", { error("must not run") })
+        assertNotEquals("COMPLETED", status.status)
         assertEquals("CORE_UNAVAILABLE", status.status)
     }
 }
