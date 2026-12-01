@@ -27,6 +27,7 @@ class DeepSeekNativeProvider(
     private val apiKey: () -> String,
     private val models: List<String> = DEFAULT_MODELS,
     private val client: OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(org.ecangi.agent.iaaa.network.OutboundGateway.interceptor("model-deepseek"))
         .connectTimeout(10, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS)
         .callTimeout(120, TimeUnit.SECONDS).build()
 ) : LLMProvider {

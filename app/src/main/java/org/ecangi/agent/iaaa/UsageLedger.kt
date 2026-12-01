@@ -33,7 +33,7 @@ class UsageLedger(private val file: File) : Interceptor {
             "${d.calls} × · ${(d.input + d.output + 500) / 1000}k tokens (${(d.cached * 100 / maxOf(1, d.input))}% cached)"
 
         fun balance(key: String): String? = runCatching {
-            val client = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
+            val client = OkHttpClient.Builder().addInterceptor(org.ecangi.agent.iaaa.network.OutboundGateway.interceptor("usage-balance-deepseek")).callTimeout(20, TimeUnit.SECONDS).build()
             client.newCall(Request.Builder().url("https://api.deepseek.com/user/balance").header("Authorization", "Bearer $key").build())
                 .execute().use { r -> parseBalance(r.body?.string().orEmpty()) }
         }.getOrNull()

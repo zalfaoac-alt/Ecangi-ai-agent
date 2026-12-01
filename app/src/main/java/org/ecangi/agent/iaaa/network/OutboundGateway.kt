@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.network
 
 import java.net.HttpURLConnection
 import java.net.URL
+import okhttp3.Interceptor
 
 /**
  * Every outbound request from the phone is opened through here, so the owner can see where data went.
@@ -32,5 +33,12 @@ object OutboundGateway {
     fun open(url: String, purpose: String, bodyBytes: Long = 0): HttpURLConnection {
         record(url, purpose, bodyBytes)
         return URL(url).openConnection() as HttpURLConnection
+    }
+
+    /** OkHttp interceptor for the app's clients: records the call, never blocks or changes it. */
+    fun interceptor(purpose: String): Interceptor = Interceptor { chain ->
+        val request = chain.request()
+        runCatching { record(request.url.toString(), purpose, request.body?.contentLength()?.coerceAtLeast(0) ?: 0) }
+        chain.proceed(request)
     }
 }

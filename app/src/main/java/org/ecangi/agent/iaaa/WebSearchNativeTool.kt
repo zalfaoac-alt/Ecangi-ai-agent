@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
  */
 class WebSearchNativeTool(
     private val client: OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(org.ecangi.agent.iaaa.network.OutboundGateway.interceptor("web-search-tavily"))
         .callTimeout(15, TimeUnit.SECONDS).build(),
     /** The app passes the stored key; the JVM exam reads TAVILY_API_KEY. Never logged or returned. */
     private val tavilyKey: () -> String = { System.getenv("TAVILY_API_KEY").orEmpty() }

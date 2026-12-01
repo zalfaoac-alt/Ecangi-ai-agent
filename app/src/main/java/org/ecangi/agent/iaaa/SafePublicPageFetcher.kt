@@ -24,6 +24,7 @@ import java.util.concurrent.TimeUnit
  */
 class SafePublicPageFetcher(
     private val client: OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(org.ecangi.agent.iaaa.network.OutboundGateway.interceptor("web-page-fetch"))
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
         .followRedirects(false)

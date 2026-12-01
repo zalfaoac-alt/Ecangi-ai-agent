@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit
 class ExaPages(
     private val key: () -> String,
     private val ledger: SourceLedger,
-    private val client: OkHttpClient = OkHttpClient.Builder().callTimeout(40, TimeUnit.SECONDS).build(),
+    private val client: OkHttpClient = OkHttpClient.Builder().addInterceptor(org.ecangi.agent.iaaa.network.OutboundGateway.interceptor("web-search-exa")).callTimeout(40, TimeUnit.SECONDS).build(),
     private val maxChars: Int = 8000
 ) {
     data class Hit(val url: String, val title: String, val text: String)

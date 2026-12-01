@@ -18,6 +18,7 @@ object ModelProviderFactory {
 
     /** The production client with the usage ledger added (same timeouts as DeepSeekNativeProvider's default). */
     @Synchronized private fun client(context: Context): okhttp3.OkHttpClient = metered ?: okhttp3.OkHttpClient.Builder()
+        .addInterceptor(org.ecangi.agent.iaaa.network.OutboundGateway.interceptor("model-deepseek-metered"))
         .addInterceptor(UsageLedger(java.io.File(context.applicationContext.filesDir, "usage.json")))
         .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS).readTimeout(90, java.util.concurrent.TimeUnit.SECONDS)
         .callTimeout(120, java.util.concurrent.TimeUnit.SECONDS).build().also { metered = it }
