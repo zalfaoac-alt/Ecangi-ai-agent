@@ -2,15 +2,19 @@ package org.ecangi.agent.voice.live
 
 import android.Manifest
 import android.app.*
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.FirebaseAI
 import com.google.firebase.ai.type.*
@@ -21,6 +25,7 @@ import org.ecangi.agent.cleanv2.VoiceAudioLease
 import org.ecangi.agent.cleanv2.VoiceSettings
 import org.ecangi.agent.iaaa.screen.EagleAccessibilityService
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import java.util.UUID
 
 /** One foreground microphone owner; the activity is only a view of the session. */
 @OptIn(PublicPreviewAPI::class)
@@ -30,6 +35,10 @@ class LiveVoiceService : Service() {
         private const val ID = 7103
         private const val START = "org.ecangi.agent.voice.START"
         private const val STOP = "org.ecangi.agent.voice.STOP"
+        private const val APPROVE = "org.ecangi.agent.voice.APPROVE"
+        private const val REJECT = "org.ecangi.agent.voice.REJECT"
+        private const val APPROVAL_SCHEME = "eagle-live-approval"
+        private const val APPROVAL_ID = "approvalId"
         private val mutableState = MutableStateFlow(LiveSessionState())
         internal val state = mutableState.asStateFlow()
         internal val approvals = LiveApprovalQueue()
@@ -50,12 +59,31 @@ class LiveVoiceService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
     private var foregroundStarted = false
+    private val approvalSession = UUID.randomUUID().toString()
+    private val approvalReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (!foregroundStarted || ScreenPolicy.stopped.get()) return
+            val allowed = when (intent.action) {
+                APPROVE -> true
+                REJECT -> false
+                else -> return
+            }
+            val id = intent.getLongExtra(APPROVAL_ID, 0)
+            if (id > 0 && intent.data == approvalUri(id)) approvals.decide(id, allowed)
+        }
+    }
     private val stopListener: (Boolean) -> Unit = { stopped -> if (stopped) scope.launch { halt() } }
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onCreate() {
         super.onCreate()
         ScreenPolicy.attach(this)
         ScreenPolicy.addStopListener(stopListener)
+        val approvalFilter = IntentFilter().apply {
+            addAction(APPROVE)
+            addAction(REJECT)
+            addDataScheme(APPROVAL_SCHEME)
+        }
+        ContextCompat.registerReceiver(this, approvalReceiver, approvalFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
         scope.launch { approvals.pending.collect {
             android.util.Log.i("EagleLive", if (it == null) "APPROVAL_CLEAR" else "APPROVAL_PENDING")
             if (foregroundStarted) publishNotification()
@@ -196,16 +224,31 @@ class LiveVoiceService : Service() {
         if (audioStarted < 0) 0L else SystemClock.elapsedRealtime() - audioStarted
     }
 
+    // PendingIntent identity includes the URI, so an older notification keeps its original request ID.
+    private fun approvalUri(id: Long): Uri =
+        Uri.Builder().scheme(APPROVAL_SCHEME).authority(approvalSession).appendPath(id.toString()).build()
+
+    private fun approvalAction(id: Long, action: String, label: String): Notification.Action {
+        val reply = Intent(action).setPackage(packageName).setData(approvalUri(id)).putExtra(APPROVAL_ID, id)
+        val pending = PendingIntent.getBroadcast(this, ID, reply, PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Action.Builder(null, label, pending).build()
+    }
+
     private fun notification(): Notification {
         val open = PendingIntent.getActivity(this, ID, Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this, ID + 1, Intent(this, LiveVoiceService::class.java).setAction(STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val pending = approvals.pending.value != null
-        return Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_btn_speak_now)
+        val pending = approvals.pending.value
+        val builder = Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("Eagle AI — الصوت")
-            .setContentText(if (pending) "طلب موافقة — اضغط لفتح Eagle" else "جلسة صوتية نشطة — اضغط للعودة")
-            .setContentIntent(open).addAction(Notification.Action.Builder(null, "إيقاف", stop).build())
+            .setContentText(if (pending != null) "طلب موافقة — اضغط لعرض التفاصيل في Eagle" else "جلسة صوتية نشطة — اضغط للعودة")
+            .setContentIntent(open)
+        if (pending != null) {
+            builder.addAction(approvalAction(pending.id, APPROVE, "موافقة"))
+                .addAction(approvalAction(pending.id, REJECT, "رفض"))
+        }
+        return builder.addAction(Notification.Action.Builder(null, "إيقاف", stop).build())
             .setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE).build()
     }
 
@@ -218,6 +261,7 @@ class LiveVoiceService : Service() {
     }
     override fun onTaskRemoved(rootIntent: Intent?) { halt(); super.onTaskRemoved(rootIntent) }
     override fun onDestroy() {
+        unregisterReceiver(approvalReceiver)
         ScreenPolicy.removeStopListener(stopListener)
         approvals.cancel(); scope.cancel()
         if (job == null) VoiceAudioLease.release(this)

@@ -1,8 +1,10 @@
 package org.ecangi.agent.voice.live
 
 import kotlinx.coroutines.async
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -36,5 +38,38 @@ class LiveApprovalQueueTest {
         assertEquals("first", q.pending.value!!.message)
         q.cancel()
         assertFalse(work.await())
+    }
+
+    @Test fun notificationApprovalCompletesTheMatchingRequest() = runTest {
+        val queue = LiveApprovalQueue()
+        val result = async { queue.request("title", "details", "yes") }
+        runCurrent()
+
+        val request = requireNotNull(queue.pending.value)
+        assertTrue(queue.decide(request.id, true))
+        assertTrue(result.await())
+        assertNull(queue.pending.value)
+    }
+
+    @Test fun approvalFromAnExpiredNotificationCannotApproveTheNextRequest() = runTest {
+        val queue = LiveApprovalQueue()
+        val first = async { withTimeoutOrNull(100) { queue.request("first", "details", "yes") } }
+        runCurrent()
+        val expiredId = requireNotNull(queue.pending.value).id
+        advanceTimeBy(100)
+        assertNull(first.await())
+        assertNull(queue.pending.value)
+
+        val next = async { queue.request("next", "details", "yes") }
+        runCurrent()
+        val currentId = requireNotNull(queue.pending.value).id
+        assertNotEquals(expiredId, currentId)
+        assertFalse(queue.decide(expiredId, true))
+        assertFalse(next.isCompleted)
+        assertEquals(currentId, queue.pending.value?.id)
+
+        assertTrue(queue.decide(currentId, false))
+        assertFalse(next.await())
+        assertNull(queue.pending.value)
     }
 }
