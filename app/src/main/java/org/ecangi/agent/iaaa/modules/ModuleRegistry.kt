@@ -162,6 +162,7 @@ class ModuleRegistry(
                 permissionGranted = { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
             ).also {
                 shared = it
+                org.ecangi.agent.iaaa.network.OutboundGateway.init(context.applicationContext.filesDir)
                 it.register(org.ecangi.agent.iaaa.screen.ScreenModule(context))
                 it.register(org.ecangi.agent.iaaa.phone.PhoneModule(context))
                 it.register(org.ecangi.agent.iaaa.personal.PersonalModule(context))

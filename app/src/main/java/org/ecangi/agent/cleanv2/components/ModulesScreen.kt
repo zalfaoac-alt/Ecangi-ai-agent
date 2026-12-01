@@ -31,6 +31,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
     val rows by registry.rows.collectAsState()
     var confirmId by remember { mutableStateOf<String?>(null) }
     var showAudit by remember { mutableStateOf(false) }
+    var showEgress by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     val pending = rows.firstOrNull { it.id == confirmId }
     val context = LocalContext.current
@@ -46,7 +47,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (showAudit) "سجل إجراءات الوحدات" else "الوحدات") },
+        title = { Text(if (showAudit) "سجل إجراءات الوحدات" else if (showEgress) "الاتصالات الخارجية" else "الوحدات") },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 480.dp)
                 .verticalScroll(rememberScrollState())) {
@@ -55,6 +56,14 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                     if (entries.isEmpty()) Text("لا توجد إجراءات مسجّلة")
                     entries.forEach { entry ->
                         Text("${entry.time} · ${entry.module} · ${entry.action} · ${entry.result}",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                } else if (showEgress) {
+                    val sent = org.ecangi.agent.iaaa.network.OutboundGateway.entries().asReversed()
+                    if (sent.isEmpty()) Text("لا توجد اتصالات خارجية مسجّلة")
+                    val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+                    sent.forEach { e ->
+                        Text("${fmt.format(java.util.Date(e.at))} · ${e.host} · ${e.purpose} · ${e.bytes} بايت",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 } else {
@@ -82,6 +91,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                         if (!registry.stopAll()) feedback = "توقّفت الوحدات، لكن فشل تنظيف بعض الموارد"
                     }) { Text("إيقاف كل الوحدات") }
                     TextButton(onClick = { showAudit = true }) { Text("سجل الإجراءات") }
+                    TextButton(onClick = { showEgress = true }) { Text("الاتصالات الخارجية") }
                     if (rows.any { it.id == "personal" }) TextButton(onClick = {
                         runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                     }) { Text("السماح بقراءة الإشعارات / Notification access") }
@@ -89,7 +99,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } },
-        dismissButton = { if (showAudit) TextButton(onClick = { showAudit = false }) { Text("رجوع") } }
+        dismissButton = { if (showAudit || showEgress) TextButton(onClick = { showAudit = false; showEgress = false }) { Text("رجوع") } }
     )
     pending?.let { module ->
         AlertDialog(
