@@ -152,3 +152,9 @@ CI on ecef7b6: Quality Gate 46184154382 success; APK 46184154331 success, APK SH
 - Owner's requirement before it ships: no single point of failure. A forgotten passphrase must not make the archive unrecoverable.
 - Required design before merge: two independent ways to open a backup (passphrase, and a recovery code generated once and shown to the owner to store offline).
 - The app is finished first; then the backup is added with the recovery path.
+
+## Evidence captured (CI run 46739941500, commit 0590dd12, emulator API 34 x86_64, NOT the Realme C67)
+- Emulator Tests: success, 31 tests, 0 failures, 0 errors (JUnit XML artifact emulator-junit-xml).
+- Benchmark from logcat (archive-bench-logcat.txt): insert 10,000 records 5,556 ms (limit 120 s); cold open 395 ms (limit 3 s); search p50 1 ms, p95 1 ms, p99 2 ms (limits 250 ms and 500 ms); database file 3,661,824 bytes.
+- Purge residue: the existing test logicalDeleteHidesThenPurgeRemovesTheTextFromDisk checks db, -wal, -shm and -journal for the purged text. Passed. This closes the earlier "residue scan NOT done" item for the main files.
+- Still open: flaky test G (cause not proven; logcat capture now in CI for the bench tag only), Keystore loss on the real Keystore, device checks (Realme C67), backup restore test (deferred with the recovery-code design).
