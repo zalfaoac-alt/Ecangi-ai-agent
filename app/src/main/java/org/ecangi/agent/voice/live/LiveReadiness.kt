@@ -25,7 +25,7 @@ internal class LiveReadiness {
     enum class Phase(val label: String) {
         STARTING("متصل — جارٍ التحقق من الميكروفون"),
         LISTENING("يستمع — يمكنك التحدث"),
-        EXECUTING("ينفّذ طلبك — الاستماع للأوامر مؤجل"),
+        EXECUTING("جارٍ تأكيد الطلب وتسليمه — الاستماع مؤجل مؤقتاً"),
         SPEAKING("يتحدث — انتظر انتهاء الرد"),
         WAITING_RESPONSE("بانتظار الرد الصوتي"),
         MIC_UNAVAILABLE("الميكروفون غير متاح مؤقتاً"),

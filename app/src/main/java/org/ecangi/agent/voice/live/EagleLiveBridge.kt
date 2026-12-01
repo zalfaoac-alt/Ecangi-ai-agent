@@ -19,7 +19,14 @@ import org.ecangi.agent.cleanv2.VoiceSettings
 import org.ecangi.agent.cleanv2.ActionHonesty
 import org.ecangi.agent.cleanv2.forgetPreview
 import org.ecangi.agent.cleanv2.components.ChatMessage
+import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.iaaa.AnswerSourceFlow
+import org.ecangi.agent.iaaa.ModelProviderFactory
+import org.ecangi.agent.iaaa.SourceLedger
+import org.ecangi.agent.iaaa.WebSearchNativeTool
+import org.ecangi.agent.iaaa.cite.DeepAnalysis
+import org.ecangi.agent.iaaa.research.DeepResearchEngine
+import org.ecangi.agent.iaaa.research.ExaPages
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.ToolLimitEnding
 import org.ecangi.agent.iaaa.documents.DocumentsModule
@@ -34,7 +41,8 @@ internal class EagleLiveBridge(
     private val runCore: suspend (String) -> Result,
     private val confirmShare: suspend (Result) -> Boolean
 ) {
-    data class Result(val written: String, val spoken: String, val safeActionStatus: String? = null)
+    data class Result(val written: String, val spoken: String, val safeActionStatus: String? = null,
+        val status: String = "ANSWER")
     private val busy = AtomicBoolean(false)
     private val seen = mutableSetOf<String>()
 
@@ -53,7 +61,7 @@ internal class EagleLiveBridge(
             val answer = runCore(question)
             if (!available()) return reply("CANCELLED")
             // The request dialog explicitly permits a fixed, non-private open-app status only.
-            answer.safeActionStatus?.let { return reply("ANSWER", it) }
+            answer.safeActionStatus?.let { return reply(answer.status, it) }
             if (!confirmShare(answer) || !available()) return reply("SHARE_NOT_AUTHORIZED")
             return reply("ANSWER", answer.spoken)
         } finally {
@@ -65,7 +73,7 @@ internal class EagleLiveBridge(
         const val NAME = "ask_eagle"
         val instruction = "You are Eagle's voice interface, not a second assistant. For EVERY substantive user request and follow-up, call ask_eagle once with the user's exact spoken words, without rewriting, expanding or combining commands. " +
             "This includes app opening, screen reading, counting, arithmetic, memory, questions, research and other available tools. Use one call for a multi-step request. Do not answer or claim success independently. " +
-            "Read the ANSWER faithfully, keeping its exact numbers and qualifications. For any other status explain that the request was not completed; never retry a device action automatically. Then listen for the next request."
+            "Read the ANSWER faithfully, keeping its exact numbers and qualifications. For QUEUED or RUNNING, read the acknowledgement exactly, including task number; never claim completion. Other statuses are not success; read their fixed explanation if present. For task status/result or cancellation, forward the owner's exact words, e.g. حالة المهمة رقم 1 or ألغ المهمة رقم 1. Never call status or cancel autonomously and never retry a device action automatically. Then listen for the next request."
         fun tools() = listOf(Tool.functionDeclarations(listOf(FunctionDeclaration(
             NAME, "Forward any substantive spoken request or follow-up to Eagle's existing agent. The local agent determines authorization, tools and result.",
             mapOf("question" to Schema.string("The exact user request, without added instructions."))))))
@@ -80,7 +88,9 @@ internal class LiveEagleOwnerUi(
     private val confirm: suspend (String, String, String) -> Boolean,
     private val authority: LiveVoiceAuthority,
     private val shareAnswers: Boolean,
-    private val history: MutableList<ChatMessage>
+    private val history: MutableList<ChatMessage>,
+    private val tasks: LiveTaskBroker,
+    private val coreActive: () -> Boolean
 ) {
     private fun available() = sessionActive() && !ScreenPolicy.stopped.get()
     private val bridge = EagleLiveBridge(::available,
@@ -88,7 +98,7 @@ internal class LiveEagleOwnerUi(
             authority.claim(question, android.os.SystemClock::elapsedRealtime) ||
                 (available() && confirm("تأكيد نص الأمر الصوتي", question, "تنفيذ الطلب"))
         },
-        ::runCore,
+        { question -> tasks.dispatch(question, ::runCore, ::runPublicResearch) },
         { answer -> shareAnswers || confirm("نتيجة Eagle — هل تسمح بإرسالها إلى Google للنطق؟",
             answer.written + "\n\nالنص المسموع:\n" + answer.spoken, "السماح بالنطق") })
 
@@ -102,8 +112,35 @@ internal class LiveEagleOwnerUi(
         catch (_: Exception) { LiveToolPump.failure(call, "CORE_UNAVAILABLE") }
     }
 
+    /** Isolated public research: no screen, file, memory or write tools, and no mutating fallback. */
+    private suspend fun runPublicResearch(question: String): EagleLiveBridge.Result = withContext(Dispatchers.IO) {
+        check(coreActive() && !ScreenPolicy.stopped.get())
+        val folder = java.nio.file.Files.createTempDirectory(context.cacheDir.toPath(), "live-research-").toFile()
+        try {
+            ScreenPolicy.stoppable {
+                val web = WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() })
+                val ledger = SourceLedger(folder)
+                val read = ModelProviderFactory.createReadWebTool(ledger)
+                val provider = ModelProviderFactory.create(context)
+                val preference = VoiceResponse.Preference(language, VoiceSettings.Answer.SHORT)
+                val system = preference.attach(DeepAnalysis.systemFor(question, ChatTurn.systemMessages(
+                    listOf(web, read).map { it.definition.name to it.definition.description }, emptyList(),
+                    java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id)))
+                val result = DeepResearchEngine(provider, web, read, preferOriginal = ChatTurn::preferOriginal,
+                    exa = ExaPages({ GroqKeyStore(context, "exa").read() }, ledger)).run(question, system)
+                    ?: error("NO_VERIFIABLE_RESEARCH_RESULT")
+                currentCoroutineContext().ensureActive()
+                val reply = ChatTurn.reply(result, AnswerSourceFlow(), { "تعذّر استخراج الإجابة: " + it }, question = question)
+                val voice = VoiceResponse.prepare(reply.message.content, language, false,
+                    VoiceResponse.qualification(reply, language),
+                    ActionHonesty.verifiedSpeech(reply.message.content, ToolLimitEnding.languageOf(question)))
+                EagleLiveBridge.Result(voice.written, voice.spoken)
+            }
+        } finally { folder.deleteRecursively() }
+    }
+
     private suspend fun runCore(question: String): EagleLiveBridge.Result = coroutineScope {
-        check(available())
+        check(coreActive() && !ScreenPolicy.stopped.get())
         android.util.Log.i("EagleLive", "CORE_STARTED")
         val memory = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
         val approvals = SessionToolApproval({ DocumentsModule.approvalPreview(it) }) { args -> forgetPreview(memory, args) }

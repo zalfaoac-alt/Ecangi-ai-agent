@@ -87,7 +87,7 @@ class LiveVoiceService : Service() {
             addDataScheme(APPROVAL_SCHEME)
         }
         ContextCompat.registerReceiver(this, approvalReceiver, approvalFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        scope.launch { state.map { it.status }.distinctUntilChanged().collect { if (foregroundStarted) publishNotification() } }
+        scope.launch { state.map { it.status to it.taskSummary }.distinctUntilChanged().collect { if (foregroundStarted) publishNotification() } }
         scope.launch { approvals.pending.collect {
             android.util.Log.i("EagleLive", if (it == null) "APPROVAL_CLEAR" else "APPROVAL_PENDING")
             if (foregroundStarted) publishNotification()
@@ -124,6 +124,8 @@ class LiveVoiceService : Service() {
         val shareAnswers = intent.getBooleanExtra("share_answers", false)
         val history = mutableListOf<ChatMessage>()
         val work = scope.launch(start = CoroutineStart.LAZY) {
+            val tasks = LiveTaskBroker(this)
+            val taskStatus = launch { tasks.summary.collect { summary -> mutableState.update { it.copy(taskSummary = summary) } } }
             try {
                 val ready = CompletableDeferred<Unit>()
                 VoiceAudioLease.whenReady(this@LiveVoiceService) { ready.complete(Unit) }
@@ -131,7 +133,7 @@ class LiveVoiceService : Service() {
                 EagleAccessibilityService.instance?.refreshOwnerControls()
                 var failures = 0
                 while (isActive && !ScreenPolicy.stopped.get()) {
-                    val duration = runSession(configured, language, buffer, voice, shareAnswers, history)
+                    val duration = runSession(configured, language, buffer, voice, shareAnswers, history, tasks)
                     ensureActive()
                     failures = LiveRetryPolicy.failures(failures, duration)
                     val wait = LiveRetryPolicy.delayMs(failures, !ScreenPolicy.stopped.get() &&
@@ -143,10 +145,12 @@ class LiveVoiceService : Service() {
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { mutableState.value = LiveSessionState(status = "تعذّر بدء الجلسة.") }
             finally {
+                tasks.close()
+                taskStatus.cancel()
                 approvals.cancel()
                 VoiceAudioLease.release(this@LiveVoiceService)
                 job = null
-                mutableState.value = mutableState.value.copy(active = false, transcript = "")
+                mutableState.value = mutableState.value.copy(active = false, transcript = "", taskSummary = "")
                 stopSelf()
             }
         }
@@ -156,7 +160,7 @@ class LiveVoiceService : Service() {
     }
 
     private suspend fun runSession(configured: FirebaseApp, language: VoiceProfile.Language, bufferMs: Int, voiceName: String?,
-        shareAnswers: Boolean, history: MutableList<ChatMessage>): Long = coroutineScope {
+        shareAnswers: Boolean, history: MutableList<ChatMessage>, tasks: LiveTaskBroker): Long = coroutineScope {
         var session: LiveSession? = null
         val started = SystemClock.elapsedRealtime()
         var audioStarted = -1L
@@ -165,7 +169,8 @@ class LiveVoiceService : Service() {
         try {
             val ownerUi = LiveEagleOwnerUi(applicationContext, { mutableState.value.active && attempt.isActive },
                 if (language == VoiceProfile.Language.MSA) VoiceSettings.Language.ARABIC else VoiceSettings.Language.LEBANESE,
-                approvals::request, authority, shareAnswers, history)
+                approvals::request, authority, shareAnswers, history, tasks,
+                { mutableState.value.active && !ScreenPolicy.stopped.get() })
             val model = FirebaseAI.getInstance(configured).liveModel(
                 modelName = "gemini-3.1-flash-live-preview", tools = EagleLiveBridge.tools(),
                 systemInstruction = content { text(VoiceProfile.instruction(language, voiceName) + "\n" + EagleLiveBridge.instruction) },
@@ -182,7 +187,7 @@ class LiveVoiceService : Service() {
             var firstInput = -1L; var firstOutput = -1L
             var input = ""; var output = ""
             mutableState.value = LiveSessionState(true, "متصل — جارٍ التحقق من الميكروفون",
-                "اتصال: ${connectedMs}ms | مخزن مطلوب: ${bufferMs}ms")
+                "اتصال: ${connectedMs}ms | مخزن مطلوب: ${bufferMs}ms", taskSummary = tasks.summary.value)
             val onTranscript: (Transcription?, Transcription?) -> Unit = { incoming, outgoing ->
                 val now = SystemClock.elapsedRealtime() - started
                 incoming?.text?.let { if (firstInput < 0) firstInput = now; input = (input + it).takeLast(500) }
@@ -235,7 +240,8 @@ class LiveVoiceService : Service() {
         val pending = approvals.pending.value
         val builder = Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("Eagle AI — الصوت")
-            .setContentText(if (pending != null) "طلب موافقة — اضغط لعرض التفاصيل في Eagle" else mutableState.value.status.ifBlank { "جلسة صوتية نشطة — اضغط للعودة" })
+            .setContentText(if (pending != null) "طلب موافقة — اضغط لعرض التفاصيل في Eagle" else listOf(mutableState.value.status.ifBlank { "جلسة صوتية نشطة — اضغط للعودة" },
+                mutableState.value.taskSummary).filter { it.isNotBlank() }.joinToString(" | "))
             .setContentIntent(open)
         if (pending != null) {
             // Approval must show the exact full request. The private notification offers rejection

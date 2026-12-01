@@ -1,7 +1,7 @@
 name: Eagle Live Audit Emulator
 on:
   push:
-    branches: ["phase8/voice-link-v4-audit"]
+    branches: ["phase8/voice-link-v4-audit", "phase8/voice-link-v4-task-isolation"]
   workflow_dispatch:
 permissions:
   contents: read

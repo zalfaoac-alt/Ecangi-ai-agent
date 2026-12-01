@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.atomic.AtomicLong
 
 internal data class LiveSessionState(val active: Boolean = false, val status: String = "",
-    val metrics: String = "", val transcript: String = "")
+    val metrics: String = "", val transcript: String = "", val taskSummary: String = "")
 
 /** Only the exact pending local dialog can authorize a request. */
 internal class LiveApprovalQueue {

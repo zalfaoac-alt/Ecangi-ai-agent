@@ -37,11 +37,18 @@ class LiveCommandCoreEndToEndTest : InstrumentationBase() {
             it.readBytes().toString(Charsets.UTF_8).trim()
         }
 
-    private class ScriptedCore(private val evidence: MutableList<Pair<String, JSONObject>>) : LLMProvider {
+    private class ScriptedCore(private val evidence: MutableList<Pair<String, JSONObject>>,
+        private val researchEntered: CompletableDeferred<Unit>? = null,
+        private val releaseResearch: CompletableDeferred<Unit>? = null) : LLMProvider {
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
             val rows = (0 until messages.length()).mapNotNull { messages.optJSONObject(it) }
             val idx = rows.indexOfLast { it.optString("role") == "user" }
             val q = rows.getOrNull(idx)?.optString("content").orEmpty()
+            if (q.contains("Research request: Research in the background about audit fixture")) {
+                requireNotNull(researchEntered).complete(Unit)
+                requireNotNull(releaseResearch).await()
+                return ModelTurn("""{"queries":[]}""", finishReason = "stop")
+            }
             val result = rows.drop(idx + 1).lastOrNull { it.optString("role") == "tool" }
             val (name, args) = when {
                 q.contains("Open Settings", true) -> "open_app" to JSONObject().put("name", "Settings")
@@ -103,8 +110,9 @@ class LiveCommandCoreEndToEndTest : InstrumentationBase() {
                 withTimeout(60000) {
                     val auth = LiveVoiceAuthority()
                     val history = mutableListOf<org.ecangi.agent.cleanv2.components.ChatMessage>()
+                    val tasks = LiveTaskBroker(this, quickWaitMs = 20000)
                     val owner = LiveEagleOwnerUi(context, { true }, VoiceSettings.Language.ENGLISH,
-                        { _, _, _ -> error("Unexpected duplicate approval for verified fixture speech") }, auth, true, history)
+                        { _, _, _ -> error("Unexpected duplicate approval for verified fixture speech") }, auth, true, history, tasks, { true })
                     val responses = Channel<com.google.firebase.ai.type.FunctionResponsePart>(4)
                     val pump = LiveToolPump(owner::handle, { values -> values.forEach { responses.send(it) } })
                     val worker = launch { pump.run() }
@@ -125,7 +133,61 @@ class LiveCommandCoreEndToEndTest : InstrumentationBase() {
                             it.second.optString("app") == "com.android.settings" &&
                             (it.second.optJSONArray("elements")?.length() ?: 0) > 0 })
                         assertTrue(calls.any { it.first == "arithmetic" && it.second.optDouble("result") == 8.0 })
-                    } finally { pump.close(); worker.cancelAndJoin(); responses.close() }
+                    } finally { tasks.close(); pump.close(); worker.cancelAndJoin(); responses.close() }
+                }
+            }
+            // Actual production adapter and actual phone core, while the separate read-only
+            // research lane is deliberately stalled before any network access.
+            val researchEntered = CompletableDeferred<Unit>()
+            val releaseResearch = CompletableDeferred<Unit>()
+            ModelProviderFactory.modelOverride = { ScriptedCore(calls, researchEntered, releaseResearch) }
+            runBlocking(Dispatchers.Default) {
+                withTimeout(60000) {
+                    val auth = LiveVoiceAuthority()
+                    val tasks = LiveTaskBroker(this, quickWaitMs = 1200)
+                    val history = mutableListOf<org.ecangi.agent.cleanv2.components.ChatMessage>()
+                    val owner = LiveEagleOwnerUi(context, { true }, VoiceSettings.Language.ENGLISH,
+                        { _, _, _ -> error("Unexpected duplicate approval") }, auth, true, history, tasks, { true })
+                    val responses = Channel<com.google.firebase.ai.type.FunctionResponsePart>(4)
+                    val pump = LiveToolPump(owner::handle, { values -> values.forEach { responses.send(it) } })
+                    val worker = launch { pump.run() }
+                    var seq = 0
+                    suspend fun request(q: String): com.google.firebase.ai.type.FunctionResponsePart {
+                        auth.input(q, SystemClock.elapsedRealtime())
+                        val id = "isolation-" + (++seq)
+                        pump.submit(listOf(FunctionCallPart("ask_eagle", mapOf("question" to JsonPrimitive(q)), id)))
+                        val reply = responses.receive()
+                        assertEquals(id, reply.id)
+                        auth.nextTurn()
+                        return reply
+                    }
+                    fun status(r: com.google.firebase.ai.type.FunctionResponsePart) =
+                        (r.response["status"] as JsonPrimitive).content
+                    try {
+                        val first = request("Research in the background about audit fixture")
+                        assertEquals("RUNNING", status(first))
+                        researchEntered.await()
+                        assertFalse("Research must still be blocked", releaseResearch.isCompleted)
+                        val countBefore = calls.count { it.first == "arithmetic" }
+                        var second = request("Calculate 3 plus 5")
+                        while (status(second) in setOf("RUNNING", "QUEUED")) {
+                            delay(150)
+                            second = request("result of task 2")
+                        }
+                        assertEquals("ANSWER", status(second))
+                        assertEquals(countBefore + 1, calls.count { it.first == "arithmetic" })
+                        assertTrue(calls.last { it.first == "arithmetic" }.second.optDouble("result") == 8.0)
+                        assertFalse("Independent core must finish before the research gate opens", releaseResearch.isCompleted)
+                        assertEquals("RUNNING", status(request("status of task 1")))
+                        releaseResearch.complete(Unit)
+                        var terminal = request("result of task 1")
+                        while (status(terminal) in setOf("RUNNING", "QUEUED")) {
+                            delay(100)
+                            terminal = request("result of task 1")
+                        }
+                        // The fixture deliberately returned no web queries; a successful report would be false.
+                        assertEquals("CORE_UNAVAILABLE", status(terminal))
+                    } finally { releaseResearch.complete(Unit); tasks.close(); pump.close(); worker.cancelAndJoin(); responses.close() }
                 }
             }
         } finally {
