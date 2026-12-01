@@ -146,3 +146,9 @@ CI on ecef7b6: Quality Gate 46184154382 success; APK 46184154331 success, APK SH
 - Condition: app code must never call sqlcipher_export or ATTACH. Enforced by app/src/test/.../archive/SqlCipherRiskGuardTest.kt.
 - M1 is not released and not merged to the phone app. This does not clear the release blocker above.
 - Exit: move to SQLCipher 4.19.0 after the build migration to compileSdk 37 is approved and done. Then remove the guard test.
+
+## Backup decision (owner, 1 Dec 2026)
+- ArchiveBackup (passphrase only) is DEFERRED. It is not merged and not part of the current milestone.
+- Owner's requirement before it ships: no single point of failure. A forgotten passphrase must not make the archive unrecoverable.
+- Required design before merge: two independent ways to open a backup (passphrase, and a recovery code generated once and shown to the owner to store offline).
+- The app is finished first; then the backup is added with the recovery path.
