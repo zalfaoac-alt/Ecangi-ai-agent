@@ -69,4 +69,21 @@ class EagleLiveBridgeTest {
         assertFalse(answer.contains("private"))
         assertTrue(answer.contains("متابعة المحادثة"))
     }
+    @Test fun routineDispatchWithoutTranscriptUsesEagleAndDoesNotRepeatSameId() = runTest {
+        var calls = 0
+        val proof = LiveRoutineOpen()
+        val b = EagleLiveBridge({ true }, { error("No second approval for routine opening") },
+            { error("No second dispatch") }, { error("No private share") },
+            { question -> proof.claim(question, 1000, allowUnordered = true)?.let { calls++; "verified result" } })
+        val request = call(question = "افتح تطبيق الصور الآن")
+        assertEquals("ANSWER", status(b.handle(request)))
+        assertEquals("DUPLICATE_OR_LIMIT", status(b.handle(request)))
+        assertEquals(1, calls)
+    }
+    @Test fun unresolvedRoutineFallsBackToConfirmedEaglePath() = runTest {
+        var core = 0
+        val b = EagleLiveBridge({ true }, { true }, { core++; EagleLiveBridge.Result("ok", "ok") }, { true }, { null })
+        assertEquals("ANSWER", status(b.handle(call(question = "افتح تطبيق الصور"))))
+        assertEquals(1, core)
+    }
 }

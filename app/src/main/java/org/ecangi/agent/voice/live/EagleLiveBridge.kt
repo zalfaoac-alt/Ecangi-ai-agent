@@ -51,7 +51,7 @@ internal class EagleLiveBridge(
         try {
             if (call.id != null && synchronized(seen) { seen.size >= 128 || !seen.add(call.id!!) })
                 return reply("DUPLICATE_OR_LIMIT")
-            routineOpen(question)?.let { return if (available()) reply("ANSWER", it) else reply("CANCELLED") }
+            if (call.id != null) routineOpen(question)?.let { return if (available()) reply("ANSWER", it) else reply("CANCELLED") }
             if (!confirmRequest(question) || !available()) return reply("NOT_AUTHORIZED")
             val answer = runCore(question)
             if (!available()) return reply("CANCELLED")
@@ -67,10 +67,11 @@ internal class EagleLiveBridge(
     companion object {
         const val NAME = "ask_eagle"
         val instruction = "For requests about Eagle's memory, tools, research, tasks or phone, call ask_eagle with the owner's exact spoken words, without rewriting the request. " +
+            "For explicit commands to open phone apps, call ask_eagle immediately, not just a spoken promise. " +
             "Never invent authorization or action success. A result with status ANSWER contains Eagle's approved spoken answer; " +
             "relay it faithfully, preserving qualifications. Any other status is a refusal or unavailable result, not success."
         fun tools() = listOf(Tool.functionDeclarations(listOf(FunctionDeclaration(
-            NAME, "Ask the existing Eagle agent after the owner explicitly confirms the exact request.",
+            NAME, "Send the owner’s spoken request to Eagle. Opening ordinary allowlisted apps is authorized in the owner-started voice session; other requests require local confirmation.",
             mapOf("question" to Schema.string("The exact user request, without added instructions."))))))
     }
 }
@@ -91,7 +92,7 @@ internal class LiveEagleOwnerUi(
         ::runCore,
         { answer -> confirm("نتيجة Eagle — هل تسمح بإرسالها إلى Google للنطق؟",
             answer.written + "\n\nالنص المسموع:\n" + answer.spoken, "السماح بالنطق") },
-        { question -> speech.claim(question, android.os.SystemClock.elapsedRealtime())?.let { LiveRoutineOpen.execute(context, it) } })
+        { question -> speech.claim(question, android.os.SystemClock.elapsedRealtime(), allowUnordered = true)?.let { LiveRoutineOpen.execute(context, it) } })
 
     /** Firebase's callback is synchronous. Never block the Android UI thread; a stopped session cancels all work. */
     fun handle(call: FunctionCallPart): FunctionResponsePart {

@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         fun button(value: String, action: () -> Unit): Button =
             Button(this).apply { text = value; setOnClickListener { action() }; column.addView(this) }
         label("Eagle AI — المحادثة الصوتية", 24f)
-        label("الصوت يرسل إلى Google. الأوامر الصوتية المطابقة لفتح التطبيقات العادية تُنفّذ مباشرة. الإجراءات الحساسة ومشاركة النتائج الخاصة تتطلب موافقتك.")
+        label("الصوت يرسل إلى Google. بدء الجلسة يسمح بفتح التطبيقات العادية المحددة بأوامرك الصوتية فقط. الإجراءات الحساسة ومشاركة النتائج الخاصة تتطلب موافقتك.")
         label(modelName, 13f)
         fun picker(options: List<String>, selected: Int): Spinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options)
