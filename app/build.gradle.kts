@@ -5,7 +5,7 @@ plugins {
 }
 android {
     namespace = "org.ecangi.agent"
-    compileSdk = 35
+    compileSdk = 37
     defaultConfig {
         applicationId = "org.ignacio.aiagent"
         minSdk = 26
@@ -49,7 +49,7 @@ dependencies {
     implementation("com.github.gkonovalov.android-vad:webrtc:2.0.9")
     // Deep memory M1 (authorized by the owner's directive and the binding architecture decision, 2026-11-28):
     // SQLCipher Community 4.16.0 (4.18.0 and 4.19.0 require compileSdk 37; app compiles against 35; BSD-style, not beta) with its SQLite companion, for encrypted storage and FTS5.
-    implementation("net.zetetic:sqlcipher-android:4.16.0@aar")
+    implementation("net.zetetic:sqlcipher-android:4.19.0@aar")
     implementation("androidx.sqlite:sqlite:2.7.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
