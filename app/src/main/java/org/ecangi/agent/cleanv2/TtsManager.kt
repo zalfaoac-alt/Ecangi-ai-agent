@@ -51,7 +51,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     var paused = false; private set
     private var watchdog: Runnable? = null
 
-    override fun onInit(status: Int) { main.post { initialize(status) } }
+    override fun onInit(status: Int) { main.post { try { initialize(status) } catch (e: RuntimeException) { failedToStart() } } }
 
     private fun failedToStart() { initialised = true; isReady = false; if (state.activeId == turn && queue.isNotEmpty()) end(failed = true) }
 
@@ -101,7 +101,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         val id = "$turn#$index#${++attempt}"
         clearWatchdog()
         watchdog = Runnable { pieceEnded(id, failed = true) }.also { main.postDelayed(it, deadline(p.text)) }
-        if (!voiceFor(p.lang) || tts.speak(if (retried) p.text else VoicePronunciation.apply(p.text), TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) {
+        if (!voiceFor(p.lang) || runCatching { tts.speak(if (retried) p.text else VoicePronunciation.apply(p.text), TextToSpeech.QUEUE_FLUSH, null, id) }.getOrDefault(TextToSpeech.ERROR) == TextToSpeech.ERROR) {
             main.post { pieceEnded(id, failed = true) }
         }
     }
@@ -116,7 +116,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         if (failed) {
             failures++
             VoiceMetrics.add(app, VoiceMetrics.Kind.TTS_SEGMENT_FAILED)
-            if (language != null) { tts.stop(); end(failed = true); return }
+            if (language != null) { runCatching { tts.stop() }; end(failed = true); return }
         }
         retried = false; index++; play()
     }
@@ -127,7 +127,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     }
 
     /** Pause keeps the place in the answer; resume continues from the piece that was playing. */
-    fun pause() { if (state.activeId == turn && !paused) { paused = true; clearWatchdog(); tts.stop() } }
+    fun pause() { if (state.activeId == turn && !paused) { paused = true; clearWatchdog(); runCatching { tts.stop() } } }
     fun resume() { if (paused && state.activeId == turn) { paused = false; retried = false; play() } }
 
     fun stop() {
@@ -135,7 +135,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         state.stop(); started = null; audiblePiece = null
         val callback = completion
         completion = null
-        tts.stop()
+        runCatching { tts.stop() }
         callback?.invoke(false)
     }
 
@@ -159,5 +159,5 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         true
     }.getOrDefault(false)
 
-    fun shutdown() { closed = true; isReady = false; stop(); tts.shutdown() }
+    fun shutdown() { closed = true; isReady = false; stop(); runCatching { tts.shutdown() } }
 }
