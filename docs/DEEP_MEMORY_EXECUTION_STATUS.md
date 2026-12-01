@@ -140,3 +140,9 @@ CI on ecef7b6: Quality Gate 46184154382 success; APK 46184154331 success, APK SH
 - Result: CVE-2026-51936 = AFFECTED per vendor. RELEASE BLOCKER (owner decision: upgrade or written risk acceptance).
 - SBOM: docs/SBOM_M1.md (partial; transitive Java dependencies not enumerated).
 - Upgrade plan (not executed): AGP 8.7.3 → 9.3.x and Gradle 9.5 are required for compileSdk 37. Owner approval needed.
+
+## Temporary risk acceptance (owner, 1 Dec 2026)
+- Owner confirmed in chat: keep SQLCipher 4.16.0 for now. Written acceptance scope: CVE-2026-51936 on the M1 archive path only.
+- Condition: app code must never call sqlcipher_export or ATTACH. Enforced by app/src/test/.../archive/SqlCipherRiskGuardTest.kt.
+- M1 is not released and not merged to the phone app. This does not clear the release blocker above.
+- Exit: move to SQLCipher 4.19.0 after the build migration to compileSdk 37 is approved and done. Then remove the guard test.
