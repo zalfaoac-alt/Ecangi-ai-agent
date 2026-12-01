@@ -73,6 +73,10 @@ class LiveCommandCoreEndToEndTest : InstrumentationBase() {
         val previousEnabled = shell(automation, "settings --user current get secure accessibility_enabled")
         val component = context.packageName + "/org.ecangi.agent.iaaa.screen.EagleAccessibilityService"
         val enabled = (previous.takeUnless { it == "null" || it.isBlank() }?.split(":").orEmpty() + component).distinct().joinToString(":")
+        // UiAutomation.executeShellCommand passes literal quotes to settings on this runner.
+        // Component tokens have no spaces and must be passed without shell quoting.
+        require(enabled.matches(Regex("[A-Za-z0-9_./:$-]+")))
+        require(previousEnabled in setOf("0", "1", "null"))
         val scenario = ActivityScenario.launch(CleanChatActivity::class.java)
         try {
             val manager = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
@@ -81,7 +85,7 @@ class LiveCommandCoreEndToEndTest : InstrumentationBase() {
                     it.resolveInfo.serviceInfo.name == EagleAccessibilityService::class.java.name
             }
             assertTrue("The Android system must discover the declared Eagle accessibility service", registered)
-            shell(automation, "settings --user current put secure enabled_accessibility_services '$enabled'")
+            shell(automation, "settings --user current put secure enabled_accessibility_services $enabled")
             shell(automation, "settings --user current put secure accessibility_enabled 1")
             val readback = shell(automation, "settings --user current get secure enabled_accessibility_services")
             assertTrue("Accessibility setting must contain the exact component: $readback", component in readback.split(":"))
@@ -127,9 +131,9 @@ class LiveCommandCoreEndToEndTest : InstrumentationBase() {
         } finally {
             ModelProviderFactory.modelOverride = null
             if (previous == "null" || previous.isBlank()) shell(automation, "settings --user current delete secure enabled_accessibility_services")
-            else shell(automation, "settings --user current put secure enabled_accessibility_services '$previous'")
+            else shell(automation, "settings --user current put secure enabled_accessibility_services $previous")
             if (previousEnabled == "null") shell(automation, "settings --user current delete secure accessibility_enabled")
-            else shell(automation, "settings --user current put secure accessibility_enabled '$previousEnabled'")
+            else shell(automation, "settings --user current put secure accessibility_enabled $previousEnabled")
             scenario.close()
         }
     }
