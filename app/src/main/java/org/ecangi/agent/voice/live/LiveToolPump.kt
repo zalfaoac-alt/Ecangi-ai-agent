@@ -1,0 +1,82 @@
+package org.ecangi.agent.voice.live
+
+import com.google.firebase.ai.type.FunctionCallPart
+import com.google.firebase.ai.type.FunctionResponsePart
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.util.concurrent.atomic.AtomicInteger
+
+/** The receiver submits batches; a distinct worker executes and returns matched IDs in order. */
+internal class LiveToolPump(
+    private val handle: suspend (FunctionCallPart) -> FunctionResponsePart,
+    private val send: suspend (List<FunctionResponsePart>) -> Unit,
+    private val changed: (Boolean) -> Unit = {}
+) {
+    private val batches = Channel<List<FunctionCallPart>>(8)
+    private val count = AtomicInteger(0)
+    private val lock = Any()
+    private val cancelled = mutableSetOf<String>()
+    private val running = mutableMapOf<String, Job>()
+    val busy get() = count.get() > 0
+
+    fun submit(calls: List<FunctionCallPart>) {
+        if (calls.isEmpty()) return
+        if (count.incrementAndGet() == 1) changed(true)
+        if (!batches.trySend(calls.distinctBy { it.id ?: it }).isSuccess) {
+            if (count.decrementAndGet() == 0) changed(false)
+            error("LIVE_TOOL_QUEUE_FULL")
+        }
+    }
+
+    fun cancel(ids: List<String>) {
+        synchronized(lock) {
+            cancelled.addAll(ids)
+            ids.forEach { running[it]?.cancel() }
+        }
+    }
+    private fun cancelled(id: String?): Boolean = synchronized(lock) { id != null && id in cancelled }
+
+    suspend fun run() {
+        for (batch in batches) {
+            try {
+                val results = mutableListOf<FunctionResponsePart>()
+                for (call in batch) {
+                    if (cancelled(call.id)) continue
+                    supervisorScope {
+                        val work = async(start = CoroutineStart.LAZY) {
+                            try { handle(call) }
+                            catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { failure(call, "CORE_UNAVAILABLE") }
+                        }
+                        val allowed = synchronized(lock) {
+                            if (cancelled(call.id)) false
+                            else { call.id?.let { running[it] = work }; true }
+                        }
+                        if (!allowed) { work.cancel(); return@supervisorScope }
+                        try {
+                            val result = work.await()
+                            if (!cancelled(call.id)) {
+                                results += if (result.id == call.id && result.name == call.name) result
+                                else failure(call, "INVALID_CORE_RESPONSE")
+                            }
+                        } catch (e: CancellationException) {
+                            currentCoroutineContext().ensureActive()
+                            // Only the specifically cancelled tool stops; the receiver and next turn survive.
+                        } finally { synchronized(lock) { call.id?.let { running.remove(it) } } }
+                    }
+                }
+                val ready = results.filterNot { cancelled(it.id) }
+                if (ready.isNotEmpty()) send(ready)
+            } finally { if (count.decrementAndGet() == 0) changed(false) }
+        }
+    }
+
+    fun close() { batches.cancel(); synchronized(lock) { running.values.forEach { it.cancel() } } }
+
+    companion object {
+        fun failure(call: FunctionCallPart, status: String) = FunctionResponsePart(
+            call.name, JsonObject(mapOf("status" to JsonPrimitive(status), "answer" to JsonPrimitive(""))), call.id)
+    }
+}

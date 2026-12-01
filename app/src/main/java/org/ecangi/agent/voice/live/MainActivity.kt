@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         fun button(value: String, action: () -> Unit): Button =
             Button(this).apply { text = value; setOnClickListener { action() }; column.addView(this) }
         label("Eagle AI — المحادثة الصوتية", 24f)
-        label("الصوت يرسل إلى Google. بدء الجلسة يسمح بفتح التطبيقات العادية المحددة بأوامرك الصوتية فقط. الإجراءات الحساسة ومشاركة النتائج الخاصة تتطلب موافقتك.")
+        label("الصوت يرسل إلى Google. كل طلب صوتي ينتقل إلى نواة Eagle؛ الإجراءات الحساسة تبقى خاضعة لصلاحياتها وموافقاتك.")
         label(modelName, 13f)
         fun picker(options: List<String>, selected: Int): Spinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options)
@@ -203,10 +203,20 @@ class MainActivity : Activity() {
                 .setNegativeButton("إلغاء", null).show()
             return
         }
-        val language = if (languagePicker.selectedItemPosition == 1) VoiceProfile.Language.MSA else VoiceProfile.Language.LEBANESE
         starting = true; refresh()
+        val consent = AlertDialog.Builder(this).setTitle("جلسة Eagle الصوتية")
+            .setMessage("Gemini يستقبل الصوت. إذا اخترت النطق المباشر، سترسل إلى Google إجابات Eagle التي طلبتها، وقد تتضمن معلومات شخصية. لا ترسل ملفات أو سجلات الأدوات الخام تلقائياً. الإجراءات الحساسة تبقى خاضعة للموافقة.")
+            .setPositiveButton("بدء ونطق النتائج") { _, _ -> startSession(true) }
+            .setNeutralButton("طلب الموافقة على النتائج") { _, _ -> startSession(false) }
+            .setNegativeButton("إلغاء") { _, _ -> starting = false; refresh() }
+            .setOnCancelListener { starting = false; refresh() }.create()
+        consent.show()
+    }
+
+    private fun startSession(shareAnswers: Boolean) {
+        val language = if (languagePicker.selectedItemPosition == 1) VoiceProfile.Language.MSA else VoiceProfile.Language.LEBANESE
         status.text = "اتصال…"
-        try { LiveVoiceService.start(this, language, VoiceProfile.bufferMs(bufferPicker.selectedItemPosition), VoiceProfile.voice(voicePicker.selectedItemPosition)) }
+        try { LiveVoiceService.start(this, language, VoiceProfile.bufferMs(bufferPicker.selectedItemPosition), VoiceProfile.voice(voicePicker.selectedItemPosition), shareAnswers) }
         catch (e: Exception) { starting = false; refresh(); status.text = "تعذّر بدء الخدمة: ${e.javaClass.simpleName}" }
         scope.launch { delay(5000); starting = false; refresh() }
     }

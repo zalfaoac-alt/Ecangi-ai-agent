@@ -1,7 +1,6 @@
 package org.ecangi.agent.voice.live
 
 import android.content.Context
-import android.os.Looper
 import com.google.firebase.ai.type.FunctionCallPart
 import com.google.firebase.ai.type.FunctionDeclaration
 import com.google.firebase.ai.type.FunctionResponsePart
@@ -33,8 +32,7 @@ internal class EagleLiveBridge(
     private val available: () -> Boolean,
     private val confirmRequest: suspend (String) -> Boolean,
     private val runCore: suspend (String) -> Result,
-    private val confirmShare: suspend (Result) -> Boolean,
-    private val routineOpen: suspend (String) -> String? = { null }
+    private val confirmShare: suspend (Result) -> Boolean
 ) {
     data class Result(val written: String, val spoken: String, val safeActionStatus: String? = null)
     private val busy = AtomicBoolean(false)
@@ -49,9 +47,8 @@ internal class EagleLiveBridge(
         if (!available()) return reply("OWNER_UNAVAILABLE")
         if (!busy.compareAndSet(false, true)) return reply("BUSY")
         try {
-            if (call.id != null && synchronized(seen) { seen.size >= 128 || !seen.add(call.id!!) })
-                return reply("DUPLICATE_OR_LIMIT")
-            if (call.id != null) routineOpen(question)?.let { return if (available()) reply("ANSWER", it) else reply("CANCELLED") }
+            if (call.id.isNullOrBlank() || call.id!!.length > 256) return reply("INVALID_REQUEST")
+            if (synchronized(seen) { !seen.add(call.id!!) }) return reply("DUPLICATE_OR_LIMIT")
             if (!confirmRequest(question) || !available()) return reply("NOT_AUTHORIZED")
             val answer = runCore(question)
             if (!available()) return reply("CANCELLED")
@@ -66,12 +63,11 @@ internal class EagleLiveBridge(
 
     companion object {
         const val NAME = "ask_eagle"
-        val instruction = "For requests about Eagle's memory, tools, research, tasks or phone, call ask_eagle with the owner's exact spoken words, without rewriting the request. " +
-            "For explicit commands to open phone apps, call ask_eagle immediately, not just a spoken promise. " +
-            "Never invent authorization or action success. A result with status ANSWER contains Eagle's approved spoken answer; " +
-            "relay it faithfully, preserving qualifications. Any other status is a refusal or unavailable result, not success."
+        val instruction = "You are Eagle's voice interface, not a second assistant. For EVERY substantive user request and follow-up, call ask_eagle once with the user's exact spoken words, without rewriting, expanding or combining commands. " +
+            "This includes app opening, screen reading, counting, arithmetic, memory, questions, research and other available tools. Use one call for a multi-step request. Do not answer or claim success independently. " +
+            "Read the ANSWER faithfully, keeping its exact numbers and qualifications. For any other status explain that the request was not completed; never retry a device action automatically. Then listen for the next request."
         fun tools() = listOf(Tool.functionDeclarations(listOf(FunctionDeclaration(
-            NAME, "Send the owner’s spoken request to Eagle. Opening ordinary allowlisted apps is authorized in the owner-started voice session; other requests require local confirmation.",
+            NAME, "Forward any substantive spoken request or follow-up to Eagle's existing agent. The local agent determines authorization, tools and result.",
             mapOf("question" to Schema.string("The exact user request, without added instructions."))))))
     }
 }
@@ -80,30 +76,30 @@ internal class EagleLiveBridge(
 internal class LiveEagleOwnerUi(
     private val context: Context,
     private val sessionActive: () -> Boolean,
-    private val parent: Job,
     private val language: VoiceSettings.Language,
     private val confirm: suspend (String, String, String) -> Boolean,
-    private val speech: LiveRoutineOpen
+    private val authority: LiveVoiceAuthority,
+    private val shareAnswers: Boolean,
+    private val history: MutableList<ChatMessage>
 ) {
-    private val history = mutableListOf<ChatMessage>()
-    private fun available() = parent.isActive && sessionActive() && !ScreenPolicy.stopped.get()
+    private fun available() = sessionActive() && !ScreenPolicy.stopped.get()
     private val bridge = EagleLiveBridge(::available,
-        { question -> confirm("إرسال الطلب إلى عقل Eagle", question + "\n\nالموافقة تشمل إبلاغ Gemini بحالة فتح التطبيق فقط دون مشاركة بيانات الشاشة.", "تنفيذ الطلب") },
+        { question ->
+            authority.claim(question, android.os.SystemClock::elapsedRealtime) ||
+                (available() && confirm("تأكيد نص الأمر الصوتي", question, "تنفيذ الطلب"))
+        },
         ::runCore,
-        { answer -> confirm("نتيجة Eagle — هل تسمح بإرسالها إلى Google للنطق؟",
-            answer.written + "\n\nالنص المسموع:\n" + answer.spoken, "السماح بالنطق") },
-        { question -> speech.claim(question, android.os.SystemClock.elapsedRealtime(), allowUnordered = true)?.let { LiveRoutineOpen.execute(context, it) } })
+        { answer -> shareAnswers || confirm("نتيجة Eagle — هل تسمح بإرسالها إلى Google للنطق؟",
+            answer.written + "\n\nالنص المسموع:\n" + answer.spoken, "السماح بالنطق") })
 
-    /** Firebase's callback is synchronous. Never block the Android UI thread; a stopped session cancels all work. */
-    fun handle(call: FunctionCallPart): FunctionResponsePart {
-        fun failed(status: String) = FunctionResponsePart(call.name,
-            JsonObject(mapOf("status" to JsonPrimitive(status))), call.id)
-        if (Looper.myLooper() == Looper.getMainLooper() || !available()) return failed("OWNER_UNAVAILABLE")
+    /** Suspend in the separate tool worker, never in the Firebase receive collector. */
+    suspend fun handle(call: FunctionCallPart): FunctionResponsePart {
+        if (!available()) return LiveToolPump.failure(call, "OWNER_UNAVAILABLE")
         return try {
-            runBlocking(Dispatchers.IO + parent) { withTimeout(120_000) { bridge.handle(call) } }
-        } catch (_: TimeoutCancellationException) { failed("TIMEOUT") }
-        catch (_: CancellationException) { failed("CANCELLED") }
-        catch (_: Exception) { failed("CORE_UNAVAILABLE") }
+            withTimeout(120_000) { bridge.handle(call) }
+        } catch (_: TimeoutCancellationException) { LiveToolPump.failure(call, "TIMEOUT") }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { LiveToolPump.failure(call, "CORE_UNAVAILABLE") }
     }
 
     private suspend fun runCore(question: String): EagleLiveBridge.Result = coroutineScope {
@@ -136,9 +132,10 @@ internal class LiveEagleOwnerUi(
             history.add(ChatMessage("user", question))
             history.add(reply.message)
             while (history.size > 10) history.removeAt(0)
-            val safeStatus = if (audit.detect(result.toolResults)) null else LiveOpenStatus.from(result.toolResults)
-            android.util.Log.i("EagleLive", if (safeStatus != null) "OPEN_STATUS_READY" else "CORE_RESULT_REQUIRES_SHARE_CONSENT")
-            EagleLiveBridge.Result(voice.written, voice.spoken, safeStatus)
+            // No special-case answer replaces the core's result: an open-and-count request
+            // must return its count or its actual limitation, not just "application opened".
+            android.util.Log.i("EagleLive", "CORE_RESULT_READY")
+            EagleLiveBridge.Result(voice.written, voice.spoken)
         } finally { watcher.cancelAndJoin() }
     }
 }

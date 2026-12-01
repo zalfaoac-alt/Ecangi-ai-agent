@@ -8,8 +8,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.media.AudioFormat
-import android.media.AudioTrack
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
@@ -21,6 +19,8 @@ import com.google.firebase.ai.type.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.cleanv2.VoiceAudioLease
 import org.ecangi.agent.cleanv2.VoiceSettings
 import org.ecangi.agent.iaaa.screen.EagleAccessibilityService
@@ -42,9 +42,10 @@ class LiveVoiceService : Service() {
         private val mutableState = MutableStateFlow(LiveSessionState())
         internal val state = mutableState.asStateFlow()
         internal val approvals = LiveApprovalQueue()
-        internal fun start(context: Context, language: VoiceProfile.Language, buffer: Int, voice: String?) {
+        internal fun start(context: Context, language: VoiceProfile.Language, buffer: Int, voice: String?, shareAnswers: Boolean) {
             context.startForegroundService(Intent(context, LiveVoiceService::class.java).setAction(START)
-                .putExtra("language", language.name).putExtra("buffer", buffer).putExtra("voice", voice))
+                .putExtra("language", language.name).putExtra("buffer", buffer).putExtra("voice", voice)
+                .putExtra("share_answers", shareAnswers))
         }
         fun stop(context: Context) {
             context.stopService(Intent(context, LiveVoiceService::class.java))
@@ -117,6 +118,8 @@ class LiveVoiceService : Service() {
         val language = runCatching { VoiceProfile.Language.valueOf(intent.getStringExtra("language").orEmpty()) }.getOrDefault(VoiceProfile.Language.MSA)
         val buffer = intent.getIntExtra("buffer", 1500)
         val voice = intent.getStringExtra("voice")
+        val shareAnswers = intent.getBooleanExtra("share_answers", false)
+        val history = mutableListOf<ChatMessage>()
         val work = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val ready = CompletableDeferred<Unit>()
@@ -125,7 +128,7 @@ class LiveVoiceService : Service() {
                 EagleAccessibilityService.instance?.refreshOwnerControls()
                 var failures = 0
                 while (isActive && !ScreenPolicy.stopped.get()) {
-                    val duration = runSession(configured, language, buffer, voice)
+                    val duration = runSession(configured, language, buffer, voice, shareAnswers, history)
                     ensureActive()
                     failures = LiveRetryPolicy.failures(failures, duration)
                     val wait = LiveRetryPolicy.delayMs(failures, !ScreenPolicy.stopped.get() &&
@@ -149,16 +152,17 @@ class LiveVoiceService : Service() {
         return START_NOT_STICKY
     }
 
-    private suspend fun runSession(configured: FirebaseApp, language: VoiceProfile.Language, bufferMs: Int, voiceName: String?): Long = coroutineScope {
+    private suspend fun runSession(configured: FirebaseApp, language: VoiceProfile.Language, bufferMs: Int, voiceName: String?,
+        shareAnswers: Boolean, history: MutableList<ChatMessage>): Long = coroutineScope {
         var session: LiveSession? = null
         val started = SystemClock.elapsedRealtime()
         var audioStarted = -1L
-        val speech = LiveRoutineOpen()
-        val attemptJob = SupervisorJob(currentCoroutineContext()[Job])
+        val authority = LiveVoiceAuthority()
+        val attempt = currentCoroutineContext()[Job]!!
         try {
-            val ownerUi = LiveEagleOwnerUi(applicationContext, { mutableState.value.active && attemptJob.isActive }, attemptJob,
+            val ownerUi = LiveEagleOwnerUi(applicationContext, { mutableState.value.active && attempt.isActive },
                 if (language == VoiceProfile.Language.MSA) VoiceSettings.Language.ARABIC else VoiceSettings.Language.LEBANESE,
-                approvals::request, speech)
+                approvals::request, authority, shareAnswers, history)
             val model = FirebaseAI.getInstance(configured).liveModel(
                 modelName = "gemini-3.1-flash-live-preview", tools = EagleLiveBridge.tools(),
                 systemInstruction = content { text(VoiceProfile.instruction(language, voiceName) + "\n" + EagleLiveBridge.instruction) },
@@ -177,32 +181,21 @@ class LiveVoiceService : Service() {
             mutableState.value = LiveSessionState(true, "جلسة صوتية — تحدّث بالعربية",
                 "اتصال: ${connectedMs}ms | مخزن مطلوب: ${bufferMs}ms")
             val onTranscript: (Transcription?, Transcription?) -> Unit = { incoming, outgoing ->
-                if (outgoing?.text?.isNotBlank() == true) speech.output()
-                incoming?.text?.let { speech.input(it, SystemClock.elapsedRealtime()) }
-                scope.launch {
-                    if (!mutableState.value.active || !attemptJob.isActive) return@launch
-                    val now = SystemClock.elapsedRealtime() - started
-                    incoming?.text?.let { if (firstInput < 0) firstInput = now; input = (input + it).takeLast(500) }
-                    outgoing?.text?.let { if (firstOutput < 0) firstOutput = now; output = (output + it).takeLast(500) }
-                    mutableState.value = mutableState.value.copy(metrics =
-                        "اتصال: ${connectedMs}ms | مخزن: ${bufferMs}ms | أول وارد: ${firstInput}ms | أول صادر: ${firstOutput}ms",
-                        transcript = "أنت: $input\nEagle: $output")
-                }
+                val now = SystemClock.elapsedRealtime() - started
+                incoming?.text?.let { if (firstInput < 0) firstInput = now; input = (input + it).takeLast(500) }
+                outgoing?.text?.let { if (firstOutput < 0) firstOutput = now; output = (output + it).takeLast(500) }
+                if (attempt.isActive) mutableState.update { s -> s.copy(metrics =
+                    "اتصال: ${connectedMs}ms | مخزن: ${bufferMs}ms | أول وارد: ${firstInput}ms | أول صادر: ${firstOutput}ms",
+                    transcript = "أنت: $input\nEagle: $output") }
             }
-            if (bufferMs == 0) {
-                activeSession.startAudioConversation(functionCallHandler = ownerUi::handle, transcriptHandler = onTranscript, enableInterruptions = false)
-            } else {
-                val minimum = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
-                require(minimum > 0) { "Unsupported PCM playback format" }
-                val audioConfig = LiveAudioConversationConfig.Builder().setEnableInterruptions(false)
-                    .setFunctionCallHandler(ownerUi::handle).setTranscriptHandler(onTranscript)
-                    .setInitializationHandler { _, playback -> playback.setBufferSizeInBytes(VoiceProfile.playbackBytes(bufferMs, minimum)) }
-                    .build()
-                activeSession.startAudioConversation(audioConfig)
-            }
+            val transport = LiveDuplexTransport(bufferMs, authority, ownerUi::handle, onTranscript,
+                { busy -> mutableState.update { it.copy(status = if (busy) "Eagle ينفّذ طلبك…" else "جلسة صوتية — تحدّث بالعربية") }
+                    scope.launch { publishNotification() } },
+                { silenced -> mutableState.update { it.copy(status = if (silenced) "Android أوقف وصول الميكروفون مؤقتاً" else "جلسة صوتية — تحدّث بالعربية") }
+                    scope.launch { publishNotification() } }, SystemClock::elapsedRealtime)
             audioStarted = SystemClock.elapsedRealtime()
-            android.util.Log.i("EagleLive", "AUDIO_CONVERSATION_STARTED")
-            while (currentCoroutineContext().isActive && !activeSession.isClosed() && activeSession.isAudioConversationActive()) delay(250)
+            android.util.Log.i("EagleLive", "DUPLEX_TRANSPORT_STARTED")
+            transport.run(activeSession)
             android.util.Log.i("EagleLive", "AUDIO_CONVERSATION_ENDED")
             mutableState.value = mutableState.value.copy(status = "انتهت الجلسة الصوتية من المحرك. يمكنك البدء مجدداً.")
         } catch (_: TimeoutCancellationException) {
@@ -213,13 +206,8 @@ class LiveVoiceService : Service() {
         } catch (e: Exception) {
             mutableState.value = mutableState.value.copy(status = "تعذّر الاتصال أو الصوت: ${e.javaClass.simpleName}.")
         } finally {
-            attemptJob.cancel()
             approvals.cancel()
-            withContext(NonCancellable) {
-                attemptJob.join()
-                session?.stopAudioConversation()
-                session?.close()
-            }
+            withContext(NonCancellable) { withTimeoutOrNull(3000L) { session?.close() } }
         }
         if (audioStarted < 0) 0L else SystemClock.elapsedRealtime() - audioStarted
     }
@@ -242,11 +230,12 @@ class LiveVoiceService : Service() {
         val pending = approvals.pending.value
         val builder = Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("Eagle AI — الصوت")
-            .setContentText(if (pending != null) "طلب موافقة — اضغط لعرض التفاصيل في Eagle" else "جلسة صوتية نشطة — اضغط للعودة")
+            .setContentText(if (pending != null) "طلب موافقة — اضغط لعرض التفاصيل في Eagle" else mutableState.value.status.ifBlank { "جلسة صوتية نشطة — اضغط للعودة" })
             .setContentIntent(open)
         if (pending != null) {
-            builder.addAction(approvalAction(pending.id, APPROVE, "موافقة"))
-                .addAction(approvalAction(pending.id, REJECT, "رفض"))
+            // Approval must show the exact full request. The private notification offers rejection
+            // or opens Eagle's secure approval dialog, not an unlabelled blanket approval.
+            builder.addAction(approvalAction(pending.id, REJECT, "رفض"))
         }
         return builder.addAction(Notification.Action.Builder(null, "إيقاف", stop).build())
             .setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE).build()

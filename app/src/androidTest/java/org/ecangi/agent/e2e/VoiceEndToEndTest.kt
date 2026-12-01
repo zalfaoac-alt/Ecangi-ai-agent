@@ -45,22 +45,38 @@ class VoiceEndToEndTest : InstrumentationBase() {
     @get:Rule(order = 2) val microphone: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.RECORD_AUDIO)
     @get:Rule(order = 3) val compose = createAndroidComposeRule<CleanChatActivity>()
 
-    @Test fun emptyComposerEntersAndEndsVoiceMode() {
-        val start = compose.onNodeWithContentDescription("Start voice conversation")
-        start.assertIsDisplayed().performClick()
-        compose.onNodeWithText("إنهاء المحادثة").assertIsDisplayed().performClick()
-        start.assertIsDisplayed()
+    private fun liveActivityResumed(): Boolean {
+        var resumed = false
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            resumed = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                .any { it is org.ecangi.agent.voice.live.MainActivity }
+        }
+        return resumed
+    }
+    @Test fun emptyComposerOffersOnlyTheGeminiLiveConversationEntry() {
+        compose.onNodeWithContentDescription("Start voice conversation").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Gemini Live").assertIsDisplayed().performClick()
+        compose.waitUntil(10000) { liveActivityResumed() }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                .filterIsInstance<org.ecangi.agent.voice.live.MainActivity>().forEach { it.finish() }
+        }
+        compose.onNodeWithContentDescription("Gemini Live").assertIsDisplayed()
     }
 
-    @Test fun textDraftKeepsSendAndSurvivesBackgroundingFromVoiceMode() {
+    @Test fun textDraftKeepsSendAndSurvivesSwitchingToLiveAndBack() {
         compose.onNode(hasSetTextAction()).performTextInput("Voice draft")
         compose.onNodeWithContentDescription("Send").assertIsDisplayed()
         compose.onNodeWithContentDescription("More actions").performClick()
-        compose.onNodeWithText("محادثة صوتية").performClick()
-        compose.onNodeWithText("إنهاء المحادثة").assertIsDisplayed()
-        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        compose.onNodeWithText("إنهاء المحادثة").assertDoesNotExist()
+        compose.onNodeWithText("Gemini Live").performClick()
+        compose.waitUntil(10000) { liveActivityResumed() }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                .filterIsInstance<org.ecangi.agent.voice.live.MainActivity>().forEach { it.finish() }
+        }
         compose.onNodeWithText("Voice draft").assertIsDisplayed()
         compose.onNodeWithContentDescription("Send").assertIsDisplayed()
     }

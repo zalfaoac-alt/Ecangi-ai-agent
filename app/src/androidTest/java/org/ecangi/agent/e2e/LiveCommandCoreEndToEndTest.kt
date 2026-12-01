@@ -1,0 +1,124 @@
+package org.ecangi.agent.e2e
+
+import android.app.UiAutomation
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.google.firebase.ai.type.FunctionCallPart
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.serialization.json.JsonPrimitive
+import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.VoiceSettings
+import org.ecangi.agent.iaaa.*
+import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.screen.EagleAccessibilityService
+import org.ecangi.agent.iaaa.screen.ScreenModule
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.ecangi.agent.voice.live.*
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Android emulator integration: actual ChatTurn, actual open_app/screen_read/arithmetic,
+ * scripted model only. Does NOT use personal files, credentials, or live Google audio.
+ */
+@RunWith(AndroidJUnit4::class)
+class LiveCommandCoreEndToEndTest : InstrumentationBase() {
+    private val calls = mutableListOf<Pair<String, JSONObject>>()
+
+    private fun shell(automation: UiAutomation, command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use {
+            it.readBytes().toString(Charsets.UTF_8).trim()
+        }
+
+    private class ScriptedCore(private val evidence: MutableList<Pair<String, JSONObject>>) : LLMProvider {
+        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+            val rows = (0 until messages.length()).mapNotNull { messages.optJSONObject(it) }
+            val idx = rows.indexOfLast { it.optString("role") == "user" }
+            val q = rows.getOrNull(idx)?.optString("content").orEmpty()
+            val result = rows.drop(idx + 1).lastOrNull { it.optString("role") == "tool" }
+            val (name, args) = when {
+                q.contains("Open Settings", true) -> "open_app" to JSONObject().put("name", "Settings")
+                q.contains("visible elements", true) -> "screen_read" to JSONObject()
+                q.contains("3 plus 5", true) -> "arithmetic" to JSONObject().put("operation", "add").put("a", 3).put("b", 5)
+                else -> return answer("I could not identify the fixture request.")
+            }
+            if (result == null) return ModelTurn(null, listOf(NativeToolCall("fixture-$name", name, args.toString())), finishReason = "tool_calls")
+            val raw = JSONObject(result.getString("content")).getString("output")
+            val output = JSONObject(raw)
+            evidence += name to output
+            return when(name) {
+                "open_app" -> answer(if (output.optBoolean("ok") && output.optString("app") == "com.android.settings")
+                    "Settings is open." else "I could not verify that Settings opened.")
+                "screen_read" -> answer(if (output.optBoolean("ok"))
+                    "I observed ${output.optJSONArray("elements")?.length() ?: 0} visible elements." else "The screen could not be read.")
+                else -> answer("The result is ${output.optDouble("result")}.")
+            }
+        }
+        private fun answer(value: String) = ModelTurn(JSONObject().put("mode", "chat")
+            .put("answer", value).put("citations", JSONArray()).toString(), finishReason = "stop")
+    }
+
+    @Test fun openReadAndCalculateAcrossActivityChangeUseTheActualCore() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val context = inst.targetContext.applicationContext
+        val automation = inst.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        val previous = shell(automation, "settings get secure enabled_accessibility_services")
+        val previousEnabled = shell(automation, "settings get secure accessibility_enabled")
+        val component = context.packageName + "/org.ecangi.agent.iaaa.screen.EagleAccessibilityService"
+        val enabled = (previous.takeUnless { it == "null" || it.isBlank() }?.split(":").orEmpty() + component).distinct().joinToString(":")
+        val scenario = ActivityScenario.launch(CleanChatActivity::class.java)
+        try {
+            shell(automation, "settings put secure enabled_accessibility_services '$enabled'")
+            shell(automation, "settings put secure accessibility_enabled 1")
+            val until = SystemClock.elapsedRealtime() + 15000
+            while (EagleAccessibilityService.instance == null && SystemClock.elapsedRealtime() < until) Thread.sleep(100)
+            assertNotNull("Actual Android accessibility service must be connected", EagleAccessibilityService.instance)
+            ScreenPolicy.resume(byOwner = true)
+            assertTrue(ModuleRegistry.forApp(context).setEnabled(ScreenModule.ID, true, confirmed = true))
+            ModelProviderFactory.modelOverride = { ScriptedCore(calls) }
+            runBlocking(Dispatchers.Default) {
+                withTimeout(60000) {
+                    val auth = LiveVoiceAuthority()
+                    val history = mutableListOf<org.ecangi.agent.cleanv2.components.ChatMessage>()
+                    val owner = LiveEagleOwnerUi(context, { true }, VoiceSettings.Language.ENGLISH,
+                        { _, _, _ -> error("Unexpected duplicate approval for verified fixture speech") }, auth, true, history)
+                    val responses = Channel<com.google.firebase.ai.type.FunctionResponsePart>(4)
+                    val pump = LiveToolPump(owner::handle, { values -> values.forEach { responses.send(it) } })
+                    val worker = launch { pump.run() }
+                    try {
+                        val prompts = listOf("Open Settings", "How many visible elements are there?", "Calculate 3 plus 5")
+                        prompts.forEachIndexed { i, q ->
+                            auth.input(q, SystemClock.elapsedRealtime())
+                            pump.submit(listOf(FunctionCallPart("ask_eagle", mapOf("question" to JsonPrimitive(q)), "android-$i")))
+                            val reply = responses.receive()
+                            assertEquals("android-$i", reply.id)
+                            assertEquals("ANSWER", (reply.response["status"] as JsonPrimitive).content)
+                            auth.nextTurn()
+                        }
+                        assertEquals(prompts, history.filter { it.role == "user" }.map { it.content })
+                        assertTrue(calls.any { it.first == "open_app" && it.second.optBoolean("ok") &&
+                            it.second.optString("app") == "com.android.settings" })
+                        assertTrue(calls.any { it.first == "screen_read" && it.second.optBoolean("ok") &&
+                            it.second.optString("app") == "com.android.settings" &&
+                            (it.second.optJSONArray("elements")?.length() ?: 0) > 0 })
+                        assertTrue(calls.any { it.first == "arithmetic" && it.second.optDouble("result") == 8.0 })
+                    } finally { pump.close(); worker.cancelAndJoin(); responses.close() }
+                }
+            }
+        } finally {
+            ModelProviderFactory.modelOverride = null
+            if (previous == "null" || previous.isBlank()) shell(automation, "settings delete secure enabled_accessibility_services")
+            else shell(automation, "settings put secure enabled_accessibility_services '$previous'")
+            if (previousEnabled == "null") shell(automation, "settings delete secure accessibility_enabled")
+            else shell(automation, "settings put secure accessibility_enabled '$previousEnabled'")
+            scenario.close()
+        }
+    }
+}

@@ -69,21 +69,26 @@ class EagleLiveBridgeTest {
         assertFalse(answer.contains("private"))
         assertTrue(answer.contains("متابعة المحادثة"))
     }
-    @Test fun routineDispatchWithoutTranscriptUsesEagleAndDoesNotRepeatSameId() = runTest {
-        var calls = 0
-        val proof = LiveRoutineOpen()
-        val b = EagleLiveBridge({ true }, { error("No second approval for routine opening") },
-            { error("No second dispatch") }, { error("No private share") },
-            { question -> proof.claim(question, 1000, allowUnordered = true)?.let { calls++; "verified result" } })
-        val request = call(question = "افتح تطبيق الصور الآن")
-        assertEquals("ANSWER", status(b.handle(request)))
-        assertEquals("DUPLICATE_OR_LIMIT", status(b.handle(request)))
-        assertEquals(1, calls)
+    @Test fun allCommandsUseTheSameCoreAndDuplicateIdCannotReplay() = runTest {
+        val requests = mutableListOf<String>()
+        val b = EagleLiveBridge({ true }, { true },
+            { q -> requests += q; EagleLiveBridge.Result("result", "result") }, { true })
+        val phrases = listOf("افتح تطبيق الصور الآن", "كم صورة تظهر؟", "افتح الحاسبة", "احسب 3 زائد 5")
+        phrases.forEachIndexed { i, q ->
+            val request = call(question = q, id = "turn-$i")
+            assertEquals("ANSWER", status(b.handle(request)))
+            assertEquals("DUPLICATE_OR_LIMIT", status(b.handle(request)))
+        }
+        assertEquals(phrases, requests)
     }
-    @Test fun unresolvedRoutineFallsBackToConfirmedEaglePath() = runTest {
-        var core = 0
-        val b = EagleLiveBridge({ true }, { true }, { core++; EagleLiveBridge.Result("ok", "ok") }, { true }, { null })
-        assertEquals("ANSWER", status(b.handle(call(question = "افتح تطبيق الصور"))))
-        assertEquals(1, core)
+    @Test fun unmatchedRequestNeverBypassesConfirmation() = runTest {
+        val b = EagleLiveBridge({ true }, { false }, { error("must not execute") }, { true })
+        assertEquals("NOT_AUTHORIZED", status(b.handle(call(question = "افتح تطبيق الصور"))))
+    }
+    @Test fun longSessionDoesNotRejectThe129thFreshRequest() = runTest {
+        var executed = 0
+        val b = EagleLiveBridge({ true }, { true }, { executed++; EagleLiveBridge.Result("ok","ok") }, { true })
+        repeat(150) { assertEquals("ANSWER", status(b.handle(call(id = "id-$it")))) }
+        assertEquals(150, executed)
     }
 }

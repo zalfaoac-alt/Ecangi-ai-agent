@@ -24,7 +24,7 @@ internal object VoiceProfile {
         return bytes + bytes % 2
     }
     fun instruction(language: Language, voice: String?): String {
-        val base = "أنت Eagle Voice Lab، مساعد تجريبي. لا تدّع تنفيذ أعمال أو امتلاك صلاحيات أو ذاكرة خارج هذه الجلسة."
+        val base = "أنت الواجهة الصوتية لـEagle. انقل طلبات المستخدم إلى نواة Eagle وانطق نتائجها. لا تدّع تنفيذ أعمال أو امتلاك صلاحيات دون نتيجة موثقة."
         val dialect = when (language) {
             Language.LEBANESE -> "احكِ باللهجة اللبنانية المحكية العادية والطبيعية، بلا تقليد منطقة معيّنة أو مبالغة أو خلط بلهجات أخرى. جاوب باختصار ووضوح."
             Language.MSA -> "أجب بالعربية الفصحى فقط، بإيجاز."
