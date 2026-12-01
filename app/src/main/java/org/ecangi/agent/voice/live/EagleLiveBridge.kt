@@ -60,6 +60,8 @@ internal class EagleLiveBridge(
             if (!confirmRequest(question) || !available()) return reply("NOT_AUTHORIZED")
             val answer = runCore(question)
             if (!available()) return reply("CANCELLED")
+            // A failed outcome never reaches the unconditional ANSWER return below.
+            if (answer.failed) return reply("CORE_UNAVAILABLE", FAILED_OUTCOME_TEXT)
             // The request dialog explicitly permits a fixed, non-private open-app status only.
             answer.safeActionStatus?.let { return reply(answer.status, it) }
             if (!confirmShare(answer) || !available()) return reply("SHARE_NOT_AUTHORIZED")
@@ -70,6 +72,7 @@ internal class EagleLiveBridge(
     }
 
     companion object {
+        const val FAILED_OUTCOME_TEXT = "تعذر إكمال الطلب. لم يتم تأكيد نجاحه."
         const val NAME = "ask_eagle"
         val instruction = "You are Eagle's voice interface, not a second assistant. For EVERY substantive user request and follow-up, call ask_eagle once with the user's exact spoken words, without rewriting, expanding or combining commands. " +
             "This includes app opening, screen reading, counting, arithmetic, memory, questions, research and other available tools. Use one call for a multi-step request. Do not answer or claim success independently. " +
@@ -134,7 +137,7 @@ internal class LiveEagleOwnerUi(
                 val voice = VoiceResponse.prepare(reply.message.content, language, false,
                     VoiceResponse.qualification(reply, language),
                     ActionHonesty.verifiedSpeech(reply.message.content, ToolLimitEnding.languageOf(question)))
-                EagleLiveBridge.Result(voice.written, voice.spoken)
+                EagleLiveBridge.Result(voice.written, voice.spoken, failed = LiveOutcome.failed(result, question))
             }
         } finally { folder.deleteRecursively() }
     }
@@ -173,8 +176,7 @@ internal class LiveEagleOwnerUi(
             // must return its count or its actual limitation, not just "application opened".
             android.util.Log.i("EagleLive", "CORE_RESULT_READY")
             // Honest outcome: a provider failure or any failed tool call is never reported as a completed task.
-            val failed = org.ecangi.agent.iaaa.ProviderFailure.isFailure(result, question) || result.toolResults.any { !it.success }
-            EagleLiveBridge.Result(voice.written, voice.spoken, failed = failed)
+            EagleLiveBridge.Result(voice.written, voice.spoken, failed = LiveOutcome.failed(result, question))
         } finally { watcher.cancelAndJoin() }
     }
 }
