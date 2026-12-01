@@ -26,6 +26,10 @@ jobs:
           gradle-version: '8.9'
       - name: Set Android SDK path
         run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Install Android platform 37 (owner-authorized 2026-12-01, for compileSdk 37)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37"
       - name: Unit tests
         run: gradle --no-daemon :app:testDebugUnitTest --stacktrace
       - name: Build lineage (Phase 5A R7.3, owner-approved CI change)
