@@ -1,7 +1,7 @@
 name: Ignacio Emulator UI Tests
 on:
   push:
-    branches: ["phase7/modules", "phase8/work"]
+    branches: ["phase7/modules", "phase8/work", "phase8/memory-m1-closure"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -44,7 +44,10 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           disk-size: 4096M
-          script: bash .github/scripts/emulator-run.sh
+          script: |
+            bash .github/scripts/emulator-run.sh
+            mkdir -p emulator-evidence
+            adb logcat -d -s ArchiveBench:I > emulator-evidence/archive-bench-logcat.txt || true
       - name: Upload instrumented JUnit XML
         if: always()
         uses: actions/upload-artifact@v4
