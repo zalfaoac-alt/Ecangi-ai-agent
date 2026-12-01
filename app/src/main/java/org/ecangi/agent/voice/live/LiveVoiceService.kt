@@ -203,7 +203,8 @@ class LiveVoiceService : Service() {
                 throw SecurityException("RECORD_AUDIO unavailable")
             audioStarted = SystemClock.elapsedRealtime()
             android.util.Log.i("EagleLive", "DUPLEX_TRANSPORT_STARTED")
-            transport.run(activeSession)
+            if (LiveNativeAudioPoc.ENABLED) LiveNativeAudioPoc.run(activeSession, onTranscript) { mutableState.value.active && attempt.isActive }
+            else transport.run(activeSession)
             android.util.Log.i("EagleLive", "AUDIO_CONVERSATION_ENDED")
             mutableState.value = mutableState.value.copy(status = "انتهت الجلسة الصوتية من المحرك. يمكنك البدء مجدداً.")
         } catch (_: TimeoutCancellationException) {
