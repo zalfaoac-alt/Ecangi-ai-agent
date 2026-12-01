@@ -223,7 +223,7 @@ fun CleanChatScreen() {
                 OutputFilesRow(context, export) { error = it }
                 BackgroundTaskInputs(
                     input = input, onInputChange = { input = it }, busy = busy,
-                    onSend = { voice.finishDictation(); sendMessage() }, onNormalStop = { stopController.stopAll() },
+                    onSend = { voice.finishDictation(); sendMessage() }, onNormalStop = { stopChat(stopController, busy) { error = it } },
                     auxiliaryBusy = speaking, listening = voice.dictating,
                     onAttach = { fileLauncher.launch("*/*") }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
                     onVoice = voice.dictation, onError = { error = it }, onTalk = if (org.ecangi.agent.BuildConfig.DEBUG && !voice.dictating) ({ openGeminiLive(context) }) else null)
@@ -274,7 +274,7 @@ fun CleanChatScreen() {
     }
     pending?.let { request ->
         ToolApprovalDialog(request, { id, allowed -> approvals.decide(id, allowed) },
-            onStop = { stopController.stopAll() })
+            onStop = { stopChat(stopController, busy) { error = it } })
     }
     if (showMemory) MemoryDialog(memory, SourceLedger(context.filesDir), onDismiss = { showMemory = false })
     if (showSettings) ChatSettingsDialog(
