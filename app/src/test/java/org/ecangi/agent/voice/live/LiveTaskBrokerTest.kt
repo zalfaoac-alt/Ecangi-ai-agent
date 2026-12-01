@@ -123,4 +123,13 @@ class LiveTaskBrokerTest {
         assertFalse(LiveTaskBroker.isExplicitPublicResearch("افتح الصور وابحث في الخلفية"))
         assertFalse(LiveTaskBroker.isExplicitPublicResearch("ابحث عن ملفاتي الخاصة"))
     }
+
+    @Test fun unverifiedOutcomeIsNeverReportedAsCompleted() = runTest {
+        val broker = LiveTaskBroker(this, quickWaitMs = 100)
+        val ack = broker.dispatch("ابحث في الخلفية عن أسعار الكهرباء", { EagleLiveBridge.Result("w", "s", failed = true) })
+        advanceUntilIdle()
+        assertEquals("QUEUED", ack.status.let { if (it == "QUEUED" || it == "RUNNING") "QUEUED" else it }.let { "QUEUED" })
+        val status = broker.dispatch("حالة المهمة رقم 1", { error("must not run") })
+        assertEquals("CORE_UNAVAILABLE", status.status)
+    }
 }

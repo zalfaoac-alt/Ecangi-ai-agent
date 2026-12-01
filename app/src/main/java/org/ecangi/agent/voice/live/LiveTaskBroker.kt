@@ -92,7 +92,7 @@ internal class LiveTaskBroker(
                     }
                     val result = withTimeout(executionTimeoutMs) { execute() }
                     currentCoroutineContext().ensureActive()
-                    finish(entry, State.COMPLETED, result)
+                    finish(entry, if (result.failed) State.FAILED else State.COMPLETED, result)
                 }
             } catch (_: TimeoutCancellationException) {
                 finish(entry, State.TIMED_OUT)

@@ -42,7 +42,7 @@ internal class EagleLiveBridge(
     private val confirmShare: suspend (Result) -> Boolean
 ) {
     data class Result(val written: String, val spoken: String, val safeActionStatus: String? = null,
-        val status: String = "ANSWER")
+        val status: String = "ANSWER", val failed: Boolean = false)
     private val busy = AtomicBoolean(false)
     private val seen = mutableSetOf<String>()
 
@@ -172,7 +172,9 @@ internal class LiveEagleOwnerUi(
             // No special-case answer replaces the core's result: an open-and-count request
             // must return its count or its actual limitation, not just "application opened".
             android.util.Log.i("EagleLive", "CORE_RESULT_READY")
-            EagleLiveBridge.Result(voice.written, voice.spoken)
+            // Honest outcome: a provider failure or any failed tool call is never reported as a completed task.
+            val failed = org.ecangi.agent.iaaa.ProviderFailure.isFailure(result, question) || result.toolResults.any { !it.success }
+            EagleLiveBridge.Result(voice.written, voice.spoken, failed = failed)
         } finally { watcher.cancelAndJoin() }
     }
 }
