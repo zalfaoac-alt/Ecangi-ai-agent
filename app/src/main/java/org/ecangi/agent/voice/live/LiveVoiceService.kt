@@ -56,7 +56,10 @@ class LiveVoiceService : Service() {
         super.onCreate()
         ScreenPolicy.attach(this)
         ScreenPolicy.addStopListener(stopListener)
-        scope.launch { approvals.pending.collect { if (foregroundStarted) publishNotification() } }
+        scope.launch { approvals.pending.collect {
+            android.util.Log.i("EagleLive", if (it == null) "APPROVAL_CLEAR" else "APPROVAL_PENDING")
+            if (foregroundStarted) publishNotification()
+        } }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -154,8 +157,10 @@ class LiveVoiceService : Service() {
                     .build()
                 activeSession.startAudioConversation(audioConfig)
             }
+            android.util.Log.i("EagleLive", "AUDIO_CONVERSATION_STARTED")
             while (currentCoroutineContext().isActive && activeSession.isAudioConversationActive()) delay(250)
-            mutableState.value = mutableState.value.copy(status = "انتهت الجلسة. يمكنك البدء مجدداً.")
+            android.util.Log.i("EagleLive", "AUDIO_CONVERSATION_ENDED")
+            mutableState.value = mutableState.value.copy(status = "انتهت الجلسة الصوتية من المحرك. يمكنك البدء مجدداً.")
         } catch (_: TimeoutCancellationException) {
             mutableState.value = mutableState.value.copy(status = "انتهت مهلة الاتصال. تحقق من الشبكة وApp Check.")
         } catch (e: CancellationException) {

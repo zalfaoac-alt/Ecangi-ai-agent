@@ -5,10 +5,11 @@ import org.json.JSONObject
 
 internal object LiveOpenStatus {
     fun from(records: List<ToolExecutionRecord>): String? {
-        if (records.isEmpty() || records.any { it.name != "open_app" }) return null
-        val last = records.last()
-        val output = runCatching { JSONObject(last.output) }.getOrNull() ?: return null
-        if (!last.success || !output.optBoolean("ok", false)) return null
+        // Screen reads before/after opening are verification only. Never return their contents.
+        if (records.any { it.name != "open_app" && it.name != "screen_read" }) return null
+        val openings = records.filter { it.name == "open_app" }
+        if (openings.isEmpty()) return null
+        if (openings.any { !it.success || runCatching { JSONObject(it.output).optBoolean("ok", false) }.getOrDefault(false).not() }) return null
         return "أرسل Eagle طلب فتح التطبيق إلى النظام. يمكنك متابعة المحادثة."
     }
 }

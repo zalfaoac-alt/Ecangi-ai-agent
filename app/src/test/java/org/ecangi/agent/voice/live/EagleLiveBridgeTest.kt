@@ -56,4 +56,17 @@ class EagleLiveBridgeTest {
         val b = EagleLiveBridge({ available }, { available = false; true }, { error("must not run") }, { false })
         assertEquals("NOT_AUTHORIZED", status(b.handle(call())))
     }
+    @Test fun openAppAndVerificationReturnFixedStatusWithoutSecondApproval() = runTest {
+        val records = listOf("screen_read", "open_app", "screen_read").mapIndexed { i, name ->
+            org.ecangi.agent.iaaa.ToolExecutionRecord(i.toString(), name, true, """{"ok":true,"private":"DO_NOT_SHARE"}""")
+        }
+        val b = EagleLiveBridge({ true }, { true },
+            { EagleLiveBridge.Result("private", "private", LiveOpenStatus.from(records)) },
+            { error("An approved open-app status must not wait for a second confirmation") })
+        val response = b.handle(call(question = "افتح الآلة الحاسبة"))
+        assertEquals("ANSWER", status(response))
+        val answer = (response.response["answer"] as JsonPrimitive).content
+        assertFalse(answer.contains("private"))
+        assertTrue(answer.contains("متابعة المحادثة"))
+    }
 }

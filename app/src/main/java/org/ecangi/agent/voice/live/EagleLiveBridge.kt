@@ -103,6 +103,7 @@ internal class LiveEagleOwnerUi(
 
     private suspend fun runCore(question: String): EagleLiveBridge.Result = coroutineScope {
         check(available())
+        android.util.Log.i("EagleLive", "CORE_STARTED")
         val memory = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
         val approvals = SessionToolApproval({ DocumentsModule.approvalPreview(it) }) { args -> forgetPreview(memory, args) }
         val audit = VoiceApprovalAudit(context, approvals, question)
@@ -130,7 +131,9 @@ internal class LiveEagleOwnerUi(
             history.add(ChatMessage("user", question))
             history.add(reply.message)
             while (history.size > 10) history.removeAt(0)
-            EagleLiveBridge.Result(voice.written, voice.spoken, if (audit.detect(result.toolResults)) null else LiveOpenStatus.from(result.toolResults))
+            val safeStatus = if (audit.detect(result.toolResults)) null else LiveOpenStatus.from(result.toolResults)
+            android.util.Log.i("EagleLive", if (safeStatus != null) "OPEN_STATUS_READY" else "CORE_RESULT_REQUIRES_SHARE_CONSENT")
+            EagleLiveBridge.Result(voice.written, voice.spoken, safeStatus)
         } finally { watcher.cancelAndJoin() }
     }
 }

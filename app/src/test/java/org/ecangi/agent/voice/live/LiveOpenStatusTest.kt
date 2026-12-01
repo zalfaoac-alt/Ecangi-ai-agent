@@ -18,4 +18,15 @@ class LiveOpenStatusTest {
         assertNull(LiveOpenStatus.from(listOf(record(), record("read_calendar"))))
         assertNull(LiveOpenStatus.from(emptyList()))
     }
+    @Test fun screenReadsBeforeAndAfterOpenNeverRequireSharingScreenData() {
+        val response = LiveOpenStatus.from(listOf(record("screen_read"), record(), record("screen_read")))!!
+        assertFalse(response.contains("PRIVATE"))
+        assertEquals(LiveOpenStatus.from(listOf(record())), response)
+    }
+    @Test fun screenReadAloneAndMixedActionsAreNotAnOpenResult() {
+        assertNull(LiveOpenStatus.from(listOf(record("screen_read"))))
+        assertNull(LiveOpenStatus.from(listOf(record(), record("screen_tap"))))
+        assertNull(LiveOpenStatus.from(listOf(record(ok = false), record("screen_read"))))
+        assertNull(LiveOpenStatus.from(listOf(record(), record(ok = false))))
+    }
 }
