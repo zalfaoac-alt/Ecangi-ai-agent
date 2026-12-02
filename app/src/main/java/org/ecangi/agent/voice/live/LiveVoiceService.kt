@@ -35,8 +35,6 @@ class LiveVoiceService : Service() {
     companion object {
         private const val CHANNEL = "eagle_live_voice"
         private const val ID = 7103
-        private const val APPROVAL_CHANNEL = "eagle_live_approval_requests_v1"
-        private const val APPROVAL_NOTICE_ID = 73103
         private const val START = "org.ecangi.agent.voice.START"
         private const val STOP = "org.ecangi.agent.voice.STOP"
         private const val APPROVE = "org.ecangi.agent.voice.APPROVE"
@@ -61,7 +59,7 @@ class LiveVoiceService : Service() {
         fun canNotify(context: Context): Boolean {
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle — المحادثة الصوتية", NotificationManager.IMPORTANCE_LOW))
-            manager.createNotificationChannel(NotificationChannel(APPROVAL_CHANNEL, "Eagle — طلبات الموافقة", NotificationManager.IMPORTANCE_HIGH))
+            LiveApprovalNotice.install(manager)
             return manager.areNotificationsEnabled() &&
                 manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
         }
@@ -262,31 +260,11 @@ class LiveVoiceService : Service() {
             .setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE).build()
     }
 
-    private fun reviewPendingIntent(id: Long): PendingIntent = PendingIntent.getActivity(this, APPROVAL_NOTICE_ID,
+    private fun reviewPendingIntent(id: Long): PendingIntent = PendingIntent.getActivity(this, LiveApprovalNotice.ID,
         reviewIntent(this).setData(approvalUri(id)), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    /** A distinct, user-visible alert even when the owner is looking at another app.
-     * No private request text is exposed in the notification, and tapping it is not approval.
-     */
-    private fun publishApprovalNotice(request: LiveApprovalQueue.Request?) {
-        runCatching {
-            val manager = getSystemService(NotificationManager::class.java)
-            if (request == null) manager.cancel(APPROVAL_NOTICE_ID)
-            else {
-                val review = reviewPendingIntent(request.id)
-                manager.notify(APPROVAL_NOTICE_ID, Notification.Builder(this, APPROVAL_CHANNEL)
-                    .setSmallIcon(android.R.drawable.ic_dialog_info)
-                    .setContentTitle("Eagle — موافقتك مطلوبة")
-                    .setContentText("افتح الطلب لمراجعة التفاصيل والموافقة أو الرفض.")
-                    .setCategory(Notification.CATEGORY_EVENT)
-                    .setVisibility(Notification.VISIBILITY_PRIVATE)
-                    .setContentIntent(review)
-                    .addAction(Notification.Action.Builder(null, "عرض وموافقة", review).build())
-                    .addAction(approvalAction(request.id, REJECT, "رفض"))
-                    .setOngoing(true).build())
-            }
-        }.onFailure { android.util.Log.w("EagleLive", "APPROVAL_NOTICE_UNAVAILABLE") }
-    }
+    private fun publishApprovalNotice(request: LiveApprovalQueue.Request?) =
+        LiveApprovalNotice.publish(this, request, ::reviewPendingIntent) { id -> approvalAction(id, REJECT, "رفض") }
 
     private fun publishNotification() {
         if (foregroundStarted) runCatching { getSystemService(NotificationManager::class.java).notify(ID, notification()) }
