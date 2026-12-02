@@ -60,7 +60,7 @@ fun approvalLine(task: ExecutionStore.Task): String {
     val what = when (ExecutionPolicy.levelOf(s.tool)) {
         ExecutionPolicy.Level.REVERSIBLE -> "موافقة واحدة لكل الخطوات القابلة للتراجع في هذه المهمة"
         ExecutionPolicy.Level.PER_OPERATION -> "موافقة لهذه العملية فقط"
-        ExecutionPolicy.Level.FREE, ExecutionPolicy.Level.READ -> "تنفَّذ دون زر تأكيد"
+        ExecutionPolicy.Level.FREE -> "تنفَّذ دون زر تأكيد"
         else -> "يحتاج وجودك على الهاتف"
     }
     // What will actually run (recipient, text, file name…), not only the model's title.
