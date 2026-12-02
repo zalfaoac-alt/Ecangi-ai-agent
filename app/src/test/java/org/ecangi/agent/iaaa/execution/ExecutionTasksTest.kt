@@ -21,7 +21,7 @@ class ExecutionTasksTest {
     }
 
     @Test fun heIsToldWhatNeedsHimAndWhatFinished() {
-        assertTrue(ExecutionTasks.message(t(State.WAITING_FOR_APPROVAL))!!.contains("تنتظر موافقتك: ابحث"))
+        assertTrue(ExecutionTasks.message(t(State.WAITING_FOR_APPROVAL))!!.contains("تنتظر موافقتك أو وجودك على الهاتف: ابحث"))
         val verified = t(State.COMPLETED).let { it.copy(steps = it.steps.map { s -> s.copy(state = ExecutionStore.StepState.DONE, verified = true) }) }
         assertTrue(ExecutionTasks.message(verified)!!.contains("تم التحقق"))
         assertTrue(ExecutionTasks.message(t(State.COMPLETED))!!.contains("دون تحقق مستقل"))   // never "verified" without proof
