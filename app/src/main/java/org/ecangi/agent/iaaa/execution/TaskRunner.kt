@@ -16,7 +16,7 @@ typealias StepExecutor = suspend (tool: String, args: JSONObject) -> Pair<Boolea
  * When the last step is done the whole task is checked before it is called complete.
  */
 object TaskRunner {
-    enum class Outcome { NOTHING, STEP_DONE, WAITING_APPROVAL, RETRY_LATER, WAITING_RESOURCE, PAUSED, COMPLETED, FAILED, UNKNOWN }
+    enum class Outcome { NOTHING, STEP_DONE, WAITING_APPROVAL, RETRY_LATER, WAITING_RESOURCE, PAUSED, COMPLETED, AWAITING_CONFIRMATION, FAILED, UNKNOWN }
     data class Env(val attended: Boolean, val stopped: Boolean, val now: Long, val jitter: Double = 0.0)
 
     suspend fun advance(store: ExecutionStore, id: String, workerId: String, env: Env, executor: StepExecutor): Outcome {
@@ -98,14 +98,18 @@ object TaskRunner {
     private fun finish(store: ExecutionStore, id: String, first: Event? = null): Outcome {
         if (first != null) store.apply(id, first) ?: return Outcome.NOTHING
         val t = store.get(id) ?: return Outcome.NOTHING
-        // Complete when every step is done; steps without independent proof are said so in the report (never "verified").
-        val ok = StepVerifier.allDone(t)
-        store.apply(id, if (ok) Event.VERIFIED else Event.VERIFY_FAILED,
-            when { StepVerifier.allVerified(t) -> "all steps verified"; ok -> "done; some steps without independent proof"; else -> "some steps not done" }) {
-            it.copy(report = StepVerifier.report(it))
-        } ?: return Outcome.NOTHING
-        return if (ok) Outcome.COMPLETED else Outcome.FAILED
+        // B03: COMPLETED only when every step is proven. Done without proof waits for his acceptance; never "completed".
+        val proven = StepVerifier.allVerified(t)
+        val done = StepVerifier.allDone(t)
+        val event = when { proven -> Event.VERIFIED; done -> Event.VERIFY_UNPROVEN; else -> Event.VERIFY_FAILED }
+        val reason = when { proven -> "all steps verified"; done -> "done, but some steps lack independent proof: waiting for his acceptance"; else -> "some steps not done" }
+        store.apply(id, event, reason) { it.copy(report = StepVerifier.report(it)) } ?: return Outcome.NOTHING
+        return when { proven -> Outcome.COMPLETED; done -> Outcome.AWAITING_CONFIRMATION; else -> Outcome.FAILED }
     }
+
+    /** He accepts a result that has no independent proof (B03): only then does the task count as complete. */
+    fun acceptResult(store: ExecutionStore, id: String): Boolean =
+        store.apply(id, Event.ACCEPTED_BY_OWNER, "accepted by the owner") { it.copy(resultConfirmed = true) } != null
 
     /** A step held longer than this by anyone is taken to be cut short (the app or worker died). */
     const val STALE_LEASE = 15 * 60_000L

@@ -79,7 +79,7 @@ object ExecutionTasks {
      * He is here (chat or voice): run the steps that need no button now, one after another, instead of leaving
      * them to the background worker, which cannot touch the screen. Stops at the first step that needs him.
      */
-    fun runWhileHeIsHere(context: Context, taskId: String, present: () -> Boolean = { true }) {
+    fun runWhileHeIsHere(context: Context, taskId: String, present: () -> Boolean = { AppPresence.here() }) {
         val app = context.applicationContext
         attendedScope.launch {
             val store = store(app)
@@ -87,8 +87,9 @@ object ExecutionTasks {
             while (n++ < ExecutionWorker.MAX_STEPS_PER_RUN) {
                 val t = store.get(taskId) ?: break
                 // Corrective register R02: presence is checked before every step, never assumed from the start.
-                if (!present()) break
-                val env = TaskRunner.Env(attended = present(), stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
+                val here = present()
+                if (!here) break
+                val env = TaskRunner.Env(attended = here, stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
                 if (TaskRunner.advance(store, taskId, "attended", env, ExecutionTools.executor(app, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
             }
             store.get(taskId)?.let { notify(app, it) }
@@ -99,7 +100,9 @@ object ExecutionTasks {
     fun message(t: ExecutionStore.Task): String? = when (t.state) {
         State.WAITING_FOR_APPROVAL -> "مهمة «${t.goal.take(60)}» تنتظر موافقتك أو وجودك على الهاتف: ${t.current?.title.orEmpty()}"
         State.COMPLETED -> if (StepVerifier.allVerified(t)) "انتهت مهمة «${t.goal.take(60)}» وتم التحقق من كل خطواتها."
-            else "انتهت مهمة «${t.goal.take(60)}»؛ بعض خطواتها تمّت دون تحقق مستقل (التفاصيل في التطبيق)."
+            else "انتهت مهمة «${t.goal.take(60)}» بعد تأكيدك لنتيجتها."
+        State.AWAITING_CONFIRMATION -> "انتهت مهمة «${t.goal.take(60)}»؛ بعض خطواتها لم تُثبت نتيجتها، وتنتظر تأكيدك للنتيجة (التفاصيل في التطبيق)."
+
         State.FAILED -> "توقفت مهمة «${t.goal.take(60)}»: ${t.steps.count { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }} من ${t.steps.size} خطوات تمّت. افتح إيجل لترى السبب."
         State.CANCELLED -> if (t.goalId.isBlank() || t.dependsOn.isEmpty()) null
             else "مهمة «${t.goal.take(60)}» لم تبدأ لأن مهمة قبلها في الهدف نفسه لم تكتمل. اطلب من إيجل خطة جديدة للهدف."

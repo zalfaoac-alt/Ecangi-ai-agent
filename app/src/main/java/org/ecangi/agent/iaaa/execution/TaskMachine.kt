@@ -9,6 +9,8 @@ object TaskMachine {
     enum class State {
         CREATED, PLANNED, WAITING_FOR_APPROVAL, QUEUED, RUNNING, WAITING_FOR_RESOURCE, RETRYING,
         PAUSED, VERIFYING, COMPLETED, FAILED, CANCELLED,
+        /** All steps ran but some have no independent proof: complete only when he accepts the result (B03). */
+        AWAITING_CONFIRMATION,
         /** A step that changes something was cut off mid-way: whether it happened is unknown. Never repeated on its own. */
         OUTCOME_UNKNOWN;
         val terminal get() = this == COMPLETED || this == FAILED || this == CANCELLED
@@ -25,6 +27,8 @@ object TaskMachine {
         /** The last step finished: check the whole result. */ ALL_DONE,
         /** The final check passed. */ VERIFIED,
         /** The final check failed. */ VERIFY_FAILED,
+        /** Every step ran, some without proof: he decides (B03). */ VERIFY_UNPROVEN,
+        /** He accepted the result that has no independent proof. */ ACCEPTED_BY_OWNER,
         /** A passing failure (network blip, rate limit): try again later. */ TRANSIENT_ERROR,
         /** A retry is due. */ RETRY_DUE,
         /** No network / battery saver / service off: wait. */ RESOURCE_MISSING,
@@ -52,6 +56,8 @@ object TaskMachine {
         put(State.QUEUED to Event.ALL_DONE, State.VERIFYING)   // resumed after a pause during the final check
         put(State.VERIFYING to Event.VERIFIED, State.COMPLETED)
         put(State.VERIFYING to Event.VERIFY_FAILED, State.FAILED)
+        put(State.VERIFYING to Event.VERIFY_UNPROVEN, State.AWAITING_CONFIRMATION)
+        put(State.AWAITING_CONFIRMATION to Event.ACCEPTED_BY_OWNER, State.COMPLETED)
         put(State.RUNNING to Event.TRANSIENT_ERROR, State.RETRYING)
         put(State.RETRYING to Event.RETRY_DUE, State.QUEUED)
         listOf(State.QUEUED, State.RUNNING, State.RETRYING).forEach { put(it to Event.RESOURCE_MISSING, State.WAITING_FOR_RESOURCE) }

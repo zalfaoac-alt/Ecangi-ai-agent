@@ -167,7 +167,8 @@ object PhoneIntents {
 
     private val CONFIRM = Regex("(?iu)^\\s*(?:yes|yep|ok|okay|sure|do it|go ahead|oui|d'accord|vas-y|نعم|إيه|ايه|أيوه|ايوه|اه|تمام|اعمل|نفّذ|نفذ)\\b")
     private val GREETING = Regex("(?iu)^\\s*(?:hi|hello|hey|thanks|thank you|bonjour|salut|merci|مرحبا|مرحباً|اهلا|أهلا|شكرا|شكراً|يعطيك العافية|صباح|مساء)\\b")
-    private val CHANGE = Regex("\\d")
+    /** A changed time or length ("7:30", "in 5 minutes"). A bare number ("what is 5 plus 3") is not a change. */
+    private val CHANGE = Regex("(?i)\\b\\d{1,2}:\\d{2}\\b|\\b\\d+\\s*(?:mins?|minutes?|hours?|hrs?)\\b|\\d+\\s*(?:دقيقة|دقائق|ساعة|ساعات)|\\b\\d{1,2}\\s*(?:am|pm)\\b")
     private val OUTWARD = setOf("dial", "compose_message", "photos_share")
 
     /** Pure (F-S04): may a short message be read as a follow-up to the request before it? */

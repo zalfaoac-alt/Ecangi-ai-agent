@@ -56,7 +56,7 @@ class TaskRunnerTest {
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", away, exec()))    // approved, but nobody is watching
         assertTrue(calls.isEmpty())
         approveShown(id, 6)
-        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
+        assertEquals(Outcome.AWAITING_CONFIRMATION, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
     }
 
     /** Corrective register R03: an approval for a step other than the one now waiting is refused. */
@@ -195,8 +195,9 @@ class TaskRunnerTest {
     @Test fun anOperationWithoutProofIsReportedUnverifiedNeverVerified() = runBlocking {
         val id = queued("dial")
         TaskRunner.advance(store, id, "w", present, exec()); approveShown(id, 1_000)
-        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
+        assertEquals(Outcome.AWAITING_CONFIRMATION, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
         val t = store.get(id)!!
+        assertEquals(State.AWAITING_CONFIRMATION, t.state)
         assertEquals(ExecutionStore.StepState.EXECUTED, t.steps[0].state); assertNull(t.steps[0].verified)
         assertFalse(StepVerifier.allVerified(t)); assertTrue(t.report.contains("دون تحقق مستقل"))
     }
@@ -216,5 +217,23 @@ class TaskRunnerTest {
         assertEquals(Outcome.FAILED, TaskRunner.advance(store, id, "w", present, exec(true to """{"moved":2,"requested":5}""")))
         assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "w", present, exec(searchOk)))
         assertEquals(ExecutionStore.StepState.PENDING, store.get(id)!!.steps[1].state)
+    }
+
+    /** Corrective B03: a result without proof is not complete until he accepts it. */
+    @Test fun aResultWithoutProofWaitsForHimUntilHeAcceptsIt() = runBlocking {
+        val id = queued("dial")
+        TaskRunner.advance(store, id, "w", present, exec()); approveShown(id, 1_000)
+        assertEquals(Outcome.AWAITING_CONFIRMATION, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
+        assertEquals(State.AWAITING_CONFIRMATION, store.get(id)!!.state)
+        assertTrue(TaskRunner.acceptResult(store, id))
+        assertEquals(State.COMPLETED, store.get(id)!!.state)
+    }
+
+    /** Corrective R02: a step that needs him stops when he leaves in the middle of the task. */
+    @Test fun aStepThatNeedsHimStopsWhenHeLeavesMidTask() = runBlocking {
+        val id = queued("web_search", "save_to_file")
+        assertEquals(Outcome.STEP_DONE, TaskRunner.advance(store, id, "w", present, exec(searchOk)))
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", away, exec(savedOk)))
+        assertEquals(listOf("web_search"), calls)
     }
 }

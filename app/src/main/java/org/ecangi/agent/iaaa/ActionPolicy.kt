@@ -42,6 +42,8 @@ class RunPolicy(prompt: String) {
 }
 
 object ActionPolicy {
+    /** Calls that must not repeat inside one run, even with new ids (a second "remember" would duplicate the record). */
+    val REPEATABLE_WRITES_BLOCKED = setOf("remember", "save_to_file")
     val UNTRUSTED_TOOLS = setOf("web_search", "read_web_page", "read_document", "read_saved_file", "recall", "screen_read",
         "read_calendar", "find_contact", "read_notifications", "youtube_video")
     val PRIVATE_TOOLS = setOf("recall", "read_document", "read_saved_file", "screen_read",

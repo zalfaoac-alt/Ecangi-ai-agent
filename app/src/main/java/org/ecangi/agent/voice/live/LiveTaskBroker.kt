@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.ecangi.agent.iaaa.execution.TaskLifecycle
+import org.ecangi.agent.iaaa.execution.TaskPhase
 
 /**
  * Service-lifetime tasks, independent of the synchronous Live function response.
@@ -53,15 +55,18 @@ internal class LiveTaskBroker(
     @Synchronized private fun publish() {
         val active = entries.values.count { !it.done.isCompleted }
         val last = entries.values.lastOrNull()
+        // The shared phase decides the wording (TaskLifecycle), so voice and the other engines mean the same by a state.
         mutableSummary.value = if (last == null) "" else
-            "المهام النشطة: " + active + " | المهمة رقم " + last.id + ": " + when (last.state) {
-                State.QUEUED -> "في الانتظار"
-                State.RUNNING -> "قيد التنفيذ"
-                State.CANCELLING -> "جارٍ الإلغاء"
-                State.COMPLETED -> "انتهت المعالجة — اطلب النتيجة"
-                State.FAILED -> "تعذر إكمالها"
-                State.CANCELLED -> "توقفت"
-                State.TIMED_OUT -> "انتهت المهلة"
+            "المهام النشطة: " + active + " | المهمة رقم " + last.id + ": " + when {
+                last.state == State.CANCELLING -> "جارٍ الإلغاء"
+                last.state == State.TIMED_OUT -> "انتهت المهلة"
+                else -> when (TaskLifecycle.ofVoice(last.state.name)) {
+                    TaskPhase.REGISTERED -> "في الانتظار"
+                    TaskPhase.RUNNING -> "قيد التنفيذ"
+                    TaskPhase.GOAL_DONE -> "انتهت المعالجة — اطلب النتيجة"
+                    TaskPhase.CANCELLED -> "توقفت"
+                    else -> "تعذر إكمالها"
+                }
             }
     }
 

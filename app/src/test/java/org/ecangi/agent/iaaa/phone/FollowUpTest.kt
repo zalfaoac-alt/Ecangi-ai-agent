@@ -18,6 +18,11 @@ class FollowUpTest {
         assertTrue(PhoneIntents.ownerAsked("dial", PhoneIntents.Owner(text = "yes", earlier = "call Ahmed")))
     }
 
+    @Test fun aBareNumberIsNotAChangeOfTheEarlierRequest() {
+        assertFalse(PhoneIntents.followUpAllowed("what is 5 plus 3"))
+        assertTrue(PhoneIntents.followUpAllowed("make it 7:30"))
+    }
+
     @Test fun greetingsQuestionsAndRefusalsNeverFollow() {
         assertFalse(PhoneIntents.followUpAllowed("hi"))
         assertFalse(PhoneIntents.followUpAllowed("مرحبا"))

@@ -21,7 +21,7 @@ object TaskOrder {
 
     /** Earlier tasks that finished without proof and wait for his confirmation before this one may start. */
     fun awaitingConfirmation(task: Task, all: List<Task>) = task.dependsOn.mapNotNull { d -> all.firstOrNull { it.id == d } }
-        .filter { it.state == State.COMPLETED && !StepVerifier.allVerified(it) && !it.resultConfirmed }
+        .filter { it.state == State.AWAITING_CONFIRMATION && !it.resultConfirmed }
 
     /** The dependency that can no longer complete (failed, cancelled or gone), or null. */
     fun blockedBy(task: Task, all: List<Task>): String? = task.dependsOn.firstOrNull { d ->

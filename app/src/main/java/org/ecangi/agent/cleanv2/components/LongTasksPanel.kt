@@ -30,7 +30,7 @@ enum class LongTaskAction(val label: String) {
 
 /** [unproven] = a finished task without independent proof that he has not confirmed (tasks after it wait — T7-002). */
 fun longTaskActions(state: State, unproven: Boolean = false): List<LongTaskAction> = when {
-    state == State.COMPLETED && unproven -> listOf(LongTaskAction.CONFIRM, LongTaskAction.DELETE)
+    state == State.AWAITING_CONFIRMATION || state == State.COMPLETED && unproven -> listOf(LongTaskAction.CONFIRM, LongTaskAction.DELETE)
     state == State.WAITING_FOR_APPROVAL -> listOf(LongTaskAction.APPROVE, LongTaskAction.DENY)
     state == State.OUTCOME_UNKNOWN -> listOf(LongTaskAction.HAPPENED, LongTaskAction.NOT_HAPPENED, LongTaskAction.CANCEL)
     state == State.PAUSED -> listOf(LongTaskAction.RESUME, LongTaskAction.CANCEL)
@@ -42,6 +42,7 @@ fun longTaskStateLabel(state: State): String = when (state) {
     State.CREATED, State.PLANNED -> "خطة جاهزة"; State.WAITING_FOR_APPROVAL -> "تنتظر موافقتك"; State.QUEUED -> "بالدور"
     State.RUNNING -> "قيد التنفيذ"; State.WAITING_FOR_RESOURCE -> "تنتظر الإنترنت أو الخدمة"; State.RETRYING -> "ستُعاد المحاولة"
     State.PAUSED -> "متوقفة"; State.VERIFYING -> "قيد التحقق"; State.COMPLETED -> "اكتملت (انظر ✓ و? لكل خطوة)"
+    State.AWAITING_CONFIRMATION -> "تنتظر تأكيدك للنتيجة"
     State.FAILED -> "توقفت"; State.CANCELLED -> "أُلغيت"
     State.OUTCOME_UNKNOWN -> "انقطعت خطوة أثناء تنفيذها: تحقّق إن حصلت"
 }
@@ -92,8 +93,10 @@ fun LongTasksDialog(onClose: () -> Unit) {
                     var n = 0
                     while (n++ < 20) {
                         val t = store.get(task.id) ?: break
-                        val env = TaskRunner.Env(attended = true, stopped = ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
-                        if (TaskRunner.advance(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
+                        val here = org.ecangi.agent.iaaa.execution.AppPresence.here()   // R02: checked before every step
+                        if (!here) break
+                        val env = TaskRunner.Env(attended = here, stopped = ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
+                        if (TaskRunner.advance(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = here)) != TaskRunner.Outcome.STEP_DONE) break
                     }
                 }
                 LongTaskAction.DENY -> store.apply(task.id, Event.DENIED, "refused by the owner")
@@ -103,7 +106,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
                 LongTaskAction.RESUME -> store.apply(task.id, Event.RESUME, "resumed by the owner")
                 LongTaskAction.CANCEL -> store.apply(task.id, Event.CANCEL, "cancelled by the owner")
                 LongTaskAction.DELETE -> if (!store.delete(task.id)) problem = "لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها، أو هي دليل الخطة الحالية لهدف."
-                LongTaskAction.CONFIRM -> store.note(task.id, "result confirmed by the owner") { it.copy(resultConfirmed = true) }
+                LongTaskAction.CONFIRM -> TaskRunner.acceptResult(store, task.id)   // B03: he accepts a result without proof
             }
             ExecutionTasks.schedule(context)
         } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; problem = "تعذّر تنفيذ الطلب: ${it.message ?: it.javaClass.simpleName}" }

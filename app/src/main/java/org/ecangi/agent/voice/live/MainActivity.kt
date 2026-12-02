@@ -244,6 +244,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        org.ecangi.agent.iaaa.execution.AppPresence.onScreen.set(true)
         org.ecangi.agent.iaaa.screen.EagleAccessibilityService.instance?.refreshOwnerControls()
         observing = scope.launch {
             launch { LiveVoiceService.state.collect { s ->
@@ -269,7 +270,7 @@ class MainActivity : Activity() {
                             val store = ExecutionTasks.store(this@MainActivity)
                             val step = waiting.current
                             if (step != null && TaskRunner.approve(store, waiting.id, System.currentTimeMillis(), step.id, ExecutionPolicy.stepHash(step)))
-                                ExecutionTasks.runWhileHeIsHere(this@MainActivity, waiting.id) { LiveVoiceService.state.value.active }
+                                ExecutionTasks.runWhileHeIsHere(this@MainActivity, waiting.id) { org.ecangi.agent.iaaa.execution.AppPresence.here(LiveVoiceService.state.value.active) }
                         } } }
                         .setNegativeButton("رفض") { _, _ -> scope.launch { withContext(Dispatchers.IO) {
                             ExecutionTasks.store(this@MainActivity).apply(waiting.id, TaskMachine.Event.DENIED, "refused by the owner")
@@ -289,6 +290,6 @@ class MainActivity : Activity() {
             } }
         }
     }
-    override fun onPause() { observing?.cancel(); observing = null; super.onPause() }
+    override fun onPause() { observing?.cancel(); observing = null; org.ecangi.agent.iaaa.execution.AppPresence.onScreen.set(false); super.onPause() }
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
 }

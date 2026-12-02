@@ -30,6 +30,10 @@ class TaskLifecycleTest {
         assertThrows(IllegalArgumentException::class.java) { TaskLifecycle.ofVoice("SOMETHING") }
     }
 
+    @Test fun aResultWithoutProofIsWaitingForHimNotDone() {
+        assertEquals(TaskPhase.WAITING_OWNER, TaskLifecycle.ofPhone(TaskMachine.State.AWAITING_CONFIRMATION))
+    }
+
     @Test fun completedIsOnlyShownAsDoneWhenCheckedOrAcceptedByHim() {
         assertFalse(TaskLifecycle.isDone(TaskPhase.GOAL_DONE, verified = false, ownerAccepted = false))
         assertTrue(TaskLifecycle.isDone(TaskPhase.GOAL_DONE, verified = false, ownerAccepted = true))

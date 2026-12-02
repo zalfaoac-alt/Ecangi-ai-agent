@@ -21,7 +21,8 @@ enum class TaskPhase(val terminal: Boolean) {
 object TaskLifecycle {
     fun ofPhone(state: TaskMachine.State): TaskPhase = when (state) {
         TaskMachine.State.CREATED, TaskMachine.State.PLANNED -> TaskPhase.REGISTERED
-        TaskMachine.State.WAITING_FOR_APPROVAL, TaskMachine.State.PAUSED, TaskMachine.State.OUTCOME_UNKNOWN -> TaskPhase.WAITING_OWNER
+        TaskMachine.State.WAITING_FOR_APPROVAL, TaskMachine.State.PAUSED, TaskMachine.State.OUTCOME_UNKNOWN,
+        TaskMachine.State.AWAITING_CONFIRMATION -> TaskPhase.WAITING_OWNER
         TaskMachine.State.QUEUED, TaskMachine.State.RUNNING, TaskMachine.State.WAITING_FOR_RESOURCE, TaskMachine.State.RETRYING -> TaskPhase.RUNNING
         TaskMachine.State.VERIFYING -> TaskPhase.VERIFYING
         TaskMachine.State.COMPLETED -> TaskPhase.GOAL_DONE

@@ -4,6 +4,9 @@ import android.content.Context
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
+import org.ecangi.agent.iaaa.RunPolicy
+import org.ecangi.agent.iaaa.ToolExecutionRecord
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ReadFileNativeTool
@@ -39,9 +42,23 @@ object ExecutionTools {
     /** Names and descriptions, for the planner. */
     fun offered(context: Context): Map<String, String> = available(context).associate { it.definition.name to it.definition.description }
 
+    /**
+     * Corrective F-S01: a write inside a task (saving a file, remembering) needs the owner's own words for it, and no
+     * untrusted source read before it in the same task. The same rule as in a chat turn (RunPolicy), not a looser one.
+     */
+    internal fun writeAllowed(tool: String, ownerText: String, executedTools: List<String>): Boolean {
+        if (tool != "save_to_file" && tool != "remember") return true
+        val policy = RunPolicy(ownerText)
+        executedTools.forEach { policy.observe(it, ToolExecutionRecord("", it, true, "")) }
+        return policy.autoApproves(tool)
+    }
+
     fun executor(context: Context, task: ExecutionStore.Task, attended: Boolean): StepExecutor = { name, args: JSONObject ->
         val tool = pick(available(context), name)
+        val before = task.steps.take(task.next).filter { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED || it.state == ExecutionStore.StepState.PARTIAL }.map { it.tool }
         if (tool == null) false to "UNKNOWN_TOOL: $name is not available (module off?)"
+        else if (!writeAllowed(name, task.ownerText, before)) false to ScreenPolicy.error("PERMISSION_DENIED",
+            "The owner's own words did not ask for this write, or something untrusted was read before it.")
         else {
             val owner = PhoneIntents.Owner(task.ownerText)
             val ctx = if (attended) owner else owner + PhoneIntents.Unattended

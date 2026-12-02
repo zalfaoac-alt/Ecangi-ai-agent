@@ -212,7 +212,7 @@ class NativeToolOrchestrator(
                 check(call.id.isNotBlank() && seenCallIds.add(call.id)) { "Missing or duplicate tool_call id" }
                 val record = when {
                     !offered(call.name) -> ToolExecutionRecord(call.id, call.name, false, "OUTSIDE_EVIDENCE_SCOPE")
-                    permissionFor(call.name) == ToolPermission.READ_ONLY && !seenReadCalls.add(call.name + ":" + call.arguments) ->
+                    (permissionFor(call.name) == ToolPermission.READ_ONLY || call.name in ActionPolicy.REPEATABLE_WRITES_BLOCKED) && !seenReadCalls.add(call.name + ":" + call.arguments) ->
                         ToolExecutionRecord(call.id, call.name, false, "DUPLICATE_READ_CALL")
                     else -> executeOne(call, policy)
                 }
