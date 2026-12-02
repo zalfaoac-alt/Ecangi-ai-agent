@@ -38,7 +38,9 @@ object StepVerifier {
             "create_document" -> if (proves(tool, json)) ok("document saved and checked")
                 else Verdict(false, "no confirmation of a saved and verified document")
             else -> when {
-                json?.optBoolean("ok", true) == false || json?.has("error") == true -> Verdict(false, json!!.optString("error").ifBlank { "the tool said it failed" })
+                json?.optBoolean("ok", true) == false || json?.has("error") == true || json?.optString("status") == "error" ->
+                    Verdict(false, json!!.optString("error").ifBlank { json.optString("reason").ifBlank { "the tool said it failed" } })
+                nothingDone(json) -> Verdict(false, "nothing was done: 0 of ${json!!.optInt("requested")}")
                 partial(json) != null -> Verdict(Status.PARTIAL, partial(json)!!)
                 proves(tool, json) -> ok("the tool returned the saved result")
                 // Receiving an answer is not proof (an app opened for him, a tap done): reported as done, unverified.
@@ -48,6 +50,12 @@ object StepVerifier {
     }
 
     private fun ok(why: String) = Verdict(true, why)
+
+    /** Audit F11: asked for items and none were done is a failure, never an unverified success. */
+    private fun nothingDone(j: JSONObject?): Boolean {
+        if (j == null || !j.has("requested") || j.optInt("requested") <= 0) return false
+        return listOf("copied", "moved", "trashed", "restored").all { !j.has(it) || j.optInt(it) == 0 }
+    }
 
     /** "N of M" when the tool says it did fewer items than it was asked to do. */
     private fun partial(j: JSONObject?): String? {

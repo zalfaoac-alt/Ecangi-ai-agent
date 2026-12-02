@@ -53,4 +53,18 @@ class StepVerifierTest {
         assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_move", true, """{"moved":100,"requested":100}""").status)
         assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_copy", true, """{"copied":3}""").status)
     }
+
+    /** Corrective register F10: a document read that reports status "error" is a failure, never executed. */
+    @Test fun aDocumentReadThatReportsAnErrorFails() {
+        val v = StepVerifier.verify("read_document", true, """{"status":"error","reason":"file not found"}""")
+        assertEquals(StepVerifier.Status.FAILED, v.status)
+    }
+
+    /** Corrective register F11: copying zero of ten photos is a failure, not an executed step. */
+    @Test fun copyingNothingIsAFailure() {
+        assertEquals(StepVerifier.Status.FAILED, StepVerifier.verify("photos_copy", true, """{"copied":0,"requested":10,"album":"A"}""").status)
+        assertEquals(StepVerifier.Status.FAILED, StepVerifier.verify("photos_move", true, """{"moved":0,"requested":10}""").status)
+        assertEquals(StepVerifier.Status.PARTIAL, StepVerifier.verify("photos_copy", true, """{"copied":3,"requested":10}""").status)
+        assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_copy", true, """{"copied":10,"requested":10}""").status)
+    }
 }

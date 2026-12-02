@@ -1,0 +1,123 @@
+# EAGLE — سجل التصحيح الرئيسي (المرجع المعتمد)
+
+المصدر: تقرير التدقيق الذي أعده GPT على الفرع `phase8/voice-continuity-v2` عند `88b703e0`، والأمر التنفيذي المرفق به، ثم التدقيق اللاحق على `43359e068993`. هذا السجل هو المرجع الوحيد لبنود التصحيح. لا يُغلق أي بند إلا بدليل: اختبار، وCommit SHA، ونتيجة CI.
+
+الحالات: OPEN (لم يبدأ) · IMPLEMENTED (نُفذ ولم يُتحقق منه بعد) · VERIFIED (اختبار وCI نجحا) · BLOCKED (يحتاج قرار المالك).
+
+قيود دائمة من المالك:
+- لا تُضاف خدمات مدفوعة أو خوادم خارجية.
+- لا يتغير الفرع `main` ولا أي فرع تاريخي.
+- لا تُخفَّف بوابة الجودة ولا تُعطَّل الاختبارات.
+- لا تُعاد بناء المكونات الناجحة، ولا تُغيَّر إعدادات Firebase أو نموذج Gemini أو الصدى دون سبب موثق.
+- الزر مطلوب فقط للأعمال الخارجية والشخصية (رسالة، اتصال، مشاركة، حذف بيانات شخصية، إرسال بيانات إلى رابط لم يكتبه المالك). غير ذلك يُنفَّذ مباشرة، مع بقاء شرط أمر المالك بكلامه.
+- الصوت (المرحلة 7) يُعالج بعد انتهاء المراحل 1 إلى 6.
+
+---
+
+## المرحلة 1 — العقود الأساسية والصدق في الإنجاز
+
+| الرقم | البند | الملفات المرجعية | الحالة |
+|---|---|---|---|
+| F10 | قراءة مستند فاشلة (`status: error`) تُسجَّل منفذة | ReadDocumentNativeTool.kt، StepVerifier.kt | OPEN |
+| F11 | نسخ صفر صور من عشرة يُسجَّل `EXECUTED` بدل `FAILED` | PhotoTools.kt، StepVerifier.kt | OPEN |
+| B02 | عقد موحد لنتيجة الأداة: حالة، نوع الإخفاق، دليل، مطلوب/منفذ، جزئي، قابلية إعادة، أثر غير محسوم، معرفات | IAAACore.kt، StepVerifier.kt، LiveOutcome.kt، TaskRunner.kt | OPEN |
+| B03 | اكتمال المهمة مرتبط بالأهداف الإلزامية، وشرط `check` يُطبَّق فعلًا | LiveOutcome.kt، TaskPlanner.kt، StepVerifier.kt | OPEN |
+| F-S01 | توحيد التفويض: سياسة واحدة، وإزالة `READ_ONLY` عن الكتابة | ChatTurn.kt، IAAACore.kt، ActionPolicy.kt، ActionGate.kt، ExecutionPolicy.kt، VoiceApprovalAudit.kt، ScreenPolicy.kt | OPEN |
+| F-S02 | الموافقة مرتبطة بمعرف الطلب والمهمة والخطوة والأداة وبصمة المدخلات والمهلة، وتبطل عند تغيّر أي عنصر | LiveApprovalText.kt، LiveVoiceService.kt، LiveApprovalQueue.kt، SessionToolApproval.kt | OPEN |
+| F-S04 | لا تُعتبر رسالة قصيرة أو سؤال جديد تفويضًا لأمر سابق | PhoneIntents.kt، ActionPolicy.kt | OPEN |
+| R03 | الموافقة على خطوة مختلفة عن المعروضة: التحقق والتحديث الذري بالمعرف وبصمة المدخلات | MainActivity.kt، TaskRunner.kt، ExecutionStore.kt | OPEN |
+| B01 | دورة حياة موحدة للمهام بين المحركات الثلاثة، مع فصل التسجيل عن البدء عن التنفيذ عن التحقق عن اكتمال الهدف | TaskMachine.kt، TaskRunner.kt، LiveTaskBroker.kt، BackgroundTaskWorker.kt | OPEN |
+| F01 | تعدد حالات المهام بين المحركات | TaskMachine.kt، LiveTaskBroker.kt | OPEN (يُغلق مع B01) |
+| F02 | عدم توحيد دورة حياة المهام | ExecutionWorker.kt، BackgroundTaskWorker.kt | OPEN (يُغلق مع B01) |
+| F07 | التناقض في معنى الحالات بين المحركات | TaskMachine.kt | OPEN (يُغلق مع B01) |
+| R01 | تنافس WorkManager مع التنفيذ المباشر على الخطوة نفسها | ExecutionModule.kt، ExecutionTasks.kt، ExecutionWorker.kt | OPEN |
+| R02 | `attended = true` ثابت داخل حلقة التنفيذ المباشر دون إعادة تحقق من الحضور | ExecutionTasks.kt | OPEN |
+
+## المرحلة 2 — الإيقاف والإلغاء والإشعارات
+
+| الرقم | البند | الملفات المرجعية | الحالة |
+|---|---|---|---|
+| B04 | توحيد الإلغاء بين كل المحركات، والتمييز بين إيقاف الرد وإيقاف الصوت وإيقاف مهمة وإيقاف عام | ScreenPolicy.kt، StopController.kt، ChatStop.kt، TaskMachine.kt، TaskRunner.kt، BackgroundTaskController.kt، BackgroundTaskWorker.kt، ExecutionWorker.kt | OPEN |
+| F14 | زر الإيقاف لا يوقف كل المحركات (BackgroundTaskWorker لا يفحص الإيقاف العام) | BackgroundTaskWorker.kt، ExecutionWorker.kt | OPEN |
+| F15 | الإيقاف المؤقت قد يعيد تنفيذ خطوة غير محسومة | LongTasksPanel.kt، TaskMachine.kt، TaskRunner.kt | OPEN |
+| B06 | إشعار نهائي عند الاكتمال والفشل، وتوحيد نظام الإشعارات | BackgroundTaskWorker.kt، ExecutionTasks.kt | OPEN |
+| F21 | حذف إشعار التقدم عند الانتهاء دون إشعار نهائي | BackgroundTaskWorker.kt | OPEN (يُغلق مع B06) |
+| A05 | إبلاغ تلقائي بالنتيجة والفشل والموافقة والانتظار والإلغاء، دون كشف محتوى حساس على القفل | ExecutionTasks.kt، LiveVoiceService.kt | OPEN (جزء منه يُنفَّذ مع المرحلة 7) |
+
+## المرحلة 3 — الملفات والمستندات
+
+| الرقم | البند | الملفات المرجعية | الحالة |
+|---|---|---|---|
+| F12 | نطاق القراءة غير معلَن لبقية أنواع المستندات (حدود 24,000 و100,000 و200,000) | ReadDocumentNativeTool.kt، PdfFormatAdapter.kt، OfficeFormatAdapter.kt، TextFormatAdapter.kt، FilePickerHelper.kt | OPEN |
+| D01 | نطاق قراءة منظم: الإجمالي والمقروء والمتبقي وحدود الاقتطاع وطريقة المتابعة وحالة OCR | نفس ملفات F12 | OPEN |
+| F13 | Excel يُعاد بناؤه بالتتابع، فتنتقل القيم بين الأعمدة | OfficeFormatAdapter.kt | OPEN |
+| D02 | استخراج Excel بإحداثيات الخلايا مع الحفاظ على الأوراق والخلايا الفارغة والصيغ والوحدات | OfficeFormatAdapter.kt | OPEN |
+| F17 | التحقق من الملفات المنشأة يختبر البنية أكثر من المحتوى | DocumentChecks.kt | OPEN |
+| D03 | تحقق من المحتوى إلى جانب البنية، وفصل Structural عن Content | DocumentChecks.kt | OPEN |
+| F19 | حفظ مباشر إلى الملف النهائي قد يترك ملفًا ناقصًا | SaveToFileNativeTool.kt، DocumentFiles.kt | OPEN |
+| D04 | ملف مؤقت ثم تحقق ثم نشر، وإيصال تنفيذ، ولا يُترك ملف ناقص | SaveToFileNativeTool.kt، DocumentFiles.kt | OPEN |
+| D05 | معالجة الصور: الكبيرة والتالفة وغير المدعومة وفشل الإرسال والإلغاء وتحرير الموارد | Gemini Vision wiring | OPEN |
+
+## المرحلة 4 — الفهم والبحث
+
+| الرقم | البند | الملفات المرجعية | الحالة |
+|---|---|---|---|
+| F05 | أول نية مطابقة تُسقط بقية أهداف الطلب المركب | TurnUnderstanding.kt | OPEN |
+| C01 | الطلبات المركبة وتصنيف أنواع الطلب | TurnUnderstanding.kt | OPEN |
+| F18 | `ActionPolicy.userQuestion()` يقتطع الطلب عند أول سطر | ActionPolicy.kt، PhoneIntents.kt | OPEN |
+| C02 | فصل تعليمات المستخدم عن محتوى المستند ببنية مستقلة | ActionPolicy.kt، PhoneIntents.kt | OPEN |
+| F04 | الاقتباس لا يثبت الادعاء: الرقم والوحدة والتاريخ والجهة والمعنى | CitedAnswerVerifier.kt، SourceSupportChecker.kt، NumberMatch.kt، NumberTokens.kt، AnalysisClaimChecker.kt، RevisionRound.kt | OPEN |
+| C03 | التحقق الدلالي من الادعاء وتصنيف غير المثبت كغير متحقق | نفس ملفات F04 | OPEN |
+| F09 | البحث العميق لا يفحص `finishReason` ولا ميزانية واضحة ولا يحفظ التقدم | DeepResearchEngine.kt | OPEN |
+| C04 | نفس بند F09 مع الاستئناف من آخر نقطة | DeepResearchEngine.kt | OPEN |
+| F03 | تصنيف أعطال المزود غير موحد | ProviderFailure.kt، ModelTransportRetry.kt، DeepSeekNativeProvider.kt، GeminiFallbackProvider.kt، ScheduledWorker.kt | OPEN |
+| C05 | نفس بند F03 مع حدود المحاولات والخصوصية والميزانية | نفس ملفات F03 | OPEN |
+
+## المرحلة 5 — التحكم بالشاشة
+
+| الرقم | البند | الملفات المرجعية | الحالة |
+|---|---|---|---|
+| F-S03 | ضغط أو إدخال على شاشة متغيرة اعتمادًا على Snapshot قديم | EagleAccessibilityService.kt، ScreenTools.kt | OPEN |
+
+## المرحلة 6 — الجدولة والموارد
+
+| الرقم | البند | الملفات المرجعية | الحالة |
+|---|---|---|---|
+| B05 | المهمة العاجلة تتأخر خلف مؤجلة بسبب `APPEND_OR_REPLACE` | ExecutionTasks.kt | OPEN |
+| F20 | نفس بند B05 (يحتاج اختبار تكامل) | ExecutionTasks.kt | OPEN |
+
+## المرحلة 7 — الذاكرة والتخزين
+
+| الرقم | البند | الملفات المرجعية | الحالة |
+|---|---|---|---|
+| E01 | لا تُعدَّل الحالة المعتمدة قبل نجاح الحفظ الدائم | SovereignMemory.kt، FactStore.kt، MemoryStore.kt | OPEN |
+| E02 | المعاملات المركبة (M02/M04): نقل السلة والاستعادة عبر أكثر من مخزن | SovereignMemory.kt، MemoryBackup.kt | OPEN |
+| E03 | النسخ الاحتياطية لا تستبدل آخر نسخة سليمة قبل التحقق، ومحتوياتها محددة، وفيها Manifest (P0-06، M03) | MemoryBackup.kt | OPEN |
+| E04 | استعادة الملفات التالفة وعدم اعتبار التالف فارغًا (F16، M06) | BackgroundTaskStore.kt، StorageRecovery.kt، MemoryStore.kt، SecureJson.kt | OPEN |
+| F16 | `moveAside()` قد ترجع `null` ولا يُتحقق منها | BackgroundTaskStore.kt، StorageRecovery.kt | OPEN (يُغلق مع E04) |
+| E05 | إفصاح عن فشل الحفظ والتلخيص، وتمييز المؤكد والمؤقت والمستنتج والمتعارض (M05، M07) | DeepMemory.kt، HistoryDialog.kt، ChatHistoryManager.kt | OPEN |
+| E06 | اختبار استعادة كامل على بيئة نظيفة باستعمال بيانات اصطناعية | اختبارات جديدة | OPEN |
+
+## المرحلة 8 — الصوت (تُبنى بعد المراحل 1 إلى 7)
+
+| الرقم | البند | الحالة |
+|---|---|---|
+| A01 | استمرارية الحوار عبر التطبيقات والـ Activity والـ AudioFocus والشبكة | OPEN |
+| A02 | عرض الموافقات بوضوح داخل التطبيق وفي الإشعار، وموافقة صوتية بمصدر موثوق فقط (يحتاج قرارًا منك) | BLOCKED جزئيًا |
+| A03 | فصل انتظار الموافقة عن الاستماع | OPEN |
+| A04 | مهام طويلة لا تحجب الحوار، ومعرّف مستقل لكل مهمة | OPEN |
+| A06 | استعادة الاتصال والسياق دون تكرار التنفيذ | OPEN |
+| A07 | قياس الصدى والمقاطعة وزمن الاستجابة دون ادعاء ما لم يُقَس | OPEN |
+| A08 | واجهة تعكس الحالة الفعلية (يستمع، يتحدث، ينفذ، ينتظر الموافقة، متوقف) | IMPLEMENTED جزئيًا |
+
+## بنود عامة من الأمر التنفيذي
+
+| الرقم | البند | الحالة |
+|---|---|---|
+| G-01 | تدقيق سطري كامل لكل الملفات | OPEN |
+| G-02 | اختبارات ضغط وتزامن مستقلة | OPEN |
+| G-03 | التحصين الأمني النهائي (مؤجل بحسب توجيه المالك حتى اكتمال البناء الوظيفي) | OPEN (مؤجل) |
+
+## سجل الإنجاز
+
+(يُملأ مع كل مرحلة: رقم البند، الالتزام، نتيجة CI، الحالة)
