@@ -33,8 +33,7 @@ class CleanChatActivity : ComponentActivity() {
         if (AppLock.awaySince != AppLock.PROMPTING && AppLock.shouldLock(on, AppLock.phoneSecure(this), AppLock.awaySince, System.currentTimeMillis()))
             AppLock.intent(this)?.let { AppLock.awaySince = AppLock.PROMPTING; window.decorView.alpha = 0f; unlock.launch(it) }
     }
-    override fun onResume() { super.onResume(); org.ecangi.agent.iaaa.execution.AppPresence.onScreen.set(true) }
-    override fun onPause() { org.ecangi.agent.iaaa.execution.AppPresence.onScreen.set(false); super.onPause() } // R02
+    override fun onResume() { super.onResume(); org.ecangi.agent.iaaa.execution.AppPresence.onScreen.set(true) }; override fun onPause() { org.ecangi.agent.iaaa.execution.AppPresence.onScreen.set(false); super.onPause() }
     override fun onStop() { super.onStop(); if (!isChangingConfigurations && AppLock.awaySince != AppLock.PROMPTING) AppLock.awaySince = System.currentTimeMillis() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
