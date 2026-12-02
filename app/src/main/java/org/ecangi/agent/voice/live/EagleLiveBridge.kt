@@ -165,18 +165,29 @@ internal class LiveEagleOwnerUi(
             val reply = ChatTurn.reply(result, AnswerSourceFlow(), { "تعذّر استخراج الإجابة: " + it }, question = question) {
                 coroutineContext.ensureActive()
             }
+            val approvalUncertain = audit.detect(result.toolResults)
             val voice = VoiceResponse.prepare(reply.message.content, language, false,
                 VoiceResponse.qualification(reply, language),
                 ActionHonesty.verifiedSpeech(reply.message.content, ToolLimitEnding.languageOf(question)),
-                audit.detect(result.toolResults))
+                approvalUncertain)
             history.add(ChatMessage("user", question))
             history.add(reply.message)
             while (history.size > 10) history.removeAt(0)
             // No special-case answer replaces the core's result: an open-and-count request
             // must return its count or its actual limitation, not just "application opened".
             android.util.Log.i("EagleLive", "CORE_RESULT_READY")
-            // Honest outcome: a provider failure or any failed tool call is never reported as a completed task.
-            EagleLiveBridge.Result(voice.written, voice.spoken, failed = LiveOutcome.failed(result, question))
+            val failed = LiveOutcome.failed(result, question)
+            // A confirmed, verified standalone app opening needs no second disclosure approval:
+            // send only a fixed acknowledgement, never the app's screen contents or private answer.
+            val openStatus = if (failed || approvalUncertain || shareAnswers) null else withContext(Dispatchers.IO) {
+                LiveOpenStatus.forRequest(question, result.toolResults) { name ->
+                    org.ecangi.agent.iaaa.screen.AppLauncher.find(context, name)
+                        ?.takeIf { LiveVoiceAuthority.normalize(it.first) == LiveVoiceAuthority.normalize(name) }
+                        ?.second
+                }
+            }
+            ensureActive()
+            EagleLiveBridge.Result(voice.written, voice.spoken, safeActionStatus = openStatus, failed = failed)
         } finally { watcher.cancelAndJoin() }
     }
 }

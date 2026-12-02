@@ -117,6 +117,7 @@ fun BackgroundTaskInputs(
             TextButton(onClick = { panelOpen = true }) { Text("المهام الخلفية (${incompleteTasks(tasks).size})") }
             TextButton(onClick = { longTasksOpen = true }) { Text("المهام الطويلة") }
         }
+        org.ecangi.agent.cleanv2.OwnerStopBar()
         ChatInputBar(input, onInputChange, conversationBusy(busy, tasks) || auxiliaryBusy,
             onSend = onSend, onStop = { stopNormalConversation(onNormalStop) },
             onAttach = onAttach, onVoice = onVoice,

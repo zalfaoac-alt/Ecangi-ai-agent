@@ -111,8 +111,13 @@ class LiveCommandCoreEndToEndTest : InstrumentationBase() {
                     val auth = LiveVoiceAuthority()
                     val history = mutableListOf<org.ecangi.agent.cleanv2.components.ChatMessage>()
                     val tasks = LiveTaskBroker(this, quickWaitMs = 20000)
+                    var shareConfirmations = 0
                     val owner = LiveEagleOwnerUi(context, { true }, VoiceSettings.Language.ENGLISH,
-                        { _, _, _ -> error("Unexpected duplicate approval for verified fixture speech") }, auth, true, history, tasks, { true })
+                        { title, _, _ ->
+                            check(title.startsWith("نتيجة Eagle")) { "Unexpected command approval for verified fixture speech" }
+                            shareConfirmations++
+                            true
+                        }, auth, false, history, tasks, { true })
                     val responses = Channel<com.google.firebase.ai.type.FunctionResponsePart>(4)
                     val pump = LiveToolPump(owner::handle, { values -> values.forEach { responses.send(it) } })
                     val worker = launch { pump.run() }
@@ -124,6 +129,12 @@ class LiveCommandCoreEndToEndTest : InstrumentationBase() {
                             val reply = responses.receive()
                             assertEquals("android-$i", reply.id)
                             assertEquals("ANSWER", (reply.response["status"] as JsonPrimitive).content)
+                            // Opening the app must return without a second share dialog, then later
+                            // screen-reading and arithmetic still require their normal disclosure consent.
+                            assertEquals(i, shareConfirmations)
+                            if (i == 0) assertEquals(LiveOpenStatus.from(calls.filter { it.first == "open_app" }.map {
+                                ToolExecutionRecord("open", it.first, true, it.second.toString())
+                            }), (reply.response["answer"] as JsonPrimitive).content)
                             auth.nextTurn()
                         }
                         assertEquals(prompts, history.filter { it.role == "user" }.map { it.content })

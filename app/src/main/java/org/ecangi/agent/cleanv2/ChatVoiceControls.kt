@@ -12,6 +12,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.Color
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -107,4 +113,31 @@ internal fun LiveStatusLine() {
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.primary
     )
+}
+
+/** The existing owner Stop is a single in-chat bar, not a floating control.
+ * External-app emergency access remains in the existing notification (and safety fallback).
+ */
+@Composable
+internal fun OwnerStopBar() {
+    val context = LocalContext.current.applicationContext
+    var stopped by remember(context) { mutableStateOf(ScreenPolicy.stopped.get()) }
+    DisposableEffect(context) {
+        ScreenPolicy.attach(context)
+        val listener: (Boolean) -> Unit = { stopped = it }
+        ScreenPolicy.addStopListener(listener)
+        stopped = ScreenPolicy.stopped.get()
+        onDispose { ScreenPolicy.removeStopListener(listener) }
+    }
+    Button(
+        onClick = {
+            if (ScreenPolicy.stopped.get()) ScreenPolicy.resume(byOwner = true)
+            else ScreenPolicy.stopAll(byOwner = true)
+        },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(56.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (stopped) MaterialTheme.colorScheme.secondaryContainer else Color(0xFFC62828),
+            contentColor = if (stopped) MaterialTheme.colorScheme.onSecondaryContainer else Color.White
+        )
+    ) { Text(if (stopped) "تفعيل Eagle" else "إيقاف Eagle") }
 }

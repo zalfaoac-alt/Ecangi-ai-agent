@@ -54,6 +54,23 @@ class VoiceEndToEndTest : InstrumentationBase() {
         }
         return resumed
     }
+    @Test fun ownerStopBarIsAboveComposerAndUsesTheExistingGlobalStop() {
+        val policy = org.ecangi.agent.iaaa.screen.ScreenPolicy
+        val previous = policy.stopped.get()
+        try {
+            compose.runOnIdle { policy.resume(byOwner = true) }
+            val stop = compose.onNodeWithText("إيقاف Eagle").assertIsDisplayed()
+            val field = compose.onNode(hasSetTextAction()).assertIsDisplayed()
+            assertTrue(stop.fetchSemanticsNode().boundsInRoot.bottom <= field.fetchSemanticsNode().boundsInRoot.top)
+            stop.performClick()
+            compose.runOnIdle { assertTrue(policy.stopped.get()) }
+            compose.onNodeWithText("تفعيل Eagle").assertIsDisplayed().performClick()
+            compose.runOnIdle { assertFalse(policy.stopped.get()) }
+        } finally {
+            compose.runOnIdle { if (previous) policy.stopAll(byOwner = true) else policy.resume(byOwner = true) }
+        }
+    }
+
     @Test fun emptyComposerOffersOnlyTheGeminiLiveConversationEntry() {
         compose.onNodeWithContentDescription("Start voice conversation").assertDoesNotExist()
         compose.onNodeWithContentDescription("Gemini Live").assertIsDisplayed().performClick()
