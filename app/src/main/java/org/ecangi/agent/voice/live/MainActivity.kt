@@ -242,7 +242,7 @@ class MainActivity : Activity() {
             launch { LiveVoiceService.state.collect { s ->
                 if (s.active || s.status.isNotBlank()) {
                     starting = false
-                    status.text = listOf(s.status, s.taskSummary).filter { it.isNotBlank() }.joinToString("\n"); metrics.text = s.metrics; transcript.text = s.transcript
+                    status.text = listOf("الحالة: " + VoiceIndicator.label(s.active, s.taskSummary, s.status.contains("موافقة")), s.status, s.taskSummary).filter { it.isNotBlank() }.joinToString("\n"); metrics.text = s.metrics; transcript.text = s.transcript
                     if (s.active) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     refresh()

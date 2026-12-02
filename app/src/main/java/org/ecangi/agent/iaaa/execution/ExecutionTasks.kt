@@ -19,6 +19,7 @@ import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.launch
 
 /** The app side of long tasks: where they are stored, when the worker runs next, and what the owner is told. */
 object ExecutionTasks {
@@ -72,9 +73,29 @@ object ExecutionTasks {
         WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
+    private val attendedScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
+    /**
+     * He is here (chat or voice): run the steps that need no button now, one after another, instead of leaving
+     * them to the background worker, which cannot touch the screen. Stops at the first step that needs him.
+     */
+    fun runWhileHeIsHere(context: Context, taskId: String) {
+        val app = context.applicationContext
+        attendedScope.launch {
+            val store = store(app)
+            var n = 0
+            while (n++ < MAX_STEPS_PER_RUN) {
+                val t = store.get(taskId) ?: break
+                val env = TaskRunner.Env(attended = true, stopped = ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
+                if (TaskRunner.advance(store, taskId, "attended", env, ExecutionTools.executor(app, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
+            }
+            store.get(taskId)?.let { notify(app, it) }
+        }
+    }
+
     /** Pure: the line he sees for a task that needs him or has finished (null = nothing to tell). */
     fun message(t: ExecutionStore.Task): String? = when (t.state) {
-        State.WAITING_FOR_APPROVAL -> "مهمة «${t.goal.take(60)}» تنتظر موافقتك: ${t.current?.title.orEmpty()}"
+        State.WAITING_FOR_APPROVAL -> "مهمة «${t.goal.take(60)}» تنتظر موافقتك أو وجودك على الهاتف: ${t.current?.title.orEmpty()}"
         State.COMPLETED -> if (StepVerifier.allVerified(t)) "انتهت مهمة «${t.goal.take(60)}» وتم التحقق من كل خطواتها."
             else "انتهت مهمة «${t.goal.take(60)}»؛ بعض خطواتها تمّت دون تحقق مستقل (التفاصيل في التطبيق)."
         State.FAILED -> "توقفت مهمة «${t.goal.take(60)}»: ${t.steps.count { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }} من ${t.steps.size} خطوات تمّت. افتح إيجل لترى السبب."

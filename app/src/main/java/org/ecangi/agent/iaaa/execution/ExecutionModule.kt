@@ -45,7 +45,7 @@ class ExecutionModule(context: Context) : AgentModule {
     override val tools: List<NativeTool> = listOf(
         tool("task_start", "Start a long multi-step task the owner asked for (research then save a report, several lookups…). " +
             "Give the plan: {\"goal\",\"steps\":[{\"title\",\"tool\",\"args\",\"check\"}]}, each step one tool call, at most 20. " +
-            "Steps that change something wait for the owner's approval.",
+            "Only outward or personal steps (messages, calls, sharing photos, deleting personal data) wait for the owner's button; the others run now.",
             """{"type":"object","properties":{"goal":{"type":"string"},"steps":{"type":"array","items":{"type":"object"}}},"required":["goal","steps"]}""") { a ->
             val offered = ExecutionTools.offered(app).keys
             when (val plan = TaskPlanner.check(a.toString(), offered)) {
@@ -56,7 +56,7 @@ class ExecutionModule(context: Context) : AgentModule {
                         ?.let { listOf(it.earlier, it.text).filter(String::isNotBlank).joinToString("\n") }.orEmpty()
                     val store = ExecutionTasks.store(app)
                     val moved = queue(store, store.create(plan.goal, owner, plan.steps))
-                    if (moved.state == TaskMachine.State.QUEUED) ExecutionTasks.schedule(app)
+                    if (moved.state == TaskMachine.State.QUEUED) { ExecutionTasks.schedule(app); ExecutionTasks.runWhileHeIsHere(app, moved.id) }
                     summary(moved)
                 }
             }
@@ -64,7 +64,7 @@ class ExecutionModule(context: Context) : AgentModule {
         tool("goal_plan", "Plan a larger GOAL the owner set as several tasks that may wait for each other: " +
             "{\"goal\",\"criteria\"(how we know it is achieved),\"deadline\":\"YYYY-MM-DD\"(optional),\"goal_id\"+\"reason\"(only when replanning an existing goal)," +
             "\"tasks\":[{\"goal\",\"priority\":\"high|normal|low\",\"after\":[task numbers it waits for, 1 = first],\"steps\":[...]}]}. " +
-            "At most 8 tasks. Each task's actions still wait for the owner's approval; a new plan after a failure is approved again.",
+            "At most 8 tasks. Only outward or personal steps wait for the owner's button; a new plan after a failure is approved again.",
             """{"type":"object","properties":{"goal":{"type":"string"},"criteria":{"type":"string"},"reason":{"type":"string"},"deadline":{"type":"string"},"goal_id":{"type":"string"},"tasks":{"type":"array","items":{"type":"object"}}},"required":["goal","tasks"]}""") { a ->
             when (val plan = GoalPlanner.check(a.toString(), ExecutionTools.offered(app).keys)) {
                 is GoalPlanner.Result.Rejected -> ScreenPolicy.error("INVALID_PLAN", plan.reasons.joinToString(" "))
