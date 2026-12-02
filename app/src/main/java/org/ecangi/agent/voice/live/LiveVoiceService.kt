@@ -35,6 +35,8 @@ class LiveVoiceService : Service() {
     companion object {
         private const val CHANNEL = "eagle_live_voice"
         private const val ID = 7103
+        private const val APPROVAL_CHANNEL = "eagle_live_approval_requests_v1"
+        private const val APPROVAL_NOTICE_ID = 73103
         private const val START = "org.ecangi.agent.voice.START"
         private const val STOP = "org.ecangi.agent.voice.STOP"
         private const val APPROVE = "org.ecangi.agent.voice.APPROVE"
@@ -52,9 +54,14 @@ class LiveVoiceService : Service() {
         fun stop(context: Context) {
             context.stopService(Intent(context, LiveVoiceService::class.java))
         }
+        /** Opens the secure request review, never starts or approves a session. */
+        internal fun reviewIntent(context: Context): Intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
         fun canNotify(context: Context): Boolean {
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle — المحادثة الصوتية", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(NotificationChannel(APPROVAL_CHANNEL, "Eagle — طلبات الموافقة", NotificationManager.IMPORTANCE_HIGH))
             return manager.areNotificationsEnabled() &&
                 manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
         }
@@ -90,7 +97,10 @@ class LiveVoiceService : Service() {
         scope.launch { state.map { it.status to it.taskSummary }.distinctUntilChanged().collect { if (foregroundStarted) publishNotification() } }
         scope.launch { approvals.pending.collect {
             android.util.Log.i("EagleLive", if (it == null) "APPROVAL_CLEAR" else "APPROVAL_PENDING")
-            if (foregroundStarted) publishNotification()
+            if (foregroundStarted) {
+                publishNotification()
+                publishApprovalNotice(it)
+            }
         } }
     }
 
@@ -233,8 +243,7 @@ class LiveVoiceService : Service() {
     }
 
     private fun notification(): Notification {
-        val open = PendingIntent.getActivity(this, ID, Intent(this, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(this, ID, reviewIntent(this), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this, ID + 1, Intent(this, LiveVoiceService::class.java).setAction(STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val pending = approvals.pending.value
@@ -246,10 +255,37 @@ class LiveVoiceService : Service() {
         if (pending != null) {
             // Approval must show the exact full request. The private notification offers rejection
             // or opens Eagle's secure approval dialog, not an unlabelled blanket approval.
-            builder.addAction(approvalAction(pending.id, REJECT, "رفض"))
+            builder.addAction(Notification.Action.Builder(null, "عرض وموافقة", reviewPendingIntent(pending.id)).build())
+                .addAction(approvalAction(pending.id, REJECT, "رفض"))
         }
         return builder.addAction(Notification.Action.Builder(null, "إيقاف", stop).build())
             .setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE).build()
+    }
+
+    private fun reviewPendingIntent(id: Long): PendingIntent = PendingIntent.getActivity(this, APPROVAL_NOTICE_ID,
+        reviewIntent(this).setData(approvalUri(id)), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    /** A distinct, user-visible alert even when the owner is looking at another app.
+     * No private request text is exposed in the notification, and tapping it is not approval.
+     */
+    private fun publishApprovalNotice(request: LiveApprovalQueue.Request?) {
+        runCatching {
+            val manager = getSystemService(NotificationManager::class.java)
+            if (request == null) manager.cancel(APPROVAL_NOTICE_ID)
+            else {
+                val review = reviewPendingIntent(request.id)
+                manager.notify(APPROVAL_NOTICE_ID, Notification.Builder(this, APPROVAL_CHANNEL)
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("Eagle — موافقتك مطلوبة")
+                    .setContentText("افتح الطلب لمراجعة التفاصيل والموافقة أو الرفض.")
+                    .setCategory(Notification.CATEGORY_EVENT)
+                    .setVisibility(Notification.VISIBILITY_PRIVATE)
+                    .setContentIntent(review)
+                    .addAction(Notification.Action.Builder(null, "عرض وموافقة", review).build())
+                    .addAction(approvalAction(request.id, REJECT, "رفض"))
+                    .setOngoing(true).build())
+            }
+        }.onFailure { android.util.Log.w("EagleLive", "APPROVAL_NOTICE_UNAVAILABLE") }
     }
 
     private fun publishNotification() {
@@ -264,6 +300,7 @@ class LiveVoiceService : Service() {
         unregisterReceiver(approvalReceiver)
         ScreenPolicy.removeStopListener(stopListener)
         approvals.cancel(); scope.cancel()
+        publishApprovalNotice(null)
         if (job == null) VoiceAudioLease.release(this)
         if (foregroundStarted) stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()

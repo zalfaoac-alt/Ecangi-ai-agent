@@ -14,6 +14,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -68,6 +71,31 @@ class VoiceEndToEndTest : InstrumentationBase() {
             compose.runOnIdle { assertFalse(policy.stopped.get()) }
         } finally {
             compose.runOnIdle { if (previous) policy.stopAll(byOwner = true) else policy.resume(byOwner = true) }
+        }
+    }
+
+    @Test fun pendingLiveApprovalCanBeReviewedFromChatWithoutApprovingOrRestarting() {
+        val queue = org.ecangi.agent.voice.live.LiveVoiceService.approvals
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val outcome = java.util.concurrent.atomic.AtomicReference<Boolean?>(null)
+        try {
+            queue.cancel()
+            scope.launch { outcome.set(queue.request("Fixture approval", "Exact target", "Approve fixture")) }
+            compose.waitUntil(10000) { queue.pending.value != null }
+            val id = requireNotNull(queue.pending.value).id
+            compose.onNodeWithText("عرض طلب الموافقة").assertIsDisplayed().performClick()
+            compose.waitUntil(10000) { liveActivityResumed() }
+            assertEquals(id, queue.pending.value?.id)
+            assertNull(outcome.get())
+            assertTrue(queue.decide(id, false))
+            compose.waitUntil(10000) { outcome.get() == false && queue.pending.value == null }
+        } finally {
+            queue.cancel(); scope.cancel()
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                    .filterIsInstance<org.ecangi.agent.voice.live.MainActivity>().forEach { it.finish() }
+            }
         }
     }
 

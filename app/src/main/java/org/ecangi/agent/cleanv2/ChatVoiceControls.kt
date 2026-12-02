@@ -102,17 +102,22 @@ internal fun openGeminiLive(context: Context) {
         .putExtra("eagle_live_start", true))
 }
 
-/** Session status stays visible in the composer without another permanent action button. */
+/** Pending voice approvals remain reachable even when the voice activity is not foreground. */
 @Composable
 internal fun LiveStatusLine() {
     val state by org.ecangi.agent.voice.live.LiveVoiceService.state.collectAsState()
     val pending by org.ecangi.agent.voice.live.LiveVoiceService.approvals.pending.collectAsState()
-    if (state.active) Text(
+    val context = LocalContext.current
+    if (state.active || pending != null) Text(
         if (pending != null) "Eagle Live — بانتظار موافقتك" else "Eagle Live — " + state.status,
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.primary
     )
+    if (pending != null) Button(
+        onClick = { context.startActivity(org.ecangi.agent.voice.live.LiveVoiceService.reviewIntent(context)) },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)
+    ) { Text("عرض طلب الموافقة") }
 }
 
 /** The existing owner Stop is a single in-chat bar, not a floating control.
