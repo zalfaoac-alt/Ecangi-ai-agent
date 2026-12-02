@@ -1,0 +1,46 @@
+package org.ecangi.agent.iaaa.execution
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Corrective register B02 (one result contract) and B03 (an unverified step says what its check required). */
+class StepVerifierContractTest {
+    @Test fun aToolErrorCarriesItsKind() {
+        val v = StepVerifier.verify("web_search", false, "")
+        assertEquals(StepVerifier.Failure.TOOL_ERROR, v.failure)
+        assertTrue(!v.ok)
+    }
+
+    @Test fun anEmptyAndARefusedResultAreNamedAsSuch() {
+        assertEquals(StepVerifier.Failure.EMPTY, StepVerifier.verify("web_search", true, "").failure)
+    }
+
+    @Test fun aVerifiedResultNamesTheRecordItCreated() {
+        val v = StepVerifier.verify("remind_at", true, """{"id":"r-42"}""")
+        assertTrue(v.verified)
+        assertEquals("id=r-42", v.evidence)
+        assertNull(v.failure)
+    }
+
+    @Test fun aPartialResultReportsWhatWasDoneOfWhatWasAsked() {
+        val v = StepVerifier.verify("photos_copy", true, """{"requested":5,"copied":2}""")
+        assertEquals(StepVerifier.Status.PARTIAL, v.status)
+        assertEquals(StepVerifier.Failure.PARTIAL, v.failure)
+        assertEquals(5, v.requested); assertEquals(2, v.done)
+    }
+
+    @Test fun nothingDoneIsAFailureWithItsCounts() {
+        val v = StepVerifier.verify("photos_copy", true, """{"requested":3,"copied":0}""")
+        assertEquals(StepVerifier.Failure.NOTHING_DONE, v.failure)
+        assertEquals(3, v.requested)
+    }
+
+    @Test fun anUnverifiedStepShowsItsCheckInTheReport() {
+        val step = ExecutionStore.Step("s1", "Call Ahmed", "dial", "{}", "the call connected", state = ExecutionStore.StepState.EXECUTED)
+        val task = ExecutionStore.Task("t", "goal", "owner", TaskMachine.State.COMPLETED, listOf(step))
+        val report = StepVerifier.report(task)
+        assertTrue(report.contains("الشرط: the call connected"))
+    }
+}

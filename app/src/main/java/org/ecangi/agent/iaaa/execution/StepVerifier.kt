@@ -12,7 +12,13 @@ object StepVerifier {
     /** VERIFIED = the output proves the result; EXECUTED = the tool ran and reported no error, without proof; FAILED. */
     /** PARTIAL (audit T5-005): only part of what was asked was done ("N of M") — not verified, never retried on its own. */
     enum class Status { VERIFIED, EXECUTED, PARTIAL, FAILED }
-    data class Verdict(val status: Status, val reason: String) {
+    /**
+     * Corrective register B02 — one contract for every tool result: status; for a failure or partial result, its kind;
+     * the evidence (the record the tool itself named: id, sourceId, project…); how many items were asked and done.
+     */
+    enum class Failure { TOOL_ERROR, REFUSED, EMPTY, NOTHING_DONE, PARTIAL }
+    data class Verdict(val status: Status, val reason: String, val failure: Failure? = null,
+                       val evidence: String = "", val requested: Int? = null, val done: Int? = null) {
         constructor(ok: Boolean, reason: String) : this(if (ok) Status.VERIFIED else Status.FAILED, reason)
         val ok get() = status != Status.FAILED
         val verified get() = status == Status.VERIFIED
@@ -22,10 +28,30 @@ object StepVerifier {
 
     fun verify(tool: String, success: Boolean, output: String): Verdict {
         val out = output.trim()
-        if (!success || FAILURE_CODES.containsMatchIn(out)) return Verdict(false, "the tool reported a failure: ${out.take(80)}")
-        if (out.isEmpty()) return Verdict(false, "the tool returned nothing")
-        if (ActionGate.isRefusal(out)) return Verdict(false, "refused by the safety gate")
+        if (!success || FAILURE_CODES.containsMatchIn(out)) return Verdict(false, "the tool reported a failure: ${out.take(80)}", Failure.TOOL_ERROR)
+        if (out.isEmpty()) return Verdict(false, "the tool returned nothing", Failure.EMPTY)
+        if (ActionGate.isRefusal(out)) return Verdict(false, "refused by the safety gate", Failure.REFUSED)
         val json = runCatching { JSONObject(out) }.getOrNull()
+        return withContract(judge(tool, json, out), json)
+    }
+
+    /** B02: the failure kind, the record the tool named, and the counts — read from the same output the verdict used. */
+    private fun withContract(v: Verdict, json: JSONObject?): Verdict {
+        val evidence = listOf("id", "new_id", "sourceId", "project").firstNotNullOfOrNull { k ->
+            json?.optString(k)?.takeIf { it.isNotBlank() && it != "0" }?.let { "$k=$it" } } ?: ""
+        val requested = json?.takeIf { it.has("requested") }?.optInt("requested")
+        val done = if (json != null && requested != null) listOf("copied", "moved", "trashed", "restored").maxOf { k -> json.optInt(k) } else null
+        val failure = when {
+            v.failure != null -> v.failure
+            v.status == Status.FAILED && nothingDone(json) -> Failure.NOTHING_DONE
+            v.status == Status.FAILED -> Failure.TOOL_ERROR
+            v.status == Status.PARTIAL -> Failure.PARTIAL
+            else -> null
+        }
+        return v.copy(failure = failure, evidence = evidence, requested = requested, done = done)
+    }
+
+    private fun judge(tool: String, json: JSONObject?, out: String): Verdict {
         return when (tool) {
             "web_search" -> if ((json?.optJSONArray("results")?.length() ?: 0) > 0) ok("results found") else Verdict(false, "no search results")
             "read_web_page" -> if (json == null || json.isNull("sourceId") || json.optString("sourceId").isBlank()) Verdict(false, "page not read") else ok("page read")
@@ -96,6 +122,9 @@ object StepVerifier {
                 ExecutionStore.StepState.PARTIAL -> " (تمّ جزئياً فقط: ${s.output.take(60)})"
                 ExecutionStore.StepState.OUTCOME_UNKNOWN -> " (انقطع أثناء التنفيذ: تحقّق إن حصل)"; else -> "" }
             appendLine("$mark ${i + 1}. ${s.title}$note")
+            // B03: an unverified step says what its check required, so "done" never hides what was not proven.
+            if (s.state != ExecutionStore.StepState.DONE || s.verified != true)
+                if (s.check.isNotBlank()) appendLine("    الشرط: ${s.check}")
         }
     }.trim()
 }

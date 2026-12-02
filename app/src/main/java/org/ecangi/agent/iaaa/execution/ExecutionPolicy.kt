@@ -44,7 +44,7 @@ object ExecutionPolicy {
     /** Exactly what one step does: its tool and its arguments (recipient, text, file, time…). */
     fun stepHash(s: ExecutionStore.Step) = sha(s.tool + "\n" + s.args)
     /** The whole plan as he saw it. */
-    fun planHash(t: ExecutionStore.Task) = sha(t.steps.joinToString("\n") { it.tool + "\u0000" + it.args })
+    fun planHash(t: ExecutionStore.Task) = sha(t.id + "\n" + t.steps.joinToString("\n") { it.tool + "\u0000" + it.args })
 
     /**
      * Does this step still need his approval before it runs? The approval is bound to exactly what he approved: the
@@ -52,7 +52,7 @@ object ExecutionPolicy {
      */
     fun needsApproval(task: ExecutionStore.Task, step: ExecutionStore.Step, now: Long = System.currentTimeMillis()): Boolean = when (levelOf(step.tool)) {
         Level.READ, Level.FREE -> false
-        Level.REVERSIBLE -> task.approvedAt == null || task.approvedPlan != planHash(task)
+        Level.REVERSIBLE -> task.approvedAt == null || task.approvedPlan != planHash(task) || now - task.approvedAt > PER_OPERATION_VALID_MS
         Level.PER_OPERATION -> step.approvedAt == null || step.approvedHash != stepHash(step) || now - step.approvedAt > PER_OPERATION_VALID_MS
         null -> true
     }
