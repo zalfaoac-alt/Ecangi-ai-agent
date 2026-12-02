@@ -1,84 +1,32 @@
-package org.ecangi.agent.iaaa
+package org.ecangi.agent.iaaa.execution
 
-import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
-class BackgroundTaskWorkerTest {
-    @get:Rule val temp = TemporaryFolder()
-    private fun store() = BackgroundTaskStore(temp.root)
+/** Research checks ported unchanged from the old background worker: every claim needs a quote from a page read. */
+class ResearchStepTest {
     private val id = "123e4567-e89b-12d3-a456-426614174000"
-    private fun proof(text: String) = BackgroundTaskStore.Verified(
-        listOf(BackgroundTaskStore.Citation(text, text, id)), 0)
     private fun claim(text: String, quote: String? = text, sourceId: String? = id) =
         JSONObject().put("text", text)
             .put("quote", quote ?: JSONObject.NULL).put("sourceId", sourceId ?: JSONObject.NULL)
 
-    @Test fun workerAdvancesOneCheckpointAtATime() = runBlocking {
-        val task = store().create(listOf("one", "two", "three"))
-        val seen = mutableListOf<String>()
-        for (i in 1..3) {
-            val outcome = BackgroundTaskWorker.advanceOne(store(), task.id, "w$i", execute = {
-                seen.add(it)
-                proof("verified $it")
-            })
-            assertEquals(if (i == 3) BackgroundTaskWorker.Companion.Outcome.FINISHED
-                else BackgroundTaskWorker.Companion.Outcome.CHECKPOINTED, outcome)
-        }
-        assertEquals(listOf("one", "two", "three"), seen)
-        assertNull(store().begin(task.id, "w4"))
-    }
-
-    @Test fun restartedOldWorkRequestCannotExecuteNextCheckpoint() = runBlocking {
-        val task = store().create(listOf("one", "two"))
-        val expected = task.steps[0].id
-        val first = BackgroundTaskWorker.advanceOne(store(), task.id, "w1",
-            expectedStepId = expected) { proof("first verified") }
-        assertEquals(BackgroundTaskWorker.Companion.Outcome.CHECKPOINTED, first)
-        var executed = false
-        val replay = BackgroundTaskWorker.advanceOne(store(), task.id, "w1-restarted",
-            expectedStepId = expected) {
-            executed = true
-            proof("would violate once-per-step")
-        }
-        assertEquals(BackgroundTaskWorker.Companion.Outcome.SKIPPED, replay)
-        assertFalse(executed)
-        assertEquals(1, store().get(task.id)!!.next)
-        assertEquals("first verified", store().get(task.id)!!.steps.first().answer)
-    }
-
-    @Test fun cancellationDuringExecutionDoesNotCommitOrAdvance() = runBlocking {
-        val task = store().create(listOf("one", "two", "three"))
-        BackgroundTaskWorker.advanceOne(store(), task.id, "w1") { proof("first result") }
-        val result = BackgroundTaskWorker.advanceOne(store(), task.id, "w2") {
-            assertEquals("two", it)
-            store().cancel(task.id)
-            proof("late result")
-        }
-        assertEquals(BackgroundTaskWorker.Companion.Outcome.SKIPPED, result)
-        assertEquals(1, store().get(task.id)!!.next)
-        assertEquals(BackgroundTaskStore.State.CANCELLED, store().get(task.id)!!.state)
-    }
-
     @Test fun syntheticSelfVerificationClaimIsNotAcceptedAsFact() {
         val self = "تحققتُ فعلياً من الصفحة والمعلومات المذكورة."
-        assertTrue(BackgroundTaskWorker.selfVerificationClaim(self))
-        assertTrue(BackgroundTaskWorker.selfVerificationClaim("راجعت المصدر بنفسي"))
-        assertFalse(BackgroundTaskWorker.selfVerificationClaim("المحصول ارتفع سنة 2025"))
+        assertTrue(ResearchStep.selfVerificationClaim(self))
+        assertTrue(ResearchStep.selfVerificationClaim("راجعت المصدر بنفسي"))
+        assertFalse(ResearchStep.selfVerificationClaim("المحصول ارتفع سنة 2025"))
         val raw = JSONArray().put(claim(self, null, null)).toString()
-        try { BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to "example")); fail("Must not store") }
-        catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
+        try { ResearchStep.verifiedFinal(raw, mapOf(id to "example")); fail("Must not store") }
+        catch (e: ResearchStep.VerificationFailure) {
             assertEquals("unverified_claim", e.code)
         }
     }
 
     @Test fun validSourceQuotationIsAcceptedByExistingPhaseThreeChecker() {
         val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
-        val result = BackgroundTaskWorker.verifiedFinal(
+        val result = ResearchStep.verifiedFinal(
             JSONArray().put(claim(quote)).toString(), mapOf(id to quote))
         assertEquals(quote, result.citations.single().text)
         assertEquals(quote, result.citations.single().quote)
@@ -89,7 +37,7 @@ class BackgroundTaskWorkerTest {
     @Test fun typedFactWithFourExactKeysIsSupportedWithoutDiscard() {
         val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
         val typed = claim(quote).put("type", "fact")
-        val result = BackgroundTaskWorker.verifiedFinal(
+        val result = ResearchStep.verifiedFinal(
             JSONArray().put(typed).toString(), mapOf(id to quote))
         assertEquals(1, result.citations.size)
         assertEquals(0, result.discarded)
@@ -100,7 +48,7 @@ class BackgroundTaskWorkerTest {
     @Test fun legacyAndTypedFactsBothProduceCitationsWithoutDiscard() {
         val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
         val raw = JSONArray().put(claim(quote)).put(claim(quote).put("type", "fact"))
-        val result = BackgroundTaskWorker.verifiedFinal(raw.toString(), mapOf(id to quote))
+        val result = ResearchStep.verifiedFinal(raw.toString(), mapOf(id to quote))
         assertEquals(2, result.citations.size)
         assertEquals(0, result.discarded)
         assertTrue(result.citations.all { it.quote == quote && it.sourceId == id })
@@ -110,7 +58,7 @@ class BackgroundTaskWorkerTest {
         val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
         val analysis = claim(quote).put("type", "analysis")
         val raw = JSONArray().put(claim(quote).put("type", "fact")).put(analysis)
-        val result = BackgroundTaskWorker.verifiedFinal(raw.toString(), mapOf(id to quote))
+        val result = ResearchStep.verifiedFinal(raw.toString(), mapOf(id to quote))
         assertEquals(1, result.citations.size)
         assertEquals(1, result.discarded)
         assertEquals(quote, result.citations.single().quote)
@@ -120,9 +68,9 @@ class BackgroundTaskWorkerTest {
         val quote = "تزداد أهمية الزراعة المستدامة في المجتمعات الريفية."
         val raw = JSONArray().put(claim(quote).put("type", "calc")).toString()
         try {
-            BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to quote))
+            ResearchStep.verifiedFinal(raw, mapOf(id to quote))
             fail("Calc-only result must be rejected")
-        } catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
+        } catch (e: ResearchStep.VerificationFailure) {
             assertEquals("verification_failed", e.code)
         }
     }
@@ -132,9 +80,9 @@ class BackgroundTaskWorkerTest {
         val extra = claim(quote).put("type", "fact").put("unexpected", true)
         val raw = JSONArray().put(extra).toString()
         try {
-            BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to quote))
+            ResearchStep.verifiedFinal(raw, mapOf(id to quote))
             fail("A typed claim with an extra key must not produce citations")
-        } catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
+        } catch (e: ResearchStep.VerificationFailure) {
             assertEquals("verification_failed", e.code)
         }
     }
@@ -142,7 +90,7 @@ class BackgroundTaskWorkerTest {
     @Test fun mixedSupportedAndUnverifiedIsPartiallySaved() {
         val quote = "A synthetic irrigation study measured soil moisture over time."
         val raw = JSONArray().put(claim(quote)).put(claim("Source description is not backed", null, null)).toString()
-        val result = BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to quote))
+        val result = ResearchStep.verifiedFinal(raw, mapOf(id to quote))
         assertEquals(1, result.citations.size)
         assertEquals(1, result.discarded)
         assertEquals(quote, result.citations.single().text)
@@ -153,41 +101,51 @@ class BackgroundTaskWorkerTest {
         val quote = "The previous investigation reported an experimental outcome."
         val oldSource = "123e4567-e89b-12d3-a456-426614174001"
         val raw = JSONArray().put(claim(quote, quote, oldSource)).toString()
-        try { BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to quote)); fail("Old source must fail") }
-        catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
+        try { ResearchStep.verifiedFinal(raw, mapOf(id to quote)); fail("Old source must fail") }
+        catch (e: ResearchStep.VerificationFailure) {
             assertEquals("unknown_source", e.code)
         }
     }
 
     @Test fun verificationFailureRetainsPreciseReason() {
-        try { BackgroundTaskWorker.verifiedFinal("not json", emptyMap()); fail("Must reject") }
-        catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
+        try { ResearchStep.verifiedFinal("not json", emptyMap()); fail("Must reject") }
+        catch (e: ResearchStep.VerificationFailure) {
             assertEquals("verification_failed", e.code)
         }
         val raw = JSONArray().put(claim("Some unsupported conclusion.", null, null)).toString()
-        try { BackgroundTaskWorker.verifiedFinal(raw, emptyMap()); fail("Must reject") }
-        catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
+        try { ResearchStep.verifiedFinal(raw, emptyMap()); fail("Must reject") }
+        catch (e: ResearchStep.VerificationFailure) {
             assertEquals("unverified_claim", e.code)
         }
     }
 
     @Test fun shortQuotationStoresActualFailureCode() {
         val raw = JSONArray().put(claim("Short quote.")).toString()
-        try { BackgroundTaskWorker.verifiedFinal(raw, mapOf(id to "Short quote.")); fail("Must reject") }
-        catch (e: BackgroundTaskWorker.Companion.VerificationFailure) {
+        try { ResearchStep.verifiedFinal(raw, mapOf(id to "Short quote.")); fail("Must reject") }
+        catch (e: ResearchStep.VerificationFailure) {
             assertEquals("quote_too_short", e.code)
         }
     }
 
+
     @Test fun nextStepReceivesOnlyVerifiedCheckpointAnswersAsContext() {
-        val task = store().create(listOf("Read first", "Synthesize next"))
-        val first = requireNotNull(store().begin(task.id, "w1"))
-        assertTrue(store().complete(task.id, "w1", first.id, proof("Verified synthetic final answer.")))
-        val next = BackgroundTaskWorker.promptWithCheckpoints(
-            requireNotNull(store().get(task.id)), "Synthesize next")
+        val citations = JSONObject().put("citations", JSONArray().put(JSONObject()
+            .put("text", "Verified synthetic final answer.").put("quote", "Verified synthetic final answer.").put("sourceId", id)))
+            .put("discarded", 0).toString()
+        val previous = ExecutionStore.Step("s1", "Read first", ResearchStep.TOOL, "{}", "check",
+            state = ExecutionStore.StepState.DONE, citations = citations)
+        val next = ResearchStep.prompt(listOf(previous), "Synthesize next")
         assertTrue(next.contains("Verified synthetic final answer."))
         assertTrue(next.contains("Synthesize next"))
         assertTrue(next.contains("reread original pages"))
-        assertFalse(next.contains("SYNTHETIC_RAW_PAGE_BODY"))
+    }
+
+    @Test fun citationsSurviveTheStoreRoundTripUnchanged() {
+        val stored = JSONObject().put("citations", JSONArray().put(JSONObject()
+            .put("text", "A quoted sentence.").put("quote", "A quoted sentence.").put("sourceId", id)))
+            .put("discarded", 2).toString()
+        val parsed = ResearchStep.parse(stored)
+        assertEquals(listOf(ResearchStep.Citation("A quoted sentence.", "A quoted sentence.", id)), parsed)
+        assertEquals(2, ResearchStep.discarded(stored))
     }
 }

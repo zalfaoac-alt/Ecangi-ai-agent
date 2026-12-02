@@ -58,7 +58,8 @@ object TaskRunner {
                 t.copy(lease = null, next = t.next + 1, steps = t.steps.mapIndexed { i, s ->
                     if (i == t.next) s.copy(state = when { verdict.verified -> StepState.DONE
                             verdict.status == StepVerifier.Status.PARTIAL -> StepState.PARTIAL; else -> StepState.EXECUTED },
-                        verified = if (verdict.verified) true else if (verdict.status == StepVerifier.Status.PARTIAL) false else null, output = ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT)) else s })
+                        verified = if (verdict.verified) true else if (verdict.status == StepVerifier.Status.PARTIAL) false else null, output = if (s.tool == ResearchStep.TOOL) "" else ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT),
+                        citations = if (s.tool == ResearchStep.TOOL) output else s.citations) else s })
             } ?: return Outcome.NOTHING
             if (verdict.status == StepVerifier.Status.PARTIAL) {
                 store.note(id, "partial result; remaining steps blocked") { it.copy(report = StepVerifier.report(it)) }

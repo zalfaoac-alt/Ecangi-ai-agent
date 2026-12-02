@@ -1,10 +1,8 @@
 package org.ecangi.agent.iaaa.execution
 
-import org.ecangi.agent.iaaa.BackgroundTaskStore
-
 /**
  * Corrective register B01 / F01 / F02 / F07 — one meaning for "where a task is", shared by the three engines that run
- * tasks: the phone task machine (TaskMachine), the background research tasks (BackgroundTaskStore) and the voice
+ * tasks: the phone task machine (TaskMachine), and the voice
  * task broker (LiveTaskBroker, by its state name). Each engine keeps its own storage and its own detailed states,
  * but every one of them maps onto these phases, so the same word never means two things.
  */
@@ -28,14 +26,6 @@ object TaskLifecycle {
         TaskMachine.State.COMPLETED -> TaskPhase.GOAL_DONE
         TaskMachine.State.FAILED -> TaskPhase.FAILED
         TaskMachine.State.CANCELLED -> TaskPhase.CANCELLED
-    }
-
-    fun ofBackground(state: BackgroundTaskStore.State): TaskPhase = when (state) {
-        BackgroundTaskStore.State.QUEUED -> TaskPhase.REGISTERED
-        BackgroundTaskStore.State.PAUSED -> TaskPhase.WAITING_OWNER
-        BackgroundTaskStore.State.RUNNING -> TaskPhase.RUNNING
-        BackgroundTaskStore.State.COMPLETED -> TaskPhase.GOAL_DONE
-        BackgroundTaskStore.State.CANCELLED -> TaskPhase.CANCELLED
     }
 
     /** Voice broker states, by name (its enum is private to LiveTaskBroker). Unknown names are refused, never guessed. */

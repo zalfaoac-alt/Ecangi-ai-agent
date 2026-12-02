@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.execution.ResearchStep
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -222,9 +223,9 @@ class ModelResponseFixturesTest {
             .put("quote", JSONObject.NULL).put("sourceId", JSONObject.NULL)).toString()
         val result = flow.verifyClaims(record, emptyMap())
         assertEquals(AnswerSourceFlow.Status.UNVERIFIED, result.lines!!.single().status)
-        assertTrue(BackgroundTaskWorker.selfVerificationClaim(selfClaim))
+        assertTrue(ResearchStep.selfVerificationClaim(selfClaim))
         try {
-            BackgroundTaskWorker.verifiedFinal(record, emptyMap())
+            ResearchStep.verifiedFinal(record, emptyMap())
             fail("Unverified self-claim must never appear as a verified result")
         } catch (_: IllegalArgumentException) { }
     }

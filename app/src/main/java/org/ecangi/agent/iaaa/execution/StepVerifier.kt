@@ -16,7 +16,7 @@ object StepVerifier {
      * Corrective register B02 — one contract for every tool result: status; for a failure or partial result, its kind;
      * the evidence (the record the tool itself named: id, sourceId, project…); how many items were asked and done.
      */
-    enum class Failure { TOOL_ERROR, REFUSED, EMPTY, NOTHING_DONE, PARTIAL }
+    enum class Failure { TOOL_ERROR, REFUSED, EMPTY, NOTHING_DONE, PARTIAL, UNSUPPORTED }
     data class Verdict(val status: Status, val reason: String, val failure: Failure? = null,
                        val evidence: String = "", val requested: Int? = null, val done: Int? = null) {
         constructor(ok: Boolean, reason: String) : this(if (ok) Status.VERIFIED else Status.FAILED, reason)
@@ -62,6 +62,9 @@ object StepVerifier {
             // Audit T5-004: the tool reads the file back after writing it.
             "save_to_file" -> if (json?.optBoolean("saved") == true && json.optBoolean("readBack") && json.optLong("bytes") > 0) ok("file saved and read back")
                 else Verdict(false, "no confirmation that the file was saved and read back")
+            // A research step is proven only by the quotes it kept from pages it read in that step (ResearchStep).
+            ResearchStep.TOOL -> if ((json?.optJSONArray("citations")?.length() ?: 0) > 0) ok("supported by quotes from pages it read")
+                else Verdict(false, "no claim could be supported by a page read in this step", Failure.UNSUPPORTED)
             "create_document" -> if (proves(tool, json)) ok("document saved and checked")
                 else Verdict(false, "no confirmation of a saved and verified document")
             else -> when {

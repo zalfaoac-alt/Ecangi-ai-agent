@@ -44,7 +44,8 @@ class ResetAppStateRule : org.junit.rules.ExternalResource() {
             .forEach { java.io.File(app.filesDir, it).delete() }
         listOf("background_tasks.json", "background_tasks.json.bak")
             .forEach { java.io.File(app.filesDir, it).delete() }
-        check(org.ecangi.agent.iaaa.BackgroundTaskStore(app.filesDir).list().isEmpty()) {
+        check(org.ecangi.agent.iaaa.execution.ResearchTasks.all(
+            org.ecangi.agent.iaaa.execution.ExecutionStore(java.io.File(app.filesDir, "execution/tasks.json"))).isEmpty()) {
             "Background tasks were not reset before the test"
         }
         app.getSharedPreferences("ignacio_minimal_chat", 0).edit().clear().commit()

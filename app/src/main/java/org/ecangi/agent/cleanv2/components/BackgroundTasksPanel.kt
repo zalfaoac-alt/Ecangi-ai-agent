@@ -22,29 +22,25 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import org.ecangi.agent.iaaa.AnswerSourceFlow
-import org.ecangi.agent.iaaa.BackgroundTaskController
-import org.ecangi.agent.iaaa.BackgroundTaskStore
+import org.ecangi.agent.iaaa.execution.ExecutionStore
+import org.ecangi.agent.iaaa.execution.ExecutionTasks
+import org.ecangi.agent.iaaa.execution.ResearchStep
+import org.ecangi.agent.iaaa.execution.ResearchTasks
+import org.ecangi.agent.iaaa.execution.TaskMachine
+import org.ecangi.agent.iaaa.execution.TaskRunner
 
 /** Pure panel selectors are also unit tested; Compose renders only these task states. */
-internal fun incompleteTasks(tasks: List<BackgroundTaskStore.Task>) = tasks.filter {
-    it.state != BackgroundTaskStore.State.COMPLETED &&
-        it.state != BackgroundTaskStore.State.CANCELLED
-}
-internal fun completedTasks(tasks: List<BackgroundTaskStore.Task>) = tasks.filter {
-    it.state == BackgroundTaskStore.State.COMPLETED
-}
-internal fun cancelledTasks(tasks: List<BackgroundTaskStore.Task>) = tasks.filter {
-    it.state == BackgroundTaskStore.State.CANCELLED
-}
-internal fun taskTitle(task: BackgroundTaskStore.Task): String =
-    task.steps.firstOrNull()?.instruction.orEmpty()
+internal fun incompleteTasks(tasks: List<ExecutionStore.Task>) = tasks.filter { ResearchTasks.section(it) == "incomplete" }
+internal fun completedTasks(tasks: List<ExecutionStore.Task>) = tasks.filter { it.state == TaskMachine.State.COMPLETED }
+internal fun cancelledTasks(tasks: List<ExecutionStore.Task>) = tasks.filter { it.state == TaskMachine.State.CANCELLED }
+internal fun taskTitle(task: ExecutionStore.Task): String = task.goal
 internal fun checkpointShowsChatTimestamp() = false
 internal fun approvedDeletionId(target: String?, confirmed: Boolean): String? =
     target?.takeIf { confirmed }
 /** Input busy state belongs exclusively to normal conversation, never WorkManager. */
 internal fun conversationBusy(normalBusy: Boolean, @Suppress("UNUSED_PARAMETER")
-    backgroundTasks: List<BackgroundTaskStore.Task>) = normalBusy
-/** A normal chat Stop must not call BackgroundTaskController.stop(). */
+    backgroundTasks: List<ExecutionStore.Task>) = normalBusy
+/** A normal chat Stop never stops background tasks. */
 internal fun stopNormalConversation(onNormalStop: () -> Unit) = onNormalStop()
 internal fun stopFeedback(wasStopped: Boolean): String? =
     if (wasStopped) "تم إيقاف المهمة" else null
@@ -73,29 +69,31 @@ fun BackgroundTaskInputs(
 ) {
     val context = LocalContext.current
     val app = context.applicationContext
-    val controller = remember(app) { BackgroundTaskController(app) }
+    val store = remember(app) { ExecutionTasks.store(app) }
     val scope = rememberCoroutineScope()
-    var tasks by remember { mutableStateOf<List<BackgroundTaskStore.Task>>(emptyList()) }
+    var tasks by remember { mutableStateOf<List<ExecutionStore.Task>>(emptyList()) }
     var panelOpen by remember { mutableStateOf(false) }
     val notificationPrefs = remember(app) {
         app.getSharedPreferences("ignacio_background_notification", 0)
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     fun refresh() {
-        scope.launch { tasks = withContext(Dispatchers.IO) { controller.all() } }
+        scope.launch { tasks = withContext(Dispatchers.IO) { ResearchTasks.all(store) } }
     }
-    LaunchedEffect(controller) {
-        tasks = withContext(Dispatchers.IO) { controller.recoverAbandoned(); controller.all() }
+    LaunchedEffect(store) {
+        tasks = withContext(Dispatchers.IO) {
+            TaskRunner.recover(store, System.currentTimeMillis()); ExecutionTasks.schedule(app); ResearchTasks.all(store)
+        }
         if (incompleteTasks(tasks).isNotEmpty()) panelOpen = true
         while (isActive) {
             delay(1500)
-            tasks = withContext(Dispatchers.IO) { controller.all() }
+            tasks = withContext(Dispatchers.IO) { ResearchTasks.all(store) }
         }
     }
     var longTasksOpen by remember { mutableStateOf(false) }
     fun create() {
         if (busy || input.isBlank()) return
-        val instructions = try { BackgroundTaskStore.plan(input) }
+        try { ResearchStep.plan(input) }
             catch (e: IllegalArgumentException) { onError(e.message ?: "خطة غير صالحة"); return }
         if (Build.VERSION.SDK_INT >= 33 &&
             !notificationPrefs.getBoolean("asked", false)) {
@@ -105,7 +103,7 @@ fun BackgroundTaskInputs(
         }
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { controller.create(instructions) }
+                withContext(Dispatchers.IO) { ResearchTasks.create(store, input); ExecutionTasks.schedule(app) }
                 onInputChange("")
                 panelOpen = true
                 refresh()
@@ -128,22 +126,22 @@ fun BackgroundTaskInputs(
     if (panelOpen) BackgroundTasksPanel(tasks,
         onClose = { panelOpen = false },
         onResume = { id -> scope.launch {
-            withContext(Dispatchers.IO) { controller.resume(id) }; refresh()
+            withContext(Dispatchers.IO) { ResearchTasks.resume(store, id); ExecutionTasks.schedule(app) }; refresh()
         } },
         onStop = { id ->
-            val stopped = withContext(Dispatchers.IO) { controller.stop(id) }
+            val stopped = withContext(Dispatchers.IO) { ResearchTasks.stop(store, id) }
             refresh()
             stopped
         },
         onDelete = { id -> scope.launch {
-            withContext(Dispatchers.IO) { controller.delete(id) }; refresh()
+            withContext(Dispatchers.IO) { ResearchTasks.delete(store, id) }; refresh()
         } },
         onRefresh = { refresh() })
 }
 
 @Composable
 fun BackgroundTasksPanel(
-    tasks: List<BackgroundTaskStore.Task>, onClose: () -> Unit,
+    tasks: List<ExecutionStore.Task>, onClose: () -> Unit,
     onResume: (String) -> Unit, onStop: suspend (String) -> Boolean,
     onDelete: (String) -> Unit, onRefresh: () -> Unit
 ) {
@@ -165,12 +163,11 @@ fun BackgroundTasksPanel(
                         Column(Modifier.padding(bottom = 12.dp)) {
                             Text(taskTitle(task), style = MaterialTheme.typography.titleSmall)
                             Text("${task.state.name} · الخطوة ${task.next + 1} من ${task.steps.size}")
-                            task.errorCode?.let { Text("السبب: $it") }
+                            task.audit.lastOrNull()?.detail?.takeIf { it.isNotBlank() }?.let { Text("السبب: $it") }
                             Row {
-                                if (task.state != BackgroundTaskStore.State.RUNNING)
+                                if (task.state == TaskMachine.State.PAUSED)
                                     TextButton(onClick = { onResume(task.id) }) { Text("استئناف") }
-                                if (task.state == BackgroundTaskStore.State.RUNNING ||
-                                    task.state == BackgroundTaskStore.State.QUEUED)
+                                if (!task.state.terminal)
                                     TextButton(onClick = {
                                         scope.launch {
                                             stopMessage = stopFeedback(onStop(task.id))
@@ -225,18 +222,18 @@ fun BackgroundTasksPanel(
 
 /** Display only completed checkpoint results, including those retained after Stop. */
 @Composable
-private fun StepCheckpoints(task: BackgroundTaskStore.Task) {
-    task.steps.filter { it.state == BackgroundTaskStore.StepState.COMPLETED }.forEach { step ->
-        Text(step.instruction, style = MaterialTheme.typography.titleSmall)
-        completedAtLabel(step.completedAt)?.let { Text("اكتملت: $it") }
-        val lines = step.citations.map {
+private fun StepCheckpoints(task: ExecutionStore.Task) {
+    task.steps.filter { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }.forEach { step ->
+        Text(ResearchStep.instruction(step), style = MaterialTheme.typography.titleSmall)
+        completedAtLabel(task.updated)?.let { Text("اكتملت: $it") }
+        val lines = ResearchStep.parse(step.citations).map {
             AnswerSourceFlow.Line(it.text, AnswerSourceFlow.Status.SUPPORTED, it.sourceId, it.quote)
         }
         if (lines.isNotEmpty()) ChatMessageItem(
-            ChatMessage("assistant", step.answer.orEmpty()),
+            ChatMessage("assistant", ResearchStep.answer(step).orEmpty()),
             onSpeak = {}, sourceLines = lines, showTimestamp = checkpointShowsChatTimestamp()
         )
-        if (step.discarded > 0) Text("حُذفت ${step.discarded} جمل غير موثّقة")
+        if (ResearchStep.discarded(step.citations) > 0) Text("حُذفت ${ResearchStep.discarded(step.citations)} جمل غير موثّقة")
         Spacer(Modifier.height(8.dp))
     }
 }

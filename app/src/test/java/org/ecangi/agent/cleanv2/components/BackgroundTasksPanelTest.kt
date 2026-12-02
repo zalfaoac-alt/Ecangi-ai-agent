@@ -1,21 +1,26 @@
 package org.ecangi.agent.cleanv2.components
 
-import org.ecangi.agent.iaaa.BackgroundTaskStore
-import org.ecangi.agent.iaaa.BackgroundTaskController
-import org.junit.Rule
-import org.junit.rules.TemporaryFolder
+import org.ecangi.agent.iaaa.execution.ExecutionStore
+import org.ecangi.agent.iaaa.execution.ResearchStep
+import org.ecangi.agent.iaaa.execution.ResearchTasks
+import org.ecangi.agent.iaaa.execution.TaskMachine
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class BackgroundTasksPanelTest {
     @get:Rule val folder = TemporaryFolder()
-    private fun task(state: BackgroundTaskStore.State) = BackgroundTaskStore.Task(
-        state.name, state, listOf(BackgroundTaskStore.Step("step", "synthetic instruction")))
+
+    private fun task(state: TaskMachine.State, goal: String = state.name) = ExecutionStore.Task(
+        state.name, goal, "", state,
+        listOf(ExecutionStore.Step("s1", goal, ResearchStep.TOOL, "{\"instruction\":\"$goal\"}", "check")))
 
     @Test fun incompletePanelExcludesCompletedAndCancelledTasks() {
-        val list = BackgroundTaskStore.State.values().map(::task)
-        assertEquals(setOf("QUEUED", "RUNNING", "PAUSED"),
-            incompleteTasks(list).map { it.id }.toSet())
+        val list = TaskMachine.State.values().map { task(it) }
+        assertEquals(TaskMachine.State.values().filter { it != TaskMachine.State.COMPLETED && it != TaskMachine.State.CANCELLED }
+            .map { it.name }.toSet(), incompleteTasks(list).map { it.id }.toSet())
         assertEquals(listOf("COMPLETED"), completedTasks(list).map { it.id })
         assertEquals(listOf("CANCELLED"), cancelledTasks(list).map { it.id })
     }
@@ -27,44 +32,22 @@ class BackgroundTasksPanelTest {
     }
 
     @Test fun backgroundWorkNeverLocksConversationInputOrNormalStop() {
-        val store = BackgroundTaskStore(folder.root)
-        val cancelled = mutableListOf<String>()
-        val scheduler = object : BackgroundTaskController.Scheduler {
-            override fun enqueue(taskId: String, append: Boolean) { }
-            override fun cancel(taskId: String) { cancelled += taskId }
-            override fun isActive(taskId: String) = true
-        }
-        val controller = BackgroundTaskController(store, scheduler)
-        val task = controller.create("step one\nstep two")
-        requireNotNull(store.begin(task.id, "worker-1"))
-        assertFalse(conversationBusy(false, controller.all()))
-        assertTrue(conversationBusy(true, controller.all()))
+        val running = listOf(task(TaskMachine.State.RUNNING))
+        assertFalse(conversationBusy(false, running))
+        assertTrue(conversationBusy(true, running))
         var normalStops = 0
         stopNormalConversation { normalStops++ }
         assertEquals(1, normalStops)
-        assertTrue(cancelled.isEmpty())
-        assertEquals(BackgroundTaskStore.State.RUNNING, store.get(task.id)!!.state)
     }
 
-    @Test fun cancelledTasksAreListedSeparatelyWithSavedCompletedSteps() {
-        val store = BackgroundTaskStore(folder.root) { 1_700_000_000_000L }
-        val task = store.create(listOf("original first line", "original second line"))
-        val first = requireNotNull(store.begin(task.id, "worker-1"))
-        val verified = BackgroundTaskStore.Verified(listOf(BackgroundTaskStore.Citation(
-            "First synthetic evidence statement.", "First synthetic evidence statement.",
-            "123e4567-e89b-12d3-a456-426614174000")), 0)
-        assertTrue(store.complete(task.id, "worker-1", first.id, verified))
-        requireNotNull(store.begin(task.id, "worker-2"))
-        assertTrue(store.cancel(task.id))
-        val persisted = BackgroundTaskStore(folder.root).list()
-        assertEquals(1, cancelledTasks(persisted).size)
-        assertTrue(incompleteTasks(persisted).isEmpty())
-        val saved = cancelledTasks(persisted).single()
-        assertEquals("original first line", saved.steps[0].instruction)
-        assertEquals("First synthetic evidence statement.", saved.steps[0].answer)
-        assertEquals(1_700_000_000_000L, saved.steps[0].completedAt)
-        assertEquals("original second line", saved.steps[1].instruction)
-        assertNull(saved.steps[1].answer)
+    @Test fun stoppedResearchTaskIsListedAsCancelledWithItsTitle() {
+        val store = ExecutionStore(File(folder.root, "tasks.json")) { 1_700_000_000_000L }
+        val created = ResearchTasks.create(store, "original first line\noriginal second line")
+        assertTrue(ResearchTasks.stop(store, created.id))
+        val cancelled = cancelledTasks(ResearchTasks.all(store))
+        assertEquals(1, cancelled.size)
+        assertEquals("original first line", taskTitle(cancelled.single()))
+        assertTrue(incompleteTasks(ResearchTasks.all(store)).isEmpty())
     }
 
     @Test fun stopFeedbackOnlyAppearsAfterSuccessfulStop() {
@@ -78,16 +61,6 @@ class BackgroundTasksPanelTest {
         assertEquals(first, completedAtLabel(1_700_000_000_000L))
         assertNotEquals(first, completedAtLabel(1_700_000_600_000L))
         assertNull(completedAtLabel(null))
-    }
-
-    @Test fun cancelledTaskHasTitleEvenBeforeAnyStepCompletes() {
-        val task = BackgroundTaskStore.Task("id", BackgroundTaskStore.State.CANCELLED,
-            listOf(BackgroundTaskStore.Step("s1", "First line of planned task"),
-                BackgroundTaskStore.Step("s2", "Second line")))
-        assertEquals("First line of planned task", taskTitle(task))
-        assertEquals(listOf(task), cancelledTasks(listOf(task)))
-        assertEquals(0, task.next)
-        assertTrue(task.steps.all { it.state == BackgroundTaskStore.StepState.PENDING })
     }
 
     @Test fun checkpointRendersCompletionTimeButNotChatTimestamp() {

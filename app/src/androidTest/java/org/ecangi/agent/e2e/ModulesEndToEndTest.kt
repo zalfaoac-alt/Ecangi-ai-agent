@@ -13,7 +13,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.cleanv2.CleanChatActivity
-import org.ecangi.agent.iaaa.BackgroundTaskStore
+import org.ecangi.agent.iaaa.execution.ExecutionStore
+import org.ecangi.agent.iaaa.execution.ResearchTasks
+import org.ecangi.agent.iaaa.execution.TaskMachine
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.modules.AgentModule
@@ -94,20 +96,15 @@ class ModulesEndToEndTest : InstrumentationBase() {
         val id = "fixture.persist.${System.nanoTime()}"
         registry().register(fixtureModule(id))
         assertTrue(registry().setEnabled(id, true, confirmed = true))
-        val store = BackgroundTaskStore(app.filesDir)
+        val store = ExecutionStore(java.io.File(app.filesDir, "execution/tasks.json"))
         val unique = "PERSIST-${System.nanoTime()}"
-        val task = store.create(listOf("$unique: verify checkpoint"))
-        val step = requireNotNull(store.begin(task.id, "fixture-worker"))
-        val citation = BackgroundTaskStore.Citation(FakeReadWebTool.TEXT_A,
-            FakeReadWebTool.TEXT_A, "123e4567-e89b-12d3-a456-426614174000")
-        assertTrue(store.complete(task.id, "fixture-worker", step.id,
-            BackgroundTaskStore.Verified(listOf(citation), 0)))
+        val task = ResearchTasks.create(store, "$unique: verify checkpoint")
         openModules()
         assertTrue(registry().isEnabled(id))
         EmulatorEvidence.capture("03_state_before_recreate")
         compose.activityRule.scenario.recreate()
         assertTrue(registry().isEnabled(id))
-        assertEquals(BackgroundTaskStore.State.COMPLETED, store.get(task.id)?.state)
+        assertEquals(TaskMachine.State.QUEUED, store.get(task.id)?.state)
         EmulatorEvidence.capture("04_activity_recreated")
         openModules()
         assertTrue(registry().isEnabled(id))

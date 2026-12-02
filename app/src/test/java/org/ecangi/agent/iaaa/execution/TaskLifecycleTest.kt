@@ -1,6 +1,5 @@
 package org.ecangi.agent.iaaa.execution
 
-import org.ecangi.agent.iaaa.BackgroundTaskStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -15,12 +14,6 @@ class TaskLifecycleTest {
         assertEquals(TaskPhase.GOAL_DONE, TaskLifecycle.ofPhone(TaskMachine.State.COMPLETED))
         assertTrue(TaskPhase.GOAL_DONE.terminal && TaskPhase.FAILED.terminal && TaskPhase.CANCELLED.terminal)
         assertFalse(TaskPhase.RUNNING.terminal)
-    }
-
-    @Test fun backgroundAndPhoneAgreeOnWhatCompletedMeans() {
-        assertEquals(TaskLifecycle.ofPhone(TaskMachine.State.COMPLETED), TaskLifecycle.ofBackground(BackgroundTaskStore.State.COMPLETED))
-        assertEquals(TaskPhase.WAITING_OWNER, TaskLifecycle.ofBackground(BackgroundTaskStore.State.PAUSED))
-        assertEquals(TaskPhase.CANCELLED, TaskLifecycle.ofBackground(BackgroundTaskStore.State.CANCELLED))
     }
 
     @Test fun voiceStatesMapAndAnUnknownNameIsRefused() {

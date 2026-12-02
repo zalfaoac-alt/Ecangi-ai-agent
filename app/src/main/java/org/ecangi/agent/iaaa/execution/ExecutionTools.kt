@@ -54,15 +54,18 @@ object ExecutionTools {
     }
 
     fun executor(context: Context, task: ExecutionStore.Task, attended: Boolean): StepExecutor = { name, args: JSONObject ->
-        val tool = pick(available(context), name)
-        val before = task.steps.take(task.next).filter { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED || it.state == ExecutionStore.StepState.PARTIAL }.map { it.tool }
-        if (tool == null) false to "UNKNOWN_TOOL: $name is not available (module off?)"
-        else if (!writeAllowed(name, task.ownerText, before)) false to ScreenPolicy.error("PERMISSION_DENIED",
-            "The owner's own words did not ask for this write, or something untrusted was read before it.")
+        if (name == ResearchStep.TOOL) true to ResearchStep.run(context, ResearchStep.prompt(task.steps.take(task.next), args.optString("instruction")))
         else {
-            val owner = PhoneIntents.Owner(task.ownerText)
-            val ctx = if (attended) owner else owner + PhoneIntents.Unattended
-            true to withContext(ctx) { tool.execute(args) }
+            val tool = pick(available(context), name)
+            val before = task.steps.take(task.next).filter { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED || it.state == ExecutionStore.StepState.PARTIAL }.map { it.tool }
+            if (tool == null) false to "UNKNOWN_TOOL: $name is not available (module off?)"
+            else if (!writeAllowed(name, task.ownerText, before)) false to ScreenPolicy.error("PERMISSION_DENIED",
+                "The owner's own words did not ask for this write, or something untrusted was read before it.")
+            else {
+                val owner = PhoneIntents.Owner(task.ownerText)
+                val ctx = if (attended) owner else owner + PhoneIntents.Unattended
+                true to withContext(ctx) { tool.execute(args) }
+            }
         }
     }
 }

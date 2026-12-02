@@ -20,6 +20,8 @@ object ExecutionPolicy {
         "web_search" to Level.READ, "read_web_page" to Level.READ, "arithmetic" to Level.READ, "get_time" to Level.READ,
         "recall" to Level.READ, "read_saved_file" to Level.READ, "read_document" to Level.READ,
         "save_to_file" to Level.FREE, "remember" to Level.FREE,
+        // Research reads public pages only (it cannot change anything): no button, may run with nobody watching.
+        ResearchStep.TOOL to Level.READ,
         "forget" to Level.PER_OPERATION)
 
     /** null = unknown tool: refused when the plan is checked. */
