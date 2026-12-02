@@ -30,7 +30,8 @@ enum class LongTaskAction(val label: String) {
 
 /** [unproven] = a finished task without independent proof that he has not confirmed (tasks after it wait — T7-002). */
 fun longTaskActions(state: State, unproven: Boolean = false): List<LongTaskAction> = when {
-    state == State.AWAITING_CONFIRMATION || state == State.COMPLETED && unproven -> listOf(LongTaskAction.CONFIRM, LongTaskAction.DELETE)
+    state == State.AWAITING_CONFIRMATION -> listOf(LongTaskAction.CONFIRM, LongTaskAction.CANCEL)   // he can always stop it
+    state == State.COMPLETED && unproven -> listOf(LongTaskAction.CONFIRM, LongTaskAction.DELETE)
     state == State.WAITING_FOR_APPROVAL -> listOf(LongTaskAction.APPROVE, LongTaskAction.DENY)
     state == State.OUTCOME_UNKNOWN -> listOf(LongTaskAction.HAPPENED, LongTaskAction.NOT_HAPPENED, LongTaskAction.CANCEL)
     state == State.PAUSED -> listOf(LongTaskAction.RESUME, LongTaskAction.CANCEL)

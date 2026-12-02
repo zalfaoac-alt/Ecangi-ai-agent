@@ -56,7 +56,7 @@ class TaskOrderTest {
         val a = t("a", State.AWAITING_CONFIRMATION).copy(steps = listOf(unproven)); val b = t("b", deps = listOf("a"))
         assertFalse(TaskOrder.ready(b, listOf(a, b)))
         assertEquals(listOf("a"), TaskOrder.awaitingConfirmation(b, listOf(a, b)).map { it.id })
-        assertTrue(TaskOrder.ready(b, listOf(a.copy(resultConfirmed = true), b)))
+        assertTrue(TaskOrder.ready(b, listOf(a.copy(state = State.COMPLETED, resultConfirmed = true), b)))   // accepted: COMPLETED
         assertTrue(TaskOrder.ready(b, listOf(t("a", State.COMPLETED), b)))   // no unproven step
     }
 }
