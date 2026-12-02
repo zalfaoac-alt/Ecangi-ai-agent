@@ -81,6 +81,29 @@ class TaskRunnerTest {
         assertEquals(1, executed.get())
     }
 
+    @Test fun pauseAndResumeCannotReleaseAnActiveWriteLease() = runBlocking {
+        val id = queued("save_to_file")
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val finish = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val first = async {
+            TaskRunner.advance(store, id, "first", present) { _, _ ->
+                started.complete(Unit)
+                finish.await()
+                savedOk
+            }
+        }
+        started.await()
+        try {
+            assertNull(store.apply(id, TaskMachine.Event.PAUSE))
+            assertNull(store.apply(id, TaskMachine.Event.RESUME))
+            assertEquals("first", store.get(id)!!.lease)
+            assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "second", present, exec()))
+        } finally {
+            finish.complete(Unit)
+        }
+        assertEquals(Outcome.COMPLETED, first.await())
+    }
+
     @Test fun stopPausesAndOnlyHisResumeContinues() = runBlocking {
         val id = queued("web_search")
         assertEquals(Outcome.PAUSED, TaskRunner.advance(store, id, "w", present.copy(stopped = true), exec()))

@@ -118,6 +118,10 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@synchronized null
         if (event == Event.START && !TaskOrder.ready(list[i], list)) return@synchronized null
         if (!guard(list[i])) return@synchronized null   // e.g. the step is no longer this worker's (lease)
+        // A UI pause must not release the lease of an action that could still change the phone.
+        // The runner alone settles an interrupted consequential operation as OUTCOME_UNKNOWN.
+        if (event == Event.PAUSE && list[i].state == State.RUNNING &&
+            list[i].current?.let { ExecutionPolicy.consequential(it.tool) } == true) return@synchronized null
         val moved = move(edit(list[i]), event, detail, from = list[i].state) ?: return@synchronized null
         list[i] = moved; write(list); moved
     }

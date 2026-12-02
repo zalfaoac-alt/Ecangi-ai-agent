@@ -99,7 +99,10 @@ fun LongTasksDialog(onClose: () -> Unit) {
                 LongTaskAction.DENY -> store.apply(task.id, Event.DENIED, "refused by the owner")
                 LongTaskAction.HAPPENED -> TaskRunner.resolveUnknown(store, task.id, happened = true)
                 LongTaskAction.NOT_HAPPENED -> TaskRunner.resolveUnknown(store, task.id, happened = false)   // asks his approval again before running
-                LongTaskAction.PAUSE -> store.apply(task.id, Event.PAUSE, "paused by the owner")
+                LongTaskAction.PAUSE -> {
+                    if (store.apply(task.id, Event.PAUSE, "paused by the owner") == null)
+                        error("الخطوة الحالية قيد التنفيذ؛ لم تُوقف المهمة مؤقتاً.")
+                }
                 LongTaskAction.RESUME -> store.apply(task.id, Event.RESUME, "resumed by the owner")
                 LongTaskAction.CANCEL -> store.apply(task.id, Event.CANCEL, "cancelled by the owner")
                 LongTaskAction.DELETE -> if (!store.delete(task.id)) problem = "لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها، أو هي دليل الخطة الحالية لهدف."

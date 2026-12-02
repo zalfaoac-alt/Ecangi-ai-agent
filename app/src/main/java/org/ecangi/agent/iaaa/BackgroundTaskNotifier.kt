@@ -18,6 +18,13 @@ class BackgroundTaskNotifier(private val context: Context) {
         const val STOP_ACTION = "org.ignacio.aiagent.STOP_BACKGROUND_TASK"
         const val EXTRA_TASK_ID = "background_task_id"
         const val STOPPED_TIMEOUT_MILLIS = 5_000L
+        enum class ResultKind { COMPLETE, FAILED, PAUSED }
+        fun resultText(kind: ResultKind): String = when (kind) {
+            ResultKind.COMPLETE -> "اكتمل البحث الخلفي. افتح إيجل للاطلاع على النتيجة."
+            ResultKind.FAILED -> "تعذّر إكمال البحث الخلفي. افتح إيجل للمراجعة."
+            ResultKind.PAUSED -> "توقّف البحث مؤقتاً. يمكنك استئنافه من إيجل."
+        }
+        fun resultIdentifier(taskId: String): Int = identifier(taskId + ":result")
         fun stoppedIdentifier(taskId: String): Int = identifier(taskId + ":stopped")
         fun shouldConfirmStop(stopped: Boolean) = stopped
         fun canNotify(permissionGranted: Boolean) = permissionGranted
@@ -45,6 +52,7 @@ class BackgroundTaskNotifier(private val context: Context) {
             .setContentIntent(launch).setOnlyAlertOnce(true).setOngoing(false)
             .addAction(Notification.Action.Builder(null, "إيقاف", stop).build())
             .build()
+        manager.cancel(resultIdentifier(taskId))
         manager.notify(identifier(taskId), notification)
         return true
     }
@@ -65,6 +73,25 @@ class BackgroundTaskNotifier(private val context: Context) {
             .setTimeoutAfter(STOPPED_TIMEOUT_MILLIS)
             .build()
         manager.notify(stoppedIdentifier(taskId), notification)
+        return true
+    }
+
+    /** Status only: never copy the query, sources, filenames or exception text into a notification. */
+    fun showOutcome(taskId: String, kind: ResultKind): Boolean {
+        clear(taskId)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle tasks", NotificationManager.IMPORTANCE_LOW))
+        val launch = PendingIntent.getActivity(context, resultIdentifier(taskId),
+            Intent(context, CleanChatActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val notification = Notification.Builder(context, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_popup_sync)
+            .setContentTitle("Eagle")
+            .setContentText(resultText(kind))
+            .setContentIntent(launch)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setAutoCancel(true).build()
+        manager.notify(resultIdentifier(taskId), notification)
         return true
     }
 

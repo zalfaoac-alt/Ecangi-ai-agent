@@ -99,9 +99,10 @@ class BackgroundTaskStore(
     }
 
     /** Only verified, explicitly delimited sentence fields are durably persisted. */
-    fun complete(id: String, workId: String, stepId: String, result: Verified): Boolean =
+    fun complete(id: String, workId: String, stepId: String, result: Verified,
+                 canCommit: () -> Boolean = { true }): Boolean =
         update(id) { task ->
-            if (task.state != State.RUNNING || task.lease != workId ||
+            if (!canCommit() || task.state != State.RUNNING || task.lease != workId ||
                 task.next !in task.steps.indices || task.steps[task.next].id != stepId ||
                 task.steps[task.next].state != StepState.RUNNING) return@update task to false
             val last = task.next + 1 == task.steps.size
@@ -123,6 +124,14 @@ class BackgroundTaskStore(
         if (!legal(mState(task.state), TaskMachine.Event.PAUSE, TaskMachine.State.PAUSED) || task.lease != workId) return@update task to false
         task.copy(state = State.PAUSED, lease = null,
             errorCode = code.take(80)) to true
+    } ?: false
+
+    /** Global Stop is a pause, not deletion. An obsolete worker cannot pause somebody else's step. */
+    fun pauseForOwnerStop(id: String, workId: String, expectedStepId: String?): Boolean = update(id) { task ->
+        if ((task.state != State.QUEUED && (task.state != State.RUNNING || task.lease != workId)) ||
+            (expectedStepId != null && task.steps.getOrNull(task.next)?.id != expectedStepId))
+            return@update task to false
+        task.copy(state = State.PAUSED, lease = null, errorCode = "STOPPED_BY_OWNER") to true
     } ?: false
 
     fun resume(id: String): Boolean = update(id) { task ->

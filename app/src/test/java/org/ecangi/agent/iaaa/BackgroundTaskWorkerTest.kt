@@ -18,6 +18,38 @@ class BackgroundTaskWorkerTest {
         JSONObject().put("text", text)
             .put("quote", quote ?: JSONObject.NULL).put("sourceId", sourceId ?: JSONObject.NULL)
 
+    @Test fun globalStopBeforeWorkPreventsExecutionAndPersistsPause() = runBlocking {
+        val task = store().create(listOf("one"))
+        val outcome = BackgroundTaskWorker.advanceOne(store(), task.id, "worker", task.steps[0].id,
+            isOwnerStopped = { true }) { error("stopped work ran") }
+        assertEquals(BackgroundTaskWorker.Companion.Outcome.OWNER_STOPPED, outcome)
+        assertEquals(BackgroundTaskStore.State.PAUSED, store().get(task.id)!!.state)
+    }
+
+    @Test fun globalStopAfterResultDoesNotPublishTheCheckpoint() = runBlocking {
+        val task = store().create(listOf("one", "two"))
+        var stopped = false
+        val outcome = BackgroundTaskWorker.advanceOne(store(), task.id, "worker", task.steps[0].id,
+            isOwnerStopped = { stopped }) {
+            stopped = true
+            proof("late result")
+        }
+        assertEquals(BackgroundTaskWorker.Companion.Outcome.OWNER_STOPPED, outcome)
+        val persisted = store().get(task.id)!!
+        assertEquals(BackgroundTaskStore.State.PAUSED, persisted.state)
+        assertEquals(0, persisted.next)
+        assertNull(persisted.steps[0].answer)
+    }
+
+    @Test fun stoppedStaleWorkerCannotPauseTheNextStep() = runBlocking {
+        val task = store().create(listOf("one", "two"))
+        BackgroundTaskWorker.advanceOne(store(), task.id, "first", task.steps[0].id) { proof("one") }
+        val outcome = BackgroundTaskWorker.advanceOne(store(), task.id, "stale", task.steps[0].id,
+            isOwnerStopped = { true }) { error("obsolete work ran") }
+        assertEquals(BackgroundTaskWorker.Companion.Outcome.SKIPPED, outcome)
+        assertEquals(BackgroundTaskStore.State.QUEUED, store().get(task.id)!!.state)
+    }
+
     @Test fun workerAdvancesOneCheckpointAtATime() = runBlocking {
         val task = store().create(listOf("one", "two", "three"))
         val seen = mutableListOf<String>()

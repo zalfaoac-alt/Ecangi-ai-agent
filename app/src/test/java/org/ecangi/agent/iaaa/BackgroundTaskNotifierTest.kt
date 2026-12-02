@@ -35,6 +35,14 @@ class BackgroundTaskNotifierTest {
         assertTrue(BackgroundTaskNotifier.shouldConfirmStop(true))
     }
 
+    @Test fun finalStatusesAreDistinctAndDoNotReuseProgressOrStopIdentity() {
+        val task = "test-task"
+        val names = BackgroundTaskNotifier.Companion.ResultKind.values()
+        assertEquals(3, names.map { BackgroundTaskNotifier.resultText(it) }.toSet().size)
+        assertNotEquals(BackgroundTaskNotifier.identifier(task), BackgroundTaskNotifier.resultIdentifier(task))
+        assertNotEquals(BackgroundTaskNotifier.stoppedIdentifier(task), BackgroundTaskNotifier.resultIdentifier(task))
+    }
+
     @Test fun idForTaskIsStableAcrossCalls() {
         val id = "123e4567-e89b-12d3-a456-426614174000"
         assertEquals(BackgroundTaskNotifier.identifier(id), BackgroundTaskNotifier.identifier(id))
