@@ -259,8 +259,9 @@ class MainActivity : Activity() {
                 taskLine = tasks.filter { it.state == TaskMachine.State.RUNNING || it.state == TaskMachine.State.QUEUED }
                     .joinToString("\n") { "مهمة قيد التنفيذ: " + it.goal.take(60) }
                 val waiting = tasks.firstOrNull { it.state == TaskMachine.State.WAITING_FOR_APPROVAL }
-                if (waiting != null && waiting.id != shownTaskId) {
-                    shownTaskId = waiting.id
+                val key = waiting?.let { it.id + ":" + it.next }
+                if (waiting != null && key != shownTaskId) {
+                    shownTaskId = key
                     val dialog = AlertDialog.Builder(this@MainActivity).setTitle("موافقة على خطوة من مهمة")
                         .setMessage(approvalLine(waiting))
                         .setPositiveButton("موافقة") { _, _ -> scope.launch { withContext(Dispatchers.IO) {
