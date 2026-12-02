@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.CancellationException
+import org.ecangi.agent.iaaa.execution.StepVerifier
 import org.json.JSONArray
 import org.json.JSONObject
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
@@ -218,7 +219,8 @@ class NativeToolOrchestrator(
                 totalToolCalls++
                 observations.add(record)
                 policy.observe(call.name, record)
-                if (call.name == requireTool && record.success) requiredSucceeded = true
+                // Corrective B02: a tool succeeded only when its own output proves it (the one result contract).
+                if (call.name == requireTool && StepVerifier.verify(call.name, record.success, record.output).ok) requiredSucceeded = true
                 val outputLimit = if (call.name == "read_web_page") 64_000 else 8_000
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.id)
                     .put("content", JSONObject().put("success", record.success)
@@ -267,7 +269,7 @@ class NativeToolOrchestrator(
         val registry = activeModules()
         val owner = registry?.ownerOfTool(call.name)
         val record = executeAuthorizedTool(call, policy)
-        if (owner != null) registry.recordToolAction(owner, record.success,
+        if (owner != null) registry.recordToolAction(owner, StepVerifier.verify(call.name, record.success, record.output).ok,
             denied = record.output in setOf("FORBIDDEN", "UNKNOWN_TOOL", "MODULE_DISABLED",
                 "APPROVAL_REQUIRED_OR_DENIED", ActionPolicy.URL_NOT_ALLOWED) || org.ecangi.agent.iaaa.governance.ActionGate.isRefusal(record.output))
         return record

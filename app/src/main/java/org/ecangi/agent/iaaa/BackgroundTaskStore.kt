@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.iaaa.execution.TaskMachine
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -77,9 +78,18 @@ class BackgroundTaskStore(
         it.state == State.PAUSED || it.state == State.QUEUED || it.state == State.RUNNING
     }
 
+    /**
+     * One rule set for every task engine (corrective F02/F07): a move is allowed here only when the phone's task
+     * machine allows the same move. The research store keeps its own storage; the transitions are not its own.
+     */
+    private fun legal(from: TaskMachine.State, event: TaskMachine.Event, to: TaskMachine.State): Boolean =
+        TaskMachine.next(from, event) == to
+    private fun mState(s: State) = TaskMachine.State.valueOf(s.name)
+
     fun begin(id: String, workId: String, expectedStepId: String? = null): Step? = update(id) { task ->
-        if (task.state == State.CANCELLED || task.state == State.COMPLETED ||
-            task.state == State.PAUSED || task.next !in task.steps.indices ||
+        val startable = legal(mState(task.state), TaskMachine.Event.START, TaskMachine.State.RUNNING) ||
+            (task.state == State.RUNNING && task.lease == workId)   // the same worker taking its own step again
+        if (!startable || task.next !in task.steps.indices ||
             (task.lease != null && task.lease != workId)) return@update task to null
         if (expectedStepId != null && task.steps[task.next].id != expectedStepId)
             return@update task to null
@@ -94,6 +104,12 @@ class BackgroundTaskStore(
             if (task.state != State.RUNNING || task.lease != workId ||
                 task.next !in task.steps.indices || task.steps[task.next].id != stepId ||
                 task.steps[task.next].state != StepState.RUNNING) return@update task to false
+            val last = task.next + 1 == task.steps.size
+            // Last step: the whole task is checked (RUNNING→VERIFYING→COMPLETED); otherwise the next step waits (→QUEUED).
+            val lawful = if (last) legal(TaskMachine.State.RUNNING, TaskMachine.Event.ALL_DONE, TaskMachine.State.VERIFYING) &&
+                legal(TaskMachine.State.VERIFYING, TaskMachine.Event.VERIFIED, TaskMachine.State.COMPLETED)
+                else legal(TaskMachine.State.RUNNING, TaskMachine.Event.STEP_DONE, TaskMachine.State.QUEUED)
+            if (!lawful) return@update task to false
             val steps = task.steps.toMutableList()
             steps[task.next] = steps[task.next].copy(
                 state = StepState.COMPLETED, citations = result.citations,
@@ -104,26 +120,25 @@ class BackgroundTaskStore(
         } ?: false
 
     fun pause(id: String, workId: String, code: String): Boolean = update(id) { task ->
-        if (task.state != State.RUNNING || task.lease != workId) return@update task to false
+        if (!legal(mState(task.state), TaskMachine.Event.PAUSE, TaskMachine.State.PAUSED) || task.lease != workId) return@update task to false
         task.copy(state = State.PAUSED, lease = null,
             errorCode = code.take(80)) to true
     } ?: false
 
     fun resume(id: String): Boolean = update(id) { task ->
-        if (task.state != State.PAUSED) return@update task to false
+        if (!legal(mState(task.state), TaskMachine.Event.RESUME, TaskMachine.State.QUEUED)) return@update task to false
         task.copy(state = State.QUEUED, lease = null, errorCode = null) to true
     } ?: false
 
     /** Called only after Scheduler.isActive reports no active unique WorkManager work. */
     fun reclaimDeadLease(id: String, expectedLease: String?): Boolean = update(id) { task ->
-        if (task.state != State.RUNNING || task.lease != expectedLease)
+        if (!legal(mState(task.state), TaskMachine.Event.LEASE_LOST, TaskMachine.State.QUEUED) || task.lease != expectedLease)
             return@update task to false
         task.copy(state = State.QUEUED, lease = null, errorCode = null) to true
     } ?: false
 
     fun cancel(id: String): Boolean = update(id) { task ->
-        if (task.state == State.CANCELLED || task.state == State.COMPLETED)
-            return@update task to false
+        if (!legal(mState(task.state), TaskMachine.Event.CANCEL, TaskMachine.State.CANCELLED)) return@update task to false
         task.copy(state = State.CANCELLED, lease = null) to true
     } ?: false
 
