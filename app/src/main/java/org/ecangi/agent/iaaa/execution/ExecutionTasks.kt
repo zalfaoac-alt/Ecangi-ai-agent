@@ -90,7 +90,7 @@ object ExecutionTasks {
                 val here = present()
                 if (!here) break
                 val env = TaskRunner.Env(attended = here, stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
-                if (TaskRunner.advance(store, taskId, "attended", env, ExecutionTools.executor(app, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
+                if (TaskRunner.advanceUntilStop(store, taskId, "attended", env, ExecutionTools.executor(app, t, attended = here)) != TaskRunner.Outcome.STEP_DONE) break
             }
             store.get(taskId)?.let { notify(app, it) }
         }
@@ -104,8 +104,9 @@ object ExecutionTasks {
         State.AWAITING_CONFIRMATION -> "انتهت مهمة «${t.goal.take(60)}»؛ بعض خطواتها لم تُثبت نتيجتها، وتنتظر تأكيدك للنتيجة (التفاصيل في التطبيق)."
 
         State.FAILED -> "توقفت مهمة «${t.goal.take(60)}»: ${t.steps.count { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }} من ${t.steps.size} خطوات تمّت. افتح إيجل لترى السبب."
-        State.CANCELLED -> if (t.goalId.isBlank() || t.dependsOn.isEmpty()) null
+        State.CANCELLED -> if (t.goalId.isBlank() || t.dependsOn.isEmpty()) "تم إلغاء المهمة. افتح إيجل للتفاصيل."
             else "مهمة «${t.goal.take(60)}» لم تبدأ لأن مهمة قبلها في الهدف نفسه لم تكتمل. اطلب من إيجل خطة جديدة للهدف."
+        State.WAITING_FOR_RESOURCE -> "مهمة بانتظار مورد لازم. افتح إيجل للتفاصيل."
         State.PAUSED -> "مهمة «${t.goal.take(60)}» متوقفة (Stop)."
         State.OUTCOME_UNKNOWN -> "مهمة «${t.goal.take(60)}»: انقطعت خطوة «${t.current?.title.orEmpty()}» أثناء تنفيذها. لن أعيدها وحدي — افتح إيجل وقل لي إن حصلت."
         else -> null
@@ -116,14 +117,24 @@ object ExecutionTasks {
     }
 
     fun notifyText(context: Context, key: String, text: String) {
-        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        postPrivateTaskMessage(context, key.hashCode() and Int.MAX_VALUE, CHANNEL, "Eagle long tasks",
+            NotificationManager.IMPORTANCE_DEFAULT, text)
+    }
+
+    /** Shared final/status notification transport for both kinds of persistent task. */
+    internal fun postPrivateTaskMessage(context: Context, notificationId: Int, channel: String, channelTitle: String,
+                                        importance: Int, text: String): Boolean {
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle long tasks", NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(context, key.hashCode(), Intent(context, CleanChatActivity::class.java),
+        manager.createNotificationChannel(NotificationChannel(channel, channelTitle, importance))
+        val open = PendingIntent.getActivity(context, notificationId, Intent(context, CleanChatActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        manager.notify(key.hashCode() and Int.MAX_VALUE, Notification.Builder(context, CHANNEL)
+        manager.notify(notificationId, Notification.Builder(context, channel)
             .setSmallIcon(android.R.drawable.ic_popup_sync).setContentTitle("Eagle").setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text)).setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(Notification.Builder(context, channel).setSmallIcon(android.R.drawable.ic_popup_sync)
+                .setContentTitle("Eagle").setContentText("تحديث بشأن مهمة. افتح إيجل.").build())
             .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build())
+        return true
     }
 }

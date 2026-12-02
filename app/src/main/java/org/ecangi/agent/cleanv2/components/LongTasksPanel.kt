@@ -97,15 +97,21 @@ fun LongTasksDialog(onClose: () -> Unit) {
                         val here = org.ecangi.agent.iaaa.execution.AppPresence.here()   // R02: checked before every step
                         if (!here) break
                         val env = TaskRunner.Env(attended = here, stopped = ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
-                        if (TaskRunner.advance(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = here)) != TaskRunner.Outcome.STEP_DONE) break
+                        if (TaskRunner.advanceUntilStop(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = here)) != TaskRunner.Outcome.STEP_DONE) break
                     }
+                    store.get(task.id)?.let { ExecutionTasks.notify(context, it) }
                 }
                 LongTaskAction.DENY -> store.apply(task.id, Event.DENIED, "refused by the owner")
                 LongTaskAction.HAPPENED -> TaskRunner.resolveUnknown(store, task.id, happened = true)
                 LongTaskAction.NOT_HAPPENED -> TaskRunner.resolveUnknown(store, task.id, happened = false)   // asks his approval again before running
-                LongTaskAction.PAUSE -> store.apply(task.id, Event.PAUSE, "paused by the owner")
+                LongTaskAction.PAUSE -> {
+                    if (store.apply(task.id, Event.PAUSE, "paused by the owner") == null)
+                        error("الخطوة الحالية قيد التنفيذ؛ لم تُوقف المهمة مؤقتاً.")
+                }
                 LongTaskAction.RESUME -> store.apply(task.id, Event.RESUME, "resumed by the owner")
-                LongTaskAction.CANCEL -> store.apply(task.id, Event.CANCEL, "cancelled by the owner")
+                LongTaskAction.CANCEL -> if (TaskRunner.cancel(store, task.id)) {
+                    store.get(task.id)?.let { ExecutionTasks.notify(context, it) }
+                }
                 LongTaskAction.DELETE -> if (!store.delete(task.id)) problem = "لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها، أو هي دليل الخطة الحالية لهدف."
                 LongTaskAction.CONFIRM -> TaskRunner.acceptResult(store, task.id)   // B03: he accepts a result without proof
             }

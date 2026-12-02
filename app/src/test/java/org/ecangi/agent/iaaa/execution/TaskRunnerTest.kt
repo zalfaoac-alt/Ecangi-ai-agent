@@ -81,6 +81,72 @@ class TaskRunnerTest {
         assertEquals(1, executed.get())
     }
 
+    @Test fun pauseAndResumeCannotReleaseAnActiveWriteLease() = runBlocking {
+        val id = queued("save_to_file")
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val finish = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val first = async {
+            TaskRunner.advance(store, id, "first", present) { _, _ ->
+                started.complete(Unit)
+                finish.await()
+                savedOk
+            }
+        }
+        started.await()
+        try {
+            assertNull(store.apply(id, TaskMachine.Event.PAUSE))
+            assertNull(store.apply(id, TaskMachine.Event.RESUME))
+            assertEquals("first", store.get(id)!!.lease)
+            assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "second", present, exec()))
+        } finally {
+            finish.complete(Unit)
+        }
+        assertEquals(Outcome.COMPLETED, first.await())
+    }
+
+    @Test fun singleTaskCancelInterruptsActiveStepWithoutCompletingIt() = runBlocking {
+        val id = queued("save_to_file")
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val cleanup = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val operation = async {
+            TaskRunner.advance(store, id, "writer", present) { _, _ ->
+                started.complete(Unit)
+                try { kotlinx.coroutines.awaitCancellation() } finally { cleanup.complete(Unit) }
+            }
+        }
+        started.await()
+        try {
+            assertTrue(TaskRunner.cancel(store, id))
+            kotlinx.coroutines.withTimeout(1000) { cleanup.await() }
+            assertEquals(Outcome.NOTHING, operation.await())
+            assertEquals(State.CANCELLED, store.get(id)!!.state)
+            assertEquals(0, store.get(id)!!.next)
+        } finally { operation.cancel() }
+    }
+
+    @Test fun globalStopInterruptsAnActiveWriteAndForbidsBlindReplay() = runBlocking {
+        val policy = org.ecangi.agent.iaaa.screen.ScreenPolicy
+        policy.resume(byOwner = true)
+        val id = queued("save_to_file")
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val operation = async {
+            TaskRunner.advanceUntilStop(store, id, "writer", present) { _, _ ->
+                started.complete(Unit)
+                kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        try {
+            started.await()
+            policy.stopAll(byOwner = true)
+            assertEquals(Outcome.UNKNOWN, kotlinx.coroutines.withTimeout(1000) { operation.await() })
+            assertEquals(State.OUTCOME_UNKNOWN, store.get(id)!!.state)
+            assertNull(store.apply(id, TaskMachine.Event.RESUME))
+        } finally {
+            operation.cancel()
+            policy.resume(byOwner = true)
+        }
+    }
+
     @Test fun stopPausesAndOnlyHisResumeContinues() = runBlocking {
         val id = queued("web_search")
         assertEquals(Outcome.PAUSED, TaskRunner.advance(store, id, "w", present.copy(stopped = true), exec()))

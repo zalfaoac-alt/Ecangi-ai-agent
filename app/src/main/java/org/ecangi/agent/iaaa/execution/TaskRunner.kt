@@ -1,6 +1,15 @@
 package org.ecangi.agent.iaaa.execution
 
 import org.ecangi.agent.iaaa.execution.ExecutionStore.StepState
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import java.util.concurrent.ConcurrentHashMap
 import org.ecangi.agent.iaaa.execution.TaskMachine.Event
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.json.JSONObject
@@ -19,11 +28,30 @@ object TaskRunner {
     enum class Outcome { NOTHING, STEP_DONE, WAITING_APPROVAL, RETRY_LATER, WAITING_RESOURCE, PAUSED, COMPLETED, AWAITING_CONFIRMATION, FAILED, UNKNOWN }
     data class Env(val attended: Boolean, val stopped: Boolean, val now: Long, val jitter: Double = 0.0)
 
+    private val activeSteps = ConcurrentHashMap<String, Job>()
+
+    /** Persist an explicit task cancellation first; this does not stop other tasks or undo an effect. */
+    fun cancel(store: ExecutionStore, id: String): Boolean {
+        if (store.apply(id, Event.CANCEL, "cancelled by the owner") == null) return false
+        activeSteps[id]?.cancel(CancellationException("Task cancelled by the owner"))
+        return true
+    }
+
+    suspend fun advanceUntilStop(store: ExecutionStore, id: String, workerId: String, env: Env,
+                                 executor: StepExecutor): Outcome =
+        ScreenPolicy.withTaskStop(onStop = {
+            when (store.get(id)?.state) {
+                State.OUTCOME_UNKNOWN -> Outcome.UNKNOWN
+                State.PAUSED -> Outcome.PAUSED
+                else -> advance(store, id, workerId, env.copy(stopped = true), executor)
+            }
+        }) { isStopped -> advance(store, id, workerId, env.copy(stopped = env.stopped || isStopped()), executor) }
+
     suspend fun advance(store: ExecutionStore, id: String, workerId: String, env: Env, executor: StepExecutor): Outcome {
         var task = store.get(id) ?: return Outcome.NOTHING
         if (!TaskOrder.ready(task, store.all())) return Outcome.NOTHING
         if (task.state.terminal) return Outcome.NOTHING
-        if (env.stopped) return if (store.apply(id, Event.PAUSE, "STOPPED_BY_OWNER") { it.copy(lease = null) } != null) Outcome.PAUSED else Outcome.NOTHING
+        if (env.stopped) return if (store.apply(id, Event.PAUSE, "STOPPED_BY_OWNER", guard = { it == task }) { it.copy(lease = null) } != null) Outcome.PAUSED else Outcome.NOTHING
         if (task.state == State.RETRYING) {
             if ((task.retryAt ?: 0) > env.now) return Outcome.RETRY_LATER
             task = store.apply(id, Event.RETRY_DUE) { it.copy(retryAt = null) } ?: return Outcome.NOTHING
@@ -43,8 +71,26 @@ object TaskRunner {
         val attempts = started.current!!.attempts
 
         val (success, output) = try {
-            executor(step.tool, runCatching { JSONObject(step.args) }.getOrDefault(JSONObject()))
-        } catch (e: kotlinx.coroutines.CancellationException) {
+            val outcome = coroutineScope {
+                val operation = async(start = CoroutineStart.LAZY) {
+                    val latest = store.get(id)
+                    if (latest == null || latest.state != State.RUNNING || latest.lease != workerId ||
+                        latest.current?.id != step.id) throw CancellationException("No longer owns this step")
+                    executor(step.tool, runCatching { JSONObject(step.args) }.getOrDefault(JSONObject()))
+                }
+                if (activeSteps.putIfAbsent(id, operation) != null) {
+                    operation.cancel()
+                    throw CancellationException("Another step is still active")
+                }
+                try { operation.await() } finally { activeSteps.remove(id, operation) }
+            }
+            currentCoroutineContext().ensureActive()
+            outcome
+        } catch (e: CancellationException) {
+            if (store.get(id)?.state == State.CANCELLED) {
+                currentCoroutineContext().ensureActive()
+                return Outcome.NOTHING
+            }
             // Stopped mid-step: a reading step is simply taken again; a step that changes something may already have
             // acted, so it is marked "outcome unknown" and never repeated on its own (he checks and decides).
             interrupted(store, id, step, workerId, "interrupted mid-step")

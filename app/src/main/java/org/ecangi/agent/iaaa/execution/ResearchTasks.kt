@@ -27,8 +27,8 @@ object ResearchTasks {
     fun all(store: ExecutionStore): List<ExecutionStore.Task> = store.all().filter(::isResearch)
 
     /** His Stop: nothing more runs; steps already done are kept. */
-    fun stop(store: ExecutionStore, id: String): Boolean =
-        store.apply(id, Event.CANCEL, "stopped by the owner") != null
+    /** Interrupts a step that is running right now (TaskRunner.cancel), then records the stop. */
+    fun stop(store: ExecutionStore, id: String): Boolean = TaskRunner.cancel(store, id)
 
     fun resume(store: ExecutionStore, id: String): Boolean =
         store.apply(id, Event.RESUME, "resumed by the owner") != null
