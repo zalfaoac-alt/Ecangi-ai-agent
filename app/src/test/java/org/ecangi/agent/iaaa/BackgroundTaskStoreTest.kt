@@ -184,4 +184,18 @@ class BackgroundTaskStoreTest {
         assertNull(store().get(first.id))
         assertEquals(other.id, store().list().single().id)
     }
+
+    /** Corrective F02/F07: the research store refuses any move the shared task table refuses. */
+    @Test fun movesTheSharedTableRefusesAreRefusedHere() {
+        val s = store()
+        val task = s.create(listOf("only"))
+        assertFalse(s.pause(task.id, "w", "x"))      // queued → paused is not a move
+        assertFalse(s.resume(task.id))               // queued → queued is not a resume
+        val step = requireNotNull(s.begin(task.id, "w"))
+        assertTrue(s.pause(task.id, "w", "network"))  // running → paused is allowed
+        assertTrue(s.resume(task.id))
+        assertFalse(s.complete(task.id, "w", step.id, verified("x")))   // queued again after the pause: no finishing without a new start
+        assertTrue(s.cancel(task.id))
+        assertFalse(s.cancel(task.id))               // cancelled → cancelled is not a move
+    }
 }

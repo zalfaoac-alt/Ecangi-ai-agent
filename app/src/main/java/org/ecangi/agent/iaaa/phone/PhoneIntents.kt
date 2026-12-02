@@ -168,6 +168,7 @@ object PhoneIntents {
     private val CONFIRM = Regex("(?iu)^\\s*(?:yes|yep|ok|okay|sure|do it|go ahead|oui|d'accord|vas-y|نعم|إيه|ايه|أيوه|ايوه|اه|تمام|اعمل|نفّذ|نفذ)\\b")
     private val GREETING = Regex("(?iu)^\\s*(?:hi|hello|hey|thanks|thank you|bonjour|salut|merci|مرحبا|مرحباً|اهلا|أهلا|شكرا|شكراً|يعطيك العافية|صباح|مساء)\\b")
     private val CHANGE = Regex("\\d")
+    private val OUTWARD = setOf("dial", "compose_message", "photos_share")
 
     /** Pure (F-S04): may a short message be read as a follow-up to the request before it? */
     internal fun followUpAllowed(text: String): Boolean {
@@ -188,6 +189,9 @@ object PhoneIntents {
         if (asks(rule, owner.text)) return true
         // Corrective register F-S04: only a confirmation or a concrete change ("yes", "make it 7:30") counts with the
         // request before it. A greeting or a new question never authorises an earlier action; neither does a "no".
-        return followUpAllowed(owner.text) && asks(rule, owner.earlier)
+        // Outward actions (a call, a message, a share) follow only a plain "yes": a short message that changes the target
+        // ("Karim 5") never sends to someone new on the strength of an earlier request.
+        return followUpAllowed(owner.text) && asks(rule, owner.earlier) &&
+            (tool !in OUTWARD || CONFIRM.containsMatchIn(owner.text.trim()))
     }
 }

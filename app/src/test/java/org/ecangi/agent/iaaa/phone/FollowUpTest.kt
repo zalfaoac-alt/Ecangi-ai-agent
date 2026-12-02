@@ -13,6 +13,11 @@ class FollowUpTest {
         assertTrue(PhoneIntents.followUpAllowed("make it 7:30"))
     }
 
+    @Test fun anOutwardActionIsNotReauthorisedByAChangedTarget() {
+        assertFalse(PhoneIntents.ownerAsked("dial", PhoneIntents.Owner(text = "Karim 5", earlier = "call Ahmed")))
+        assertTrue(PhoneIntents.ownerAsked("dial", PhoneIntents.Owner(text = "yes", earlier = "call Ahmed")))
+    }
+
     @Test fun greetingsQuestionsAndRefusalsNeverFollow() {
         assertFalse(PhoneIntents.followUpAllowed("hi"))
         assertFalse(PhoneIntents.followUpAllowed("مرحبا"))
