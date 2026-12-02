@@ -43,6 +43,17 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
                 Outcome.FINISHED else Outcome.CHECKPOINTED
         }
 
+        /** Shared WorkManager entry point: global Stop and persisted checkpoint use the same lease. */
+        internal suspend fun advanceOneUntilStop(
+            store: BackgroundTaskStore, taskId: String, workerId: String, expectedStepId: String,
+            onStart: (Int, Int) -> Unit = { _, _ -> },
+            execute: suspend (String) -> BackgroundTaskStore.Verified
+        ): Outcome = ScreenPolicy.withTaskStop(onStop = {
+            if (store.pauseForOwnerStop(taskId, workerId, expectedStepId)) Outcome.OWNER_STOPPED else Outcome.SKIPPED
+        }) { isStopped ->
+            advanceOne(store, taskId, workerId, expectedStepId, onStart, isStopped, execute)
+        }
+
         fun promptWithCheckpoints(task: BackgroundTaskStore.Task, instruction: String): String {
             val previous = task.steps.take(task.next).mapNotNull { it.answer }
             if (previous.isEmpty()) return instruction
@@ -132,16 +143,11 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
         val lease = id.toString()
         ScreenPolicy.attach(applicationContext)
         return try {
-            val outcome = ScreenPolicy.withTaskStop(onStop = {
-                if (store.pauseForOwnerStop(taskId, lease, expectedStepId)) Outcome.OWNER_STOPPED else Outcome.SKIPPED
-            }) { isStopped ->
-                advanceOne(store, taskId, lease, expectedStepId,
-                    onStart = { step, total -> notifier.show(taskId, step, total) },
-                    isOwnerStopped = isStopped) { instruction ->
-                    currentCoroutineContext().ensureActive()
-                    val task = requireNotNull(store.get(taskId))
-                    executeVerifiedResearch(promptWithCheckpoints(task, instruction))
-                }
+            val outcome = advanceOneUntilStop(store, taskId, lease, expectedStepId,
+                onStart = { step, total -> notifier.show(taskId, step, total) }) { instruction ->
+                currentCoroutineContext().ensureActive()
+                val task = requireNotNull(store.get(taskId))
+                executeVerifiedResearch(promptWithCheckpoints(task, instruction))
             }
             when (outcome) {
                 Outcome.CHECKPOINTED -> {

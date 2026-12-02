@@ -95,6 +95,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
                         val env = TaskRunner.Env(attended = true, stopped = ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
                         if (TaskRunner.advanceUntilStop(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
                     }
+                    store.get(task.id)?.let { ExecutionTasks.notify(context, it) }
                 }
                 LongTaskAction.DENY -> store.apply(task.id, Event.DENIED, "refused by the owner")
                 LongTaskAction.HAPPENED -> TaskRunner.resolveUnknown(store, task.id, happened = true)
