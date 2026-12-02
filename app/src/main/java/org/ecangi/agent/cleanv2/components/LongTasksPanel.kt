@@ -93,7 +93,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
                     while (n++ < 20) {
                         val t = store.get(task.id) ?: break
                         val env = TaskRunner.Env(attended = true, stopped = ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
-                        if (TaskRunner.advance(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
+                        if (TaskRunner.advanceUntilStop(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
                     }
                 }
                 LongTaskAction.DENY -> store.apply(task.id, Event.DENIED, "refused by the owner")
@@ -104,7 +104,9 @@ fun LongTasksDialog(onClose: () -> Unit) {
                         error("الخطوة الحالية قيد التنفيذ؛ لم تُوقف المهمة مؤقتاً.")
                 }
                 LongTaskAction.RESUME -> store.apply(task.id, Event.RESUME, "resumed by the owner")
-                LongTaskAction.CANCEL -> store.apply(task.id, Event.CANCEL, "cancelled by the owner")
+                LongTaskAction.CANCEL -> if (TaskRunner.cancel(store, task.id)) {
+                    store.get(task.id)?.let { ExecutionTasks.notify(context, it) }
+                }
                 LongTaskAction.DELETE -> if (!store.delete(task.id)) problem = "لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها، أو هي دليل الخطة الحالية لهدف."
                 LongTaskAction.CONFIRM -> store.note(task.id, "result confirmed by the owner") { it.copy(resultConfirmed = true) }
             }

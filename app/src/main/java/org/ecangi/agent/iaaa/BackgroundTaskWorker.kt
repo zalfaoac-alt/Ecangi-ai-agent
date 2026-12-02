@@ -8,7 +8,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
-import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -132,15 +131,13 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
         val notifier = BackgroundTaskNotifier(applicationContext)
         val lease = id.toString()
         ScreenPolicy.attach(applicationContext)
-        val ownerStopped = AtomicBoolean(false)
-        val recordStop: (Boolean) -> Unit = { stopped -> if (stopped) ownerStopped.set(true) }
-        fun stopRequested() = ownerStopped.get() || ScreenPolicy.stopped.get()
-        ScreenPolicy.addStopListener(recordStop)
         return try {
-            val outcome = ScreenPolicy.stoppable {
+            val outcome = ScreenPolicy.withTaskStop(onStop = {
+                if (store.pauseForOwnerStop(taskId, lease, expectedStepId)) Outcome.OWNER_STOPPED else Outcome.SKIPPED
+            }) { isStopped ->
                 advanceOne(store, taskId, lease, expectedStepId,
                     onStart = { step, total -> notifier.show(taskId, step, total) },
-                    isOwnerStopped = ::stopRequested) { instruction ->
+                    isOwnerStopped = isStopped) { instruction ->
                     currentCoroutineContext().ensureActive()
                     val task = requireNotNull(store.get(taskId))
                     executeVerifiedResearch(promptWithCheckpoints(task, instruction))
@@ -148,7 +145,7 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
             }
             when (outcome) {
                 Outcome.CHECKPOINTED -> {
-                    if (!stopRequested()) BackgroundTaskController(applicationContext).scheduleNext(taskId)
+                    if (!ScreenPolicy.stopped.get()) BackgroundTaskController(applicationContext).scheduleNext(taskId)
                     else notifier.clear(taskId)
                 }
                 Outcome.FINISHED -> notifier.showOutcome(taskId, BackgroundTaskNotifier.Companion.ResultKind.COMPLETE)
@@ -157,18 +154,12 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
             }
             Result.success()
         } catch (e: CancellationException) {
-            if (stopRequested() && store.pauseForOwnerStop(taskId, lease, expectedStepId))
-                notifier.showOutcome(taskId, BackgroundTaskNotifier.Companion.ResultKind.PAUSED)
-            else notifier.clear(taskId)
-            currentCoroutineContext().ensureActive() // An external WorkManager cancel still propagates.
-            if (!stopRequested()) throw e
-            Result.success()
+            notifier.clear(taskId)
+            throw e
         } catch (e: Exception) {
             if (store.pause(taskId, lease, failureReason(e)))
                 notifier.showOutcome(taskId, BackgroundTaskNotifier.Companion.ResultKind.FAILED)
             Result.failure()
-        } finally {
-            ScreenPolicy.removeStopListener(recordStop)
         }
     }
 

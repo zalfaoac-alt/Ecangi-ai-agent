@@ -46,7 +46,7 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 // A task that cannot move now is skipped, never retried in a loop and never blocking the others.
                 val task = due(store.all(), System.currentTimeMillis()).firstOrNull { it.id !in tried } ?: break
                 val env = TaskRunner.Env(attended = false, stopped = ScreenPolicy.stopped.get(), now = System.currentTimeMillis(), jitter = Math.random())
-                val out = TaskRunner.advance(store, task.id, id.toString(), env, ExecutionTools.executor(ctx, task, attended = false))
+                val out = TaskRunner.advanceUntilStop(store, task.id, id.toString(), env, ExecutionTools.executor(ctx, task, attended = false))
                 if (out != TaskRunner.Outcome.STEP_DONE) tried += task.id
                 if (out != TaskRunner.Outcome.NOTHING && out != TaskRunner.Outcome.RETRY_LATER) moved = true
                 if (out != TaskRunner.Outcome.STEP_DONE && out != TaskRunner.Outcome.RETRY_LATER && out != TaskRunner.Outcome.NOTHING)

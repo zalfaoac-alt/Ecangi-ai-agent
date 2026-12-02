@@ -79,20 +79,9 @@ class BackgroundTaskNotifier(private val context: Context) {
     /** Status only: never copy the query, sources, filenames or exception text into a notification. */
     fun showOutcome(taskId: String, kind: ResultKind): Boolean {
         clear(taskId)
-        if (Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle tasks", NotificationManager.IMPORTANCE_LOW))
-        val launch = PendingIntent.getActivity(context, resultIdentifier(taskId),
-            Intent(context, CleanChatActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val notification = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_popup_sync)
-            .setContentTitle("Eagle")
-            .setContentText(resultText(kind))
-            .setContentIntent(launch)
-            .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setAutoCancel(true).build()
-        manager.notify(resultIdentifier(taskId), notification)
-        return true
+        return org.ecangi.agent.iaaa.execution.ExecutionTasks.postPrivateTaskMessage(
+            context, resultIdentifier(taskId), CHANNEL, "Eagle tasks", NotificationManager.IMPORTANCE_LOW,
+            resultText(kind))
     }
 
     fun clear(taskId: String) { manager.cancel(identifier(taskId)) }
