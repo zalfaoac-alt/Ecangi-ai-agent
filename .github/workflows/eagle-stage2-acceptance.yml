@@ -44,7 +44,7 @@ jobs:
           import pathlib, xml.etree.ElementTree as ET
           expected = {
               "chatAndVoiceStopDoNotCancelUnrelatedPersistentTask",
-              "globalStopPausesAndroidBackedResearchWithoutPublishingLateResult",
+              "globalStopPausesResearchWithoutSavingALateResult",
               "cancellingOneTaskLeavesAnotherRunningAndGlobalStopNeverReplaysItsWrite",
               "realAndroidNotificationsReplaceProgressAndHideSensitiveLockScreenText",
           }
