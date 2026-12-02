@@ -84,9 +84,9 @@ object ExecutionTasks {
         attendedScope.launch {
             val store = store(app)
             var n = 0
-            while (n++ < MAX_STEPS_PER_RUN) {
+            while (n++ < ExecutionWorker.MAX_STEPS_PER_RUN) {
                 val t = store.get(taskId) ?: break
-                val env = TaskRunner.Env(attended = true, stopped = ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
+                val env = TaskRunner.Env(attended = true, stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
                 if (TaskRunner.advance(store, taskId, "attended", env, ExecutionTools.executor(app, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
             }
             store.get(taskId)?.let { notify(app, it) }
