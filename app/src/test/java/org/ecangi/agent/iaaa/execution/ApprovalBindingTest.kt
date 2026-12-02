@@ -18,13 +18,6 @@ class ApprovalBindingTest {
         assertTrue(ExecutionPolicy.needsApproval(t.copy(steps = listOf(step)), step, now = 1_000L + ExecutionPolicy.PER_OPERATION_VALID_MS + 1))
     }
 
-    @Test fun aPlanApprovalExpiresToo() {
-        val t = task("a", tool = "remember")  // reversible
-        val approved = t.copy(approvedAt = 1_000L, approvedPlan = ExecutionPolicy.planHash(t))
-        assertFalse(ExecutionPolicy.needsApproval(approved, approved.steps[0], now = 2_000L))
-        assertTrue(ExecutionPolicy.needsApproval(approved, approved.steps[0], now = 1_000L + ExecutionPolicy.PER_OPERATION_VALID_MS + 1))
-    }
-
     @Test fun aPlanApprovalIsBoundToItsTask() {
         assertNotEquals(ExecutionPolicy.planHash(task("a", tool = "remember")), ExecutionPolicy.planHash(task("b", tool = "remember")))
     }

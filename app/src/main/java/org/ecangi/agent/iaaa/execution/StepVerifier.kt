@@ -20,6 +20,7 @@ object StepVerifier {
     data class Verdict(val status: Status, val reason: String, val failure: Failure? = null,
                        val evidence: String = "", val requested: Int? = null, val done: Int? = null) {
         constructor(ok: Boolean, reason: String) : this(if (ok) Status.VERIFIED else Status.FAILED, reason)
+        constructor(ok: Boolean, reason: String, failure: Failure) : this(if (ok) Status.VERIFIED else Status.FAILED, reason, failure)
         val ok get() = status != Status.FAILED
         val verified get() = status == Status.VERIFIED
     }
