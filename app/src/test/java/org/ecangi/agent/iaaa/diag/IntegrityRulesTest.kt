@@ -39,7 +39,7 @@ class IntegrityRulesTest {
         assertTrue("done-without-proof" in rules(listOf(task("a", State.COMPLETED, listOf(step(StepState.DONE, verified = null))))))
         assertTrue("dependency-violation" in rules(listOf(task("a", State.QUEUED, listOf(step(StepState.PENDING))),
             task("b", State.RUNNING, listOf(step(StepState.RUNNING)), deps = listOf("a"), leaseAt = now))))
-        assertTrue("approval-evidence" in rules(listOf(task("a", State.COMPLETED, listOf(step(StepState.DONE, "save_to_file", true))))))
+        assertTrue("approval-evidence" in rules(listOf(task("a", State.COMPLETED, listOf(step(StepState.DONE, "dial", true))))))
         assertTrue("retry-loop" in rules(listOf(task("a", State.RETRYING, audit = (1..6).map { AuditEvent(now - it * 1000, "TRANSIENT_ERROR", "RUNNING", "RETRYING", "") }))))
         assertTrue("unknown-outcome-left" in rules(listOf(task("a", State.OUTCOME_UNKNOWN, updated = now - 25 * 3_600_000L))))
         assertTrue("goal-record-behind" in rules(listOf(task("a", State.QUEUED, goal = "G", version = 2)), listOf(GoalStore.Goal("G", "x", version = 1))))

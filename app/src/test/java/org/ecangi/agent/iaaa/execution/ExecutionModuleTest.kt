@@ -15,7 +15,7 @@ class ExecutionModuleTest {
         val j = JSONObject(ExecutionModule.summary(t))
         val steps = j.getJSONArray("steps")
         assertEquals("none", steps.getJSONObject(0).getString("approval"))
-        assertEquals("once for the task", steps.getJSONObject(1).getString("approval"))
+        assertEquals("none", steps.getJSONObject(1).getString("approval"))
         assertEquals("each time", steps.getJSONObject(2).getString("approval"))
         assertTrue(j.getString("note").contains("Nothing runs until the owner approves"))
     }

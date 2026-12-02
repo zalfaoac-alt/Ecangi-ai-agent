@@ -37,13 +37,11 @@ class TaskRunnerTest {
         assertEquals(listOf("PLAN_READY", "QUEUE", "START", "STEP_DONE", "START", "ALL_DONE", "VERIFIED"), t.audit.map { it.event })
     }
 
-    @Test fun aReversibleStepWaitsForOneApprovalPerTask() = runBlocking {
+    @Test fun savingRunsWithoutAConfirmationButton() = runBlocking {
         val id = queued("save_to_file", "save_to_file")
-        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
-        assertTrue(calls.isEmpty())                                              // nothing ran before his yes
-        assertTrue(TaskRunner.approve(store, id, now = 5))
         assertEquals(Outcome.STEP_DONE, TaskRunner.advance(store, id, "w", present, exec(savedOk)))
-        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(savedOk)))   // no second approval
+        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(savedOk)))
+        assertEquals(2, calls.size)
     }
 
     @Test fun anOutwardStepNeedsItsOwnApprovalAndHisPresence() = runBlocking {
@@ -92,8 +90,6 @@ class TaskRunnerTest {
 
     @Test fun aClaimWithoutProofIsNotDoneAndAStepCutShortIsTakenAgain() = runBlocking {
         val id = queued("save_to_file")
-        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
-        assertTrue(TaskRunner.approve(store, id, 1))
         assertEquals(Outcome.FAILED, TaskRunner.advance(store, id, "w", present, exec(true to "I saved it, trust me")))
         val again = queued("web_search")
         store.apply(again, TaskMachine.Event.START) { it.copy(lease = "dead-worker") }
@@ -103,12 +99,12 @@ class TaskRunnerTest {
     }
 
     @Test fun approvingOneOperationNeverApprovesTheRestOfTheTask() = runBlocking {
-        val id = queued("dial", "save_to_file")
+        val id = queued("dial", "compose_message")
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
         TaskRunner.approve(store, id, 5)
         assertNull(store.get(id)!!.approvedAt)                                   // only the call was approved
         assertEquals(Outcome.STEP_DONE, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
-        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))   // the save asks on its own
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))   // the message asks on its own
         assertEquals(1, calls.size)
     }
 
@@ -182,8 +178,6 @@ class TaskRunnerTest {
     /** Re-audit R-T5-04: a partial step stays PARTIAL in the store and report, and the task does not complete. */
     @Test fun aPartialStepIsKeptAsPartial() = runBlocking {
         val id = queued("photos_move")
-        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
-        assertTrue(TaskRunner.approve(store, id, now = 5))
         val out = TaskRunner.advance(store, id, "w", present, exec(true to """{"moved":1,"requested":3,"album":"Trip"}"""))
         val t = store.get(id)!!
         assertEquals(ExecutionStore.StepState.PARTIAL, t.steps[0].state); assertEquals(false, t.steps[0].verified)
@@ -193,8 +187,6 @@ class TaskRunnerTest {
     /** PR #8 A-05: after a partial step nothing further runs. */
     @Test fun nothingRunsAfterAPartialStep() = runBlocking {
         val id = queued("photos_move", "web_search")
-        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
-        assertTrue(TaskRunner.approve(store, id, now = 5))
         assertEquals(Outcome.FAILED, TaskRunner.advance(store, id, "w", present, exec(true to """{"moved":2,"requested":5}""")))
         assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "w", present, exec(searchOk)))
         assertEquals(ExecutionStore.StepState.PENDING, store.get(id)!!.steps[1].state)
