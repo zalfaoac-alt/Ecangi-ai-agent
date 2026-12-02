@@ -13,7 +13,7 @@ class SingleAuthorizationTest {
         ActionGate.decide(ActionGate.Request(tool, text, "", attended, stopped))
 
     @Test fun readingNeedsNothingFromHim() {
-        assertTrue(ask("web_search", "").allowed)
+        assertTrue(ask("list_schedules", "").allowed)
     }
 
     @Test fun anUnknownToolIsRefused() {
@@ -33,6 +33,6 @@ class SingleAuthorizationTest {
     }
 
     @Test fun stopAlwaysWins() {
-        assertFalse(ask("web_search", "search", stopped = true).allowed)
+        assertFalse(ask("list_schedules", "list", stopped = true).allowed)
     }
 }

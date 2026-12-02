@@ -219,7 +219,6 @@ class NativeToolOrchestrator(
                 totalToolCalls++
                 observations.add(record)
                 policy.observe(call.name, record)
-                // Corrective B02: a tool succeeded only when its own output proves it (the one result contract).
                 if (call.name == requireTool && StepVerifier.verify(call.name, record.success, record.output).ok) requiredSucceeded = true
                 val outputLimit = if (call.name == "read_web_page") 64_000 else 8_000
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.id)
@@ -264,7 +263,6 @@ class NativeToolOrchestrator(
             catch (_: Exception) { return ProviderFailure.answer(prompt, rounds + 1) }
         return AgentAnswer(kept.text, observations.toList(), rounds + kept.extraRounds)
     }
-
     private suspend fun executeOne(call: NativeToolCall, policy: RunPolicy): ToolExecutionRecord {
         val registry = activeModules()
         val owner = registry?.ownerOfTool(call.name)
