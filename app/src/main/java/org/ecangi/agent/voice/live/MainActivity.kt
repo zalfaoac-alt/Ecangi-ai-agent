@@ -197,6 +197,18 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 21); return
         }
         if (!LiveVoiceService.canNotify(this)) { status.text = "فعّل إشعارات Eagle لإبقاء الصوت آمناً خارج الشاشة."; return }
+        val power = getSystemService(android.os.PowerManager::class.java)
+        val prefs = getSharedPreferences("eagle_live_prefs", MODE_PRIVATE)
+        val ignoring = power?.isIgnoringBatteryOptimizations(packageName) ?: true
+        if (BatteryExemption.shouldAsk(ignoring, prefs.getBoolean("battery_asked", false))) {
+            prefs.edit().putBoolean("battery_asked", true).apply()
+            runCatching {
+                startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:" + packageName)))
+            }
+            status.text = "امنح Eagle الاستمرار في الخلفية من نافذة البطارية، ثم اضغط ابدأ مرة أخرى."
+            return
+        }
         if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) {
             AlertDialog.Builder(this).setMessage("هل تريد إعادة تفعيل خدمة Eagle؟")
                 .setPositiveButton("تفعيل") { _, _ -> org.ecangi.agent.iaaa.screen.ScreenPolicy.resume(byOwner = true); begin() }
