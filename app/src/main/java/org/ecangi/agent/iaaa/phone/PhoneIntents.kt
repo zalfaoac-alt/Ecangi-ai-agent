@@ -165,6 +165,18 @@ object PhoneIntents {
         !NEGATION.containsMatchIn(text.substring(maxOf(0, m.range.first - 14), m.range.first))
     }
 
+    private val CONFIRM = Regex("(?iu)^\\s*(?:yes|yep|ok|okay|sure|do it|go ahead|oui|d'accord|vas-y|نعم|إيه|ايه|أيوه|ايوه|اه|تمام|اعمل|نفّذ|نفذ)\\b")
+    private val GREETING = Regex("(?iu)^\\s*(?:hi|hello|hey|thanks|thank you|bonjour|salut|merci|مرحبا|مرحباً|اهلا|أهلا|شكرا|شكراً|يعطيك العافية|صباح|مساء)\\b")
+    private val CHANGE = Regex("\\d")
+
+    /** Pure (F-S04): may a short message be read as a follow-up to the request before it? */
+    internal fun followUpAllowed(text: String): Boolean {
+        val t = text.trim()
+        if (t.isEmpty() || t.split(Regex("\\s+")).size > 6 || NO_NOW.containsMatchIn(t)) return false
+        if (GREETING.containsMatchIn(t) || t.endsWith("?") || t.endsWith("؟")) return false
+        return CONFIRM.containsMatchIn(t) || CHANGE.containsMatchIn(t)
+    }
+
     fun ownerAsked(tool: String, owner: Owner?): Boolean {
         val rule = ASKED[tool] ?: return false
         if (owner == null) return false
@@ -174,7 +186,8 @@ object PhoneIntents {
             return !documentExclusion.containsMatchIn(request.value)
         }
         if (asks(rule, owner.text)) return true
-        // A short follow-up ("yes", "make it 7:30") counts with the request before it — but never a "no".
-        return owner.text.trim().split(Regex("\\s+")).size <= 6 && !NO_NOW.containsMatchIn(owner.text) && asks(rule, owner.earlier)
+        // Corrective register F-S04: only a confirmation or a concrete change ("yes", "make it 7:30") counts with the
+        // request before it. A greeting or a new question never authorises an earlier action; neither does a "no".
+        return followUpAllowed(owner.text) && asks(rule, owner.earlier)
     }
 }
