@@ -129,7 +129,9 @@ fun BackgroundTaskInputs(
             withContext(Dispatchers.IO) { ResearchTasks.resume(store, id); ExecutionTasks.schedule(app) }; refresh()
         } },
         onStop = { id ->
-            val stopped = withContext(Dispatchers.IO) { ResearchTasks.stop(store, id) }
+            val stopped = withContext(Dispatchers.IO) {
+                ResearchTasks.stop(store, id).also { if (it) store.get(id)?.let { task -> ExecutionTasks.notify(app, task) } }
+            }
             refresh()
             stopped
         },

@@ -1,5 +1,14 @@
 package org.ecangi.agent.iaaa.execution
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import java.util.concurrent.ConcurrentHashMap
 import org.ecangi.agent.iaaa.execution.ExecutionStore.StepState
 import org.ecangi.agent.iaaa.execution.TaskMachine.Event
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
@@ -19,11 +28,48 @@ object TaskRunner {
     enum class Outcome { NOTHING, STEP_DONE, WAITING_APPROVAL, RETRY_LATER, WAITING_RESOURCE, PAUSED, COMPLETED, AWAITING_CONFIRMATION, FAILED, UNKNOWN }
     data class Env(val attended: Boolean, val stopped: Boolean, val now: Long, val jitter: Double = 0.0)
 
-    suspend fun advance(store: ExecutionStore, id: String, workerId: String, env: Env, executor: StepExecutor): Outcome {
+    private val activeSteps = ConcurrentHashMap<String, Job>()
+
+    fun cancel(store: ExecutionStore, id: String): Boolean {
+        val persisted = store.requestCancel(id) ?: return false
+        activeSteps[id]?.cancel(CancellationException("Task cancelled by the owner"))
+        if (persisted.state == State.OUTCOME_UNKNOWN)
+            store.note(id, "report") { it.copy(report = StepVerifier.report(it)) }
+        return true
+    }
+
+    private val stoppableStates = setOf(State.QUEUED, State.RETRYING, State.WAITING_FOR_RESOURCE, State.VERIFYING)
+
+    /** Preserve committed checkpoints. A scheduled worker consumes any queued step into PAUSED on Stop. */
+    fun pauseQueuedAfterStop(store: ExecutionStore): List<ExecutionStore.Task> = store.all().mapNotNull { task ->
+        if (task.state !in stoppableStates) null else store.apply(task.id, Event.PAUSE, "STOPPED_BY_OWNER",
+            guard = { it == task }) { it.copy(lease = null) }
+    }
+
+    suspend fun advanceUntilStop(store: ExecutionStore, id: String, workerId: String, env: Env,
+                                 executor: StepExecutor): Outcome {
+        suspend fun onStop() = when (store.get(id)?.state) {
+            State.OUTCOME_UNKNOWN -> Outcome.UNKNOWN
+            State.PAUSED -> Outcome.PAUSED
+            else -> advance(store, id, workerId, env.copy(stopped = true), executor)
+        }
+        return ScreenPolicy.withTaskStop(onStop = ::onStop) { isStopped ->
+            val result = advanceInternal(store, id, workerId, env, isStopped, executor)
+            if (isStopped()) onStop() else result
+        }
+    }
+
+    suspend fun advance(store: ExecutionStore, id: String, workerId: String, env: Env, executor: StepExecutor): Outcome =
+        advanceInternal(store, id, workerId, env, { false }, executor)
+
+    private suspend fun advanceInternal(store: ExecutionStore, id: String, workerId: String, env: Env,
+                                        stopRequested: () -> Boolean, executor: StepExecutor): Outcome {
         var task = store.get(id) ?: return Outcome.NOTHING
-        if (!TaskOrder.ready(task, store.all())) return Outcome.NOTHING
         if (task.state.terminal) return Outcome.NOTHING
-        if (env.stopped) return if (store.apply(id, Event.PAUSE, "STOPPED_BY_OWNER") { it.copy(lease = null) } != null) Outcome.PAUSED else Outcome.NOTHING
+        if (env.stopped || stopRequested()) return if (task.state in stoppableStates &&
+            store.apply(id, Event.PAUSE, "STOPPED_BY_OWNER", guard = { it == task }) { it.copy(lease = null) } != null)
+            Outcome.PAUSED else Outcome.NOTHING
+        if (!TaskOrder.ready(task, store.all())) return Outcome.NOTHING
         if (task.state == State.RETRYING) {
             if ((task.retryAt ?: 0) > env.now) return Outcome.RETRY_LATER
             task = store.apply(id, Event.RETRY_DUE) { it.copy(retryAt = null) } ?: return Outcome.NOTHING
@@ -43,8 +89,32 @@ object TaskRunner {
         val attempts = started.current!!.attempts
 
         val (success, output) = try {
-            executor(step.tool, runCatching { JSONObject(step.args) }.getOrDefault(JSONObject()))
-        } catch (e: kotlinx.coroutines.CancellationException) {
+            val result = coroutineScope {
+                val operation = async(start = CoroutineStart.LAZY) {
+                    val latest = store.get(id)
+                    if (latest == null || latest.state != State.RUNNING || latest.lease != workerId ||
+                        latest.current?.id != step.id || stopRequested())
+                        throw CancellationException("No longer allowed to run this step")
+                    executor(step.tool, runCatching { JSONObject(step.args) }.getOrDefault(JSONObject()))
+                }
+                if (activeSteps.putIfAbsent(id, operation) != null) {
+                    operation.cancel()
+                    throw CancellationException("Another operation is still unwinding")
+                }
+                try { operation.await() } finally {
+                    // A blocking platform write may still be unwinding after await() was cancelled.
+                    operation.invokeOnCompletion { activeSteps.remove(id, operation) }
+                }
+            }
+            currentCoroutineContext().ensureActive()
+            if (stopRequested()) throw CancellationException("Stopped before reporting the result")
+            result
+        } catch (e: CancellationException) {
+            val current = store.get(id)
+            if (current?.cancelAfterReconciliation == true || current?.state == State.CANCELLED) {
+                currentCoroutineContext().ensureActive()
+                return if (current?.state == State.OUTCOME_UNKNOWN) Outcome.UNKNOWN else Outcome.NOTHING
+            }
             // Stopped mid-step: a reading step is simply taken again; a step that changes something may already have
             // acted, so it is marked "outcome unknown" and never repeated on its own (he checks and decides).
             interrupted(store, id, step, workerId, "interrupted mid-step")
@@ -54,13 +124,19 @@ object TaskRunner {
         val verdict = StepVerifier.verify(step.tool, success, output)
         if (verdict.ok) {
             val last = started.next + 1 >= started.steps.size
-            store.apply(id, if (verdict.status == StepVerifier.Status.PARTIAL) Event.GIVE_UP else if (last) Event.ALL_DONE else Event.STEP_DONE, verdict.reason, guard = { it.lease == workerId }) { t ->
+            store.apply(id, if (verdict.status == StepVerifier.Status.PARTIAL) Event.GIVE_UP else if (last) Event.ALL_DONE else Event.STEP_DONE, verdict.reason, guard = { it.lease == workerId && !stopRequested() }) { t ->
                 t.copy(lease = null, next = t.next + 1, steps = t.steps.mapIndexed { i, s ->
                     if (i == t.next) s.copy(state = when { verdict.verified -> StepState.DONE
                             verdict.status == StepVerifier.Status.PARTIAL -> StepState.PARTIAL; else -> StepState.EXECUTED },
                         verified = if (verdict.verified) true else if (verdict.status == StepVerifier.Status.PARTIAL) false else null, output = if (s.tool == ResearchStep.TOOL) "" else ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT),
                         citations = if (s.tool == ResearchStep.TOOL) output else s.citations) else s })
-            } ?: return Outcome.NOTHING
+            } ?: run {
+                if (stopRequested()) {
+                    interrupted(store, id, step, workerId, "stopped before the result could be committed")
+                    throw CancellationException("Stopped before the result could be committed")
+                }
+                return Outcome.NOTHING
+            }
             if (verdict.status == StepVerifier.Status.PARTIAL) {
                 store.note(id, "partial result; remaining steps blocked") { it.copy(report = StepVerifier.report(it)) }
                 return Outcome.FAILED
@@ -135,11 +211,28 @@ object TaskRunner {
     }
 
     /** He checked the uncertain step: [happened] = it did (go on), else it did not (run it again, after a fresh approval). */
-    fun resolveUnknown(store: ExecutionStore, id: String, happened: Boolean): Boolean = store.apply(id,
-        if (happened) Event.OWNER_CONFIRMED_DONE else Event.OWNER_RETRY, if (happened) "he confirmed it happened" else "he asked to run it again") { t ->
-        t.copy(next = if (happened) t.next + 1 else t.next, steps = t.steps.mapIndexed { i, s ->
-            if (i != t.next) s else if (happened) s.copy(state = StepState.EXECUTED, verified = null, ownerConfirmed = true) else s.copy(state = StepState.PENDING) })
-    } != null
+    fun resolveUnknown(store: ExecutionStore, id: String, happened: Boolean): Boolean {
+        if (activeSteps.containsKey(id)) return false
+        val before = store.get(id) ?: return false
+        if (before.state != State.OUTCOME_UNKNOWN) return false
+        if (before.cancelAfterReconciliation) {
+            val detail = if (happened) "owner confirmed the step took effect; remaining work cancelled"
+                else "owner confirmed the step did not take effect; remaining work cancelled"
+            return store.apply(id, Event.CANCEL, detail, guard = { it == before }) { t ->
+                t.copy(cancelAfterReconciliation = false, report = detail, steps = t.steps.mapIndexed { i, step ->
+                    if (i != t.next) step else step.copy(state = if (happened) StepState.EXECUTED else StepState.SKIPPED,
+                        ownerConfirmed = true)
+                })
+            } != null
+        }
+        return store.apply(id, if (happened) Event.OWNER_CONFIRMED_DONE else Event.OWNER_RETRY,
+            if (happened) "he confirmed it happened" else "he asked to run it again", guard = { it == before }) { t ->
+            t.copy(next = if (happened) t.next + 1 else t.next, steps = t.steps.mapIndexed { i, step ->
+                if (i != t.next) step else if (happened) step.copy(state = StepState.EXECUTED, verified = null, ownerConfirmed = true)
+                else step.copy(state = StepState.PENDING)
+            })
+        } != null
+    }
 
     /**
      * He approved what he was shown: a reversible step approves the task's reversible steps (once per task); any

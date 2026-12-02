@@ -1,0 +1,128 @@
+package org.ecangi.agent.e2e
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import org.ecangi.agent.iaaa.execution.ExecutionStore
+import org.ecangi.agent.iaaa.execution.ExecutionTasks
+import org.ecangi.agent.iaaa.execution.ExecutionWorker
+import org.ecangi.agent.iaaa.execution.ResearchTasks
+import org.ecangi.agent.iaaa.execution.TaskMachine
+import org.ecangi.agent.iaaa.execution.TaskRunner
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+@RunWith(AndroidJUnit4::class)
+class UnifiedStage2AcceptanceTest {
+    private val instrument get() = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrument.targetContext
+    private fun env() = TaskRunner.Env(true, false, System.currentTimeMillis())
+
+    @Test fun workManagerPersistsStopBetweenResearchCheckpointsAndPostsPrivateNotice() = runBlocking {
+        instrument.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        ScreenPolicy.attach(context)
+        ScreenPolicy.resume(byOwner = true)
+        val store = ExecutionTasks.store(context)
+        val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
+        val privateText = "STAGE2_PRIVATE_" + UUID.randomUUID()
+        val task = ResearchTasks.create(store, privateText + "\nnext synthetic checkpoint")
+        val noticeId = ("exec:" + task.id).hashCode() and Int.MAX_VALUE
+        val work = WorkManager.getInstance(context)
+        val request = OneTimeWorkRequestBuilder<ExecutionWorker>().build()
+        try {
+            val proof = """{"citations":[{"text":"a checked quote","quote":"a checked quote","sourceId":"fixture"}]}"""
+            assertEquals(TaskRunner.Outcome.STEP_DONE,
+                TaskRunner.advance(store, task.id, "fixture", env()) { _, _ -> true to proof })
+            instrument.runOnMainSync { ScreenPolicy.stopAll(byOwner = true) }
+            withContext(kotlinx.coroutines.Dispatchers.IO) {
+                work.enqueue(request).result.get(10, TimeUnit.SECONDS)
+                val deadline = SystemClock.elapsedRealtime() + 25_000
+                var state: WorkInfo.State? = null
+                while (SystemClock.elapsedRealtime() < deadline) {
+                    state = work.getWorkInfoById(request.id).get(3, TimeUnit.SECONDS)?.state
+                    if (state?.isFinished == true) break
+                    SystemClock.sleep(100)
+                }
+                assertEquals(WorkInfo.State.SUCCEEDED, state)
+                val saved = ExecutionTasks.store(context).get(task.id)!!
+                assertEquals(TaskMachine.State.PAUSED, saved.state)
+                assertEquals(1, saved.next)
+                assertEquals(proof, saved.steps[0].citations)
+                assertEquals(0, saved.steps[1].attempts)
+
+                val noticeDeadline = SystemClock.elapsedRealtime() + 5_000
+                var notice: Notification? = null
+                while (SystemClock.elapsedRealtime() < noticeDeadline) {
+                    notice = manager.activeNotifications.firstOrNull { it.id == noticeId }?.notification
+                    if (notice != null) break
+                    SystemClock.sleep(40)
+                }
+                val posted = requireNotNull(notice)
+                assertEquals(Notification.VISIBILITY_PRIVATE, posted.visibility)
+                assertTrue(posted.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains(privateText))
+                assertFalse(requireNotNull(posted.publicVersion).extras.getCharSequence(Notification.EXTRA_TEXT)
+                    .toString().contains(privateText))
+            }
+        } finally {
+            work.cancelWorkById(request.id)
+            ResearchTasks.delete(store, task.id)
+            manager.cancel(noticeId)
+            ScreenPolicy.resume(byOwner = true)
+        }
+    }
+
+    @Test fun cancellationPreservesAnAppliedWriteWithoutReplayingOrContinuing() = runBlocking {
+        val root = File(context.cacheDir, "unified-stop-" + UUID.randomUUID()).apply { check(mkdirs()) }
+        val store = ExecutionStore(File(root, "tasks.json"))
+        val output = File(root, "actual-effect")
+        val steps = listOf("save_to_file", "web_search").map { tool ->
+            ExecutionStore.Step(UUID.randomUUID().toString(), tool, tool, "{}", "fixture proof")
+        }
+        val task = store.create("private fixture", "save a fixture", steps)
+        assertNotNull(store.apply(task.id, TaskMachine.Event.QUEUE))
+        val written = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val runner = async {
+            TaskRunner.advance(store, task.id, "writer", env()) { _, _ ->
+                withContext(NonCancellable) {
+                    output.writeText("actual synthetic effect")
+                    written.complete(Unit)
+                    release.await()
+                }
+                true to """{"saved":true,"readBack":true,"bytes":23}"""
+            }
+        }
+        try {
+            withTimeout(5_000) { written.await() }
+            assertTrue(TaskRunner.cancel(store, task.id))
+            val reopened = ExecutionStore(File(root, "tasks.json"))
+            assertEquals(TaskMachine.State.OUTCOME_UNKNOWN, reopened.get(task.id)!!.state)
+            assertTrue(reopened.get(task.id)!!.cancelAfterReconciliation)
+            assertFalse(TaskRunner.resolveUnknown(reopened, task.id, happened = true))
+            release.complete(Unit)
+            assertEquals(TaskRunner.Outcome.UNKNOWN, withTimeout(5_000) { runner.await() })
+            assertTrue(TaskRunner.resolveUnknown(reopened, task.id, happened = true))
+            val finished = reopened.get(task.id)!!
+            assertEquals(TaskMachine.State.CANCELLED, finished.state)
+            assertEquals(ExecutionStore.StepState.PENDING, finished.steps[1].state)
+            assertEquals("actual synthetic effect", output.readText())
+        } finally { release.complete(Unit); runner.cancel(); runner.join(); root.deleteRecursively() }
+    }
+}

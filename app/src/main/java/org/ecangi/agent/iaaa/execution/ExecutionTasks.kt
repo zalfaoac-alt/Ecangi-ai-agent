@@ -62,6 +62,13 @@ object ExecutionTasks {
 
     /** [minDelay] > 0 when the last run could not move anything: never re-run at once in a loop. */
     fun schedule(context: Context, minDelay: Long = 0) {
+        if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) {
+            val paused = runCatching { TaskRunner.pauseQueuedAfterStop(store(context)) }.getOrElse {
+                scheduleLater(context); return
+            }
+            paused.forEach { notify(context, it) }
+            return
+        }
         val wake = runCatching { nextWake(store(context).all(), System.currentTimeMillis()) }.getOrElse { Wake(RESOURCE_WAIT, false) } ?: return
         enqueue(context, wake.copy(delayMillis = maxOf(wake.delayMillis, minDelay)))
     }
@@ -90,7 +97,7 @@ object ExecutionTasks {
                 val here = present()
                 if (!here) break
                 val env = TaskRunner.Env(attended = here, stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
-                if (TaskRunner.advance(store, taskId, "attended", env, ExecutionTools.executor(app, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
+                if (TaskRunner.advanceUntilStop(store, taskId, "attended", env, ExecutionTools.executor(app, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
             }
             store.get(taskId)?.let { notify(app, it) }
         }
@@ -104,10 +111,13 @@ object ExecutionTasks {
         State.AWAITING_CONFIRMATION -> "انتهت مهمة «${t.goal.take(60)}»؛ بعض خطواتها لم تُثبت نتيجتها، وتنتظر تأكيدك للنتيجة (التفاصيل في التطبيق)."
 
         State.FAILED -> "توقفت مهمة «${t.goal.take(60)}»: ${t.steps.count { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }} من ${t.steps.size} خطوات تمّت. افتح إيجل لترى السبب."
-        State.CANCELLED -> if (t.goalId.isBlank() || t.dependsOn.isEmpty()) null
+        State.CANCELLED -> if (t.goalId.isBlank() || t.dependsOn.isEmpty()) "تم إلغاء المهمة. افتح إيجل للتفاصيل."
             else "مهمة «${t.goal.take(60)}» لم تبدأ لأن مهمة قبلها في الهدف نفسه لم تكتمل. اطلب من إيجل خطة جديدة للهدف."
+        State.WAITING_FOR_RESOURCE -> "مهمة بانتظار مورد لازم. افتح إيجل للتفاصيل."
         State.PAUSED -> "مهمة «${t.goal.take(60)}» متوقفة (Stop)."
-        State.OUTCOME_UNKNOWN -> "مهمة «${t.goal.take(60)}»: انقطعت خطوة «${t.current?.title.orEmpty()}» أثناء تنفيذها. لن أعيدها وحدي — افتح إيجل وقل لي إن حصلت."
+        State.OUTCOME_UNKNOWN -> if (t.cancelAfterReconciliation)
+            "أُوقف باقي المهمة، لكن أثر الخطوة الجارية غير محسوم. افتح إيجل للتحقق."
+        else "مهمة «${t.goal.take(60)}»: انقطعت خطوة «${t.current?.title.orEmpty()}» أثناء تنفيذها. لن أعيدها وحدي — افتح إيجل وقل لي إن حصلت."
         else -> null
     }
 
@@ -124,6 +134,8 @@ object ExecutionTasks {
         manager.notify(key.hashCode() and Int.MAX_VALUE, Notification.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_sync).setContentTitle("Eagle").setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text)).setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(Notification.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_popup_sync)
+                .setContentTitle("Eagle").setContentText("تحديث بشأن مهمة. افتح إيجل.").build())
             .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build())
     }
 }

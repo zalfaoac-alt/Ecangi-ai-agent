@@ -81,6 +81,57 @@ class TaskRunnerTest {
         assertEquals(1, executed.get())
     }
 
+    @Test fun stopBetweenCheckpointsPersistsPauseAndResumesOnlyTheNextResearchStep() = runBlocking {
+        val task = ResearchTasks.create(store, "first\nsecond")
+        val proof = """{"citations":[{"text":"fixture","quote":"fixture","sourceId":"s1"}]}"""
+        assertEquals(Outcome.STEP_DONE, TaskRunner.advance(store, task.id, "first", away, exec(true to proof)))
+        assertEquals(listOf(task.id), TaskRunner.pauseQueuedAfterStop(store).map { it.id })
+        val reopened = ExecutionStore(File(tmp.root, "tasks.json"))
+        val paused = reopened.get(task.id)!!
+        assertEquals(State.PAUSED, paused.state)
+        assertEquals(1, paused.next)
+        assertEquals(proof, paused.steps[0].citations)
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(reopened, task.id, "stale", away, exec()))
+        assertTrue(ResearchTasks.resume(reopened, task.id))
+        assertEquals(Outcome.COMPLETED, TaskRunner.advance(reopened, task.id, "next", away, exec(true to proof)))
+        assertEquals(1, reopened.get(task.id)!!.steps[0].attempts)
+    }
+
+    @Test fun cancellingAfterAWritePreservesUncertainEffectAndNeverRunsRemainder() = runBlocking {
+        val id = queued("save_to_file", "web_search")
+        val wrote = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val actual = File(tmp.root, "side-effect")
+        val runner = async {
+            TaskRunner.advance(store, id, "writer", present) { _, _ ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    actual.writeText("written once")
+                    wrote.complete(Unit)
+                    release.await()
+                }
+                savedOk
+            }
+        }
+        kotlinx.coroutines.withTimeout(3000) { wrote.await() }
+        try {
+            assertTrue(TaskRunner.cancel(store, id))
+            val reopened = ExecutionStore(File(tmp.root, "tasks.json"))
+            val unknown = reopened.get(id)!!
+            assertEquals(State.OUTCOME_UNKNOWN, unknown.state)
+            assertTrue(unknown.cancelAfterReconciliation)
+            assertTrue(actual.exists())
+            assertFalse(TaskRunner.resolveUnknown(reopened, id, happened = true))
+            assertNull(reopened.apply(id, TaskMachine.Event.RESUME))
+            release.complete(Unit)
+            assertEquals(Outcome.UNKNOWN, kotlinx.coroutines.withTimeout(3000) { runner.await() })
+            assertTrue(TaskRunner.resolveUnknown(reopened, id, happened = true))
+            assertEquals(State.CANCELLED, reopened.get(id)!!.state)
+            assertEquals(ExecutionStore.StepState.PENDING, reopened.get(id)!!.steps[1].state)
+            assertEquals(Outcome.NOTHING, TaskRunner.advance(reopened, id, "other", present, exec()))
+            assertEquals("written once", actual.readText())
+        } finally { release.complete(Unit); runner.cancel() }
+    }
+
     @Test fun stopPausesAndOnlyHisResumeContinues() = runBlocking {
         val id = queued("web_search")
         assertEquals(Outcome.PAUSED, TaskRunner.advance(store, id, "w", present.copy(stopped = true), exec()))

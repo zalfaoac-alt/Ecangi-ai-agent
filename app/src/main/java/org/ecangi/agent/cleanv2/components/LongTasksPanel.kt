@@ -97,15 +97,20 @@ fun LongTasksDialog(onClose: () -> Unit) {
                         val here = org.ecangi.agent.iaaa.execution.AppPresence.here()   // R02: checked before every step
                         if (!here) break
                         val env = TaskRunner.Env(attended = here, stopped = ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
-                        if (TaskRunner.advance(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = here)) != TaskRunner.Outcome.STEP_DONE) break
+                        if (TaskRunner.advanceUntilStop(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = here)) != TaskRunner.Outcome.STEP_DONE) break
                     }
                 }
                 LongTaskAction.DENY -> store.apply(task.id, Event.DENIED, "refused by the owner")
-                LongTaskAction.HAPPENED -> TaskRunner.resolveUnknown(store, task.id, happened = true)
-                LongTaskAction.NOT_HAPPENED -> TaskRunner.resolveUnknown(store, task.id, happened = false)   // asks his approval again before running
-                LongTaskAction.PAUSE -> store.apply(task.id, Event.PAUSE, "paused by the owner")
+                LongTaskAction.HAPPENED, LongTaskAction.NOT_HAPPENED -> {
+                    if (!TaskRunner.resolveUnknown(store, task.id, happened = a == LongTaskAction.HAPPENED))
+                        error("لا تزال الخطوة تنتهي أو تغيّرت حالة المهمة. حدّث القائمة قبل تأكيد النتيجة.")
+                    store.get(task.id)?.let { ExecutionTasks.notify(context, it) }
+                }
+                LongTaskAction.PAUSE -> if (store.apply(task.id, Event.PAUSE, "paused by the owner") == null)
+                    error("لم تتوقف المهمة مؤقتاً؛ انتظر انتهاء الخطوة الجارية أو استخدم الإلغاء.")
                 LongTaskAction.RESUME -> store.apply(task.id, Event.RESUME, "resumed by the owner")
-                LongTaskAction.CANCEL -> store.apply(task.id, Event.CANCEL, "cancelled by the owner")
+                LongTaskAction.CANCEL -> if (TaskRunner.cancel(store, task.id))
+                    store.get(task.id)?.let { ExecutionTasks.notify(context, it) }
                 LongTaskAction.DELETE -> if (!store.delete(task.id)) problem = "لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها، أو هي دليل الخطة الحالية لهدف."
                 LongTaskAction.CONFIRM -> TaskRunner.acceptResult(store, task.id)   // B03: he accepts a result without proof
             }
@@ -132,7 +137,16 @@ fun LongTasksDialog(onClose: () -> Unit) {
                         if (t.state == State.WAITING_FOR_APPROVAL || t.state == State.OUTCOME_UNKNOWN) Text(approvalLine(t))
                         Text(StepVerifier.report(t).lines().drop(1).joinToString("\n"), style = MaterialTheme.typography.bodySmall)
                         t.audit.lastOrNull()?.detail?.takeIf { it.isNotBlank() }?.let { Text("آخر حدث: $it", style = MaterialTheme.typography.bodySmall) }
-                        Row { longTaskActions(t.state, t.state == State.COMPLETED && !StepVerifier.allVerified(t) && !t.resultConfirmed).forEach { a -> TextButton(enabled = !busy, onClick = { act(t, a) }) { Text(a.label) } } }
+                        if (t.cancelAfterReconciliation) Text("أُلغي باقي المهمة. تحقّق فقط مما إذا كانت الخطوة الجارية قد حصلت.")
+                        Row { longTaskActions(t.state, t.state == State.COMPLETED && !StepVerifier.allVerified(t) && !t.resultConfirmed)
+                            .filterNot { t.cancelAfterReconciliation && it == LongTaskAction.CANCEL }.forEach { a ->
+                                val label = if (!t.cancelAfterReconciliation) a.label else when (a) {
+                                    LongTaskAction.HAPPENED -> "حصلت؛ لا تتابع"
+                                    LongTaskAction.NOT_HAPPENED -> "لم تحصل؛ لا تتابع"
+                                    else -> a.label
+                                }
+                                TextButton(enabled = !busy, onClick = { act(t, a) }) { Text(label) }
+                            } }
                     }
                 }
             }

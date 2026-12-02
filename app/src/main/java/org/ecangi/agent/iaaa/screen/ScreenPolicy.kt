@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArrayList
@@ -52,6 +53,24 @@ object ScreenPolicy {
         val listener: (Boolean) -> Unit = { stop -> if (stop) work.cancel(CancellationException("Stopped by the owner")) }
         listeners += listener
         try { work.start(); work.await() } finally { listeners -= listener }
+    }
+
+    /** Latch Stop until a task unwinds even if the owner enables the app again. */
+    suspend fun <T> withTaskStop(onStop: suspend () -> T, run: suspend (() -> Boolean) -> T): T {
+        val seen = AtomicBoolean(false)
+        val latch: (Boolean) -> Unit = { if (it) seen.set(true) }
+        fun isStopped() = stopped.get() || seen.get()
+        addStopListener(latch)
+        try {
+            return if (isStopped()) onStop() else stoppable {
+                if (isStopped()) throw CancellationException("Stopped by the owner")
+                run(::isStopped)
+            }
+        } catch (e: CancellationException) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if (!isStopped()) throw e
+            return onStop()
+        } finally { removeStopListener(latch) }
     }
 
     private val BLOCKED_PACKAGE = Regex("(?i)bank|wallet|\\bpay|paypal|wise|revolut|password|passwd|keepass|bitwarden|" +
