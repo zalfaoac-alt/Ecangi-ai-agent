@@ -152,6 +152,7 @@ object TaskRunner {
     private fun level(tool: String) = when (ExecutionPolicy.levelOf(tool)) {
         ExecutionPolicy.Level.REVERSIBLE -> "one approval for this task"
         ExecutionPolicy.Level.PER_OPERATION -> "approval for this operation"
+        ExecutionPolicy.Level.FREE, ExecutionPolicy.Level.READ -> "no approval needed"
         else -> "not cleared"
     }
 }

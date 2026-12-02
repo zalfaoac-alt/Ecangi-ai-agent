@@ -8,21 +8,30 @@ import org.ecangi.agent.iaaa.governance.ActionGate
  * (ActionGate for phone tools, [CORE] for the built-in ones), never from the model's plan.
  */
 object ExecutionPolicy {
-    enum class Level { READ, REVERSIBLE, PER_OPERATION }
+    /**
+     * FREE: runs without a confirmation button (reading, local changes, opening apps and screen control, which
+     * still need the owner's own words). REVERSIBLE: kept for old plans, same as FREE. PER_OPERATION: needs his
+     * button for each operation, only for outward or personal-obligation actions (messages, calls, sharing,
+     * forgetting personal data).
+     */
+    enum class Level { READ, FREE, REVERSIBLE, PER_OPERATION }
 
     private val CORE = mapOf(
         "web_search" to Level.READ, "read_web_page" to Level.READ, "arithmetic" to Level.READ, "get_time" to Level.READ,
         "recall" to Level.READ, "read_saved_file" to Level.READ, "read_document" to Level.READ,
-        "save_to_file" to Level.REVERSIBLE, "remember" to Level.REVERSIBLE,
+        "save_to_file" to Level.FREE, "remember" to Level.FREE,
         "forget" to Level.PER_OPERATION)
 
     /** null = unknown tool: refused when the plan is checked. */
     fun levelOf(tool: String): Level? = if (tool.startsWith("task_") || tool.startsWith("goal_")) null else CORE[tool] ?: when (ActionGate.categoryOf(tool)) {
         ActionGate.Category.READ, ActionGate.Category.PRIVATE_READ -> Level.READ
-        ActionGate.Category.DEVICE_REVERSIBLE -> Level.REVERSIBLE
-        ActionGate.Category.EXTERNAL_COMM, ActionGate.Category.DEVICE_CONTROL -> Level.PER_OPERATION
+        ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.Category.DEVICE_CONTROL -> Level.FREE
+        ActionGate.Category.EXTERNAL_COMM -> Level.PER_OPERATION
         null -> null
     }
+
+    /** Does a step with this tool make the task wait for the owner's button? Reading and FREE steps never do; unknown tools do. */
+    fun needsOwnerConfirmation(tool: String): Boolean = levelOf(tool).let { it != Level.READ && it != Level.FREE }
 
     /** May run with nobody watching (WorkManager): reading public data only — anything that changes something waits for him. */
     fun backgroundAllowed(tool: String): Boolean = levelOf(tool) == Level.READ &&
@@ -42,7 +51,7 @@ object ExecutionPolicy {
      * plan (reversible steps, once per task) or this one operation with these arguments (and only for a while).
      */
     fun needsApproval(task: ExecutionStore.Task, step: ExecutionStore.Step, now: Long = System.currentTimeMillis()): Boolean = when (levelOf(step.tool)) {
-        Level.READ -> false
+        Level.READ, Level.FREE -> false
         Level.REVERSIBLE -> task.approvedAt == null || task.approvedPlan != planHash(task)
         Level.PER_OPERATION -> step.approvedAt == null || step.approvedHash != stepHash(step) || now - step.approvedAt > PER_OPERATION_VALID_MS
         null -> true

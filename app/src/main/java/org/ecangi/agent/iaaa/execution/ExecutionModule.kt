@@ -22,7 +22,7 @@ class ExecutionModule(context: Context) : AgentModule {
         /** Pure: what the chat says after a plan is saved (levels from ExecutionPolicy, never from the model). */
         fun summary(task: ExecutionStore.Task): String = JSONObject().put("taskId", task.id).put("state", task.state.name)
             .put("steps", JSONArray().apply { task.steps.forEach { s -> put(JSONObject().put("title", s.title).put("tool", s.tool)
-                .put("approval", when (ExecutionPolicy.levelOf(s.tool)) { ExecutionPolicy.Level.READ -> "none"
+                .put("approval", when (ExecutionPolicy.levelOf(s.tool)) { ExecutionPolicy.Level.READ, ExecutionPolicy.Level.FREE -> "none"
                     ExecutionPolicy.Level.REVERSIBLE -> "once for the task"; else -> "each time" })) } })
             .put("note", if (task.state == TaskMachine.State.WAITING_FOR_APPROVAL)
                 "Saved. Nothing runs until the owner approves it in the Tasks panel (المهام). Tell him that, in his language."
@@ -79,7 +79,7 @@ class ExecutionModule(context: Context) : AgentModule {
                     val reasons = (old?.reasons.orEmpty() + listOfNotNull(reason.ifBlank { null }?.let { "v$version: $it" })).takeLast(10)
                     val metadata = JSONObject().put("text", ExecutionStore.clean(plan.goal, 500)).put("criteria", ExecutionStore.clean(criteria, 500)).put("reasons", JSONArray(reasons.map { ExecutionStore.clean(it, 300) })).put("created", old?.created ?: 0).toString()
                     val saved = store.replacePlan(plan.items.map { ExecutionStore.Spec(it.goal, it.steps, it.priority, it.after) },
-                        owner, plan.goalId, version, plan.deadline, goalMetadata = metadata) { t -> t.steps.any { ExecutionPolicy.levelOf(it.tool) != ExecutionPolicy.Level.READ } }
+                        owner, plan.goalId, version, plan.deadline, goalMetadata = metadata) { t -> t.steps.any { ExecutionPolicy.needsOwnerConfirmation(it.tool) } }
                         // A step that may be acting now is settled first — never two plans at once, never a repeat.
                         ?: return@tool ScreenPolicy.error("SETTLE_FIRST", "A step of this goal is running or its outcome is unknown. " +
                             "Ask the owner to settle it in the Tasks panel (المهام) before a new plan replaces it.")
@@ -102,7 +102,7 @@ class ExecutionModule(context: Context) : AgentModule {
         })
     /** A saved plan with any action waits for his approval; a reading-only plan is queued. */
     private fun queue(store: ExecutionStore, created: ExecutionStore.Task): ExecutionStore.Task {
-        val needs = created.steps.any { ExecutionPolicy.levelOf(it.tool) != ExecutionPolicy.Level.READ }
+        val needs = created.steps.any { ExecutionPolicy.needsOwnerConfirmation(it.tool) }
         return store.apply(created.id, if (needs) TaskMachine.Event.NEEDS_APPROVAL else TaskMachine.Event.QUEUE,
             if (needs) "plan shown to the owner" else "reading only") ?: created
     }

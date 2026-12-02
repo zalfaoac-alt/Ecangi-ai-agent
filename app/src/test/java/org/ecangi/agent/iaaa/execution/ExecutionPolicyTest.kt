@@ -12,17 +12,30 @@ class ExecutionPolicyTest {
     @Test fun levelsFollowTheOwnersRule() {
         assertEquals(Level.READ, ExecutionPolicy.levelOf("web_search"))
         assertEquals(Level.READ, ExecutionPolicy.levelOf("read_calendar"))
-        assertEquals(Level.REVERSIBLE, ExecutionPolicy.levelOf("save_to_file"))
-        assertEquals(Level.REVERSIBLE, ExecutionPolicy.levelOf("set_alarm"))
+        assertEquals(Level.FREE, ExecutionPolicy.levelOf("save_to_file"))
+        assertEquals(Level.FREE, ExecutionPolicy.levelOf("set_alarm"))
         assertEquals(Level.PER_OPERATION, ExecutionPolicy.levelOf("compose_message"))
-        assertEquals(Level.PER_OPERATION, ExecutionPolicy.levelOf("screen_tap"))
+        assertEquals(Level.FREE, ExecutionPolicy.levelOf("screen_tap"))
         assertEquals(Level.PER_OPERATION, ExecutionPolicy.levelOf("forget"))
         assertNull(ExecutionPolicy.levelOf("delete_everything"))
     }
 
+    @Test fun onlyOutwardOrPersonalActionsWaitForTheOwnersButton() {
+        assertFalse(ExecutionPolicy.needsOwnerConfirmation("web_search"))
+        assertFalse(ExecutionPolicy.needsOwnerConfirmation("open_app"))
+        assertFalse(ExecutionPolicy.needsOwnerConfirmation("set_alarm"))
+        assertFalse(ExecutionPolicy.needsOwnerConfirmation("screen_tap"))
+        assertFalse(ExecutionPolicy.needsOwnerConfirmation("save_to_file"))
+        assertTrue(ExecutionPolicy.needsOwnerConfirmation("compose_message"))
+        assertTrue(ExecutionPolicy.needsOwnerConfirmation("dial"))
+        assertTrue(ExecutionPolicy.needsOwnerConfirmation("forget"))
+        assertTrue(ExecutionPolicy.needsOwnerConfirmation("delete_everything"))
+    }
+
     @Test fun approvalIsOncePerTaskForReversibleAndPerStepForTheRest() {
         assertFalse(ExecutionPolicy.needsApproval(task(), step("web_search")))
-        assertTrue(ExecutionPolicy.needsApproval(task(), step("save_to_file")))
+        assertFalse(ExecutionPolicy.needsApproval(task(), step("save_to_file")))
+        assertTrue(ExecutionPolicy.needsApproval(task(), step("dial")))
         val t = task(approvedAt = 1).let { it.copy(approvedPlan = ExecutionPolicy.planHash(it)) }
         assertFalse(ExecutionPolicy.needsApproval(t, step("save_to_file")))
         assertTrue(ExecutionPolicy.needsApproval(t, step("dial")))                               // task approval is not enough
@@ -42,8 +55,8 @@ class ExecutionPolicyTest {
         val other = ExecutionStore.Step("s2", "اتصل بسامي", "dial", "{\"number\":\"03111111\"}", "c", approvedAt = 1_000, approvedHash = dial.approvedHash)
         assertTrue(ExecutionPolicy.needsApproval(t, other, now = 2_000))                                              // reused approval
         val planned = task(approvedAt = 1).let { it.copy(approvedPlan = ExecutionPolicy.planHash(it)) }
-        val grown = planned.copy(steps = planned.steps + step("save_to_file"))                                        // the task was expanded
-        assertTrue(ExecutionPolicy.needsApproval(grown, step("save_to_file")))
+        val grown = planned.copy(steps = planned.steps + step("dial"))                                                // the task was expanded
+        assertTrue(ExecutionPolicy.needsApproval(grown, step("dial")))
     }
 
     @Test fun nobodyWatchingMeansReadingOnly() {

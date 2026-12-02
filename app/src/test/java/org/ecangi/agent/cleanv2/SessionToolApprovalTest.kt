@@ -23,11 +23,10 @@ class SessionToolApprovalTest {
     @Test fun approveAndDenyReachTheWaitingCall() = runBlocking {
         val approval = SessionToolApproval()
         val yes = async(Dispatchers.Default) {
-            approval.approved(call("remember"), JSONObject().put("key", "car").put("value", "blue"))
+            approval.approved(call("forget"), JSONObject().put("key", "car"))
         }
         val shown = withTimeout(5_000) { approval.pending.first { it != null } }!!
         assertEquals("car", shown.target)
-        assertEquals("blue", shown.preview)
         approval.decide(shown.id, true)
         assertTrue(yes.await())
         val no = async(Dispatchers.Default) {
