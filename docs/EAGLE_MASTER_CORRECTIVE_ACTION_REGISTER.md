@@ -20,18 +20,18 @@
 |---|---|---|---|
 | F10 | قراءة مستند فاشلة (`status: error`) تُسجَّل منفذة | ReadDocumentNativeTool.kt، StepVerifier.kt | VERIFIED — `3aef4de8`، CI 46968080173 و46968087814 نجحت |
 | F11 | نسخ صفر صور من عشرة يُسجَّل `EXECUTED` بدل `FAILED` | PhotoTools.kt، StepVerifier.kt | VERIFIED — `3aef4de8`، CI نجحت |
-| B02 | عقد موحد لنتيجة الأداة: حالة، نوع الإخفاق، دليل، مطلوب/منفذ، جزئي، قابلية إعادة، أثر غير محسوم، معرفات | IAAACore.kt، StepVerifier.kt، LiveOutcome.kt، TaskRunner.kt | VERIFIED (eed91bfd): `StepVerifier.Verdict` يحمل النوع والدليل والمطلوب/المنفذ، وIAAACore تعدّ الأداة ناجحة فقط عند إثباتها |
-| B03 | اكتمال المهمة مرتبط بالأهداف الإلزامية، وشرط `check` يُطبَّق فعلًا | LiveOutcome.kt، TaskPlanner.kt، StepVerifier.kt | VERIFIED (1a8c97f1): التقرير يذكر شرط كل خطوة غير المثبتة؛ الهدف لا يُعتبر منجزًا إلا بعد التحقق أو قبولك (GoalStore) |
-| F-S01 | توحيد التفويض: سياسة واحدة، وإزالة `READ_ONLY` عن الكتابة | ChatTurn.kt، IAAACore.kt، ActionPolicy.kt، ActionGate.kt، ExecutionPolicy.kt، VoiceApprovalAudit.kt، ScreenPolicy.kt | VERIFIED (eed91bfd): المراجعة النهائية: كل أداة وحدة تمر بالبوابة المركزية ActionGate.decide قبل التنفيذ، وهي المصدر الوحيد للإذن. وسم READ_ONLY في الوحدات يعني أن البوابة تعاملها كقراءة فقط. الأدوات المُعدَّلة تُطبَّق عليها البوابة نفسها، ولا تحتاج زر موافقة إلا ما يحدده قرارك |
-| F-S02 | الموافقة مرتبطة بمعرف الطلب والمهمة والخطوة والأداة وبصمة المدخلات والمهلة، وتبطل عند تغيّر أي عنصر | LiveApprovalText.kt، LiveVoiceService.kt، LiveApprovalQueue.kt، SessionToolApproval.kt | VERIFIED للتنفيذ (1a8c97f1): تنتهي بعد 30 دقيقة وتبطل عند تغيّر أي مدخل. ملفات الصوت مؤجلة بقرارك |
-| F-S04 | لا تُعتبر رسالة قصيرة أو سؤال جديد تفويضًا لأمر سابق | PhoneIntents.kt، ActionPolicy.kt | VERIFIED (784eb657، FollowUpTest) |
+| B02 | عقد موحد لنتيجة الأداة: حالة، نوع الإخفاق، دليل، مطلوب/منفذ، جزئي، قابلية إعادة، أثر غير محسوم، معرفات | IAAACore.kt، StepVerifier.kt، LiveOutcome.kt، TaskRunner.kt | IMPLEMENTED (e51ef45c): كل المستهلكين (IAAACore، LiveOutcome، StepVerifier) يستخدمون StepVerifier.verify. لا يوجد اختبار واحد يغطي المسارات الثلاثة معًا بعد. |
+| B03 | اكتمال المهمة مرتبط بالأهداف الإلزامية، وشرط `check` يُطبَّق فعلًا | LiveOutcome.kt، TaskPlanner.kt، StepVerifier.kt | IMPLEMENTED (e51ef45c): المهمة التي تنتهي بخطوات غير مُثبتة تصير AWAITING_CONFIRMATION، ولا تُعد منتهية إلا بقبولك. شرط الخطوة يُعرض في التقرير، ولا يُقيَّم آليًا؛ الإثبات يأتي من مُحقق كل أداة. |
+| F-S01 | توحيد التفويض: سياسة واحدة، وإزالة `READ_ONLY` عن الكتابة | ChatTurn.kt، IAAACore.kt، ActionPolicy.kt، ActionGate.kt، ExecutionPolicy.kt، VoiceApprovalAudit.kt، ScreenPolicy.kt | IMPLEMENTED (e51ef45c): كتابة الملفات والتذكر داخل المهام تحتاج كلامك أنت ولا تُقرأ مصادر غير موثوقة قبلها (writeAllowed). الأدوات الوحدية تمر بالبوابة المركزية. اختبار savingRunsWithoutAConfirmationButton القديم يستخدم منفذًا وهميًا، والاختبار الجديد ExecutionToolsWriteTest يغطي القاعدة نفسها. |
+| F-S02 | الموافقة مرتبطة بمعرف الطلب والمهمة والخطوة والأداة وبصمة المدخلات والمهلة، وتبطل عند تغيّر أي عنصر | LiveApprovalText.kt، LiveVoiceService.kt، LiveApprovalQueue.kt، SessionToolApproval.kt | IMPLEMENTED للمحادثة والمهام (1a8c97f1 وما بعده): موافقة المحادثة تُمنح لاستدعاء واحد بمدخلاته، وتنتهي بانتهاء الاستدعاء. موافقة الخطوة تنتهي بعد 30 دقيقة. ملفات الصوت مؤجلة بقرارك. |
+| F-S04 | لا تُعتبر رسالة قصيرة أو سؤال جديد تفويضًا لأمر سابق | PhoneIntents.kt، ActionPolicy.kt | IMPLEMENTED (e51ef45c): الرسالة القصيرة لا تعيد التفويض إلا إذا كانت تأكيدًا، أو تغييرًا بوقت أو مدة واضحة. الرقم المجرد لا يُعد تغييرًا، والأدوات الخارجية تحتاج تأكيدًا صريحًا. |
 | R03 | الموافقة على خطوة مختلفة عن المعروضة: التحقق والتحديث الذري بالمعرف وبصمة المدخلات | MainActivity.kt، TaskRunner.kt، ExecutionStore.kt | VERIFIED — `6eac9f80`: `TaskRunner.approve` يتطلب معرف الخطوة وبصمتها ويتحقق ذريًا؛ اختبار `aStaleApprovalCannotApproveAnotherStep`؛ CI نجحت |
-| B01 | دورة حياة موحدة للمهام بين المحركات الثلاثة، مع فصل التسجيل عن البدء عن التنفيذ عن التحقق عن اكتمال الهدف | TaskMachine.kt، TaskRunner.kt، LiveTaskBroker.kt، BackgroundTaskWorker.kt | IMPLEMENTED (eed91bfd): قاعدة الانتقال واحدة. مخزن المهام البحثية يطبّق جدول انتقالات المهام الهاتفية نفسه ويرفض أي انتقال غير مسموح. مفردات الحالات موحدة في TaskPhase. الملفات المخزنة لم تُدمج فعليًا (انظر الملاحظة) |
-| F01 | تعدد حالات المهام بين المحركات | TaskMachine.kt، LiveTaskBroker.kt | IMPLEMENTED جزئيًا (ed33a07c): جدول الانتقالات مشترك بين المهام الهاتفية والبحثية؛ مفردات المحرك الصوتي تُترجم بالتعريف فقط |
-| F02 | عدم توحيد دورة حياة المهام | ExecutionWorker.kt، BackgroundTaskWorker.kt | IMPLEMENTED (eed91bfd): الانتقالات الآن من الجدول نفسه، والتخزين منفصل بقرار مقصود (انظر الملاحظة) |
-| F07 | التناقض في معنى الحالات بين المحركات | TaskMachine.kt | IMPLEMENTED جزئيًا (ed33a07c): TaskPhase وترجمات المحركات الثلاثة موجودة ومختبرة، لكن مسارات التنفيذ الإنتاجية لا تمرّ بها بعد؛ التصحيح الكامل معلّق |
+| B01 | دورة حياة موحدة للمهام بين المحركات الثلاثة، مع فصل التسجيل عن البدء عن التنفيذ عن التحقق عن اكتمال الهدف | TaskMachine.kt، TaskRunner.kt، LiveTaskBroker.kt، BackgroundTaskWorker.kt | IMPLEMENTED جزئيًا (e51ef45c): جدول الانتقالات مشترك، بما فيه AWAITING_CONFIRMATION. ملفات التخزين الثلاثة منفصلة عمدًا (انظر الملاحظة السابقة). |
+| F01 | تعدد حالات المهام بين المحركات | TaskMachine.kt، LiveTaskBroker.kt | IMPLEMENTED جزئيًا (e51ef45c): المحرك الصوتي يصوغ حالة الملخص من TaskLifecycle، والتخزين منفصل. |
+| F02 | عدم توحيد دورة حياة المهام | ExecutionWorker.kt، BackgroundTaskWorker.kt | PARTIAL: التخزين منفصل عمدًا؛ الانتقالات مشتركة. |
+| F07 | التناقض في معنى الحالات بين المحركات | TaskMachine.kt | IMPLEMENTED (e51ef45c): COMPLETED تعني الآن أن النتيجة مُثبتة أو قبلها المالك، وهذا يطابق GOAL_DONE. |
 | R01 | تنافس WorkManager مع التنفيذ المباشر على الخطوة نفسها | ExecutionModule.kt، ExecutionTasks.kt، ExecutionWorker.kt | VERIFIED (3c73a4ad، اختبار twoRunnersNeverExecuteTheSameStepTwice؛ CI نجحت في a23b6f53) |
-| R02 | `attended = true` ثابت داخل حلقة التنفيذ المباشر دون إعادة تحقق من الحضور | ExecutionTasks.kt | IMPLEMENTED (3c73a4ad، الحضور يُفحص قبل كل خطوة؛ يحتاج اختبارًا على الهاتف) |
+| R02 | `attended = true` ثابت داخل حلقة التنفيذ المباشر دون إعادة تحقق من الحضور | ExecutionTasks.kt | IMPLEMENTED (e51ef45c): الحضور يُفحص قبل كل خطوة (AppPresence) في ExecutionTasks ولوحة المهام، ولا يُفترض ثابتًا. لم يُختبر على الهاتف بعد. |
 
 ## المرحلة 2 — الإيقاف والإلغاء والإشعارات
 
@@ -139,3 +139,10 @@
 - R02: دالة الحضور هي حالة الجلسة الصوتية (LiveVoiceService.state) وليست حضور المالك الفعلي على الهاتف. هذا التعريف لم يُختبر على الهاتف بعد.
 - B01/F02: مخزن المهام البحثية يتبع جدول الانتقالات المشترك ومختبر، أما مخزن الهاتف ومخزن البحث فما زالا ملفين منفصلين عمدًا.
 - اختبارات الانتقالات الجديدة في BackgroundTaskStoreTest تغطي الحركات المرفوضة.
+
+## تدقيق GPT للمرحلة الأولى (eed91bfd) والرد عليه (e51ef45c)
+- الحكم السابق: بند منفذ، 9 جزئية، وواحد غير منفذ. الإصلاحات أعلاه تعالج كل نقطة فيه، ما عدا ما يلي.
+- F01 (غير منفذ) صار جزئيًا: المحرك الصوتي يستخدم الترجمة الآن، لكن التخزين منفصل عمدًا.
+- F02 جزئي: التخزين منفصل، والانتقالات مشتركة.
+- R02: ما زال يحتاج اختبارًا على الهاتف.
+- لا يزال المطلوب: إعادة تدقيق من GPT على e51ef45c قبل إعلان المرحلة الأولى مكتملة.
