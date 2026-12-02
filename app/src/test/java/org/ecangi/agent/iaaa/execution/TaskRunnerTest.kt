@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.execution
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.ecangi.agent.iaaa.execution.TaskRunner.Outcome
@@ -74,8 +75,8 @@ class TaskRunnerTest {
         val id = queued("web_search")
         val executed = java.util.concurrent.atomic.AtomicInteger(0)
         val slow: StepExecutor = { _, _ -> executed.incrementAndGet(); kotlinx.coroutines.delay(200); searchOk }
-        val a = this.async(kotlinx.coroutines.Dispatchers.Default) { TaskRunner.advance(store, id, "worker", present, slow) }
-        val b = this.async(kotlinx.coroutines.Dispatchers.Default) { TaskRunner.advance(store, id, "attended", present, slow) }
+        val a = async(kotlinx.coroutines.Dispatchers.Default) { TaskRunner.advance(store, id, "worker", present, slow) }
+        val b = async(kotlinx.coroutines.Dispatchers.Default) { TaskRunner.advance(store, id, "attended", present, slow) }
         a.await(); b.await()
         assertEquals(1, executed.get())
     }
