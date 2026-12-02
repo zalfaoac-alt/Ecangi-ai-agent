@@ -26,6 +26,7 @@ import org.ecangi.agent.cleanv2.components.approvalLine
 import org.ecangi.agent.iaaa.execution.ExecutionTasks
 import org.ecangi.agent.iaaa.execution.TaskMachine
 import org.ecangi.agent.iaaa.execution.TaskRunner
+import org.ecangi.agent.iaaa.execution.ExecutionPolicy
 import java.io.File
 
 @OptIn(PublicPreviewAPI::class)
@@ -266,7 +267,9 @@ class MainActivity : Activity() {
                         .setMessage(approvalLine(waiting))
                         .setPositiveButton("موافقة") { _, _ -> scope.launch { withContext(Dispatchers.IO) {
                             val store = ExecutionTasks.store(this@MainActivity)
-                            if (TaskRunner.approve(store, waiting.id, System.currentTimeMillis())) ExecutionTasks.runWhileHeIsHere(this@MainActivity, waiting.id)
+                            val step = waiting.current
+                            if (step != null && TaskRunner.approve(store, waiting.id, System.currentTimeMillis(), step.id, ExecutionPolicy.stepHash(step)))
+                                ExecutionTasks.runWhileHeIsHere(this@MainActivity, waiting.id)
                         } } }
                         .setNegativeButton("رفض") { _, _ -> scope.launch { withContext(Dispatchers.IO) {
                             ExecutionTasks.store(this@MainActivity).apply(waiting.id, TaskMachine.Event.DENIED, "refused by the owner")

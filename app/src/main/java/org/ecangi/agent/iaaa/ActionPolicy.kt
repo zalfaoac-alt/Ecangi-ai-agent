@@ -17,6 +17,7 @@ class RunPolicy(prompt: String) {
     private val question = ActionPolicy.userQuestion(prompt)
     private val allowed = ActionPolicy.urlsIn(question).map(ActionPolicy::normalize).toMutableSet()
     private val askedToRemember = ActionPolicy.asksToRemember(question)
+    private val askedToSave = ActionPolicy.asksToSave(question)
     /** An attached document or image description is both private and untrusted from the first round. */
     private val attachment = question.length != prompt.length
     private var untrusted = attachment
@@ -29,7 +30,12 @@ class RunPolicy(prompt: String) {
         allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)
     }
 
-    fun autoApproves(name: String): Boolean = name == "remember" && askedToRemember && !untrusted
+    /** A write runs without a dialog only when the owner's own words asked for exactly that and nothing untrusted was read. */
+    fun autoApproves(name: String): Boolean = when (name) {
+        "remember" -> askedToRemember && !untrusted
+        "save_to_file" -> askedToSave && !untrusted
+        else -> false
+    }
 
     fun urlNeedsApproval(name: String, arguments: JSONObject): Boolean =
         name == "read_web_page" && privateData && ActionPolicy.normalize(arguments.optString("url")) !in allowed
@@ -41,6 +47,11 @@ object ActionPolicy {
     val PRIVATE_TOOLS = setOf("recall", "read_document", "read_saved_file", "screen_read",
         "read_calendar", "find_contact", "read_notifications")
     const val URL_NOT_ALLOWED = "URL_NOT_FROM_SEARCH_OR_USER_DENIED"
+
+    private val SAVE = Regex(
+        "(?iu)\\b(save|write (it |this )?to (a )?file|export|enregistre[rz]?|sauvegarde[rz]?)\\b|" +
+            "احفظ|اكتب (ذلك |هذا )?في ملف|صدّر"
+    )
 
     private val REMEMBER = Regex(
         "(?iu)\\b(remember|memori[sz]e|keep in mind|save (this|that|it) (to|in) (your )?memory)\\b|" +
@@ -54,6 +65,9 @@ object ActionPolicy {
         else prompt
 
     fun asksToRemember(question: String): Boolean = REMEMBER.containsMatchIn(question)
+
+    /** Corrective register F-S01: the owner's own words asked to save a file (not a web page's or a document's words). */
+    fun asksToSave(question: String): Boolean = SAVE.containsMatchIn(question)
 
     fun urlsIn(text: String): List<String> = URL.findAll(text).map { it.value.trimEnd('.', ',', ';', ':', '!', '?') }.toList()
 

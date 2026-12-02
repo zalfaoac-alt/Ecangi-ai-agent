@@ -108,9 +108,9 @@ object ChatTurn {
                 arithmetic.definition.name to ToolPermission.READ_ONLY,
                 web.definition.name to ToolPermission.READ_ONLY,
                 read.definition.name to ToolPermission.READ_ONLY,
-                // Owner's rule: no button for saving or remembering; only forgetting personal data asks him.
-                save.definition.name to ToolPermission.READ_ONLY,
-                remember.definition.name to ToolPermission.READ_ONLY,
+                // Writes need the owner's own words (RunPolicy.autoApproves); anything else shows him the exact text first.
+                save.definition.name to ToolPermission.APPROVAL_REQUIRED,
+                remember.definition.name to ToolPermission.APPROVAL_REQUIRED,
                 recall.definition.name to ToolPermission.READ_ONLY,
                 forget.definition.name to ToolPermission.APPROVAL_REQUIRED,
                 readDoc.definition.name to ToolPermission.READ_ONLY,

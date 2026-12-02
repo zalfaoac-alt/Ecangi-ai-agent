@@ -25,6 +25,9 @@ class TaskRunnerTest {
         val t = store.create("goal", "owner words", tools.map(::step))
         store.apply(t.id, TaskMachine.Event.QUEUE); return t.id
     }
+    /** Approves exactly the step currently shown (id and argument hash), as the approval prompt does. */
+    private fun approveShown(id: String, now: Long): Boolean =
+        store.get(id)!!.current!!.let { TaskRunner.approve(store, id, now, it.id, ExecutionPolicy.stepHash(it)) }
     private val searchOk = true to """{"results":[{"url":"https://a.b"}]}"""
     private val savedOk = true to """{"saved":true,"filename":"a.txt","bytes":12,"readBack":true}"""
 
@@ -46,13 +49,24 @@ class TaskRunnerTest {
 
     @Test fun anOutwardStepNeedsItsOwnApprovalAndHisPresence() = runBlocking {
         val id = queued("dial")
-        TaskRunner.approve(store, id, 0).let { assertFalse(it) }                 // nothing to approve yet
+        approveShown(id, 0).let { assertFalse(it) }                 // nothing to approve yet
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
-        TaskRunner.approve(store, id, now = 5)
+        approveShown(id, 5)
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", away, exec()))    // approved, but nobody is watching
         assertTrue(calls.isEmpty())
-        TaskRunner.approve(store, id, now = 6)
+        approveShown(id, 6)
         assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
+    }
+
+    /** Corrective register R03: an approval for a step other than the one now waiting is refused. */
+    @Test fun aStaleApprovalCannotApproveAnotherStep() = runBlocking {
+        val id = queued("dial")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        val shown = store.get(id)!!.current!!
+        assertFalse(TaskRunner.approve(store, id, 5, "some-other-step", ExecutionPolicy.stepHash(shown)))
+        assertFalse(TaskRunner.approve(store, id, 5, shown.id, "hash-of-something-else"))
+        assertNull(store.get(id)!!.current!!.approvedAt)
+        assertTrue(TaskRunner.approve(store, id, 6, shown.id, ExecutionPolicy.stepHash(shown)))
     }
 
     @Test fun stopPausesAndOnlyHisResumeContinues() = runBlocking {
@@ -101,7 +115,7 @@ class TaskRunnerTest {
     @Test fun approvingOneOperationNeverApprovesTheRestOfTheTask() = runBlocking {
         val id = queued("dial", "compose_message")
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
-        TaskRunner.approve(store, id, 5)
+        approveShown(id, 5)
         assertNull(store.get(id)!!.approvedAt)                                   // only the call was approved
         assertEquals(Outcome.STEP_DONE, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))   // the message asks on its own
@@ -127,7 +141,7 @@ class TaskRunnerTest {
 
     @Test fun theAppKilledRightAfterAnOperationStartedNeverRepeatsIt() = runBlocking {
         val id = queued("dial")
-        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec())); TaskRunner.approve(store, id, 1_000)
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec())); approveShown(id, 1_000)
         store.apply(id, TaskMachine.Event.START) { it.copy(lease = "dead", leaseAt = 0, steps = it.steps.map { s -> s.copy(state = ExecutionStore.StepState.RUNNING) }) }
         assertEquals(1, TaskRunner.recover(store, now = TaskRunner.STALE_LEASE + 1))
         assertEquals(State.OUTCOME_UNKNOWN, store.get(id)!!.state)
@@ -138,7 +152,7 @@ class TaskRunnerTest {
 
     @Test fun anOperationCutOffMidWayIsMarkedUnknownAndHeDecides() = runBlocking {
         val id = queued("dial", "save_to_file")
-        TaskRunner.advance(store, id, "w", present, exec()); TaskRunner.approve(store, id, 1_000)
+        TaskRunner.advance(store, id, "w", present, exec()); approveShown(id, 1_000)
         val killed: StepExecutor = { _, _ -> calls += "dial"; throw kotlinx.coroutines.CancellationException("app closed") }
         assertTrue(runCatching { TaskRunner.advance(store, id, "w", present, killed) }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
         assertEquals(State.OUTCOME_UNKNOWN, store.get(id)!!.state)
@@ -149,7 +163,7 @@ class TaskRunnerTest {
 
     @Test fun aTimeoutOnAnOperationIsNotRetriedOnItsOwnAndARetryNeedsApprovalAgain() = runBlocking {
         val id = queued("dial")
-        TaskRunner.advance(store, id, "w", present, exec()); TaskRunner.approve(store, id, 1_000)
+        TaskRunner.advance(store, id, "w", present, exec()); approveShown(id, 1_000)
         assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "w", present, exec(false to "SocketTimeoutException: timeout")))
         assertTrue(TaskRunner.resolveUnknown(store, id, happened = false))
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))   // approval was cleared
@@ -168,7 +182,7 @@ class TaskRunnerTest {
 
     @Test fun anOperationWithoutProofIsReportedUnverifiedNeverVerified() = runBlocking {
         val id = queued("dial")
-        TaskRunner.advance(store, id, "w", present, exec()); TaskRunner.approve(store, id, 1_000)
+        TaskRunner.advance(store, id, "w", present, exec()); approveShown(id, 1_000)
         assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
         val t = store.get(id)!!
         assertEquals(ExecutionStore.StepState.EXECUTED, t.steps[0].state); assertNull(t.steps[0].verified)

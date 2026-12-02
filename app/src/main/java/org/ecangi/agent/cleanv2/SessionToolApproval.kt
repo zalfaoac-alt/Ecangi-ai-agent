@@ -23,8 +23,8 @@ class SessionToolApproval(
     private val describeForget: suspend (JSONObject) -> String = { "" }
 ) : ToolAuthorization {
     companion object {
-        /** Only personal-data removal and sending his data to a URL he did not write need his button. */
-        val APPROVABLE = setOf("forget", "read_web_page")
+        /** Writes and removals the owner did not ask for in his own words, and sending his data to a URL he did not write, show the exact text first. */
+        val APPROVABLE = setOf("forget", "read_web_page", "remember", "save_to_file")
         const val PREVIEW_LIMIT = 20_000
 
         fun clip(text: String): String =

@@ -55,6 +55,17 @@ class ActionPolicyTest {
         assertFalse(RunPolicy("Remember this").autoApproves("save_to_file"))
     }
 
+    /** Corrective register F-S01: a write runs silently only on the owner's own words; never after untrusted content. */
+    @Test fun savingIsSilentOnlyWhenTheOwnerAskedAndNothingUntrustedWasRead() {
+        assertTrue(RunPolicy("Save this report to a file").autoApproves("save_to_file"))
+        assertTrue(RunPolicy("احفظ التقرير في ملف").autoApproves("save_to_file"))
+        assertFalse(RunPolicy("What is the capital of France?").autoApproves("save_to_file"))
+        assertFalse(RunPolicy("Remember this").autoApproves("save_to_file"))
+        val searched = RunPolicy("Save the price list you find")
+        searched.observe("web_search", ok("web_search", search))
+        assertFalse(searched.autoApproves("save_to_file"))
+    }
+
     @Test fun failedToolResultsChangeNothing() {
         val p = RunPolicy("remember my plan")
         p.observe("recall", ToolExecutionRecord("x", "recall", false, "TOOL_FAILED"))

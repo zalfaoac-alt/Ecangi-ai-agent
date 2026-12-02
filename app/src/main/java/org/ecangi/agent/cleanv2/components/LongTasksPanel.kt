@@ -87,7 +87,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
         runCatching { withContext(Dispatchers.IO) {
             val store = ExecutionTasks.store(context)
             when (a) {
-                LongTaskAction.APPROVE -> if (TaskRunner.approve(store, task.id, System.currentTimeMillis())) {
+                LongTaskAction.APPROVE -> if (task.current?.let { TaskRunner.approve(store, task.id, System.currentTimeMillis(), it.id, ExecutionPolicy.stepHash(it)) } == true) {
                     // He is here: run what he approved now, step by step, until something needs him again.
                     var n = 0
                     while (n++ < 20) {

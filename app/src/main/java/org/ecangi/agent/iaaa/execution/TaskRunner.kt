@@ -140,12 +140,18 @@ object TaskRunner {
      * He approved what he was shown: a reversible step approves the task's reversible steps (once per task); any
      * other step approves that step only — never more than the prompt said.
      */
-    fun approve(store: ExecutionStore, id: String, now: Long): Boolean = store.apply(id, Event.APPROVED, "approved by the owner") { t ->
-        val reversible = t.current?.let { ExecutionPolicy.levelOf(it.tool) == ExecutionPolicy.Level.REVERSIBLE } == true
-        // Bound to exactly what he saw: the plan (reversible) or this operation with these arguments.
-        t.copy(approvedAt = if (reversible) now else t.approvedAt, approvedPlan = if (reversible) ExecutionPolicy.planHash(t) else t.approvedPlan,
-            steps = t.steps.mapIndexed { i, s -> if (i == t.next && !reversible) s.copy(approvedAt = now, approvedHash = ExecutionPolicy.stepHash(s)) else s })
-    } != null
+    fun approve(store: ExecutionStore, id: String, now: Long, shownStepId: String, shownHash: String): Boolean {
+        // Corrective register R03: approve only the exact step he was shown (id and argument hash), atomically.
+        val before = store.get(id) ?: return false
+        val shown = before.current ?: return false
+        if (shown.id != shownStepId || ExecutionPolicy.stepHash(shown) != shownHash) return false
+        return store.apply(id, Event.APPROVED, "approved by the owner", guard = { it.current?.id == shownStepId && ExecutionPolicy.stepHash(it.current!!) == shownHash }) { t ->
+            val reversible = t.current?.let { ExecutionPolicy.levelOf(it.tool) == ExecutionPolicy.Level.REVERSIBLE } == true
+            // Bound to exactly what he saw: the plan (reversible) or this operation with these arguments.
+            t.copy(approvedAt = if (reversible) now else t.approvedAt, approvedPlan = if (reversible) ExecutionPolicy.planHash(t) else t.approvedPlan,
+                steps = t.steps.mapIndexed { i, s -> if (i == t.next && !reversible) s.copy(approvedAt = now, approvedHash = ExecutionPolicy.stepHash(s)) else s })
+        } != null
+    }
 
     private fun reset(t: ExecutionStore.Task) = t.steps.mapIndexed { i, s -> if (i == t.next && s.state == StepState.RUNNING) s.copy(state = StepState.PENDING) else s }
 
