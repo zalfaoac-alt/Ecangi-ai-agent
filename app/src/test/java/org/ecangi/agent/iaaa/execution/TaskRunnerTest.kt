@@ -69,6 +69,17 @@ class TaskRunnerTest {
         assertTrue(TaskRunner.approve(store, id, 6, shown.id, ExecutionPolicy.stepHash(shown)))
     }
 
+    /** Corrective register R01: two runners (worker and open app) racing on one step execute it exactly once. */
+    @Test fun twoRunnersNeverExecuteTheSameStepTwice() = runBlocking {
+        val id = queued("web_search")
+        val executed = java.util.concurrent.atomic.AtomicInteger(0)
+        val slow: StepExecutor = { _, _ -> executed.incrementAndGet(); kotlinx.coroutines.delay(200); searchOk }
+        val a = kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.Default) { TaskRunner.advance(store, id, "worker", present, slow) }
+        val b = kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.Default) { TaskRunner.advance(store, id, "attended", present, slow) }
+        a.await(); b.await()
+        assertEquals(1, executed.get())
+    }
+
     @Test fun stopPausesAndOnlyHisResumeContinues() = runBlocking {
         val id = queued("web_search")
         assertEquals(Outcome.PAUSED, TaskRunner.advance(store, id, "w", present.copy(stopped = true), exec()))

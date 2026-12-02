@@ -79,14 +79,16 @@ object ExecutionTasks {
      * He is here (chat or voice): run the steps that need no button now, one after another, instead of leaving
      * them to the background worker, which cannot touch the screen. Stops at the first step that needs him.
      */
-    fun runWhileHeIsHere(context: Context, taskId: String) {
+    fun runWhileHeIsHere(context: Context, taskId: String, present: () -> Boolean = { true }) {
         val app = context.applicationContext
         attendedScope.launch {
             val store = store(app)
             var n = 0
             while (n++ < ExecutionWorker.MAX_STEPS_PER_RUN) {
                 val t = store.get(taskId) ?: break
-                val env = TaskRunner.Env(attended = true, stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
+                // Corrective register R02: presence is checked before every step, never assumed from the start.
+                if (!present()) break
+                val env = TaskRunner.Env(attended = present(), stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
                 if (TaskRunner.advance(store, taskId, "attended", env, ExecutionTools.executor(app, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
             }
             store.get(taskId)?.let { notify(app, it) }

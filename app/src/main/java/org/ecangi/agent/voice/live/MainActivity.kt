@@ -269,7 +269,7 @@ class MainActivity : Activity() {
                             val store = ExecutionTasks.store(this@MainActivity)
                             val step = waiting.current
                             if (step != null && TaskRunner.approve(store, waiting.id, System.currentTimeMillis(), step.id, ExecutionPolicy.stepHash(step)))
-                                ExecutionTasks.runWhileHeIsHere(this@MainActivity, waiting.id)
+                                ExecutionTasks.runWhileHeIsHere(this@MainActivity, waiting.id) { LiveVoiceService.state.value.active }
                         } } }
                         .setNegativeButton("رفض") { _, _ -> scope.launch { withContext(Dispatchers.IO) {
                             ExecutionTasks.store(this@MainActivity).apply(waiting.id, TaskMachine.Event.DENIED, "refused by the owner")
