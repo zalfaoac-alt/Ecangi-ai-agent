@@ -244,8 +244,12 @@ class LiveVoiceService : Service() {
                 mutableState.value.taskSummary).filter { it.isNotBlank() }.joinToString(" | "))
             .setContentIntent(open)
         if (pending != null) {
-            // Approval must show the exact full request. The private notification offers rejection
-            // or opens Eagle's secure approval dialog, not an unlabelled blanket approval.
+            // The notification shows the exact request text, so approval is informed. Approve and reject
+            // both carry the request ID, and decide() refuses any ID that is no longer pending.
+            builder.setStyle(Notification.BigTextStyle().setBigContentTitle(LiveApprovalText.title(pending))
+                .bigText(LiveApprovalText.body(pending)))
+            builder.setContentTitle(LiveApprovalText.title(pending))
+            builder.addAction(approvalAction(pending.id, APPROVE, "موافقة"))
             builder.addAction(approvalAction(pending.id, REJECT, "رفض"))
         }
         return builder.addAction(Notification.Action.Builder(null, "إيقاف", stop).build())
