@@ -18,8 +18,8 @@
 
 | الرقم | البند | الملفات المرجعية | الحالة |
 |---|---|---|---|
-| F10 | قراءة مستند فاشلة (`status: error`) تُسجَّل منفذة | ReadDocumentNativeTool.kt، StepVerifier.kt | OPEN |
-| F11 | نسخ صفر صور من عشرة يُسجَّل `EXECUTED` بدل `FAILED` | PhotoTools.kt، StepVerifier.kt | OPEN |
+| F10 | قراءة مستند فاشلة (`status: error`) تُسجَّل منفذة | ReadDocumentNativeTool.kt، StepVerifier.kt | VERIFIED — `3aef4de8`، CI 46968080173 و46968087814 نجحت |
+| F11 | نسخ صفر صور من عشرة يُسجَّل `EXECUTED` بدل `FAILED` | PhotoTools.kt، StepVerifier.kt | VERIFIED — `3aef4de8`، CI نجحت |
 | B02 | عقد موحد لنتيجة الأداة: حالة، نوع الإخفاق، دليل، مطلوب/منفذ، جزئي، قابلية إعادة، أثر غير محسوم، معرفات | IAAACore.kt، StepVerifier.kt، LiveOutcome.kt، TaskRunner.kt | OPEN |
 | B03 | اكتمال المهمة مرتبط بالأهداف الإلزامية، وشرط `check` يُطبَّق فعلًا | LiveOutcome.kt، TaskPlanner.kt، StepVerifier.kt | OPEN |
 | F-S01 | توحيد التفويض: سياسة واحدة، وإزالة `READ_ONLY` عن الكتابة | ChatTurn.kt، IAAACore.kt، ActionPolicy.kt، ActionGate.kt، ExecutionPolicy.kt، VoiceApprovalAudit.kt، ScreenPolicy.kt | OPEN |
@@ -120,4 +120,4 @@
 
 ## سجل الإنجاز
 
-(يُملأ مع كل مرحلة: رقم البند، الالتزام، نتيجة CI، الحالة)
+- `3aef4de8`: F10، F11 — اختبارات جديدة في StepVerifierTest، وCI نجحت (Quality Gate وAPK).
