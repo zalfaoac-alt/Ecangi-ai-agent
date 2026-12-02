@@ -32,6 +32,7 @@ object Diagnostics {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching { crash(app, thread.name, error) }
+            if (NetworkDrop.benign(thread.name, error)) return@setDefaultUncaughtExceptionHandler
             previous?.uncaughtException(thread, error)
         }
         Thread({ runCatching { onStart(app) } }, "eagle-diag-start").apply { isDaemon = true }.start()   // never on the UI thread

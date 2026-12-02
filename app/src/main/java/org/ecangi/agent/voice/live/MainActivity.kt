@@ -22,12 +22,18 @@ import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
+import org.ecangi.agent.cleanv2.components.approvalLine
+import org.ecangi.agent.iaaa.execution.ExecutionTasks
+import org.ecangi.agent.iaaa.execution.TaskMachine
+import org.ecangi.agent.iaaa.execution.TaskRunner
 import java.io.File
 
 @OptIn(PublicPreviewAPI::class)
 class MainActivity : Activity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observing: Job? = null
+    private var taskLine = ""
+    private var shownTaskId: String? = null
     private var starting = false
     private val active get() = LiveVoiceService.state.value.active
     private var app: FirebaseApp? = null
@@ -242,11 +248,31 @@ class MainActivity : Activity() {
             launch { LiveVoiceService.state.collect { s ->
                 if (s.active || s.status.isNotBlank()) {
                     starting = false
-                    status.text = listOf("الحالة: " + VoiceIndicator.label(s.active, s.taskSummary, s.status.contains("موافقة")), s.status, s.taskSummary).filter { it.isNotBlank() }.joinToString("\n"); metrics.text = s.metrics; transcript.text = s.transcript
+                    status.text = listOf("الحالة: " + VoiceIndicator.label(s.active, s.taskSummary, s.status.contains("موافقة")), s.status, s.taskSummary, taskLine).filter { it.isNotBlank() }.joinToString("\n"); metrics.text = s.metrics; transcript.text = s.transcript
                     if (s.active) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     refresh()
                 }
+            } }
+            launch { while (isActive) {
+                val tasks = withContext(Dispatchers.IO) { runCatching { ExecutionTasks.store(this@MainActivity).all() }.getOrDefault(emptyList()) }
+                taskLine = tasks.filter { it.state == TaskMachine.State.RUNNING || it.state == TaskMachine.State.QUEUED }
+                    .joinToString("\n") { "مهمة قيد التنفيذ: " + it.goal.take(60) }
+                val waiting = tasks.firstOrNull { it.state == TaskMachine.State.WAITING_FOR_APPROVAL }
+                if (waiting != null && waiting.id != shownTaskId) {
+                    shownTaskId = waiting.id
+                    val dialog = AlertDialog.Builder(this@MainActivity).setTitle("موافقة على خطوة من مهمة")
+                        .setMessage(approvalLine(waiting))
+                        .setPositiveButton("موافقة") { _, _ -> scope.launch { withContext(Dispatchers.IO) {
+                            val store = ExecutionTasks.store(this@MainActivity)
+                            if (TaskRunner.approve(store, waiting.id, System.currentTimeMillis())) ExecutionTasks.runWhileHeIsHere(this@MainActivity, waiting.id)
+                        } } }
+                        .setNegativeButton("رفض") { _, _ -> scope.launch { withContext(Dispatchers.IO) {
+                            ExecutionTasks.store(this@MainActivity).apply(waiting.id, TaskMachine.Event.DENIED, "refused by the owner")
+                        } } }.create()
+                    dialog.show(); dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+                delay(3000)
             } }
             launch { LiveVoiceService.approvals.pending.collectLatest { pending ->
                 if (pending == null) return@collectLatest
