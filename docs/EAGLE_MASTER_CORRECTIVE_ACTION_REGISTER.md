@@ -20,16 +20,16 @@
 |---|---|---|---|
 | F10 | قراءة مستند فاشلة (`status: error`) تُسجَّل منفذة | ReadDocumentNativeTool.kt، StepVerifier.kt | VERIFIED — `3aef4de8`، CI 46968080173 و46968087814 نجحت |
 | F11 | نسخ صفر صور من عشرة يُسجَّل `EXECUTED` بدل `FAILED` | PhotoTools.kt، StepVerifier.kt | VERIFIED — `3aef4de8`، CI نجحت |
-| B02 | عقد موحد لنتيجة الأداة: حالة، نوع الإخفاق، دليل، مطلوب/منفذ، جزئي، قابلية إعادة، أثر غير محسوم، معرفات | IAAACore.kt، StepVerifier.kt، LiveOutcome.kt، TaskRunner.kt | OPEN |
-| B03 | اكتمال المهمة مرتبط بالأهداف الإلزامية، وشرط `check` يُطبَّق فعلًا | LiveOutcome.kt، TaskPlanner.kt، StepVerifier.kt | OPEN |
+| B02 | عقد موحد لنتيجة الأداة: حالة، نوع الإخفاق، دليل، مطلوب/منفذ، جزئي، قابلية إعادة، أثر غير محسوم، معرفات | IAAACore.kt، StepVerifier.kt، LiveOutcome.kt، TaskRunner.kt | IMPLEMENTED (1a8c97f1): `StepVerifier.Verdict` يحمل نوع الإخفاق والدليل والمطلوب/المنفذ؛ IAAACore وLiveOutcome لم يُربطا به بعد |
+| B03 | اكتمال المهمة مرتبط بالأهداف الإلزامية، وشرط `check` يُطبَّق فعلًا | LiveOutcome.kt، TaskPlanner.kt، StepVerifier.kt | IMPLEMENTED (1a8c97f1): التقرير يذكر شرط كل خطوة غير المثبتة؛ الاكتمال الكامل مرتبط بالتحقق أو قبولك (GoalStore) |
 | F-S01 | توحيد التفويض: سياسة واحدة، وإزالة `READ_ONLY` عن الكتابة | ChatTurn.kt، IAAACore.kt، ActionPolicy.kt، ActionGate.kt، ExecutionPolicy.kt، VoiceApprovalAudit.kt، ScreenPolicy.kt | IMPLEMENTED — `6eac9f80`: الحفظ والتذكر لم يعودا READ_ONLY؛ يُنفَّذان بلا زر فقط بكلام المالك وبدون قراءة غير موثوقة. CI نجحت على APK. باقي المراجعة: ActionGate وExecutionPolicy وVoiceApprovalAudit |
-| F-S02 | الموافقة مرتبطة بمعرف الطلب والمهمة والخطوة والأداة وبصمة المدخلات والمهلة، وتبطل عند تغيّر أي عنصر | LiveApprovalText.kt، LiveVoiceService.kt، LiveApprovalQueue.kt، SessionToolApproval.kt | OPEN |
+| F-S02 | الموافقة مرتبطة بمعرف الطلب والمهمة والخطوة والأداة وبصمة المدخلات والمهلة، وتبطل عند تغيّر أي عنصر | LiveApprovalText.kt، LiveVoiceService.kt، LiveApprovalQueue.kt، SessionToolApproval.kt | IMPLEMENTED جزئيًا (1a8c97f1): الموافقة على الخطوة تنتهي بعد 30 دقيقة وتبطل عند تغيّر الأداة أو المدخلات أو المهمة؛ ملفات الصوت مؤجلة بقرارك |
 | F-S04 | لا تُعتبر رسالة قصيرة أو سؤال جديد تفويضًا لأمر سابق | PhoneIntents.kt، ActionPolicy.kt | VERIFIED (784eb657، FollowUpTest) |
 | R03 | الموافقة على خطوة مختلفة عن المعروضة: التحقق والتحديث الذري بالمعرف وبصمة المدخلات | MainActivity.kt، TaskRunner.kt، ExecutionStore.kt | VERIFIED — `6eac9f80`: `TaskRunner.approve` يتطلب معرف الخطوة وبصمتها ويتحقق ذريًا؛ اختبار `aStaleApprovalCannotApproveAnotherStep`؛ CI نجحت |
-| B01 | دورة حياة موحدة للمهام بين المحركات الثلاثة، مع فصل التسجيل عن البدء عن التنفيذ عن التحقق عن اكتمال الهدف | TaskMachine.kt، TaskRunner.kt، LiveTaskBroker.kt، BackgroundTaskWorker.kt | OPEN |
-| F01 | تعدد حالات المهام بين المحركات | TaskMachine.kt، LiveTaskBroker.kt | OPEN (يُغلق مع B01) |
-| F02 | عدم توحيد دورة حياة المهام | ExecutionWorker.kt، BackgroundTaskWorker.kt | OPEN (يُغلق مع B01) |
-| F07 | التناقض في معنى الحالات بين المحركات | TaskMachine.kt | OPEN (يُغلق مع B01) |
+| B01 | دورة حياة موحدة للمهام بين المحركات الثلاثة، مع فصل التسجيل عن البدء عن التنفيذ عن التحقق عن اكتمال الهدف | TaskMachine.kt، TaskRunner.kt، LiveTaskBroker.kt، BackgroundTaskWorker.kt | IMPLEMENTED جزئيًا (1a8c97f1): مفردات موحدة (TaskPhase) تربط حالات المحركات الثلاثة؛ التخزين لم يُدمج بعد |
+| F01 | تعدد حالات المهام بين المحركات | TaskMachine.kt، LiveTaskBroker.kt | IMPLEMENTED (1a8c97f1) عبر TaskPhase؛ تعدد التخزين باقٍ |
+| F02 | عدم توحيد دورة حياة المهام | ExecutionWorker.kt، BackgroundTaskWorker.kt | IMPLEMENTED جزئيًا (1a8c97f1) عبر TaskPhase؛ دورة الحياة في الملفين لم تُدمج بعد |
+| F07 | التناقض في معنى الحالات بين المحركات | TaskMachine.kt | IMPLEMENTED (1a8c97f1) عبر TaskPhase: الحالة نفسها تعني الشيء نفسه في المحركات |
 | R01 | تنافس WorkManager مع التنفيذ المباشر على الخطوة نفسها | ExecutionModule.kt، ExecutionTasks.kt، ExecutionWorker.kt | VERIFIED (3c73a4ad، اختبار twoRunnersNeverExecuteTheSameStepTwice؛ CI نجحت في a23b6f53) |
 | R02 | `attended = true` ثابت داخل حلقة التنفيذ المباشر دون إعادة تحقق من الحضور | ExecutionTasks.kt | IMPLEMENTED (3c73a4ad، الحضور يُفحص قبل كل خطوة؛ يحتاج اختبارًا على الهاتف) |
 
@@ -127,3 +127,4 @@
 - `a23b6f53`: R01، R02 — الحضور يُفحص قبل كل خطوة، واختبار تزامن للمنفذين، CI نجحت (Quality Gate وAPK). (3c73a4ad و2cfea7e9 فشلا بسبب خطأ تجميع في الاختبار، أُصلح.)
 
 المتبقي في المرحلة 1: B02، B03، F-S02، B01، F01، F02، F07، ومراجعة F-S01 النهائية. لن يُرسل APK قبل إكمال المرحلة.
+- `1a8c97f1`: B02، B03، F-S02، B01، F01، F02، F07 — عقد نتيجة الأداة، شرط الخطوة في التقرير، صلاحية الموافقة وربطها بالمهمة، مفردات موحدة للحالات. CI نجحت (Quality Gate وAPK). لم تُدمج أنظمة التخزين الثلاثة بعد، ولم تُراجع F-S01 مراجعة نهائية.
