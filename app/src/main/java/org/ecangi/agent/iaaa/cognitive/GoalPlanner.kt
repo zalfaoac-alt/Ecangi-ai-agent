@@ -23,7 +23,7 @@ internal object GoalPlanner {
             """\s+(?:and|also|et|w|وكمان|وايضا|وبشكل مستقل|وبنفس الوقت|وبذات الوقت|w bi nafs l wa2et)\s+|\s+(?=و(?:اشرح|اكتب|احسب|اقرا|لخص|افتح|اضبط|تحقق|ترجم))"""
     )
     private val sequential = r("""\b(?:then|followed by|ensuite|puis|ba3den|ba3dayn)\b|ثم|بعدين|بعدها""")
-    private val sequenceLead = r("""^(?:(?:and then|then|ensuite|puis|et puis|بعدين|بعدها|وبعدها|ثم|ba3den|ba3dayn|w ba3den|w ba3do)\s+)+""")
+    private val sequenceLead = r("""^(?:(?:and then|then|first|ensuite|puis|et puis|d'abord|بعدين|وبعدين|بعدها|وبعدها|ثم|اولا|ba3den|ba3dayn|w ba3den|w ba3do)\s+)+""")
     private val politeness = r("""^(?:(?:please|could you|can you|peux-tu|pouvez-vous|من فضلك|لو سمحت|ممكن|fik|fina)\s+)+""")
     private val negated = start("""do not|don't|never|without|no|ne|n'|non|sans|لا|ما|مش|مو|بلا|لن|لم|ma|la2|bala|mesh|mish""")
     private val blockedWeb = r(
@@ -87,11 +87,17 @@ internal object GoalPlanner {
     private val arabicMarks = Regex("[\u064B-\u0652\u0670\u0640]")
     private fun normalize(value: String): String = arabicMarks.replace(Normalizer.normalize(value.trim(), Normalizer.Form.NFC), "")
         .lowercase(Locale.ROOT).replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+    private val conjunctionLead = r("""^(?:and|also|et|w|وكمان|وايضا)\s+""")
+    private val implicitAttachmentExtract = r("""(?iu)(?:attached|joint|المرفق).{0,38}(?:to list|to extract|pour lister|استخرج|اذكر)|(?:in (?:this|the) (?:file|document)|dans ce (?:fichier|document)|في (?:هذا )?الملف).{0,65}(?:find|look for|cherche|ابحث).{0,20}(?:word|term|mot|كلم[ةه])""")
+    private val draftDestination = r("""(?iu)(?:use|include|put|insert|mets?|utilise|ضع|اكتب|7ott).{0,80}(?:in|into|dans|في|b)\s+(?:(?:a|an|the|un|une|this)\s+)?(?:draft|short subject|subject line|brouillon|objet|مسود[ةه]|maswad\p{L}*)""")
+    private val signExplanation = start("""tell me whether|say whether|قل لي ان كان|قل لي ما اذا كان|dis-moi si""")
+    private val valueExtraction = start("""اعتمد الرقم|استخرج الرقم|extract the number|report the given number""")
     private val independentLead = r("""^(?:وبشكل مستقل|وبنفس الوقت|وبذات الوقت|separately|independently|en parallèle)\s+""")
     private val resumeFile = r("""(?:كم[ّ]?ل|استكمل|تابع|continue|reprends|kammil)[^.!؟]{0,95}(?:المرفق|attachment|file|fichier)""")
     private val publicPriceConditional = r("""(?:اذا|لو).{0,22}(?:وجدته|لقيته).{0,28}(?:ارخص|السعر|الثمن).{0,35}(?:اعرض|فرجيني)|\bif (?:you )?find (?:it|one).{0,30}(?:cheaper|under|price).{0,35}(?:show|list)""")
     private fun bare(value: String): String {
-        val n = focus.replaceFirst(independentLead.replaceFirst(sequenceLead.replaceFirst(politeness.replaceFirst(normalize(value), ""), ""), ""), "")
+        val first = politeness.replaceFirst(normalize(value), "")
+        val n = focus.replaceFirst(independentLead.replaceFirst(conjunctionLead.replaceFirst(sequenceLead.replaceFirst(first, ""), ""), ""), "")
         return if (n.matches(r("^و(?:اشرح|اكتب|احسب|اقرا|لخص|افتح|اضبط|تحقق|ترجم).*"))) n.drop(1) else n
     }
 
@@ -120,8 +126,9 @@ internal object GoalPlanner {
             research.containsMatchIn(n) && (live.containsMatchIn(n) || actionHandledElsewhere.containsMatchIn(n)) ->
                 g(Intent.FACT, Route.RESEARCH, "web_search", "read_web_page")
             revise.containsMatchIn(n) && !n.startsWith("use the saved") -> g(Intent.CORRECT)
-            explain.containsMatchIn(n) -> g(Intent.EXPLAIN)
-            draft.containsMatchIn(n) -> g(Intent.DRAFT)
+            explain.containsMatchIn(n) || signExplanation.containsMatchIn(n) -> g(Intent.EXPLAIN)
+            draft.containsMatchIn(n) || draftDestination.containsMatchIn(n) -> g(Intent.DRAFT)
+            valueExtraction.containsMatchIn(n) -> g(Intent.EXTRACT)
             compare.containsMatchIn(n) -> g(Intent.COMPARE)
             format.containsMatchIn(n) -> g(Intent.FORMAT)
             read.containsMatchIn(n) -> if (attached) g(Intent.READ_FILE) else if (n.contains('.')) g(Intent.READ_FILE, Route.ANSWER, "read_document") else null
@@ -196,7 +203,12 @@ internal object GoalPlanner {
             return Plan(Intent.RECALL, Route.ANSWER, context = Context.SAVED)
         if (youTellMe.containsMatchIn(text) && !history && !text.contains("مؤكدة") && !text.contains("confirmed"))
             return Plan(Intent.UNKNOWN, Route.CLARIFY, context = Context.SAVED)
-        val wanted = clauses(question, hasFile).mapNotNull { c -> goal(c.text, hasFile)?.let { c to it } }
+        val wanted = clauses(question, hasFile).mapNotNull { c -> goal(c.text, hasFile)?.let { c to it } }.toMutableList()
+        if (hasFile && implicitAttachmentExtract.containsMatchIn(text) && wanted.none { (_, g) -> g.intent == Intent.EXTRACT })
+            wanted += Clause(question, true) to Goal(Intent.EXTRACT, Route.ANSWER, emptyList(), question)
+        if (wanted.firstOrNull()?.second?.intent == Intent.RECALL && wanted.none { (_, g) -> g.intent == Intent.DRAFT } &&
+            draftDestination.containsMatchIn(text))
+            wanted += Clause(question, true) to Goal(Intent.DRAFT, Route.ANSWER, emptyList(), question)
         val noWeb = blockedWeb.containsMatchIn(text) || scope == EvidenceScope.SUPPLIED
         val retain = wanted.filterNot { (_, g) ->
             g.route == Route.RESEARCH && noWeb || g.intent == Intent.PHONE && revoke.containsMatchIn(text) ||
@@ -223,7 +235,14 @@ internal object GoalPlanner {
                 contextHints = plan.contextHints + (setOf(derivedContext) - Context.NONE),
                 contradiction = hasCorrection || plan.contradiction)
         }
-        val primary = goals.first()
+        val linked = goals.mapIndexed { i, g ->
+            val needsBoth = g.intent == Intent.COMPARE && g.afterPrevious
+            val evidence = if (needsBoth) goals.take(i).mapIndexedNotNull { j, prev ->
+                j.takeIf { prev.intent in setOf(Intent.FACT, Intent.READ_FILE, Intent.RECALL) }
+            }.toSet() else emptySet()
+            g.copy(dependsOn = evidence.ifEmpty { if (i > 0 && g.afterPrevious) setOf(i - 1) else emptySet() })
+        }
+        val primary = linked.first()
         val route = when {
             goals.any { it.route == Route.CLARIFY } -> Route.CLARIFY
             goals.any { it.route == Route.RESEARCH } -> Route.RESEARCH
@@ -240,6 +259,6 @@ internal object GoalPlanner {
         val ctx = if (derivedContext != Context.NONE) derivedContext else base.context
         val contextHints = setOf(ctx) - Context.NONE + if (history && revisionOfEarlier(text)) setOf(Context.EARLIER) else emptySet()
         return Plan(primary.intent, route, if (route == Route.CLARIFY) emptyList() else goals.flatMap { it.tools }.distinct(),
-            ctx, hasCorrection || base.contradiction, goals = goals, contextHints = contextHints)
+            ctx, hasCorrection || base.contradiction, goals = linked, contextHints = contextHints)
     }
 }

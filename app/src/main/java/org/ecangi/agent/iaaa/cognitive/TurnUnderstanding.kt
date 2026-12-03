@@ -17,7 +17,7 @@ internal object TurnUnderstanding {
     enum class Route { ANSWER, RESEARCH, ACT, CLARIFY }
     enum class Context { NONE, EARLIER, SAVED }
 
-    data class Goal(val intent: Intent, val route: Route, val tools: List<String>, val ownerClause: String, val afterPrevious: Boolean = false, val requiresApprovalBeforeOffer: Boolean = false)
+    data class Goal(val intent: Intent, val route: Route, val tools: List<String>, val ownerClause: String, val afterPrevious: Boolean = false, val requiresApprovalBeforeOffer: Boolean = false, val dependsOn: Set<Int> = emptySet())
 
     data class Plan(
         val intent: Intent,
@@ -58,7 +58,7 @@ internal object TurnUnderstanding {
             }
             val multi = if (goals.size < 2) null else goals.mapIndexed { index, goal ->
                 "${index + 1}. ${goal.intent.name.lowercase(java.util.Locale.ROOT)}" +
-                    if (goal.afterPrevious) " (use the previous result)" else ""
+                    if (goal.dependsOn.isNotEmpty()) " (use results from goals ${goal.dependsOn.sorted().joinToString { (it + 1).toString() }})" else ""
             }.joinToString(" ", prefix = "Preserve all recognized owner goals in order where dependent: ", postfix = ". These are not permissions.")
             val correction = if (contradiction && route != Route.CLARIFY)
                 "Honor an explicit correction in the owner's latest wording. If the conflict is still unresolved, ask; never assume permission."

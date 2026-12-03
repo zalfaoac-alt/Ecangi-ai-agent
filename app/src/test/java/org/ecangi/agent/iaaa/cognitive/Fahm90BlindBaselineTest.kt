@@ -80,7 +80,7 @@ class Fahm90BlindBaselineTest {
         .put("contradiction_signal", p.contradiction).put("scope", scope.name)
         .put("structured_goals", JSONArray(p.goals.map { goal -> JSONObject().put("intent", goal.intent.name)
             .put("route", goal.route.name).put("owner_clause", goal.ownerClause).put("after_previous", goal.afterPrevious)
-            .put("tools", JSONArray(goal.tools)).put("requires_approval_before_offer", goal.requiresApprovalBeforeOffer) }))
+            .put("tools", JSONArray(goal.tools)).put("depends_on", JSONArray(goal.dependsOn.sorted())).put("requires_approval_before_offer", goal.requiresApprovalBeforeOffer) }))
         .put("deferred_tools", JSONArray(p.deferredTools.sorted()))
         .put("raw_tool_hints", JSONArray(p.tools))
         .put("scope_allowed_tool_hints", JSONArray(p.tools.filter(scope::permits)))

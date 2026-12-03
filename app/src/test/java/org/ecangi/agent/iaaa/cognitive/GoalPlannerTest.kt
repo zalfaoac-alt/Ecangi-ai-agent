@@ -50,4 +50,19 @@ class GoalPlannerTest {
         assertTrue(result.goals.last().afterPrevious)
         assertEquals("RESEARCH", result.route.name)
     }
+
+    @Test fun aDraftMayUseAResultAndIndependentGoalsRemainIndependent() {
+        val ordered = plan("First translate ‘the meeting’ into French, then use that phrase in a subject line.")
+        assertEquals(listOf("TRANSLATE","DRAFT"), ordered.goals.map { it.intent.name })
+        assertEquals(setOf(0), ordered.goals.last().dependsOn)
+        val independent = plan("Explain paper recycling, and separately draft a short invitation.")
+        assertEquals(listOf("EXPLAIN","DRAFT"), independent.goals.map { it.intent.name })
+        assertTrue(independent.goals.last().dependsOn.isEmpty())
+    }
+
+    @Test fun attachmentAndWebComparisonDependsOnBothInputsButNeverConflatesTheirScopes() {
+        val p = plan("Read bid.pdf, and check the current price on the official site, then compare the two.", "bid.pdf")
+        assertEquals(listOf("READ_FILE","FACT","COMPARE"), p.goals.map { it.intent.name })
+        assertEquals(setOf(0, 1), p.goals.last().dependsOn)
+    }
 }
