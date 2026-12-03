@@ -61,4 +61,10 @@ class StepVerifierContractTest {
         assertFalse(StepVerifier.allVerified(plan))
         assertTrue(StepVerifier.allVerified(plan.copy(steps = listOf(proved))))
     }
+
+    /** Audit (voice): a saved task is reported as recorded, not as failed; no id means nothing was recorded. */
+    @Test fun aSavedTaskIsProvenByItsIdAndAMissingIdIsNot() {
+        assertTrue(StepVerifier.verify("task_start", true, "{\"taskId\":\"t1\",\"state\":\"QUEUED\"}").verified)
+        assertFalse(StepVerifier.verify("task_start", true, "{\"state\":\"QUEUED\"}").verified)
+    }
 }

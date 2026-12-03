@@ -70,6 +70,9 @@ object StepVerifier {
             "save_to_file" -> if (json?.optBoolean("saved") == true && json.optBoolean("readBack") && json.optLong("bytes") > 0) ok("file saved and read back")
                 else Verdict(false, "no confirmation that the file was saved and read back")
             // A research step is proven only by the quotes it kept from pages it read in that step (ResearchStep).
+            // The task is stored before its id is returned: an id is proof it was recorded (not that it has finished).
+            "task_start" -> if (json?.optString("taskId").orEmpty().isNotBlank()) ok("task recorded (saved, not yet finished)")
+                else Verdict(false, "no task id came back, so nothing was recorded")
             ResearchStep.TOOL -> if ((json?.optJSONArray("citations")?.length() ?: 0) > 0) ok("supported by quotes from pages it read")
                 else Verdict(false, "no claim could be supported by a page read in this step", Failure.UNSUPPORTED)
             "create_document" -> if (proves(tool, json)) ok("document saved and checked")
