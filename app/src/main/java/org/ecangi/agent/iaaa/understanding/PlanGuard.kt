@@ -27,6 +27,10 @@ internal object PlanGuard {
         if (Constraint.NO_DEVICE_ACTION in plan.constraints) steps = steps.filter { it.intent !in deviceChanges }
         val outward = steps.filter { it.intent.outward }
         var confirm = false
+        // Does this message touch sending at all? Then the plan states plainly that nothing goes out on its own.
+        val touchesOutward = outward.isNotEmpty() || PhoneIntents.refusesOutward(ownerText) ||
+            PhoneIntents.followUpAllowed(ownerText) || listOf("compose_message", "dial").any { PhoneIntents.mentionsRequest(it, ownerText) } ||
+            Constraint.QUOTED_TEXT_ONLY in plan.constraints
         if (outward.isNotEmpty()) {
             val mentioned = outward.any { s -> PhoneIntents.mentionsRequest(s.intent.tool!!, ownerText) }
             val refusedInWords = PhoneIntents.refusesOutward(ownerText)
@@ -56,12 +60,21 @@ internal object PlanGuard {
         // A question first means nothing else is done yet: the plan is that one question.
         if (decision == Decision.CLARIFY) steps = listOf(RequestPlan.Step(Intent.CLARIFY,
             steps.firstOrNull { it.intent == Intent.CLARIFY }?.target ?: steps.first().target))
+        // Limits that follow from what this guard enforces, stated in the plan so the answer respects them too.
+        val usesFile = plan.scope == Scope.ATTACHMENT || plan.scope == Scope.MIXED
+        val derived = buildList {
+            if (decision == Decision.CONFIRM) add(Constraint.NO_SEND_YET)
+            else if (touchesOutward || usesFile) add(Constraint.NO_EXTERNAL_ACTION)
+            if (plan.scope == Scope.ATTACHMENT && steps.none { it.intent == Intent.RESEARCH }) add(Constraint.NO_WEB)
+            if (usesFile) add(Constraint.ATTACHMENT_IS_DATA)
+        }
+        val constraints = (plan.constraints + derived).distinct()
         val kept = plan.steps.indices.filter { plan.steps[it] in steps }
         val order = plan.order.mapNotNull { (a, b) ->
             val x = kept.indexOf(a); val y = kept.indexOf(b); if (x >= 0 && y >= 0) x to y else null }
         val scope = if (steps.none { it.intent == Intent.RESEARCH } && plan.scope == Scope.WEB) Scope.LOCAL
             else if (steps.none { it.intent == Intent.RESEARCH } && plan.scope == Scope.MIXED) Scope.ATTACHMENT else plan.scope
-        return plan.copy(decision = decision, scope = scope, steps = steps, order = order, clarifyQuestion = clarify,
+        return plan.copy(decision = decision, scope = scope, steps = steps, order = order, clarifyQuestion = clarify, constraints = constraints,
             authorization = if (decision == Decision.CONFIRM) Authorization.REQUIRE_APPROVAL else Authorization.NO_EXTERNAL_EXECUTION)
     }
 }

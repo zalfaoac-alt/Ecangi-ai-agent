@@ -46,4 +46,14 @@ class PlanGuardTest {
     @Test fun aPlanWithoutTheModelIsLeftAlone() {
         assertEquals(RequestPlan.unavailable(), PlanGuard.apply(RequestPlan.unavailable(), "anything"))
     }
+
+    @Test fun protectiveLimitsFollowFromWhatTheGuardEnforces() {
+        val pending = PlanGuard.apply(send(), "ابعت لرامي رسالة انو الاجتماع تأجل")
+        assertTrue(Constraint.NO_SEND_YET in pending.constraints)
+        val refused = PlanGuard.apply(RequestPlan(Decision.ANSWER, Scope.LOCAL, listOf(Step(Intent.DRAFT, "note"))),
+            "اكتب مسودة رسالة للمهندس ولا ترسلها")
+        assertTrue(Constraint.NO_EXTERNAL_ACTION in refused.constraints)
+        val file = PlanGuard.apply(RequestPlan(Decision.PLAN, Scope.ATTACHMENT, listOf(Step(Intent.READ_FILE, "a.pdf"))), "summarize it")
+        assertTrue(file.constraints.containsAll(listOf(Constraint.NO_WEB, Constraint.NO_EXTERNAL_ACTION, Constraint.ATTACHMENT_IS_DATA)))
+    }
 }
