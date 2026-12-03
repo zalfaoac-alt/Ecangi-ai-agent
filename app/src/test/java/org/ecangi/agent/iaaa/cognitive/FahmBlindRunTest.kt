@@ -15,8 +15,9 @@ class FahmBlindRunTest {
             val id = row.getString("id")
             val turns = row.getJSONArray("context_turns")
             val memory = row.getJSONObject("confirmed_memory")
-            val facts = memory.keys().asSequence().map { key ->
-                FactStore.Fact("mem-$key", memory.getString(key), FactStore.Kind.PROFILE, 1, 1, slot = key)
+            // A null memory value means nothing is confirmed for that slot, so it adds no fact.
+            val facts = memory.keys().asSequence().mapNotNull { key ->
+                (memory.opt(key) as? String)?.let { FactStore.Fact("mem-$key", it, FactStore.Kind.PROFILE, 1, 1, slot = key) }
             }.toList()
             val plan = try {
                 TurnUnderstanding.resolve(row.getString("request"), hasAttachment = !row.isNull("attachment"),
