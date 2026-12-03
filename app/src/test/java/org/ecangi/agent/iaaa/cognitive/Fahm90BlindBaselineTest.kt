@@ -25,7 +25,8 @@ class Fahm90BlindBaselineTest {
         val first = cases.map { observe(it).toString() }
         val second = cases.asReversed().map { observe(it).toString() }.asReversed()
         assertEquals("Order-dependent production result", first, second)
-        val out = File(requireNotNull(System.getenv("EAGLE_FAHM_RESULTS")), "baseline.jsonl")
+        val outputDirectory = System.getenv("EAGLE_FAHM_RESULTS") ?: return
+        val out = File(outputDirectory, "baseline.jsonl")
         assertTrue(out.parentFile.isDirectory || out.parentFile.mkdirs())
         out.writeText(first.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
         File(out.parentFile, "summary.txt").writeText("case_count=90\npasses_over_suite=2\ninput_sha256=$sha\n")
@@ -75,7 +76,7 @@ class Fahm90BlindBaselineTest {
 
     private fun plan(p: TurnUnderstanding.Plan, scope: EvidenceScope) = JSONObject()
         .put("route", p.route.name).put("orchestrator_route", p.orchestratorRoute().name)
-        .put("intent", p.intent.name).put("context", p.context.name)
+        .put("intent", p.intent.name).put("context", p.context.name).put("context_hints", JSONArray(p.contextHints.map { it.name }.sorted()))
         .put("contradiction_signal", p.contradiction).put("scope", scope.name)
         .put("structured_goals", JSONArray(p.goals.map { goal -> JSONObject().put("intent", goal.intent.name)
             .put("route", goal.route.name).put("owner_clause", goal.ownerClause).put("after_previous", goal.afterPrevious)

@@ -182,7 +182,8 @@ object PhoneIntents {
     fun ownerAsked(tool: String, owner: Owner?): Boolean {
         val rule = ASKED[tool] ?: return false
         if (owner == null) return false
-        if (tool in OUTWARD) return OutwardRequest.decision(tool, owner.text) == OutwardRequest.Decision.REQUEST
+        if (tool in OUTWARD) return (tool != "photos_share" || asks(rule, owner.text)) &&
+            OutwardRequest.decision(tool, owner.text) == OutwardRequest.Decision.REQUEST
         if (tool == "create_document") {
             val normalized = owner.text.replace(Regex("[\\u064B-\\u065F\\u0670]"), "").replace("أ", "ا").replace("إ", "ا")
             val request = rule.find(normalized) ?: return false

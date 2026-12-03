@@ -5,7 +5,7 @@ internal object AttachmentRequest {
     enum class Decision { READ, IGNORE, MISMATCH }
 
     private val ignore = Regex(
-        """(?iu)\b(?:ignore|do not (?:read|open|use)|don['’]t (?:read|open|use))\s+(?:the\s+)?(?:attachment|attached|uploaded)\b|""" +
+        """(?iu)\b(?:ignore|do not (?:read|open|use)|don['’]t (?:read|open|use))\s+(?:(?:the|this|that)\s+)?(?:attachment|attached|uploaded)\b|""" +
             """\b(?:ignorez?|n['’]utilise pas|ne (?:lis|regarde) pas)\b[^.!؟\n]{0,24}\b(?:pièce jointe|document joint)\b|""" +
             """(?:تجاهل|تجاهلي|لا (?:تقرأ|تفتح|تستخدم)|ما (?:تقرأ|تقرا|تفتح|تستعمل)|مش قصدي)[^.!؟\n]{0,26}(?:المرفق|المرفقة|الملف اللي رفق)|""" +
             """\b(?:tjahel|ma (?:ta2ra|te2ra|testa3mil|tefta7)|mesh 2asde)\b[^.!؟\n]{0,32}\b(?:attachment|file|merfa2[ae]?)\b"""
@@ -20,7 +20,11 @@ internal object AttachmentRequest {
         val explicitlySelected = Regex(
             """(?iu)(?<![\p{L}\p{N}_.-])${Regex.escape(selected)}(?![\p{L}\p{N}_.-])"""
         ).containsMatchIn(question)
-        if (named.isNotEmpty() && !explicitlySelected) return Decision.MISMATCH
+        val words = selected.substringBeforeLast('.').replace(Regex("[-_]+"), " ").trim()
+        val negatesSelection = words.isNotEmpty() && Regex(
+            """(?iu)(?:not (?:the )?|pas (?:le |la |l')?|ليس |مش )${Regex.escape(words)}(?!\p{L})"""
+        ).containsMatchIn(question)
+        if (negatesSelection || named.isNotEmpty() && !explicitlySelected) return Decision.MISMATCH
         return if (ignore.containsMatchIn(question)) Decision.IGNORE else Decision.READ
     }
 }
