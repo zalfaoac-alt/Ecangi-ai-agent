@@ -146,3 +146,15 @@
 - F02 جزئي: التخزين منفصل، والانتقالات مشتركة.
 - R02: ما زال يحتاج اختبارًا على الهاتف.
 - لا يزال المطلوب: إعادة تدقيق من GPT على e51ef45c قبل إعلان المرحلة الأولى مكتملة.
+
+## Round 3 status (integration branch phase8/integration-stage1-2)
+
+Each item below states what the code does now and the test that checks it. Nothing is marked done without a passing test.
+
+- F14 (background stop): `ExecutionWorkerStopTest` runs the real `ExecutionWorker` through WorkManager's test builder with the saved Stop set, and checks that a queued task does not run. Evidence: emulator acceptance run.
+- F07 (one meaning of "where a task is"): `TaskLifecycleTest.everyPhoneStateHasASharedPhase` checks that every phone state maps to a phase, every phase is reached, and "done" needs verification or the owner's acceptance.
+- F-S02 (one approval rule): saved tasks, voice approvals and chat approvals all use `ExecutionPolicy.approvalInTime` (30 minutes from when the approval was given). Tests: `ApprovalExpiryTest`, `LiveApprovalQueueTest`, `SessionToolApprovalTest`.
+- B02 (one result contract): a timeout is marked retryable and a refusal is not (`StepVerifierContractTest.aTimeoutIsRetryableAndAnApprovalRefusalIsNot`). Uncertain writes are not repeated on their own.
+- B04 (chat Stop scope): chat Stop ends chat answer, speech, voice input, suggestion and live talk work. Saved long tasks are not registered with it, so they keep running. This is the current decision; the owner can change it. Test: `ChatStopTest`.
+- B06 (notices): stopping a task from the panel and refusing a plan now send a notice. The final notice replaces the progress notice (`Phase2AcceptanceTest`). Lock-screen text is hidden on the emulator (`Phase2AcceptanceTest`). Not yet checked on a physical phone.
+- Fixed in this round: an expired voice "yes" was reported as accepted; it is now refused and reported as not accepted.
