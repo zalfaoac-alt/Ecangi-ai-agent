@@ -45,4 +45,9 @@ class RequestPlanTest {
         assertEquals(listOf("open_app"), RequestPlan(RequestPlan.Decision.PLAN, RequestPlan.Scope.LOCAL,
             listOf(RequestPlan.Step(RequestPlan.Intent.OPEN_APP, "Notes"))).tools)
     }
+
+    @Test fun thePlannerMustNameARealGoal() {
+        assertNull(RequestPlan.parse(good.replace("\"CALCULATE\"", "\"OTHER\"")))
+        assertFalse("\"OTHER\"" in RequestPlan.schema().toString())
+    }
 }

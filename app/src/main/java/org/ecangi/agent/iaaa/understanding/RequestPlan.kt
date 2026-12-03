@@ -81,12 +81,14 @@ internal data class RequestPlan(
         fun unavailable() = RequestPlan(Decision.ANSWER, Scope.LOCAL, listOf(Step(Intent.OTHER, "request")), fromModel = false)
 
         private fun names(values: Array<out Enum<*>>) = JSONArray(values.map { it.name })
+        /** OTHER is internal (no plan); the planner must name a real goal, so it is not offered or accepted. */
+        private val offered = Intent.values().filter { it != Intent.OTHER }.toTypedArray()
 
         /** JSON schema of the single tool the planner must call. */
         fun schema(): JSONObject {
             val str = JSONObject().put("type", "string")
             val step = JSONObject().put("type", "object").put("properties", JSONObject()
-                .put("intent", JSONObject().put("type", "string").put("enum", names(Intent.values())))
+                .put("intent", JSONObject().put("type", "string").put("enum", names(offered)))
                 .put("target", str.put("description", "Short subject of this goal, in a few words")))
                 .put("required", JSONArray(listOf("intent", "target")))
             val pair = JSONObject().put("type", "array").put("items", JSONObject().put("type", "integer"))
@@ -109,7 +111,7 @@ internal data class RequestPlan(
             val o = JSONObject(arguments)
             val steps = o.getJSONArray("steps").let { a ->
                 (0 until a.length()).map { val s = a.getJSONObject(it)
-                    Step(Intent.valueOf(s.getString("intent")), s.optString("target").trim().take(120)) }
+                    Step(Intent.valueOf(s.getString("intent")).also { require(it != Intent.OTHER) }, s.optString("target").trim().take(120)) }
             }
             require(steps.isNotEmpty() && steps.size <= 8)
             val order = o.optJSONArray("order")?.let { a -> (0 until a.length()).map {

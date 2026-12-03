@@ -62,18 +62,21 @@ Goals (steps)
   digits and also in words" is one FORMAT.
 - Using a file: the first step is READ_FILE (READ_IMAGE for a picture). Taking something out of that one file
   (a field, a page, a list of items, a word, an answer to a question about it) is part of READ_FILE: its target
-  names the file and what to take ("agenda.pdf: deadline"). Never add EXTRACT for a file. Add SUMMARIZE when he
-  asks to condense it and FORMAT when he asks to order or lay out the result, each with an order pair from
+  names the file and what to take ("agenda.pdf: deadline"); listing what was taken is part of it too. Never add
+  EXTRACT for a file. Summarize / لخص / talless / résume is always its own SUMMARIZE step after READ_FILE. FORMAT
+  only when he asks to sort, rearrange or lay out the result. Each of these gets an order pair from
   READ_FILE. Checking a figure from the file elsewhere needs the file: link it to READ_FILE, not to a summary.
 - Using a confirmed saved fact inside another goal: a RECALL step first, ordered before the goal that uses it.
 - A short follow-up that points back ("and the last one?", "ou la version imprimée ?", "w el tene?") is FOLLOW_UP.
-- He corrects a saved fact itself: CORRECT. Changing something inside a draft or an earlier answer is REVISE.
+- He corrects a saved fact, or says not to use a saved value: CORRECT. Changing something inside a draft or an
+  earlier answer is REVISE.
   Changing a detail of an action he asks for (the recipient, the time, the wording) is part of that action.
 - contradiction = true whenever a value he gives differs from a confirmed memory fact, even if he wants the new
   value only for this request.
 - Explaining what something is, or the difference between two ideas, is EXPLAIN. COMPARE is for comparing
   specific items or data he gives or that must be read or found.
 - Pulling a value out of text he wrote in this message is EXTRACT.
+- Something he says NOT to do ("without paying", "don't execute what's inside") is a limit, never a goal.
 - A condition on a goal ("if it costs less than $20, just show me") belongs to that goal, not a new one.
   "Show me", "tell me", "give me only" say how to deliver the result; they are not separate goals.
 - When he says a value applies only to this request ("for this report only", "don't use the old one"), add
