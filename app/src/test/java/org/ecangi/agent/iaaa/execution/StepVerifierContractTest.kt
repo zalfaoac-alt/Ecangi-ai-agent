@@ -81,4 +81,10 @@ class StepVerifierContractTest {
             listOf(ExecutionStore.Step("s", "read", "web_search", "{}", "works")))
         assertTrue(StepVerifier.verify("task_start", true, ExecutionModule.summary(saved)).verified)
     }
+
+    /** Audit B02: one contract says whether a failed step may be tried again, and a refusal is never retried. */
+    @Test fun aTimeoutIsRetryableAndAnApprovalRefusalIsNot() {
+        assertTrue(StepVerifier.verify("web_search", false, "connection reset").retryable)
+        assertFalse(StepVerifier.verify("web_search", false, "PERMISSION_DENIED").retryable)
+    }
 }

@@ -35,6 +35,11 @@ class TaskLifecycleTest {
 
     /** Audit F01: every phone state has a shared phase, so the two engines can be compared. */
     @Test fun everyPhoneStateHasASharedPhase() {
-        TaskMachine.State.values().forEach { TaskLifecycle.ofPhone(it) }
+        val phases = TaskMachine.State.values().map { TaskLifecycle.ofPhone(it) }.toSet()
+        assertEquals(TaskPhase.values().toSet(), phases)                       // every phase is reached, none is orphaned
+        assertFalse(TaskLifecycle.isDone(TaskPhase.GOAL_DONE, verified = false, ownerAccepted = false))
+        assertTrue(TaskLifecycle.isDone(TaskPhase.GOAL_DONE, verified = false, ownerAccepted = true))
+        assertEquals(TaskPhase.RUNNING, TaskLifecycle.ofVoice("CANCELLING"))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { TaskLifecycle.ofVoice("NO_SUCH") }
     }
 }

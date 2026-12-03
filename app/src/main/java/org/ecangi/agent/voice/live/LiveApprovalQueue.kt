@@ -36,7 +36,7 @@ internal class LiveApprovalQueue(private val now: () -> Long = System::currentTi
         val entry = current ?: return false
         if (entry.first.id != id) return false
         // Audit F-S02: a "yes" after the saved-approval time limit is refused, and the refusal is reported as not accepted.
-        val inTime = now() - since <= org.ecangi.agent.iaaa.execution.ExecutionPolicy.PER_OPERATION_VALID_MS
+        val inTime = org.ecangi.agent.iaaa.execution.ExecutionPolicy.approvalInTime(since, now())
         if (allowed && !inTime) { entry.second.complete(false); return false }
         return entry.second.complete(allowed)
     }

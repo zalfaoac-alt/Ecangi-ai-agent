@@ -43,6 +43,8 @@ object ExecutionPolicy {
 
     /** An approval of one outward/irreversible operation is good for this long, then he is asked again. */
     const val PER_OPERATION_VALID_MS = 30 * 60_000L
+    /** One expiry rule for every approval (saved tasks, live voice, chat tools): the time since it was given. F-S02. */
+    fun approvalInTime(givenAt: Long, now: Long): Boolean = now - givenAt <= PER_OPERATION_VALID_MS
 
     private fun sha(s: String) = java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
     /** Exactly what one step does: its tool and its arguments (recipient, text, file, time…). */

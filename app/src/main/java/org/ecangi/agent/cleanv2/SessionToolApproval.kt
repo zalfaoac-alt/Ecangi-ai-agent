@@ -80,7 +80,7 @@ class SessionToolApproval(
     fun decide(id: String, approved: Boolean) {
         val current = waiting
         // Audit F-S02: a decision after the same time limit as saved approvals is a refusal.
-        if (current?.first == id) current.second.complete(approved && now() - waitingSince <= org.ecangi.agent.iaaa.execution.ExecutionPolicy.PER_OPERATION_VALID_MS)
+        if (current?.first == id) current.second.complete(approved && org.ecangi.agent.iaaa.execution.ExecutionPolicy.approvalInTime(waitingSince, now()))
     }
 }
 
