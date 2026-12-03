@@ -120,6 +120,8 @@ class TaskRunnerTest {
             kotlinx.coroutines.withTimeout(1000) { cleanup.await() }
             assertEquals(Outcome.NOTHING, operation.await())
             assertEquals(State.CANCELLED, store.get(id)!!.state)
+            // Audit: the write may already have acted, so the step is recorded as uncertain, never as a plain cancel.
+            assertEquals(ExecutionStore.StepState.OUTCOME_UNKNOWN, store.get(id)!!.steps.first().state)
             assertEquals(0, store.get(id)!!.next)
         } finally { operation.cancel() }
     }

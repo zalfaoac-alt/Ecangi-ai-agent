@@ -30,10 +30,19 @@ object TaskRunner {
 
     private val activeSteps = ConcurrentHashMap<String, Job>()
 
-    /** Persist an explicit task cancellation first; this does not stop other tasks or undo an effect. */
+    /** Tasks the owner cancelled while a step was running; the step's interrupt records what happened first (audit). */
+    private val cancelRequested = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Cancels one task. Idle: recorded at once. Running: the running step is interrupted first, so a write that
+     * may already have acted is kept as "outcome unknown" (he decides), and only then the task is cancelled.
+     * This does not stop other tasks.
+     */
     fun cancel(store: ExecutionStore, id: String): Boolean {
-        if (store.apply(id, Event.CANCEL, "cancelled by the owner") == null) return false
-        activeSteps[id]?.cancel(CancellationException("Task cancelled by the owner"))
+        val running = activeSteps[id]
+        if (running == null) return store.apply(id, Event.CANCEL, "cancelled by the owner") != null
+        cancelRequested.add(id)
+        running.cancel(CancellationException("Task cancelled by the owner"))
         return true
     }
 
@@ -48,6 +57,7 @@ object TaskRunner {
         }) { isStopped -> advance(store, id, workerId, env.copy(stopped = env.stopped || isStopped()), executor) }
 
     suspend fun advance(store: ExecutionStore, id: String, workerId: String, env: Env, executor: StepExecutor): Outcome {
+        if (cancelRequested.remove(id)) { store.apply(id, Event.CANCEL, "cancelled by the owner"); return Outcome.NOTHING }
         var task = store.get(id) ?: return Outcome.NOTHING
         if (!TaskOrder.ready(task, store.all())) return Outcome.NOTHING
         if (task.state.terminal) return Outcome.NOTHING
@@ -87,13 +97,10 @@ object TaskRunner {
             currentCoroutineContext().ensureActive()
             outcome
         } catch (e: CancellationException) {
-            if (store.get(id)?.state == State.CANCELLED) {
-                currentCoroutineContext().ensureActive()
-                return Outcome.NOTHING
-            }
             // Stopped mid-step: a reading step is simply taken again; a step that changes something may already have
             // acted, so it is marked "outcome unknown" and never repeated on its own (he checks and decides).
             interrupted(store, id, step, workerId, "interrupted mid-step")
+            if (cancelRequested.remove(id)) { store.apply(id, Event.CANCEL, "cancelled by the owner"); return Outcome.NOTHING }
             throw e
         } catch (e: Exception) { false to "TOOL_FAILED:${e.javaClass.simpleName}: ${e.message.orEmpty()}" }
 
