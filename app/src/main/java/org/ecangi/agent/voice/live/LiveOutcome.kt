@@ -23,6 +23,11 @@ internal object LiveOutcome {
         if (answer.text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER) return true
         if (ProviderFailure.isFailure(answer, prompt)) return true
         val steps = answer.toolResults
+        // A write he asked for that failed or stayed unproven fails the answer; a write he declined does not (audit).
+        if (steps.any { ExecutionPolicy.consequential(it.name) && !declined(it) && !verifiedSuccess(it) }) return true
         return steps.isNotEmpty() && steps.none { verifiedSuccess(it) }
     }
+
+    private fun declined(record: ToolExecutionRecord): Boolean = record.output.contains("APPROVAL_REQUIRED_OR_DENIED")
+
 }

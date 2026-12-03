@@ -51,4 +51,13 @@ class LiveOutcomeTest {
         val steps = listOf(ToolExecutionRecord("1", "web_search", false, "APPROVAL_REQUIRED_OR_DENIED"))
         assertTrue(LiveOutcome.failed(AgentAnswer("لم أتمكن", steps, 1), prompt))
     }
+
+    /** Audit: a write he asked for that failed fails the answer, even next to a verified read. */
+    @Test fun aFailedWriteIsAFailureEvenNextToAVerifiedRead() {
+        val steps = listOf(
+            ToolExecutionRecord("1", "web_search", true, goodSearch),
+            ToolExecutionRecord("2", "save_to_file", true, """{"error":"disk full"}""")
+        )
+        assertTrue(LiveOutcome.failed(AgentAnswer("وجدت النتائج", steps, 2), prompt))
+    }
 }
