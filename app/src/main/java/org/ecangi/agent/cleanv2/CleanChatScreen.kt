@@ -142,10 +142,7 @@ fun CleanChatScreen() {
                 val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = turn != null, channel = "chat-voice-${turn?.session}")?.let { ChatMessage("assistant", it) } ?: run {
                 var attachmentText = ""
                 val response = withContext(Dispatchers.IO + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + (voiceStyle ?: kotlin.coroutines.EmptyCoroutineContext) + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
-                    org.ecangi.agent.iaaa.screen.ScreenPolicy.stoppable {
-                        val prepared = FilePickerHelper.preparePrompt(context, prompt, attachment) { attachmentText = it }
-                        ChatTurn.run(context, memory, voiceAudit ?: approvals, prepared, previous, ownerQuestion = prompt)
-                    }
+                    ChatTurn.run(context, memory, voiceAudit ?: approvals, FilePickerHelper.preparePrompt(context, prompt, attachment) { attachmentText = it }, previous, ownerQuestion = prompt)
                 }
                 approvalBreak = voiceAudit?.detect(response.toolResults) == true
                 val reply = withContext(Dispatchers.Default) {
