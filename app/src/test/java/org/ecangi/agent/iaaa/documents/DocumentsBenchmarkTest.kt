@@ -56,5 +56,7 @@ class DocumentsBenchmarkTest {
             println("$id expected=$expected actual=$actual")
         }
         println("DOCUMENTS_BENCHMARK $passed/${intents.size + receipts.size}")
+        // CI gate: every held-out document case must pass, or the build fails.
+        org.junit.Assert.assertEquals("DOCUMENTS_BENCHMARK below 100%", intents.size + receipts.size, passed)
     }
 }

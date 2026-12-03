@@ -38,6 +38,11 @@ class UnderstandingBenchmarkTest {
                 "tools=${actual.tools.joinToString(",")}, context=${actual.context}, contradiction=${actual.contradiction}")
         }
         counts.forEach { (metric, count) -> println("UNDERSTANDING_BENCHMARK $metric ${count.first}/${count.second}") }
+        // CI gate: every metric must reach 95% of its cases, or the build fails.
+        counts.forEach { (metric, count) ->
+            org.junit.Assert.assertTrue("UNDERSTANDING_BENCHMARK $metric below 95%: ${count.first}/${count.second}",
+                count.first * 100 >= 95 * count.second)
+        }
     }
 
     private fun observe(case: Case): Observation {
