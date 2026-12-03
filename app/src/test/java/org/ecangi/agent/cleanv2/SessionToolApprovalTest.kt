@@ -40,7 +40,7 @@ class SessionToolApprovalTest {
     }
 
     @Test fun forgetShowsTheEntriesItWouldDelete() = runBlocking {
-        val approval = SessionToolApproval { args -> "• family: " + args.optString("key") }
+        val approval = SessionToolApproval(describeForget = { args -> "• family: " + args.optString("key") })
         val pending = async(Dispatchers.Default) { approval.approved(call("forget"), JSONObject().put("key", "family")) }
         val shown = withTimeout(5_000) { approval.pending.first { it != null } }!!
         assertEquals("family", shown.target)
