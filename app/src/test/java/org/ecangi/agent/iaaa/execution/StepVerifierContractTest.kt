@@ -52,4 +52,13 @@ class StepVerifierContractTest {
         assertFalse(StepVerifier.succeeded(StepVerifier.Verdict(StepVerifier.Status.PARTIAL, "half done")))
         assertFalse(StepVerifier.succeeded(StepVerifier.Verdict(StepVerifier.Status.FAILED, "failed")))
     }
+
+    /** Audit B03: a plan with one failed step is never proven, even when another step was verified. */
+    @Test fun aFailedStepBlocksProofOfThePlan() {
+        val proved = ExecutionStore.Step("a", "read", "web_search", "{}", "works", state = ExecutionStore.StepState.DONE, verified = true)
+        val failed = ExecutionStore.Step("b", "save", "save_to_file", "{}", "works", state = ExecutionStore.StepState.FAILED)
+        val plan = ExecutionStore.Task("t", "goal", "", TaskMachine.State.RUNNING, listOf(proved, failed))
+        assertFalse(StepVerifier.allVerified(plan))
+        assertTrue(StepVerifier.allVerified(plan.copy(steps = listOf(proved))))
+    }
 }
