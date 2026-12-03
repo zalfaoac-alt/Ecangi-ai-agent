@@ -124,8 +124,9 @@ object TaskRunner {
         val kind = RetryPolicy.classify(output)
         // A step that changes something and failed for a reason other than the safety gate may still have acted
         // (a timeout after the server did it): never retried on its own — he is asked.
-        if (ExecutionPolicy.consequential(step.tool) && kind != RetryPolicy.Kind.DENIED && kind != RetryPolicy.Kind.STOPPED &&
-            (kind == RetryPolicy.Kind.TRANSIENT || kind == RetryPolicy.Kind.RESOURCE || output.startsWith("TOOL_FAILED"))) {
+        // One contract decides: a write whose tool failed in a way that may have acted is uncertain (not a refusal, not a stop).
+        if (ExecutionPolicy.consequential(step.tool) && verdict.failure == StepVerifier.Failure.TOOL_ERROR &&
+            kind != RetryPolicy.Kind.DENIED && kind != RetryPolicy.Kind.STOPPED) {
             interrupted(store, id, step, workerId, verdict.reason)
             return Outcome.UNKNOWN
         }

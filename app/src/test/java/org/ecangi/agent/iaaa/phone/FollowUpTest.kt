@@ -15,7 +15,7 @@ class FollowUpTest {
 
     @Test fun anOutwardActionIsNotReauthorisedByAChangedTarget() {
         assertFalse(PhoneIntents.ownerAsked("dial", PhoneIntents.Owner(text = "Karim 5", earlier = "call Ahmed")))
-        assertTrue(PhoneIntents.ownerAsked("dial", PhoneIntents.Owner(text = "yes", earlier = "call Ahmed")))
+        assertFalse(PhoneIntents.ownerAsked("dial", PhoneIntents.Owner(text = "yes", earlier = "call Ahmed"))) // audit F-S04: goes to his approval button
     }
 
     @Test fun aBareNumberIsNotAChangeOfTheEarlierRequest() {
@@ -36,6 +36,6 @@ class FollowUpTest {
     @Test fun aGreetingDoesNotCallAnEarlierRequest() {
         val owner = PhoneIntents.Owner(text = "hi", earlier = "call Ahmed")
         assertFalse(PhoneIntents.ownerAsked("dial", owner))
-        assertTrue(PhoneIntents.ownerAsked("dial", PhoneIntents.Owner(text = "yes", earlier = "call Ahmed")))
+        assertFalse(PhoneIntents.ownerAsked("dial", PhoneIntents.Owner(text = "yes", earlier = "call Ahmed"))) // audit F-S04: goes to his approval button
     }
 }

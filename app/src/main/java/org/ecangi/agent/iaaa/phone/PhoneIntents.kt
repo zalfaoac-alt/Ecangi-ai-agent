@@ -190,9 +190,8 @@ object PhoneIntents {
         if (asks(rule, owner.text)) return true
         // Corrective register F-S04: only a confirmation or a concrete change ("yes", "make it 7:30") counts with the
         // request before it. A greeting or a new question never authorises an earlier action; neither does a "no".
-        // Outward actions (a call, a message, a share) follow only a plain "yes": a short message that changes the target
-        // ("Karim 5") never sends to someone new on the strength of an earlier request.
-        return followUpAllowed(owner.text) && asks(rule, owner.earlier) &&
-            (tool !in OUTWARD || CONFIRM.containsMatchIn(owner.text.trim()))
+        // Outward actions (a call, a message, a share) never follow from an earlier request: they need his own words in
+        // this message, or his approval button (audit F-S04; his rule: personal and outward actions are confirmed by him).
+        return tool !in OUTWARD && followUpAllowed(owner.text) && asks(rule, owner.earlier)
     }
 }

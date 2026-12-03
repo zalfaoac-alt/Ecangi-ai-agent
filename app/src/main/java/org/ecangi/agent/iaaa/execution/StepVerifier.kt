@@ -25,7 +25,9 @@ object StepVerifier {
      */
     enum class Failure { TOOL_ERROR, REFUSED, EMPTY, NOTHING_DONE, PARTIAL, UNSUPPORTED }
     data class Verdict(val status: Status, val reason: String, val failure: Failure? = null,
-                       val evidence: String = "", val requested: Int? = null, val done: Int? = null) {
+                       val evidence: String = "", val requested: Int? = null, val done: Int? = null,
+                       /** A failure the runner may try again later (a timeout, a busy resource); never a refusal. */
+                       val retryable: Boolean = false) {
         constructor(ok: Boolean, reason: String) : this(if (ok) Status.VERIFIED else Status.FAILED, reason)
         constructor(ok: Boolean, reason: String, failure: Failure) : this(if (ok) Status.VERIFIED else Status.FAILED, reason, failure)
         val ok get() = status != Status.FAILED
@@ -35,6 +37,13 @@ object StepVerifier {
     private val FAILURE_CODES = Regex("^(?:UNKNOWN_TOOL|FORBIDDEN|INVALID_ARGUMENT_JSON|APPROVAL_REQUIRED_OR_DENIED|MODULE_DISABLED|TOOL_FAILED|DUPLICATE_READ_CALL)")
 
     fun verify(tool: String, success: Boolean, output: String): Verdict {
+        val verdict = judgeOutput(tool, success, output)
+        if (verdict.failure != Failure.TOOL_ERROR) return verdict
+        val kind = RetryPolicy.classify(output.trim())
+        return verdict.copy(retryable = kind == RetryPolicy.Kind.TRANSIENT || kind == RetryPolicy.Kind.RESOURCE)
+    }
+
+    private fun judgeOutput(tool: String, success: Boolean, output: String): Verdict {
         val out = output.trim()
         if (!success || FAILURE_CODES.containsMatchIn(out)) return Verdict(false, "the tool reported a failure: ${out.take(80)}", Failure.TOOL_ERROR)
         if (out.isEmpty()) return Verdict(false, "the tool returned nothing", Failure.EMPTY)

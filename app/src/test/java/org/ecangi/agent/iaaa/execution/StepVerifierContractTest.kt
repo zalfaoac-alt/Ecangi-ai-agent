@@ -67,4 +67,11 @@ class StepVerifierContractTest {
         assertTrue(StepVerifier.verify("task_start", true, "{\"taskId\":\"t1\",\"state\":\"QUEUED\"}").verified)
         assertFalse(StepVerifier.verify("task_start", true, "{\"state\":\"QUEUED\"}").verified)
     }
+
+    /** Audit B02: the verdict says whether a failure may be retried; a refusal or a stop is never retried. */
+    @Test fun theVerdictSaysWhetherAFailureMayBeRetried() {
+        assertTrue(StepVerifier.verify("web_search", false, "SocketTimeoutException: timeout").retryable)
+        assertFalse(StepVerifier.verify("save_to_file", false, "APPROVAL_REQUIRED_OR_DENIED").retryable)
+        assertFalse(StepVerifier.verify("web_search", true, "").retryable)
+    }
 }
