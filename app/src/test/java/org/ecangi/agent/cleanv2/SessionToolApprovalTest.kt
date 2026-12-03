@@ -69,4 +69,15 @@ class SessionToolApprovalTest {
         approval.decide(shown.id, true)
         assertTrue(waiting.await())
     }
+
+    /** Audit F-S02: a live approval has the same time limit as a saved one; a late decision is refused. */
+    @Test fun aDecisionAfterTheTimeLimitIsRefused() = runBlocking {
+        var clock = 0L
+        val approval = SessionToolApproval(now = { clock })
+        val answer = async(Dispatchers.Default) { approval.approved(call("forget"), JSONObject().put("key", "car")) }
+        val shown = withTimeout(5_000) { approval.pending.first { it != null } }!!
+        clock = org.ecangi.agent.iaaa.execution.ExecutionPolicy.PER_OPERATION_VALID_MS + 1
+        approval.decide(shown.id, true)
+        assertFalse(answer.await())
+    }
 }

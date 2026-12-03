@@ -9,12 +9,13 @@ internal data class LiveSessionState(val active: Boolean = false, val status: St
     val metrics: String = "", val transcript: String = "", val taskSummary: String = "")
 
 /** Only the exact pending local dialog can authorize a request. */
-internal class LiveApprovalQueue {
+internal class LiveApprovalQueue(private val now: () -> Long = System::currentTimeMillis) {
     data class Request(val id: Long, val title: String, val message: String, val positive: String)
     private val ids = AtomicLong()
     private val mutablePending = MutableStateFlow<Request?>(null)
     val pending = mutablePending.asStateFlow()
     private var current: Pair<Request, CompletableDeferred<Boolean>>? = null
+    private var since = 0L
 
     suspend fun request(title: String, message: String, positive: String): Boolean {
         val request = Request(ids.incrementAndGet(), title, message, positive)
@@ -22,6 +23,7 @@ internal class LiveApprovalQueue {
         synchronized(this) {
             if (current != null) return false
             current = request to deferred
+            since = now()
             mutablePending.value = request
         }
         return try { deferred.await() } finally {
@@ -32,7 +34,8 @@ internal class LiveApprovalQueue {
     }
     @Synchronized fun decide(id: Long, allowed: Boolean): Boolean {
         val entry = current ?: return false
-        return entry.first.id == id && entry.second.complete(allowed)
+        // Audit F-S02: a decision after the saved-approval time limit is a refusal.
+        return entry.first.id == id && entry.second.complete(allowed && now() - since <= org.ecangi.agent.iaaa.execution.ExecutionPolicy.PER_OPERATION_VALID_MS)
     }
     @Synchronized fun cancel() { current?.second?.complete(false); current = null; mutablePending.value = null }
 }

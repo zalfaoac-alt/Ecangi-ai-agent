@@ -20,7 +20,8 @@ data class PendingToolApproval(val id: String, val tool: String, val target: Str
  */
 class SessionToolApproval(
     private val toolLookup: (String) -> ApprovalPreview? = { null },
-    private val describeForget: suspend (JSONObject) -> String = { "" }
+    private val describeForget: suspend (JSONObject) -> String = { "" },
+    private val now: () -> Long = System::currentTimeMillis
 ) : ToolAuthorization {
     companion object {
         /** Writes and removals the owner did not ask for in his own words, and sending his data to a URL he did not write, show the exact text first. */
@@ -48,6 +49,7 @@ class SessionToolApproval(
 
     private val mutex = Mutex()
     private var waiting: Pair<String, CompletableDeferred<Boolean>>? = null
+    private var waitingSince = 0L
     private val mutablePending = MutableStateFlow<PendingToolApproval?>(null)
     val pending: StateFlow<PendingToolApproval?> = mutablePending
 
@@ -60,6 +62,7 @@ class SessionToolApproval(
         mutex.withLock {
             if (waiting != null) return false
             waiting = call.id to deferred
+            waitingSince = now()
             mutablePending.value = description
         }
         return try {
@@ -76,7 +79,8 @@ class SessionToolApproval(
 
     fun decide(id: String, approved: Boolean) {
         val current = waiting
-        if (current?.first == id) current.second.complete(approved)
+        // Audit F-S02: a decision after the same time limit as saved approvals is a refusal.
+        if (current?.first == id) current.second.complete(approved && now() - waitingSince <= org.ecangi.agent.iaaa.execution.ExecutionPolicy.PER_OPERATION_VALID_MS)
     }
 }
 

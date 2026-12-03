@@ -72,4 +72,16 @@ class LiveApprovalQueueTest {
         assertFalse(next.await())
         assertNull(queue.pending.value)
     }
+
+    /** Audit F-S02: a voice approval given after the time limit is refused. */
+    @Test fun aVoiceDecisionAfterTheTimeLimitIsRefused() = runTest {
+        var clock = 0L
+        val q = LiveApprovalQueue(now = { clock })
+        val answer = async { q.request("t", "m", "ok") }
+        runCurrent()
+        val id = requireNotNull(q.pending.value).id
+        clock = org.ecangi.agent.iaaa.execution.ExecutionPolicy.PER_OPERATION_VALID_MS + 1
+        assertFalse(q.decide(id, true))
+        assertFalse(answer.await())
+    }
 }
