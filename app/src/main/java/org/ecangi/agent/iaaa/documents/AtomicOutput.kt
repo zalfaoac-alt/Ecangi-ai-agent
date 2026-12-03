@@ -2,7 +2,10 @@ package org.ecangi.agent.iaaa.documents
 
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 /** Write and verify out of sight; the final name is installed atomically and cannot replace an existing file. */
@@ -37,11 +40,19 @@ internal object AtomicOutput {
         return Proof(size, digest.digest().joinToString("") { "%02x".format(it) })
     }
 
+    @Synchronized
     fun publish(staging: File, destination: File, checkActive: () -> Unit) {
-        check(staging.canonicalFile.parentFile == File(destination.parentFile!!.canonicalFile, ".staging"))
-        checkActive()
-        // A single filesystem operation: neither check-then-write nor atomic replacement is acceptable here.
-        // If this filesystem cannot link, fail closed without exposing an incomplete or overwritten file.
-        Files.createLink(destination.toPath(), staging.toPath())
+        val scratch = File(destination.parentFile!!.canonicalFile, ".staging")
+        check(staging.canonicalFile.parentFile == scratch)
+        // Android app storage may reject hard links. Serialize both JVM threads and app processes,
+        // check the name under that lock, then rename on the same private filesystem. Never copy.
+        FileOutputStream(File(scratch, ".publish.lock"), true).use { lockFile ->
+            lockFile.channel.lock().use {
+                checkActive()
+                if (Files.exists(destination.toPath(), LinkOption.NOFOLLOW_LINKS))
+                    throw FileAlreadyExistsException(destination.path)
+                Files.move(staging.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            }
+        }
     }
 }

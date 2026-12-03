@@ -49,7 +49,7 @@ class DocumentFilesTest {
             start.countDown()
             val names = results.map { it.get(10, TimeUnit.SECONDS).file }.toSet()
             assertEquals(setOf("created/Shared title.md", "created/Shared title-2.md"), names)
-            assertEquals(2, File(tmp.root, "created").walk().count { it.isFile })
+            assertEquals(2, File(tmp.root, "created").listFiles().orEmpty().count { it.isFile })
         } finally {
             pool.shutdownNow()
         }

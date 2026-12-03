@@ -22,7 +22,7 @@ class AtomicOutputTest {
             }
         }
         assertFalse(output.exists())
-        assertTrue(File(tmp.root, ".staging").listFiles().isNullOrEmpty())
+        assertTrue(File(tmp.root, ".staging").listFiles().orEmpty().none { it.name.startsWith("pending-") })
     }
 
     @Test fun publishedBytesMatchReceiptAndSecondWriteNeverOverwrites() {
@@ -44,6 +44,27 @@ class AtomicOutputTest {
             }
         }
         assertEquals("abc", target.readText())
-        assertTrue(File(tmp.root, ".staging").listFiles().isNullOrEmpty())
+        assertTrue(File(tmp.root, ".staging").listFiles().orEmpty().none { it.name.startsWith("pending-") })
     }
+    @Test fun competingCallsToTheSameNameProduceOneCompleteWinner() {
+        val target = File(tmp.root, "one.txt")
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        try {
+            val first = pool.submit<Boolean> { attempt(target, "first".repeat(1000)) }
+            val second = pool.submit<Boolean> { attempt(target, "second".repeat(1000)) }
+            val a = first.get(5, java.util.concurrent.TimeUnit.SECONDS)
+            val b = second.get(5, java.util.concurrent.TimeUnit.SECONDS)
+            assertTrue(a xor b)
+            assertEquals(if (a) "first".repeat(1000) else "second".repeat(1000), target.readText())
+        } finally { pool.shutdownNow() }
+    }
+
+    private fun attempt(target: File, content: String) = try {
+        AtomicOutput.stage(tmp.root) { staging ->
+            staging.writeText(content)
+            AtomicOutput.proof(staging) {}
+            AtomicOutput.publish(staging, target) {}
+        }
+        true
+    } catch (_: FileAlreadyExistsException) { false }
 }
