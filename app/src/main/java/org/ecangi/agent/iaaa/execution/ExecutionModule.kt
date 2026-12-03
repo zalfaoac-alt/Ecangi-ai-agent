@@ -57,6 +57,7 @@ class ExecutionModule(context: Context) : AgentModule {
                     val store = ExecutionTasks.store(app)
                     val moved = queue(store, store.create(plan.goal, owner, plan.steps))
                     if (moved.state == TaskMachine.State.QUEUED) { ExecutionTasks.schedule(app); ExecutionTasks.runWhileHeIsHere(app, moved.id) }
+                    else ExecutionTasks.notify(app, moved)
                     summary(moved)
                 }
             }
@@ -86,6 +87,7 @@ class ExecutionModule(context: Context) : AgentModule {
                     goals.save(GoalStore.Goal(plan.goalId, plan.goal, a.optString("criteria").trim().take(500).ifBlank { old?.criteria.orEmpty() },
                         GoalStore.Status.ACTIVE, version, (old?.reasons.orEmpty() + listOfNotNull(reason.ifBlank { null }?.let { "v$version: $it" })).takeLast(10),
                         plan.deadline, plan.items.sumOf { it.steps.size }, old?.created ?: 0))
+                    saved.filter { it.state == TaskMachine.State.WAITING_FOR_APPROVAL }.forEach { ExecutionTasks.notify(app, it) }
                     ExecutionTasks.schedule(app)
                     JSONObject().put("goalId", plan.goalId).put("planVersion", version).put("tasks", JSONArray().apply { saved.forEach { put(JSONObject(summary(it))) } })
                         .put("note", "Saved as ${saved.size} tasks (plan v$version${if (version > 1) ", the previous plan's waiting tasks were cancelled" else ""}). " +

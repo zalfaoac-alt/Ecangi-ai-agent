@@ -100,7 +100,7 @@ fun LongTasksDialog(onClose: () -> Unit, enableNotices: (() -> Unit)? = null) {
                         if (TaskRunner.advanceUntilStop(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = here)) != TaskRunner.Outcome.STEP_DONE) break
                     }
                 }
-                LongTaskAction.DENY -> store.apply(task.id, Event.DENIED, "refused by the owner")
+                LongTaskAction.DENY -> ExecutionTasks.deny(context, store, task)
                 LongTaskAction.HAPPENED, LongTaskAction.NOT_HAPPENED -> {
                     if (!TaskRunner.resolveUnknown(store, task.id, happened = a == LongTaskAction.HAPPENED))
                         error("لا تزال الخطوة تنتهي أو تغيّرت حالة المهمة. حدّث القائمة قبل تأكيد النتيجة.")
@@ -113,7 +113,7 @@ fun LongTasksDialog(onClose: () -> Unit, enableNotices: (() -> Unit)? = null) {
                     else ExecutionTasks.clearNotice(context, task.id)
                 LongTaskAction.CONFIRM -> TaskRunner.acceptResult(store, task.id)   // B03: he accepts a result without proof
             }
-            store.get(task.id)?.let { ExecutionTasks.notify(context, it) }
+            if (a != LongTaskAction.DENY) store.get(task.id)?.let { ExecutionTasks.notify(context, it) }
             ExecutionTasks.schedule(context)
         } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; problem = "تعذّر تنفيذ الطلب: ${it.message ?: it.javaClass.simpleName}" }
         refresh(); busy = false

@@ -126,6 +126,14 @@ object ExecutionTasks {
         TaskRunner.recoverChanges(store, System.currentTimeMillis(), alive).forEach { notify(context, it) }
     }
 
+    /** Both approval surfaces refuse only the plan step that was on screen. */
+    fun deny(context: Context, store: ExecutionStore, displayed: ExecutionStore.Task): Boolean {
+        val saved = store.apply(displayed.id, TaskMachine.Event.DENIED, "refused by the owner",
+            guard = { it.next == displayed.next && it.current?.id == displayed.current?.id }) ?: return false
+        notify(context, saved)
+        return true
+    }
+
     fun clearNotice(context: Context, id: String) {
         context.getSystemService(NotificationManager::class.java)?.cancel(noticeId("exec:" + id))
     }

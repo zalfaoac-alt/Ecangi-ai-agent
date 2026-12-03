@@ -26,6 +26,9 @@ class ExecutionTasksTest {
         assertTrue(ExecutionTasks.message(verified)!!.contains("تم التحقق"))
         assertTrue(ExecutionTasks.message(t(State.AWAITING_CONFIRMATION))!!.contains("تنتظر تأكيدك"))   // never "complete" without proof
         assertTrue(ExecutionTasks.message(t(State.FAILED))!!.contains("0 من 1"))
+        assertTrue(ExecutionTasks.message(t(State.WAITING_FOR_RESOURCE))!!.contains("بانتظار مورد"))
+        assertTrue(ExecutionTasks.message(t(State.RETRYING))!!.contains("لاحقًا"))
+        assertTrue(ExecutionTasks.message(t(State.CANCELLED))!!.contains("تم إلغاء"))
         assertNull(ExecutionTasks.message(t(State.RUNNING)))
     }
 

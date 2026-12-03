@@ -273,7 +273,7 @@ class MainActivity : Activity() {
                                 ExecutionTasks.runWhileHeIsHere(this@MainActivity, waiting.id) { org.ecangi.agent.iaaa.execution.AppPresence.here(LiveVoiceService.state.value.active) }
                         } } }
                         .setNegativeButton("رفض") { _, _ -> scope.launch { withContext(Dispatchers.IO) {
-                            ExecutionTasks.store(this@MainActivity).apply(waiting.id, TaskMachine.Event.DENIED, "refused by the owner")
+                            ExecutionTasks.deny(this@MainActivity, ExecutionTasks.store(this@MainActivity), waiting)
                         } } }.create()
                     dialog.show(); dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 }
