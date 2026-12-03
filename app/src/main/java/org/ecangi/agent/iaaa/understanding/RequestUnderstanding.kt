@@ -76,6 +76,11 @@ internal object RequestUnderstanding {
             plan.order.joinToString(", ") { (a, b) -> "${a + 1} before ${b + 1}" } + " (use each result in the next)."
         val path = plan.tools.filter { it in available }
         if (path.isNotEmpty()) lines += "Tools these goals need: ${path.joinToString(", ")}. All approvals and limits still apply."
+        when (plan.context) {
+            RequestPlan.Context.EARLIER -> lines += "Resolve the reference from the earlier turns already supplied. If it remains unclear, ask."
+            RequestPlan.Context.SAVED -> lines += "Use only confirmed owner memory already supplied as data. Ask if the value is missing."
+            RequestPlan.Context.NONE -> {}
+        }
         plan.constraints.forEach { lines += it.note }
         if (plan.outward) lines += "Sending, calling or sharing happens only after the owner approves it in the app."
         else lines += "Nothing in this request asks to send, call or share; do not do so."
