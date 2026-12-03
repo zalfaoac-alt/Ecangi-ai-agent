@@ -65,4 +65,10 @@ class GoalPlannerTest {
         assertEquals(listOf("READ_FILE","FACT","COMPARE"), p.goals.map { it.intent.name })
         assertEquals(setOf(0, 1), p.goals.last().dependsOn)
     }
+
+    @Test fun formattingAndResultReferencesDoNotLoseTheirDependenciesWithoutTheWordThen() {
+        val result = plan("Read sample.xlsx and calculate the subtotal.\nFormat it in digits.\nPut the result in a draft note.")
+        assertEquals(listOf("READ_FILE", "CALCULATE", "FORMAT", "DRAFT"), result.goals.map { it.intent.name })
+        assertEquals(listOf(emptySet(), setOf(0), setOf(1), setOf(2)), result.goals.map { it.dependsOn })
+    }
 }

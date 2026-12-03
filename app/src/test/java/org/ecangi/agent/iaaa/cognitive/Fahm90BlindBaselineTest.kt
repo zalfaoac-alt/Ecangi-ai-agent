@@ -76,7 +76,7 @@ class Fahm90BlindBaselineTest {
 
     private fun plan(p: TurnUnderstanding.Plan, scope: EvidenceScope) = JSONObject()
         .put("route", p.route.name).put("orchestrator_route", p.orchestratorRoute().name)
-        .put("intent", p.intent.name).put("context", p.context.name).put("context_hints", JSONArray(p.contextHints.map { it.name }.sorted()))
+        .put("intent", p.intent.name).put("context", p.context.name).put("context_hints", JSONArray(p.effectiveContexts.map { it.name }.sorted()))
         .put("contradiction_signal", p.contradiction).put("scope", scope.name)
         .put("structured_goals", JSONArray(p.goals.map { goal -> JSONObject().put("intent", goal.intent.name)
             .put("route", goal.route.name).put("owner_clause", goal.ownerClause).put("after_previous", goal.afterPrevious)

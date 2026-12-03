@@ -82,7 +82,9 @@ internal object GoalPlanner {
     private val recallOnly = r("""(?:سبق وقلت|سبق ان قلت|تذك[ّ]?ر عنوان|tu te souviens|did i (?:say|tell)|do you remember)""")
     private val ifAsk = start("""if|suppose|imagine|si|اذا|لو|افترض|تخيل|iza|eza|law""")
 
-    private data class Clause(val text: String, val sequential: Boolean)
+    private val independentCue = r("""(?:separately|independently|en parallèle|بشكل مستقل|بطريقه مستقله|b shakl mosta2ell)""")
+    private val usesResult = r("""(?:the result|that result|le r[ée]sultat|ce r[ée]sultat|النتيجة|الناتج|ناتج الحساب|l natije|l natej)""")
+    private data class Clause(val text: String, val sequential: Boolean, val independent: Boolean = false)
 
     private val arabicMarks = Regex("[\u064B-\u0652\u0670\u0640]")
     private fun normalize(value: String): String = arabicMarks.replace(Normalizer.normalize(value.trim(), Normalizer.Form.NFC), "")
@@ -142,18 +144,21 @@ internal object GoalPlanner {
         val scan = quotes.replace(question) { " ".repeat(it.value.length) }
         var i = 0
         var nextSequential = false
+        var nextIndependent = false
         val out = mutableListOf<Clause>()
         for (m in boundary.findAll(scan)) {
             val after = question.substring(m.range.last + 1)
             val start = after.takeWhile { it != '\n' }.take(110)
             if (m.value.contains('\n') || goal(start, attached) != null || detailOnly.containsMatchIn(bare(start))) {
                 val s = question.substring(i, m.range.first).trim()
-                if (s.isNotEmpty()) out += Clause(s, nextSequential)
+                if (s.isNotEmpty()) out += Clause(s, nextSequential, nextIndependent)
                 nextSequential = sequential.containsMatchIn(m.value) || sequenceLead.containsMatchIn(after.trimStart())
+                nextIndependent = independentCue.containsMatchIn(m.value) || r("""^(?:and |et |w )?""").replaceFirst(
+                    after.trimStart(), "").let { independentCue.find(it)?.range?.first == 0 }
                 i = m.range.last + 1
             }
         }
-        question.substring(i).trim().takeIf { it.isNotEmpty() }?.let { out += Clause(it, nextSequential) }
+        question.substring(i).trim().takeIf { it.isNotEmpty() }?.let { out += Clause(it, nextSequential, nextIndependent) }
         return out
     }
 
@@ -213,7 +218,7 @@ internal object GoalPlanner {
         val retain = wanted.filterNot { (_, g) ->
             g.route == Route.RESEARCH && noWeb || g.intent == Intent.PHONE && revoke.containsMatchIn(text) ||
                 "compose_message" in g.tools && !g.requiresApprovalBeforeOffer && OutwardRequest.decision("compose_message", question) != OutwardRequest.Decision.REQUEST
-        }.map { (c, g) -> g.copy(afterPrevious = c.sequential) }
+        }.map { (c, g) -> g.copy(afterPrevious = c.sequential, independent = c.independent) }
         val bounded = if ("arithmetic" in blockedTools(question)) retain.map { it.copy(tools = it.tools - "arithmetic") } else retain
         val goals = if (hasFile && bounded.firstOrNull()?.intent in setOf(Intent.SUMMARIZE, Intent.EXTRACT)) {
             listOf(Goal(Intent.READ_FILE, Route.ANSWER, emptyList(), question)) +
@@ -240,7 +245,15 @@ internal object GoalPlanner {
             val evidence = if (needsBoth) goals.take(i).mapIndexedNotNull { j, prev ->
                 j.takeIf { prev.intent in setOf(Intent.FACT, Intent.READ_FILE, Intent.RECALL) }
             }.toSet() else emptySet()
-            g.copy(dependsOn = evidence.ifEmpty { if (i > 0 && g.afterPrevious) setOf(i - 1) else emptySet() })
+            val prior = goals.getOrNull(i - 1)
+            val implicit = prior != null && !g.independent && when (g.intent) {
+                Intent.FORMAT -> true
+                Intent.EXTRACT -> prior.intent == Intent.READ_FILE
+                Intent.CALCULATE -> prior.intent == Intent.READ_FILE && g.ownerClause.none(Char::isDigit)
+                Intent.DRAFT -> usesResult.containsMatchIn(g.ownerClause)
+                else -> false
+            }
+            g.copy(dependsOn = evidence.ifEmpty { if (i > 0 && (g.afterPrevious || implicit)) setOf(i - 1) else emptySet() })
         }
         val primary = linked.first()
         val route = when {
