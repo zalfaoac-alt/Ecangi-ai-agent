@@ -173,7 +173,7 @@ object PhoneIntents {
     /** He refuses an outward action somewhere in the message ("don't send", "لا ترسل", "ما تبعت", "ne l'envoie pas"). */
     private val OUTWARD_REFUSAL = Regex("(?iu)(?:^|[\\s،,.؛])(?:لا|ما|بلا|مش|بدون|لسا ما|لسه ما)\\s+(?:ت|ي)?(?:رسل|بعت|بعث|ابعت|اتصل|تصل|دق|شارك|نشر)" +
         "|\\b(?:don'?t|do not|never|not yet|without)\\s+(?:send|sending|text|message|email|call|calling|share|post)" +
-        "|\\bne\\s+(?:l'|les?\\s+|lui\\s+)?(?:envoie|envoyez|envoyer|appelle|appelez|partage|partagez)|\\bsans\\s+(?:l'|les?\\s+)?(?:envoyer|appeler|partager)" +
+        "|\\bne\\s+(?:l'|les?\\s+|lui\\s+)?(?:envoie|envoyez|envoyer|appelle|appelez|partage|partagez)|\\bn['’](?:envoie|envoyez|appelle|appelez|partage|partagez)\\b|\\bsans\\s+(?:l'|les?\\s+)?(?:envoyer|appeler|partager)" +
         "|\\b(?:ma|la|mish|bala)\\s+t?(?:eb3at|b3at|ba3at|ersel|tersel|ettesel|deg|shareek)")
 
     /** Pure: do his words in [text] ask for [tool] at all, before any refusal is weighed? */

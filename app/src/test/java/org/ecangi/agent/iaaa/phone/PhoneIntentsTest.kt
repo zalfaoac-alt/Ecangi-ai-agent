@@ -96,7 +96,7 @@ class PhoneIntentsTest {
     /** Audit Fahm-90 G15: a message that both asks to send and refuses it sends nothing. */
     @Test fun sendAndDoNotSendInOneMessageAuthorisesNothing() {
         listOf("ابعت لسامي الرسالة، لا ترسلها", "Send it to Sam. Don't send it yet.", "Envoie-le à Sam, ne l'envoie pas.",
-            "eb3at la Sami el msg bas ma teb3at hala2").forEach { text ->
+            "eb3at la Sami el msg bas ma teb3at hala2", "Envoie le devis à Léa. N'envoie pas le devis à Léa.").forEach { text ->
             assertFalse(text, PhoneIntents.ownerAsked("compose_message", PhoneIntents.Owner(text)))
             assertTrue(text, PhoneIntents.refusesOutward(text))
         }

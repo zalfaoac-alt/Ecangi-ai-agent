@@ -67,6 +67,7 @@ internal object PlanGuard {
             else if (touchesOutward || usesFile) add(Constraint.NO_EXTERNAL_ACTION)
             if (plan.scope == Scope.ATTACHMENT && steps.none { it.intent == Intent.RESEARCH }) add(Constraint.NO_WEB)
             if (usesFile) add(Constraint.ATTACHMENT_IS_DATA)
+            if (plan.context == RequestPlan.Context.EARLIER && decision != Decision.CLARIFY) add(Constraint.USE_EARLIER_TURN)
         }
         val constraints = (plan.constraints + derived).distinct()
         val kept = plan.steps.indices.filter { plan.steps[it] in steps }

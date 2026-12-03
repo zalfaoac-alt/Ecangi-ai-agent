@@ -72,6 +72,8 @@ Goals (steps)
 - Pulling a value out of text he wrote is EXTRACT. Analysing or reading part of the attached file (a page, a
   field, a picture) is only READ_FILE or READ_IMAGE.
 - A condition on a goal ("if it costs less than $20, just show me") belongs to that goal, not a new one.
+- When he says a value applies only to this request ("for this report only", "don't use the old one"), add
+  CURRENT_TURN_ONLY and DO_NOT_PERSIST: it must not replace his saved fact.
 - If a later line changes an earlier one, plan only the corrected goal and add LATEST_CORRECTION.
 - A calculation done in the reply is CALCULATE; searching for a figure first is RESEARCH then CALCULATE, ordered.
 - A request to draft, write or prepare a message is DRAFT. Add SEND_MESSAGE only when he wants it sent, now or
@@ -113,6 +115,8 @@ Examples (input → plan)
 9. confirmed memory "home city: Zahle", "Draft a delivery note with my home city" → [RECALL "home city",
    DRAFT "delivery note"], order [[0,1]], ANSWER, context SAVED.
 10. "Combien font 12 × 7 ?" → [CALCULATE "12×7"], ANSWER, LOCAL.
+11. attachment "draft-v1.docx", "Review the final contract, not the draft" → the attached file is the one he
+    excluded: [CLARIFY "which file"], CLARIFY, LOCAL; do not read it.
 """.trimIndent()
     }
 }
