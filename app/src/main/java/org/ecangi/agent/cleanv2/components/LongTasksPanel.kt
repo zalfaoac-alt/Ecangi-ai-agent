@@ -101,7 +101,8 @@ fun LongTasksDialog(onClose: () -> Unit) {
                     }
                     store.get(task.id)?.let { ExecutionTasks.notify(context, it) }
                 }
-                LongTaskAction.DENY -> store.apply(task.id, Event.DENIED, "refused by the owner")
+                // Audit B06: a refusal is announced too.
+                LongTaskAction.DENY -> store.apply(task.id, Event.DENIED, "refused by the owner")?.let { ExecutionTasks.notify(context, it) }
                 LongTaskAction.HAPPENED -> TaskRunner.resolveUnknown(store, task.id, happened = true)
                 LongTaskAction.NOT_HAPPENED -> TaskRunner.resolveUnknown(store, task.id, happened = false)   // asks his approval again before running
                 LongTaskAction.PAUSE -> {

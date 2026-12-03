@@ -74,4 +74,11 @@ class StepVerifierContractTest {
         assertFalse(StepVerifier.verify("save_to_file", false, "APPROVAL_REQUIRED_OR_DENIED").retryable)
         assertFalse(StepVerifier.verify("web_search", true, "").retryable)
     }
+
+    /** Audit B01: the summary a saved voice task returns is exactly what the verifier accepts as recorded. */
+    @Test fun theSummaryOfASavedTaskIsAcceptedAsRecorded() {
+        val saved = ExecutionStore.Task("t9", "goal", "owner", TaskMachine.State.QUEUED,
+            listOf(ExecutionStore.Step("s", "read", "web_search", "{}", "works")))
+        assertTrue(StepVerifier.verify("task_start", true, ExecutionModule.summary(saved)).verified)
+    }
 }

@@ -32,4 +32,9 @@ class TaskLifecycleTest {
         assertTrue(TaskLifecycle.isDone(TaskPhase.GOAL_DONE, verified = false, ownerAccepted = true))
         assertFalse(TaskLifecycle.isDone(TaskPhase.RUNNING, verified = true, ownerAccepted = true))
     }
+
+    /** Audit F01: every phone state has a shared phase, so the two engines can be compared. */
+    @Test fun everyPhoneStateHasASharedPhase() {
+        TaskMachine.State.values().forEach { TaskLifecycle.ofPhone(it) }
+    }
 }

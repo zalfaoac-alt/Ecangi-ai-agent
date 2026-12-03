@@ -129,7 +129,8 @@ fun BackgroundTaskInputs(
             withContext(Dispatchers.IO) { ResearchTasks.resume(store, id); ExecutionTasks.schedule(app) }; refresh()
         } },
         onStop = { id ->
-            val stopped = withContext(Dispatchers.IO) { ResearchTasks.stop(store, id) }
+            // Audit B06: a stop from the panel is announced like any other change of state.
+            val stopped = withContext(Dispatchers.IO) { ResearchTasks.stop(store, id).also { store.get(id)?.let { t -> ExecutionTasks.notify(app, t) } } }
             refresh()
             stopped
         },
