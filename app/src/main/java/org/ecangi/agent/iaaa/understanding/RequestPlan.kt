@@ -34,7 +34,7 @@ internal data class RequestPlan(
         CLARIFY, CALCULATE("arithmetic"), RESEARCH("web_search", true), READ_FILE("read_document", true),
         READ_IMAGE(null, true), CREATE_DOCUMENT("create_document", true), SET_ALARM("set_alarm", true),
         SET_TIMER("set_timer", true), SET_REMINDER("remind_at", true), ADD_EVENT("add_calendar_event", true),
-        OPEN_APP(null, true), FIND_NEARBY("find_nearby", true), SEND_MESSAGE("compose_message", true, true),
+        OPEN_APP("open_app", true), FIND_NEARBY("find_nearby", true), SEND_MESSAGE("compose_message", true, true),
         CALL("dial", true, true), SHARE_PHOTO("photos_share", true, true), OTHER
     }
 
@@ -67,7 +67,10 @@ internal data class RequestPlan(
 
     val outward: Boolean get() = steps.any { it.intent.outward }
     val wantsWeb: Boolean get() = scope == Scope.WEB || scope == Scope.MIXED
-    val tools: List<String> get() = steps.mapNotNull { it.intent.tool }.let { t ->
+    /** Tools his goals need, minus any he ruled out ("without a calculator", "don't search"). */
+    val tools: List<String> get() = steps.mapNotNull { it.intent.tool }
+        .filterNot { it == "arithmetic" && Constraint.NO_CALCULATOR in constraints }
+        .filterNot { it == "web_search" && Constraint.NO_WEB in constraints }.let { t ->
         if ("web_search" in t) t.flatMap { if (it == "web_search") listOf("web_search", "read_web_page") else listOf(it) } else t
     }.distinct()
 

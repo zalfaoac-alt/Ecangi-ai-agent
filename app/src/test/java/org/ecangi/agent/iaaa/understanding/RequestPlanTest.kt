@@ -37,4 +37,12 @@ class RequestPlanTest {
         assertTrue("SEND_MESSAGE" in s && "DRAFT_ONLY" in s)
         assertFalse("authorization" in s)
     }
+
+    @Test fun aToolHeRuledOutIsNeverSuggested() {
+        val plan = RequestPlan(RequestPlan.Decision.ANSWER, RequestPlan.Scope.LOCAL,
+            listOf(RequestPlan.Step(RequestPlan.Intent.CALCULATE, "8×7")), constraints = listOf(RequestPlan.Constraint.NO_CALCULATOR))
+        assertTrue(plan.tools.isEmpty())
+        assertEquals(listOf("open_app"), RequestPlan(RequestPlan.Decision.PLAN, RequestPlan.Scope.LOCAL,
+            listOf(RequestPlan.Step(RequestPlan.Intent.OPEN_APP, "Notes"))).tools)
+    }
 }
