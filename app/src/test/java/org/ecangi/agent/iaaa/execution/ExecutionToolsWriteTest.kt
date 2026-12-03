@@ -21,4 +21,9 @@ class ExecutionToolsWriteTest {
     @Test fun otherToolsAreNotGatedByThisRule() {
         assertTrue(ExecutionTools.writeAllowed("arithmetic", "what is 2+2", emptyList()))
     }
+
+    /** Audit F-S04: an earlier save request must not authorise a later bare "yes" in the same plan. */
+    @Test fun aBareConfirmationDoesNotAuthoriseAWriteOnItsOwn() {
+        assertFalse(ExecutionTools.writeAllowed("save_to_file", "yes, do it", emptyList()))
+    }
 }

@@ -51,9 +51,9 @@ class ExecutionModule(context: Context) : AgentModule {
             when (val plan = TaskPlanner.check(a.toString(), offered)) {
                 is TaskPlanner.Result.Rejected -> ScreenPolicy.error("INVALID_PLAN", plan.reasons.joinToString(" "))
                 is TaskPlanner.Result.Ok -> {
-                    // His words, with the message before them when this one is a short follow-up ("yes, do it").
+                    // His current words only: an earlier request or a bare "yes" never authorises a write (audit F-S04).
                     val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]
-                        ?.let { listOf(it.earlier, it.text).filter(String::isNotBlank).joinToString("\n") }.orEmpty()
+                        ?.text.orEmpty()
                     val store = ExecutionTasks.store(app)
                     val moved = queue(store, store.create(plan.goal, owner, plan.steps))
                     if (moved.state == TaskMachine.State.QUEUED) { ExecutionTasks.schedule(app); ExecutionTasks.runWhileHeIsHere(app, moved.id) }
@@ -70,7 +70,7 @@ class ExecutionModule(context: Context) : AgentModule {
                 is GoalPlanner.Result.Rejected -> ScreenPolicy.error("INVALID_PLAN", plan.reasons.joinToString(" "))
                 is GoalPlanner.Result.Ok -> {
                     val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]
-                        ?.let { listOf(it.earlier, it.text).filter(String::isNotBlank).joinToString("\n") }.orEmpty()
+                        ?.text.orEmpty()
                     val store = ExecutionTasks.store(app); val goals = ExecutionTasks.goals(app)
                     val old = goals.get(plan.goalId)
                     val version = maxOf(old?.version ?: 0, store.all().filter { it.goalId == plan.goalId }.maxOfOrNull { it.planVersion } ?: 0) + 1
