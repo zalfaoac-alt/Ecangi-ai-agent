@@ -115,4 +115,14 @@ class ActionHonestyTest {
         val none = ActionHonesty.check(listOf(savedOk), "Sent!", "en", asked = true)!!
         assertTrue(none.text.contains("no such action succeeded"))
     }
+
+    @Test fun aPdfWithOnlyStructuralProofGetsAnHonestNoticeEvenWithoutASaveClaim() {
+        val record = rec("save_to_file", true, """{"saved":true,"filename":"a.pdf","bytes":42,"readBack":true,
+            "verification":"structural","content_verified":false}""")
+        val plain = ActionHonesty.check(listOf(record), "Here is the PDF.", "ar", asked = true)
+        val asserted = ActionHonesty.check(listOf(record), "The PDF was saved.", "en", asked = true)
+        assertTrue(plain?.text.orEmpty().contains("بنيته فقط"))
+        assertTrue(asserted?.text.orEmpty().contains("not its text"))
+        assertFalse(asserted!!.text.contains("nothing proves it happened"))
+    }
 }

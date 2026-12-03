@@ -83,7 +83,16 @@ internal object DocumentChecks {
         }
     }
 
-    private fun pdfComparable(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFKC)
+    private fun pdfComparable(value: String): String = Normalizer.normalize(buildString(value.length) {
+        value.forEach { ch ->
+            // Undo Arabic presentation shaping only. Compatibility-normalizing the whole text
+            // would collapse meaning-bearing superscripts, units, and other characters.
+            if (ch in '\uFB50'..'\uFDFF' || ch in '\uFE70'..'\uFEFC') {
+                val display = Normalizer.normalize(ch.toString(), Normalizer.Form.NFKC)
+                if (display.all { it in '\u0600'..'\u06FF' || it == ' ' }) append(display) else append(ch)
+            } else append(ch)
+        }
+    }, Normalizer.Form.NFC)
         .filterNot { it in "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069" }
         .replace(Regex("""[\s\p{Z}]+"""), " ").trim()
 

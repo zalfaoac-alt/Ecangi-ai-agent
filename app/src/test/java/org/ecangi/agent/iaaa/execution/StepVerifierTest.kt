@@ -67,4 +67,18 @@ class StepVerifierTest {
         assertEquals(StepVerifier.Status.PARTIAL, StepVerifier.verify("photos_copy", true, """{"copied":3,"requested":10}""").status)
         assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_copy", true, """{"copied":10,"requested":10}""").status)
     }
+
+    @Test fun pdfStructureCanNeverProveSavedContent() {
+        val structure = """{"saved":true,"filename":"area.pdf","bytes":42,"readBack":true,"verification":"structural","pages":1}"""
+        val v = StepVerifier.verify("save_to_file", true, structure)
+        assertEquals(StepVerifier.Status.EXECUTED, v.status)
+        assertFalse(v.verified)
+        val text = """{"saved":true,"filename":"area.txt","bytes":42,"readBack":true,"verification":"content"}"""
+        assertTrue(StepVerifier.verify("save_to_file", true, text).verified)
+        val step = ExecutionStore.Step("1", "احفظ", "save_to_file", "{}", "مطابقة النص",
+            ExecutionStore.StepState.EXECUTED, output = structure)
+        val report = StepVerifier.report(ExecutionStore.Task("t", "حفظ", "o", State.VERIFYING, listOf(step)))
+        assertTrue(report, report.contains("بنية PDF فقط"))
+        assertTrue(report, report.contains("مطابقة النص"))
+    }
 }

@@ -15,7 +15,7 @@ class SaveToFileNativeTool(context: Context) : NativeTool {
         "save_to_file",
         "Save a result as a file the owner can export or share. A name ending in .pdf makes a formatted A4 document " +
             "(use it for a CV, letter or report: '# ' title, '## ' headings, '- ' bullets); .txt keeps plain text. " +
-            "Requires explicit user approval.",
+            "A PDF receipt verifies structure only, not the requested text. Requires explicit user approval.",
         JSONObject("""{"type":"object","properties":{"filename":{"type":"string"},"content":{"type":"string"}},"required":["filename","content"],"additionalProperties":false}""")
     )
 
@@ -40,6 +40,7 @@ class SaveToFileNativeTool(context: Context) : NativeTool {
             JSONObject().put("saved", true).put("filename", filename).put("bytes", proof.bytes)
                 .put("sha256", proof.sha256).put("readBack", true)
                 .put("verification", if (isPdf) "structural" else "content")
+                .put("structural_verified", true).put("content_verified", !isPdf)
                 .apply { if (pages != null) put("pages", pages) }.toString()
         }
     }

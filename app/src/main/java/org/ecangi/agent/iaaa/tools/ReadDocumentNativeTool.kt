@@ -84,7 +84,7 @@ class ReadDocumentNativeTool(
         }
     }
 
-    private suspend fun ocrFor(file: File, name: String): (suspend (Int) -> String?)? {
+    private suspend fun ocrFor(file: File, name: String): (suspend (Int) -> PdfOcrRequest.Observation?)? {
         val vision = pdfVision ?: return null
         val budget = coroutineContext[PdfOcrRequest.Budget] ?: return null
         val owner = coroutineContext[PhoneIntents.Owner]
@@ -124,7 +124,11 @@ class ReadDocumentNativeTool(
             if (available > 0) coverage.put("next_offset", end)
             when {
                 available > 0 -> coverage.put("continue", "Use next_offset with the same file and the same start_page.")
+                coverage.optBoolean("next_page_requires_new_turn") -> coverage.put("continue",
+                    "OCR turn limit reached. In a new owner request, read the same PDF from next_page, with offset 0. Disclose pages still unread.")
                 coverage.has("next_page") -> coverage.put("continue", "Read next_page as start_page with offset 0; disclose earlier unread pages.")
+                (coverage.optJSONArray("ocr_truncated_pages")?.length() ?: 0) > 0 -> coverage.put("continue",
+                    "OCR was clipped on the listed pages. Ask for a smaller or text-readable copy; the omitted text was not read.")
                 extracted.truncated -> coverage.put("continue", "Split the source into smaller files; text beyond the extraction limit was not read.")
                 extraPages -> coverage.put("continue", "Some pages could not be read; disclose those pages and request a readable copy if needed.")
             }

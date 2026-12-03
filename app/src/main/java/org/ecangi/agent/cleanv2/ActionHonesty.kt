@@ -67,8 +67,14 @@ object ActionHonesty {
         val missing = if (!actionContext) emptyList() else claimedKinds(answer).filter { k -> of(k).none { it == Status.VERIFIED } }
         val lines = mutableListOf<String>()
         if (claimed && asked && actions.isEmpty()) lines += noAction(lang)
-        else missing.forEach { k -> lines += if (of(k).any { it == Status.EXECUTED }) unprovenKind(k, lang) else noKind(k, lang) }
-        val items = unproven(records).filter { it.status == Status.FAILED || it.status == Status.PARTIAL || claimed }
+        val unchecked = unproven(records)
+        val structureOnly = unchecked.any { it.tool == "save_to_file" && it.reason == StepVerifier.PDF_STRUCTURE_ONLY }
+        if (!(claimed && asked && actions.isEmpty())) missing.forEach { k ->
+            if (k != Kind.SAVE || !structureOnly)
+                lines += if (of(k).any { it == Status.EXECUTED }) unprovenKind(k, lang) else noKind(k, lang)
+        }
+        val items = unchecked.filter { it.status == Status.FAILED || it.status == Status.PARTIAL ||
+            it.reason == StepVerifier.PDF_STRUCTURE_ONLY || claimed }
         items.forEach { lines += line(it, lang) }
         if (lines.isEmpty()) return null
         return Check(lines.joinToString("\n", prefix = header(lang) + "\n"),
@@ -116,7 +122,11 @@ object ActionHonesty {
         Status.PARTIAL -> when (lang) {
             "ar" -> "◐ «${i.tool}» تمّ جزئياً فقط — ${i.reason}"; "fr" -> "◐ « ${i.tool} » partiellement — ${i.reason}"
             else -> "◐ «${i.tool}» only partly done — ${i.reason}" }
-        else -> when (lang) {
+        else -> if (i.reason == StepVerifier.PDF_STRUCTURE_ONLY) when (lang) {
+            "ar" -> "? حُفظ ملف PDF وفُحصت بنيته فقط؛ لم تُتحقق مطابقة نصّه."
+            "fr" -> "? PDF enregistré ; seule sa structure a été vérifiée, pas son texte."
+            else -> "? PDF saved; only its structure was verified, not its text."
+        } else when (lang) {
             "ar" -> "? «${i.tool}» نُفّذ بلا خطأ، لكن لا دليل مستقلاً على النتيجة — تحقّق بنفسك."
             "fr" -> "? « ${i.tool} » exécuté sans erreur, mais sans preuve du résultat — vérifiez."
             else -> "? «${i.tool}» ran without an error, but there is no independent proof of the result — please check." }

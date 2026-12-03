@@ -60,8 +60,12 @@ object StepVerifier {
             "arithmetic" -> if (json != null && !json.has("error") && json.opt("result").let { it is Number || it?.toString()?.toDoubleOrNull() != null })
                 ok("computed") else Verdict(false, "no computed result")
             // Audit T5-004: the tool reads the file back after writing it.
-            "save_to_file" -> if (json?.optBoolean("saved") == true && json.optBoolean("readBack") && json.optLong("bytes") > 0) ok("file saved and read back")
-                else Verdict(false, "no confirmation that the file was saved and read back")
+            "save_to_file" -> when {
+                !saveReadBack(json) -> Verdict(false, "no confirmation that the file was saved and read back")
+                pdfStructureOnly(json) -> Verdict(Status.EXECUTED, PDF_STRUCTURE_ONLY)
+                json?.opt("content_verified") == false -> Verdict(Status.EXECUTED, "file saved; content not verified")
+                else -> ok("file saved and content read back")
+            }
             // A research step is proven only by the quotes it kept from pages it read in that step (ResearchStep).
             ResearchStep.TOOL -> if ((json?.optJSONArray("citations")?.length() ?: 0) > 0) ok("supported by quotes from pages it read")
                 else Verdict(false, "no claim could be supported by a page read in this step", Failure.UNSUPPORTED)
@@ -78,6 +82,16 @@ object StepVerifier {
             }
         }
     }
+
+    internal const val PDF_STRUCTURE_ONLY = "PDF saved; only its structure was verified, not its text"
+
+    private fun saveReadBack(j: JSONObject?): Boolean = j?.opt("saved") == true &&
+        j.opt("readBack") == true && j.optLong("bytes") > 0 && !j.has("error")
+
+    private fun pdfStructureOnly(j: JSONObject?): Boolean = saveReadBack(j) && j != null &&
+        (j.optString("verification") == "structural" ||
+            (j.optString("filename").endsWith(".pdf", ignoreCase = true) &&
+                (j.opt("content_verified") != true || j.optString("verification") != "content")))
 
     private fun ok(why: String) = Verdict(true, why)
 
@@ -122,7 +136,9 @@ object StepVerifier {
             val mark = when { s.state == ExecutionStore.StepState.DONE && s.verified == true -> "✓"
                 s.state == ExecutionStore.StepState.DONE || s.state == ExecutionStore.StepState.EXECUTED -> "?"
                 s.state == ExecutionStore.StepState.PARTIAL -> "◐"; s.state == ExecutionStore.StepState.FAILED -> "✗"; s.state == ExecutionStore.StepState.OUTCOME_UNKNOWN -> "⚠"; else -> "…" }
-            val note = when (s.state) { ExecutionStore.StepState.EXECUTED -> " (تمّ دون تحقق مستقل)"
+            val note = when (s.state) { ExecutionStore.StepState.EXECUTED ->
+                if (s.tool == "save_to_file" && pdfStructureOnly(runCatching { JSONObject(s.output) }.getOrNull()))
+                    " (حُفظ الملف؛ تحقّقنا من بنية PDF فقط، لا من مطابقة النص)" else " (تمّ دون تحقق مستقل)"
                 ExecutionStore.StepState.PARTIAL -> " (تمّ جزئياً فقط: ${s.output.take(60)})"
                 ExecutionStore.StepState.OUTCOME_UNKNOWN -> " (انقطع أثناء التنفيذ: تحقّق إن حصل)"; else -> "" }
             appendLine("$mark ${i + 1}. ${s.title}$note")

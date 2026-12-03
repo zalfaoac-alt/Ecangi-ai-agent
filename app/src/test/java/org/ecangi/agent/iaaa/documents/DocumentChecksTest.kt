@@ -90,4 +90,11 @@ class DocumentChecksTest {
         assertFalse(DocumentChecks.pdfContentMatches(intended, "identifier-AB12\nCD34\nبالكون مرحبا\nLatin text"))
         assertFalse(DocumentChecks.pdfContentMatches(intended, "identifier-AB12\nCD34\nبالعالم مرحبا\nL atin text"))
     }
+
+    @Test fun pdfRejectsSemanticSubstitutionsWithoutBreakingArabicPresentationForms() {
+        assertFalse(DocumentChecks.pdfContentMatches("Area: 12 m²", "Area: 12 m2"))
+        assertFalse(DocumentChecks.pdfContentMatches("Dose: 1 µg", "Dose: 1 μg"))
+        assertTrue(DocumentChecks.pdfContentMatches("لا", "ﻻ"))
+        assertTrue(DocumentChecks.pdfContentMatches("Area: 12 m²", "Area: 12 m²"))
+    }
 }

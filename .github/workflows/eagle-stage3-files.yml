@@ -9,6 +9,10 @@ jobs:
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -20,10 +24,10 @@ jobs:
           gradle-version: "8.9"
       - name: Grant KVM access
         run: sudo chmod a+rw /dev/kvm
-      - name: Run Phase 3 files acceptance on Android 34
+      - name: Run Phase 3 files acceptance on Android API ${{ matrix.api }}
         uses: ReactiveCircus/android-emulator-runner@v2.38.0
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
@@ -42,22 +46,24 @@ jobs:
                       "cancellingAnAndroidImageSendDropsItsLateResponse",
                       "createsAndReopensSevenFormatsAndOnlySharesAuthoredFiles",
                       "localTextAndExplicitOcrInAMixedPdfReportDifferentPageNumbers",
-                      "aMultiPagePdfDoesNotRepeatOffPageContent"}
+                      "aMultiPagePdfDoesNotRepeatOffPageContent",
+                      "androidReadsAnExcelNamespacePrefixWithoutLosingCells",
+                      "androidOcrDisclosesClippingAndResumesOnASeparateTurn",
+                      "androidPdfVerificationRejectsDifferentUnitsInRealFiles"}
           observed = set()
           for file in pathlib.Path("app/build/outputs/androidTest-results/connected").rglob("*.xml"):
               for c in ET.parse(file).getroot().iter("testcase"):
                   n = c.get("name")
-                  if n not in expected:
-                      continue
+                  assert n in expected, f"Unexpected acceptance test: {n}"
                   assert n not in observed and not any(x.tag in {"failure","error","skipped"} for x in c), n
                   observed.add(n)
           assert observed == expected, f"Missing: {expected-observed}"
-          print("Phase 3 files Android acceptance: 8 passed, 0 failed, 0 skipped")
+          print(f"Phase 3 files Android acceptance: {len(observed)} passed, 0 failed, 0 skipped")
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stage3-files-android-junit
+          name: stage3-files-android-junit-api-${{ matrix.api }}
           path: app/build/outputs/androidTest-results/connected/
           if-no-files-found: error
           retention-days: 14

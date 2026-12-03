@@ -27,6 +27,8 @@ class OfficeFormatAdapter : FileFormatAdapter {
         private val DIMENSION = Regex("""<(?:\w+:)?dimension(?=\s)[^>]*>""")
         private val REF = Regex("""([A-Z]{1,3})([1-9]\d{0,6})""")
         private val ROW = Regex("""<(?:\w+:)?row(?=\s|/|>)([^>]*?)(?:/>|>(.*?)</(?:\w+:)?row>)""", RegexOption.DOT_MATCHES_ALL)
+        private val PHONETIC = Regex("""<rPh(?=\s|>)[^>]*>.*?</rPh>""", RegexOption.DOT_MATCHES_ALL)
+        private val FORMULA_TAG = Regex("""<f(?=\s|/|>)[^>]*>""")
         private val ANY_FORMULA = Regex("""<f(?=\s|/|>)""")
         private val FORMULA = Regex("""<f(?:\s[^>]*)?>([^<]*)</f>""")
         private val ENTITY = Regex("""&(lt|gt|quot|apos|amp|#x[0-9a-fA-F]{1,6}|#[0-9]{1,7});""")
@@ -76,7 +78,7 @@ class OfficeFormatAdapter : FileFormatAdapter {
         }.trim()
 
         fun sharedStrings(xml: String): List<String> =
-            pieces(xml, "<si>", "</si>").map { si -> T.findAll(si).joinToString("") { unescape(it.groupValues[1]) } }
+            pieces(xml, "<si>", "</si>").map { si -> T.findAll(si.replace(PHONETIC, "")).joinToString("") { unescape(it.groupValues[1]) } }
 
         private fun columnNumber(letters: String): Int = letters.fold(0) { n, c -> n * 26 + (c - 'A' + 1) }
         internal fun columnName(index: Int): String {
@@ -137,17 +139,21 @@ class OfficeFormatAdapter : FileFormatAdapter {
                     val address = "${columnName(col)}$rowNumber"
                     val value = V.find(body)?.groupValues?.get(1)?.let(::unescape)
                     val decoded = when (a["t"]) {
-                        "s" -> value?.toIntOrNull()?.let { shared.getOrNull(it) }
-                        "inlineStr" -> T.findAll(body).joinToString("") { unescape(it.groupValues[1]) }
+                        "s" -> requireNotNull(value?.toIntOrNull()?.let { shared.getOrNull(it) }) { "Invalid Excel shared string at $address" }
+                        "inlineStr" -> T.findAll(body.replace(PHONETIC, "")).joinToString("") { unescape(it.groupValues[1]) }
                         else -> value
                     }
                     fun quoted(x: String) = JSONObject.quote(x.take((limit - used - line.length).coerceAtLeast(0)))
-                    val formula = FORMULA.find(body)?.groupValues?.get(1)?.let(::unescape)
+                    val formula = FORMULA.find(body)?.groupValues?.get(1)?.takeIf(String::isNotEmpty)?.let(::unescape)
+                    val formulaAttrs = FORMULA_TAG.find(body)?.value?.let(::attrs).orEmpty()
+                    val formulaDetails = listOf("t", "si", "ref").mapNotNull { k ->
+                        formulaAttrs[k]?.let { " $k=${quoted(it)}" }
+                    }.joinToString("")
                     val valueText = decoded?.let(::quoted) ?: "blank"
                     val expression = formula?.let { "formula=${quoted(it)}, cached=$valueText" }
                         ?: if (ANY_FORMULA.containsMatchIn(body)) "formula not stored here, cached=$valueText" else valueText
                     val format = a["s"]?.toIntOrNull()?.let { formats.getOrNull(it) }?.let { ", format=${quoted(it)}" }.orEmpty()
-                    add("$address=$expression$format")
+                    add("$address=$expression$formulaDetails$format")
                 }
                 if (rowCells.isEmpty()) add("blank")
                 else if (width != null && width > lastCol)
@@ -186,8 +192,11 @@ class OfficeFormatAdapter : FileFormatAdapter {
             if (a["TargetMode"] == "External") null else id to (if (target.startsWith("/")) target.drop(1) else base + target)
         }.toMap()
 
-        fun sheets(workbookXml: String): List<Pair<String, String>> = SHEET.findAll(workbookXml).map { attrs(it.value) }
-            .mapNotNull { a -> a["name"]?.let { name -> a["r:id"]?.let { name to it } } }.toList()
+        fun sheets(workbookXml: String): List<Pair<String, String>> = SHEET.findAll(workbookXml).map { m ->
+            val a = attrs(m.value)
+            requireNotNull(a["name"]) { "Excel sheet name missing" } to
+                requireNotNull(a["r:id"]) { "Excel sheet identifier missing" }
+        }.toList()
 
         fun slideIds(presentationXml: String): List<String> = SLIDE_ID.findAll(presentationXml).map { it.groupValues[1] }.toList()
 
@@ -240,15 +249,33 @@ class OfficeFormatAdapter : FileFormatAdapter {
                 }
             }
             else -> {
-                val shared = read("xl/sharedStrings.xml")?.let(::sharedStrings).orEmpty()
-                val formats = read("xl/styles.xml")?.let(::numberFormats).orEmpty()
-                val map = read("xl/_rels/workbook.xml.rels")?.let { rels(it, "xl/") }.orEmpty()
-                val named = read("xl/workbook.xml")?.let(::sheets).orEmpty().mapNotNull { (name, id) -> map[id]?.let { name to it } }
-                val list = named.ifEmpty { numbered("xl/worksheets/sheet").mapIndexed { i, n -> "${i + 1}" to n } }
+                fun part(name: String, root: String) = read(name)?.let { ExcelXml.canonical(it, root) }
+                val shared = part("xl/sharedStrings.xml", "sst")?.let(::sharedStrings).orEmpty()
+                val formats = part("xl/styles.xml", "styleSheet")?.let(::numberFormats).orEmpty()
+                val book = part("xl/workbook.xml", "workbook")
+                val relationships = part("xl/_rels/workbook.xml.rels", "Relationships")
+                val list = if (book == null && relationships == null) {
+                    numbered("xl/worksheets/sheet").mapIndexed { i, n -> "${i + 1}" to n }
+                } else {
+                    require(book != null && relationships != null) { "Incomplete Excel workbook metadata" }
+                    val sheetPaths = rels(relationships, "xl/")
+                    sheets(book).map { (name, id) ->
+                        val path = requireNotNull(sheetPaths[id]) { "Excel sheet relationship missing" }
+                        require(path.startsWith("xl/") && path.split('/').none { it == ".." || it.isEmpty() }) {
+                            "Invalid Excel sheet part"
+                        }
+                        require(zip.getEntry(path) != null) { "Excel sheet part missing" }
+                        name to path
+                    }
+                }
+                require(list.isNotEmpty()) { "Excel worksheets missing" }
                 list.forEachIndexed { i, (name, n) ->
                     if (out.length >= TEXT_LIMIT) truncated = true
-                    else add((if (i > 0) "\n\n" else "") + "Sheet: $name\n" +
-                        sheetRows(read(n).orEmpty(), shared, formats, TEXT_LIMIT - out.length + 1).joinToString("\n"))
+                    else {
+                        val worksheet = requireNotNull(part(n, "worksheet")) { "Excel worksheet missing" }
+                        add((if (i > 0) "\n\n" else "") + "Sheet: $name\n" +
+                            sheetRows(worksheet, shared, formats, TEXT_LIMIT - out.length + 1).joinToString("\n"))
+                    }
                 }
             }
         }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.ImageAnalysisIssue
 import org.ecangi.agent.cleanv2.VisionImage
 import org.ecangi.agent.iaaa.SaveToFileNativeTool
+import org.ecangi.agent.iaaa.execution.StepVerifier
 import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -40,12 +41,17 @@ class Stage3FilesAcceptanceTest {
             val result = save(text, body)
             assertEquals(body, text.readText())
             assertTrue(result.getBoolean("readBack"))
+            assertTrue(result.getBoolean("content_verified"))
+            assertTrue(StepVerifier.verify("save_to_file", true, result.toString()).verified)
             assertEquals(digest(text), result.getString("sha256"))
             assertEquals(text.length(), result.getLong("bytes"))
             assertTrue(runCatching { save(text, "different") }.isFailure)
             assertEquals(body, text.readText())
             val pdfReceipt = save(pdf, "# Stage 3\nParagraph")
             assertEquals("structural", pdfReceipt.getString("verification"))
+            assertTrue(pdfReceipt.getBoolean("structural_verified"))
+            assertFalse(pdfReceipt.getBoolean("content_verified"))
+            assertEquals(StepVerifier.Status.EXECUTED, StepVerifier.verify("save_to_file", true, pdfReceipt.toString()).status)
             assertTrue(pdfReceipt.getInt("pages") > 0)
             assertEquals(digest(pdf), pdfReceipt.getString("sha256"))
         } finally {
@@ -74,6 +80,33 @@ class Stage3FilesAcceptanceTest {
         } finally { folder.deleteRecursively() }
         Unit
     }
+    @Test fun androidReadsAnExcelNamespacePrefixWithoutLosingCells() = runBlocking {
+        val folder = File(context.cacheDir, "stage3-excel-" + UUID.randomUUID()).apply { check(mkdirs()) }
+        try {
+            val uri = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+            val plain = """<worksheet xmlns="$uri"><sheetData><row r="2"><c r="B2" t="inlineStr"><is><t>متر</t></is></c>
+                <c r="D2"><f>12*2</f><v>24</v></c></row></sheetData></worksheet>"""
+            val prefixed = plain.replace("xmlns=", "xmlns:x=").replace(Regex("(<\\/?)(\\w+)"), "$1x:$2")
+            suspend fun read(name: String, xml: String): JSONObject {
+                ZipOutputStream(File(folder, name).outputStream()).use { zip ->
+                    zip.putNextEntry(ZipEntry("xl/worksheets/sheet1.xml"))
+                    zip.write(xml.toByteArray())
+                    zip.closeEntry()
+                }
+                return JSONObject(ReadDocumentNativeTool(folder).execute(JSONObject().put("filename", name)))
+            }
+            val a = read("plain.xlsx", plain)
+            val b = read("prefixed.xlsx", prefixed)
+            assertEquals(a.getString("text"), b.getString("text"))
+            assertTrue(b.getString("text").contains("""B2="متر"; C2:C2=blank; D2=formula="12*2", cached="24""""))
+            assertTrue(b.getJSONObject("coverage").getBoolean("complete_document"))
+            val broken = read("broken.xlsx", plain.substringBeforeLast("</worksheet>"))
+            assertEquals("error", broken.getString("status"))
+            assertFalse(broken.has("coverage"))
+        } finally { folder.deleteRecursively() }
+        Unit
+    }
+
     @Test fun AndroidReaderReportsWhatWasReturnedAndHowToContinue() = runBlocking {
         val folder = File(context.cacheDir, "coverage-" + UUID.randomUUID()).apply { check(mkdirs()) }
         try {

@@ -5,6 +5,7 @@ import android.util.Base64
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
+import org.ecangi.agent.iaaa.tools.PdfOcrRequest
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONArray
@@ -157,6 +158,7 @@ object FilePickerHelper {
             }
             val args = JSONObject().put("filename", selected).put("max_chars", ReadDocumentNativeTool.ATTACHMENT_LIMIT)
             val result = JSONObject(if (selected.endsWith(".pdf", ignoreCase = true)) {
+                PdfOcrRequest.requestedStartPage(question, selected, selected)?.let { args.put("start_page", it) }
                 ScreenPolicy.stoppable {
                     withContext(PhoneIntents.Owner(question)) { documentTool(context, selected).execute(args) }
                 }
