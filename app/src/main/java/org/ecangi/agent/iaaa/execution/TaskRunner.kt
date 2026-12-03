@@ -38,6 +38,18 @@ object TaskRunner {
         return true
     }
 
+    fun pause(store: ExecutionStore, id: String): Boolean {
+        val t = store.get(id) ?: return false
+        val step = t.current
+        val active = activeSteps[id]
+        val saved = if (t.state == State.RUNNING && step != null)
+            interrupted(store, id, step, t.lease, "paused by the owner", pause = true)
+        else store.apply(id, Event.PAUSE, "paused by the owner", guard = { it == t })
+        if (saved == null) return false
+        active?.cancel(CancellationException("Task paused by the owner"))
+        return true
+    }
+
     private val stoppableStates = setOf(State.QUEUED, State.RETRYING, State.WAITING_FOR_RESOURCE, State.VERIFYING)
 
     /** Preserve committed checkpoints. A scheduled worker consumes any queued step into PAUSED on Stop. */
@@ -65,7 +77,7 @@ object TaskRunner {
     private suspend fun advanceInternal(store: ExecutionStore, id: String, workerId: String, env: Env,
                                         stopRequested: () -> Boolean, executor: StepExecutor): Outcome {
         var task = store.get(id) ?: return Outcome.NOTHING
-        if (task.state.terminal) return Outcome.NOTHING
+        if (task.state.terminal || activeSteps.containsKey(id)) return Outcome.NOTHING
         if (env.stopped || stopRequested()) return if (task.state in stoppableStates &&
             store.apply(id, Event.PAUSE, "STOPPED_BY_OWNER", guard = { it == task }) { it.copy(lease = null) } != null)
             Outcome.PAUSED else Outcome.NOTHING
@@ -111,9 +123,13 @@ object TaskRunner {
             result
         } catch (e: CancellationException) {
             val current = store.get(id)
-            if (current?.cancelAfterReconciliation == true || current?.state == State.CANCELLED) {
+            if (current?.state in setOf(State.PAUSED, State.OUTCOME_UNKNOWN, State.CANCELLED)) {
                 currentCoroutineContext().ensureActive()
-                return if (current?.state == State.OUTCOME_UNKNOWN) Outcome.UNKNOWN else Outcome.NOTHING
+                return when (current?.state) {
+                    State.OUTCOME_UNKNOWN -> Outcome.UNKNOWN
+                    State.PAUSED -> Outcome.PAUSED
+                    else -> Outcome.NOTHING
+                }
             }
             // Stopped mid-step: a reading step is simply taken again; a step that changes something may already have
             // acted, so it is marked "outcome unknown" and never repeated on its own (he checks and decides).
@@ -145,6 +161,14 @@ object TaskRunner {
         }
 
         val kind = RetryPolicy.classify(output)
+        if (kind == RetryPolicy.Kind.STOPPED || stopRequested()) {
+            val paused = interrupted(store, id, step, workerId, "STOPPED_BY_OWNER", pause = true)
+            return when (paused?.state) {
+                State.PAUSED -> Outcome.PAUSED
+                State.OUTCOME_UNKNOWN -> Outcome.UNKNOWN
+                else -> Outcome.NOTHING
+            }
+        }
         // A step that changes something and failed for a reason other than the safety gate may still have acted
         // (a timeout after the server did it): never retried on its own — he is asked.
         if (ExecutionPolicy.consequential(step.tool) && kind != RetryPolicy.Kind.DENIED && kind != RetryPolicy.Kind.STOPPED &&
@@ -195,19 +219,29 @@ object TaskRunner {
      * After a restart: a task left RUNNING by a worker that no longer exists takes its step again. [alive] = the
      * lease of the caller itself (never its own); a lease held by someone else counts as dead only once stale.
      */
-    fun recover(store: ExecutionStore, now: Long, alive: String? = null): Int = store.all().count { t ->
+    fun recover(store: ExecutionStore, now: Long, alive: String? = null): Int = recoverChanges(store, now, alive).size
+
+    fun recoverChanges(store: ExecutionStore, now: Long, alive: String? = null): List<ExecutionStore.Task> = store.all().mapNotNull { t ->
         val step = t.current
-        if (t.state != State.RUNNING || step == null || t.lease == alive || now - (t.leaseAt ?: 0) < STALE_LEASE) false
-        else { interrupted(store, t.id, step, t.lease, "the app was closed during this step"); store.get(t.id)?.state != State.RUNNING }
+        if (t.state != State.RUNNING || step == null || (alive != null && t.lease == alive) ||
+            activeSteps.containsKey(t.id) || now - (t.leaseAt ?: 0) < STALE_LEASE) null
+        else interrupted(store, t.id, step, t.lease, "the app was closed during this step")
     }
 
-    /** A step cut short: reading → taken again; changing something → OUTCOME_UNKNOWN (never repeated on its own). */
-    private fun interrupted(store: ExecutionStore, id: String, step: ExecutionStore.Step, holder: String?, why: String) {
+    /** An interrupted write always needs reconciliation, even when the owner only asks to pause. */
+    private fun interrupted(store: ExecutionStore, id: String, step: ExecutionStore.Step, holder: String?, why: String,
+                            pause: Boolean = false): ExecutionStore.Task? {
+        val sameStep: (ExecutionStore.Task) -> Boolean =
+            { it.state == State.RUNNING && it.lease == holder && it.current?.id == step.id }
         if (!ExecutionPolicy.consequential(step.tool))
-            store.apply(id, Event.LEASE_LOST, why, guard = { it.lease == holder }) { t -> t.copy(lease = null, steps = reset(t)) }
-        else store.apply(id, Event.UNCERTAIN, why, guard = { it.lease == holder }) { t -> t.copy(lease = null, steps = t.steps.mapIndexed { i, s ->
-            if (i == t.next) s.copy(state = StepState.OUTCOME_UNKNOWN, approvedAt = null, approvedHash = "") else s }) }
-            ?.let { store.note(id, "report") { it.copy(report = StepVerifier.report(it)) } }
+            return store.apply(id, if (pause) Event.PAUSE_READING else Event.LEASE_LOST, why, guard = sameStep) {
+                it.copy(lease = null, steps = reset(it))
+            }
+        return store.apply(id, Event.UNCERTAIN, why, guard = sameStep) { t ->
+            val changed = t.copy(state = State.OUTCOME_UNKNOWN, lease = null, steps = t.steps.mapIndexed { i, s ->
+                if (i == t.next) s.copy(state = StepState.OUTCOME_UNKNOWN, approvedAt = null, approvedHash = "") else s })
+            changed.copy(report = StepVerifier.report(changed))
+        }
     }
 
     /** He checked the uncertain step: [happened] = it did (go on), else it did not (run it again, after a fresh approval). */

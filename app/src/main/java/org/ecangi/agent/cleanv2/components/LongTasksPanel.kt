@@ -70,7 +70,7 @@ fun approvalLine(task: ExecutionStore.Task): String {
 }
 
 @Composable
-fun LongTasksDialog(onClose: () -> Unit) {
+fun LongTasksDialog(onClose: () -> Unit, enableNotices: (() -> Unit)? = null) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     var tasks by remember { mutableStateOf(emptyList<ExecutionStore.Task>()) }
@@ -104,16 +104,16 @@ fun LongTasksDialog(onClose: () -> Unit) {
                 LongTaskAction.HAPPENED, LongTaskAction.NOT_HAPPENED -> {
                     if (!TaskRunner.resolveUnknown(store, task.id, happened = a == LongTaskAction.HAPPENED))
                         error("لا تزال الخطوة تنتهي أو تغيّرت حالة المهمة. حدّث القائمة قبل تأكيد النتيجة.")
-                    store.get(task.id)?.let { ExecutionTasks.notify(context, it) }
                 }
-                LongTaskAction.PAUSE -> if (store.apply(task.id, Event.PAUSE, "paused by the owner") == null)
-                    error("لم تتوقف المهمة مؤقتاً؛ انتظر انتهاء الخطوة الجارية أو استخدم الإلغاء.")
+                LongTaskAction.PAUSE -> if (!TaskRunner.pause(store, task.id))
+                    error("تعذّر الإيقاف المؤقت لأن حالة المهمة تغيّرت.")
                 LongTaskAction.RESUME -> store.apply(task.id, Event.RESUME, "resumed by the owner")
-                LongTaskAction.CANCEL -> if (TaskRunner.cancel(store, task.id))
-                    store.get(task.id)?.let { ExecutionTasks.notify(context, it) }
+                LongTaskAction.CANCEL -> TaskRunner.cancel(store, task.id)
                 LongTaskAction.DELETE -> if (!store.delete(task.id)) problem = "لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها، أو هي دليل الخطة الحالية لهدف."
+                    else ExecutionTasks.clearNotice(context, task.id)
                 LongTaskAction.CONFIRM -> TaskRunner.acceptResult(store, task.id)   // B03: he accepts a result without proof
             }
+            store.get(task.id)?.let { ExecutionTasks.notify(context, it) }
             ExecutionTasks.schedule(context)
         } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; problem = "تعذّر تنفيذ الطلب: ${it.message ?: it.javaClass.simpleName}" }
         refresh(); busy = false
@@ -122,6 +122,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
     AlertDialog(onDismissRequest = onClose, title = { Text("المهام الطويلة") },
         text = {
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                enableNotices?.let { enable -> item { TextButton(onClick = enable) { Text("السماح بإشعارات المهام") } } }
                 problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
                 if (tasks.isEmpty()) item { Text("لا توجد مهام. اطلب من إيجل مهمة على مراحل وستظهر هنا.") }
                 items(tasks, key = { it.id }) { t ->

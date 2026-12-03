@@ -80,7 +80,7 @@ fun CleanChatScreen() {
     val approvals = remember { SessionToolApproval({ org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) }) { args -> forgetPreview(memory, args) } }
     val pending by approvals.pending.collectAsState()
     val ttsManager = remember(context) { TtsManager(context) }
-    DisposableEffect(ttsManager) { onDispose { stopController.stopAll(); ttsManager.shutdown() } }
+    DisposableEffect(ttsManager) { val detach = stopController.watchGlobal(); onDispose { detach(); stopController.stopAll(); ttsManager.shutdown() } }
     var temporaryId by remember { mutableStateOf<String?>(null) }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
     fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history
@@ -224,7 +224,7 @@ fun CleanChatScreen() {
                 OutputFilesRow(context, export) { error = it }
                 BackgroundTaskInputs(
                     input = input, onInputChange = { input = it }, busy = busy,
-                    onSend = { voice.finishDictation(); sendMessage() }, onNormalStop = { stopChat(stopController, busy) { error = it } },
+                    onSend = { voice.finishDictation(); sendMessage() }, onNormalStop = { if (speaking && !busy) stopController.stopAudio() else stopChat(stopController, busy) { error = it } },
                     auxiliaryBusy = speaking, listening = voice.dictating,
                     onAttach = { fileLauncher.launch("*/*") }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
                     onVoice = voice.dictation, onError = { error = it }, onTalk = if (org.ecangi.agent.BuildConfig.DEBUG && !voice.dictating) ({ openGeminiLive(context) }) else null)
@@ -241,7 +241,7 @@ fun CleanChatScreen() {
             ) {
                 items(messages) { msg ->
                     ChatMessageItem(msg, onSpeak = { spoken ->
-                        voice.finishDictation()
+                        if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) return@ChatMessageItem else voice.finishDictation()
                         ttsManager.stop(); VoiceAudioLease.release(ttsManager)
                         if (!VoiceAudioLease.acquire(ttsManager)) return@ChatMessageItem
                         speaking = true

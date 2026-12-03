@@ -229,7 +229,9 @@ class LiveVoiceService : Service() {
     private fun approvalAction(id: Long, action: String, label: String): Notification.Action {
         val reply = Intent(action).setPackage(packageName).setData(approvalUri(id)).putExtra(APPROVAL_ID, id)
         val pending = PendingIntent.getBroadcast(this, ID, reply, PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Action.Builder(null, label, pending).build()
+        return Notification.Action.Builder(null, label, pending).apply {
+            if (Build.VERSION.SDK_INT >= 31) setAuthenticationRequired(true)
+        }.build()
     }
 
     private fun notification(): Notification {
@@ -249,11 +251,16 @@ class LiveVoiceService : Service() {
             builder.setStyle(Notification.BigTextStyle().setBigContentTitle(LiveApprovalText.title(pending))
                 .bigText(LiveApprovalText.body(pending)))
             builder.setContentTitle(LiveApprovalText.title(pending))
-            builder.addAction(approvalAction(pending.id, APPROVE, "موافقة"))
-            builder.addAction(approvalAction(pending.id, REJECT, "رفض"))
+            // Older Android versions cannot require an unlock for a notification action.
+            if (Build.VERSION.SDK_INT >= 31) {
+                builder.addAction(approvalAction(pending.id, APPROVE, "موافقة"))
+                builder.addAction(approvalAction(pending.id, REJECT, "رفض"))
+            }
         }
         return builder.addAction(Notification.Action.Builder(null, "إيقاف", stop).build())
-            .setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE).build()
+            .setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setContentTitle("Eagle AI").setContentText("جلسة صوتية. افتح إيجل.").build()).build()
     }
 
     private fun publishNotification() {

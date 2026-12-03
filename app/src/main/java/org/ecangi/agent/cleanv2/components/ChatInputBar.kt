@@ -37,7 +37,8 @@ fun ChatInputBar(
     attachment: String? = null,
     onRemoveAttachment: () -> Unit = {},
     onTalk: (() -> Unit)? = null,
-    talking: Boolean = false
+    talking: Boolean = false,
+    stoppingAudio: Boolean = false
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Column(
@@ -83,7 +84,7 @@ fun ChatInputBar(
                 IconButton(onClick = onTalk) { Icon(Icons.Default.Close, contentDescription = "End voice conversation", tint = MaterialTheme.colorScheme.error) }
             } else if (busy) {
                 IconButton(onClick = onStop, modifier = Modifier.padding(bottom = 4.dp)) {
-                    Icon(Icons.Default.Stop, contentDescription = "Stop response")
+                    Icon(Icons.Default.Stop, contentDescription = if (stoppingAudio) "Stop audio" else "Stop response")
                 }
             } else if (showVoiceInput(input) && !listening && attachment == null) {
                 // 🗣 voice conversation: speak, Eagle answers aloud and listens again (tap again to end).

@@ -76,13 +76,17 @@ fun BackgroundTaskInputs(
     val notificationPrefs = remember(app) {
         app.getSharedPreferences("ignacio_background_notification", 0)
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var notificationsAllowed by remember(context) { mutableStateOf(Build.VERSION.SDK_INT < 33 ||
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationsAllowed = granted
+    }
     fun refresh() {
         scope.launch { tasks = withContext(Dispatchers.IO) { ResearchTasks.all(store) } }
     }
     LaunchedEffect(store) {
         tasks = withContext(Dispatchers.IO) {
-            TaskRunner.recover(store, System.currentTimeMillis()); ExecutionTasks.schedule(app); ResearchTasks.all(store)
+            ExecutionTasks.recover(app, store); ExecutionTasks.schedule(app); ResearchTasks.all(store)
         }
         if (incompleteTasks(tasks).isNotEmpty()) panelOpen = true
         while (isActive) {
@@ -120,13 +124,14 @@ fun BackgroundTaskInputs(
             onSend = onSend, onStop = { stopNormalConversation(onNormalStop) },
             onAttach = onAttach, onVoice = onVoice,
             onBackgroundTask = { create() }, listening = listening, attachment = attachment, onRemoveAttachment = onRemoveAttachment,
-            onTalk = onTalk, talking = talking)
+            onTalk = onTalk, talking = talking, stoppingAudio = auxiliaryBusy && !busy)
     }
-    if (longTasksOpen) LongTasksDialog(onClose = { longTasksOpen = false })
+    if (longTasksOpen) LongTasksDialog(onClose = { longTasksOpen = false },
+        enableNotices = if (notificationsAllowed) null else ({ permission.launch(Manifest.permission.POST_NOTIFICATIONS) }))
     if (panelOpen) BackgroundTasksPanel(tasks,
         onClose = { panelOpen = false },
         onResume = { id -> scope.launch {
-            withContext(Dispatchers.IO) { ResearchTasks.resume(store, id); ExecutionTasks.schedule(app) }; refresh()
+            withContext(Dispatchers.IO) { if (ResearchTasks.resume(store, id)) ExecutionTasks.clearNotice(app, id); ExecutionTasks.schedule(app) }; refresh()
         } },
         onStop = { id ->
             val stopped = withContext(Dispatchers.IO) {
@@ -136,7 +141,7 @@ fun BackgroundTaskInputs(
             stopped
         },
         onDelete = { id -> scope.launch {
-            withContext(Dispatchers.IO) { ResearchTasks.delete(store, id) }; refresh()
+            withContext(Dispatchers.IO) { if (ResearchTasks.delete(store, id)) ExecutionTasks.clearNotice(app, id) }; refresh()
         } },
         onRefresh = { refresh() })
 }

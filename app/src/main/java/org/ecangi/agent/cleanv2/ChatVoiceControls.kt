@@ -53,7 +53,7 @@ internal fun rememberChatVoiceControls(
     var permission by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     fun finish() { session.stop(); dictating = false }
     fun start(conversation: Boolean) {
-        if (busy || activity?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == false) return
+        if (ScreenPolicy.stopped.get() || busy || activity?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == false) return
         if (conversation) {
             finish()
             stop.stopAll()

@@ -8,7 +8,7 @@ import kotlinx.coroutines.ensureActive
  * waiting for a coroutine to report back. The stopped answer is never shown afterwards (the job is cancelled).
  */
 internal fun stopChat(controller: StopController, wasBusy: Boolean, showError: (String) -> Unit) {
-    controller.stopAll()
+    controller.stopResponse()
     if (wasBusy) showError("تم إيقاف الطلب")
 }
 

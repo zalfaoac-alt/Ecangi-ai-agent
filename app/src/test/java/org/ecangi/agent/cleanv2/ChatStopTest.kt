@@ -20,4 +20,15 @@ class ChatStopTest {
         stopChat(StopController(), wasBusy = false) { shown = it }
         assertEquals("", shown)
     }
+    @Test fun stopResponseDoesNotStopAudioOrSetGlobalStop() {
+        val controller = StopController()
+        val stopped = mutableListOf<String>()
+        listOf("chat", "suggest", "voice", "tts").forEach { name ->
+            controller.register(name) { stopped.add(name) }
+        }
+        stopChat(controller, wasBusy = true) {}
+        assertEquals(listOf("chat", "suggest"), stopped)
+        controller.stopAudio()
+        assertEquals(listOf("chat", "suggest", "tts", "voice"), stopped)
+    }
 }

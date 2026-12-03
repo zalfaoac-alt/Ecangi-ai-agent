@@ -287,4 +287,45 @@ class TaskRunnerTest {
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", away, exec(savedOk)))
         assertEquals(listOf("web_search"), calls)
     }
+    @Test fun stoppedResultDoesNotStrandRunningLeaseOrRetryAnUncertainWrite() = runBlocking {
+        val read = queued("web_search")
+        val write = queued("save_to_file")
+        assertEquals(Outcome.PAUSED, TaskRunner.advance(store, read, "read", present, exec(false to "STOPPED_BY_OWNER")))
+        assertEquals(State.PAUSED, store.get(read)!!.state)
+        assertNull(store.get(read)!!.lease)
+        assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, write, "write", present, exec(false to "STOPPED_BY_OWNER")))
+        assertEquals(State.OUTCOME_UNKNOWN, store.get(write)!!.state)
+        assertNull(store.apply(write, TaskMachine.Event.RESUME))
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(store, write, "different", present) { _, _ -> error("must not run") })
+    }
+
+    @Test fun pausingActiveWriteRequiresResolutionBeforeAnyAttempt() = runBlocking {
+        val id = queued("save_to_file", "arithmetic")
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val released = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val running = async {
+            TaskRunner.advance(store, id, "active-writer", present) { _, _ ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    entered.complete(Unit)
+                    released.await()
+                }
+                savedOk
+            }
+        }
+        try {
+            kotlinx.coroutines.withTimeout(3000) { entered.await() }
+            assertTrue(TaskRunner.pause(store, id))
+            assertEquals(State.OUTCOME_UNKNOWN, store.get(id)!!.state)
+            assertFalse(store.get(id)!!.cancelAfterReconciliation)
+            assertFalse(TaskRunner.resolveUnknown(store, id, happened = true))
+            assertNull(store.apply(id, TaskMachine.Event.RESUME))
+            released.complete(Unit)
+            assertEquals(Outcome.UNKNOWN, kotlinx.coroutines.withTimeout(3000) { running.await() })
+            assertTrue(TaskRunner.resolveUnknown(store, id, happened = true))
+            assertEquals("arithmetic", store.get(id)!!.current!!.tool)
+        } finally {
+            released.complete(Unit)
+            running.cancel()
+        }
+    }
 }

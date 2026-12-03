@@ -36,6 +36,7 @@ object TaskMachine {
         /** Retries used up or a permanent error. */ GIVE_UP,
         /** The worker died mid-step (phone restarted, app killed): the step is taken again. */ LEASE_LOST,
         /** The owner paused (or pressed Stop). */ PAUSE,
+        /** A running read was interrupted, without losing its checkpoint. */ PAUSE_READING,
         /** He resumed. */ RESUME,
         /** He cancelled. */ CANCEL,
         /** A consequential step was interrupted after it may have acted. */ UNCERTAIN,
@@ -66,7 +67,9 @@ object TaskMachine {
         put(State.RUNNING to Event.LEASE_LOST, State.QUEUED)
         put(State.VERIFYING to Event.LEASE_LOST, State.VERIFYING)
         // Waiting for his answer is not paused: a resume must never skip the approval.
-        S.filter { it != State.PAUSED && it != State.CREATED && it != State.WAITING_FOR_APPROVAL && it != State.OUTCOME_UNKNOWN }.forEach { put(it to Event.PAUSE, State.PAUSED) }
+        listOf(State.PLANNED, State.QUEUED, State.RETRYING, State.WAITING_FOR_RESOURCE, State.VERIFYING)
+            .forEach { put(it to Event.PAUSE, State.PAUSED) }
+        put(State.RUNNING to Event.PAUSE_READING, State.PAUSED)
         put(State.PAUSED to Event.RESUME, State.QUEUED)
         put(State.RUNNING to Event.UNCERTAIN, State.OUTCOME_UNKNOWN)
         put(State.OUTCOME_UNKNOWN to Event.OWNER_CONFIRMED_DONE, State.QUEUED)

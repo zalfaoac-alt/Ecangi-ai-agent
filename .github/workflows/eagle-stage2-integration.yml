@@ -30,13 +30,17 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           disk-size: 4096M
-          script: gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.UnifiedStage2AcceptanceTest --stacktrace
+          script: gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class='org.ecangi.agent.e2e.UnifiedStage2AcceptanceTest,org.ecangi.agent.e2e.ChatEndToEndTest#lateAnswerArrivingAfterStopIsNeverShown,org.ecangi.agent.e2e.ChatEndToEndTest#globalStopButtonCancelsPendingAnswerAndPersistsUntilOwnerResumes,org.ecangi.agent.e2e.ChatEndToEndTest#denyingTaskInPanelPostsCancellationNotice' --stacktrace
       - name: Require zero missing or skipped acceptance cases
         run: |
           python3 - <<'PY'
           import pathlib, xml.etree.ElementTree as ET
           expected = {"workManagerPersistsStopBetweenResearchCheckpointsAndPostsPrivateNotice",
-                      "cancellationPreservesAnAppliedWriteWithoutReplayingOrContinuing"}
+                      "cancellationPreservesAnAppliedWriteWithoutReplayingOrContinuing",
+                      "workerPostsFinalFailureApprovalAndInterruptedWriteNotices",
+                      "lateAnswerArrivingAfterStopIsNeverShown",
+                      "globalStopButtonCancelsPendingAnswerAndPersistsUntilOwnerResumes",
+                      "denyingTaskInPanelPostsCancellationNotice"}
           observed = set()
           for file in pathlib.Path("app/build/outputs/androidTest-results/connected").rglob("*.xml"):
               for c in ET.parse(file).getroot().iter("testcase"):
@@ -46,7 +50,7 @@ jobs:
                   assert n not in observed and not any(x.tag in {"failure","error","skipped"} for x in c), n
                   observed.add(n)
           assert observed == expected, f"Missing: {expected-observed}"
-          print("Unified Phase 2 Android acceptance: 2 passed, 0 failed, 0 skipped")
+          print("Unified Phase 2 Android acceptance: 6 passed, 0 failed, 0 skipped")
           PY
       - uses: actions/upload-artifact@v4
         if: always()

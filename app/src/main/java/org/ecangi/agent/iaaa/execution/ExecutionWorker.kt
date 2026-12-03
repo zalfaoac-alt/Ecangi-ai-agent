@@ -27,11 +27,11 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
         ScreenPolicy.attach(ctx); org.ecangi.agent.iaaa.diag.Diagnostics.install(ctx)   // the owner's saved Stop is loaded before anything runs (fresh process after a restart)
         val store = ExecutionTasks.store(ctx)
         try {
+            ExecutionTasks.recover(ctx, store, alive = id.toString())
             if (ScreenPolicy.stopped.get()) {
                 TaskRunner.pauseQueuedAfterStop(store).forEach { ExecutionTasks.notify(ctx, it) }
                 return Result.success()
             }
-            TaskRunner.recover(store, System.currentTimeMillis(), alive = id.toString())
             // T7: a task whose earlier task failed is never run on a broken basis; he is told and asked for a new plan.
             store.all().filter { !it.state.terminal && it.state != State.RUNNING }.forEach { t -> TaskOrder.blockedBy(t, store.all())?.let {
                 store.apply(t.id, TaskMachine.Event.CANCEL, "blocked: an earlier task of this goal did not complete — a new plan is needed")
@@ -53,7 +53,7 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 val out = TaskRunner.advanceUntilStop(store, task.id, id.toString(), env, ExecutionTools.executor(ctx, task, attended = false))
                 if (out != TaskRunner.Outcome.STEP_DONE) tried += task.id
                 if (out != TaskRunner.Outcome.NOTHING && out != TaskRunner.Outcome.RETRY_LATER) moved = true
-                if (out != TaskRunner.Outcome.STEP_DONE && out != TaskRunner.Outcome.RETRY_LATER && out != TaskRunner.Outcome.NOTHING)
+                if (out != TaskRunner.Outcome.NOTHING)
                     store.get(task.id)?.let { ExecutionTasks.notify(ctx, it) }
             }
             goalUpkeep(ctx, store)

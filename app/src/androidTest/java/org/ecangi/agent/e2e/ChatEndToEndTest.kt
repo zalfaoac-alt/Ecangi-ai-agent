@@ -183,4 +183,50 @@ class ChatEndToEndTest : InstrumentationBase() {
         compose.onNodeWithText("LATE-ANSWER-7731").assertDoesNotExist()
         EmulatorEvidence.capture("06_late_answer_blocked")
     }
+    @Test fun globalStopButtonCancelsPendingAnswerAndPersistsUntilOwnerResumes() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val policy = org.ecangi.agent.iaaa.screen.ScreenPolicy
+        useFake(FakeModelProvider.Mode.WAIT_FOR_STOP)
+        try {
+            send("Start a long processing task")
+            awaitText("Thinking...")
+            compose.onNodeWithText("إيقاف Eagle").performClick()
+            awaitText("تفعيل Eagle")
+            awaitText("تم إيقاف الطلب")
+            compose.onNodeWithText("Thinking...").assertDoesNotExist()
+            org.junit.Assert.assertTrue(policy.stopped.get())
+            org.junit.Assert.assertTrue(ctx.getSharedPreferences("eagle_stop", 0).getBoolean("stopped", false))
+            compose.activityRule.scenario.recreate()
+            awaitText("تفعيل Eagle")
+            compose.onNodeWithText("تفعيل Eagle").performClick()
+            awaitText("إيقاف Eagle")
+            org.junit.Assert.assertFalse(policy.stopped.get())
+        } finally {
+            compose.runOnUiThread { policy.resume(byOwner = true) }
+        }
+    }
+    @Test fun denyingTaskInPanelPostsCancellationNotice() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = org.ecangi.agent.iaaa.execution.ExecutionTasks.store(ctx)
+        val manager = requireNotNull(ctx.getSystemService(android.app.NotificationManager::class.java))
+        val task = store.create("رفض مهمة تجريبية", "synthetic evidence", listOf(
+            org.ecangi.agent.iaaa.execution.ExecutionStore.Step("synthetic-step", "Test step", "save_to_file", "{}", "fixture")))
+        val event = org.ecangi.agent.iaaa.execution.TaskMachine.Event.NEEDS_APPROVAL
+        val id = ("exec:" + task.id).hashCode() and Int.MAX_VALUE
+        try {
+            org.junit.Assert.assertNotNull(store.apply(task.id, event))
+            compose.onNodeWithText("المهام الطويلة").performClick()
+            awaitText("رفض")
+            compose.onNodeWithText("رفض").performClick()
+            compose.waitUntil(10_000) {
+                manager.activeNotifications.any { it.id == id && it.notification.extras
+                    .getCharSequence(android.app.Notification.EXTRA_TEXT).toString().contains("تم إلغاء المهمة") }
+            }
+            org.junit.Assert.assertEquals(org.ecangi.agent.iaaa.execution.TaskMachine.State.CANCELLED, store.get(task.id)!!.state)
+        } finally {
+            if (store.get(task.id)?.state?.terminal == false) org.ecangi.agent.iaaa.execution.TaskRunner.cancel(store, task.id)
+            store.delete(task.id)
+            manager.cancel(id)
+        }
+    }
 }

@@ -113,6 +113,7 @@ object ExecutionTasks {
         State.FAILED -> "توقفت مهمة «${t.goal.take(60)}»: ${t.steps.count { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }} من ${t.steps.size} خطوات تمّت. افتح إيجل لترى السبب."
         State.CANCELLED -> if (t.goalId.isBlank() || t.dependsOn.isEmpty()) "تم إلغاء المهمة. افتح إيجل للتفاصيل."
             else "مهمة «${t.goal.take(60)}» لم تبدأ لأن مهمة قبلها في الهدف نفسه لم تكتمل. اطلب من إيجل خطة جديدة للهدف."
+        State.RETRYING -> "تعذّر تنفيذ خطوة مؤقتًا. سيعيد إيجل المحاولة لاحقًا."
         State.WAITING_FOR_RESOURCE -> "مهمة بانتظار مورد لازم. افتح إيجل للتفاصيل."
         State.PAUSED -> "مهمة «${t.goal.take(60)}» متوقفة (Stop)."
         State.OUTCOME_UNKNOWN -> if (t.cancelAfterReconciliation)
@@ -121,8 +122,19 @@ object ExecutionTasks {
         else -> null
     }
 
+    fun recover(context: Context, store: ExecutionStore, alive: String? = null) {
+        TaskRunner.recoverChanges(store, System.currentTimeMillis(), alive).forEach { notify(context, it) }
+    }
+
+    fun clearNotice(context: Context, id: String) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(noticeId("exec:" + id))
+    }
+
+    private fun noticeId(key: String) = key.hashCode() and Int.MAX_VALUE
+
     fun notify(context: Context, t: ExecutionStore.Task) {
-        notifyText(context, "exec:" + t.id, message(t) ?: return)
+        val text = message(t)
+        if (text == null) clearNotice(context, t.id) else notifyText(context, "exec:" + t.id, text)
     }
 
     fun notifyText(context: Context, key: String, text: String) {
@@ -131,7 +143,7 @@ object ExecutionTasks {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle long tasks", NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(context, key.hashCode(), Intent(context, CleanChatActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        manager.notify(key.hashCode() and Int.MAX_VALUE, Notification.Builder(context, CHANNEL)
+        manager.notify(noticeId(key), Notification.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_sync).setContentTitle("Eagle").setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text)).setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(Notification.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_popup_sync)
