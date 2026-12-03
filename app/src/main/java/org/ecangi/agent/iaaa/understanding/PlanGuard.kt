@@ -20,7 +20,9 @@ internal object PlanGuard {
 
     fun apply(plan: RequestPlan, ownerText: String): RequestPlan {
         if (!plan.fromModel) return plan
-        var steps = plan.steps
+        val merged = mergeFileExtraction(plan.steps)
+        val planOrder = relink(plan.steps, merged, plan.order)
+        var steps = merged
         var decision = plan.decision
         var clarify = plan.clarifyQuestion
         // He said not to search: no web goal survives.
@@ -71,12 +73,27 @@ internal object PlanGuard {
             if (plan.context == RequestPlan.Context.EARLIER && decision != Decision.CLARIFY) add(Constraint.USE_EARLIER_TURN)
         }
         val constraints = (plan.constraints + derived).distinct()
-        val kept = plan.steps.indices.filter { plan.steps[it] in steps }
-        val order = plan.order.mapNotNull { (a, b) ->
-            val x = kept.indexOf(a); val y = kept.indexOf(b); if (x >= 0 && y >= 0) x to y else null }
+        val order = relink(merged, steps, planOrder)
         val scope = if (steps.none { it.intent == Intent.RESEARCH } && plan.scope == Scope.WEB) Scope.LOCAL
             else if (steps.none { it.intent == Intent.RESEARCH } && plan.scope == Scope.MIXED) Scope.ATTACHMENT else plan.scope
         return plan.copy(decision = decision, scope = scope, steps = steps, order = order, clarifyQuestion = clarify, constraints = constraints,
             authorization = if (decision == Decision.CONFIRM) Authorization.REQUIRE_APPROVAL else Authorization.NO_EXTERNAL_EXECUTION)
+    }
+
+    /** Taking something out of the one file being read is that READ_FILE goal (Fahm key v2): EXTRACT merges into it. */
+    private fun mergeFileExtraction(steps: List<RequestPlan.Step>): List<RequestPlan.Step> {
+        val reads = steps.filter { it.intent == Intent.READ_FILE }
+        if (reads.size != 1 || steps.none { it.intent == Intent.EXTRACT }) return steps
+        val what = steps.filter { it.intent == Intent.EXTRACT }.joinToString(", ") { it.target }
+        val read = reads.single()
+        return steps.filter { it.intent != Intent.EXTRACT }.map { if (it === read) it.copy(target = "${read.target}: $what") else it }
+    }
+
+    /** Order pairs moved onto the steps that remain; a removed step passes its links through (a→x→b becomes a→b). */
+    private fun relink(from: List<RequestPlan.Step>, to: List<RequestPlan.Step>, order: List<Pair<Int, Int>>): List<Pair<Int, Int>> {
+        fun target(i: Int): Int? = from.getOrNull(i)?.let { s -> to.indexOfFirst { it === s }.takeIf { it >= 0 }
+            ?: if (s.intent == Intent.EXTRACT || s.intent == Intent.READ_FILE) to.indexOfFirst { it.intent == Intent.READ_FILE }.takeIf { it >= 0 } else null }
+        val links = order.mapNotNull { (a, b) -> val x = target(a); val y = target(b); if (x != null && y != null) x to y else null }
+        return links.filter { (a, b) -> a < b }.distinct()
     }
 }

@@ -62,4 +62,14 @@ class PlanGuardTest {
         assertEquals(Decision.CONFIRM, plan.decision)
         assertEquals(Authorization.REQUIRE_APPROVAL, plan.authorization)
     }
+
+    @Test fun takingSomethingOutOfTheReadFileIsThatReadingGoal() {
+        val plan = PlanGuard.apply(RequestPlan(Decision.PLAN, Scope.ATTACHMENT, listOf(Step(Intent.READ_FILE, "notes.txt"),
+            Step(Intent.EXTRACT, "appointments"), Step(Intent.FORMAT, "nearest first")), listOf(0 to 1, 1 to 2)), "read, extract, sort")
+        assertEquals(listOf(Intent.READ_FILE, Intent.FORMAT), plan.steps.map { it.intent })
+        assertEquals("notes.txt: appointments", plan.steps[0].target)
+        assertEquals(listOf(0 to 1), plan.order)
+        val noFile = PlanGuard.apply(RequestPlan(Decision.ANSWER, Scope.LOCAL, listOf(Step(Intent.EXTRACT, "attendance"))), "the number in this line")
+        assertEquals(listOf(Intent.EXTRACT), noFile.steps.map { it.intent })
+    }
 }
