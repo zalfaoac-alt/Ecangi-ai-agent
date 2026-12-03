@@ -63,8 +63,7 @@ internal object DocumentChecks {
                 require(pages != null && pages > 0 && pdfPages(file) == pages) { "عدد صفحات PDF غير صحيح" }
                 val actual = pdfText?.invoke(file)
                 val content = if (actual == null) emptyList() else {
-                    val expected = pdfComparable(pdfExpected(request))
-                    require(actual.any { pdfComparable(it) == expected }) { "النص المقروء من PDF لا يطابق الطلب" }
+                    require(actual.any { pdfContentMatches(pdfExpected(request), it) }) { "النص المقروء من PDF لا يطابق الطلب" }
                     listOf("PDF extracted text matched")
                 }
                 Verification(listOf("PDF header", "PDF: $pages pages"), content)
@@ -87,6 +86,34 @@ internal object DocumentChecks {
     private fun pdfComparable(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFKC)
         .filterNot { it in "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069" }
         .replace(Regex("""[\s\p{Z}]+"""), " ").trim()
+
+    /** Android writes RTL glyphs visually. PDFBox reads line geometry, with RTL letters already decoded. */
+    internal fun pdfContentMatches(expected: String, observed: String): Boolean {
+        val target = pdfComparable(expected)
+        var at = 0
+        fun rtl(word: String): Boolean = word.firstOrNull { it.isLetter() }?.let {
+            val direction = Character.getDirectionality(it)
+            direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC || direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT
+        } == true
+        for (line in observed.lineSequence().map(::pdfComparable).filter { it.isNotEmpty() }) {
+            val words = line.split(' ').toMutableList()
+            var first = 0
+            while (first < words.size) {
+                if (!rtl(words[first])) { first++; continue }
+                var last = first + 1
+                while (last < words.size && rtl(words[last])) last++
+                words.subList(first, last).reverse()
+                first = last
+            }
+            val logical = words.joinToString(" ")
+            // PDF line wrapping can split even an identifier. Preserve spaces inside a line;
+            // a line break can be either a real word boundary or a visual wrap with no source space.
+            if (at > 0 && target.getOrNull(at) == ' ') at++
+            if (!target.startsWith(logical, at)) return false
+            at += logical.length
+        }
+        return at == target.length && target.isNotBlank()
+    }
 
     private fun jsonValue(value: Any?): Any? = when (value) {
         is JSONObject -> value.keys().asSequence().associateWith { jsonValue(value.get(it)) }

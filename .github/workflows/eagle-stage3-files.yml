@@ -41,7 +41,8 @@ jobs:
                       "AndroidImagePathHandlesLargeCorruptUnsupportedAndSendFailureWithoutLeakingBitmap",
                       "cancellingAnAndroidImageSendDropsItsLateResponse",
                       "createsAndReopensSevenFormatsAndOnlySharesAuthoredFiles",
-                      "localTextAndExplicitOcrInAMixedPdfReportDifferentPageNumbers"}
+                      "localTextAndExplicitOcrInAMixedPdfReportDifferentPageNumbers",
+                      "aMultiPagePdfDoesNotRepeatOffPageContent"}
           observed = set()
           for file in pathlib.Path("app/build/outputs/androidTest-results/connected").rglob("*.xml"):
               for c in ET.parse(file).getroot().iter("testcase"):
@@ -51,7 +52,7 @@ jobs:
                   assert n not in observed and not any(x.tag in {"failure","error","skipped"} for x in c), n
                   observed.add(n)
           assert observed == expected, f"Missing: {expected-observed}"
-          print("Phase 3 files Android acceptance: 7 passed, 0 failed, 0 skipped")
+          print("Phase 3 files Android acceptance: 8 passed, 0 failed, 0 skipped")
           PY
       - uses: actions/upload-artifact@v4
         if: always()

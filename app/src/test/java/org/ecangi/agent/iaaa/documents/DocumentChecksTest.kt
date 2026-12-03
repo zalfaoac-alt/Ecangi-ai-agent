@@ -79,7 +79,15 @@ class DocumentChecksTest {
         assertThrows(IllegalArgumentException::class.java) {
             DocumentChecks.verify(request, file, 1, pdfText = { listOf("wrong text") }) { 1 }
         }
-        val expected = DocumentPdfWriter.paragraphs(request).joinToString("\n") { it.text }
-        assertTrue(DocumentChecks.verify(request, file, 1, pdfText = { listOf(expected) }) { 1 }.contentVerified)
+        val latin = DocumentRequest.parse(org.json.JSONObject("""{"format":"pdf","title":"Title","content":
+            {"blocks":[{"type":"paragraph","text":"Exact PDF evidence"}]}}"""))
+        assertTrue(DocumentChecks.verify(latin, file, 1, pdfText = { listOf("Title\nExact PDF evidence") }) { 1 }.contentVerified)
+    }
+    @Test fun pdfReadBackAcceptsLayoutWrapAndRtlVisualOrderButRejectsChangedWords() {
+        val intended = "identifier-AB12CD34\nمرحبا بالعالم\nLatin text"
+        assertTrue(DocumentChecks.pdfContentMatches(intended, "identifier-AB12\nCD34\nبالعالم مرحبا\nLatin text"))
+        assertFalse(DocumentChecks.pdfContentMatches(intended, "identifier-AB12\nCD34\nمرحبا بالعالم\nLatin text"))
+        assertFalse(DocumentChecks.pdfContentMatches(intended, "identifier-AB12\nCD34\nبالكون مرحبا\nLatin text"))
+        assertFalse(DocumentChecks.pdfContentMatches(intended, "identifier-AB12\nCD34\nبالعالم مرحبا\nL atin text"))
     }
 }

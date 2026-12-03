@@ -115,4 +115,17 @@ class DocumentsAndroidTest {
             file.delete()
         }
     }
+    @Test fun aMultiPagePdfDoesNotRepeatOffPageContent() = runBlocking<Unit> {
+        val paragraphs = (1..140).joinToString("\n") { "Receipt line $it final value ${it * 5}" }
+        val args = JSONObject().put("format", "pdf").put("title", "Phase 3 receipt " + UUID.randomUUID())
+            .put("content", JSONObject().put("blocks", org.json.JSONArray().put(JSONObject()
+                .put("type", "paragraph").put("text", paragraphs))))
+        val receipt = JSONObject(withContext(PhoneIntents.Owner("Create a PDF document")) {
+            ActionGate.guard(DocumentsModule(app).tools.single()).execute(args)
+        })
+        assertTrue(receipt.toString(), receipt.getBoolean("saved"))
+        assertTrue(receipt.toString(), receipt.getBoolean("content_verified"))
+        val file = File(documents, receipt.getString("file"))
+        try { assertTrue(DocumentPdfWriter.pageCount(file) >= 2) } finally { file.delete() }
+    }
 }
