@@ -34,8 +34,11 @@ internal class LiveApprovalQueue(private val now: () -> Long = System::currentTi
     }
     @Synchronized fun decide(id: Long, allowed: Boolean): Boolean {
         val entry = current ?: return false
-        // Audit F-S02: a decision after the saved-approval time limit is a refusal.
-        return entry.first.id == id && entry.second.complete(allowed && now() - since <= org.ecangi.agent.iaaa.execution.ExecutionPolicy.PER_OPERATION_VALID_MS)
+        if (entry.first.id != id) return false
+        // Audit F-S02: a "yes" after the saved-approval time limit is refused, and the refusal is reported as not accepted.
+        val inTime = now() - since <= org.ecangi.agent.iaaa.execution.ExecutionPolicy.PER_OPERATION_VALID_MS
+        if (allowed && !inTime) { entry.second.complete(false); return false }
+        return entry.second.complete(allowed)
     }
     @Synchronized fun cancel() { current?.second?.complete(false); current = null; mutablePending.value = null }
 }
