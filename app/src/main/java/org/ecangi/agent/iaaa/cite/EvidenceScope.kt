@@ -22,8 +22,8 @@ internal enum class EvidenceScope {
         private val noWeb = pattern(
             """\b(?:no web (?:search|browsing)|(?:do not|don['’]t|never|without)\s+(?:search(?:ing)? (?:online|(?:the )?(?:web|internet))|brows(?:e|ing)))\b|""" +
                 """\b(?:sans (?:recherche (?:web|en ligne)|internet|naviguer en ligne)|ne (?:cherche|vérifie) pas en ligne)\b|""" +
-                """(?:(?:بلا|بدون|دون) (?:بحث (?:عالويب|على الويب)|الإنترنت)|لا (?:تبحث|تفتش) (?:ع الإنترنت|على الإنترنت|على الويب))|""" +
-                """\b(?:bala|bedoun|bidoun)\b[^.!?؟]{0,30}\b(?:web|internet|net|ba7th|tfattesh)\b"""
+                """(?:(?:بلا|بدون|دون) (?:بحث(?: خارجي| عالويب| على الويب)?|الإنترنت)|لا (?:تبحث|تفتش) (?:ع الإنترنت|على الإنترنت|على الويب))|""" +
+                """\b(?:bala|bedoun|bidoun)\b[^.!?؟]{0,30}\b(?:web|internet|net|ba7th|bahes|ba7es|tfattesh)\b"""
         )
         private val sourceAction = pattern(
             """\b(?:search|browse|look up|find|check|verify|read|cite|consult|cherch\w*|vérifi\w*|consult\w*|cite\w*|lis|fattesh|teftesh|jib|chouf)\b|""" +

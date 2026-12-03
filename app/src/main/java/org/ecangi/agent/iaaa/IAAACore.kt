@@ -68,15 +68,15 @@ class NativeToolOrchestrator(
     suspend fun run(prompt: String, context: List<Pair<String, String>> = emptyList(),
                     requireTool: String? = null,
                     systemMessages: JSONArray = IAAAPrompts.systemMessages(),
-                    envelopeMode: Boolean = false): AgentAnswer {
+                    envelopeMode: Boolean = false, ownerQuestion: String? = null): AgentAnswer {
         require(prompt.isNotBlank())
         require(requireTool == null || (requireTool in activeTools() && permissionFor(requireTool) == ToolPermission.READ_ONLY))
-        val question = ActionPolicy.userQuestion(prompt)
+        val question = ownerQuestion ?: ActionPolicy.userQuestion(prompt)
         val scope = if (envelopeMode && requireTool == null) EvidenceScope.resolve(question) else EvidenceScope.DEFAULT
-        fun offered(name: String) = scope.permits(name) && !(name in org.ecangi.agent.iaaa.cognitive.MemoryTurn.WRITE_TOOLS && org.ecangi.agent.iaaa.cognitive.MemoryTurn.readOnly(question))   // T4/CH17: no memory writes offered on a recall turn
         val messages = JSONArray(systemMessages.toString())
         val understanding = if (envelopeMode && requireTool == null) org.ecangi.agent.iaaa.cognitive.TurnUnderstanding
-            .resolvePrompt(question, prompt.startsWith("User question: "), context, scope) else null
+            .resolvePrompt(question, ActionPolicy.attachmentName(prompt) != null || ownerQuestion == null && prompt.startsWith("User question: "), context, scope, ActionPolicy.attachmentName(prompt)) else null
+        fun offered(name: String) = understanding?.route?.name != "CLARIFY" && scope.permits(name) && !(name in org.ecangi.agent.iaaa.cognitive.MemoryTurn.WRITE_TOOLS && org.ecangi.agent.iaaa.cognitive.MemoryTurn.readOnly(question))   // T4/CH17: no memory writes offered on a recall turn
         understanding?.addHint(messages, activeTools().keys) { offered(it) && permissionFor(it) != ToolPermission.FORBIDDEN }
         if (scope == EvidenceScope.SUPPLIED) messages.put(JSONObject().put("role", "system")
             .put("content", EvidenceScope.SUPPLIED_INSTRUCTION))
@@ -86,7 +86,7 @@ class NativeToolOrchestrator(
         }
         messages.put(JSONObject().put("role", "user").put("content", prompt))
         val observations = mutableListOf<ToolExecutionRecord>()
-        val policy = RunPolicy(prompt)
+        val policy = RunPolicy(prompt, question)
         val route = org.ecangi.agent.iaaa.cognitive.TurnUnderstanding.route(understanding, question, prompt, context, scope)
         val seenCallIds = mutableSetOf<String>()
         val seenReadCalls = mutableSetOf<String>()

@@ -1,7 +1,7 @@
 name: Eagle Phase 3 Files (Android)
 on:
   push:
-    branches: ["phase8/stage3-files-dot"]
+    branches: ["phase8/stage3-files-dot", "phase8/stage4-understanding-dot"]
   workflow_dispatch:
 permissions:
   contents: read

@@ -38,7 +38,7 @@ class ScannedPdfTest {
 
     @Test fun promptStatesCoverageAndForbidsUnrequestedSearch() {
         val prompt = ScannedPdf.prompt("اقرأ الملف", "scan.pdf", "read pages 1-5 of 12", "Invoice total 300")
-        assertTrue(prompt.startsWith("User question: اقرأ الملف\n"))
+        assertEquals("اقرأ الملف", org.ecangi.agent.iaaa.ActionPolicy.userQuestion(prompt))
         assertTrue(prompt.contains("read pages 1-5 of 12"))
         assertTrue(prompt.contains("do not search the web unless the owner asks"))
         assertTrue(prompt.contains("Invoice total 300"))

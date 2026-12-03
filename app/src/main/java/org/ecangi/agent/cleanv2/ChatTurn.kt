@@ -1,5 +1,4 @@
 package org.ecangi.agent.cleanv2
-
 import android.content.Context
 import org.ecangi.agent.GroqKeyStore
 import java.io.File
@@ -20,11 +19,10 @@ import org.ecangi.agent.iaaa.cite.QuoteWidening
 import org.ecangi.agent.iaaa.cite.VerificationCodec
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.screen.*
+import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.tools.*
 import org.json.JSONArray
 import org.json.JSONObject
-
-/** One chat turn: tools, capability-aware system prompt, the model run, and how the reply is shown. */
 object ChatTurn {
     /** Stored for old-format checked answers; VerificationCodec cannot read it, so labels never vanish. */
     const val LEGACY_VERIFICATION = "legacy-lines"
@@ -68,10 +66,13 @@ object ChatTurn {
 
     /** One request; the owner's floating Stop cancels it wherever it is. */
     suspend fun run(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String,
-        previous: List<ChatMessage>): AgentAnswer = ScreenPolicy.stoppable { kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty())) { runTurn(context, memory, approvals, prompt, previous) } }
-        .also { if (kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null) org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prompt, previous, it) }
+        previous: List<ChatMessage>, ownerQuestion: String = prompt): AgentAnswer =
+        ScreenPolicy.stoppable { kotlinx.coroutines.withContext(PhoneIntents.Owner(ownerQuestion,
+            previous.lastOrNull { it.role == "user" }?.content.orEmpty())) { runTurn(context, memory, approvals, prompt, previous, ownerQuestion) } }
+            .also { if (kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null) org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prompt, previous, it) }
 
-    private suspend fun runTurn(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String, previous: List<ChatMessage>): AgentAnswer {
+    private suspend fun runTurn(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String,
+        previous: List<ChatMessage>, question: String): AgentAnswer {
         val arithmetic = ArithmeticNativeTool()
         val web = WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() })
         val read = ReadFileNativeTool(context)
@@ -84,14 +85,13 @@ object ChatTurn {
         val readWeb = ModelProviderFactory.createReadWebTool(SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext)))
         val tools = listOf(arithmetic, web, readWeb, read, save, remember, recall, forget, readDoc, clock)
         val registry = ModuleRegistry.forApp(context)
-        val system = org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(ActionPolicy.userQuestion(prompt), org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context), org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, org.ecangi.agent.iaaa.cognitive.TurnUnderstanding.deepSystem(ActionPolicy.userQuestion(prompt), systemMessages(
+        val system = org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context), org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, org.ecangi.agent.iaaa.cognitive.TurnUnderstanding.deepSystem(question, systemMessages(
             (tools + registry.enabledTools().map { it.tool }).map { it.definition.name to it.definition.description },
             registry.rows.value.filter { it.enabled }.map { it.name },
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id)))).let { kotlin.coroutines.coroutineContext[VoiceResponse.Preference]?.attach(it) ?: it }
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
         // A new request never lifts the owner's Stop: only «فعّل الخدمة» or a long press on ▶ does (EnableService).
-        val question = ActionPolicy.userQuestion(prompt)
         if (!prompt.startsWith("User question: ") && org.ecangi.agent.iaaa.cognitive.TurnUnderstanding.shouldRunDeepResearch(question)) {
             val deep = try { DeepResearchEngine(provider, web, readWeb, preferOriginal = ::preferOriginal,
                 exa = ExaPages({ GroqKeyStore(context, "exa").read() }, SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext)))).run(question, system) }
@@ -118,9 +118,9 @@ object ChatTurn {
                 readWeb.definition.name to ToolPermission.READ_ONLY
             ),
             approvals,
-            reviewer = reviewerFor(provider, ActionPolicy.userQuestion(prompt)),
+            reviewer = reviewerFor(provider, question),
             preferOriginal = ::preferOriginal
-        ).run(prompt, historyContext(if (PhoneCommand.isCommand(question)) emptyList() else previous, runCatching { SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext)).list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
+        ).run(prompt, historyContext(if (PhoneCommand.isCommand(question)) emptyList() else previous, runCatching { SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext)).list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true, ownerQuestion = question)
         } catch (e: Exception) {
             if (e !is kotlinx.coroutines.CancellationException) SelfObservation.observeError(improvementLog, question, e)
             throw e

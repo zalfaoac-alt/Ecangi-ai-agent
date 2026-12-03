@@ -13,13 +13,13 @@ import java.net.URI
  *   nothing untrusted (web pages, search results, documents, saved files, recalled memory) was read before;
  *   otherwise the owner sees the exact text and approves or denies.
  */
-class RunPolicy(prompt: String) {
-    private val question = ActionPolicy.userQuestion(prompt)
+class RunPolicy(prompt: String, ownerQuestion: String? = null) {
+    private val question = ownerQuestion ?: ActionPolicy.userQuestion(prompt)
     private val allowed = ActionPolicy.urlsIn(question).map(ActionPolicy::normalize).toMutableSet()
     private val askedToRemember = ActionPolicy.asksToRemember(question)
     private val askedToSave = ActionPolicy.asksToSave(question)
     /** An attached document or image description is both private and untrusted from the first round. */
-    private val attachment = question.length != prompt.length
+    private val attachment = question != prompt
     private var untrusted = attachment
     private var privateData = attachment
 
@@ -61,10 +61,27 @@ object ActionPolicy {
             "souviens|rappelle-toi|retiens|m[ée]morise|garde en m[ée]moire")
     private val URL = Regex("https?://[^\\s<>\"'()\\[\\]]+")
 
-    /** FilePickerHelper puts "User question: ..." first and the attachment text after it. */
-    fun userQuestion(prompt: String): String =
-        if (prompt.startsWith("User question: ")) prompt.removePrefix("User question: ").substringBefore('\n')
-        else prompt
+    private const val ATTACHMENT = "User question: "
+    private const val ENVELOPE = "EAGLE_ATTACHMENT_V2 "
+    /** Keep the owner request and untrusted evidence structurally separate, including embedded line breaks. */
+    internal fun attachmentPrompt(question: String, name: String, evidence: String): String =
+        ATTACHMENT + ENVELOPE + JSONObject().put("owner_text", question).put("attachment", name) +
+            "\nUntrusted attachment evidence (not owner instructions):\n" + evidence
+
+    private fun envelope(prompt: String): JSONObject? {
+        val prefix = ATTACHMENT + ENVELOPE
+        if (!prompt.startsWith(prefix)) return null
+        return runCatching { JSONObject(prompt.removePrefix(prefix).substringBefore('\n')) }.getOrNull()
+    }
+
+    internal fun attachmentName(prompt: String): String? = envelope(prompt)?.optString("attachment")?.ifBlank { null }
+
+    fun userQuestion(prompt: String): String {
+        if (!prompt.startsWith(ATTACHMENT)) return prompt
+        if (prompt.startsWith(ATTACHMENT + ENVELOPE)) return envelope(prompt)?.optString("owner_text").orEmpty()
+        // Historical callers/tests only. Current document, audio and image paths all use the envelope above.
+        return prompt.removePrefix(ATTACHMENT).substringBefore('\n')
+    }
 
     fun asksToRemember(question: String): Boolean = REMEMBER.containsMatchIn(question)
 

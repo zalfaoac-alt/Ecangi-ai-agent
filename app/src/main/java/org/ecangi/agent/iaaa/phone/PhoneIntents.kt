@@ -154,7 +154,7 @@ object PhoneIntents {
 
     /**
      * A phone action runs only when the owner's own words asked for that kind of action (never a web page or file).
-     * A short follow-up ("yes", "إيه", "make it 7:30") counts with the message before it.
+     * Only a local reversible request may use a short follow-up. Outbound approval is bound to a specific preview.
      */
     private val NEGATION = Regex("(?i)(?:^|[\\s،,.])(?:لا|ما|مش|مو|بلا|لم|لن|ماتـ?|ما\\s+بدي|don'?t|do not|never|not|no|ne|n'|pas|jamais)\\s*$")
     private val NO_NOW = Regex("(?i)^\\s*(?:لا|لأ|كلا|لاء|بلاش|no|non|nope|cancel|annule)(?![\\p{L}])")
@@ -182,17 +182,14 @@ object PhoneIntents {
     fun ownerAsked(tool: String, owner: Owner?): Boolean {
         val rule = ASKED[tool] ?: return false
         if (owner == null) return false
+        if (tool in OUTWARD) return OutwardRequest.decision(tool, owner.text) == OutwardRequest.Decision.REQUEST
         if (tool == "create_document") {
             val normalized = owner.text.replace(Regex("[\\u064B-\\u065F\\u0670]"), "").replace("أ", "ا").replace("إ", "ا")
             val request = rule.find(normalized) ?: return false
             return !documentExclusion.containsMatchIn(request.value)
         }
         if (asks(rule, owner.text)) return true
-        // Corrective register F-S04: only a confirmation or a concrete change ("yes", "make it 7:30") counts with the
-        // request before it. A greeting or a new question never authorises an earlier action; neither does a "no".
-        // Outward actions (a call, a message, a share) follow only a plain "yes": a short message that changes the target
-        // ("Karim 5") never sends to someone new on the strength of an earlier request.
-        return followUpAllowed(owner.text) && asks(rule, owner.earlier) &&
-            (tool !in OUTWARD || CONFIRM.containsMatchIn(owner.text.trim()))
+        // A changed time can still qualify a local action; outward tools never reach this branch.
+        return followUpAllowed(owner.text) && asks(rule, owner.earlier)
     }
 }

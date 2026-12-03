@@ -13,9 +13,11 @@ import org.json.JSONObject
 
 /** Recognize the owner's request before retry decisions. Tool hints never grant authorization. */
 internal object TurnUnderstanding {
-    enum class Intent { FACT, CALCULATE, DRAFT, TRANSLATE, READ_FILE, PHONE, RECALL, FOLLOW_UP, CORRECT, EXPLAIN, UNKNOWN }
+    enum class Intent { FACT, CALCULATE, DRAFT, TRANSLATE, READ_FILE, PHONE, RECALL, FOLLOW_UP, CORRECT, EXPLAIN, COMPARE, EXTRACT, FORMAT, SUMMARIZE, UNKNOWN }
     enum class Route { ANSWER, RESEARCH, ACT, CLARIFY }
     enum class Context { NONE, EARLIER, SAVED }
+
+    data class Goal(val intent: Intent, val route: Route, val tools: List<String>, val ownerClause: String, val afterPrevious: Boolean = false)
 
     data class Plan(
         val intent: Intent,
@@ -23,7 +25,8 @@ internal object TurnUnderstanding {
         val tools: List<String> = emptyList(),
         val context: Context = Context.NONE,
         val contradiction: Boolean = false,
-        val cachedResearchRoute: ResearchNeed.Route? = null
+        val cachedResearchRoute: ResearchNeed.Route? = null,
+        val goals: List<Goal> = emptyList()
     ) {
         /** Retain the legacy distinction between weak and mandatory research. */
         fun orchestratorRoute(): ResearchNeed.Route = when (route) {
@@ -52,7 +55,14 @@ internal object TurnUnderstanding {
                 Intent.TRANSLATE -> "Translate the supplied phrase into the language requested."
                 else -> null
             }
-            return listOfNotNull(action, reference, local).takeIf { it.isNotEmpty() }?.joinToString(" ")
+            val multi = if (goals.size < 2) null else goals.mapIndexed { index, goal ->
+                "${index + 1}. ${goal.intent.name.lowercase(java.util.Locale.ROOT)}" +
+                    if (goal.afterPrevious) " (use the previous result)" else ""
+            }.joinToString(" ", prefix = "Preserve all recognized owner goals in order where dependent: ", postfix = ". These are not permissions.")
+            val correction = if (contradiction && route != Route.CLARIFY)
+                "Honor an explicit correction in the owner's latest wording. If the conflict is still unresolved, ask; never assume permission."
+            else null
+            return listOfNotNull(action, reference, local, multi, correction).takeIf { it.isNotEmpty() }?.joinToString(" ")
         }
 
         fun addHint(messages: JSONArray, available: Set<String>, canOffer: (String) -> Boolean) {
@@ -144,15 +154,17 @@ internal object TurnUnderstanding {
             runCatching { JSONObject(it.substringBefore('\n')).optString("mode").equals("research", true) }.getOrDefault(false)
         } == true
 
-    fun resolvePrompt(question: String, attachment: Boolean, context: List<Pair<String, String>>, scope: EvidenceScope): Plan =
-        resolve(question, attachment, previousWasResearch(context), context.any { it.first == "user" }, scope = scope)
+    fun resolvePrompt(question: String, attachment: Boolean, context: List<Pair<String, String>>, scope: EvidenceScope,
+        attachmentName: String? = null): Plan = GoalPlanner.resolve(question, attachment, attachmentName, context, scope) { q, attached, evidence ->
+        resolve(q, attached, previousWasResearch(context), context.any { it.first == "user" }, scope = evidence)
+    }
 
     fun route(plan: Plan?, question: String, prompt: String, context: List<Pair<String, String>>, scope: EvidenceScope):
         ResearchNeed.Route = plan?.orchestratorRoute() ?: ResearchNeed.route(
             question, prompt.startsWith("User question: "), previousWasResearch(context), scope)
 
     /** The separate research engine must honor a local drafting or explanation intent, too. */
-    fun shouldRunDeepResearch(question: String): Boolean = DeepAnalysis.isDeep(question) &&
+    fun shouldRunDeepResearch(question: String): Boolean = DeepAnalysis.isDeep(question) && !GoalPlanner.understandsMultigoal(question) &&
         resolve(question, false, false, false).route == Route.RESEARCH
 
     fun deepSystem(question: String, system: JSONArray): JSONArray =

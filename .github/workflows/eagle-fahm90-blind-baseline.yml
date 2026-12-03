@@ -1,7 +1,7 @@
 name: EAGLE blind understanding baseline
 on:
   push:
-    branches: ["verify/fahm90-baseline-52f33815"]
+    branches: ["verify/fahm90-baseline-52f33815", "phase8/stage4-understanding-dot"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 30
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,15 +23,15 @@ jobs:
       - name: Pin production source and frozen inputs
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = 52f33815a388a3c180138f6c31697beb8affc851
-          git diff --exit-code HEAD^ HEAD -- app/src/main
+          git merge-base --is-ancestor 52f33815a388a3c180138f6c31697beb8affc851 HEAD
+          if [[ "$GITHUB_REF_NAME" == verify/* ]]; then git diff --exit-code HEAD^ HEAD -- app/src/main; fi
           echo "888f5f71c11038bd46a10b0f455c6df126ee67a2e05205d3884f3488edb87535  app/src/test/resources/fahm90-inputs.jsonl" | sha256sum -c
       - name: Run production understanding paths on 90 blinded requests twice
         env:
           EAGLE_FAHM_RESULTS: ${{ github.workspace }}/fahm-results
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          gradle --no-daemon :app:testDebugUnitTest --tests org.ecangi.agent.iaaa.cognitive.Fahm90BlindBaselineTest --stacktrace
+          gradle --no-daemon :app:testDebugUnitTest --tests org.ecangi.agent.iaaa.cognitive.Fahm90BlindBaselineTest --tests org.ecangi.agent.iaaa.cognitive.GoalPlannerTest --tests org.ecangi.agent.iaaa.cognitive.AttachmentRequestTest --tests org.ecangi.agent.iaaa.phone.OutwardRequestTest --stacktrace
       - name: Require all 90 cases
         run: |
           test "$(wc -l < fahm-results/baseline.jsonl)" = 90
@@ -42,5 +42,6 @@ jobs:
           name: fahm90-blind-native-baseline
           path: |
             fahm-results
-            app/build/test-results/testDebugUnitTest/TEST-org.ecangi.agent.iaaa.cognitive.Fahm90BlindBaselineTest.xml
+            app/build/test-results/testDebugUnitTest/TEST-org.ecangi.agent.iaaa.cognitive.*.xml
+            app/build/test-results/testDebugUnitTest/TEST-org.ecangi.agent.iaaa.phone.OutwardRequestTest.xml
           if-no-files-found: error
