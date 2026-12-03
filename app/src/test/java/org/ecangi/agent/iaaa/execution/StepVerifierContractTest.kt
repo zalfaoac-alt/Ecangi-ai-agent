@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.execution
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,5 +43,13 @@ class StepVerifierContractTest {
         val task = ExecutionStore.Task("t", "goal", "owner", TaskMachine.State.COMPLETED, listOf(step))
         val report = StepVerifier.report(task)
         assertTrue(report.contains("الشرط: the call connected"))
+    }
+
+    /** Audit B02: one meaning of success. Unproven and partial results are not successes anywhere. */
+    @Test fun onlyAVerifiedResultCountsAsSuccess() {
+        assertTrue(StepVerifier.succeeded(StepVerifier.Verdict(StepVerifier.Status.VERIFIED, "proved")))
+        assertFalse(StepVerifier.succeeded(StepVerifier.Verdict(StepVerifier.Status.EXECUTED, "ran, unproven")))
+        assertFalse(StepVerifier.succeeded(StepVerifier.Verdict(StepVerifier.Status.PARTIAL, "half done")))
+        assertFalse(StepVerifier.succeeded(StepVerifier.Verdict(StepVerifier.Status.FAILED, "failed")))
     }
 }

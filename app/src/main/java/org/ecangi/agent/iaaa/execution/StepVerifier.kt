@@ -12,6 +12,13 @@ object StepVerifier {
     /** VERIFIED = the output proves the result; EXECUTED = the tool ran and reported no error, without proof; FAILED. */
     /** PARTIAL (audit T5-005): only part of what was asked was done ("N of M") — not verified, never retried on its own. */
     enum class Status { VERIFIED, EXECUTED, PARTIAL, FAILED }
+
+    /**
+     * The one rule for "succeeded" everywhere a success is claimed (voice outcome, required tool, action log).
+     * Only a verified result counts: EXECUTED (ran, unproven) and PARTIAL (not all done) do not (audit B02).
+     * ok stays for retry decisions only, where "not failed" is the question.
+     */
+    fun succeeded(verdict: Verdict): Boolean = verdict.verified
     /**
      * Corrective register B02 — one contract for every tool result: status; for a failure or partial result, its kind;
      * the evidence (the record the tool itself named: id, sourceId, project…); how many items were asked and done.
