@@ -41,7 +41,7 @@ jobs:
           signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)
           for f in apks/*/*.apk; do
             "$signer" verify --verbose --print-certs "$f" | tee "$f.signature.txt"
-            grep -Fx 'Signer #1 certificate SHA-256 digest: 2f0bd6e30c766c18e83b72697e06b112dc352c1e8eca847833ab485d1683978d' "$f.signature.txt"
+            grep -Ex '(Signer #1|V2 Signer): certificate SHA-256 digest: 2f0bd6e30c766c18e83b72697e06b112dc352c1e8eca847833ab485d1683978d' "$f.signature.txt"
           done
       - name: Prepare signed in-place upgrade check
         shell: bash
