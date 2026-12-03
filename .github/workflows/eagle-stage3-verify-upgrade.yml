@@ -1,0 +1,96 @@
+name: EAGLE APK upgrade verification
+on:
+  push:
+    branches: ["verify/stage3-52f33815-upgrade"]
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  signed-upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Ignacio-Minimal-Core-APK
+          run-id: 47065863241
+          github-token: ${{ github.token }}
+          path: apks/stage2
+      - uses: actions/download-artifact@v4
+        with:
+          name: Ignacio-Minimal-Core-APK
+          run-id: 47105012696
+          github-token: ${{ github.token }}
+          path: apks/stage3-before
+      - uses: actions/download-artifact@v4
+        with:
+          name: Ignacio-Minimal-Core-APK
+          run-id: 47180883646
+          github-token: ${{ github.token }}
+          path: apks/stage3-after
+      - name: Verify exact three APKs and signing certificates
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c <<'CHECKSUMS'
+          5fbbae348433147015fc36ca04f29a5accd279039e7a7f84e6fde1dae880f4de  apks/stage2/app-debug.apk
+          491a8e2f75d255d5d5bb3ca7ff09033ceb747c56d0e6cb56684f10cdaddf3256  apks/stage3-before/app-debug.apk
+          aa823dde98ee547fc4f6927d761074515c3812269c5c22bf468b5ff9ceddb224  apks/stage3-after/app-debug.apk
+          CHECKSUMS
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)
+          for f in apks/*/*.apk; do
+            "$signer" verify --verbose --print-certs "$f" | tee "$f.signature.txt"
+            grep -Fx 'Signer #1 certificate SHA-256 digest: 2f0bd6e30c766c18e83b72697e06b112dc352c1e8eca847833ab485d1683978d' "$f.signature.txt"
+          done
+      - name: Prepare signed in-place upgrade check
+        shell: bash
+        run: |
+          cat > verify-upgrade.sh <<'SCRIPT'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          pkg=org.ignacio.aiagent
+          final_sha=aa823dde98ee547fc4f6927d761074515c3812269c5c22bf468b5ff9ceddb224
+          printf 'Device Android SDK: '
+          adb shell getprop ro.build.version.sdk
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          for old in stage2 stage3-before; do
+            echo "=== $old -> 52f33815 ==="
+            adb install "apks/$old/app-debug.apk" | tee install-old.txt
+            grep -Fx Success install-old.txt
+            adb shell run-as "$pkg" mkdir -p files
+            echo "EAGLE-UPGRADE-SAMPLE-$old" | adb shell run-as "$pkg" tee files/upgrade-proof.txt
+            original=$(adb shell run-as "$pkg" cat files/upgrade-proof.txt | tr -d '\r')
+            test "$original" = "EAGLE-UPGRADE-SAMPLE-$old"
+            adb install -r apks/stage3-after/app-debug.apk | tee install-new.txt
+            grep -Fx Success install-new.txt
+            test "$(adb shell run-as "$pkg" cat files/upgrade-proof.txt | tr -d '\r')" = "$original"
+            installed=$(adb shell pm path "$pkg" | tr -d '\r' | sed -n 's/^package://p')
+            adb pull "$installed" installed-after.apk
+            printf '%s  %s\n' "$final_sha" installed-after.apk | sha256sum -c
+            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$pkg" | tr -d '\r' | tee launch.txt
+            grep -E '^Status: ok$' launch.txt
+            echo "PASS: $old replaced in place, exact final APK installed, private synthetic data retained, app started."
+            adb uninstall "$pkg"
+          done
+          SCRIPT
+      - name: Grant KVM access
+        run: sudo chmod a+rw /dev/kvm
+      - name: Verify both upgrades on Android 15
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          script: bash -o pipefail -c 'bash verify-upgrade.sh | tee upgrade-evidence.txt'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: signed-upgrade-evidence
+          path: |
+            upgrade-evidence.txt
+            apks/*/*.signature.txt
+          if-no-files-found: error
