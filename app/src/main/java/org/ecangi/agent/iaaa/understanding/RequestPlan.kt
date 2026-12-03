@@ -25,13 +25,17 @@ internal data class RequestPlan(
     enum class Context { NONE, EARLIER, SAVED }
     enum class Authorization { NO_EXTERNAL_EXECUTION, REQUIRE_APPROVAL }
 
-    /** Closed list. Outward intents reach other people and always need his approval. */
-    enum class Intent(val tool: String? = null, val outward: Boolean = false) {
+    /**
+     * Closed list. [acts]: the goal reads, searches or changes something, so the turn is a PLAN (a calculation done
+     * in the reply is not). [outward]: it reaches other people and always needs his approval.
+     */
+    enum class Intent(val tool: String? = null, val acts: Boolean = false, val outward: Boolean = false) {
         EXPLAIN, DRAFT, REVISE, TRANSLATE, SUMMARIZE, COMPARE, FORMAT, EXTRACT, CORRECT, FOLLOW_UP, RECALL,
-        CLARIFY, CALCULATE("arithmetic"), RESEARCH("web_search"), READ_FILE("read_document"), READ_IMAGE,
-        CREATE_DOCUMENT("create_document"), SET_ALARM("set_alarm"), SET_TIMER("set_timer"),
-        SET_REMINDER("remind_at"), ADD_EVENT("add_calendar_event"), OPEN_APP, FIND_NEARBY("find_nearby"),
-        SEND_MESSAGE("compose_message", true), CALL("dial", true), SHARE_PHOTO("photos_share", true), OTHER
+        CLARIFY, CALCULATE("arithmetic"), RESEARCH("web_search", true), READ_FILE("read_document", true),
+        READ_IMAGE(null, true), CREATE_DOCUMENT("create_document", true), SET_ALARM("set_alarm", true),
+        SET_TIMER("set_timer", true), SET_REMINDER("remind_at", true), ADD_EVENT("add_calendar_event", true),
+        OPEN_APP(null, true), FIND_NEARBY("find_nearby", true), SEND_MESSAGE("compose_message", true, true),
+        CALL("dial", true, true), SHARE_PHOTO("photos_share", true, true), OTHER
     }
 
     /** Closed list of limits the owner can set. The planner may only use these codes. */

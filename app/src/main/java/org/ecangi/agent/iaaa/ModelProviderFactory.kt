@@ -31,7 +31,8 @@ object ModelProviderFactory {
     /** Tests set this to plan with a scripted model; otherwise a test model means no planner (null). */
     var plannerOverride: ((Context) -> LLMProvider?)? = null
     /** The model that plans each request before the answer (the same provider as chat; no new data destination). */
-    fun createPlanner(context: Context): LLMProvider? = plannerOverride?.invoke(context) ?: if (modelOverride != null) null else create(context)
+    fun createPlanner(context: Context): LLMProvider? = plannerOverride?.invoke(context) ?: if (modelOverride != null) null else
+        DeepSeekNativeProvider({ GroqKeyStore(context, "deepseek").read() }, client = client(context), temperature = 0.0)
 
     fun createReadWebTool(ledger: SourceLedger): NativeTool = readWebToolOverride?.invoke(ledger)
         ?: ReadWebPageNativeTool(ledger)

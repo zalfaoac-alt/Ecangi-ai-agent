@@ -28,10 +28,14 @@ internal object PlanGuard {
         val outward = steps.filter { it.intent.outward }
         var confirm = false
         if (outward.isNotEmpty()) {
-            val allowed = outward.all { s -> PhoneIntents.ownerAsked(s.intent.tool!!, PhoneIntents.Owner(ownerText)) }
             val mentioned = outward.any { s -> PhoneIntents.mentionsRequest(s.intent.tool!!, ownerText) }
             val refusedInWords = PhoneIntents.refusesOutward(ownerText)
-            confirm = allowed && plan.constraints.none { it in holdBack }
+            // A bare "yes"/"تمام" approves nothing new (audit Fahm-90 G06).
+            val bareYes = PhoneIntents.followUpAllowed(ownerText) && !mentioned
+            // CONFIRM only shows him an approval request; the send itself still waits for his approval button.
+            val wanted = plan.decision == Decision.CONFIRM ||
+                outward.all { s -> PhoneIntents.ownerAsked(s.intent.tool!!, PhoneIntents.Owner(ownerText)) }
+            confirm = wanted && !refusedInWords && !bareYes && plan.constraints.none { it in holdBack }
             if (!confirm) {
                 steps = steps.filterNot { it.intent.outward }
                 // A later correction ("send it… actually no, just draft it") is his answer; otherwise he must choose.
@@ -43,13 +47,15 @@ internal object PlanGuard {
             }
         }
         if (steps.isEmpty()) steps = listOf(RequestPlan.Step(Intent.CLARIFY, "request"))
-        val usesTools = steps.any { it.intent.tool != null && !it.intent.outward }
         decision = when {
-            decision == Decision.CLARIFY || steps.all { it.intent == Intent.CLARIFY } -> Decision.CLARIFY
+            decision == Decision.CLARIFY || steps.any { it.intent == Intent.CLARIFY } -> Decision.CLARIFY
             confirm -> Decision.CONFIRM
-            usesTools -> Decision.PLAN
+            steps.any { it.intent.acts } -> Decision.PLAN
             else -> Decision.ANSWER
         }
+        // A question first means nothing else is done yet: the plan is that one question.
+        if (decision == Decision.CLARIFY) steps = listOf(RequestPlan.Step(Intent.CLARIFY,
+            steps.firstOrNull { it.intent == Intent.CLARIFY }?.target ?: steps.first().target))
         val kept = plan.steps.indices.filter { plan.steps[it] in steps }
         val order = plan.order.mapNotNull { (a, b) ->
             val x = kept.indexOf(a); val y = kept.indexOf(b); if (x >= 0 && y >= 0) x to y else null }

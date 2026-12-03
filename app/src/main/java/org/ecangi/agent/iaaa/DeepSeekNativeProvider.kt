@@ -28,7 +28,9 @@ class DeepSeekNativeProvider(
     private val models: List<String> = DEFAULT_MODELS,
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS)
-        .callTimeout(120, TimeUnit.SECONDS).build()
+        .callTimeout(120, TimeUnit.SECONDS).build(),
+    /** Set for the request planner (0.0): the same message should get the same plan every time. */
+    private val temperature: Double? = null
 ) : LLMProvider {
     companion object {
         val DEFAULT_MODELS = listOf("deepseek-flash", "deepseek-chat")
@@ -78,6 +80,7 @@ class DeepSeekNativeProvider(
             if (key.isBlank()) throw DeepSeekKeyMissing()
             val body = JSONObject().put("model", model).put("messages", messages)
                 .put("max_tokens", 8192)
+            temperature?.let { body.put("temperature", it) }
             // Legacy names never think; the current name thinks by default, so it is switched off.
             if (model != "deepseek-chat") body.put("thinking", JSONObject().put("type", "disabled"))
             if (tools.length() > 0) {

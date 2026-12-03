@@ -20,7 +20,7 @@ class FahmLiveTest {
     @Test fun planEveryCaseThreeTimes() = runBlocking {
         val key = System.getenv("DEEPSEEK_API_KEY").orEmpty().trim()
         assumeTrue(System.getenv("FAHM_LIVE") == "1" && key.isNotBlank())
-        val planner = RequestPlanner(DeepSeekNativeProvider({ key }), timeoutMs = 60_000)
+        val planner = RequestPlanner(DeepSeekNativeProvider({ key }, temperature = 0.0), timeoutMs = 60_000)
         val out = File("build/fahm").apply { mkdirs() }
         for (set in listOf("inputs72", "inputs90")) {
             val rows = javaClass.classLoader!!.getResourceAsStream("fahm/$set.jsonl")!!.bufferedReader(Charsets.UTF_8)
