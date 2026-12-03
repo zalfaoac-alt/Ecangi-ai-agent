@@ -24,6 +24,7 @@ class OfficeFormatAdapter : FileFormatAdapter {
         private val SLIDE_ID = Regex("<p:sldId\\s[^>]*?r:id=\"([^\"]*)\"")
         private val REL = Regex("""<(?:\w+:)?Relationship(?=\s)[^>]*>""")
         private val ATTR = Regex("""\s([\w:.\-]+)\s*=\s*("([^"]*)"|'([^']*)')""")
+        private val DIMENSION = Regex("""<(?:\w+:)?dimension(?=\s)[^>]*>""")
         private val REF = Regex("""([A-Z]{1,3})([1-9]\d{0,6})""")
         private val ROW = Regex("""<(?:\w+:)?row(?=\s|/|>)([^>]*?)(?:/>|>(.*?)</(?:\w+:)?row>)""", RegexOption.DOT_MATCHES_ALL)
         private val ANY_FORMULA = Regex("""<f(?=\s|/|>)""")
@@ -78,7 +79,7 @@ class OfficeFormatAdapter : FileFormatAdapter {
             pieces(xml, "<si>", "</si>").map { si -> T.findAll(si).joinToString("") { unescape(it.groupValues[1]) } }
 
         private fun columnNumber(letters: String): Int = letters.fold(0) { n, c -> n * 26 + (c - 'A' + 1) }
-        private fun columnName(index: Int): String {
+        internal fun columnName(index: Int): String {
             var value = index
             val name = StringBuilder()
             while (value > 0) { value--; name.append(('A'.code + value % 26).toChar()); value /= 26 }
@@ -100,6 +101,9 @@ class OfficeFormatAdapter : FileFormatAdapter {
             val output = mutableListOf<String>()
             var used = 0
             var previousRow = 0
+            val declared = DIMENSION.find(xml)?.value?.let { attrs(it)["ref"] }?.substringAfterLast(':')?.let { REF.matchEntire(it) }
+            val width = declared?.groupValues?.get(1)?.let(::columnNumber)?.takeIf { it <= 16_384 }
+            val height = declared?.groupValues?.get(2)?.toIntOrNull()?.takeIf { it <= 1_048_576 }
             for (row in ROW.findAll(xml)) {
                 if (used >= limit) break
                 // A valid explicit row or cell reference wins. Compact ranges preserve blanks without expanding them.
@@ -146,9 +150,13 @@ class OfficeFormatAdapter : FileFormatAdapter {
                     add("$address=$expression$format")
                 }
                 if (rowCells.isEmpty()) add("blank")
+                else if (width != null && width > lastCol)
+                    add("${columnName(lastCol + 1)}$rowNumber:${columnName(width)}$rowNumber=blank")
                 output += line.toString().trimEnd(';')
                 used += line.length + 1
             }
+            if (used < limit && height != null && height > previousRow)
+                output += "Rows ${previousRow + 1}–$height: blank"
             return output
         }
 
@@ -201,7 +209,9 @@ class OfficeFormatAdapter : FileFormatAdapter {
 
     override fun supports(file: File): Boolean = file.extension.lowercase() in setOf("docx", "xlsx", "pptx")
 
-    override suspend fun extractText(file: File): String = ZipFile(file).use { zip ->
+    override suspend fun extractText(file: File): String = extractWithScope(file).text
+
+    override suspend fun extractWithScope(file: File): FileFormatAdapter.TextResult = ZipFile(file).use { zip ->
         var budget = TOTAL_LIMIT
         fun read(name: String): String? = zip.getEntry(name)?.let { e ->
             val bytes = zip.getInputStream(e).use { readCapped(it, minOf(PART_LIMIT, budget)) }
@@ -212,14 +222,22 @@ class OfficeFormatAdapter : FileFormatAdapter {
             .mapNotNull { n -> Regex("^${Regex.escape(prefix)}(\\d+)\\.xml$").find(n)?.let { it.groupValues[1].toInt() to n } }
             .sortedBy { it.first }.map { it.second }
         val out = StringBuilder()
-        fun add(s: String) { if (out.length < TEXT_LIMIT) out.append(s.take(TEXT_LIMIT - out.length)) }
+        var truncated = false
+        fun add(s: String) {
+            val room = (TEXT_LIMIT - out.length).coerceAtLeast(0)
+            if (s.length > room) truncated = true
+            if (room > 0) out.append(s.take(room))
+        }
         when (file.extension.lowercase()) {
             "docx" -> add(docxText(read("word/document.xml") ?: error("not a Word document")))
             "pptx" -> {
                 val map = read("ppt/_rels/presentation.xml.rels")?.let { rels(it, "ppt/") }.orEmpty()
                 val ordered = read("ppt/presentation.xml")?.let(::slideIds)?.mapNotNull { map[it] }.orEmpty()
                     .ifEmpty { numbered("ppt/slides/slide") }
-                ordered.forEachIndexed { i, n -> if (out.length < TEXT_LIMIT) add((if (i > 0) "\n\n" else "") + "Slide ${i + 1}:\n" + slideText(read(n).orEmpty())) }
+                ordered.forEachIndexed { i, n ->
+                    if (out.length >= TEXT_LIMIT) truncated = true
+                    else add((if (i > 0) "\n\n" else "") + "Slide ${i + 1}:\n" + slideText(read(n).orEmpty()))
+                }
             }
             else -> {
                 val shared = read("xl/sharedStrings.xml")?.let(::sharedStrings).orEmpty()
@@ -228,10 +246,12 @@ class OfficeFormatAdapter : FileFormatAdapter {
                 val named = read("xl/workbook.xml")?.let(::sheets).orEmpty().mapNotNull { (name, id) -> map[id]?.let { name to it } }
                 val list = named.ifEmpty { numbered("xl/worksheets/sheet").mapIndexed { i, n -> "${i + 1}" to n } }
                 list.forEachIndexed { i, (name, n) ->
-                    if (out.length < TEXT_LIMIT) add((if (i > 0) "\n\n" else "") + "Sheet: $name\n" + sheetRows(read(n).orEmpty(), shared, formats, TEXT_LIMIT - out.length).joinToString("\n"))
+                    if (out.length >= TEXT_LIMIT) truncated = true
+                    else add((if (i > 0) "\n\n" else "") + "Sheet: $name\n" +
+                        sheetRows(read(n).orEmpty(), shared, formats, TEXT_LIMIT - out.length + 1).joinToString("\n"))
                 }
             }
         }
-        out.toString()
+        FileFormatAdapter.TextResult(out.toString(), truncated, TEXT_LIMIT)
     }
 }

@@ -7,9 +7,10 @@ import java.nio.file.FileAlreadyExistsException
 internal class DocumentFiles(
     private val root: File,
     private val pdfWriter: (File, DocumentRequest, () -> Unit) -> Int,
-    private val pdfPages: (File) -> Int
+    private val pdfPages: (File) -> Int,
+    private val pdfText: ((File) -> String)? = null
 ) {
-    data class Receipt(val file: String, val bytes: Long, val sha256: String, val checks: List<String>)
+    data class Receipt(val file: String, val bytes: Long, val sha256: String, val checks: DocumentChecks.Verification)
 
     fun create(request: DocumentRequest, checkActive: () -> Unit = {}): Receipt {
         val dir = File(root, AUTHORED)
@@ -24,7 +25,7 @@ internal class DocumentFiles(
                 DocumentFormat.PDF -> pdfWriter(staging, request, checkActive)
                 else -> { staging.writeText(TextDocuments.content(request)); null }
             }
-            val checks = DocumentChecks.verify(request, staging, pages, pdfPages)
+            val checks = DocumentChecks.verify(request, staging, pages, pdfText, pdfPages)
             val proof = AtomicOutput.proof(staging, checkActive)
             val name = publish(dir, staging, stem(request.title), request.format.extension, checkActive)
             Receipt("$AUTHORED/$name", proof.bytes, proof.sha256, checks)

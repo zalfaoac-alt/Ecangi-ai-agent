@@ -40,6 +40,9 @@ class DocumentsAndroidTest {
                 val receipt = JSONObject(withContext(PhoneIntents.Owner("Create a $format document")) { tool.execute(args) })
                 assertTrue(receipt.toString(), receipt.getBoolean("saved"))
                 assertTrue(receipt.toString(), receipt.getBoolean("verified"))
+                assertTrue(receipt.toString(), receipt.getBoolean("structural_verified"))
+                assertTrue(receipt.toString(), receipt.getBoolean("content_verified"))
+                assertTrue(receipt.toString(), receipt.getJSONArray("content_checks").length() > 0)
                 val file = File(documents, receipt.getString("file")).also { created += it }
                 val uri = FileProvider.getUriForFile(app, app.packageName + ".files", file)
                 app.contentResolver.openInputStream(uri)!!.use { input ->

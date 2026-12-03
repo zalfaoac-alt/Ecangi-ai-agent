@@ -27,7 +27,10 @@ class PdfFormatAdapter : FileFormatAdapter {
         val scanned: List<Int>,
         val unread: List<Int>,
         val truncated: Boolean,
-        val visionStatus: String?
+        val visionStatus: String?,
+        val startPage: Int,
+        val examinedThroughPage: Int,
+        val firstTextCutPage: Int?
     ) {
         fun coverage(): JSONObject = JSONObject().put("total_pages", total)
             .put("text_pages", JSONArray(local)).put("ocr_pages", JSONArray(scanned))
@@ -35,11 +38,18 @@ class PdfFormatAdapter : FileFormatAdapter {
             .put("text_truncated", truncated)
             .also {
                 if (visionStatus != null) it.put("ocr_status", visionStatus)
-                if (total > MAX_PAGES) it.put("unread_after_page", MAX_PAGES)
+                if (visionStatus == null) it.put("ocr_status", if (scanned.isEmpty()) "not_needed" else "unverified")
+                it.put("start_page", startPage).put("examined_through_page", examinedThroughPage)
+                if (startPage > 1) it.put("unread_before_page", startPage)
+                if (total > examinedThroughPage) it.put("unread_after_page", examinedThroughPage)
+                if (firstTextCutPage != null) it.put("first_text_cut_page", firstTextCutPage)
+                val next = firstTextCutPage?.takeIf { page -> page > startPage }
+                    ?: (examinedThroughPage + 1).takeIf { page -> page <= total }
+                if (next != null) it.put("next_page", next)
             }
     }
 
-    internal suspend fun inspect(file: File, ocr: (suspend (Int) -> String?)?): Reading {
+    internal suspend fun inspect(file: File, ocr: (suspend (Int) -> String?)?, startPage: Int = 1): Reading {
         require(file.isFile) { "file not found: ${file.name}" }
         require(file.length() <= MAX_BYTES) { "file too large (max 20MB): ${file.length()} bytes" }
         val local = mutableListOf<Int>()
@@ -47,13 +57,17 @@ class PdfFormatAdapter : FileFormatAdapter {
         val unread = mutableListOf<Int>()
         val text = StringBuilder()
         var truncated = false
+        var firstTextCutPage: Int? = null
+        var examined = startPage - 1
         var attempts = 0
         var visionStatus: String? = null
         val total = PDDocument.load(file).use { document ->
             val count = document.numberOfPages
-            for (index in 0 until minOf(count, MAX_PAGES)) {
+            require(startPage in 1..maxOf(1, count)) { "start_page out of range" }
+            for (index in startPage - 1 until minOf(count, startPage - 1 + MAX_PAGES)) {
                 currentCoroutineContext().ensureActive()
                 val number = index + 1
+                examined = number
                 val page = PageText()
                 SinglePageText(document.getPage(index)).writeText(document, page)
                 val localText = page.text.toString()
@@ -81,13 +95,17 @@ class PdfFormatAdapter : FileFormatAdapter {
                     val label = if (number in scanned) "Page $number / OCR (unverified)" else "Page $number"
                     val section = "\n[$label]\n$content"
                     val room = TEXT_LIMIT - text.length
-                    if (section.length > room) truncated = true
+                    if (section.length > room || page.truncated) {
+                        truncated = true
+                        if (firstTextCutPage == null) firstTextCutPage = number
+                    }
                     text.append(section.take(room))
+                    if (truncated && text.length >= TEXT_LIMIT) break
                 }
             }
             count
         }
-        return Reading(text.toString().trim(), total, local, scanned, unread, truncated, visionStatus)
+        return Reading(text.toString().trim(), total, local, scanned, unread, truncated, visionStatus, startPage, examined, firstTextCutPage)
     }
 
     /** Process just the selected page using PDFBox's page-level API instead of traversing the tree per page. */

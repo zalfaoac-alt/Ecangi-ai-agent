@@ -103,6 +103,13 @@ internal object DocumentPdfWriter {
         return count
     }
 
+    fun readText(context: android.content.Context, file: File): String {
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context.applicationContext)
+        return com.tom_roush.pdfbox.pdmodel.PDDocument.load(file).use { document ->
+            com.tom_roush.pdfbox.text.PDFTextStripper().getText(document)
+        }
+    }
+
     fun pageCount(file: File): Int {
         // PdfRenderer owns the descriptor after construction succeeds.
         val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)

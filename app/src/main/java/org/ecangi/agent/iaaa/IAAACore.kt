@@ -36,7 +36,6 @@ interface ToolAuthorization {
 class DenyAllAuthorizations : ToolAuthorization {
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject) = false
 }
-
 class NativeToolOrchestrator(
     private val provider: LLMProvider,
     tools: List<NativeTool>,
@@ -223,7 +222,7 @@ class NativeToolOrchestrator(
                 val outputLimit = if (call.name == "read_web_page") 64_000 else 8_000
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.id)
                     .put("content", JSONObject().put("success", record.success)
-                        .put("output", record.output.take(outputLimit)).toString()))
+                        .put("output", if (call.name == "read_document") record.output else record.output.take(outputLimit)).toString()))
             }
         }
         return finishAtLimit(messages, observations, maxRounds, "Research reached its tool-round limit", prompt, requireTool == null || requiredSucceeded)
@@ -290,6 +289,7 @@ class NativeToolOrchestrator(
         return try {
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
+            if (call.name == "read_document") org.ecangi.agent.iaaa.tools.capDocumentWindow(args)
             ToolExecutionRecord(call.id, call.name, true, tool.execute(args))
         } catch (e: CancellationException) {
             throw e

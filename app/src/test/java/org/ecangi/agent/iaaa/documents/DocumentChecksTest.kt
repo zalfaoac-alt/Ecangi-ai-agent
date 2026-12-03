@@ -38,4 +38,48 @@ class DocumentChecksTest {
         file.writeText("Not PDF")
         assertThrows(IllegalArgumentException::class.java) { DocumentChecks.verify(parseBlocks("pdf"), file, 2) { 2 } }
     }
+    @Test fun aWellFormedDocumentWithChangedValuesFailsContentVerification() {
+        val csv = tmp.newFile()
+        val csvRequest = parseTable("csv")
+        csv.writeText(TextDocuments.content(csvRequest).replaceFirst(Regex("""[^,\r\n]+"""), "Different"))
+        assertThrows(IllegalArgumentException::class.java) { DocumentChecks.verify(csvRequest, csv, null) { 0 } }
+        val jsonRequest = parseBlocks("json")
+        val json = tmp.newFile().apply { writeText(org.json.JSONObject(TextDocuments.content(jsonRequest))
+            .put("content", org.json.JSONObject("""{"blocks":[{"type":"paragraph","text":"different"}]}""")).toString()) }
+        assertThrows(IllegalArgumentException::class.java) { DocumentChecks.verify(jsonRequest, json, null) { 0 } }
+        for ((format, part) in listOf("docx" to "word/document.xml", "xlsx" to "xl/worksheets/sheet1.xml")) {
+            val request = if (format == "docx") parseBlocks(format) else parseTable(format)
+            val original = tmp.newFile()
+            OoxmlDocuments.write(request, original)
+            assertTrue(DocumentChecks.verify(request, original, null) { 0 }.contentVerified)
+            val altered = tmp.newFile()
+            java.util.zip.ZipFile(original).use { zip ->
+                ZipOutputStream(altered.outputStream()).use { out ->
+                    zip.entries().asSequence().forEach { entry ->
+                        out.putNextEntry(ZipEntry(entry.name))
+                        var body = zip.getInputStream(entry).bufferedReader().use { it.readText() }
+                        if (entry.name == part) body = if (format == "docx")
+                            body.replaceFirst(Regex(""">[^<]+</w:t>"""), ">Tampered</w:t>")
+                        else body.replaceFirst("""r="B2"""", """r="C2"""")
+                        out.write(body.toByteArray())
+                        out.closeEntry()
+                    }
+                }
+            }
+            assertThrows(format, IllegalArgumentException::class.java) { DocumentChecks.verify(request, altered, null) { 0 } }
+        }
+    }
+
+    @Test fun pdfPageCountDoesNotProveTheActualText() {
+        val request = parseBlocks("pdf")
+        val file = tmp.newFile().apply { writeText("%PDF-1.7") }
+        val structuralOnly = DocumentChecks.verify(request, file, 1) { 1 }
+        assertFalse(structuralOnly.contentVerified)
+        assertTrue(structuralOnly.structural.isNotEmpty())
+        assertThrows(IllegalArgumentException::class.java) {
+            DocumentChecks.verify(request, file, 1, pdfText = { "wrong text" }) { 1 }
+        }
+        val expected = DocumentPdfWriter.paragraphs(request).joinToString("\n") { it.text }
+        assertTrue(DocumentChecks.verify(request, file, 1, pdfText = { expected }) { 1 }.contentVerified)
+    }
 }

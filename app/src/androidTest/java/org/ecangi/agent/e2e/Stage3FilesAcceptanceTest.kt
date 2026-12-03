@@ -3,6 +3,13 @@ package org.ecangi.agent.e2e
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.ImageAnalysisIssue
+import org.ecangi.agent.cleanv2.VisionImage
 import org.ecangi.agent.iaaa.SaveToFileNativeTool
 import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
 import org.json.JSONObject
@@ -65,6 +72,93 @@ class Stage3FilesAcceptanceTest {
             assertTrue(result, result.contains("Rows 1–6: blank"))
             assertTrue(result, result.contains("B7=\"123\"; C7:C7=blank; D7=blank; E7:E7=blank; F7=formula=\"B7*2\", cached=\"246\""))
         } finally { folder.deleteRecursively() }
+        Unit
+    }
+    @Test fun AndroidReaderReportsWhatWasReturnedAndHowToContinue() = runBlocking {
+        val folder = File(context.cacheDir, "coverage-" + UUID.randomUUID()).apply { check(mkdirs()) }
+        try {
+            val input = "a".repeat(23_999) + "😀" + "Z".repeat(2000)
+            val file = File(folder, "large.txt").apply { writeText(input) }
+            val tool = ReadDocumentNativeTool(folder)
+            val args = JSONObject().put("filename", file.name).put("max_chars", 24_000)
+            val first = JSONObject(tool.execute(args))
+            val scope = first.getJSONObject("coverage")
+            assertEquals(23_999, scope.getInt("next_offset"))
+            assertEquals(input.length, scope.getInt("total_chars"))
+            assertEquals(2002, scope.getInt("remaining_chars"))
+            assertFalse(scope.getBoolean("complete_document"))
+            val next = JSONObject(tool.execute(args.put("offset", scope.getInt("next_offset"))))
+            assertEquals(input, first.getString("text") + next.getString("text"))
+            assertEquals(0, next.getJSONObject("coverage").getInt("remaining_chars"))
+        } finally { folder.deleteRecursively() }
+        Unit
+    }
+
+    @Test fun AndroidImagePathHandlesLargeCorruptUnsupportedAndSendFailureWithoutLeakingBitmap() = runBlocking {
+        val folder = File(context.cacheDir, "images-" + UUID.randomUUID()).apply { check(mkdirs()) }
+        try {
+            val photo = File(folder, "large.png")
+            val large = android.graphics.Bitmap.createBitmap(3600, 2160, android.graphics.Bitmap.Config.ARGB_8888)
+            try {
+                large.eraseColor(android.graphics.Color.BLUE)
+                photo.outputStream().use { assertTrue(large.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
+            } finally { large.recycle() }
+            val obs = VisionImage.analyze(photo, "synthetic offline") { jpeg, _ ->
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                val first = jpeg.single()
+                android.graphics.BitmapFactory.decodeByteArray(first, 0, first.size, bounds)
+                assertEquals(1600, bounds.outWidth)
+                assertEquals(960, bounds.outHeight)
+                "offline image observation"
+            }
+            assertEquals("offline image observation", obs)
+            var used: android.graphics.Bitmap? = null
+            val failedDecodeConsumer = runCatching { VisionImage.withDecoded(photo) {
+                used = it
+                throw java.io.IOException("test consumer failure")
+            } }
+            assertTrue(failedDecodeConsumer.isFailure)
+            assertTrue(requireNotNull(used).isRecycled)
+
+            val corrupt = File(folder, "corrupt.jpg").apply { writeText("not an image") }
+            val unsupported = File(folder, "unsupported.gif").apply { writeText("not sent") }
+            val oversized = File(folder, "oversized.jpg")
+            java.io.RandomAccessFile(oversized, "rw").use { it.setLength(20L * 1024 * 1024 + 1) }
+            for ((source, reason) in listOf(corrupt to ImageAnalysisIssue.Reason.CORRUPT,
+                unsupported to ImageAnalysisIssue.Reason.UNSUPPORTED, oversized to ImageAnalysisIssue.Reason.TOO_LARGE)) {
+                val err = runCatching { VisionImage.analyze(source, "test") { _, _ -> error("must not send") } }.exceptionOrNull()
+                assertEquals(reason, (err as? ImageAnalysisIssue)?.reason)
+            }
+            val err = runCatching { VisionImage.analyze(photo, "offline failure") { _, _ -> throw java.io.IOException("unavailable") } }
+                .exceptionOrNull()
+            assertEquals(ImageAnalysisIssue.Reason.SEND_FAILED, (err as? ImageAnalysisIssue)?.reason)
+        } finally { folder.deleteRecursively() }
+        Unit
+    }
+
+    @Test fun cancellingAnAndroidImageSendDropsItsLateResponse() = runBlocking {
+        val file = File.createTempFile("vision-cancel-", ".jpg", context.cacheDir)
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        try {
+            val photo = android.graphics.Bitmap.createBitmap(32, 32, android.graphics.Bitmap.Config.ARGB_8888)
+            try { file.outputStream().use { photo.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) } }
+            finally { photo.recycle() }
+            var published = false
+            val request = async {
+                VisionImage.analyze(file, "cancel this fixture") { _, _ ->
+                    withContext(NonCancellable) { started.complete(Unit); release.await(); "late analysis" }
+                }
+                published = true
+            }
+            try {
+                kotlinx.coroutines.withTimeout(4000) { started.await() }
+                request.cancel()
+                release.complete(Unit)
+                try { request.await(); fail("not cancelled") } catch (_: CancellationException) { }
+                assertFalse(published)
+            } finally { release.complete(Unit); request.cancel(); request.join() }
+        } finally { file.delete() }
         Unit
     }
 }
