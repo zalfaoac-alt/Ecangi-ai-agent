@@ -146,7 +146,7 @@ internal class LiveEagleOwnerUi(
         check(coreActive() && !ScreenPolicy.stopped.get())
         android.util.Log.i("EagleLive", "CORE_STARTED")
         val memory = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
-        val approvals = SessionToolApproval({ DocumentsModule.approvalPreview(it) }) { args -> forgetPreview(memory, args) }
+        val approvals = SessionToolApproval(toolLookup = { DocumentsModule.approvalPreview(it) }, describeForget = { args -> forgetPreview(memory, args) })
         val audit = VoiceApprovalAudit(context, approvals, question)
         val watcher = launch {
             approvals.pending.collectLatest { pending ->

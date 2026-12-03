@@ -77,7 +77,7 @@ fun CleanChatScreen() {
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
     val memory = remember(context) { MemoryProvider.getOrInit {
         File(context.filesDir, "sovereign_memory.json") } }
-    val approvals = remember { SessionToolApproval({ org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) }) { args -> forgetPreview(memory, args) } }
+    val approvals = remember { SessionToolApproval(toolLookup = { org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) }, describeForget = { args -> forgetPreview(memory, args) }) }
     val pending by approvals.pending.collectAsState()
     val ttsManager = remember(context) { TtsManager(context) }
     DisposableEffect(ttsManager) { onDispose { stopController.stopAll(); ttsManager.shutdown() } }
