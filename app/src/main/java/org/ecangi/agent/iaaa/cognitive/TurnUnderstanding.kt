@@ -167,8 +167,9 @@ internal object TurnUnderstanding {
             question, prompt.startsWith("User question: "), previousWasResearch(context), scope)
 
     /** The separate research engine must honor a local drafting or explanation intent, too. */
-    fun shouldRunDeepResearch(question: String): Boolean = DeepAnalysis.isDeep(question) && !GoalPlanner.understandsMultigoal(question) &&
-        resolve(question, false, false, false).route == Route.RESEARCH
+    fun shouldRunDeepResearch(question: String): Boolean =
+        DeepAnalysis.isDeep(question) && !GoalPlanner.understandsMultigoal(question) &&
+            resolvePrompt(question, false, emptyList(), EvidenceScope.resolve(question)).route == Route.RESEARCH
 
     fun deepSystem(question: String, system: JSONArray): JSONArray =
         if (EvidenceScope.resolve(question) == EvidenceScope.SUPPLIED || shouldRunDeepResearch(question))

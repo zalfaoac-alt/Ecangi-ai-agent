@@ -62,6 +62,7 @@ class TurnUnderstandingTest {
         assertTrue(TurnUnderstanding.shouldRunDeepResearch("Study the current evidence on insulation demand."))
         val supplied = "Analyse only the supplied table A, B, C."
         assertFalse(TurnUnderstanding.shouldRunDeepResearch(supplied))
+        assertFalse(TurnUnderstanding.shouldRunDeepResearch("حلل فوائد إعادة التدوير. لا تفتّش."))
         assertEquals(1, TurnUnderstanding.deepSystem(supplied, JSONArray()).length())
     }
 

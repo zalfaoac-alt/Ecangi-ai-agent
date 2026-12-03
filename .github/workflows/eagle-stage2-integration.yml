@@ -1,7 +1,7 @@
 name: Eagle Unified Phase 2 (Android)
 on:
   push:
-    branches: ["phase8/stage2-integration-dot"]
+    branches: ["phase8/stage2-integration-dot", "phase8/four-stage-repair-dot"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,6 +9,10 @@ jobs:
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -20,10 +24,10 @@ jobs:
           gradle-version: "8.9"
       - name: Grant KVM access
         run: sudo chmod a+rw /dev/kvm
-      - name: Run unified Phase 2 acceptance on Android 34
+      - name: Run unified Phase 2 acceptance on Android API ${{ matrix.api }}
         uses: ReactiveCircus/android-emulator-runner@v2.38.0
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
@@ -55,7 +59,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: unified-stage2-android-junit
+          name: unified-stage2-android-${{ matrix.api }}-junit
           path: app/build/outputs/androidTest-results/connected/
           if-no-files-found: error
           retention-days: 14

@@ -21,7 +21,7 @@ object StepVerifier {
                        val evidence: String = "", val requested: Int? = null, val done: Int? = null) {
         constructor(ok: Boolean, reason: String) : this(if (ok) Status.VERIFIED else Status.FAILED, reason)
         constructor(ok: Boolean, reason: String, failure: Failure) : this(if (ok) Status.VERIFIED else Status.FAILED, reason, failure)
-        val ok get() = status != Status.FAILED
+        val ok get() = verified
         val verified get() = status == Status.VERIFIED
     }
 

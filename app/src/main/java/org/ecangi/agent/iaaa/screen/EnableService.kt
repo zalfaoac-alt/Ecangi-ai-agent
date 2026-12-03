@@ -3,7 +3,7 @@ package org.ecangi.agent.iaaa.screen
 /**
  * The owner's Stop is lifted only by his own direct order: the long press on ▶, or the words «فعّل الخدمة»
  * (by voice Eagle first asks «بدك فعّل الخدمة؟» and waits for his yes, so a TV or another person cannot do it).
- * A new question while stopped gets a normal answer; nothing on the phone runs until he enables it.
+ * Only the local resume command is handled while stopped; new model or tool work waits for owner resumption.
  */
 object EnableService {
     private const val NAME = "(?:(?:يا\\s+)?(?:إيجل|ايجل|إيغل|ايغل|نسر|eagle)[\\s،,]*)?"

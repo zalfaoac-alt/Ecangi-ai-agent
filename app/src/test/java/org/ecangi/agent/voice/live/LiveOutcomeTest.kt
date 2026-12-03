@@ -31,6 +31,16 @@ class LiveOutcomeTest {
         assertTrue(LiveOutcome.failed(AgentAnswer("x", listOf(record), 1), prompt))
     }
 
+    @Test fun structuralSaveAndPartialCopyNeitherProveSuccess() {
+        val receipts = listOf(
+            ToolExecutionRecord("1", "save_to_file", true,
+                """{"saved":true,"readBack":true,"bytes":42,"filename":"x.pdf","verification":"structural"}"""),
+            ToolExecutionRecord("2", "photos_copy", true, """{"copied":2,"requested":5}""")
+        )
+        receipts.forEach { assertFalse(LiveOutcome.verifiedSuccess(it)) }
+        assertTrue(LiveOutcome.failed(AgentAnswer("x", receipts, 1), prompt))
+    }
+
     @Test fun recoveredDuplicateAfterVerifiedReadIsNotFailed() {
         val steps = listOf(
             ToolExecutionRecord("1", "web_search", true, goodSearch),

@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets
 /** Bounded append-only JSONL. No arguments, payloads, or external content are recorded. */
 class ModuleAuditLog(private val file: File, private val maxBytes: Int = 262_144,
                      private val clock: () -> Long = System::currentTimeMillis) {
-    enum class Outcome { SUCCESS, DENIED, FAILED }
+    enum class Outcome { SUCCESS, EXECUTED, PARTIAL, DENIED, FAILED }
     data class Entry(val time: Long, val module: String, val action: String, val result: Outcome)
     init { require(maxBytes >= 128) }
 

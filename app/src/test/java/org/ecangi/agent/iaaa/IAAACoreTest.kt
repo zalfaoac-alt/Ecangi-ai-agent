@@ -205,6 +205,22 @@ class IAAACoreTest {
         }
     }
 
+    @Test fun requiredReadWithAnUnverifiedReceiptCannotSatisfyRequirement() = runBlocking {
+        val calls = mutableListOf<String>()
+        val probe = recordingTool("read_probe", """{"ok":true}""", calls)
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("read", "read_probe", "{}"))),
+            ModelTurn("The job is done")
+        ))
+        val failure = runCatching {
+            core(provider, listOf(probe), mapOf("read_probe" to ToolPermission.READ_ONLY))
+                .run("Read the sample", requireTool = "read_probe")
+        }.exceptionOrNull()
+        assertEquals(listOf("read_probe"), calls)
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().contains("not verified"))
+    }
+
     @Test fun malformedArgumentsFailClosedAndAreReportedToModel() = runBlocking {
         val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(
             NativeToolCall("bad", "arithmetic", "{bad"))), ModelTurn("Tool failed")))

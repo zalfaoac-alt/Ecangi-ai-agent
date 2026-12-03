@@ -69,6 +69,18 @@ class ScreenPolicyTest {
         ScreenPolicy.resume()
     }
 
+    @Test fun stoppedRequestCannotEnterItsBodyAndResumeAllowsNewWork() = runBlocking {
+        var entered = false
+        ScreenPolicy.stopAll()
+        try {
+            val failure = runCatching { ScreenPolicy.stoppable { entered = true } }.exceptionOrNull()
+            assertTrue(failure is CancellationException)
+            assertFalse(entered)
+        } finally { ScreenPolicy.resume() }
+        ScreenPolicy.stoppable { entered = true }
+        assertTrue(entered)
+    }
+
     @Test fun stoppableReturnsTheResultWhenNotStopped() = runBlocking {
         assertEquals(42, ScreenPolicy.stoppable { 42 })
     }

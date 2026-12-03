@@ -1,7 +1,7 @@
 name: EAGLE blind understanding baseline
 on:
   push:
-    branches: ["verify/fahm90-baseline-52f33815", "phase8/stage4-understanding-dot"]
+    branches: ["verify/fahm90-baseline-52f33815", "phase8/stage4-understanding-dot", "phase8/four-stage-repair-dot"]
   workflow_dispatch:
 permissions:
   contents: read

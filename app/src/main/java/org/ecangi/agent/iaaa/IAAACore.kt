@@ -117,7 +117,7 @@ class NativeToolOrchestrator(
             }
             if (reply.finishReason == "length") {
                 if (requireTool != null && !requiredSucceeded)
-                    throw IllegalStateException("Required tool was not executed: $requireTool")
+                    throw IllegalStateException("Required tool result was not verified: $requireTool")
                 val shorter = JSONArray(messages.toString()).put(JSONObject().put("role", "user")
                     .put("content", if (envelopeMode) ChatPrompts.truncatedRetry() else IAAAPrompts.truncatedReply()))
                 val revision = try { provider.complete(shorter, JSONArray(), "none") }
@@ -131,7 +131,7 @@ class NativeToolOrchestrator(
             }
             if (reply.toolCalls.isEmpty()) {
                 if (requireTool != null && !requiredSucceeded) {
-                    throw IllegalStateException("Required tool was not executed: $requireTool")
+                    throw IllegalStateException("Required tool result was not verified: $requireTool")
                 }
                 val text = reply.content?.trim().orEmpty()
                 if (text.isEmpty()) return ProviderFailure.answer(prompt, round, ProviderFailure.Kind.EMPTY)
@@ -218,7 +218,7 @@ class NativeToolOrchestrator(
                 totalToolCalls++
                 observations.add(record)
                 policy.observe(call.name, record)
-                if (call.name == requireTool && StepVerifier.verify(call.name, record.success, record.output).ok) requiredSucceeded = true
+                if (call.name == requireTool && StepVerifier.verify(call.name, record.success, record.output).verified) requiredSucceeded = true
                 val outputLimit = if (call.name == "read_web_page") 64_000 else 8_000
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.id)
                     .put("content", JSONObject().put("success", record.success)
@@ -266,7 +266,7 @@ class NativeToolOrchestrator(
         val registry = activeModules()
         val owner = registry?.ownerOfTool(call.name)
         val record = executeAuthorizedTool(call, policy)
-        if (owner != null) registry.recordToolAction(owner, StepVerifier.verify(call.name, record.success, record.output).ok,
+        if (owner != null) registry.recordToolVerdict(owner, StepVerifier.verify(call.name, record.success, record.output),
             denied = record.output in setOf("FORBIDDEN", "UNKNOWN_TOOL", "MODULE_DISABLED",
                 "APPROVAL_REQUIRED_OR_DENIED", ActionPolicy.URL_NOT_ALLOWED) || org.ecangi.agent.iaaa.governance.ActionGate.isRefusal(record.output))
         return record

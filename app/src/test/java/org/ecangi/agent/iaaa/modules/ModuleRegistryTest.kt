@@ -33,6 +33,18 @@ class ModuleRegistryTest {
             cancelTag = { cancelled.add(it) }, permissionGranted = grants) to folder
     }
 
+    @Test fun toolAuditDistinguishesVerifiedPartialUncheckedAndDenied() {
+        val (registry, dir) = fixture()
+        val verifier = org.ecangi.agent.iaaa.execution.StepVerifier
+        registry.recordToolVerdict("test-module", verifier.verify("arithmetic", true, """{"result":7}"""), false)
+        registry.recordToolVerdict("test-module", verifier.verify("photos_copy", true, """{"copied":1,"requested":3}"""), false)
+        registry.recordToolVerdict("test-module", verifier.verify("read_probe", true, """{"ok":true}"""), false)
+        registry.recordToolVerdict("test-module", verifier.verify("read_probe", false, "denied"), true)
+        assertEquals(listOf(ModuleAuditLog.Outcome.SUCCESS, ModuleAuditLog.Outcome.PARTIAL,
+            ModuleAuditLog.Outcome.EXECUTED, ModuleAuditLog.Outcome.DENIED),
+            ModuleAuditLog(java.io.File(dir, "audit.jsonl")).read().map { it.result })
+    }
+
     @Test fun modulesAreDisabledByDefaultAndExposeNoTools() {
         val (registry, _) = fixture()
         registry.register(FakeModule())

@@ -27,6 +27,7 @@ class StepVerifierContractTest {
     @Test fun aPartialResultReportsWhatWasDoneOfWhatWasAsked() {
         val v = StepVerifier.verify("photos_copy", true, """{"requested":5,"copied":2}""")
         assertEquals(StepVerifier.Status.PARTIAL, v.status)
+        assertTrue(!v.ok)
         assertEquals(StepVerifier.Failure.PARTIAL, v.failure)
         assertEquals(5, v.requested); assertEquals(2, v.done)
     }

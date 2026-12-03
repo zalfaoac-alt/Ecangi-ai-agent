@@ -13,7 +13,7 @@ import org.ecangi.agent.iaaa.execution.StepVerifier
 internal object LiveOutcome {
     /** A tool step counts as success only when the verifier agrees, not when execute() merely returned. */
     fun verifiedSuccess(record: ToolExecutionRecord): Boolean =
-        record.success && StepVerifier.verify(record.name, true, record.output).ok
+        StepVerifier.verify(record.name, record.success, record.output).verified
 
     /**
      * Failed when the provider gave no answer, the answer was cut off, or tools ran but none was verified.

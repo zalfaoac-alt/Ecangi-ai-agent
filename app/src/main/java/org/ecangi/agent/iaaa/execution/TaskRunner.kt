@@ -138,7 +138,8 @@ object TaskRunner {
         } catch (e: Exception) { false to "TOOL_FAILED:${e.javaClass.simpleName}: ${e.message.orEmpty()}" }
 
         val verdict = StepVerifier.verify(step.tool, success, output)
-        if (verdict.ok) {
+        // Persist receipts for partial or unchecked work too; recording an effect is not a success verdict.
+        if (verdict.status != StepVerifier.Status.FAILED) {
             val last = started.next + 1 >= started.steps.size
             store.apply(id, if (verdict.status == StepVerifier.Status.PARTIAL) Event.GIVE_UP else if (last) Event.ALL_DONE else Event.STEP_DONE, verdict.reason, guard = { it.lease == workerId && !stopRequested() }) { t ->
                 t.copy(lease = null, next = t.next + 1, steps = t.steps.mapIndexed { i, s ->

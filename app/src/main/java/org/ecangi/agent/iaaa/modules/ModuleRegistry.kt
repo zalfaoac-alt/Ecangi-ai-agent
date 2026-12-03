@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.modules
 
+import org.ecangi.agent.iaaa.execution.StepVerifier
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.work.WorkManager
@@ -109,6 +110,15 @@ class ModuleRegistry(
             success -> ModuleAuditLog.Outcome.SUCCESS
             else -> ModuleAuditLog.Outcome.FAILED
         })
+    }
+    fun recordToolVerdict(moduleId: String, verdict: StepVerifier.Verdict, denied: Boolean) {
+        val outcome = if (denied) ModuleAuditLog.Outcome.DENIED else when (verdict.status) {
+            StepVerifier.Status.VERIFIED -> ModuleAuditLog.Outcome.SUCCESS
+            StepVerifier.Status.EXECUTED -> ModuleAuditLog.Outcome.EXECUTED
+            StepVerifier.Status.PARTIAL -> ModuleAuditLog.Outcome.PARTIAL
+            StepVerifier.Status.FAILED -> ModuleAuditLog.Outcome.FAILED
+        }
+        audit.append(moduleId, "tool", outcome)
     }
     /** Every module tool passes the central ActionGate (Stop, presence, kind of action, the owner's words) before it runs. */
     /** Built once per tool: the orchestrator compares tool identity between lookups, so it must stay the same object. */
