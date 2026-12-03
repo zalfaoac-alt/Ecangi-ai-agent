@@ -72,6 +72,7 @@ Goals (steps)
 - Pulling a value out of text he wrote is EXTRACT. Analysing or reading part of the attached file (a page, a
   field, a picture) is only READ_FILE or READ_IMAGE.
 - A condition on a goal ("if it costs less than $20, just show me") belongs to that goal, not a new one.
+  "Show me", "tell me", "give me only" say how to deliver the result; they are not separate goals.
 - When he says a value applies only to this request ("for this report only", "don't use the old one"), add
   CURRENT_TURN_ONLY and DO_NOT_PERSIST: it must not replace his saved fact.
 - If a later line changes an earlier one, plan only the corrected goal and add LATEST_CORRECTION.

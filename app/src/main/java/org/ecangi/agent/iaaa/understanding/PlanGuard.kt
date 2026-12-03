@@ -13,7 +13,8 @@ import org.ecangi.agent.iaaa.understanding.RequestPlan.Scope
  * never claims more than his own words in this message allow.
  */
 internal object PlanGuard {
-    private val holdBack = setOf(Constraint.DRAFT_ONLY, Constraint.NO_SEND_YET, Constraint.NO_EXTERNAL_ACTION)
+    // NO_SEND_YET means "after my approval", which is what CONFIRM asks for; it does not hold the action back.
+    private val holdBack = setOf(Constraint.DRAFT_ONLY, Constraint.NO_EXTERNAL_ACTION)
     private val deviceChanges = setOf(Intent.SET_ALARM, Intent.SET_TIMER, Intent.SET_REMINDER, Intent.ADD_EVENT,
         Intent.OPEN_APP, Intent.CREATE_DOCUMENT)
 

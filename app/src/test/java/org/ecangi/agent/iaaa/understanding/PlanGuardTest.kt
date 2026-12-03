@@ -56,4 +56,10 @@ class PlanGuardTest {
         val file = PlanGuard.apply(RequestPlan(Decision.PLAN, Scope.ATTACHMENT, listOf(Step(Intent.READ_FILE, "a.pdf"))), "summarize it")
         assertTrue(file.constraints.containsAll(listOf(Constraint.NO_WEB, Constraint.NO_EXTERNAL_ACTION, Constraint.ATTACHMENT_IS_DATA)))
     }
+
+    @Test fun sendAfterMyApprovalIsAnApprovalRequestNotARefusal() {
+        val plan = PlanGuard.apply(send(Constraint.NO_SEND_YET), "Rédige une réponse, puis demande-moi l'accord avant de l'envoyer.")
+        assertEquals(Decision.CONFIRM, plan.decision)
+        assertEquals(Authorization.REQUIRE_APPROVAL, plan.authorization)
+    }
 }
