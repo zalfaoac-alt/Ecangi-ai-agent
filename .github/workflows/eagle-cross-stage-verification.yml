@@ -1,0 +1,71 @@
+name: EAGLE four-stage cross verification
+on:
+  push:
+    branches: ["verify/eagle-four-stage-1ae473d4"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Require exact product parent and an audit-workflow-only change
+        run: |
+          test "$(git rev-parse HEAD^)" = 1ae473d4117d2ad2dc70f9c4b6cf3fc4eb7a202f
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/eagle-cross-stage-verification.yml
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Grant KVM access
+        run: sudo chmod a+rw /dev/kvm
+      - name: Run unified Phase 2 acceptance on Android API ${{ matrix.api }}
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disk-size: 4096M
+          script: gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class='org.ecangi.agent.e2e.UnifiedStage2AcceptanceTest,org.ecangi.agent.e2e.ChatEndToEndTest#lateAnswerArrivingAfterStopIsNeverShown,org.ecangi.agent.e2e.ChatEndToEndTest#globalStopButtonCancelsPendingAnswerAndPersistsUntilOwnerResumes,org.ecangi.agent.e2e.ChatEndToEndTest#denyingTaskInPanelPostsCancellationNotice' --stacktrace
+      - name: Require zero missing or skipped acceptance cases
+        run: |
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          expected = {"workManagerPersistsStopBetweenResearchCheckpointsAndPostsPrivateNotice",
+                      "cancellationPreservesAnAppliedWriteWithoutReplayingOrContinuing",
+                      "workerPostsFinalFailureApprovalAndInterruptedWriteNotices",
+                      "lateAnswerArrivingAfterStopIsNeverShown",
+                      "globalStopButtonCancelsPendingAnswerAndPersistsUntilOwnerResumes",
+                      "denyingTaskInPanelPostsCancellationNotice"}
+          observed = set()
+          for file in pathlib.Path("app/build/outputs/androidTest-results/connected").rglob("*.xml"):
+              for c in ET.parse(file).getroot().iter("testcase"):
+                  n = c.get("name")
+                  if n not in expected:
+                      continue
+                  assert n not in observed and not any(x.tag in {"failure","error","skipped"} for x in c), n
+                  observed.add(n)
+          assert observed == expected, f"Missing: {expected-observed}"
+          print("Unified Phase 2 Android acceptance: 6 passed, 0 failed, 0 skipped")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cross-stage2-android-junit-api-${{ matrix.api }}
+          path: app/build/outputs/androidTest-results/connected/
+          if-no-files-found: error
+          retention-days: 14
