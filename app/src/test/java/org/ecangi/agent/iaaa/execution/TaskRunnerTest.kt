@@ -184,7 +184,8 @@ class TaskRunnerTest {
 
     @Test fun aClaimWithoutProofIsNotDoneAndAStepCutShortIsTakenAgain() = runBlocking {
         val id = queued("save_to_file")
-        assertEquals(Outcome.FAILED, TaskRunner.advance(store, id, "w", present, exec(true to "I saved it, trust me")))
+        // A write that answers without proof may already have acted: it is uncertain (he checks), never simply failed or repeated.
+        assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "w", present, exec(true to "I saved it, trust me")))
         val again = queued("web_search")
         store.apply(again, TaskMachine.Event.START) { it.copy(lease = "dead-worker") }
         assertEquals(0, TaskRunner.recover(store, now = 2_000))                  // a fresh lease may still be alive
