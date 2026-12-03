@@ -51,7 +51,7 @@ class DocumentsModule internal constructor(private val files: DocumentFiles) : A
                     if (ScreenPolicy.stopped.get()) throw CancellationException("Stopped by the owner")
                 }
                 JSONObject().put("saved", true).put("file", result.file)
-                    .put("bytes", result.bytes).put("verified", true)
+                    .put("bytes", result.bytes).put("sha256", result.sha256).put("verified", true)
                     .put("checks", JSONArray(result.checks)).toString()
             } catch (e: CancellationException) {
                 throw e

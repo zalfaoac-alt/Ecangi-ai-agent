@@ -2,6 +2,8 @@ package org.ecangi.agent.iaaa
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import org.ecangi.agent.iaaa.documents.AtomicOutput
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -24,24 +26,22 @@ class SaveToFileNativeTool(context: Context) : NativeTool {
         require(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,79}\\.(txt|pdf)").matches(filename))
         require(filename != ".." && !filename.startsWith("."))
         require(content.toByteArray(Charsets.UTF_8).size <= 256_000)
-        check(root.isDirectory || root.mkdirs()) { "Output directory unavailable" }
+        require(content.isNotEmpty())
         val directory = root.canonicalFile
-        val target = File(directory, filename).canonicalFile
-        require(target.parentFile == directory) { "Path outside sandbox" }
-        require(!target.exists()) { "File already exists; overwrite forbidden" }
-        val created = target.createNewFile()
-        check(created) { "File creation failed" }
-        try {
-            if (filename.endsWith(".pdf")) PdfText.write(content, target) else target.writeText(content, Charsets.UTF_8)
-        } catch (e: Exception) {
-            target.delete()
-            throw e
+        val target = File(directory, filename)
+        val isPdf = filename.endsWith(".pdf")
+        AtomicOutput.stage(directory) { staging ->
+            ensureActive()
+            if (isPdf) PdfText.write(content, staging) else staging.writeText(content, Charsets.UTF_8)
+            val pages = if (isPdf) pdfPages(staging) else null
+            check(if (pages != null) pages > 0 else staging.readText(Charsets.UTF_8) == content) { "Output read-back failed" }
+            val proof = AtomicOutput.proof(staging) { ensureActive() }
+            AtomicOutput.publish(staging, target) { ensureActive() }
+            JSONObject().put("saved", true).put("filename", filename).put("bytes", proof.bytes)
+                .put("sha256", proof.sha256).put("readBack", true)
+                .put("verification", if (isPdf) "structural" else "content")
+                .apply { if (pages != null) put("pages", pages) }.toString()
         }
-        // Audit T5-004: read back what was written (text compared exactly; a PDF must exist and not be empty).
-        val readBack = target.isFile && target.length() > 0 &&
-            (if (filename.endsWith(".pdf")) pdfPages(target) > 0 else target.readText(Charsets.UTF_8) == content)
-        JSONObject().put("saved", true).put("filename", filename)
-            .put("bytes", target.length()).put("readBack", readBack).toString()
     }
 
     /** Re-audit R-T5-03: the PDF is reopened by Android's own reader; a damaged file has no pages (0). */

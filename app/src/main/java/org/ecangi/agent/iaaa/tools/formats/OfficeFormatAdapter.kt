@@ -3,11 +3,12 @@ package org.ecangi.agent.iaaa.tools.formats
 import java.io.File
 import java.io.InputStream
 import java.util.zip.ZipFile
+import org.json.JSONObject
 
 /**
  * Word (.docx), Excel (.xlsx) and PowerPoint (.pptx) files are zip folders of XML. Their text is read straight
  * from that XML (no library): paragraphs, table cells and slides in their real order (from the relationship
- * files); spreadsheets as rows "a | b | c". Parts are read with real byte limits (a file that claims to be small
+ * files); spreadsheets as rows labelled by cell address. Parts are read with real byte limits (a file that claims to be small
  * but unpacks to gigabytes is refused), and scanning is linear, never regex backtracking over whole parts.
  */
 class OfficeFormatAdapter : FileFormatAdapter {
@@ -19,12 +20,29 @@ class OfficeFormatAdapter : FileFormatAdapter {
         private val SLIDE = Regex("<a:t>([^<]*)</a:t>|</a:p>")
         private val T = Regex("<t(?:\\s[^>]*)?>([^<]*)</t>")
         private val V = Regex("<v>([^<]*)</v>")
-        private val SHEET = Regex("<sheet\\s[^>]*?name=\"([^\"]*)\"[^>]*?r:id=\"([^\"]*)\"")
+        private val SHEET = Regex("""<(?:\w+:)?sheet(?=\s)[^>]*>""")
         private val SLIDE_ID = Regex("<p:sldId\\s[^>]*?r:id=\"([^\"]*)\"")
-        private val REL = Regex("<Relationship\\s[^>]*?Id=\"([^\"]*)\"[^>]*?Target=\"([^\"]*)\"")
+        private val REL = Regex("""<(?:\w+:)?Relationship(?=\s)[^>]*>""")
+        private val ATTR = Regex("""\s([\w:.\-]+)\s*=\s*("([^"]*)"|'([^']*)')""")
+        private val REF = Regex("""([A-Z]{1,3})([1-9]\d{0,6})""")
+        private val ROW = Regex("""<(?:\w+:)?row(?=\s|/|>)([^>]*?)(?:/>|>(.*?)</(?:\w+:)?row>)""", RegexOption.DOT_MATCHES_ALL)
+        private val ANY_FORMULA = Regex("""<f(?=\s|/|>)""")
+        private val FORMULA = Regex("""<f(?:\s[^>]*)?>([^<]*)</f>""")
+        private val ENTITY = Regex("""&(lt|gt|quot|apos|amp|#x[0-9a-fA-F]{1,6}|#[0-9]{1,7});""")
 
-        fun unescape(s: String): String = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
-            .replace("&apos;", "'").replace("&amp;", "&")
+        private fun attrs(tag: String) = ATTR.findAll(tag).associate { it.groupValues[1] to
+            unescape(it.groups[3]?.value ?: it.groupValues[4]) }
+
+        fun unescape(s: String): String = ENTITY.replace(s) { m ->
+            when (val t = m.groupValues[1]) {
+                "lt" -> "<"; "gt" -> ">"; "quot" -> "\""; "apos" -> "'"; "amp" -> "&"
+                else -> {
+                    val code = if (t.startsWith("#x")) t.drop(2).toIntOrNull(16) else t.drop(1).toIntOrNull()
+                    if (code != null && code in 1..0x10FFFF && code !in 0xD800..0xDFFF)
+                        String(Character.toChars(code)) else m.value
+                }
+            }
+        }
 
         /** Linear scan: every piece between [open…] and [close], in order (no regex over the whole part). */
         fun pieces(xml: String, open: String, close: String): List<String> {
@@ -59,16 +77,80 @@ class OfficeFormatAdapter : FileFormatAdapter {
         fun sharedStrings(xml: String): List<String> =
             pieces(xml, "<si>", "</si>").map { si -> T.findAll(si).joinToString("") { unescape(it.groupValues[1]) } }
 
-        fun sheetRows(xml: String, shared: List<String>): List<String> = pieces(xml, "<row", "</row>").map { row ->
-            cells(row).joinToString(" | ") { (attrs, body) ->
-                val v = V.find(body)?.groupValues?.get(1)
-                when {
-                    "t=\"s\"" in attrs -> v?.toIntOrNull()?.let { shared.getOrNull(it) }.orEmpty()
-                    "t=\"inlineStr\"" in attrs -> T.findAll(body).joinToString("") { unescape(it.groupValues[1]) }
-                    else -> v?.let(::unescape).orEmpty()
+        private fun columnNumber(letters: String): Int = letters.fold(0) { n, c -> n * 26 + (c - 'A' + 1) }
+        private fun columnName(index: Int): String {
+            var value = index
+            val name = StringBuilder()
+            while (value > 0) { value--; name.append(('A'.code + value % 26).toChar()); value /= 26 }
+            return name.reverse().toString()
+        }
+
+        /** numFmtId is kept as raw metadata; no number or formula is silently evaluated or converted. */
+        private fun numberFormats(xml: String): List<String?> {
+            val custom = Regex("""<numFmt(?=\s)[^>]*>""").findAll(xml).map { attrs(it.value) }
+                .mapNotNull { a -> a["numFmtId"]?.let { id -> a["formatCode"]?.let { id to it } } }.toMap()
+            val xfs = pieces(xml, "<cellXfs", "</cellXfs>").firstOrNull().orEmpty()
+            return Regex("""<xf(?=\s|/|>)[^>]*>""").findAll(xfs).map { m ->
+                val id = attrs(m.value)["numFmtId"]
+                when (id) { null, "0" -> null; "9", "10" -> "%"; else -> custom[id] ?: "built-in #$id" }
+            }.toList()
+        }
+
+        fun sheetRows(xml: String, shared: List<String>, formats: List<String?> = emptyList(), limit: Int = TEXT_LIMIT): List<String> {
+            val output = mutableListOf<String>()
+            var used = 0
+            var previousRow = 0
+            for (row in ROW.findAll(xml)) {
+                if (used >= limit) break
+                // A valid explicit row or cell reference wins. Compact ranges preserve blanks without expanding them.
+                val rowCells = cells(row.groupValues[2])
+                val inferred = rowCells.firstOrNull()?.let { attrs(it.first)["r"] }?.let { REF.matchEntire(it) }
+                    ?.groupValues?.get(2)?.toIntOrNull()
+                val rowNumber = attrs(row.groupValues[1])["r"]?.toIntOrNull() ?: inferred ?: previousRow + 1
+                require(rowNumber in 1..1_048_576 && rowNumber > previousRow) { "invalid spreadsheet row" }
+                if (rowNumber > previousRow + 1) {
+                    val gap = "Rows ${previousRow + 1}–${rowNumber - 1}: blank"
+                    output += gap
+                    used += gap.length + 1
                 }
-            }.trimEnd(' ', '|')
-        }.filter { it.isNotBlank() }
+                previousRow = rowNumber
+                var lastCol = 0
+                val line = StringBuilder("Row $rowNumber:")
+                fun add(entry: String) {
+                    if (used + line.length < limit)
+                        line.append(" ").append(entry.take((limit - used - line.length - 1).coerceAtLeast(0))).append(";")
+                }
+                for ((raw, body) in rowCells) {
+                    if (used + line.length >= limit) break
+                    val a = attrs(raw)
+                    val explicit = a["r"]?.let { requireNotNull(REF.matchEntire(it)) { "invalid cell address" } }
+                    val col = explicit?.groupValues?.get(1)?.let(::columnNumber) ?: lastCol + 1
+                    require(col in 1..16_384 && col > lastCol &&
+                        (explicit == null || explicit.groupValues[2].toInt() == rowNumber)) { "invalid cell order" }
+                    if (col > lastCol + 1)
+                        add("${columnName(lastCol + 1)}$rowNumber:${columnName(col - 1)}$rowNumber=blank")
+                    lastCol = col
+                    val address = "${columnName(col)}$rowNumber"
+                    val value = V.find(body)?.groupValues?.get(1)?.let(::unescape)
+                    val decoded = when (a["t"]) {
+                        "s" -> value?.toIntOrNull()?.let { shared.getOrNull(it) }
+                        "inlineStr" -> T.findAll(body).joinToString("") { unescape(it.groupValues[1]) }
+                        else -> value
+                    }
+                    fun quoted(x: String) = JSONObject.quote(x.take((limit - used - line.length).coerceAtLeast(0)))
+                    val formula = FORMULA.find(body)?.groupValues?.get(1)?.let(::unescape)
+                    val valueText = decoded?.let(::quoted) ?: "blank"
+                    val expression = formula?.let { "formula=${quoted(it)}, cached=$valueText" }
+                        ?: if (ANY_FORMULA.containsMatchIn(body)) "formula not stored here, cached=$valueText" else valueText
+                    val format = a["s"]?.toIntOrNull()?.let { formats.getOrNull(it) }?.let { ", format=${quoted(it)}" }.orEmpty()
+                    add("$address=$expression$format")
+                }
+                if (rowCells.isEmpty()) add("blank")
+                output += line.toString().trimEnd(';')
+                used += line.length + 1
+            }
+            return output
+        }
 
         /** (attributes, body) of each <c …> cell of one row, linear. */
         private fun cells(row: String): List<Pair<String, String>> {
@@ -76,7 +158,7 @@ class OfficeFormatAdapter : FileFormatAdapter {
             var i = row.indexOf("<c")
             while (i >= 0) {
                 val next = row.getOrNull(i + 2)
-                if (next != ' ' && next != '>' && next != '/') { i = row.indexOf("<c", i + 2); continue }
+                if (next?.isWhitespace() != true && next != '>' && next != '/') { i = row.indexOf("<c", i + 2); continue }
                 val tagEnd = row.indexOf('>', i)
                 if (tagEnd < 0) break
                 val attrs = row.substring(i + 2, tagEnd)
@@ -90,13 +172,14 @@ class OfficeFormatAdapter : FileFormatAdapter {
         }
 
         /** Relationship id → part path, e.g. rId3 → xl/worksheets/sheet2.xml. */
-        fun rels(xml: String, base: String): Map<String, String> = REL.findAll(xml).associate {
-            val target = it.groupValues[2]
-            it.groupValues[1] to (if (target.startsWith("/")) target.drop(1) else base + target)
-        }
+        fun rels(xml: String, base: String): Map<String, String> = REL.findAll(xml).map { attrs(it.value) }.mapNotNull { a ->
+            val id = a["Id"] ?: return@mapNotNull null
+            val target = a["Target"] ?: return@mapNotNull null
+            if (a["TargetMode"] == "External") null else id to (if (target.startsWith("/")) target.drop(1) else base + target)
+        }.toMap()
 
-        fun sheets(workbookXml: String): List<Pair<String, String>> =
-            SHEET.findAll(workbookXml).map { unescape(it.groupValues[1]) to it.groupValues[2] }.toList()
+        fun sheets(workbookXml: String): List<Pair<String, String>> = SHEET.findAll(workbookXml).map { attrs(it.value) }
+            .mapNotNull { a -> a["name"]?.let { name -> a["r:id"]?.let { name to it } } }.toList()
 
         fun slideIds(presentationXml: String): List<String> = SLIDE_ID.findAll(presentationXml).map { it.groupValues[1] }.toList()
 
@@ -140,11 +223,12 @@ class OfficeFormatAdapter : FileFormatAdapter {
             }
             else -> {
                 val shared = read("xl/sharedStrings.xml")?.let(::sharedStrings).orEmpty()
+                val formats = read("xl/styles.xml")?.let(::numberFormats).orEmpty()
                 val map = read("xl/_rels/workbook.xml.rels")?.let { rels(it, "xl/") }.orEmpty()
                 val named = read("xl/workbook.xml")?.let(::sheets).orEmpty().mapNotNull { (name, id) -> map[id]?.let { name to it } }
                 val list = named.ifEmpty { numbered("xl/worksheets/sheet").mapIndexed { i, n -> "${i + 1}" to n } }
                 list.forEachIndexed { i, (name, n) ->
-                    if (out.length < TEXT_LIMIT) add((if (i > 0) "\n\n" else "") + "Sheet: $name\n" + sheetRows(read(n).orEmpty(), shared).joinToString("\n"))
+                    if (out.length < TEXT_LIMIT) add((if (i > 0) "\n\n" else "") + "Sheet: $name\n" + sheetRows(read(n).orEmpty(), shared, formats, TEXT_LIMIT - out.length).joinToString("\n"))
                 }
             }
         }

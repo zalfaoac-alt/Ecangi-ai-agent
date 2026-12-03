@@ -34,7 +34,27 @@ class OfficeFormatAdapterTest {
         val text = OfficeFormatAdapter().extractText(zip("b.xlsx", mapOf("xl/sharedStrings.xml" to shared,
             "xl/worksheets/sheet2.xml" to sheet, "xl/worksheets/sheet1.xml" to notes, "xl/workbook.xml" to book,
             "xl/_rels/workbook.xml.rels" to rels)))
-        assertEquals("Sheet: Budget\nItem | USD\nRent | 450\n\nSheet: Notes\nok", text)
+        assertEquals("Sheet: Budget\nRow 1: A1=\"Item\"; B1=\"USD\"\nRow 2: A2=\"Rent\"; B2=\"450\"\n\nSheet: Notes\nRow 1: A1=\"ok\"; B1=blank", text)
+    }
+
+    @Test fun sparseWorkbookKeepsCellReferencesEmptyRowsFormulasAndUnits() = runBlocking {
+        val sheet = """<worksheet><sheetData>
+            <row r="2"/><row r="5"><c t="inlineStr" r="B5"><is><t>Amount</t></is></c>
+            <c r="D5"/><c s="1" r="E5"><f>B6+C6</f><v>27</v></c></row>
+            <row r="6"><c r="B6"><v>15</v></c><c r="C6"><v>12</v></c><c r="AA6"><f t="shared" si="0"/></c></row>
+            </sheetData></worksheet>"""
+        val styles = """<styleSheet><numFmts><numFmt formatCode="0.00 &quot;USD&quot;" numFmtId="164"/></numFmts>
+            <cellXfs><xf numFmtId="0"/><xf numFmtId="164"/></cellXfs></styleSheet>"""
+        val book = """<workbook><sheets><sheet r:id="id9" name="Ledger"/></sheets></workbook>"""
+        val rels = """<Relationships><Relationship Target="/xl/worksheets/sheet5.xml" Id="id9"/></Relationships>"""
+        val text = OfficeFormatAdapter().extractText(zip("sparse.xlsx", mapOf("xl/worksheets/sheet5.xml" to sheet,
+            "xl/styles.xml" to styles, "xl/workbook.xml" to book, "xl/_rels/workbook.xml.rels" to rels)))
+        assertTrue(text, text.startsWith("Sheet: Ledger\n"))
+        assertTrue(text, text.contains("Row 2: blank"))
+        assertTrue(text, text.contains("Rows 3–4: blank"))
+        assertTrue(text, text.contains("""A5:A5=blank; B5="Amount"; C5:C5=blank; D5=blank; E5=formula="B6+C6", cached="27""""))
+        assertTrue(text, text.contains("USD"))
+        assertTrue(text, text.contains("AA6=formula not stored here, cached=blank"))
     }
 
     @Test fun slidesComeInOrder() = runBlocking {
@@ -55,6 +75,6 @@ class OfficeFormatAdapterTest {
     }
 
     @Test fun brokenXmlEndsQuietly() {
-        assertEquals(listOf("Item"), OfficeFormatAdapter.sheetRows("<row><c t=\"inlineStr\"><is><t>Item</t></is></c></row><row><c><v>1", emptyList()))
+        assertEquals(listOf("Row 1: A1=\"Item\""), OfficeFormatAdapter.sheetRows("<row><c t=\"inlineStr\"><is><t>Item</t></is></c></row><row><c><v>1", emptyList()))
     }
 }

@@ -2,7 +2,6 @@ package org.ecangi.agent.iaaa.documents
 
 import java.io.File
 import java.nio.file.FileAlreadyExistsException
-import java.nio.file.Files
 
 /** Keep authored files shareable without exposing the adjacent private attachments. */
 internal class DocumentFiles(
@@ -10,7 +9,7 @@ internal class DocumentFiles(
     private val pdfWriter: (File, DocumentRequest, () -> Unit) -> Int,
     private val pdfPages: (File) -> Int
 ) {
-    data class Receipt(val file: String, val bytes: Long, val checks: List<String>)
+    data class Receipt(val file: String, val bytes: Long, val sha256: String, val checks: List<String>)
 
     fun create(request: DocumentRequest, checkActive: () -> Unit = {}): Receipt {
         val dir = File(root, AUTHORED)
@@ -18,8 +17,7 @@ internal class DocumentFiles(
         require(dir.isDirectory && dir.canonicalFile == File(root.canonicalFile, AUTHORED)) {
             "تعذّر فتح مجلّد المستندات"
         }
-        val staging = File.createTempFile(".pending-", ".tmp", dir)
-        try {
+        return AtomicOutput.stage(dir) { staging ->
             checkActive()
             val pages = when (request.format) {
                 DocumentFormat.DOCX, DocumentFormat.XLSX -> { OoxmlDocuments.write(request, staging); null }
@@ -27,13 +25,9 @@ internal class DocumentFiles(
                 else -> { staging.writeText(TextDocuments.content(request)); null }
             }
             val checks = DocumentChecks.verify(request, staging, pages, pdfPages)
-            val bytes = staging.length()
-            checkActive()
+            val proof = AtomicOutput.proof(staging, checkActive)
             val name = publish(dir, staging, stem(request.title), request.format.extension, checkActive)
-            return Receipt("$AUTHORED/$name", bytes, checks)
-        } finally {
-            // Only the unpublished scratch file created by this call can be removed.
-            if (staging.exists()) staging.delete()
+            Receipt("$AUTHORED/$name", proof.bytes, proof.sha256, checks)
         }
     }
 
@@ -57,7 +51,7 @@ internal class DocumentFiles(
                 val suffix = if (index == 1) "" else "-$index"
                 val name = "$stem$suffix.$extension"
                 try {
-                    Files.move(staging.toPath(), File(dir, name).toPath())
+                    AtomicOutput.publish(staging, File(dir, name), checkActive)
                     return name
                 } catch (_: FileAlreadyExistsException) {
                     // Try a new name; never remove or replace the existing document.

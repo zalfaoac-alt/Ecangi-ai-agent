@@ -1,0 +1,57 @@
+name: Eagle Phase 3 Files (Android)
+on:
+  push:
+    branches: ["phase8/stage3-files-dot"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Grant KVM access
+        run: sudo chmod a+rw /dev/kvm
+      - name: Run Phase 3 files acceptance on Android 34
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disk-size: 4096M
+          script: gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.Stage3FilesAcceptanceTest --stacktrace
+      - name: Require zero missing or skipped acceptance cases
+        run: |
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          expected = {"actualAndroidSavePublishesVerifiedBytesAndRefusesOverwrite",
+                      "documentToolKeepsSparseExcelCoordinatesAndFormulaInAndroid"}
+          observed = set()
+          for file in pathlib.Path("app/build/outputs/androidTest-results/connected").rglob("*.xml"):
+              for c in ET.parse(file).getroot().iter("testcase"):
+                  n = c.get("name")
+                  if n not in expected:
+                      continue
+                  assert n not in observed and not any(x.tag in {"failure","error","skipped"} for x in c), n
+                  observed.add(n)
+          assert observed == expected, f"Missing: {expected-observed}"
+          print("Phase 3 files Android acceptance: 2 passed, 0 failed, 0 skipped")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage3-files-android-junit
+          path: app/build/outputs/androidTest-results/connected/
+          if-no-files-found: error
+          retention-days: 14
