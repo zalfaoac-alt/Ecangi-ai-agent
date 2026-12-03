@@ -41,7 +41,7 @@ jobs:
           signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)
           for f in apks/*/*.apk; do
             "$signer" verify --verbose --print-certs "$f" | tee "$f.signature.txt"
-            grep -Ex '(Signer #1|V2 Signer): certificate SHA-256 digest: 2f0bd6e30c766c18e83b72697e06b112dc352c1e8eca847833ab485d1683978d' "$f.signature.txt"
+            grep -Ex '(Signer #1|V2 Signer):? certificate SHA-256 digest: 2f0bd6e30c766c18e83b72697e06b112dc352c1e8eca847833ab485d1683978d' "$f.signature.txt"
           done
       - name: Prepare signed in-place upgrade check
         shell: bash
@@ -68,8 +68,35 @@ jobs:
             installed=$(adb shell pm path "$pkg" | tr -d '\r' | sed -n 's/^package://p')
             adb pull "$installed" installed-after.apk
             printf '%s  %s\n' "$final_sha" installed-after.apk | sha256sum -c
-            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$pkg" | tr -d '\r' | tee launch.txt
-            grep -E '^Status: ok$' launch.txt
+            adb shell am start -W -n "$pkg/org.ecangi.agent.cleanv2.CleanChatActivity" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER | tr -d '\r' | tee launch.txt
+            grep -E '^Status: ok
+            echo "PASS: $old replaced in place, exact final APK installed, private synthetic data retained, app started."
+            adb uninstall "$pkg"
+          done
+          SCRIPT
+      - name: Grant KVM access
+        run: sudo chmod a+rw /dev/kvm
+      - name: Verify both upgrades on Android 15
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          script: bash -o pipefail -c 'bash verify-upgrade.sh | tee upgrade-evidence.txt'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: signed-upgrade-evidence
+          path: |
+            upgrade-evidence.txt
+            apks/*/*.signature.txt
+          if-no-files-found: error
+ launch.txt
+            test -n "$(adb shell pidof "$pkg" | tr -d '\r')"
+            test "$(adb shell run-as "$pkg" cat files/upgrade-proof.txt | tr -d '\r')" = "$original"
             echo "PASS: $old replaced in place, exact final APK installed, private synthetic data retained, app started."
             adb uninstall "$pkg"
           done
