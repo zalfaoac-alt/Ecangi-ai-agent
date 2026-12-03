@@ -196,4 +196,24 @@ class Phase2AcceptanceTest {
             taskIds.forEach(manager::cancel)
         }
     }
+
+    /** Audit F21: the final notice replaces the progress notice of the same task (one notice, not two). */
+    @Test fun aFinalNoticeReplacesTheProgressNoticeOfTheSameTask() {
+        instrument.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
+        val id = UUID.randomUUID().toString()
+        val notificationId = ("exec:" + id).hashCode() and Int.MAX_VALUE
+        val step = ExecutionStore.Step("step", "read", "web_search", "{}", "works")
+        val waiting = ExecutionStore.Task(id, "goal", "", TaskMachine.State.WAITING_FOR_APPROVAL, listOf(step))
+        try {
+            ExecutionTasks.notify(context, waiting)
+            ExecutionTasks.notify(context, waiting.copy(state = TaskMachine.State.COMPLETED))
+            val active = manager.activeNotifications.filter { it.id == notificationId }
+            assertEquals(1, active.size)
+            assertEquals(ExecutionTasks.message(waiting.copy(state = TaskMachine.State.COMPLETED)),
+                active.single().notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+        } finally {
+            manager.cancel(notificationId)
+        }
+    }
 }

@@ -2,7 +2,6 @@ package org.ecangi.agent.cleanv2
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class ChatStopTest {
@@ -22,14 +21,12 @@ class ChatStopTest {
         assertEquals("", shown)
     }
 
-    /** Audit B04: the chat Stop ends chat work only; a long task is not registered with it, so it keeps running. */
-    @Test fun chatStopEndsChatWorkAndNotALongTask() {
+    /** Audit B04: the chat Stop reaches chat work, and a long task is never registered with it, so nothing else is cancelled. */
+    @Test fun chatStopEndsChatWork() {
         val controller = StopController()
         var chatStopped = false
-        var longTaskStopped = false
         controller.register("chat") { chatStopped = true }
         stopChat(controller, wasBusy = true) { }
         assertTrue(chatStopped)
-        assertFalse(longTaskStopped)
     }
 }
