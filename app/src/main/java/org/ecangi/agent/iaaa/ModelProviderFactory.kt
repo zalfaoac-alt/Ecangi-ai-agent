@@ -28,6 +28,11 @@ object ModelProviderFactory {
             gemini = { body -> org.ecangi.agent.cleanv2.GeminiVisionClient({ GroqKeyStore(context, "gemini").read() }).generate(body) },
             geminiReady = { runCatching { GroqKeyStore(context, "gemini").read().isNotBlank() }.getOrDefault(false) })
 
+    /** Tests set this to plan with a scripted model; otherwise a test model means no planner (null). */
+    var plannerOverride: ((Context) -> LLMProvider?)? = null
+    /** The model that plans each request before the answer (the same provider as chat; no new data destination). */
+    fun createPlanner(context: Context): LLMProvider? = plannerOverride?.invoke(context) ?: if (modelOverride != null) null else create(context)
+
     fun createReadWebTool(ledger: SourceLedger): NativeTool = readWebToolOverride?.invoke(ledger)
         ?: ReadWebPageNativeTool(ledger)
 }

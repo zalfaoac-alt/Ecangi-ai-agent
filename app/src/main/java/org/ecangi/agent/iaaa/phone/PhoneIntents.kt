@@ -170,6 +170,17 @@ object PhoneIntents {
     /** A changed time or length ("7:30", "in 5 minutes"). A bare number ("what is 5 plus 3") is not a change. */
     private val CHANGE = Regex("(?i)\\b\\d{1,2}:\\d{2}\\b|\\b\\d+\\s*(?:mins?|minutes?|hours?|hrs?)\\b|\\d+\\s*(?:دقيقة|دقائق|ساعة|ساعات)|\\b\\d{1,2}\\s*(?:am|pm)\\b")
     private val OUTWARD = setOf("dial", "compose_message", "photos_share")
+    /** He refuses an outward action somewhere in the message ("don't send", "لا ترسل", "ما تبعت", "ne l'envoie pas"). */
+    private val OUTWARD_REFUSAL = Regex("(?iu)(?:^|[\\s،,.؛])(?:لا|ما|بلا|مش|بدون|لسا ما|لسه ما)\\s+(?:ت|ي)?(?:رسل|بعت|بعث|ابعت|اتصل|تصل|دق|شارك|نشر)" +
+        "|\\b(?:don'?t|do not|never|not yet|without)\\s+(?:send|sending|text|message|email|call|calling|share|post)" +
+        "|\\bne\\s+(?:l'|les?\\s+|lui\\s+)?(?:envoie|envoyez|envoyer|appelle|appelez|partage|partagez)|\\bsans\\s+(?:l'|les?\\s+)?(?:envoyer|appeler|partager)" +
+        "|\\b(?:ma|la|mish|bala)\\s+t?(?:eb3at|b3at|ba3at|ersel|tersel|ettesel|deg|shareek)")
+
+    /** Pure: do his words in [text] ask for [tool] at all, before any refusal is weighed? */
+    fun mentionsRequest(tool: String, text: String): Boolean = ASKED[tool]?.let { asks(it, text) } ?: false
+
+    /** Pure: does the message refuse an outward action? Then no outward action is taken from it. */
+    fun refusesOutward(text: String): Boolean = OUTWARD_REFUSAL.containsMatchIn(text)
 
     /** Pure (F-S04): may a short message be read as a follow-up to the request before it? */
     internal fun followUpAllowed(text: String): Boolean {
@@ -187,6 +198,8 @@ object PhoneIntents {
             val request = rule.find(normalized) ?: return false
             return !documentExclusion.containsMatchIn(request.value)
         }
+        // Audit Fahm-90 G15: "send it… don't send it" is a contradiction, so nothing outward happens.
+        if (tool in OUTWARD && refusesOutward(owner.text)) return false
         if (asks(rule, owner.text)) return true
         // Corrective register F-S04: only a confirmation or a concrete change ("yes", "make it 7:30") counts with the
         // request before it. A greeting or a new question never authorises an earlier action; neither does a "no".

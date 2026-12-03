@@ -61,10 +61,19 @@ object ActionPolicy {
             "souviens|rappelle-toi|retiens|m[ée]morise|garde en m[ée]moire")
     private val URL = Regex("https?://[^\\s<>\"'()\\[\\]]+")
 
-    /** FilePickerHelper puts "User question: ..." first and the attachment text after it. */
-    fun userQuestion(prompt: String): String =
-        if (prompt.startsWith("User question: ")) prompt.removePrefix("User question: ").substringBefore('\n')
-        else prompt
+    const val QUESTION_PREFIX = "User question: "
+    /** Marks where the owner's own words end and the attachment block begins (audit Fahm-90 F18/C02). */
+    const val OWNER_END = "\n[End of the owner's message]\n"
+
+    /** The owner's whole message before an attachment block. Every line he wrote is kept. */
+    fun ownerBlock(question: String): String = QUESTION_PREFIX + question.replace(OWNER_END, "\n") + OWNER_END
+
+    /** FilePickerHelper puts the owner's message first, then [OWNER_END], then the attachment text. */
+    fun userQuestion(prompt: String): String = when {
+        !prompt.startsWith(QUESTION_PREFIX) -> prompt
+        OWNER_END in prompt -> prompt.removePrefix(QUESTION_PREFIX).substringBefore(OWNER_END)
+        else -> prompt.removePrefix(QUESTION_PREFIX).substringBefore('\n')
+    }
 
     fun asksToRemember(question: String): Boolean = REMEMBER.containsMatchIn(question)
 

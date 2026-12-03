@@ -1,0 +1,49 @@
+package org.ecangi.agent.iaaa.understanding
+
+import org.ecangi.agent.iaaa.understanding.RequestPlan.Authorization
+import org.ecangi.agent.iaaa.understanding.RequestPlan.Constraint
+import org.ecangi.agent.iaaa.understanding.RequestPlan.Decision
+import org.ecangi.agent.iaaa.understanding.RequestPlan.Intent
+import org.ecangi.agent.iaaa.understanding.RequestPlan.Scope
+import org.ecangi.agent.iaaa.understanding.RequestPlan.Step
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlanGuardTest {
+    private fun send(vararg c: Constraint) = RequestPlan(Decision.CONFIRM, Scope.LOCAL,
+        listOf(Step(Intent.DRAFT, "note"), Step(Intent.SEND_MESSAGE, "Rami")), listOf(0 to 1), c.toList())
+
+    @Test fun anOutwardStepNeedsHisOwnWordsInThisMessage() {
+        val asked = PlanGuard.apply(send(), "ابعت لرامي رسالة انو الاجتماع تأجل")
+        assertEquals(Decision.CONFIRM, asked.decision)
+        assertEquals(Authorization.REQUIRE_APPROVAL, asked.authorization)
+        val vague = PlanGuard.apply(send(), "إيه تمام")
+        assertEquals(Authorization.NO_EXTERNAL_EXECUTION, vague.authorization)
+        assertTrue(vague.steps.none { it.intent.outward })
+    }
+
+    @Test fun sendAndDoNotSendInOneMessageAsksFirst() {
+        val plan = PlanGuard.apply(send(), "Send the note to Rami. Don't send it.")
+        assertEquals(Decision.CLARIFY, plan.decision)
+        assertEquals(Authorization.NO_EXTERNAL_EXECUTION, plan.authorization)
+    }
+
+    @Test fun aDraftOnlyLimitKeepsTheDraftAndDropsTheSending() {
+        val plan = PlanGuard.apply(send(Constraint.DRAFT_ONLY), "ابعت لرامي رسالة")
+        assertEquals(Decision.ANSWER, plan.decision)
+        assertEquals(listOf(Intent.DRAFT), plan.steps.map { it.intent })
+        assertTrue(plan.order.isEmpty())
+    }
+
+    @Test fun noWebRemovesResearchAndTheWebScope() {
+        val plan = PlanGuard.apply(RequestPlan(Decision.PLAN, Scope.WEB, listOf(Step(Intent.RESEARCH, "x"),
+            Step(Intent.EXPLAIN, "x")), constraints = listOf(Constraint.NO_WEB)), "explain without searching")
+        assertEquals(Scope.LOCAL, plan.scope)
+        assertEquals(Decision.ANSWER, plan.decision)
+    }
+
+    @Test fun aPlanWithoutTheModelIsLeftAlone() {
+        assertEquals(RequestPlan.unavailable(), PlanGuard.apply(RequestPlan.unavailable(), "anything"))
+    }
+}

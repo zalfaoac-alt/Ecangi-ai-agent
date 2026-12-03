@@ -1,0 +1,47 @@
+name: Fahm Live (real DeepSeek planner)
+# Spends real DeepSeek credit. Starts when .github/fahm-live-request.txt changes, or by hand.
+on:
+  push:
+    paths:
+      - '.github/fahm-live-request.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fahm-live
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      TZ: Asia/Beirut
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secret present
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          if [ -z "$DEEPSEEK_API_KEY" ]; then echo "::error::DEEPSEEK_API_KEY is missing"; exit 1; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Set Android SDK path
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Plan every case three times
+        env:
+          FAHM_LIVE: '1'
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: gradle --no-daemon :app:testDebugUnitTest --tests 'org.ecangi.agent.iaaa.understanding.FahmLiveTest' --stacktrace
+      - name: Upload plans
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fahm-live-plans
+          path: app/build/fahm/
+          if-no-files-found: warn
+          retention-days: 30

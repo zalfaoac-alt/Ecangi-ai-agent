@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa.phone
 
 import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
 
@@ -89,5 +91,16 @@ class PhoneIntentsTest {
         assertTrue(PhoneIntents.ownerAsked("schedule_daily", owner("every Monday at 8 send me job offers")))
         assertTrue(PhoneIntents.ordersPhone("نبهني الساعة 7 الصبح"))
         assertFalse(PhoneIntents.ordersPhone("ذكرني شو قال الرئيس امبارح"))
+    }
+
+    /** Audit Fahm-90 G15: a message that both asks to send and refuses it sends nothing. */
+    @Test fun sendAndDoNotSendInOneMessageAuthorisesNothing() {
+        listOf("ابعت لسامي الرسالة، لا ترسلها", "Send it to Sam. Don't send it yet.", "Envoie-le à Sam, ne l'envoie pas.",
+            "eb3at la Sami el msg bas ma teb3at hala2").forEach { text ->
+            assertFalse(text, PhoneIntents.ownerAsked("compose_message", PhoneIntents.Owner(text)))
+            assertTrue(text, PhoneIntents.refusesOutward(text))
+        }
+        assertTrue(PhoneIntents.ownerAsked("compose_message", PhoneIntents.Owner("ابعت لسامي رسالة انو وصلت")))
+        assertFalse(PhoneIntents.refusesOutward("لا تنسى تذكرني بكرا"))
     }
 }

@@ -76,9 +76,9 @@ class NativeToolOrchestrator(
         val scope = if (envelopeMode && requireTool == null) EvidenceScope.resolve(question) else EvidenceScope.DEFAULT
         fun offered(name: String) = scope.permits(name) && !(name in org.ecangi.agent.iaaa.cognitive.MemoryTurn.WRITE_TOOLS && org.ecangi.agent.iaaa.cognitive.MemoryTurn.readOnly(question))   // T4/CH17: no memory writes offered on a recall turn
         val messages = JSONArray(systemMessages.toString())
-        val understanding = if (envelopeMode && requireTool == null) org.ecangi.agent.iaaa.cognitive.TurnUnderstanding
-            .resolvePrompt(question, prompt.startsWith("User question: "), context, scope) else null
-        understanding?.addHint(messages, activeTools().keys) { offered(it) && permissionFor(it) != ToolPermission.FORBIDDEN }
+        val understanding = if (envelopeMode && requireTool == null) org.ecangi.agent.iaaa.understanding.RequestUnderstanding
+            .cached(prompt) else null   // planned once per turn in ChatTurn, before the answer
+        org.ecangi.agent.iaaa.understanding.RequestUnderstanding.addHint(understanding, messages, activeTools().keys.filter { offered(it) && permissionFor(it) != ToolPermission.FORBIDDEN }.toSet())
         if (scope == EvidenceScope.SUPPLIED) messages.put(JSONObject().put("role", "system")
             .put("content", EvidenceScope.SUPPLIED_INSTRUCTION))
         context.takeLast(10).forEach { (role, content) ->
@@ -88,7 +88,7 @@ class NativeToolOrchestrator(
         messages.put(JSONObject().put("role", "user").put("content", prompt))
         val observations = mutableListOf<ToolExecutionRecord>()
         val policy = RunPolicy(prompt)
-        val route = org.ecangi.agent.iaaa.cognitive.TurnUnderstanding.route(understanding, question, prompt, context, scope)
+        val route = org.ecangi.agent.iaaa.understanding.RequestUnderstanding.route(understanding, question, prompt, org.ecangi.agent.iaaa.understanding.RequestUnderstanding.previousWasResearch(context), scope)
         val seenCallIds = mutableSetOf<String>()
         val seenReadCalls = mutableSetOf<String>()
         var totalToolCalls = 0
