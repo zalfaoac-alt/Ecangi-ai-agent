@@ -1,5 +1,4 @@
 package org.ecangi.agent.iaaa
-
 import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.execution.StepVerifier
 import org.json.JSONArray
@@ -76,7 +75,8 @@ class NativeToolOrchestrator(
         val messages = JSONArray(systemMessages.toString())
         val understanding = if (envelopeMode && requireTool == null) org.ecangi.agent.iaaa.cognitive.TurnUnderstanding
             .resolvePrompt(question, ActionPolicy.attachmentName(prompt) != null || ownerQuestion == null && prompt.startsWith("User question: "), context, scope, ActionPolicy.attachmentName(prompt)) else null
-        fun offered(name: String) = understanding?.route?.name != "CLARIFY" && scope.permits(name) && !(name in org.ecangi.agent.iaaa.cognitive.MemoryTurn.WRITE_TOOLS && org.ecangi.agent.iaaa.cognitive.MemoryTurn.readOnly(question))   // T4/CH17: no memory writes offered on a recall turn
+        val blocked = if (envelopeMode && requireTool == null) org.ecangi.agent.iaaa.cognitive.GoalPlanner.blockedTools(question) else emptySet()
+        fun offered(name: String) = name !in blocked && understanding?.route?.name != "CLARIFY" && name !in understanding?.deferredTools.orEmpty() && scope.permits(name) && !(name in org.ecangi.agent.iaaa.cognitive.MemoryTurn.WRITE_TOOLS && org.ecangi.agent.iaaa.cognitive.MemoryTurn.readOnly(question))   // T4/CH17: no memory writes offered on a recall turn
         understanding?.addHint(messages, activeTools().keys) { offered(it) && permissionFor(it) != ToolPermission.FORBIDDEN }
         if (scope == EvidenceScope.SUPPLIED) messages.put(JSONObject().put("role", "system")
             .put("content", EvidenceScope.SUPPLIED_INSTRUCTION))

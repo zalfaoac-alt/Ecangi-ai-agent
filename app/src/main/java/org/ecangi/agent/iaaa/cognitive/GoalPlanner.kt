@@ -1,13 +1,13 @@
 package org.ecangi.agent.iaaa.cognitive
 
 import java.util.Locale
+import java.text.Normalizer
 import org.ecangi.agent.iaaa.cite.EvidenceScope
 import org.ecangi.agent.iaaa.cognitive.TurnUnderstanding.Context
 import org.ecangi.agent.iaaa.cognitive.TurnUnderstanding.Goal
 import org.ecangi.agent.iaaa.cognitive.TurnUnderstanding.Intent
 import org.ecangi.agent.iaaa.cognitive.TurnUnderstanding.Plan
 import org.ecangi.agent.iaaa.cognitive.TurnUnderstanding.Route
-import org.ecangi.agent.iaaa.deepmemory.TextIndex
 import org.ecangi.agent.iaaa.phone.OutwardRequest
 
 /**
@@ -31,6 +31,16 @@ internal object GoalPlanner {
             """(?:لا (?:تبحث|تفتش)|من دون بحث|بلا بحث|بدون بحث|ما (?:تبحث|تفتش))|""" +
             """(?:sans recherche|ne (?:cherche|vérifie) pas)|\bbala (?:bahes|ba7th|web|internet)\b"""
     )
+    private val noCalculator = r("""(?:بلا|بدون|دون|لا تستخدم|لا تستعمل) (?:الة |الالة )?حاسب\p{L}*|(?:without(?: using)?|do not use) (?:a |the )?calculator|sans (?:utiliser )?la calculatrice""")
+
+    fun blockedTools(question: String): Set<String> {
+        val text = normalize(quotes.replace(question) { " ".repeat(it.value.length) })
+        return buildSet {
+            if (noCalculator.containsMatchIn(text)) add("arithmetic")
+            if (blockedWeb.containsMatchIn(text)) { add("web_search"); add("read_web_page") }
+        }
+    }
+
     private val correction = r(
         """(?iu)(?:^|[\n.،,؛;]\s*)(?:correction|rectificatif|actually|i meant|instead|قصدي|اقصد|تصحيح|بل|لا، بطل|الغي طلب|2asde|la2)\b|""" +
             """(?:\bfrom\b.{1,36}\bto\b.{1,32}\b(?:send|call)\b|عدل المسودة فقط|ما بدي تفتحو|بطل(?:ت)? بدي|(?:لا تستخدم|ma testa3mil).{1,70}(?:قديما|بدل|badalo))"""
@@ -62,21 +72,26 @@ internal object GoalPlanner {
     private val send = start("""send|text|email|envoie|ارسل|ابعث|ابعت|eb3at|ba3at""")
     private val directExplain = r("""ما تبعت|no action|not an instruction to send|خبرني.{0,18}ليش""")
     private val confirmOnly = r("""^(?:yes|okay|sure|d'accord|oui|ايه|تمام|نعم|eh|aywa|tamam)(?:\s+تمام)?[.!،\s]*$""")
-    private val lateCorrection = r("""(?:^|\n|[.؛])\s*(?:قصدي|اقصد|2asde|rectificatif|correction|i meant)(?!\p{L})|\bmahal\b[^.!?]{1,55}\bma7fouza\b""")
+    private val lateCorrection = r("""(?:^|\n|[.؛])\s*(?:قصدي|اقصد|2asde|rectificatif|correction|i meant)(?!\p{L})|\bmahal\b[^.!?]{1,55}\bm[ae]7fouza\b""")
     private val approvalPlan = start("""ask (?:me )?(?:for )?(?:my )?(?:permission|approval)|demande-moi l['’]accord|اطلب موافقتي|es2alne abel""")
     private val recipientChange = r("""(?iu)\bchange the recipient from\b.{1,45}\bto\b.{1,45}\bthen send\b|غيّر المستلم من.{1,35}الى.{1,35}ثم ارسل""")
     private val focus = r("""^(?:just|only|بس|uniquement|seulement)\s+""")
     private val recallPrefill = start("""use the saved|from my memory|استعمل المحفوظ|من الذاكرة""")
-    private val correctionReference = r("""(?:محفوظ|محفوظة|ذكرتها قديما|ma7fouza|كان في الذاكرة)""")
+    private val correctionReference = r("""(?:محفوظ|محفوظة|ذكرتها قديما|m[ae]7fouza|كان في الذاكرة)""")
     private val sourceReport = r("""\b(?:the quoted email says|le fournisseur a écrit|it says|the letter says)\b|(?:المقتبس|يقول النص|مكتوب في الملف)""")
     private val recallOnly = r("""(?:سبق وقلت|سبق ان قلت|تذك[ّ]?ر عنوان|tu te souviens|did i (?:say|tell)|do you remember)""")
     private val ifAsk = start("""if|suppose|imagine|si|اذا|لو|افترض|تخيل|iza|eza|law""")
 
     private data class Clause(val text: String, val sequential: Boolean)
 
-    private fun normalize(value: String): String = TextIndex.normalize(value.trim()).lowercase(Locale.ROOT).replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+    private val arabicMarks = Regex("[\u064B-\u0652\u0670\u0640]")
+    private fun normalize(value: String): String = arabicMarks.replace(Normalizer.normalize(value.trim(), Normalizer.Form.NFC), "")
+        .lowercase(Locale.ROOT).replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+    private val independentLead = r("""^(?:وبشكل مستقل|وبنفس الوقت|وبذات الوقت|separately|independently|en parallèle)\s+""")
+    private val resumeFile = r("""(?:كم[ّ]?ل|استكمل|تابع|continue|reprends|kammil)[^.!؟]{0,95}(?:المرفق|attachment|file|fichier)""")
+    private val publicPriceConditional = r("""(?:اذا|لو).{0,22}(?:وجدته|لقيته).{0,28}(?:ارخص|السعر|الثمن).{0,35}(?:اعرض|فرجيني)|\bif (?:you )?find (?:it|one).{0,30}(?:cheaper|under|price).{0,35}(?:show|list)""")
     private fun bare(value: String): String {
-        val n = focus.replaceFirst(sequenceLead.replaceFirst(politeness.replaceFirst(normalize(value), ""), ""), "")
+        val n = focus.replaceFirst(independentLead.replaceFirst(sequenceLead.replaceFirst(politeness.replaceFirst(normalize(value), ""), ""), ""), "")
         return if (n.matches(r("^و(?:اشرح|اكتب|احسب|اقرا|لخص|افتح|اضبط|تحقق|ترجم).*"))) n.drop(1) else n
     }
 
@@ -89,7 +104,8 @@ internal object GoalPlanner {
             directExplain.containsMatchIn(n) && n.startsWith("خبرني") -> g(Intent.EXPLAIN)
             translate.containsMatchIn(n) -> g(Intent.TRANSLATE)
             recallPrefill.containsMatchIn(n) -> g(Intent.RECALL)
-            approvalPlan.containsMatchIn(n) && r("send|envoyer|ارسال|teb3at").containsMatchIn(n) -> g(Intent.PHONE, Route.ACT)
+            approvalPlan.containsMatchIn(n) && r("send|envoyer|ارسال|teb3at").containsMatchIn(n) ->
+                g(Intent.PHONE, Route.ACT, "compose_message").copy(requiresApprovalBeforeOffer = true)
             (n.startsWith("قارنلي الفرق") || n.startsWith("قارن الفرق")) -> g(Intent.EXPLAIN)
             timer.containsMatchIn(n) -> g(Intent.PHONE, Route.ACT, "set_timer")
             alarm.containsMatchIn(n) -> g(Intent.PHONE, Route.ACT, "set_alarm")
@@ -154,10 +170,21 @@ internal object GoalPlanner {
             return Plan(Intent.UNKNOWN, Route.CLARIFY, contradiction = true,
                 context = if (history) Context.EARLIER else Context.NONE)
         if (recipientChange.containsMatchIn(text) && history)
-            return Plan(Intent.PHONE, Route.ACT, context = Context.EARLIER, contradiction = true)
+            return Plan(Intent.PHONE, Route.ACT, listOf("compose_message"), context = Context.EARLIER, contradiction = true,
+                goals = listOf(Goal(Intent.PHONE, Route.ACT, listOf("compose_message"), question, requiresApprovalBeforeOffer = true)))
         if (OutwardRequest.missingMessage(question) || (confirmOnly.matches(text) && history &&
                 context.any { (role, wording) -> role == "user" && r("رسالة|راسل|send|envoi|risale|message").containsMatchIn(wording) }))
             return Plan(Intent.UNKNOWN, Route.CLARIFY, context = if (history) Context.EARLIER else Context.NONE)
+        if (resumeFile.containsMatchIn(text) && hasFile) {
+            if (!history) return Plan(Intent.UNKNOWN, Route.CLARIFY)
+            return Plan(Intent.READ_FILE, Route.ANSWER, context = Context.EARLIER,
+                goals = listOf(Goal(Intent.READ_FILE, Route.ANSWER, emptyList(), question)))
+        }
+        if (publicPriceConditional.containsMatchIn(text)) {
+            if (!history) return Plan(Intent.UNKNOWN, Route.CLARIFY)
+            if (scope != EvidenceScope.SUPPLIED && !blockedWeb.containsMatchIn(text))
+                return Plan(Intent.FACT, Route.RESEARCH, listOf("web_search", "read_web_page"), context = Context.EARLIER)
+        }
         if (recallOnly.containsMatchIn(text) && (text.contains("address") || text.contains("عنوان")) && !history)
             return Plan(Intent.UNKNOWN, Route.CLARIFY, context = Context.SAVED)
         if (hasCorrection && correctionReference.containsMatchIn(text))
@@ -173,10 +200,9 @@ internal object GoalPlanner {
         val noWeb = blockedWeb.containsMatchIn(text) || scope == EvidenceScope.SUPPLIED
         val retain = wanted.filterNot { (_, g) ->
             g.route == Route.RESEARCH && noWeb || g.intent == Intent.PHONE && revoke.containsMatchIn(text) ||
-                "compose_message" in g.tools && OutwardRequest.decision("compose_message", question) != OutwardRequest.Decision.REQUEST
+                "compose_message" in g.tools && !g.requiresApprovalBeforeOffer && OutwardRequest.decision("compose_message", question) != OutwardRequest.Decision.REQUEST
         }.map { (c, g) -> g.copy(afterPrevious = c.sequential) }
-        val noCalculator = r("""(?:بلا|بدون|دون|لا تستخدم|لا تستعمل) (?:الة |الالة )?حاسب\p{L}*|(?:without|do not use) (?:a |the )?calculator|sans (?:utiliser )?la calculatrice""").containsMatchIn(text)
-        val bounded = if (noCalculator) retain.map { it.copy(tools = it.tools - "arithmetic") } else retain
+        val bounded = if ("arithmetic" in blockedTools(question)) retain.map { it.copy(tools = it.tools - "arithmetic") } else retain
         val goals = if (hasFile && bounded.firstOrNull()?.intent in setOf(Intent.SUMMARIZE, Intent.EXTRACT)) {
             listOf(Goal(Intent.READ_FILE, Route.ANSWER, emptyList(), question)) +
                 bounded.mapIndexed { i, g -> if (i == 0) g.copy(afterPrevious = true) else g }

@@ -17,7 +17,7 @@ internal object TurnUnderstanding {
     enum class Route { ANSWER, RESEARCH, ACT, CLARIFY }
     enum class Context { NONE, EARLIER, SAVED }
 
-    data class Goal(val intent: Intent, val route: Route, val tools: List<String>, val ownerClause: String, val afterPrevious: Boolean = false)
+    data class Goal(val intent: Intent, val route: Route, val tools: List<String>, val ownerClause: String, val afterPrevious: Boolean = false, val requiresApprovalBeforeOffer: Boolean = false)
 
     data class Plan(
         val intent: Intent,
@@ -29,6 +29,7 @@ internal object TurnUnderstanding {
         val goals: List<Goal> = emptyList(),
         val contextHints: Set<Context> = setOf(context) - Context.NONE
     ) {
+        val deferredTools get() = goals.filter { it.requiresApprovalBeforeOffer }.flatMap { it.tools }.toSet()
         /** Retain the legacy distinction between weak and mandatory research. */
         fun orchestratorRoute(): ResearchNeed.Route = when (route) {
             Route.RESEARCH -> cachedResearchRoute ?: ResearchNeed.Route.RESEARCH_STRONG
@@ -37,7 +38,7 @@ internal object TurnUnderstanding {
         }
 
         fun hint(available: Set<String>): String? {
-            val path = tools.filter { it in available }
+            val path = tools.filter { it in available && it !in deferredTools }
             val action = when (route) {
                 Route.CLARIFY -> "Ask one short clarification in the owner's language before doing anything."
                 else -> if (goals.size > 1 || path.isEmpty() || path.size != tools.size) null else
@@ -62,7 +63,8 @@ internal object TurnUnderstanding {
             val correction = if (contradiction && route != Route.CLARIFY)
                 "Honor an explicit correction in the owner's latest wording. If the conflict is still unresolved, ask; never assume permission."
             else null
-            return listOfNotNull(action, reference, local, multi, correction).takeIf { it.isNotEmpty() }?.joinToString(" ")
+            val pending = if (deferredTools.isEmpty()) null else "Prepare the draft and ask for the owner's explicit confirmation in this turn. Do not open or send before that confirmation."
+            return listOfNotNull(action, reference, local, multi, correction, pending).takeIf { it.isNotEmpty() }?.joinToString(" ")
         }
 
         fun addHint(messages: JSONArray, available: Set<String>, canOffer: (String) -> Boolean) {
