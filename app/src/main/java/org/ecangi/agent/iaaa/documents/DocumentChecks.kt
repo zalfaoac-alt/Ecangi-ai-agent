@@ -22,7 +22,7 @@ internal object DocumentChecks {
         val contentVerified get() = content.isNotEmpty()
     }
 
-    fun verify(request: DocumentRequest, file: File, pages: Int?, pdfText: ((File) -> String)? = null,
+    fun verify(request: DocumentRequest, file: File, pages: Int?, pdfText: ((File) -> List<String>)? = null,
                pdfPages: (File) -> Int): Verification {
         require(file.length() in 1..20L * 1024 * 1024) { "ملف فارغ أو يتجاوز 20 ميغابايت" }
         return when (request.format) {
@@ -63,11 +63,23 @@ internal object DocumentChecks {
                 require(pages != null && pages > 0 && pdfPages(file) == pages) { "عدد صفحات PDF غير صحيح" }
                 val actual = pdfText?.invoke(file)
                 val content = if (actual == null) emptyList() else {
-                    val expected = DocumentPdfWriter.paragraphs(request).joinToString("\n") { it.text }
-                    require(pdfComparable(actual) == pdfComparable(expected)) { "النص المقروء من PDF لا يطابق الطلب" }
+                    val expected = pdfComparable(pdfExpected(request))
+                    require(actual.any { pdfComparable(it) == expected }) { "النص المقروء من PDF لا يطابق الطلب" }
                     listOf("PDF extracted text matched")
                 }
                 Verification(listOf("PDF header", "PDF: $pages pages"), content)
+            }
+        }
+    }
+
+    private fun pdfExpected(request: DocumentRequest): String = buildString {
+        appendLine(request.title)
+        request.blocks.forEach { block ->
+            when (block) {
+                is DocumentBlock.Heading -> appendLine(block.text)
+                is DocumentBlock.Paragraph -> appendLine(block.text)
+                is DocumentBlock.Bullets -> block.items.forEach { appendLine("• $it") }
+                is DocumentBlock.Table -> block.data.allRows.forEach { appendLine(it.joinToString(" | ")) }
             }
         }
     }

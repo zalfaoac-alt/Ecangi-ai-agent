@@ -77,9 +77,9 @@ class DocumentChecksTest {
         assertFalse(structuralOnly.contentVerified)
         assertTrue(structuralOnly.structural.isNotEmpty())
         assertThrows(IllegalArgumentException::class.java) {
-            DocumentChecks.verify(request, file, 1, pdfText = { "wrong text" }) { 1 }
+            DocumentChecks.verify(request, file, 1, pdfText = { listOf("wrong text") }) { 1 }
         }
         val expected = DocumentPdfWriter.paragraphs(request).joinToString("\n") { it.text }
-        assertTrue(DocumentChecks.verify(request, file, 1, pdfText = { expected }) { 1 }.contentVerified)
+        assertTrue(DocumentChecks.verify(request, file, 1, pdfText = { listOf(expected) }) { 1 }.contentVerified)
     }
 }

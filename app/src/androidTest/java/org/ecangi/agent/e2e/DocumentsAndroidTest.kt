@@ -11,6 +11,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.AndroidPdfPages
 import org.ecangi.agent.iaaa.documents.DocumentsModule
+import org.ecangi.agent.iaaa.documents.DocumentPdfWriter
+import org.ecangi.agent.iaaa.documents.DocumentRequest
 import org.ecangi.agent.iaaa.governance.ActionGate
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.tools.PdfOcrRequest
@@ -38,6 +40,15 @@ class DocumentsAndroidTest {
                 val args = JSONObject().put("format", format).put("title", title)
                     .put("content", if (format in setOf("csv", "xlsx")) table else blocks)
                 val receipt = JSONObject(withContext(PhoneIntents.Owner("Create a $format document")) { tool.execute(args) })
+                // Test fixture only: expose the independently decoded text if the mixed-script PDF fails.
+                if (format == "pdf" && !receipt.getBoolean("saved")) {
+                    val fixture = File.createTempFile("phase3-evidence-", ".pdf", app.cacheDir)
+                    try {
+                        DocumentPdfWriter.write(fixture, DocumentRequest.parse(args)) {}
+                        val seen = DocumentPdfWriter.readText(app, fixture)
+                        fail("Synthetic PDF fixture text " + org.json.JSONArray(seen) + "; " + receipt)
+                    } finally { fixture.delete() }
+                }
                 assertTrue(receipt.toString(), receipt.getBoolean("saved"))
                 assertTrue(receipt.toString(), receipt.getBoolean("verified"))
                 assertTrue(receipt.toString(), receipt.getBoolean("structural_verified"))

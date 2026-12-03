@@ -103,10 +103,12 @@ internal object DocumentPdfWriter {
         return count
     }
 
-    fun readText(context: android.content.Context, file: File): String {
+    fun readText(context: android.content.Context, file: File): List<String> {
         com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context.applicationContext)
         return com.tom_roush.pdfbox.pdmodel.PDDocument.load(file).use { document ->
-            com.tom_roush.pdfbox.text.PDFTextStripper().getText(document)
+            listOf(true, false).map { spatial ->
+                com.tom_roush.pdfbox.text.PDFTextStripper().apply { sortByPosition = spatial }.getText(document)
+            }.distinct()
         }
     }
 

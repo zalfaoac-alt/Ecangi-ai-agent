@@ -8,7 +8,7 @@ internal class DocumentFiles(
     private val root: File,
     private val pdfWriter: (File, DocumentRequest, () -> Unit) -> Int,
     private val pdfPages: (File) -> Int,
-    private val pdfText: ((File) -> String)? = null
+    private val pdfText: ((File) -> List<String>)? = null
 ) {
     data class Receipt(val file: String, val bytes: Long, val sha256: String, val checks: DocumentChecks.Verification)
 
