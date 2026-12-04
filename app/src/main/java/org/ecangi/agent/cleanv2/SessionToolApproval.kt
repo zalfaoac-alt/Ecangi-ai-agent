@@ -1,6 +1,12 @@
 package org.ecangi.agent.cleanv2
 
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.ecangi.agent.iaaa.apps.ApprovalPreview
@@ -46,36 +52,41 @@ class SessionToolApproval(
     }
 
     private val mutex = Mutex()
-    private var waiting: Pair<String, CompletableDeferred<Boolean>>? = null
+    private data class Waiting(val id: String, val decision: CompletableDeferred<Boolean>)
+    private val waiting = AtomicReference<Waiting?>(null)
     private val mutablePending = MutableStateFlow<PendingToolApproval?>(null)
     val pending: StateFlow<PendingToolApproval?> = mutablePending
 
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
         val preview = toolLookup(call.name)
         if (call.name !in APPROVABLE && preview == null) return false
+        val before = arguments.toString()
         val forgetText = if (call.name == "forget") describeForget(arguments) else ""
-        val description = describe(call, arguments, forgetText, preview)
-        val deferred = CompletableDeferred<Boolean>()
+        val description = describe(call, arguments, forgetText, preview).copy(id = UUID.randomUUID().toString())
+        val request = Waiting(description.id, CompletableDeferred())
         mutex.withLock {
-            if (waiting != null) return false
-            waiting = call.id to deferred
+            if (waiting.get() != null || before != arguments.toString()) return false
+            waiting.set(request)
             mutablePending.value = description
         }
         return try {
-            deferred.await()
+            val decision = request.decision.await()
+            coroutineContext.ensureActive()
+            decision && before == arguments.toString()
         } finally {
-            mutex.withLock {
-                if (waiting?.first == call.id) {
-                    waiting = null
-                    mutablePending.value = null
+            // Cleanup remains mandatory even if the caller was cancelled during a decision.
+            request.decision.cancel()
+            withContext(NonCancellable) {
+                mutex.withLock {
+                    if (waiting.compareAndSet(request, null)) mutablePending.value = null
                 }
             }
         }
     }
 
     fun decide(id: String, approved: Boolean) {
-        val current = waiting
-        if (current?.first == id) current.second.complete(approved)
+        val current = waiting.get()
+        if (current?.id == id) current.decision.complete(approved)
     }
 }
 

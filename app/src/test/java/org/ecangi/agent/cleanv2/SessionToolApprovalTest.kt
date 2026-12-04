@@ -2,6 +2,7 @@ package org.ecangi.agent.cleanv2
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -69,5 +70,59 @@ class SessionToolApprovalTest {
         assertEquals("Meeting tomorrow", shown.preview)
         approval.decide(shown.id, true)
         assertTrue(waiting.await())
+    }
+    @Test fun aPreviousDecisionCannotAuthorizeAnotherCardWithTheSameProviderCallId() = runBlocking {
+        val gate = SessionToolApproval()
+        val sameCall = call("save_to_file")
+        val first = async { gate.approved(sameCall, JSONObject().put("filename", "first.txt")) }
+        val shown = withTimeout(5_000) { gate.pending.first { it != null } }!!
+        gate.decide(shown.id, true)
+        assertTrue(first.await())
+
+        val second = async { gate.approved(sameCall, JSONObject().put("filename", "different.txt")) }
+        val fresh = withTimeout(5_000) { gate.pending.first { it != null } }!!
+        assertNotEquals(shown.id, fresh.id)
+        assertNotEquals(sameCall.id, fresh.id)
+        gate.decide(shown.id, true)
+        gate.decide(sameCall.id, true)
+        assertFalse(second.isCompleted)
+        gate.decide(fresh.id, false)
+        assertFalse(second.await())
+    }
+
+    @Test fun cancellingTheWaitingCallClearsCardAndInvalidatesItsDecision() = runBlocking {
+        val gate = SessionToolApproval()
+        val first = async { gate.approved(call("remember"), JSONObject().put("key", "old")) }
+        val old = withTimeout(5_000) { gate.pending.first { it != null } }!!
+        first.cancelAndJoin()
+        assertNull(gate.pending.value)
+        val second = async { gate.approved(call("remember"), JSONObject().put("key", "new")) }
+        val fresh = withTimeout(5_000) { gate.pending.first { it != null } }!!
+        gate.decide(old.id, true)
+        assertFalse(second.isCompleted)
+        gate.decide(fresh.id, true)
+        assertTrue(second.await())
+        assertNull(gate.pending.value)
+    }
+
+    @Test fun aSimultaneousApprovalRequestCannotReplaceTheFirstCard() = runBlocking {
+        val gate = SessionToolApproval()
+        val first = async { gate.approved(call("save_to_file"), JSONObject().put("filename", "first.txt")) }
+        val shown = withTimeout(5_000) { gate.pending.first { it != null } }!!
+        assertFalse(gate.approved(call("remember"), JSONObject().put("key", "another")))
+        assertEquals(shown, gate.pending.value)
+        gate.decide(shown.id, false)
+        assertFalse(first.await())
+    }
+    @Test fun changingArgumentsAfterThePreviewInvalidatesAnAffirmativeDecision() = runBlocking {
+        val gate = SessionToolApproval()
+        val arguments = JSONObject().put("filename", "shown.txt")
+        val running = async { gate.approved(call("save_to_file"), arguments) }
+        val shown = withTimeout(5_000) { gate.pending.first { it != null } }!!
+        assertEquals("shown.txt", shown.target)
+        arguments.put("filename", "different.txt")
+        gate.decide(shown.id, true)
+        assertFalse(running.await())
+        assertNull(gate.pending.value)
     }
 }
