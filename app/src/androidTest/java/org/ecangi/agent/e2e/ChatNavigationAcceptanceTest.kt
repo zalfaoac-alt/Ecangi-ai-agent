@@ -1,7 +1,10 @@
 package org.ecangi.agent.e2e
 
-import android.view.View
-import android.view.ViewGroup
+import androidx.activity.compose.setContent
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -11,6 +14,7 @@ import kotlinx.coroutines.CompletableDeferred
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.CleanChatScreen
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
@@ -49,9 +53,13 @@ class ChatNavigationAcceptanceTest : InstrumentationBase() {
     @Test fun rightRailJumpsToTopBottomAndExactQuestionsInRtl() {
         seed()
         compose.runOnUiThread {
-            val content = compose.activity.findViewById<ViewGroup>(android.R.id.content)
-            content.layoutDirection = View.LAYOUT_DIRECTION_RTL
-            content.getChildAt(0).layoutDirection = View.LAYOUT_DIRECTION_RTL
+            compose.activity.setContent {
+                MaterialTheme {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        CleanChatScreen()
+                    }
+                }
+            }
         }
         val rail = compose.onNodeWithTag("eagle-chat-navigation").fetchSemanticsNode().boundsInRoot
         val thread = compose.onNodeWithTag("eagle-chat-thread").fetchSemanticsNode().boundsInRoot

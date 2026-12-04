@@ -231,26 +231,26 @@ fun CleanChatScreen() {
                 else FollowUpChips(followUps) { input = it; followUps = emptyList() }
             }
         ) { msg ->
-                    ChatMessageItem(msg, onSpeak = { spoken ->
-                        voice.finishDictation()
-                        ttsManager.stop(); VoiceAudioLease.release(ttsManager)
-                        if (!VoiceAudioLease.acquire(ttsManager)) return@ChatMessageItem
-                        speaking = true
-                        stopController.register("tts") { ttsManager.stop(); speaking = false; VoiceAudioLease.release(ttsManager) }
-                        val lang = ToolLimitEnding.languageOf(messages.lastOrNull { it.role == "user" }?.content ?: spoken)
-                        VoiceAudioLease.whenReady(ttsManager) {
-                            ttsManager.speak(spoken) { failed ->
-                                speaking = false; stopController.remove("tts"); VoiceAudioLease.release(ttsManager)
-                                if (failed) error = readAloudError(lang)
-                            }
-                        }
-                    },
-                        sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
-                        cited = if (msg.role == "assistant") citedAnswers[msg] else null,
-                        researchRetry = failedSend?.takeIf { it.message == msg }?.researchSaved == true,
-                        onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } },
-                        onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
-                        onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment } } else null)
+            ChatMessageItem(msg, onSpeak = { spoken ->
+                voice.finishDictation()
+                ttsManager.stop(); VoiceAudioLease.release(ttsManager)
+                if (!VoiceAudioLease.acquire(ttsManager)) return@ChatMessageItem
+                speaking = true
+                stopController.register("tts") { ttsManager.stop(); speaking = false; VoiceAudioLease.release(ttsManager) }
+                val lang = ToolLimitEnding.languageOf(messages.lastOrNull { it.role == "user" }?.content ?: spoken)
+                VoiceAudioLease.whenReady(ttsManager) {
+                    ttsManager.speak(spoken) { failed ->
+                        speaking = false; stopController.remove("tts"); VoiceAudioLease.release(ttsManager)
+                        if (failed) error = readAloudError(lang)
+                    }
+                }
+            },
+                sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
+                cited = if (msg.role == "assistant") citedAnswers[msg] else null,
+                researchRetry = failedSend?.takeIf { it.message == msg }?.researchSaved == true,
+                onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } },
+                onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
+                onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment } } else null)
         }
     }
     if (showHistory) HistoryDialog(

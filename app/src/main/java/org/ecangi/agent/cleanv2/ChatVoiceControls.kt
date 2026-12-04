@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.graphics.Color
@@ -30,6 +32,7 @@ import org.ecangi.agent.voice.live.LiveApprovalNotice
 import org.ecangi.agent.voice.live.LiveVoiceService
 import org.ecangi.agent.voice.live.VoiceAvatarSettings
 import org.ecangi.agent.voice.live.VoiceAvatarView
+import org.ecangi.agent.voice.live.accessibleAvatarLabel
 
 internal class ChatVoiceControls(
     val dictating: Boolean,
@@ -120,8 +123,11 @@ internal fun VoiceCompanionCorner(modifier: Modifier = Modifier) {
     val revision by VoiceAvatarSettings.revision.collectAsState()
     val character = remember(context, state.active, state.voiceName, revision) { VoiceAvatarSettings.selected(context, state) }
     val moment = VoiceAvatarSettings.moment(state, pending != null, tasks)
-    AndroidView(factory = { VoiceAvatarView(it) }, update = { it.render(character, moment) },
-        modifier = modifier.size(48.dp).clickable { context.startActivity(LiveApprovalNotice.reviewIntent(context)) })
+    val accessibility = accessibleAvatarLabel(character, moment)
+    AndroidView(factory = { VoiceAvatarView(it).apply { importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO } },
+        update = { it.render(character, moment) }, modifier = modifier.size(48.dp)
+            .clickable(onClickLabel = "فتح واجهة الصوت") { context.startActivity(LiveApprovalNotice.reviewIntent(context)) }
+            .semantics { contentDescription = accessibility })
 }
 
 /** Session status stays visible in the composer without another permanent action button. */
