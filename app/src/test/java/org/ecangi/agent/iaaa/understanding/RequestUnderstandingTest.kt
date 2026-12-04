@@ -44,6 +44,13 @@ class RequestUnderstandingTest {
         assertTrue("word for word" in hint && "tool result confirms" in hint)
     }
 
+    @Test fun theQuotedApprovedTextIsFoundInEarlierAssistantTurns() {
+        val turns = listOf("user" to "Send Nia the agenda", "assistant" to "Only Nia was approved for the message \u2018Agenda attached\u2019.")
+        assertEquals("Agenda attached", RequestUnderstanding.quotedEarlierText(turns))
+        val plan = RequestPlan(Decision.CONFIRM, Scope.LOCAL, listOf(Step(Intent.SEND_MESSAGE, "Sam")), context = RequestPlan.Context.EARLIER)
+        assertTrue("Agenda attached" in RequestUnderstanding.hint(plan, setOf("compose_message"), "Agenda attached")!!)
+    }
+
     @Test fun theAttachmentNameIsReadFromTheAttachmentBlock() {
         val prompt = ActionPolicy.ownerBlock("line one\nline two") + "Document: report.pdf\nExtracted document text: …"
         assertEquals("report.pdf", RequestUnderstanding.attachmentName(prompt))

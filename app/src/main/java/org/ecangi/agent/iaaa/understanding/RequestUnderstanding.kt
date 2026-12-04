@@ -76,7 +76,13 @@ internal object RequestUnderstanding {
         }
 
     /** Guidance for the answering model. It describes his request; it never grants permission. */
-    fun hint(plan: RequestPlan, available: Set<String>): String? {
+    /** The text the owner approved earlier: the first quoted phrase in an earlier assistant turn, or null. */
+    fun quotedEarlierText(context: List<Pair<String, String>>): String? =
+        context.asReversed().filter { it.first == "assistant" }.asSequence()
+            .mapNotNull { Regex("[«\"“‘]([^»\"”’]{2,200})[»\"”’]").find(it.second)?.groupValues?.get(1)?.trim() }
+            .firstOrNull()
+
+    fun hint(plan: RequestPlan, available: Set<String>, earlierText: String? = null): String? {
         if (!plan.fromModel) return null
         val lines = mutableListOf<String>()
         if (plan.decision == Decision.CLARIFY) {
@@ -93,7 +99,8 @@ internal object RequestUnderstanding {
         when (plan.context) {
             RequestPlan.Context.EARLIER -> lines += "Resolve the reference from the earlier turns already supplied. " +
                 "If an earlier turn quotes the approved message text, reuse that exact text word for word in the new draft; " +
-                "ask only when no such text appears in the earlier turns."
+                "ask only when no such text appears in the earlier turns." +
+                (earlierText?.let { " The approved text is exactly: \"$it\"." } ?: "")
             RequestPlan.Context.SAVED -> lines += "Use only confirmed owner memory already supplied as data. Ask if the value is missing."
             RequestPlan.Context.NONE -> {}
         }
@@ -104,7 +111,7 @@ internal object RequestUnderstanding {
         return lines.joinToString(" ")
     }
 
-    fun addHint(plan: RequestPlan?, messages: JSONArray, available: Set<String>) {
-        plan?.let { hint(it, available) }?.let { messages.put(JSONObject().put("role", "system").put("content", it)) }
+    fun addHint(plan: RequestPlan?, messages: JSONArray, available: Set<String>, earlierText: String? = null) {
+        plan?.let { hint(it, available, earlierText) }?.let { messages.put(JSONObject().put("role", "system").put("content", it)) }
     }
 }

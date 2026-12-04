@@ -78,7 +78,7 @@ class NativeToolOrchestrator(
         val messages = JSONArray(systemMessages.toString())
         val understanding = if (envelopeMode && requireTool == null) org.ecangi.agent.iaaa.understanding.RequestUnderstanding
             .cached(prompt) else null   // planned once per turn in ChatTurn, before the answer
-        org.ecangi.agent.iaaa.understanding.RequestUnderstanding.addHint(understanding, messages, activeTools().keys.filter { offered(it) && permissionFor(it) != ToolPermission.FORBIDDEN }.toSet())
+        org.ecangi.agent.iaaa.understanding.RequestUnderstanding.addHint(understanding, messages, activeTools().keys.filter { offered(it) && permissionFor(it) != ToolPermission.FORBIDDEN }.toSet(), org.ecangi.agent.iaaa.understanding.RequestUnderstanding.quotedEarlierText(context))
         if (scope == EvidenceScope.SUPPLIED) messages.put(JSONObject().put("role", "system")
             .put("content", EvidenceScope.SUPPLIED_INSTRUCTION))
         context.takeLast(10).forEach { (role, content) ->
