@@ -3,18 +3,21 @@ package org.ecangi.agent.iaaa.execution
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 
 /**
  * Runs long tasks with nobody watching (WorkManager survives the app being closed and the phone restarting).
- * One unique worker at a time, so a task left RUNNING is one whose worker died: its step is taken again.
+ * The immediate lane is serial, and the process-local gate also serializes workers persisted by older APKs.
  * A bounded number of steps per run; then it schedules itself for the next due task and tells the owner what
  * needs him or what finished.
  */
 class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     companion object {
         const val MAX_STEPS_PER_RUN = 25
+        private val drainMutex = Mutex()
         /** Pure: tasks this run should try now. */
         fun due(tasks: List<ExecutionStore.Task>, now: Long) = TaskOrder.order(tasks.filter {
             it.state == State.QUEUED || it.state == State.VERIFYING ||
@@ -22,7 +25,9 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
         }, tasks)   // T7: only tasks whose dependencies are done; higher priority and nearer deadline first
     }
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = drainMutex.withLock { drain() }
+
+    private suspend fun drain(): Result {
         val ctx = applicationContext
         ScreenPolicy.attach(ctx); org.ecangi.agent.iaaa.diag.Diagnostics.install(ctx)   // the owner's saved Stop is loaded before anything runs (fresh process after a restart)
         val store = ExecutionTasks.store(ctx)

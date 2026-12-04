@@ -13,6 +13,7 @@ import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Operation
 import androidx.work.WorkManager
 import org.ecangi.agent.cleanv2.CleanChatActivity
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
@@ -23,7 +24,9 @@ import kotlinx.coroutines.launch
 
 /** The app side of long tasks: where they are stored, when the worker runs next, and what the owner is told. */
 object ExecutionTasks {
-    const val WORK = "eagle-execution"
+    const val WORK = "eagle-execution" // Existing APKs may already have persisted members on this lane.
+    internal const val WORK_NOW = "eagle-execution-now-v2"
+    internal const val WAKE_TAG = "eagle-execution-wake-v2"
     const val RESOURCE_WAIT = 15 * 60_000L
     private const val CHANNEL = "eagle_long_tasks"
 
@@ -37,40 +40,52 @@ object ExecutionTasks {
         return ExecutionStore(File(context.filesDir, "execution/tasks.json").also { it.parentFile?.mkdirs() })
     }
 
-    /** Pure: when the worker should wake next (null = nothing to do on its own) and whether it needs the network. */
     data class Wake(val delayMillis: Long, val network: Boolean)
-    fun nextWake(tasks: List<ExecutionStore.Task>, now: Long): Wake? {
-        // A step left RUNNING is looked at again once its lease is stale (the worker or app died mid-step).
-        val stale = tasks.filter { it.state == State.RUNNING }.map { ((it.leaseAt ?: 0) + TaskRunner.STALE_LEASE - now).coerceAtLeast(0) }.minOrNull()
-        // Audit T7-006: a task waiting for an earlier one does not wake the worker; the earlier one's progress or his
-        // approval/confirmation does. A deadline wakes it once to tell him (T7-005).
-        val live = tasks.filter { (it.state == State.QUEUED || it.state == State.RETRYING || it.state == State.WAITING_FOR_RESOURCE ||
-            it.state == State.VERIFYING) && TaskOrder.ready(it, tasks) }
-        val deadline = tasks.filter { !it.state.terminal && it.deadline != null && it.deadline > now }.minOfOrNull { it.deadline!! - now }
-        if (live.isEmpty()) return listOfNotNull(stale, deadline).minOrNull()?.let { Wake(it, false) }
-        if (live.any { it.state == State.QUEUED || it.state == State.VERIFYING }) return Wake(0, false)
-        val retry = live.mapNotNull { if (it.state == State.RETRYING) ((it.retryAt ?: now) - now).coerceAtLeast(0) else null }.minOrNull()
-        // A missing resource is looked at again when the network is there, and not before a quarter of an hour
-        // (a resource other than the network, e.g. the accessibility service, must not make it spin).
-        val resource = if (live.any { it.state == State.WAITING_FOR_RESOURCE }) RESOURCE_WAIT else null
-        val delay = listOfNotNull(retry, resource, stale, deadline).min()
-        return Wake(delay, resource != null && resource <= minOf(retry ?: Long.MAX_VALUE, stale ?: Long.MAX_VALUE, deadline ?: Long.MAX_VALUE))
+
+    /** Clock retries and network-constrained checks cannot block each other. */
+    internal fun nextWakes(tasks: List<ExecutionStore.Task>, now: Long): List<Wake> {
+        val stale = tasks.filter { it.state == State.RUNNING }
+            .minOfOrNull { ((it.leaseAt ?: 0) + TaskRunner.STALE_LEASE - now).coerceAtLeast(0) }
+        val live = tasks.filter { t -> t.state in setOf(State.QUEUED, State.RETRYING,
+            State.WAITING_FOR_RESOURCE, State.VERIFYING) && TaskOrder.ready(t, tasks) }
+        if (live.any { it.state == State.QUEUED || it.state == State.VERIFYING }) return listOf(Wake(0, false))
+        val retry = live.filter { it.state == State.RETRYING }
+            .minOfOrNull { ((it.retryAt ?: now) - now).coerceAtLeast(0) }
+        val deadline = tasks.filter { !it.state.terminal && it.deadline != null && it.deadline > now }
+            .minOfOrNull { it.deadline!! - now }
+        val resource = if (live.any { it.state == State.WAITING_FOR_RESOURCE }) Wake(RESOURCE_WAIT, true) else null
+        return listOfNotNull(listOfNotNull(retry, stale, deadline).minOrNull()?.let { Wake(it, false) }, resource)
     }
 
-    /** The worker could not read the task file: look again in a quarter of an hour, changing nothing. */
-    fun scheduleLater(context: Context) = enqueue(context, Wake(RESOURCE_WAIT, false))
+    fun nextWake(tasks: List<ExecutionStore.Task>, now: Long): Wake? =
+        nextWakes(tasks, now).minWithOrNull(compareBy<Wake> { it.delayMillis }.thenByDescending { it.network })
 
-    /** [minDelay] > 0 when the last run could not move anything: never re-run at once in a loop. */
+    fun scheduleLater(context: Context) = enqueue(context, Wake(RESOURCE_WAIT, false), System.currentTimeMillis())
+
+    /** Backoff is local to this wake: an unrelated owner request may still wake the drain now. */
     fun schedule(context: Context, minDelay: Long = 0) {
-        val wake = runCatching { nextWake(store(context).all(), System.currentTimeMillis()) }.getOrElse { Wake(RESOURCE_WAIT, false) } ?: return
-        enqueue(context, wake.copy(delayMillis = maxOf(wake.delayMillis, minDelay)))
+        val now = System.currentTimeMillis()
+        val wakes = runCatching { nextWakes(store(context).all(), now) }.getOrElse { listOf(Wake(RESOURCE_WAIT, false)) }
+        wakes.forEach { enqueue(context, it.copy(delayMillis = maxOf(it.delayMillis, minDelay)), now) }
     }
 
-    private fun enqueue(context: Context, wake: Wake) {
-        val request = OneTimeWorkRequestBuilder<ExecutionWorker>().setInitialDelay(wake.delayMillis, TimeUnit.MILLISECONDS)
+    internal fun enqueueDrain(context: Context): Operation =
+        WorkManager.getInstance(context).enqueueUniqueWork(WORK_NOW, ExistingWorkPolicy.APPEND_OR_REPLACE,
+            OneTimeWorkRequestBuilder<ExecutionWorker>().build())
+
+    private fun enqueue(context: Context, wake: Wake, now: Long) {
+        if (!wake.network && wake.delayMillis == 0L) {
+            enqueueDrain(context)
+            return
+        }
+        val slot = ExecutionWakeWorker.slot(now + wake.delayMillis)
+        val trigger = OneTimeWorkRequestBuilder<ExecutionWakeWorker>()
+            .setInitialDelay((slot - System.currentTimeMillis()).coerceAtLeast(0), TimeUnit.MILLISECONDS)
+            .addTag(WAKE_TAG)
             .apply { if (wake.network) setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()) }
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(ExecutionWakeWorker.workName(slot, wake.network),
+            ExistingWorkPolicy.KEEP, trigger)
     }
 
     private val attendedScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)

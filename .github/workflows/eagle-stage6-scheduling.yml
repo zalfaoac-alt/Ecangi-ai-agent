@@ -1,0 +1,57 @@
+name: Eagle Stage 6 Scheduling (Android)
+on:
+  push:
+    branches: ["phase8/stages5-7-foundations-dot"]
+    paths:
+      - 'app/src/main/java/org/ecangi/agent/iaaa/execution/**'
+      - 'app/src/androidTest/java/org/ecangi/agent/e2e/Stage6SchedulingAcceptanceTest.kt'
+      - '.github/workflows/eagle-stage6-scheduling.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stage6:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - run: sudo chmod a+rw /dev/kvm
+      - name: Verify actual Android WorkManager lanes and local arithmetic
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disk-size: 4096M
+          script: gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.Stage6SchedulingAcceptanceTest --stacktrace
+      - name: Require acceptance actually ran
+        run: |
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          expected={'independentUrgentWorkBypassesDelayedAndLegacyWorkWithoutReplayingOrBreakingDependencies',
+                    'aDeferredRetryActuallyRunsWhenItsClockWakeArrives'}
+          rows=[c for p in pathlib.Path('app/build/outputs/androidTest-results/connected').rglob('*.xml')
+                for c in ET.parse(p).getroot().iter('testcase') if c.get('name') in expected]
+          assert len(rows)==2 and {c.get('name') for c in rows}==expected
+          assert not any(c.tag in ('failure','error','skipped') for row in rows for c in row)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage6-scheduling-android-${{ matrix.api }}
+          path: app/build/outputs/androidTest-results/connected/
+          if-no-files-found: error
