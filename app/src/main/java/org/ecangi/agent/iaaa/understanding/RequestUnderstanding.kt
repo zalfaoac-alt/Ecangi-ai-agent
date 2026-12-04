@@ -98,7 +98,8 @@ internal object RequestUnderstanding {
             RequestPlan.Context.NONE -> {}
         }
         plan.constraints.forEach { lines += it.note }
-        if (plan.outward) lines += "Sending, calling or sharing happens only after the owner approves it in the app."
+        if (plan.outward) lines += "Sending, calling or sharing happens only after the owner approves it in the app. " +
+            "Prepare it by calling the matching tool; never say that WhatsApp, a call or a message was opened or prepared unless the tool result confirms it."
         else lines += "Nothing in this request asks to send, call or share; do not do so."
         return lines.joinToString(" ")
     }

@@ -41,7 +41,7 @@ class RequestUnderstandingTest {
         val plan = RequestPlan(Decision.CONFIRM, Scope.LOCAL, listOf(Step(Intent.SEND_MESSAGE, "Sam")),
             context = RequestPlan.Context.EARLIER)
         val hint = RequestUnderstanding.hint(plan, setOf("compose_message"))!!
-        assertTrue("word for word" in hint)
+        assertTrue("word for word" in hint && "tool result confirms" in hint)
     }
 
     @Test fun theAttachmentNameIsReadFromTheAttachmentBlock() {
