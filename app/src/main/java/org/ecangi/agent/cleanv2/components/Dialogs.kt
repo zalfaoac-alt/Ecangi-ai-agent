@@ -26,6 +26,8 @@ internal fun approvalTitle(tool: String): String = when (tool) {
     "remember" -> "Approve saving to memory?"
     "read_web_page" -> "Approve opening this page?"
     "create_document" -> "الموافقة على إنشاء المستند؟"
+    "compose_message" -> "توافق على تجهيز هذه الرسالة؟"
+    "dial" -> "توافق على الاتصال بهذا الرقم؟"
     else -> "Approve saving a file?"
 }
 
@@ -36,6 +38,8 @@ internal fun approvalExplanation(tool: String): String = when (tool) {
     "read_web_page" -> "This address was not written by you and did not come from a search result. " +
         "Opening it could send information to that site. Address:"
     "create_document" -> "رح ينحفظ هذا المحتوى كمستند على تلفونك:"
+    "compose_message" -> "بعد موافقتك يفتح التطبيق والرسالة مكتوبة، وانت بتضغط إرسال. المستلم والنص:"
+    "dial" -> "بعد موافقتك يفتح الطلب والرقم مكتوب، وانت بتضغط اتصال. الرقم:"
     else -> "This text will be saved as a file:"
 }
 

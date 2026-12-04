@@ -25,7 +25,7 @@ class SessionToolApproval(
 ) : ToolAuthorization {
     companion object {
         /** Writes and removals the owner did not ask for in his own words, and sending his data to a URL he did not write, show the exact text first. */
-        val APPROVABLE = setOf("forget", "read_web_page", "remember", "save_to_file")
+        val APPROVABLE = setOf("forget", "read_web_page", "remember", "save_to_file", "compose_message", "dial")
         const val PREVIEW_LIMIT = 20_000
 
         fun clip(text: String): String =
@@ -42,6 +42,11 @@ class SessionToolApproval(
                 "remember" -> PendingToolApproval(call.id, call.name, arguments.optString("key"),
                     clip(arguments.optString("value")))
                 "read_web_page" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), "")
+                // The owner sees exactly who gets what, and by which app, before anything opens.
+                "compose_message" -> PendingToolApproval(call.id, call.name,
+                    arguments.optString("channel").ifBlank { "?" } + " → " + arguments.optString("to").ifBlank { "(you choose the contact)" },
+                    clip(listOfNotNull(arguments.optString("subject").takeIf { it.isNotBlank() }, arguments.optString("text")).joinToString("\n\n")))
+                "dial" -> PendingToolApproval(call.id, call.name, arguments.optString("number"), "")
                 else -> PendingToolApproval(call.id, call.name,
                     arguments.optString("id").ifBlank { arguments.optString("key") }, clip(forgetText))
             }
@@ -56,6 +61,9 @@ class SessionToolApproval(
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
         val preview = toolLookup(call.name)
         if (call.name !in APPROVABLE && preview == null) return false
+        // A message or call the gate would refuse (he did not ask for it, Stop, nobody present) is never shown to him.
+        if (call.name in org.ecangi.agent.iaaa.phone.PhoneModule.ASK_FIRST &&
+            !org.ecangi.agent.iaaa.governance.ActionGate.decideNow(call.name).allowed) return false
         val forgetText = if (call.name == "forget") describeForget(arguments) else ""
         val description = describe(call, arguments, forgetText, preview)
         val deferred = CompletableDeferred<Boolean>()

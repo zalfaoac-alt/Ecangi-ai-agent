@@ -72,4 +72,13 @@ class PlanGuardTest {
         val noFile = PlanGuard.apply(RequestPlan(Decision.ANSWER, Scope.LOCAL, listOf(Step(Intent.EXTRACT, "attendance"))), "the number in this line")
         assertEquals(listOf(Intent.EXTRACT), noFile.steps.map { it.intent })
     }
+
+    @Test fun anExcludedFileIsNeverOfferedBack() {
+        val offered = RequestPlan(Decision.CLARIFY, Scope.LOCAL, listOf(Step(Intent.CLARIFY, "file")),
+            constraints = listOf(Constraint.IGNORE_ATTACHMENT), clarifyQuestion = "Or should I summarize the budget part of the annual report?")
+        val plan = PlanGuard.apply(offered, "Summarize the attached budget, not the annual report.")
+        assertEquals("The attached file is not the one you asked for. Please send me the right file.", plan.clarifyQuestion)
+        assertTrue(PlanGuard.wrongFileQuestion("لخّص الميزانية مش التقرير").startsWith("الملف المرفق"))
+        assertTrue(PlanGuard.wrongFileQuestion("Résume le budget joint").startsWith("Le fichier"))
+    }
 }

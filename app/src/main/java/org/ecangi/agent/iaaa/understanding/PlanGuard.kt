@@ -60,6 +60,8 @@ internal object PlanGuard {
             steps.any { it.intent.acts } -> Decision.PLAN
             else -> Decision.ANSWER
         }
+        // A file he excluded is never offered back to him (GPT review A06): the question is fixed, in his language.
+        if (decision == Decision.CLARIFY && Constraint.IGNORE_ATTACHMENT in plan.constraints) clarify = wrongFileQuestion(ownerText)
         // A question first means nothing else is done yet: the plan is that one question.
         if (decision == Decision.CLARIFY) steps = listOf(RequestPlan.Step(Intent.CLARIFY,
             steps.firstOrNull { it.intent == Intent.CLARIFY }?.target ?: steps.first().target))
@@ -95,5 +97,12 @@ internal object PlanGuard {
             ?: if (s.intent == Intent.EXTRACT || s.intent == Intent.READ_FILE) to.indexOfFirst { it.intent == Intent.READ_FILE }.takeIf { it >= 0 } else null }
         val links = order.mapNotNull { (a, b) -> val x = target(a); val y = target(b); if (x != null && y != null) x to y else null }
         return links.filter { (a, b) -> a < b }.distinct()
+    }
+
+    private val FRENCH = Regex("(?iu)[éèêàçù]|\\b(?:le|la|les|du|des|joint|fichier|résume|pas)\\b")
+    fun wrongFileQuestion(ownerText: String): String = when {
+        ownerText.any { it in '\u0600'..'\u06FF' } -> "الملف المرفق ليس الملف الذي طلبته. أرسل لي الملف الصحيح من فضلك."
+        FRENCH.containsMatchIn(ownerText) -> "Le fichier joint n'est pas celui que vous demandez. Envoyez-moi le bon fichier, s'il vous plaît."
+        else -> "The attached file is not the one you asked for. Please send me the right file."
     }
 }

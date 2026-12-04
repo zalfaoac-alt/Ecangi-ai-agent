@@ -82,14 +82,19 @@ object ActionGate {
     /** Pure: is this tool output a gate refusal? (the module audit records it as denied) */
     fun isRefusal(output: String): Boolean = REFUSAL.containsMatchIn(output)
 
+    /** The gate's decision for [tool] in the current turn (his words, presence, Stop) — also used before asking him. */
+    suspend fun decideNow(tool: String): Decision {
+        val ctx = kotlin.coroutines.coroutineContext
+        val owner = ctx[PhoneIntents.Owner]
+        return decide(Request(tool, owner?.text, owner?.earlier.orEmpty(),
+            attended = ctx[PhoneIntents.UnattendedKey] == null, stopped = ScreenPolicy.stopped.get()))
+    }
+
     /** Wraps a module tool so it cannot run without passing [decide] (the orchestrator logs the denial). */
     fun guard(tool: NativeTool): NativeTool = object : NativeTool {
         override val definition = tool.definition
         override suspend fun execute(arguments: JSONObject): String {
-            val ctx = kotlin.coroutines.coroutineContext
-            val owner = ctx[PhoneIntents.Owner]
-            val d = decide(Request(tool.definition.name, owner?.text, owner?.earlier.orEmpty(),
-                attended = ctx[PhoneIntents.UnattendedKey] == null, stopped = ScreenPolicy.stopped.get()))
+            val d = decideNow(tool.definition.name)
             if (!d.allowed) return ScreenPolicy.error(d.code, d.reason)
             return tool.execute(arguments)
         }

@@ -80,4 +80,13 @@ class SessionToolApprovalTest {
         approval.decide(shown.id, true)
         assertFalse(answer.await())
     }
+
+    /** Owner's decision 2026-12-04: a message is shown to him in Eagle first — who, by which app, and the whole text. */
+    @Test fun aMessageCardShowsRecipientAppAndText() {
+        val card = SessionToolApproval.describe(org.ecangi.agent.iaaa.NativeToolCall("c1", "compose_message", "{}"),
+            org.json.JSONObject().put("channel", "whatsapp").put("to", "+96170000000").put("text", "سأصل عند الرابعة"))
+        assertEquals("whatsapp → +96170000000", card.target)
+        assertEquals("سأصل عند الرابعة", card.preview)
+        assertTrue("compose_message" in SessionToolApproval.APPROVABLE && "dial" in SessionToolApproval.APPROVABLE)
+    }
 }

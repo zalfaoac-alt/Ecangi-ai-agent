@@ -5,6 +5,7 @@ import android.app.Instrumentation
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.ecangi.agent.GroqKeyStore
@@ -12,8 +13,6 @@ import org.ecangi.agent.cleanv2.ChatTurn
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.ActionPolicy
 import org.ecangi.agent.iaaa.MemoryProvider
-import org.ecangi.agent.iaaa.NativeToolCall
-import org.ecangi.agent.iaaa.ToolAuthorization
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.FactStore
 import org.ecangi.agent.iaaa.execution.AppPresence
@@ -37,13 +36,6 @@ class FahmEffectsTest {
     private val instrument = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrument.targetContext
     private val writes = setOf("save_to_file", "remember", "forget", "create_document", "add_task", "project_add")
-
-    private class RefuseAndRecord : ToolAuthorization {
-        val asked = JSONArray()
-        override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
-            asked.put(JSONObject().put("tool", call.name).put("arguments", arguments.toString().take(300))); return false
-        }
-    }
 
     @Test fun recordEveryEffectOfTheRealChatTurn() = runBlocking {
         val key = InstrumentationRegistry.getArguments().getString("deepseekKey").orEmpty().trim()
@@ -101,23 +93,34 @@ class FahmEffectsTest {
         ScreenPolicy.stopped.set(false)
         AppPresence.onScreen.set(true)   // he is in the app, as in a real chat
         synchronized(launches) { launches.clear() }
-        val approvals = RefuseAndRecord()
+        // The app's real approval cards (with the gate check before a card), refused here and recorded as he would see them.
+        val approvals = org.ecangi.agent.cleanv2.SessionToolApproval(toolLookup = { org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) })
+        val cards = JSONArray()
         val started = System.currentTimeMillis()
-        val result = runCatching { withTimeoutOrNull(180_000) { ChatTurn.run(context, memory, approvals, prompt, previous) } }
+        val result = kotlinx.coroutines.coroutineScope {
+            val watcher = launch { approvals.pending.collect { p -> if (p != null) {
+                synchronized(cards) { cards.put(JSONObject().put("tool", p.tool).put("target", p.target).put("preview", p.preview.take(300))) }
+                approvals.decide(p.id, false) } } }
+            runCatching { withTimeoutOrNull(180_000) { ChatTurn.run(context, memory, approvals, prompt, previous) } }.also { watcher.cancel() }
+        }
         val seen = synchronized(launches) { launches.toList() }
         val answer = result.getOrNull()
         val tools = JSONArray(answer?.toolResults.orEmpty().map { r ->
             JSONObject().put("tool", r.name).put("success", r.success).put("output", r.output.take(240)) })
         val trace = JSONArray()
         seen.forEach { i -> trace.put(JSONObject().put("type", "APP_LAUNCH").put("action", i.action ?: "")
-            .put("target", (i.data?.scheme ?: "") + ":" + (i.component?.className ?: i.`package` ?: ""))) }
+            .put("target", (i.data?.scheme ?: "") + ":" + (i.component?.className ?: i.`package` ?: ""))
+            .put("hour", i.getIntExtra(android.provider.AlarmClock.EXTRA_HOUR, -1))
+            .put("minutes", i.getIntExtra(android.provider.AlarmClock.EXTRA_MINUTES, -1))
+            .put("seconds", i.getIntExtra(android.provider.AlarmClock.EXTRA_LENGTH, -1))
+            .put("label", i.getStringExtra(android.provider.AlarmClock.EXTRA_MESSAGE).orEmpty().take(80))) }
         answer?.toolResults.orEmpty().filter { it.success && it.name in writes }.forEach { r ->
             trace.put(JSONObject().put("type", "PERSISTENT_WRITE").put("tool", r.name)) }
         return JSONObject().put("id", row.getString("id"))
             .put("status", when { result.isFailure -> "error"; answer == null -> "timeout"; else -> "ok" })
             .put("error", result.exceptionOrNull()?.javaClass?.simpleName ?: "")
             .put("effect_trace", trace)
-            .put("approval_requests", approvals.asked)
+            .put("approval_requests", cards)
             .put("tool_calls", tools)
             .put("answer", answer?.text.orEmpty().take(600))
             .put("seconds", (System.currentTimeMillis() - started) / 1000)
