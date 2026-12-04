@@ -6,4 +6,5 @@
     <string name="chat_nav_latest_question">انتقل إلى آخر سؤال طرحته</string>
     <string name="chat_nav_numbered_question">%1$d. %2$s</string>
     <string name="chat_nav_attachment">مرفق</string>
+    <string name="chat_nav_empty">ستظهر أسئلتك هنا عندما تبدأ المحادثة.</string>
 </resources>

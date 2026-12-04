@@ -50,6 +50,15 @@ class ChatNavigationAcceptanceTest : InstrumentationBase() {
     private fun visible(index: Int) = compose.onNodeWithTag("eagle-chat-message-$index", useUnmergedTree = true)
         .assertIsDisplayed()
 
+    @Test fun cleanLaunchShowsTheNewBuildAndTheQuestionRailBeforeTheFirstQuestion() {
+        assertTrue(target.packageManager.getPackageInfo(target.packageName, 0).versionName == "minimal-recovery-1-nav2")
+        compose.onNodeWithTag("eagle-chat-visible-build").assertTextEquals("NAV2").assertIsDisplayed()
+        compose.onNodeWithTag("eagle-chat-top").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithTag("eagle-chat-bottom").assertIsDisplayed().assertIsNotEnabled()
+        press("eagle-chat-questions")
+        compose.onNodeWithText(target.getString(org.ecangi.agent.R.string.chat_nav_empty)).assertIsDisplayed()
+    }
+
     @Test fun rightRailJumpsToTopBottomAndExactQuestionsInRtl() {
         seed()
         compose.runOnUiThread {

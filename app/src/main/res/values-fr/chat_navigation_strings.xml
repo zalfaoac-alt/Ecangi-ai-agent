@@ -6,4 +6,5 @@
     <string name="chat_nav_latest_question">Aller à votre dernière question</string>
     <string name="chat_nav_numbered_question">%1$d. %2$s</string>
     <string name="chat_nav_attachment">Pièce jointe</string>
+    <string name="chat_nav_empty">Vos questions apparaîtront ici dès que vous les poserez.</string>
 </resources>

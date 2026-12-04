@@ -1,10 +1,11 @@
 name: Eagle Chat Navigation and Voice Characters
 on:
   push:
-    branches: ["phase8/voice-characters-question-ladder-dot"]
+    branches: ["phase8/wayfinding-realme-update-dot"]
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   chat-and-character-acceptance:
     runs-on: ubuntu-24.04
@@ -18,6 +19,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Fetch the previously delivered, signed Realme APK
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 47398512068
+          name: Ignacio-Minimal-Core-APK
+          path: before-upgrade-app
+      - name: Verify exact predecessor and write build lineage
+        run: |
+          echo 'd85b316c1903135d95a3f2f6ce77c9f43dcae83fcd2c4235a1ad92292cb2821d  before-upgrade-app/app-debug.apk' | sha256sum -c
+          mkdir -p app/src/main/assets
+          { echo "ref=$GITHUB_REF"; git rev-parse --short=12 HEAD; } > app/src/main/assets/eagle-lineage.txt
       - name: Grant KVM access
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -35,7 +48,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           disk-size: 4096M
-          script: gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class='org.ecangi.agent.e2e.ChatNavigationAcceptanceTest,org.ecangi.agent.e2e.VoiceCharacterAcceptanceTest' --stacktrace
+          script: bash .github/scripts/eagle-wayfinding-upgrade.sh && gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class='org.ecangi.agent.e2e.ChatNavigationAcceptanceTest,org.ecangi.agent.e2e.VoiceCharacterAcceptanceTest' --stacktrace
       - name: Require both acceptance suites and reject skipped or failed tests
         run: |
           python3 - <<'PY'
@@ -43,6 +56,7 @@ jobs:
           import xml.etree.ElementTree as ET
           expected = {
               "org.ecangi.agent.e2e.ChatNavigationAcceptanceTest": {
+                  "cleanLaunchShowsTheNewBuildAndTheQuestionRailBeforeTheFirstQuestion",
                   "rightRailJumpsToTopBottomAndExactQuestionsInRtl",
                   "aNewAnswerKeepsTheOldQuestionAnchorUntilReturningToBottom",
                   "questionLadderSwitchesWithTheConversation",
@@ -70,5 +84,12 @@ jobs:
         with:
           name: chat-and-character-android15-junit
           path: app/build/outputs/androidTest-results/connected/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload the exact APK installed as an upgrade
+        uses: actions/upload-artifact@v4
+        with:
+          name: wayfinding-verified-android15-update
+          path: wayfinding-upgrade-proof/
           if-no-files-found: error
           retention-days: 14

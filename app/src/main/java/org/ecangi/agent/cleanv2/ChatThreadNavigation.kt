@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.ecangi.agent.BuildConfig
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.components.ChatMessage
 
@@ -145,41 +146,42 @@ internal fun ChatThreadNavigation(
                         .testTag("eagle-chat-navigation"),
                     horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
                 ) {
-                    if (hasThread) {
-                        IconButton(onClick = { jumpTo(0) }, enabled = messages.isNotEmpty(),
-                            modifier = Modifier.testTag("eagle-chat-top")) {
-                            Icon(Icons.Default.ArrowUpward, stringResource(R.string.chat_nav_top))
-                        }
-                        IconButton(onClick = { ladderOpen = true }, enabled = anchors.isNotEmpty(),
-                            modifier = Modifier.testTag("eagle-chat-questions")) {
-                            Icon(Icons.Default.FormatListNumbered, stringResource(R.string.chat_nav_questions))
-                        }
-                        IconButton(onClick = { anchors.lastOrNull()?.let { jumpTo(it.index) } },
-                            enabled = anchors.isNotEmpty(), modifier = Modifier.testTag("eagle-chat-latest-question")) {
-                            Icon(Icons.Default.QuestionAnswer, stringResource(R.string.chat_nav_latest_question))
-                        }
-                        IconButton(onClick = {
-                            manualScroll = false
-                            following = true
-                            scope.launch {
-                                val target = currentTail
-                                if (scroll.layoutInfo.totalItemsCount > target) scroll.scrollToItem(target)
-                            }
-                        }, modifier = Modifier.testTag("eagle-chat-bottom")) {
-                            Icon(Icons.Default.ArrowDownward, stringResource(R.string.chat_nav_bottom))
-                        }
-                    }
+                    Text(BuildConfig.VERSION_NAME.substringAfterLast('-').uppercase(),
+                        style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                        modifier = Modifier.padding(top = 4.dp).testTag("eagle-chat-visible-build"))
                     accessory()
+                    IconButton(onClick = { jumpTo(0) }, enabled = messages.isNotEmpty(),
+                        modifier = Modifier.testTag("eagle-chat-top")) {
+                        Icon(Icons.Default.ArrowUpward, stringResource(R.string.chat_nav_top))
+                    }
+                    IconButton(onClick = { ladderOpen = true }, modifier = Modifier.testTag("eagle-chat-questions")) {
+                        Icon(Icons.Default.FormatListNumbered, stringResource(R.string.chat_nav_questions))
+                    }
+                    IconButton(onClick = { anchors.lastOrNull()?.let { jumpTo(it.index) } },
+                        enabled = anchors.isNotEmpty(), modifier = Modifier.testTag("eagle-chat-latest-question")) {
+                        Icon(Icons.Default.QuestionAnswer, stringResource(R.string.chat_nav_latest_question))
+                    }
+                    IconButton(onClick = {
+                        manualScroll = false
+                        following = true
+                        scope.launch {
+                            val target = currentTail
+                            if (scroll.layoutInfo.totalItemsCount > target) scroll.scrollToItem(target)
+                        }
+                    }, enabled = hasThread, modifier = Modifier.testTag("eagle-chat-bottom")) {
+                        Icon(Icons.Default.ArrowDownward, stringResource(R.string.chat_nav_bottom))
+                    }
                 }
             }
         }
     }
 
-    if (ladderOpen && anchors.isNotEmpty()) {
+    if (ladderOpen) {
         AlertDialog(onDismissRequest = { ladderOpen = false },
             title = { Text(stringResource(R.string.chat_nav_questions)) },
             text = {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 340.dp).testTag("eagle-chat-question-list")) {
+                    if (anchors.isEmpty()) item(key = "empty") { Text(stringResource(R.string.chat_nav_empty)) }
                     items(anchors.asReversed(), key = { it.number }) { anchor ->
                         TextButton(
                             onClick = { ladderOpen = false; jumpTo(anchor.index) },
