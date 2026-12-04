@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_nav_top">Top of conversation</string>
+    <string name="chat_nav_bottom">Bottom of conversation</string>
+    <string name="chat_nav_questions">Your questions</string>
+    <string name="chat_nav_latest_question">Jump to your latest question</string>
+    <string name="chat_nav_numbered_question">%1$d. %2$s</string>
+    <string name="chat_nav_attachment">Attachment</string>
+    <string name="chat_nav_empty">Your questions will appear here once you ask them.</string>
+</resources>

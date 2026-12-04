@@ -21,6 +21,10 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     }
 
     private val app = context.applicationContext
+    private val output = VoiceOutputMute.forApp(app)
+    val outputMuted = output.muted
+    fun toggleOutputMuted() = output.setMuted(!outputMuted.value)
+
     private val main = Handler(Looper.getMainLooper())
     private val state = ReadAloudState()
     private var completion: ((Boolean) -> Unit)? = null
@@ -34,15 +38,21 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     private var turn = ""
     var paused = false; private set
     private val watchdog = Runnable { pieceEnded(current(), failed = true) }
+    private var closed = false
+    private val unregisterOutput = output.registerStop(::stop)
 
-    override fun onInit(status: Int) { main.post { initialize(status) } }
+    override fun onInit(status: Int) { main.post { if (!closed) initialize(status) } }
 
     private fun failedToStart() { initialised = true; isReady = false; if (state.activeId == turn && queue.isNotEmpty()) end(failed = true) }
 
     private fun initialize(status: Int) {
         if (status != TextToSpeech.SUCCESS) { failedToStart(); return }
         val listener = tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String) { main.post { if (utteranceId.startsWith("$turn#")) { started?.invoke(); started = null } } }
+            override fun onStart(utteranceId: String) { main.post {
+                if (!closed && !outputMuted.value && !paused && state.activeId == turn && utteranceId == current()) {
+                    val callback = started; started = null; callback?.invoke()
+                }
+            } }
             override fun onDone(utteranceId: String) { main.post { pieceEnded(utteranceId, failed = false) } }
             @Deprecated("old engines") override fun onError(utteranceId: String) { main.post { pieceEnded(utteranceId, failed = true) } }
             override fun onError(utteranceId: String, errorCode: Int) { main.post { pieceEnded(utteranceId, failed = true) } }
@@ -67,6 +77,8 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
 
     /** [onStart] once, when the voice is first heard; [onFinished](failed) once, after the last piece (or stop). */
     fun speak(text: String, onStart: () -> Unit = {}, onFinished: (Boolean) -> Unit = {}) {
+        if (closed) { onFinished(true); return }
+        if (outputMuted.value) { onFinished(false); return }  // intentionally silent, not an engine error
         main.removeCallbacks(watchdog); tts.stop()
         completion?.let { previous -> completion = null; previous(false) }   // the earlier turn is told it ended
         turn = state.begin(); completion = onFinished; started = onStart
@@ -80,6 +92,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     private fun current() = "$turn#$index"
 
     private fun play() {
+        if (outputMuted.value || closed) { stop(); return }
         if (paused || index >= queue.size) { if (!paused) end(failures > 0 && failures == queue.size); return }
         val p = queue[index]
         voiceFor(p.lang)
@@ -88,7 +101,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     }
 
     private fun pieceEnded(id: String, failed: Boolean) {
-        if (id != current() || state.activeId != turn || paused) return   // an old piece, a stopped turn, or paused
+        if (id != current() || state.activeId != turn || paused || outputMuted.value || closed) return   // an old piece, a stopped turn, or paused
         main.removeCallbacks(watchdog)
         if (failed && !retried) { retried = true; play(); return }          // one more try for this piece
         if (failed) { failures++; VoiceMetrics.add(app, VoiceMetrics.Kind.TTS_SEGMENT_FAILED) }
@@ -97,7 +110,10 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
 
     private fun end(failed: Boolean) {
         main.removeCallbacks(watchdog)
-        if (state.finish(turn)) { val c = completion; completion = null; started = null; c?.invoke(failed) }
+        if (state.finish(turn)) {
+            val c = completion; completion = null; started = null; queue = emptyList()
+            c?.invoke(failed)
+        }
     }
 
     /** Pause keeps the place in the answer; resume continues from the piece that was playing. */
@@ -106,10 +122,10 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
 
     fun stop() {
         main.removeCallbacks(watchdog); paused = false
-        state.stop(); started = null
+        state.stop(); started = null; queue = emptyList()
         val callback = completion
         completion = null
-        tts.stop()
+        runCatching { tts.stop() }
         callback?.invoke(false)
     }
 
@@ -119,5 +135,9 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         tts.setLanguage(if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) locale else Locale("ar"))
     }
 
-    fun shutdown() { isReady = false; stop(); tts.shutdown() }
+    fun shutdown() {
+        if (closed) return
+        closed = true; isReady = false
+        unregisterOutput(); stop(); tts.shutdown()
+    }
 }

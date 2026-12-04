@@ -39,4 +39,7 @@
     <string name="live_workspace_reason_web_unavailable">تعذّر الوصول إلى المصدر.</string>
     <string name="live_workspace_reason_cancelled">انقطع التنفيذ.</string>
     <string name="live_workspace_reason_unknown">تحقّق من النتيجة الفعلية قبل إعادة المحاولة.</string>
+    <string name="live_workspace_photos_move">نقل الصور</string>
+    <string name="live_workspace_photo_destination">أُعيد التحقق من موضع الصور في الوجهة، لا من النسخ أو الحذف.</string>
+    <string name="live_workspace_photo_counts">نُقلت: %1$d · موجودة أصلًا: %2$d · غير مؤكدة: %3$d</string>
 </resources>

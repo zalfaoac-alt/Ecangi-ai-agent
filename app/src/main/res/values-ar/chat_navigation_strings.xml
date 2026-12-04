@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_nav_top">أعلى المحادثة</string>
+    <string name="chat_nav_bottom">أسفل المحادثة</string>
+    <string name="chat_nav_questions">أسئلتك</string>
+    <string name="chat_nav_latest_question">انتقل إلى آخر سؤال طرحته</string>
+    <string name="chat_nav_numbered_question">%1$d. %2$s</string>
+    <string name="chat_nav_attachment">مرفق</string>
+    <string name="chat_nav_empty">ستظهر أسئلتك هنا عندما تبدأ المحادثة.</string>
+</resources>

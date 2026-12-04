@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.execution
 
 import org.ecangi.agent.iaaa.governance.ActionGate
 import org.json.JSONObject
+import org.ecangi.agent.iaaa.photos.PhotoMoveReceipt
 
 /**
  * Part 2 §2 (execution verification): a step counts as done only when its tool's own output shows it, never
@@ -35,6 +36,7 @@ object StepVerifier {
             // Audit T5-004: the tool reads the file back after writing it.
             "save_to_file" -> if (json?.optBoolean("saved") == true && json.optBoolean("readBack") && json.optLong("bytes") > 0) ok("file saved and read back")
                 else Verdict(false, "no confirmation that the file was saved and read back")
+            "photos_move" -> photoMove(json)
             "create_document" -> if (proves(tool, json)) ok("document saved and checked")
                 else Verdict(false, "no confirmation of a saved and verified document")
             else -> when {
@@ -44,6 +46,16 @@ object StepVerifier {
                 // Receiving an answer is not proof (an app opened for him, a tap done): reported as done, unverified.
                 else -> Verdict(Status.EXECUTED, "ran without an error; no independent proof of the result")
             }
+        }
+    }
+
+    private fun photoMove(json: JSONObject?): Verdict {
+        val result = PhotoMoveReceipt.parse(json) ?: return Verdict(false, "no per-item destination readback")
+        val checked = result.moved + result.alreadyThere
+        return when {
+            checked == result.requested -> ok("all destination locations read back")
+            checked > 0 -> Verdict(Status.PARTIAL, "only $checked of ${result.requested} confirmed in destination")
+            else -> Verdict(false, "destination is not confirmed")
         }
     }
 
@@ -64,7 +76,6 @@ object StepVerifier {
         "create_document" -> !j.has("error") && j.optBoolean("ok", true) &&
             j.opt("saved") == true && j.opt("verified") == true
         "photos_copy" -> j.optInt("copied") > 0
-        "photos_move" -> j.optInt("moved") > 0
         "photos_edit" -> j.optLong("new_id") > 0
         "photos_trash" -> j.optInt("trashed") > 0
         "photos_restore" -> j.optInt("restored") > 0

@@ -141,7 +141,7 @@ class EagleOverlay(private val context: Context) {
     fun remove() {
         alive = false
         ScreenPolicy.removeStopListener(stopListener)
-        main.removeCallbacks(settle); main.removeCallbacks(noise); bargeIn.stop(); recognizer.stop()
+        main.removeCallbacks(settle); main.removeCallbacks(noise); speechEcho.cancel(); bargeIn.stop(); recognizer.stop()
         org.ecangi.agent.cleanv2.CallPath.end(context, voice); runCatching { voice?.shutdown() }; voice = null
         scope.cancel()
         panel?.let { runCatching { windows.removeView(it) } }
@@ -194,21 +194,22 @@ class EagleOverlay(private val context: Context) {
     }
 
     private var voice: org.ecangi.agent.cleanv2.TtsManager? = null
+    private val speechEcho = org.ecangi.agent.cleanv2.SpeechEchoDelay(main)
     private fun speak(text: String, then: () -> Unit) {
         if (cutIn) return   // he is talking: the answer stays on the card, never read over him (nor heard as his words)
-        recognizer.stop()   // the microphone never transcribes Eagle's own voice
-        // The card shows a preview; the voice reads the whole answer (or its start, if he chose short answers).
         val spoken = org.ecangi.agent.cleanv2.VoiceConversation.speakable(org.ecangi.agent.cleanv2.VoiceSettings.spoken(text, org.ecangi.agent.cleanv2.VoiceSettings.answer(context)))
         val tts = voice ?: runCatching { org.ecangi.agent.cleanv2.TtsManager(context.applicationContext) }.getOrNull()?.also { voice = it }
-        if (spoken.isBlank() || tts == null) { then(); return }
-        // Talking over Eagle stops it (onCutIn): listening starts once the voice is audible, measured against its echo.
+        if (spoken.isBlank() || tts == null || tts.outputMuted.value) { then(); return }
+        recognizer.stop()   // the microphone never transcribes Eagle's own voice
         org.ecangi.agent.cleanv2.CallPath.begin(context, tts)   // the phone's echo canceller then knows Eagle's voice
-        runCatching { tts.speak(spoken, onStart = { main.postDelayed({ if (!cutIn) listenForCutIn(echo = true) }, 200) }) {
+        runCatching { tts.speak(spoken, onStart = {
+            speechEcho.afterStart { if (alive && !cutIn && !tts.outputMuted.value) listenForCutIn(echo = true) }
+        }) {
+            speechEcho.cancel()
             main.post { if (!cutIn) bargeIn.stop(); org.ecangi.agent.cleanv2.CallPath.end(context, tts); if (!cutIn) then() } } }
-            .onFailure { bargeIn.stop(); org.ecangi.agent.cleanv2.CallPath.end(context, tts); then() }
+            .onFailure { speechEcho.cancel(); bargeIn.stop(); org.ecangi.agent.cleanv2.CallPath.end(context, tts); then() }
     }
 
-    /** The conversation window closed with no new command: back to waiting for «إيجل». */
     private fun afterConversation() = main.postDelayed({
         if (alive && mic == Mic.COLLECTING && !wake.collecting && !wake.conversing()) setMic(Mic.LISTENING)
     }, WakeCommand.CONVERSE_MS + 500)
@@ -244,7 +245,6 @@ class EagleOverlay(private val context: Context) {
         main.removeCallbacks(noise); main.postDelayed(noise, 8_000)
     }
 
-    /** Only noise (nothing said within 8 s, or no real words): carry on with the work and keep listening for him. */
     private val noise = Runnable { if (cutIn && !merge.active) { cutIn = false; org.ecangi.agent.cleanv2.VoiceMetrics.add(context, org.ecangi.agent.cleanv2.VoiceMetrics.Kind.NOISE_CUT_IN); resumeAfterNoise() } }
     private fun resumeAfterNoise() {
         if (running != null) { recognizer.stop(); setMic(Mic.RUNNING); listenForCutIn() } else { setMic(Mic.COLLECTING); afterConversation() }

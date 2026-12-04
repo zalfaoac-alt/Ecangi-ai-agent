@@ -23,7 +23,8 @@ fun ChatTopBar(
     onTemporaryChat: () -> Unit = {},
     onShowMemory: () -> Unit,
     onShowSettings: () -> Unit,
-    busy: Boolean = false
+    busy: Boolean = false,
+    extraAction: @Composable () -> Unit = {}
 ) {
     TopAppBar(
         navigationIcon = {
@@ -39,6 +40,7 @@ fun ChatTopBar(
             }
         },
         actions = {
+            extraAction()
             IconButton(onClick = onNewChat, enabled = !busy) {
                 Icon(Icons.Default.Add, contentDescription = "New Chat")
             }

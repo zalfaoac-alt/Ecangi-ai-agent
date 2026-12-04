@@ -9,6 +9,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CancellationException
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.photos.PhotoLogic.Photo
 
 /**
@@ -88,12 +92,57 @@ class PhotoLibrary(private val context: Context) {
         } catch (e: Exception) { resolver.delete(uri, null, null); null }   // only the half-written new file
     }
 
-    /** Moves photos into Pictures/[album] after the owner allowed it on Android's own dialog (Android 11+). */
-    suspend fun move(ids: List<Long>, album: String): Int {
-        if (Build.VERSION.SDK_INT < 30) return -1
-        val uris = ids.map(::uri)
-        if (!PhotoConsent.ask(context, MediaStore.createWriteRequest(resolver, uris).intentSender)) return 0
-        return uris.count { u -> runCatching { resolver.update(u, ContentValues().apply { put(MediaStore.Images.Media.RELATIVE_PATH, albumPath(album)) }, null, null) > 0 }.getOrDefault(false) }
+    /** Read one visible MediaStore item by its exact URI and check that its backing file opens. */
+    internal fun moveLocation(u: Uri): PhotoMoveReceipt.Location? = runCatching {
+        val columns = arrayOf(MediaStore.Images.Media.RELATIVE_PATH, MediaStore.Images.Media.SIZE)
+        val row = resolver.query(u, columns, null, null, null)?.use { c ->
+            if (!c.moveToFirst()) null else PhotoMoveReceipt.Location(c.getString(0).orEmpty(), c.getLong(1))
+                .takeIf { it.relativePath.isNotBlank() && it.bytes > 0 && !c.moveToNext() }
+        } ?: return null
+        resolver.openFileDescriptor(u, "r")?.use { fd ->
+            row.takeIf { fd.statSize == row.bytes }
+        }
+    }.getOrNull()
+
+    /** A merged/external query identifies the concrete writable volume; ambiguous IDs never dispatch. */
+    private fun moveUri(id: Long): Uri? = runCatching {
+        resolver.query(uri(id), arrayOf(MediaStore.Images.Media.VOLUME_NAME), null, null, null)?.use { c ->
+            if (!c.moveToFirst()) return@use null
+            val volume = c.getString(0)
+            if (volume.isNullOrBlank() || volume == MediaStore.VOLUME_EXTERNAL || c.moveToNext()) return@use null
+            ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(volume), id)
+        }
+    }.getOrNull()
+
+    /** Destination is reported only after per-item readback; existing Android consent remains authoritative. */
+    internal suspend fun move(ids: List<Long>, album: String): PhotoMoveReceipt.Batch? {
+        if (Build.VERSION.SDK_INT < 30) return null
+        val ctx = currentCoroutineContext()
+        fun requireActive() {
+            ctx.ensureActive()
+            if (ScreenPolicy.stopped.get()) throw CancellationException("Stopped by owner")
+        }
+        val uris = ids.map { requireActive(); moveUri(it) }
+        val destination = albumPath(album)
+        val before = uris.filterNotNull().associateWith { requireActive(); moveLocation(it) }
+        val changing = before.keys.filter { before[it]?.relativePath?.let { path -> path != destination } == true }
+        requireActive()
+        if (changing.isNotEmpty() && !PhotoConsent.ask(context,
+                MediaStore.createWriteRequest(resolver, changing).intentSender)) return null
+        val results = uris.map { u ->
+            requireActive()
+            if (u == null) return@map PhotoMoveReceipt.Item.UNCONFIRMED
+            val initial = before[u] ?: return@map PhotoMoveReceipt.Item.UNCONFIRMED
+            // A result obtained while the dialog was open may no longer identify the same original.
+            if (moveLocation(u) != initial) return@map PhotoMoveReceipt.Item.UNCONFIRMED
+            requireActive()
+            val changed = initial.relativePath != destination && runCatching {
+                resolver.update(u, ContentValues().apply { put(MediaStore.Images.Media.RELATIVE_PATH, destination) },
+                    null, null) == 1
+            }.getOrDefault(false)
+            PhotoMoveReceipt.classify(initial, moveLocation(u), destination, changed)
+        }
+        return PhotoMoveReceipt.batch(results)
     }
 
     /** To the trash (Android keeps it ~30 days) or back, only after the owner confirms on Android's dialog. */

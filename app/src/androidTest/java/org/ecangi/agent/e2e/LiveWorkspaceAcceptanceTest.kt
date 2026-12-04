@@ -151,4 +151,22 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
             assertFalse(second.exists())
         }
     }
+
+    @Test fun pendingApprovalDismissesTheQuestionLadderBeforeAnySecondWrite() {
+        val nextCall = CompletableDeferred<Unit>()
+        approvedFixture(nextCall) { first ->
+            startSave()
+            compose.onNodeWithText("Approve").performClick()
+            awaitText(context.getString(R.string.live_workspace_verified))
+            compose.onNodeWithTag("eagle-chat-questions").performClick()
+            compose.onNodeWithTag("eagle-chat-question-list").assertIsDisplayed()
+            nextCall.complete(Unit)
+            awaitText("Approve saving a file?")
+            compose.onNodeWithTag("eagle-chat-question-list").assertDoesNotExist()
+            compose.onNodeWithText("Deny").performClick()
+            awaitText(context.getString(R.string.live_workspace_blocked))
+            assertEquals(sample, first.readText())
+            assertFalse(nextOutput(first).exists())
+        }
+    }
 }

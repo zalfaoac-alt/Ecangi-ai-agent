@@ -39,4 +39,7 @@
     <string name="live_workspace_reason_web_unavailable">The source could not be reached.</string>
     <string name="live_workspace_reason_cancelled">Execution was interrupted.</string>
     <string name="live_workspace_reason_unknown">Check the actual result before trying again.</string>
+    <string name="live_workspace_photos_move">Move photos</string>
+    <string name="live_workspace_photo_destination">Verified destination location, not a copy or deletion.</string>
+    <string name="live_workspace_photo_counts">Moved: %1$d · Already there: %2$d · Unconfirmed: %3$d</string>
 </resources>

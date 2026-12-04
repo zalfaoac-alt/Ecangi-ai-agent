@@ -88,4 +88,15 @@ class LiveToolReceiptsTest {
         assertEquals(LivePhase.UNVERIFIED,
             LiveToolReceipts.classify(LiveTool.SAVE_FILE, true, null, true, "x".repeat(5001)).phase)
     }
+    @Test fun photosNeedDestinationReadBackOfTheIntendedBatchBeforeVerified() {
+        val target = LiveToolReceipts.target(LiveTool.MOVE_PHOTOS,
+            JSONObject().put("album", "Selected").put("ids", JSONArray(listOf(1, 2, 3))))
+        val result = JSONObject().put("album", "Selected").put("moved", 1).put("already_at_destination", 1)
+            .put("unconfirmed", 1).put("requested", 3).put("destination_read_back", true)
+        assertEquals(LivePhase.OBSERVED, parsed(LiveTool.MOVE_PHOTOS, result, target).phase)
+        assertEquals(1, parsed(LiveTool.MOVE_PHOTOS, result, target).evidence?.movedItems)
+        val complete = result.put("moved", 2).put("unconfirmed", 0)
+        assertEquals(LivePhase.VERIFIED, parsed(LiveTool.MOVE_PHOTOS, complete, target).phase)
+        assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.MOVE_PHOTOS, complete.put("album", "Other"), target).phase)
+    }
 }

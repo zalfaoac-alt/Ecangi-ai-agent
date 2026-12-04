@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_workspace_title">Photo workspace</string>
+    <string name="photo_workspace_read_only">Preview only. Eagle does not copy, move, or upload these photos.</string>
+    <string name="photo_workspace_limit">Select up to %1$d photos.</string>
+    <string name="photo_workspace_choose">Choose photos</string>
+    <string name="photo_workspace_waiting">Waiting for the Android photo picker.</string>
+    <string name="photo_workspace_cancelled">No photo was selected.</string>
+    <string name="photo_workspace_no_usable_selection">No readable photo was returned by the picker.</string>
+    <string name="photo_workspace_picker_unavailable">The Android photo picker could not open.</string>
+    <string name="photo_workspace_clear">Clear previews</string>
+    <string name="photo_workspace_close">Close</string>
+    <string name="photo_workspace_selected_image">Selected photo %1$d</string>
+    <string name="photo_workspace_loading">Loading preview</string>
+    <string name="photo_workspace_not_supported">Preview unavailable on this Android version</string>
+    <string name="photo_workspace_access_unavailable">Photo access unavailable</string>
+    <string name="photo_workspace_unreadable">Could not read a preview</string>
+    <string name="photo_workspace_timeout">Preview timed out</string>
+</resources>

@@ -19,6 +19,7 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
     }
 
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val speechEcho = SpeechEchoDelay(main)
     /** Talking over Eagle stops it at once; stopping the voice hands the turn back to him (listen again). */
     private val barge = BargeIn { context?.let { CallPath.end(it, tts) }; tts.stop() }
 
@@ -27,7 +28,7 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
 
     fun start(listen: () -> Unit) { active = true; floating(true); stop.register("talk") { end() }; listen() }
 
-    fun end() { if (!active) return; active = false; org.ecangi.agent.iaaa.screen.EnableService.cancelPending(); stop.remove("talk"); main.removeCallbacksAndMessages(null); barge.stop(); tts.stop(); context?.let { CallPath.end(it, tts) }; floating(false) }
+    fun end() { if (!active) return; active = false; org.ecangi.agent.iaaa.screen.EnableService.cancelPending(); stop.remove("talk"); main.removeCallbacksAndMessages(null); speechEcho.cancel(); barge.stop(); tts.stop(); context?.let { CallPath.end(it, tts) }; floating(false) }
 
     private var pending: Runnable? = null
     private var said = ""
@@ -50,9 +51,12 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
     fun answered(text: String, listen: () -> Unit, onFail: () -> Unit) {
         if (!active) return
         floating(true)   // dictation just ended and gave it back; keep it aside while Eagle talks
+        if (tts.outputMuted.value) { listen(); return }
         context?.let { CallPath.begin(it, tts) }
-        tts.speak(speakable(text), onStart = { main.postDelayed({ if (active) barge.start(echo = true) }, 200) }) { failed ->
-            barge.stop(); context?.let { CallPath.end(it, tts) }
+        tts.speak(speakable(text), onStart = {
+            speechEcho.afterStart { if (active && !tts.outputMuted.value) barge.start(echo = true) }
+        }) { failed ->
+            speechEcho.cancel(); barge.stop(); context?.let { CallPath.end(it, tts) }
             when { !active -> Unit; failed -> { end(); onFail() }; else -> listen() }
         }
     }

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_workspace_title">مساحة عمل الصور</string>
+    <string name="photo_workspace_read_only">معاينة فقط. لا ينسخ إيجل هذه الصور أو ينقلها أو يرفعها.</string>
+    <string name="photo_workspace_limit">اختر حتى %1$d صورة.</string>
+    <string name="photo_workspace_choose">اختيار الصور</string>
+    <string name="photo_workspace_waiting">بانتظار منتقي الصور في أندرويد.</string>
+    <string name="photo_workspace_cancelled">لم تُحدّد أي صورة.</string>
+    <string name="photo_workspace_no_usable_selection">لم يُرجع المنتقي صورة يمكن قراءتها.</string>
+    <string name="photo_workspace_picker_unavailable">تعذّر فتح منتقي الصور في أندرويد.</string>
+    <string name="photo_workspace_clear">مسح المعاينات</string>
+    <string name="photo_workspace_close">إغلاق</string>
+    <string name="photo_workspace_selected_image">الصورة المحدّدة %1$d</string>
+    <string name="photo_workspace_loading">جارٍ تحميل المعاينة</string>
+    <string name="photo_workspace_not_supported">المعاينة غير متاحة في إصدار أندرويد هذا</string>
+    <string name="photo_workspace_access_unavailable">الوصول إلى الصورة غير متاح</string>
+    <string name="photo_workspace_unreadable">تعذّرت قراءة المعاينة</string>
+    <string name="photo_workspace_timeout">انتهت مهلة المعاينة</string>
+</resources>

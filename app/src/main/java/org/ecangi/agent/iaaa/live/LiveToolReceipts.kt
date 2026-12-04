@@ -1,10 +1,13 @@
 package org.ecangi.agent.iaaa.live
 
 import org.json.JSONObject
+import org.ecangi.agent.iaaa.photos.PhotoMoveReceipt
+import org.ecangi.agent.iaaa.photos.PhotoLogic
+import org.ecangi.agent.iaaa.photos.PhotoTools
 import org.json.JSONTokener
 
 /** Only bounded, local presentation data; not a second copy of arguments, content or tool output. */
-internal data class LiveReceiptTarget(val name: String? = null, val format: String? = null)
+internal data class LiveReceiptTarget(val name: String? = null, val format: String? = null, val count: Int? = null)
 
 internal object LiveToolReceipts {
     private val safeLeaf = Regex("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} ._-]{0,84}")
@@ -20,6 +23,10 @@ internal object LiveToolReceipts {
             ?.let { LiveReceiptTarget(name = it) }
         LiveTool.CREATE_DOCUMENT -> args?.string("format")?.takeIf(formats::contains)?.let { LiveReceiptTarget(format = it) }
         LiveTool.READ_WEB_PAGE -> null
+        LiveTool.MOVE_PHOTOS -> args?.let { input ->
+            val count = runCatching { PhotoTools.ids(input).size }.getOrNull() ?: return@let null
+            PhotoLogic.safeAlbum(input.optString("album"))?.let { LiveReceiptTarget(name = it, count = count) }
+        }
     }
 
     fun classify(tool: LiveTool, started: Boolean, target: LiveReceiptTarget?, transportSuccess: Boolean, raw: String): Decision {
@@ -39,6 +46,8 @@ internal object LiveToolReceipts {
             return Decision(LivePhase.BLOCKED, reason = if (gateCode == "STOPPED_BY_OWNER") LiveReason.CANCELLED
                 else LiveReason.TOOL_UNAVAILABLE)
         }
+        if (tool == LiveTool.MOVE_PHOTOS && gateCode == "NOT_APPROVED")
+            return Decision(LivePhase.BLOCKED, reason = LiveReason.APPROVAL_NOT_GRANTED)
         if (receipt.opt("ok") == false || receipt.has("error")) return Decision(LivePhase.FAILED, reason = LiveReason.TOOL_ERROR)
         return when (tool) {
             LiveTool.SAVE_FILE -> saved(receipt, target)
@@ -46,6 +55,7 @@ internal object LiveToolReceipts {
             LiveTool.READ_FILE -> read(receipt, target)
             LiveTool.READ_DOCUMENT -> extracted(receipt, target)
             LiveTool.READ_WEB_PAGE -> web(receipt)
+            LiveTool.MOVE_PHOTOS -> photosMoved(receipt, target)
         }
     }
 
@@ -129,6 +139,19 @@ internal object LiveToolReceipts {
         val truncated = receipt.opt("truncated") as? Boolean ?: return missing()
         val kind = if (truncated) LiveEvidenceKind.WEB_PARTIAL else LiveEvidenceKind.WEB_TEXT_RETRIEVED
         return Decision(LivePhase.OBSERVED, LiveEvidence(kind, textCharacters = text.length, httpStatus = status))
+    }
+
+    private fun photosMoved(receipt: JSONObject, target: LiveReceiptTarget?): Decision {
+        val batch = PhotoMoveReceipt.parse(receipt) ?: return missing()
+        val expected = target ?: return missing()
+        if (expected.count != batch.requested || expected.name != receipt.string("album")) return missing()
+        if (batch.moved + batch.alreadyThere == 0)
+            return Decision(LivePhase.UNVERIFIED, reason = LiveReason.OUTCOME_UNKNOWN)
+        val evidence = LiveEvidence(LiveEvidenceKind.PHOTO_DESTINATION, movedItems = batch.moved,
+            alreadyInDestination = batch.alreadyThere, requestedItems = batch.requested,
+            displayName = expected.name?.let(::leaf))
+        return if (batch.unconfirmed == 0) Decision(LivePhase.VERIFIED, evidence)
+            else Decision(LivePhase.OBSERVED, evidence, LiveReason.OUTCOME_UNKNOWN)
     }
 
     private fun parse(input: String, tool: LiveTool): JSONObject? {

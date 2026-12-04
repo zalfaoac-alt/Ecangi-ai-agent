@@ -99,9 +99,11 @@ class PhotoTools(private val context: Context) {
         tool("photos_move", "Move photos into an album (a folder under Pictures). Android asks the owner to allow it.",
             """{"type":"object","properties":{$IDS,"album":{"type":"string"}},"required":["ids","album"]}""") { a ->
             val album = PhotoLogic.safeAlbum(a.optString("album")) ?: return@tool err("INVALID_ARGUMENT", "album name needed")
-            val asked = known(ids(a))
-            when (val n = lib.move(asked, album)) { -1 -> err("UNSUPPORTED", "moving photos needs Android 11 or newer; use the Gallery app through the screen")
-                0 -> err("NOT_APPROVED", "the owner did not allow it on Android's dialog; nothing moved"); else -> JSONObject().put("moved", n).put("requested", ids(a).size).put("album", album).toString() }
+            if (android.os.Build.VERSION.SDK_INT < 30) return@tool err("UNSUPPORTED", "moving photos needs Android 11 or newer")
+            val requested = ids(a)
+            val readBack = lib.move(requested, album)
+                ?: return@tool err("NOT_APPROVED", "Android did not approve this move. Eagle did not dispatch the changes.")
+            readBack.json(album)
         },
         tool("photos_copy", "Copy photos into an album (new files; the originals stay where they are).",
             """{"type":"object","properties":{$IDS,"album":{"type":"string"}},"required":["ids","album"]}""") { a ->

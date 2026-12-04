@@ -47,10 +47,16 @@ class StepVerifierTest {
         assertFalse(StepVerifier.verify("save_to_file", true, """{"saved":true,"filename":"a.txt","bytes":0,"readBack":true}""").ok)
     }
 
+    @Test fun legacyPhotoMoveCountsAloneAreNotVerification() {
+        assertFalse(StepVerifier.verify("photos_move", true, """{"moved":100,"requested":100}""").verified)
+        assertFalse(StepVerifier.verify("photos_move", true, """{"moved":0,"already_at_destination":0,"unconfirmed":3,"requested":3,"destination_read_back":true}""").ok)
+        assertTrue(StepVerifier.verify("photos_move", true, """{"moved":0,"already_at_destination":3,"unconfirmed":0,"requested":3,"destination_read_back":true}""").verified)
+    }
+
     @Test fun oneOfAHundredIsPartialNotVerified() {
-        val v = StepVerifier.verify("photos_move", true, """{"moved":1,"requested":100,"album":"Trip"}""")
+        val v = StepVerifier.verify("photos_move", true, """{"moved":1,"already_at_destination":0,"unconfirmed":99,"requested":100,"destination_read_back":true,"album":"Trip"}""")
         assertEquals(StepVerifier.Status.PARTIAL, v.status); assertFalse(v.verified); assertTrue(v.reason.contains("1 of 100"))
-        assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_move", true, """{"moved":100,"requested":100}""").status)
+        assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_move", true, """{"moved":100,"already_at_destination":0,"unconfirmed":0,"requested":100,"destination_read_back":true}""").status)
         assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_copy", true, """{"copied":3}""").status)
     }
 }

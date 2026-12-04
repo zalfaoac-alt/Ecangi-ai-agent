@@ -6,6 +6,8 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -54,6 +56,7 @@ internal fun completedAtLabel(completedAt: Long?): String? = completedAt?.let {
 }
 
 /** UI ownership stays here so CleanChatScreen remains under 300 lines. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BackgroundTaskInputs(
     input: String,
@@ -69,7 +72,8 @@ fun BackgroundTaskInputs(
     attachment: String? = null,
     onRemoveAttachment: () -> Unit = {},
     onTalk: (() -> Unit)? = null,
-    talking: Boolean = false
+    talking: Boolean = false,
+    taskAccessory: @Composable () -> Unit = {}
 ) {
     val context = LocalContext.current
     val app = context.applicationContext
@@ -113,9 +117,10 @@ fun BackgroundTaskInputs(
         }
     }
     Column {
-        Row {
+        FlowRow {
             TextButton(onClick = { panelOpen = true }) { Text("المهام الخلفية (${incompleteTasks(tasks).size})") }
             TextButton(onClick = { longTasksOpen = true }) { Text("المهام الطويلة") }
+            taskAccessory()
         }
         ChatInputBar(input, onInputChange, conversationBusy(busy, tasks) || auxiliaryBusy,
             onSend = onSend, onStop = { stopNormalConversation(onNormalStop) },

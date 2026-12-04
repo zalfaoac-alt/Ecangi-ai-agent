@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eagle_mute_output">Couper la voix d’Eagle</string>
+    <string name="eagle_unmute_output">Rétablir la voix d’Eagle</string>
+</resources>

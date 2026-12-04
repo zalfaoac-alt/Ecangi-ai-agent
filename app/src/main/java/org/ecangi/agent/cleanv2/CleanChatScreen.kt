@@ -7,9 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -51,7 +48,6 @@ class CleanChatActivity : ComponentActivity() {
 fun CleanChatScreen() {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope(); val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val scroll = rememberLazyListState()
     val initialSessions = remember(context) { ChatHistoryManager.loadSessions(context) }
     var sessions by remember(context) { mutableStateOf(initialSessions) }
     var currentSessionId by remember(context) { mutableStateOf(
@@ -84,6 +80,7 @@ fun CleanChatScreen() {
     val approvals = remember { SessionToolApproval({ org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) }) { args -> forgetPreview(memory, args) } }
     val pending by approvals.pending.collectAsState()
     val ttsManager = remember(context) { TtsManager(context) }
+    val outputMuted by ttsManager.outputMuted.collectAsState()
     DisposableEffect(ttsManager) { onDispose { stopController.stopAll(); ttsManager.shutdown() } }
     var temporaryId by remember { mutableStateOf<String?>(null) }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
@@ -184,10 +181,6 @@ fun CleanChatScreen() {
         stopController.register("chat") { runningJob?.cancel() }
     }
     sendFromVoice = { sendMessage() }
-    LaunchedEffect(currentSessionId, messages.size, busy) {
-        val total = messages.size + if (busy) 1 else 0
-        if (total > 0) scroll.animateScrollToItem(total - 1)
-    }
     Scaffold(
         topBar = {
             ChatTopBar(
@@ -205,7 +198,7 @@ fun CleanChatScreen() {
                         }
                     showSettings = true
                 },
-                busy = busy
+                busy = busy, extraAction = { VoiceOutputMuteButton(outputMuted, ttsManager::toggleOutputMuted) }
             )
         },
         bottomBar = {
@@ -226,6 +219,7 @@ fun CleanChatScreen() {
                             startVoice()
                         else { permissionSession = currentSessionId; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
                     },
+                    taskAccessory = { key(currentSessionId) { PhotoWorkspacePanel(approvalDialogOpen = pending != null) } },
                     onError = { error = it }, talking = talk.active,
                     onTalk = { when {
                         talk.active -> { talk.end(); if (voiceActive) startVoice() }
@@ -237,32 +231,28 @@ fun CleanChatScreen() {
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             liveJournal?.let { journal -> LiveWorkspacePanel(journal.events.collectAsState().value, approvalDialogOpen = pending != null) }
-            if (messages.isEmpty() && !busy) ChatEmptyState()
-            else LazyColumn(
-                state = scroll,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                items(messages) { msg ->
-                    ChatMessageItem(msg, onSpeak = { spoken ->
-                        if (talk.active) { talk.end(); if (voiceActive) startVoice() }  // one voice at a time; the mic never hears it
-                        speaking = true
-                        stopController.register("tts") { ttsManager.stop(); speaking = false }
-                        val lang = ToolLimitEnding.languageOf(messages.lastOrNull { it.role == "user" }?.content ?: spoken)
-                        ttsManager.speak(spoken) { failed ->
-                            speaking = false; stopController.remove("tts")
-                            if (failed) error = readAloudError(lang)
-                        }
-                    },
-                        sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
-                        cited = if (msg.role == "assistant") citedAnswers[msg] else null,
-                        onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } },
-                        onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
-                        onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment } } else null)
+            ChatThreadNavigation(currentSessionId, messages, busy, modifier = Modifier.weight(1f), approvalDialogOpen = pending != null,
+                emptyContent = { ChatEmptyState() }, footer = {
+                    if (busy) Text("Thinking...", color = MaterialTheme.colorScheme.primary)
+                    else FollowUpChips(followUps) { input = it; followUps = emptyList() }
                 }
-                if (!busy) item { FollowUpChips(followUps) { input = it; followUps = emptyList() } }  // he reads it and presses Send himself
-                if (busy) item { Text("Thinking...", color = MaterialTheme.colorScheme.primary) }
+            ) { msg ->
+                ChatMessageItem(msg, onSpeak = { spoken ->
+                    if (ttsManager.outputMuted.value) return@ChatMessageItem
+                    if (talk.active) { talk.end(); if (voiceActive) startVoice() }  // one voice at a time; the mic never hears it
+                    speaking = true
+                    stopController.register("tts") { ttsManager.stop(); speaking = false }
+                    val lang = ToolLimitEnding.languageOf(messages.lastOrNull { it.role == "user" }?.content ?: spoken)
+                    ttsManager.speak(spoken) { failed ->
+                        speaking = false; stopController.remove("tts")
+                        if (failed) error = readAloudError(lang)
+                    }
+                },
+                    sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
+                    cited = if (msg.role == "assistant") citedAnswers[msg] else null,
+                    onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } },
+                    onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
+                    onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment } } else null)
             }
         }
     }

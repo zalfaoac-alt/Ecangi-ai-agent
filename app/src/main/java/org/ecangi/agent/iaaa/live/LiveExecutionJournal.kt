@@ -13,7 +13,8 @@ enum class LiveTool(val key: String, internal val writes: Boolean = false) {
     READ_FILE("read_saved_file"),
     CREATE_DOCUMENT("create_document", true),
     READ_DOCUMENT("read_document"),
-    READ_WEB_PAGE("read_web_page");
+    READ_WEB_PAGE("read_web_page"),
+    MOVE_PHOTOS("photos_move", true);
 
     companion object {
         internal fun fromKey(key: String): LiveTool? = entries.firstOrNull { it.key == key }
@@ -23,7 +24,7 @@ enum class LiveTool(val key: String, internal val writes: Boolean = false) {
 enum class LivePhase { RUNNING, WAITING_APPROVAL, BLOCKED, FAILED, UNVERIFIED, OBSERVED, VERIFIED, CANCELLED }
 enum class LiveEvidenceKind {
     TEXT_READ_BACK, PDF_STRUCTURE, DOCUMENT_STRUCTURE, LOCAL_TEXT_READ, DOCUMENT_EXTRACTED,
-    WEB_TEXT_RETRIEVED, WEB_PARTIAL
+    WEB_TEXT_RETRIEVED, WEB_PARTIAL, PHOTO_DESTINATION
 }
 enum class LiveReason {
     APPROVAL_REQUIRED, APPROVAL_NOT_GRANTED, OUTSIDE_SCOPE, TOOL_UNAVAILABLE, INVALID_INPUT,
@@ -36,7 +37,10 @@ data class LiveEvidence(
     val textCharacters: Int? = null,
     val httpStatus: Int? = null,
     /** A constrained leaf name for the active local workspace only, never a path. */
-    val displayName: String? = null
+    val displayName: String? = null,
+    val movedItems: Int? = null,
+    val alreadyInDestination: Int? = null,
+    val requestedItems: Int? = null
 )
 
 data class LiveExecutionEvent(

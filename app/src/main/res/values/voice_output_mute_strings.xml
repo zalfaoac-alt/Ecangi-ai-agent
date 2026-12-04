@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eagle_mute_output">Mute Eagle’s voice</string>
+    <string name="eagle_unmute_output">Unmute Eagle’s voice</string>
+</resources>

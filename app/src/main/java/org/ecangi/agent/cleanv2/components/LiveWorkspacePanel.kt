@@ -44,6 +44,10 @@ internal fun liveDisplayPhase(event: LiveExecutionEvent): LivePhase {
         LiveTool.SAVE_FILE, LiveTool.CREATE_DOCUMENT ->
             evidence?.kind == LiveEvidenceKind.TEXT_READ_BACK && (evidence.bytes ?: 0) > 0
         // Reads prove retrieval only; they do not prove complete coverage or correctness.
+        LiveTool.MOVE_PHOTOS -> evidence?.kind == LiveEvidenceKind.PHOTO_DESTINATION &&
+            (evidence.requestedItems ?: 0) > 0 && evidence.movedItems != null && evidence.alreadyInDestination != null &&
+            evidence.movedItems >= 0 && evidence.alreadyInDestination >= 0 &&
+            evidence.movedItems + evidence.alreadyInDestination == evidence.requestedItems
         LiveTool.READ_FILE, LiveTool.READ_DOCUMENT, LiveTool.READ_WEB_PAGE -> false
     }
     return if (supportedReceipt) LivePhase.VERIFIED else LivePhase.UNVERIFIED
@@ -55,6 +59,7 @@ private fun LiveTool.title(): Int = when (this) {
     LiveTool.READ_FILE -> R.string.live_workspace_read
     LiveTool.READ_DOCUMENT -> R.string.live_workspace_document
     LiveTool.READ_WEB_PAGE -> R.string.live_workspace_web
+    LiveTool.MOVE_PHOTOS -> R.string.live_workspace_photos_move
 }
 
 private fun LivePhase.label(): Int = when (this) {
@@ -76,6 +81,7 @@ private fun LiveEvidenceKind.label(): Int = when (this) {
     LiveEvidenceKind.DOCUMENT_EXTRACTED -> R.string.live_workspace_document_extracted
     LiveEvidenceKind.WEB_TEXT_RETRIEVED -> R.string.live_workspace_web_retrieved
     LiveEvidenceKind.WEB_PARTIAL -> R.string.live_workspace_web_partial
+    LiveEvidenceKind.PHOTO_DESTINATION -> R.string.live_workspace_photo_destination
 }
 
 private fun LiveReason.label(): Int = when (this) {
@@ -203,6 +209,13 @@ private fun WorkspaceEventRow(
                 Text(stringResource(evidence.kind.label()), style = MaterialTheme.typography.bodySmall, color = workDetails)
                 if (evidence.kind in setOf(LiveEvidenceKind.PDF_STRUCTURE, LiveEvidenceKind.DOCUMENT_STRUCTURE)) {
                     Text(stringResource(R.string.live_workspace_file_content_unchecked), style = MaterialTheme.typography.bodySmall, color = workDetails)
+                }
+                if (evidence.kind == LiveEvidenceKind.PHOTO_DESTINATION) {
+                    val moved = evidence.movedItems ?: 0
+                    val already = evidence.alreadyInDestination ?: 0
+                    val requested = evidence.requestedItems ?: 0
+                    Text(stringResource(R.string.live_workspace_photo_counts, moved, already, requested - moved - already),
+                        style = MaterialTheme.typography.bodySmall, color = workDetails)
                 }
                 val metrics = listOfNotNull(
                     evidence.bytes?.takeIf { it >= 0 }?.let { stringResource(R.string.live_workspace_bytes, it) },
