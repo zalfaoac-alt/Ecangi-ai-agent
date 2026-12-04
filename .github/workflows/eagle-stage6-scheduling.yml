@@ -6,6 +6,7 @@ on:
       - 'app/src/main/java/org/ecangi/agent/iaaa/execution/**'
       - 'app/src/androidTest/java/org/ecangi/agent/e2e/Stage6SchedulingAcceptanceTest.kt'
       - '.github/workflows/eagle-stage6-scheduling.yml'
+      - 'docs/EAGLE_STAGES_5_7_FOUNDATIONS.md'
   workflow_dispatch:
 permissions:
   contents: read

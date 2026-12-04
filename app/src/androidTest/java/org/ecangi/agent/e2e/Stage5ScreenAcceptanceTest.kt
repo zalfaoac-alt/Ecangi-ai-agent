@@ -47,20 +47,23 @@ class Stage5ScreenAcceptanceTest {
                     JSONObject(runBlocking { tools.getValue(name).execute(input) })
                 fun capture(label: String): JSONObject {
                     val end = SystemClock.elapsedRealtime() + 8_000
+                    var evidence = ""
                     do {
                         inst.waitForIdleSync()
                         val result = call("screen_read")
                         val els = result.optJSONArray("elements")
+                        evidence = "app=${result.optString("app")} code=${result.optJSONObject("error")?.optString("code")} " +
+                            "nodes=${els?.length() ?: 0}"
                         if (els != null && result.optString("app") == context.packageName) {
                             for (i in 0 until els.length()) {
                                 val node = els.getJSONObject(i)
-                                if (node.optString("text") == label) return JSONObject()
+                                if (node.optString("text").equals(label, ignoreCase = true)) return JSONObject()
                                     .put("index", node.getInt("index")).put("snapshot_id", result.getString("snapshot_id"))
                             }
                         }
                         Thread.sleep(100)
                     } while (SystemClock.elapsedRealtime() < end)
-                    error("Fixture label not visible")
+                    error("Fixture label not visible: $label; $evidence")
                 }
                 fun stale(result: JSONObject) = assertEquals("STALE_SCREEN", result.getJSONObject("error").getString("code"))
                 val before = capture("Fixture preview")

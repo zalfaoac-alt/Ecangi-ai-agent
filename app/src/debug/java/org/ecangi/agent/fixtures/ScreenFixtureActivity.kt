@@ -16,6 +16,7 @@ class ScreenFixtureActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         button = Button(this).apply {
+            isAllCaps = false
             text = "Fixture preview"
             setOnClickListener { presses++ }
         }

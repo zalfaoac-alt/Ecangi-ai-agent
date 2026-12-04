@@ -22,3 +22,5 @@ These are single-store guarantees, not a transactional claim across facts, chats
 Reference: [Android AtomicFile write/rename and locking contract](https://developer.android.com/reference/androidx/core/util/AtomicFile). This project uses a same-directory flushed temporary file and atomic rename rather than adding another storage dependency. It uses its own lock because atomic replacement alone does not serialize writers. [SQLite atomic commit](https://www.sqlite.org/atomiccommit.html) is the comparison for a future multi-store transaction design, not something this branch introduces.
 
 Known carry-over before release: a rollback of the shared task store to its older generation may require reconciliation of previously attempted consequential operations. This branch does not change that shared task policy.
+
+Integration emulator runs are pinned to the same candidate. The inert screen fixture explicitly keeps the original casing of its labels; diagnostics distinguish the Android window and node count without logging unrelated screen text.
