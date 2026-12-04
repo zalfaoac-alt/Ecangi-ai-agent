@@ -67,6 +67,8 @@ class SendPlanTest {
         val identity = ResearchTurnIdentity.of("chat-a", retry, privateTurn = false)[ResearchTurnIdentity]
         assertEquals("chat-a", identity?.sessionId)
         assertEquals("314", identity?.turnId)
+        assertFalse(identity!!.requireExisting)
+        assertTrue(ResearchTurnIdentity.of("chat-a", retry, privateTurn = false, requireExisting = true)[ResearchTurnIdentity]!!.requireExisting)
         assertNull(ResearchTurnIdentity.of("chat-a", retry, privateTurn = true)[ResearchTurnIdentity])
         assertNull(ResearchTurnIdentity.of("", retry, privateTurn = false)[ResearchTurnIdentity])
         assertNull(ResearchTurnIdentity.of("chat-a", retry.copy(attachment = "ignored.pdf"), privateTurn = false)[ResearchTurnIdentity])

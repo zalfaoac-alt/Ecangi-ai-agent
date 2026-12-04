@@ -83,13 +83,13 @@ object SendPlan {
 
 
 /** Owner-created UI identity, not model-supplied text. Retry uses the existing user bubble. */
-internal class ResearchTurnIdentity private constructor(val sessionId: String, val turnId: String) :
+internal class ResearchTurnIdentity private constructor(val sessionId: String, val turnId: String, val requireExisting: Boolean) :
     AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<ResearchTurnIdentity> {
-        fun of(sessionId: String, plan: SendPlan.Plan, privateTurn: Boolean): CoroutineContext =
+        fun of(sessionId: String, plan: SendPlan.Plan, privateTurn: Boolean, requireExisting: Boolean = false): CoroutineContext =
             if (privateTurn || sessionId.isBlank() || plan.attachment != null || plan.user.attachment != null || plan.user.role != "user" || plan.user.timestamp <= 0)
                 kotlin.coroutines.EmptyCoroutineContext
-            else ResearchTurnIdentity(sessionId, plan.user.timestamp.toString())
+            else ResearchTurnIdentity(sessionId, plan.user.timestamp.toString(), requireExisting)
     }
 }
 

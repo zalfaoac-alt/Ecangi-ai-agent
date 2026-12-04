@@ -88,7 +88,7 @@ object ChatTurn {
         val identity = kotlin.coroutines.coroutineContext[ResearchTurnIdentity]
         val privateResearch = kotlin.coroutines.coroutineContext[TemporaryChat.Key] != null || prompt.startsWith(ActionPolicy.QUESTION_PREFIX) || ActionPolicy.ownerForbidsPersistence(question)
         val checkpoint = org.ecangi.agent.iaaa.research.ResearchCheckpoint.forTurn(context.filesDir, identity?.sessionId, identity?.turnId, privateResearch)
-        val resuming = checkpoint?.hasSaved() == true
+        val resuming = checkpoint?.hasSaved() == true; if (identity?.requireExisting == true && !resuming) throw ResearchPaused(false)
         val plan = if (resuming) null else understanding.prepare(ModelProviderFactory.createPlanner(context), prompt,
             historyContext(previous, emptyMap()), org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context).map { it.text })
         if (resuming || understanding.deepResearch(plan, prompt)) {

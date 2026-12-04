@@ -134,9 +134,10 @@ fun CleanChatScreen() {
                 var approvalBreak = false
                 val voiceAudit = turn?.let { VoiceApprovalAudit(context, approvals, prompt) }
                 val firstSaved = withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, firstSnapshot) }
+                if (retry?.researchSaved == true && !firstSaved) throw ResearchPaused(true)
                 val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = turn != null, channel = "chat-voice-${turn?.session}")?.let { ChatMessage("assistant", it) } ?: run {
                 var attachmentText = ""
-                val response = withContext(Dispatchers.IO + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + ResearchTurnIdentity.of(sessionId, plan, temporaryId == sessionId || turn != null || !firstSaved) + (voiceStyle ?: kotlin.coroutines.EmptyCoroutineContext) + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                val response = withContext(Dispatchers.IO + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + ResearchTurnIdentity.of(sessionId, plan, temporaryId == sessionId || turn != null || !firstSaved, requireExisting = retry?.researchSaved == true) + (voiceStyle ?: kotlin.coroutines.EmptyCoroutineContext) + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, voiceAudit ?: approvals, FilePickerHelper.preparePrompt(context, prompt, attachment) { attachmentText = it }, previous)
                 }
                 approvalBreak = voiceAudit?.detect(response.toolResults) == true
@@ -162,7 +163,7 @@ fun CleanChatScreen() {
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {
-                if (turn == null && currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
+                if (turn == null && currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment, researchSaved = retry?.researchSaved == true)
                 if (turn == null) error = "تم إيقاف الطلب"
                 throw e
             } catch (e: Exception) {
