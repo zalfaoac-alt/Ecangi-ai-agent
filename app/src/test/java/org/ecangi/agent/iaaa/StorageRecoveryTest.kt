@@ -22,6 +22,19 @@ class StorageRecoveryTest {
         dir.deleteRecursively()
     }
 
+    @Test fun aQuarantineNeverOverwritesAnEarlierOneWithTheSameTimestamp() {
+        val dir = Files.createTempDirectory("recovery-collision").toFile()
+        try {
+            val file = java.io.File(dir, "store.json").apply { writeText("first") }
+            val first = StorageRecovery.moveAside(file, "Fixture", now = 42L)!!
+            file.writeText("second")
+            val second = StorageRecovery.moveAside(file, "Fixture", now = 42L)!!
+            assertEquals("first", first.readText())
+            assertEquals("second", second.readText())
+            assertFalse(first == second)
+        } finally { StorageRecovery.takeNotes(); dir.deleteRecursively() }
+    }
+
     @Test fun atomicWriteReplacesWholeContentAndLeavesNoTemporaryFiles() {
         val dir = Files.createTempDirectory("atomic").toFile()
         val file = java.io.File(dir, "memory.json")

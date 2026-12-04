@@ -8,17 +8,18 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * A damaged data file must never crash the app and never be silently overwritten:
- * it is renamed aside (kept for recovery), a fresh file starts, and the owner is told.
+ * it may be renamed aside (kept for recovery), and the owner is told. Callers decide whether recovery can proceed.
  */
 object StorageRecovery {
     private val notes = CopyOnWriteArrayList<String>()
 
-    /** Renames the unreadable file to "<name>.damaged-<time>" and records a notice for the owner. */
-    fun moveAside(file: File, what: String, now: Long = System.currentTimeMillis()): File? {
+    /** Moves unreadable bytes aside without replacing a prior recovery artifact. */
+    @Synchronized fun moveAside(file: File, what: String, now: Long = System.currentTimeMillis()): File? {
         if (!file.exists()) return null
-        val target = File(file.parentFile, file.name + ".damaged-" + now)
-        val moved = file.renameTo(target)
-        notes += if (moved) "$what could not be read. It was kept as ${target.name} and a fresh one was started."
+        val preferred = File(file.parentFile, file.name + ".damaged-" + now)
+        val target = if (!preferred.exists()) preferred else File(file.parentFile, preferred.name + "-" + java.util.UUID.randomUUID())
+        val moved = runCatching { Files.move(file.toPath(), target.toPath()) }.isSuccess
+        notes += if (moved) "$what could not be read. It was kept as ${target.name}."
             else "$what could not be read and could not be set aside; nothing was overwritten."
         return if (moved) target else null
     }
@@ -31,13 +32,15 @@ object StorageRecovery {
     }
 
     /** Complete-or-nothing write: temporary file, flush to disk, then atomic rename. */
-    fun writeAtomically(file: File, text: String) {
+    fun writeAtomically(file: File, text: String) = writeAtomically(file, text.toByteArray(Charsets.UTF_8))
+
+    internal fun writeAtomically(file: File, bytes: ByteArray) {
         val dir = file.absoluteFile.parentFile ?: throw IllegalStateException("No directory for $file")
         check(dir.isDirectory || dir.mkdirs()) { "Directory unavailable" }
         val temp = File.createTempFile(file.name + "-", ".tmp", dir)
         try {
             FileOutputStream(temp).use { out ->
-                out.write(text.toByteArray(Charsets.UTF_8))
+                out.write(bytes)
                 out.fd.sync()
             }
             Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)

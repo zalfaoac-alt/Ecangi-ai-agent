@@ -38,15 +38,18 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
     var entries by remember(memory) { mutableStateOf<List<SovereignMemory.Entry>>(emptyList()) }
     var trashed by remember(memory) { mutableStateOf<List<SovereignMemory.Entry>>(emptyList()) }
     var notice by remember(memory) { mutableStateOf<String?>(null) }
+    var unavailable by remember(memory) { mutableStateOf(false) }
     var confirmEmpty by remember { mutableStateOf(false) }
     suspend fun reload() {
         try {
             entries = memory.recallAll()
             trashed = memory.trashed()
+            unavailable = false
             StorageRecovery.takeNotes().takeIf { it.isNotEmpty() }?.let { notice = it.joinToString(" ") }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            unavailable = true
             notice = "Could not load memory: " + e.javaClass.simpleName
         }
     }
@@ -60,7 +63,7 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
     LaunchedEffect(memory) { reload() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(memoryTitle(view, entries.size, trashed.size)) },
+        title = { Text(if (unavailable) "Memory unavailable" else memoryTitle(view, entries.size, trashed.size)) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 notice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -69,7 +72,8 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
                     TextButton(onClick = { view = MemoryView.TRASH }) { Text("Trash") }
                 }
                 val shown = if (view == MemoryView.ENTRIES) entries else trashed
-                if (shown.isEmpty()) Text(if (view == MemoryView.ENTRIES) "No saved entries." else "Trash is empty.")
+                if (unavailable) Text("Saved data was not loaded. An unreadable store is not an empty store.")
+                else if (shown.isEmpty()) Text(if (view == MemoryView.ENTRIES) "No saved entries." else "Trash is empty.")
                 else LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp)) {
                     items(shown, key = { it.id }) { entry ->
                         Column(Modifier.padding(vertical = 6.dp)) {

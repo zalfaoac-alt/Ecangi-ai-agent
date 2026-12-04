@@ -1,55 +1,53 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.iaaa.deepmemory.DeviceKey
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/**
- * Memory entries in a JSON file, sealed with the phone's key (SecureJson). Writes are atomic; an unreadable file is set aside
- * (StorageRecovery) instead of being treated as empty and overwritten.
- */
+/** Explicit memory and its trash only. Other JSON stores retain their own recovery behavior. */
 class MemoryStore(private val file: File) {
+    companion object { private val LOCK = Any() }
+    private val previous get() = File(file.path + ".prev")
 
-    fun load(): List<SovereignMemory.Entry> {
-        if (!file.exists()) return emptyList()
-        return try {
-            // Sealed like the rest of memory (an older plain file is read once and sealed on the next save).
-            val text = org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: return emptyList()
-            if (text.isBlank()) return emptyList()
-            val arr = JSONArray(text)
-            buildList {
-                for (i in 0 until arr.length()) {
-                    val obj = arr.getJSONObject(i)
-                    add(
-                        SovereignMemory.Entry(
-                            id = obj.getString("id"),
-                            key = obj.getString("key"),
-                            value = obj.getString("value"),
-                            timestamp = obj.optLong("timestamp", 0L)
-                        )
-                    )
-                }
-            }
-        } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
-            // The key is unavailable right now: NOT "no memories" (a later save would replace them). The caller fails,
-            // nothing is marked loaded, and the file is kept exactly as it is.
-            throw e
-        } catch (e: Exception) {
-            StorageRecovery.moveAside(file, "The memory file")
-            emptyList()
+    private fun parse(text: String): List<SovereignMemory.Entry> = JSONArray(text).let { arr ->
+        List(arr.length()) { i ->
+            val obj = arr.getJSONObject(i)
+            SovereignMemory.Entry(obj.getString("id"), obj.getString("key"), obj.getString("value"),
+                obj.optLong("timestamp", 0L))
         }
     }
 
-    fun save(entries: List<SovereignMemory.Entry>) {
-        val arr = JSONArray()
-        entries.forEach { e ->
-            arr.put(JSONObject().apply {
-                put("id", e.id)
-                put("key", e.key)
-                put("value", e.value)
-                put("timestamp", e.timestamp)
-            })
+    private fun decode(source: File): Result<String> = runCatching {
+        SecureJson.decode(source.readBytes()).also { parse(it) }
+    }
+
+    fun load(): List<SovereignMemory.Entry> = synchronized(LOCK) {
+        if (!file.exists() && !previous.exists()) return@synchronized emptyList()
+        val current = decode(file)
+        val valid = current.getOrNull() ?: decode(previous).getOrNull()
+            ?: throw SecureJson.Damaged("Explicit memory is unreadable; recovery is required.", current.exceptionOrNull())
+        parse(valid)
+    }
+
+    fun save(entries: List<SovereignMemory.Entry>) = synchronized(LOCK) {
+        val arr = JSONArray(entries.map { entry -> JSONObject().put("id", entry.id).put("key", entry.key)
+            .put("value", entry.value).put("timestamp", entry.timestamp) })
+        if (DeviceKey.lost) throw SecureJson.Damaged("The phone's memory key is unavailable; no write was made.")
+        val encoded = SecureJson.encode(arr.toString())
+        if (file.exists() || previous.exists()) {
+            val current = decode(file).getOrNull()
+            if (current != null) {
+                // Do not replace primary unless its validated, sealed predecessor was successfully saved.
+                StorageRecovery.writeAtomically(previous, SecureJson.encode(current))
+            } else {
+                if (decode(previous).isFailure)
+                    throw SecureJson.Damaged("No valid explicit memory copy; nothing was overwritten.")
+                if (file.exists() && StorageRecovery.moveAside(file, "The memory file") == null)
+                    throw SecureJson.Damaged("Could not preserve damaged memory; nothing was overwritten.")
+            }
         }
-        org.ecangi.agent.iaaa.deepmemory.SecureJson.write(file, arr.toString())   // fails closed without the key
+        StorageRecovery.writeAtomically(file, encoded)
     }
 }

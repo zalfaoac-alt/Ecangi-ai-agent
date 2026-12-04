@@ -28,6 +28,8 @@ class SovereignMemoryTest {
     fun teardown() {
         tempFile.delete()
         trashFile.delete()
+        File(tempFile.path + ".prev").deleteRecursively()
+        File(trashFile.path + ".prev").deleteRecursively()
         tempFile.parentFile.listFiles()?.filter { it.name.startsWith(tempFile.name + ".damaged-") }?.forEach { it.delete() }
     }
 
@@ -101,15 +103,45 @@ class SovereignMemoryTest {
     }
 
     @Test
-    fun damagedFileIsSetAsideNotOverwritten() = runBlocking {
-        tempFile.writeText(CUT) // cut off mid-write
-        StorageRecovery.takeNotes()
-        val fresh = SovereignMemory(MemoryStore(tempFile), MemoryStore(trashFile))
-        assertEquals(0, fresh.count())
-        fresh.remember("new", "entry")
+    fun damagedFileIsNotOverwrittenOrTreatedAsEmpty() = runBlocking {
+        tempFile.writeText(CUT)
+        val restarted = SovereignMemory(MemoryStore(tempFile), MemoryStore(trashFile))
+        assertTrue(runCatching { restarted.count() }.exceptionOrNull() is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged)
+        assertTrue(runCatching { restarted.remember("new", "entry") }.isFailure)
+        assertEquals(CUT, tempFile.readText())
+        assertFalse(File(tempFile.path + ".prev").exists())
+    }
+
+    @Test fun schemaDamageRecoversValidatedPredecessorWithoutReplacingItWithDamage() = runBlocking {
+        val original = memory.remember("old", "safe")
+        memory.remember("later", "primary")
+        val predecessor = File(tempFile.path + ".prev")
+        val before = predecessor.readBytes()
+        tempFile.writeText("[{}]")
+        val restarted = SovereignMemory(MemoryStore(tempFile), MemoryStore(trashFile))
+        assertEquals(listOf(original), restarted.recallAll())
+        restarted.remember("new", "durable")
+        assertArrayEquals(before, predecessor.readBytes())
         val kept = tempFile.parentFile.listFiles()!!.single { it.name.startsWith(tempFile.name + ".damaged-") }
-        assertEquals(CUT, kept.readText())
-        assertTrue(StorageRecovery.takeNotes().single().contains("memory file"))
+        assertEquals("[{}]", kept.readText())
+        assertEquals(setOf("old", "new"), MemoryStore(tempFile).load().map { it.key }.toSet())
+    }
+
+    @Test fun failedPredecessorWriteDoesNotPublishTheNewEntryInMemoryOrOnDisk() = runBlocking {
+        val original = memory.remember("old", "safe")
+        val primary = tempFile.readBytes()
+        val predecessor = File(tempFile.path + ".prev")
+        assertTrue(predecessor.mkdir())
+        assertTrue(runCatching { memory.remember("new", "never committed") }.isFailure)
+        assertEquals(listOf(original), memory.recallAll())
+        assertArrayEquals(primary, tempFile.readBytes())
+    }
+
+    @Test fun aMissingPrimaryCanStillRecoverItsPreviousVersion() = runBlocking {
+        val original = memory.remember("old", "safe")
+        memory.remember("new", "later")
+        assertTrue(tempFile.delete())
+        assertEquals(listOf(original), MemoryStore(tempFile).load())
     }
 
     @Test

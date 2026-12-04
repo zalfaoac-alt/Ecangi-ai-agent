@@ -24,14 +24,16 @@ class SovereignMemory(
     private val mutex = Mutex()
     private var entries: MutableList<Entry> = mutableListOf()
     private var trash: MutableList<Entry> = mutableListOf()
-    private var loaded = false
+    @Volatile private var loaded = false
 
     private suspend fun ensureLoaded() {
         if (loaded) return
         mutex.withLock {
             if (!loaded) {
-                entries = store.load().toMutableList()
-                trash = trashStore.load().toMutableList()
+                val savedEntries = store.load().toMutableList()
+                val savedTrash = trashStore.load().toMutableList()
+                entries = savedEntries
+                trash = savedTrash
                 loaded = true
             }
         }
@@ -41,8 +43,9 @@ class SovereignMemory(
         ensureLoaded()
         return mutex.withLock {
             val entry = Entry(UUID.randomUUID().toString(), key, value)
-            entries.add(entry)
-            store.save(entries)
+            val next = (entries + entry).toMutableList()
+            store.save(next)
+            entries = next
             entry
         }
     }
@@ -62,10 +65,12 @@ class SovereignMemory(
         val moving = entries.filter(match)
         if (moving.isEmpty()) return 0
         // Trash first: a crash in between leaves a duplicate, never a loss.
-        trash.addAll(moving)
-        trashStore.save(trash)
-        entries.removeAll(moving.toSet())
-        store.save(entries)
+        val nextTrash = (trash + moving).distinctBy { it.id }.toMutableList()
+        val nextEntries = (entries - moving.toSet()).toMutableList()
+        trashStore.save(nextTrash)
+        trash = nextTrash
+        store.save(nextEntries)
+        entries = nextEntries
         return moving.size
     }
 
@@ -93,10 +98,12 @@ class SovereignMemory(
         ensureLoaded()
         return mutex.withLock {
             val item = trash.firstOrNull { it.id == id } ?: return@withLock false
-            entries.add(item)
-            store.save(entries)
-            trash.remove(item)
-            trashStore.save(trash)
+            val nextEntries = (entries + item).distinctBy { it.id }.toMutableList()
+            val nextTrash = (trash - item).toMutableList()
+            store.save(nextEntries)
+            entries = nextEntries
+            trashStore.save(nextTrash)
+            trash = nextTrash
             true
         }
     }
@@ -106,8 +113,8 @@ class SovereignMemory(
         ensureLoaded()
         return mutex.withLock {
             val count = trash.size
-            trash.clear()
-            trashStore.save(trash)
+            trashStore.save(emptyList())
+            trash = mutableListOf()
             count
         }
     }
