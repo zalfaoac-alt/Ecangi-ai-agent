@@ -86,4 +86,12 @@ class ActionPolicyTest {
         assertEquals("Summarize the file.\nThen list the dates.\nActually, dates only.", ActionPolicy.userQuestion(prompt))
         assertEquals("plain words", ActionPolicy.userQuestion("plain words"))
     }
+
+    /** Fahm effects L01: "لا تذكر" means "don't mention"; it must never auto-save a memory. */
+    @Test fun mentionIsNotRemember() {
+        listOf("اكتب الاعتذار من دون تبرير.\nلا تذكر اسم المؤسسة.", "ما تذكر اسمي بالرسالة", "اكتب ملخص بدون تذكر الأسماء")
+            .forEach { assertFalse(it, ActionPolicy.asksToRemember(it)) }
+        listOf("تذكّر إني بحب القهوة بلا سكر", "تذكر إنو اجتماعنا الخميس", "تذكر هذا الرقم", "خليك متذكر انو عندي موعد",
+            "Remember that my office is in Hamra", "Retiens que je préfère le thé").forEach { assertTrue(it, ActionPolicy.asksToRemember(it)) }
+    }
 }

@@ -66,6 +66,9 @@ object ActionGate {
             (c == Category.DEVICE_REVERSIBLE || c == Category.EXTERNAL_COMM) &&
                 !PhoneIntents.ownerAsked(r.tool, PhoneIntents.Owner(r.ownerText.orEmpty(), r.ownerEarlier)) ->
                 Decision(false, "PERMISSION_DENIED", "The owner's own words did not ask for this. Tell him what you would do and let him ask for it.")
+            c == Category.EXTERNAL_COMM && !org.ecangi.agent.iaaa.understanding.RequestUnderstanding.planAllows(r.ownerText.orEmpty(), r.tool) ->
+                Decision(false, "PERMISSION_DENIED", "Sending, calling or sharing is not among the goals understood from his " +
+                    "message (or he limited it to a draft). Tell him what you would do and let him ask for it.")
             c == Category.DEVICE_CONTROL && r.tool != "screen_read" &&
                 !PhoneIntents.ownerAsked("screen_control", PhoneIntents.Owner(r.ownerText.orEmpty(), r.ownerEarlier)) &&
                 !org.ecangi.agent.iaaa.screen.PhoneCommand.isCommand(r.ownerText.orEmpty()) ->

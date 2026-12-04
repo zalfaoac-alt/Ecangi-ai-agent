@@ -31,6 +31,7 @@ internal data class RequestPlan(
      */
     enum class Intent(val tool: String? = null, val acts: Boolean = false, val outward: Boolean = false) {
         EXPLAIN, DRAFT, REVISE, TRANSLATE, SUMMARIZE, COMPARE, FORMAT, EXTRACT, CORRECT, FOLLOW_UP, RECALL,
+        REMEMBER("remember", true), SAVE_FILE("save_to_file", true), NAVIGATE("navigate", true),
         CLARIFY, CALCULATE("arithmetic"), RESEARCH("web_search", true), READ_FILE("read_document", true),
         READ_IMAGE(null, true), CREATE_DOCUMENT("create_document", true), SET_ALARM("set_alarm", true),
         SET_TIMER("set_timer", true), SET_REMINDER("remind_at", true), ADD_EVENT("add_calendar_event", true),

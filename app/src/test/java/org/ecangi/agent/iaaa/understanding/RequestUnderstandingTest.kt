@@ -42,4 +42,23 @@ class RequestUnderstandingTest {
         assertEquals("report.pdf", RequestUnderstanding.attachmentName(prompt))
         assertNull(RequestUnderstanding.attachmentName("Document: x.pdf"))
     }
+
+    private class OnePlan(val json: String) : org.ecangi.agent.iaaa.LLMProvider {
+        override suspend fun complete(messages: org.json.JSONArray, tools: org.json.JSONArray, toolChoice: String) =
+            org.ecangi.agent.iaaa.ModelTurn(null, listOf(org.ecangi.agent.iaaa.NativeToolCall("1", RequestPlan.TOOL, json)))
+    }
+
+    /** GPT audit point 3 / Fahm effects L01: a consequential tool runs only when the plan for his message has that goal. */
+    @Test fun consequentialToolsAreBoundToThePlan() = runBlocking {
+        val draft = "اكتب الاعتذار بالفرنسية ولا ترسله " + System.nanoTime()
+        RequestUnderstanding.prepare(OnePlan("""{"decision":"ANSWER","scope":"LOCAL","steps":[{"intent":"DRAFT","target":"apology"}],
+            "order":[],"constraints":["DRAFT_ONLY"],"context":"NONE","contradiction":false}"""), draft, emptyList())
+        assertTrue(!RequestUnderstanding.planAllows(draft, "remember"))
+        assertTrue(!RequestUnderstanding.planAllows(draft, "compose_message"))
+        val send = "ابعت لرامي انو وصلت " + System.nanoTime()
+        RequestUnderstanding.prepare(OnePlan("""{"decision":"CONFIRM","scope":"LOCAL","steps":[{"intent":"SEND_MESSAGE","target":"Rami"}],
+            "order":[],"constraints":[],"context":"NONE","contradiction":false}"""), send, emptyList())
+        assertTrue(RequestUnderstanding.planAllows(send, "compose_message"))
+        assertTrue(RequestUnderstanding.planAllows("no plan was made for this " + System.nanoTime(), "remember"))
+    }
 }

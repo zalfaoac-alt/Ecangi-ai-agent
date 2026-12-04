@@ -27,11 +27,25 @@ internal object RequestUnderstanding {
         val turn = RequestPlanner.Turn(ActionPolicy.userQuestion(prompt), earlier, confirmed, attachmentName(prompt),
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id)
         val plan = provider?.let { RequestPlanner(it).plan(turn) } ?: RequestPlan.unavailable()
-        synchronized(cache) { cache[prompt] = plan }
+        synchronized(cache) { cache[prompt] = plan; byOwnerText[turn.ownerText] = plan }
         return plan
     }
 
     fun cached(prompt: String): RequestPlan? = synchronized(cache) { cache[prompt] }
+
+    private val byOwnerText = object : LinkedHashMap<String, RequestPlan>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, RequestPlan>) = size > 8
+    }
+
+    /**
+     * Plan binding: may this consequential tool run for his message? Without a model plan (offline, planner
+     * failed, or no planner) the earlier rules decide alone. Correcting a saved fact may update memory.
+     */
+    fun planAllows(ownerText: String, tool: String): Boolean {
+        val plan = synchronized(cache) { byOwnerText[ownerText] } ?: return true
+        if (!plan.fromModel) return true
+        return plan.steps.any { it.intent.tool == tool } || (tool == "remember" && plan.steps.any { it.intent == Intent.CORRECT })
+    }
 
     /** Was the last answer a research report? A short follow-up then stays with research. */
     fun previousWasResearch(context: List<Pair<String, String>>): Boolean =

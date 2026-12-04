@@ -32,8 +32,9 @@ class RunPolicy(prompt: String) {
 
     /** A write runs without a dialog only when the owner's own words asked for exactly that and nothing untrusted was read. */
     fun autoApproves(name: String): Boolean = when (name) {
-        "remember" -> askedToRemember && !untrusted
-        "save_to_file" -> askedToSave && !untrusted
+        // Plan binding (GPT audit point 3): when a plan exists for his message, the write must be one of its goals.
+        "remember" -> askedToRemember && !untrusted && org.ecangi.agent.iaaa.understanding.RequestUnderstanding.planAllows(question, name)
+        "save_to_file" -> askedToSave && !untrusted && org.ecangi.agent.iaaa.understanding.RequestUnderstanding.planAllows(question, name)
         else -> false
     }
 
@@ -57,7 +58,9 @@ object ActionPolicy {
 
     private val REMEMBER = Regex(
         "(?iu)\\b(remember|memori[sz]e|keep in mind|save (this|that|it) (to|in) (your )?memory)\\b|" +
-            "تذكّ?ر(?!ة)|احفظ (هذا|هذه|ذلك|في ذاكرتك)|خزّ?ن (هذا|هذه|ذلك|في ذاكرتك)|" +
+            // "تذكر" also means "mention" ("لا تذكر اسم المؤسسة"): only a remembering form counts, never after a negation.
+            "(?<!لا )(?<!ما )(?<!بدون )(?:تذكّر(?!ة)|تذكر (?=إن|أن|ان|انو|إنو|اني|إني|انه|إنه|هذا|هذه|ذلك|هيدا|هيدي))|" +
+            "خليك متذكر|خلّيك متذكّر|احفظ (هذا|هذه|ذلك|في ذاكرتك)|خزّ?ن (هذا|هذه|ذلك|في ذاكرتك)|" +
             "souviens|rappelle-toi|retiens|m[ée]morise|garde en m[ée]moire")
     private val URL = Regex("https?://[^\\s<>\"'()\\[\\]]+")
 

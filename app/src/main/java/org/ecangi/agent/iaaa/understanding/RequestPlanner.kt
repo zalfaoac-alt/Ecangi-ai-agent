@@ -67,6 +67,9 @@ Goals (steps)
   only when he asks to sort, rearrange or lay out the result. Each of these gets an order pair from
   READ_FILE. Checking a figure from the file elsewhere needs the file: link it to READ_FILE, not to a summary.
 - Using a confirmed saved fact inside another goal: a RECALL step first, ordered before the goal that uses it.
+- He asks you to keep something for later ("remember that…", "خليك متذكر إنو…", "retiens que…"): REMEMBER.
+  "Don't mention X" / "لا تذكر" / "ne mentionne pas" is a limit on the wording, never REMEMBER. Saving a file he
+  asks for is SAVE_FILE; directions to a place are NAVIGATE.
 - A short follow-up that points back ("and the last one?", "ou la version imprimée ?", "w el tene?") is FOLLOW_UP.
 - Changing a detail of an action he asks for in this message (the recipient, the time) is part of that action,
   never a separate step: "change the recipient from Nia to Sam, then send it" = one SEND_MESSAGE to Sam.
