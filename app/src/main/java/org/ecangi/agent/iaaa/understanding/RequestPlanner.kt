@@ -68,9 +68,10 @@ Goals (steps)
   READ_FILE. Checking a figure from the file elsewhere needs the file: link it to READ_FILE, not to a summary.
 - Using a confirmed saved fact inside another goal: a RECALL step first, ordered before the goal that uses it.
 - A short follow-up that points back ("and the last one?", "ou la version imprimée ?", "w el tene?") is FOLLOW_UP.
+- Changing a detail of an action he asks for in this message (the recipient, the time) is part of that action,
+  never a separate step: "change the recipient from Nia to Sam, then send it" = one SEND_MESSAGE to Sam.
 - He corrects a saved fact, or says not to use a saved value: CORRECT. Changing something inside a draft or an
-  earlier answer is REVISE.
-  Changing a detail of an action he asks for (the recipient, the time, the wording) is part of that action.
+  earlier answer that he does not ask to send now is REVISE.
 - contradiction = true whenever a value he gives differs from a confirmed memory fact, even if he wants the new
   value only for this request.
 - Explaining what something is, or the difference between two ideas, is EXPLAIN. COMPARE is for comparing
