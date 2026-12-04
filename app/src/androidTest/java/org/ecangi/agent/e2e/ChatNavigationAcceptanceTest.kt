@@ -115,7 +115,17 @@ class ChatNavigationAcceptanceTest : InstrumentationBase() {
             val send = hasContentDescription("Send") and hasClickAction()
             compose.onNode(send).performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
             compose.waitUntil(15_000) { entered.get() }
-            visible(18)
+            // Entering the model happens off the UI thread; it does not mean LazyColumn
+            // has laid out the newly sent question or scrolled to it yet.
+            try {
+                compose.waitUntil(8_000) {
+                    compose.onNodeWithTag("eagle-chat-message-18", useUnmergedTree = true).isDisplayed()
+                }
+                visible(18)
+            } catch (failure: Throwable) {
+                runCatching { EmulatorEvidence.capture("new_question_not_visible_in_activity") }
+                throw failure
+            }
             press("eagle-chat-top")
             visible(0)
             result.complete(ModelTurn("""{"mode":"chat","answer":"$reply","citations":[]}""", finishReason = "stop"))
