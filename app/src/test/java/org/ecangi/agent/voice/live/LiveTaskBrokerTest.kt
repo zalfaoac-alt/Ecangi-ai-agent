@@ -42,6 +42,38 @@ class LiveTaskBrokerTest {
         broker.close()
     }
 
+    @Test fun threeNumberedTasksPublishTheirIndependentLocalResultsWithoutDisclosure() = runTest {
+        val broker = LiveTaskBroker(this, quickWaitMs = 100)
+        val release = CompletableDeferred<Unit>()
+        val executed = mutableListOf<String>()
+        val bridge = EagleLiveBridge({ true }, { true }, { q ->
+            broker.dispatch(q, { request ->
+                executed += request
+                if (request == "first") release.await()
+                if (request == "third") answer("must not display").copy(failed = true)
+                else answer("local " + request)
+            })
+        }, { false })
+        for (label in listOf("first", "second", "third")) {
+            val reply = async { bridge.handle(call(label, label)) }
+            runCurrent(); advanceTimeBy(101); runCurrent()
+            val response = reply.await()
+            assertTrue(status(response) in setOf("QUEUED", "RUNNING"))
+            assertFalse((response.response["answer"] as JsonPrimitive).content.contains("local "))
+        }
+        assertEquals(listOf("RUNNING", "QUEUED", "QUEUED"), broker.rows.value.map { it.state })
+        release.complete(Unit); runCurrent()
+        assertEquals(listOf("first", "second", "third"), executed)
+        assertEquals(listOf(1L, 2L, 3L), broker.rows.value.map { it.id })
+        assertEquals(listOf("COMPLETED", "COMPLETED", "FAILED"), broker.rows.value.map { it.state })
+        assertEquals(listOf("local first", "local second", null), broker.rows.value.map { it.displayResult })
+        assertTrue(broker.rows.value.all { it.backgroundFinished })
+        val remote = bridge.handle(call("later", "نتيجة المهمة رقم 1"))
+        assertEquals("SHARE_NOT_AUTHORIZED", status(remote))
+        broker.close()
+        assertTrue(broker.rows.value.isEmpty())
+    }
+
     @Test fun independentPublicResearchDoesNotBlockOrderedPhoneCore() = runTest {
         val broker = LiveTaskBroker(this, quickWaitMs = 100)
         val release = CompletableDeferred<Unit>()

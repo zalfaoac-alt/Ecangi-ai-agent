@@ -42,6 +42,8 @@ class LiveVoiceService : Service() {
         private const val APPROVAL_ID = "approvalId"
         private val mutableState = MutableStateFlow(LiveSessionState())
         internal val state = mutableState.asStateFlow()
+        private val mutableTasks = MutableStateFlow<List<LiveTaskRow>>(emptyList())
+        internal val taskRows = mutableTasks.asStateFlow()
         internal val approvals = LiveApprovalQueue()
         internal fun start(context: Context, language: VoiceProfile.Language, buffer: Int, voice: String?, shareAnswers: Boolean) {
             context.startForegroundService(Intent(context, LiveVoiceService::class.java).setAction(START)
@@ -61,6 +63,7 @@ class LiveVoiceService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
     private var foregroundStarted = false
+    private var alertedApproval: Long? = null
     private val approvalSession = UUID.randomUUID().toString()
     private val approvalReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -85,6 +88,14 @@ class LiveVoiceService : Service() {
         scope.launch { approvals.pending.collect {
             android.util.Log.i("EagleLive", if (it == null) "APPROVAL_CLEAR" else "APPROVAL_PENDING")
             if (foregroundStarted) publishNotification()
+            val manager = getSystemService(NotificationManager::class.java)
+            if (it == null) {
+                alertedApproval = null
+                manager.cancel(LiveApprovalNotice.ID)
+            } else if (alertedApproval != it.id) {
+                alertedApproval = it.id
+                LiveApprovalNotice.post(this@LiveVoiceService, manager)
+            }
         } }
     }
 
@@ -111,6 +122,7 @@ class LiveVoiceService : Service() {
             mutableState.value = LiveSessionState(status = "الميكروفون مشغول بجلسة أخرى.")
             stopSelf(); return START_NOT_STICKY
         }
+        mutableTasks.value = emptyList()
         mutableState.value = LiveSessionState(active = true, status = "اتصال…")
         val language = runCatching { VoiceProfile.Language.valueOf(intent.getStringExtra("language").orEmpty()) }.getOrDefault(VoiceProfile.Language.MSA)
         val buffer = intent.getIntExtra("buffer", 1500)
@@ -120,6 +132,16 @@ class LiveVoiceService : Service() {
         val work = scope.launch(start = CoroutineStart.LAZY) {
             val tasks = LiveTaskBroker(this)
             val taskStatus = launch { tasks.summary.collect { summary -> mutableState.update { it.copy(taskSummary = summary) } } }
+            val taskRows = launch {
+                var lastFinished = emptySet<Long>()
+                tasks.rows.collect { rows ->
+                    val finished = rows.filter { it.backgroundFinished }.map { it.id }.toSet()
+                    mutableTasks.value = rows
+                    if ((finished - lastFinished).isNotEmpty() && !org.ecangi.agent.iaaa.execution.AppPresence.onScreen.get())
+                        LiveApprovalNotice.postTaskUpdate(this@LiveVoiceService, getSystemService(NotificationManager::class.java))
+                    lastFinished = finished
+                }
+            }
             try {
                 val ready = CompletableDeferred<Unit>()
                 VoiceAudioLease.whenReady(this@LiveVoiceService) { ready.complete(Unit) }
@@ -140,7 +162,7 @@ class LiveVoiceService : Service() {
             catch (_: Exception) { mutableState.value = LiveSessionState(status = "تعذّر بدء الجلسة.") }
             finally {
                 tasks.close()
-                taskStatus.cancel()
+                taskStatus.cancel(); taskRows.cancel(); mutableTasks.value = emptyList()
                 approvals.cancel()
                 VoiceAudioLease.release(this@LiveVoiceService)
                 job = null
@@ -227,8 +249,7 @@ class LiveVoiceService : Service() {
     }
 
     private fun notification(): Notification {
-        val open = PendingIntent.getActivity(this, ID, Intent(this, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(this, ID, LiveApprovalNotice.reviewIntent(this), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this, ID + 1, Intent(this, LiveVoiceService::class.java).setAction(STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val pending = approvals.pending.value
@@ -253,6 +274,7 @@ class LiveVoiceService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) { halt(); super.onTaskRemoved(rootIntent) }
     override fun onDestroy() {
         unregisterReceiver(approvalReceiver)
+        getSystemService(NotificationManager::class.java).apply { cancel(LiveApprovalNotice.ID); cancel(LiveApprovalNotice.TASK_ID) }
         ScreenPolicy.removeStopListener(stopListener)
         approvals.cancel(); scope.cancel()
         if (job == null) VoiceAudioLease.release(this)

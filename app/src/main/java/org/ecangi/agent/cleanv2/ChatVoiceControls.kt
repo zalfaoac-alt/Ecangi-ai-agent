@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
@@ -107,12 +108,15 @@ internal fun openGeminiLive(context: Context) {
 internal fun LiveStatusLine() {
     val state by org.ecangi.agent.voice.live.LiveVoiceService.state.collectAsState()
     val pending by org.ecangi.agent.voice.live.LiveVoiceService.approvals.pending.collectAsState()
-    if (state.active) Text(
-        if (pending != null) "Eagle Live — بانتظار موافقتك" else "Eagle Live — " + state.status,
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary
-    )
+    val context = LocalContext.current
+    val tasks by org.ecangi.agent.voice.live.LiveVoiceService.taskRows.collectAsState()
+    if (state.active) TextButton(onClick = {
+        context.startActivity(org.ecangi.agent.voice.live.LiveApprovalNotice.reviewIntent(context))
+    }) {
+        Text(if (pending != null) "طلب موافقة — مراجعة"
+            else if (tasks.isNotEmpty()) "مهام الصوت ونتائجها (" + tasks.size + ")"
+            else "Eagle Live — " + state.status)
+    }
 }
 
 /** The existing owner Stop is a single in-chat bar, not a floating control.

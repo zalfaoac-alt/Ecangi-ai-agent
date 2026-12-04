@@ -40,6 +40,7 @@ class MainActivity : Activity() {
     private var app: FirebaseApp? = null
     private lateinit var status: TextView
     private lateinit var configUi: LiveConfigUi
+    private lateinit var taskPanel: LiveTaskPanel
     private lateinit var transcript: TextView
     private lateinit var metrics: TextView
     private lateinit var start: Button
@@ -53,10 +54,10 @@ class MainActivity : Activity() {
     private lateinit var bufferPicker: Spinner
     private lateinit var voicePicker: Spinner
     private val configFile get() = File(noBackupFilesDir, "lab-config.json")
-    private val modelName = "gemini-3.1-flash-live-preview"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(this)
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -69,7 +70,7 @@ class MainActivity : Activity() {
             Button(this).apply { text = value; setOnClickListener { action() }; column.addView(this) }
         label("Eagle AI — المحادثة الصوتية", 24f)
         label("الصوت يرسل إلى Google. كل طلب صوتي ينتقل إلى نواة Eagle؛ الإجراءات الحساسة تبقى خاضعة لصلاحياتها وموافقاتك.")
-        label(modelName, 13f)
+        taskPanel = LiveTaskPanel(this, column)
         fun picker(options: List<String>, selected: Int): Spinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options)
             setSelection(selected)
@@ -247,12 +248,11 @@ class MainActivity : Activity() {
         org.ecangi.agent.iaaa.execution.AppPresence.onScreen.set(true)
         org.ecangi.agent.iaaa.screen.EagleAccessibilityService.instance?.refreshOwnerControls()
         observing = scope.launch {
+            launch { LiveVoiceService.taskRows.collect { taskPanel.render(it) } }
             launch { LiveVoiceService.state.collect { s ->
                 if (s.active || s.status.isNotBlank()) {
                     starting = false
                     status.text = listOf("الحالة: " + VoiceIndicator.label(s.active, s.taskSummary, s.status.contains("موافقة")), s.status, s.taskSummary, taskLine).filter { it.isNotBlank() }.joinToString("\n"); metrics.text = s.metrics; transcript.text = s.transcript
-                    if (s.active) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     refresh()
                 }
             } }
@@ -290,6 +290,6 @@ class MainActivity : Activity() {
             } }
         }
     }
-    override fun onPause() { observing?.cancel(); observing = null; org.ecangi.agent.iaaa.execution.AppPresence.onScreen.set(false); super.onPause() }
+    override fun onPause() { observing?.cancel(); observing = null; taskPanel.render(emptyList()); org.ecangi.agent.iaaa.execution.AppPresence.onScreen.set(false); super.onPause() }
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
 }

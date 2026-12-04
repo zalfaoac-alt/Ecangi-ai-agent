@@ -61,7 +61,7 @@ fun ProposalsScreen(onDismiss: () -> Unit) {
                 rows.forEach { (p, status) ->
                     Text(p.title, style = MaterialTheme.typography.titleSmall)
                     Text(proposalCardText(p, status), style = MaterialTheme.typography.bodySmall)
-                    Row {
+                    Column {
                         TextButton(onClick = { decide(p, Status.APPROVED) }) {
                             Text(if (status == Status.APPROVED) "نسخ / Copy" else "موافق / Approve")
                         }

@@ -21,8 +21,10 @@ internal class LiveTaskBroker(
     private val maxRecords: Int = 32
 ) {
     private enum class State { QUEUED, RUNNING, CANCELLING, COMPLETED, FAILED, CANCELLED, TIMED_OUT }
-    private class Entry(val id: Long) {
+    private class Entry(val id: Long, val request: String) {
         var state = State.QUEUED
+        var localResult: String? = null
+        var background = false
         var job: Job? = null
         val done = CompletableDeferred<EagleLiveBridge.Result>()
     }
@@ -33,6 +35,8 @@ internal class LiveTaskBroker(
     private var closed = false
     private val mutableSummary = MutableStateFlow("")
     val summary = mutableSummary.asStateFlow()
+    private val mutableRows = MutableStateFlow<List<LiveTaskRow>>(emptyList())
+    val rows = mutableRows.asStateFlow()
 
     init { require(quickWaitMs > 0 && executionTimeoutMs > 0 && maxActive > 0 && maxRecords >= maxActive) }
 
@@ -53,6 +57,10 @@ internal class LiveTaskBroker(
     }
 
     @Synchronized private fun publish() {
+        mutableRows.value = entries.values.map { entry ->
+            LiveTaskRow(entry.id, entry.request, entry.state.name,
+                if (entry.state == State.COMPLETED) entry.localResult else null, entry.background)
+        }
         val active = entries.values.count { !it.done.isCompleted }
         val last = entries.values.lastOrNull()
         // The shared phase decides the wording (TaskLifecycle), so voice and the other engines mean the same by a state.
@@ -63,7 +71,7 @@ internal class LiveTaskBroker(
                 else -> when (TaskLifecycle.ofVoice(last.state.name)) {
                     TaskPhase.REGISTERED -> "في الانتظار"
                     TaskPhase.RUNNING -> "قيد التنفيذ"
-                    TaskPhase.GOAL_DONE -> "انتهت المعالجة — اطلب النتيجة"
+                    TaskPhase.GOAL_DONE -> "انتهت المعالجة — النتيجة في إيجل"
                     TaskPhase.CANCELLED -> "توقفت"
                     else -> "تعذر إكمالها"
                 }
@@ -73,17 +81,18 @@ internal class LiveTaskBroker(
     @Synchronized private fun finish(e: Entry, state: State, answer: EagleLiveBridge.Result? = null) {
         if (e.done.isCompleted) return
         e.state = if (e.state == State.CANCELLING) State.CANCELLED else state
+        if (e.state == State.COMPLETED) e.localResult = answer?.written
         e.done.complete(if (e.state == State.COMPLETED) requireNotNull(answer) else status(e))
         publish()
     }
 
-    @Synchronized private fun register(independent: Boolean, execute: suspend () -> EagleLiveBridge.Result): Entry? {
+    @Synchronized private fun register(question: String, independent: Boolean, execute: suspend () -> EagleLiveBridge.Result): Entry? {
         if (closed || entries.values.count { !it.done.isCompleted } >= maxActive) return null
         while (entries.size >= maxRecords) {
             val expired = entries.values.firstOrNull { it.done.isCompleted } ?: return null
             entries.remove(expired.id)
         }
-        val entry = Entry(++nextId)
+        val entry = Entry(++nextId, question)
         entries[entry.id] = entry
         val lane = if (independent) researchLane else coreLane
         val job = scope.launch(start = CoroutineStart.LAZY) {
@@ -129,8 +138,13 @@ internal class LiveTaskBroker(
         return if (e.done.isCompleted) null else status(e)
     }
 
-    private suspend fun snapshot(e: Entry): EagleLiveBridge.Result {
-        val pending = synchronized(this) { if (e.done.isCompleted) null else status(e) }
+    private suspend fun snapshot(e: Entry, background: Boolean = false): EagleLiveBridge.Result {
+        val pending = synchronized(this) {
+            if (e.done.isCompleted) null else {
+                if (background && !e.background) { e.background = true; publish() }
+                status(e)
+            }
+        }
         return pending ?: e.done.await()
     }
 
@@ -149,11 +163,11 @@ internal class LiveTaskBroker(
             Command.Request -> Unit
         }
         val independent = executePublicResearch != null && isExplicitPublicResearch(question)
-        val entry = register(independent) {
+        val entry = register(question, independent) {
             if (independent) requireNotNull(executePublicResearch).invoke(question) else executeCore(question)
         } ?: return fixed("QUEUE_FULL", "لم يتم قبول الطلب: قائمة المهام ممتلئة أو الجلسة متوقفة.")
         return try {
-            withTimeoutOrNull(quickWaitMs) { entry.done.await() } ?: snapshot(entry)
+            withTimeoutOrNull(quickWaitMs) { entry.done.await() } ?: snapshot(entry, background = true)
         } catch (e: CancellationException) {
             // Server cancellation before acknowledgement must not silently leave a job running.
             cancel(entry)

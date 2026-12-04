@@ -215,6 +215,34 @@ class Phase2AcceptanceTest {
         }
     }
 
+    @Test fun voiceReviewNotificationIsVisibleButCannotAuthorize() {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val ui = instrument.uiAutomation
+        ui.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        val notice = org.ecangi.agent.voice.live.LiveApprovalNotice
+        try {
+            notice.post(context, manager)
+            val approval = posted(manager, notice.ID)
+            assertEquals(NotificationManager.IMPORTANCE_HIGH, manager.getNotificationChannel(approval.channelId).importance)
+            assertEquals(notice.TITLE, approval.extras.getCharSequence(Notification.EXTRA_TITLE))
+            assertNotNull(approval.contentIntent)
+            assertTrue(approval.actions.isNullOrEmpty())
+            assertNull(approval.fullScreenIntent)
+            assertEquals(Notification.VISIBILITY_PRIVATE, approval.visibility)
+            val review = notice.reviewIntent(context)
+            assertEquals("org.ecangi.agent.voice.live.MainActivity", review.component?.className)
+            assertFalse(review.getBooleanExtra("eagle_live_start", false))
+            notice.postTaskUpdate(context, manager)
+            val task = posted(manager, notice.TASK_ID)
+            assertNotEquals(approval.channelId, task.channelId)
+            assertTrue(task.actions.isNullOrEmpty())
+            assertEquals(Notification.VISIBILITY_PRIVATE, task.visibility)
+        } finally {
+            manager.cancel(notice.ID)
+            manager.cancel(notice.TASK_ID)
+        }
+    }
+
     private fun posted(manager: NotificationManager, id: Int, predicate: (Notification) -> Boolean = { true }): Notification {
         val end = SystemClock.elapsedRealtime() + 5_000
         while (SystemClock.elapsedRealtime() < end) {

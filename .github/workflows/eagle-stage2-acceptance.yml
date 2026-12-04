@@ -1,7 +1,7 @@
 name: Eagle Phase 2 Acceptance (Android)
 on:
   push:
-    branches: ["phase8/corrective-stage2-dot", "phase8/stages1-4-closure-dot", "phase8/stages1-4-assurance-dot"]
+    branches: ["phase8/corrective-stage2-dot", "phase8/stages1-4-closure-dot", "phase8/stages1-4-assurance-dot", "phase8/realme-voice-task-delivery-dot"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -48,6 +48,7 @@ jobs:
           import pathlib, xml.etree.ElementTree as ET
           expected = {
               "chatAndVoiceStopDoNotCancelUnrelatedPersistentTask",
+              "voiceReviewNotificationIsVisibleButCannotAuthorize",
               "globalStopPausesResearchWithoutSavingALateResult",
               "cancellingOneTaskLeavesAnotherRunningAndGlobalStopNeverReplaysItsWrite",
               "realAndroidNotificationsReplaceProgressAndHideSensitiveLockScreenText",
