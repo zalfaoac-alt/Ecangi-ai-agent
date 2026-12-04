@@ -91,7 +91,9 @@ internal object RequestUnderstanding {
         val path = plan.tools.filter { it in available }
         if (path.isNotEmpty()) lines += "Tools these goals need: ${path.joinToString(", ")}. All approvals and limits still apply."
         when (plan.context) {
-            RequestPlan.Context.EARLIER -> lines += "Resolve the reference from the earlier turns already supplied. If it remains unclear, ask."
+            RequestPlan.Context.EARLIER -> lines += "Resolve the reference from the earlier turns already supplied. " +
+                "If an earlier turn quotes the approved message text, reuse that exact text word for word in the new draft; " +
+                "ask only when no such text appears in the earlier turns."
             RequestPlan.Context.SAVED -> lines += "Use only confirmed owner memory already supplied as data. Ask if the value is missing."
             RequestPlan.Context.NONE -> {}
         }

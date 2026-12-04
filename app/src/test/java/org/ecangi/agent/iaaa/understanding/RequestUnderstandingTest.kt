@@ -37,6 +37,13 @@ class RequestUnderstandingTest {
         assertTrue("2 goal" in hint && "do not do so" in hint)
     }
 
+    @Test fun anEarlierApprovedTextIsReusedNotAskedAgain() {
+        val plan = RequestPlan(Decision.CONFIRM, Scope.LOCAL, listOf(Step(Intent.SEND_MESSAGE, "Sam")),
+            context = RequestPlan.Context.EARLIER)
+        val hint = RequestUnderstanding.hint(plan, setOf("compose_message"))!!
+        assertTrue("word for word" in hint)
+    }
+
     @Test fun theAttachmentNameIsReadFromTheAttachmentBlock() {
         val prompt = ActionPolicy.ownerBlock("line one\nline two") + "Document: report.pdf\nExtracted document text: …"
         assertEquals("report.pdf", RequestUnderstanding.attachmentName(prompt))
