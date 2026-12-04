@@ -148,12 +148,21 @@ object TaskRunner {
      * He approved what he was shown: a reversible step approves the task's reversible steps (once per task); any
      * other step approves that step only — never more than the prompt said.
      */
-    fun approve(store: ExecutionStore, id: String, now: Long): Boolean = store.apply(id, Event.APPROVED, "approved by the owner") { t ->
-        val reversible = t.current?.let { ExecutionPolicy.levelOf(it.tool) == ExecutionPolicy.Level.REVERSIBLE } == true
-        // Bound to exactly what he saw: the plan (reversible) or this operation with these arguments.
-        t.copy(approvedAt = if (reversible) now else t.approvedAt, approvedPlan = if (reversible) ExecutionPolicy.planHash(t) else t.approvedPlan,
-            steps = t.steps.mapIndexed { i, s -> if (i == t.next && !reversible) s.copy(approvedAt = now, approvedHash = ExecutionPolicy.stepHash(s)) else s })
-    } != null
+    fun approve(store: ExecutionStore, id: String, now: Long, shown: ExecutionStore.Task? = null): Boolean =
+        store.apply(id, Event.APPROVED, "approved by the owner",
+            guard = { it.current != null && (shown == null || it == shown) }) { t ->
+            val reversible = t.current?.let { ExecutionPolicy.levelOf(it.tool) == ExecutionPolicy.Level.REVERSIBLE } == true
+            // Bound to what the owner saw: the reversible plan or this operation with these arguments.
+            t.copy(approvedAt = if (reversible) now else t.approvedAt,
+                approvedPlan = if (reversible) ExecutionPolicy.planHash(t) else t.approvedPlan,
+                steps = t.steps.mapIndexed { i, s ->
+                    if (i == t.next && !reversible) s.copy(approvedAt = now, approvedHash = ExecutionPolicy.stepHash(s)) else s
+                })
+        } != null
+
+    /** A decision on a stale or already-replaced card changes nothing in the durable store. */
+    fun denyShown(store: ExecutionStore, shown: ExecutionStore.Task): Boolean =
+        store.apply(shown.id, Event.DENIED, "refused by the owner", guard = { it == shown }) != null
 
     private fun reset(t: ExecutionStore.Task) = t.steps.mapIndexed { i, s -> if (i == t.next && s.state == StepState.RUNNING) s.copy(state = StepState.PENDING) else s }
 

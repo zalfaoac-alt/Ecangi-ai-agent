@@ -73,7 +73,8 @@ fun BackgroundTaskInputs(
     onRemoveAttachment: () -> Unit = {},
     onTalk: (() -> Unit)? = null,
     talking: Boolean = false,
-    taskAccessory: @Composable () -> Unit = {}
+    taskAccessory: @Composable () -> Unit = {},
+    approvalDialogOpen: Boolean = false
 ) {
     val context = LocalContext.current
     val app = context.applicationContext
@@ -96,7 +97,7 @@ fun BackgroundTaskInputs(
             tasks = withContext(Dispatchers.IO) { controller.all() }
         }
     }
-    var longTasksOpen by remember { mutableStateOf(false) }
+    var longTasksOpen by remember(approvalDialogOpen) { mutableStateOf(false) }
     fun create() {
         if (busy || input.isBlank()) return
         val instructions = try { BackgroundTaskStore.plan(input) }
@@ -119,7 +120,7 @@ fun BackgroundTaskInputs(
     Column {
         FlowRow {
             TextButton(onClick = { panelOpen = true }) { Text("المهام الخلفية (${incompleteTasks(tasks).size})") }
-            TextButton(onClick = { longTasksOpen = true }) { Text("المهام الطويلة") }
+            LongTaskStatusButton(enabled = !approvalDialogOpen, onClick = { longTasksOpen = true })
             taskAccessory()
         }
         ChatInputBar(input, onInputChange, conversationBusy(busy, tasks) || auxiliaryBusy,

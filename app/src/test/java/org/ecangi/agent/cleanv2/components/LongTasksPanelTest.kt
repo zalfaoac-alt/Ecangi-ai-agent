@@ -28,4 +28,25 @@ class LongTasksPanelTest {
         assertTrue(approvalLine(task("find_contact")).contains("وجودك"))
         assertTrue(approvalLine(task("dial")).contains("التفاصيل كاملة: {}"))     // he sees all of what will actually run
     }
+    @Test fun theCompactStatusUsesOnlyDurableStateAndNeverCountsDuplicates() {
+        fun task(id: String, state: State) = ExecutionStore.Task(id, "g", "o", state, emptyList())
+        val active = task("a", State.RUNNING)
+        assertEquals(LongTaskStatus(approvals = 1, active = 2, results = 3, uncertain = 1),
+            longTaskStatus(listOf(active, active, task("q", State.QUEUED),
+                task("permission", State.WAITING_FOR_APPROVAL), task("unknown", State.OUTCOME_UNKNOWN),
+                task("one", State.COMPLETED), task("two", State.CANCELLED), task("three", State.FAILED),
+                task("paused", State.PAUSED), task("planned", State.PLANNED))))
+    }
+
+    @Test fun groupedTaskApprovalShowsEveryCoveredOperationButNotUnrelatedPrivateSteps() {
+        val task = ExecutionStore.Task("t", "g", "o", State.WAITING_FOR_APPROVAL, listOf(
+            ExecutionStore.Step("s1", "مستند أول", "save_to_file", """{"filename":"one.txt"}""", "c"),
+            ExecutionStore.Step("s2", "اتصال", "dial", """{"person":"not-approved"}""", "c"),
+            ExecutionStore.Step("s3", "مستند ثان", "save_to_file", """{"filename":"two.txt"}""", "c")
+        ))
+        val shown = approvalLine(task)
+        assertTrue(shown.contains("one.txt"))
+        assertTrue(shown.contains("two.txt"))
+        assertFalse(shown.contains("not-approved"))
+    }
 }

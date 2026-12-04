@@ -6,6 +6,9 @@ import org.ecangi.agent.iaaa.execution.TaskMachine.Event
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.util.UUID
 
@@ -47,6 +50,9 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         const val MAX_FINISHED = 30
         const val GOAL_RETENTION = 90L * 24 * 60 * 60_000
         private val LOCK = Any()
+        private val changes = MutableStateFlow(0L)
+        /** Advisory UI wakeup only. Task truth is re-read from the durable store. */
+        internal val revision = changes.asStateFlow()
         fun clean(text: String, max: Int) = if (SecretFilter.isSecret(text)) "[hidden: looked like a secret]" else text.take(max)
     }
 
@@ -147,12 +153,31 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
     }
 
     private fun read(): List<Task> {
-        var out = emptyList<Task>()
-        SecureJson.read(file) { text -> val a = JSONArray(text); out = (0 until a.length()).map { decode(a.getJSONObject(it)) } }
-        return out
+        // A previous task generation may still authorize an operation that has already happened.
+        // Preserve it for explicit recovery, but do not load or modify tasks from it automatically.
+        if (!file.exists()) {
+            if (listOf(".prev", ".tmp", ".prev.tmp").any { File(file.path + it).exists() }) {
+                throw SecureJson.Damaged("task store missing but a previous or unfinished generation exists")
+            }
+            return emptyList()
+        }
+        return try {
+            val input = JSONTokener(SecureJson.decode(file.readBytes()))
+            val rows = input.nextValue() as? JSONArray ?: error("task store is not a task array")
+            check(input.nextClean() == '\u0000') { "trailing data in task store" }
+            val tasks = (0 until rows.length()).map { decode(rows.getJSONObject(it)) }
+            check(tasks.all { it.id.isNotBlank() && it.steps.size in 1..MAX_STEPS && it.next in 0..it.steps.size } &&
+                tasks.map { it.id }.toSet().size == tasks.size) { "invalid or duplicate task rows" }
+            tasks
+        } catch (e: Exception) {
+            throw SecureJson.Damaged("current task store is unreadable; previous generation was not opened", e)
+        }
     }
 
-    private fun write(list: List<Task>) = SecureJson.write(file, JSONArray().apply { list.forEach { put(encode(it)) } }.toString())
+    private fun write(list: List<Task>) {
+        SecureJson.write(file, JSONArray().apply { list.forEach { put(encode(it)) } }.toString())
+        changes.value += 1
+    }
 
     private fun encode(t: Task) = JSONObject().put("id", t.id).put("goal", t.goal).put("owner", t.ownerText).put("state", t.state.name)
         .put("next", t.next).put("approvedAt", t.approvedAt).put("retryAt", t.retryAt).put("lease", t.lease).put("leaseAt", t.leaseAt)

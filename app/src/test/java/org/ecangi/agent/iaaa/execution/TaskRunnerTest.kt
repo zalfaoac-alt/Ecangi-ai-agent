@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.execution
 
 import org.ecangi.agent.iaaa.photos.PhotoMoveReceipt
 import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.ecangi.agent.iaaa.execution.TaskRunner.Outcome
 import org.junit.Assert.*
@@ -220,5 +221,45 @@ class TaskRunnerTest {
         assertTrue(TaskRunner.resolveUnknown(store, id, happened = false))
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
         assertEquals(listOf("photos_move"), calls)
+    }
+    @Test fun staleApprovalAndRejectionDoNotAuthorizeTheChangedStoredOperation() = runBlocking {
+        val id = queued("save_to_file")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        val displayed = store.get(id)!!
+        store.note(id, "different arguments") { task ->
+            task.copy(steps = task.steps.map { it.copy(args = """{"filename":"changed.txt"}""") })
+        }
+        assertFalse(TaskRunner.approve(store, id, 5, shown = displayed))
+        assertFalse(TaskRunner.denyShown(store, displayed))
+        val updated = store.get(id)!!
+        assertEquals(State.WAITING_FOR_APPROVAL, updated.state)
+        assertNull(updated.approvedAt)
+        assertTrue(calls.isEmpty())
+        assertTrue(TaskRunner.approve(store, id, 6, shown = updated))
+        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(savedOk)))
+    }
+    @Test fun corruptOrMissingCurrentStoreNeverRestoresAnOlderApprovedOperation() = runBlocking {
+        val id = queued("save_to_file")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, 1_000))
+        val current = File(tmp.root, "tasks.json")
+        val stale = current.readBytes()
+        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(savedOk)))
+        val previous = File(current.path + ".prev").apply { writeBytes(stale) }
+        suspend fun assertNoReplay() {
+            val r = runCatching { TaskRunner.advance(store, id, "w", present, exec(savedOk)) }
+            assertTrue(r.exceptionOrNull() is SecureJson.Damaged)
+            assertTrue(runCatching { store.create("new", "o", listOf(step("save_to_file"))) }
+                .exceptionOrNull() is SecureJson.Damaged)
+            assertEquals(listOf("save_to_file"), calls)
+            assertArrayEquals(stale, previous.readBytes())
+        }
+        val corrupt = "{truncated"
+        current.writeText(corrupt)
+        assertNoReplay()
+        assertEquals(corrupt, current.readText())
+        assertTrue(current.delete())
+        assertNoReplay()
+        assertFalse(current.exists())
     }
 }

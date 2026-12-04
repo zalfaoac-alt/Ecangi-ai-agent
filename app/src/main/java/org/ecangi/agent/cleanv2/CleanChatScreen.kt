@@ -220,7 +220,7 @@ fun CleanChatScreen() {
                         else { permissionSession = currentSessionId; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
                     },
                     taskAccessory = { key(currentSessionId) { PhotoWorkspacePanel(approvalDialogOpen = pending != null) } },
-                    onError = { error = it }, talking = talk.active,
+                    onError = { error = it }, talking = talk.active, approvalDialogOpen = pending != null,
                     onTalk = { when {
                         talk.active -> { talk.end(); if (voiceActive) startVoice() }
                         context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> talk.start { if (!voiceActive) startVoice() }

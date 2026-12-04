@@ -7,8 +7,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.execution.ExecutionPolicy
@@ -62,31 +67,114 @@ fun approvalLine(task: ExecutionStore.Task): String {
         ExecutionPolicy.Level.PER_OPERATION -> "موافقة لهذه العملية فقط"
         else -> "يحتاج وجودك على الهاتف"
     }
-    // What will actually run (recipient, text, file name…), not only the model's title.
-    return "الخطوة ${task.next + 1}: ${s.title} (${s.tool}) — $what\nالتفاصيل كاملة: ${s.args}"   // all of what his approval covers
+    // A grouped approval must show the actual arguments of every remaining reversible operation it covers.
+    val covered = if (ExecutionPolicy.levelOf(s.tool) == ExecutionPolicy.Level.REVERSIBLE)
+        task.steps.withIndex().filter { it.index >= task.next &&
+            ExecutionPolicy.levelOf(it.value.tool) == ExecutionPolicy.Level.REVERSIBLE }
+    else listOf(IndexedValue(task.next, s))
+    return covered.joinToString("\n") { (index, step) ->
+        "الخطوة ${index + 1}: ${step.title} (${step.tool}) — $what\nالتفاصيل كاملة: ${step.args}"
+    }
+}
+
+internal data class LongTaskStatus(
+    val approvals: Int = 0, val active: Int = 0, val results: Int = 0, val uncertain: Int = 0
+)
+
+internal fun longTaskStatus(tasks: List<ExecutionStore.Task>): LongTaskStatus {
+    var approvals = 0
+    var active = 0
+    var results = 0
+    var uncertain = 0
+    for (task in tasks.distinctBy { it.id }) when (task.state) {
+        State.WAITING_FOR_APPROVAL -> approvals++
+        State.OUTCOME_UNKNOWN -> uncertain++
+        State.QUEUED, State.RUNNING, State.RETRYING, State.VERIFYING, State.WAITING_FOR_RESOURCE -> active++
+        State.COMPLETED, State.FAILED, State.CANCELLED -> results++
+        else -> Unit
+    }
+    return LongTaskStatus(approvals, active, results, uncertain)
+}
+
+@Composable
+internal fun LongTaskStatusButton(enabled: Boolean, onClick: () -> Unit) {
+    val local = LocalContext.current
+    val app = local.applicationContext
+    val lifecycle = local.componentActivity()?.lifecycle
+    var status by remember(app) { mutableStateOf<LongTaskStatus?>(null) }
+    var unavailable by remember(app) { mutableStateOf(false) }
+    LaunchedEffect(app, lifecycle) {
+        // Do not keep opening the task file while chat is off-screen.
+        lifecycle?.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            ExecutionStore.revision.collectLatest {
+                try {
+                    status = withContext(Dispatchers.IO) { longTaskStatus(ExecutionTasks.store(app).all()) }
+                    unavailable = false
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    status = null
+                    unavailable = true
+                }
+            }
+        }
+    }
+    val summary = status?.let {
+        when {
+            it.approvals > 0 -> "${it.approvals} تنتظر الإذن"
+            it.uncertain > 0 -> "${it.uncertain} تحتاج تحققًا"
+            it.active > 0 -> "${it.active} جارية أو بالدور"
+            it.results > 0 -> "${it.results} منتهية"
+            else -> null
+        }
+    }
+    val label = if (unavailable) "المهام الطويلة · غير متاحة"
+        else if (summary != null) "المهام الطويلة · $summary" else "المهام الطويلة"
+    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.testTag("eagle-long-task-status")) {
+        Text(label)
+    }
 }
 
 @Composable
 fun LongTasksDialog(onClose: () -> Unit) {
-    val context = LocalContext.current.applicationContext
+    val local = LocalContext.current
+    val context = local.applicationContext
+    val lifecycle = local.componentActivity()?.lifecycle
     val scope = rememberCoroutineScope()
     var tasks by remember { mutableStateOf(emptyList<ExecutionStore.Task>()) }
     var goals by remember { mutableStateOf(emptyMap<String, org.ecangi.agent.iaaa.execution.GoalStore.Goal>()) }
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
+    var readIssue by remember { mutableStateOf(false) }
+    var loaded by remember { mutableStateOf(false) }
     suspend fun refresh() {
-        tasks = withContext(Dispatchers.IO) { runCatching { ExecutionTasks.store(context).all().reversed() } }
-            .onFailure { problem = "تعذّر فتح ملف المهام الآن؛ لم يتغيّر شيء." }.getOrDefault(tasks)
+        try {
+            tasks = withContext(Dispatchers.IO) { ExecutionTasks.store(context).all().reversed() }
+            loaded = true
+            readIssue = false
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            readIssue = true
+        }
         goals = withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).all().associateBy { it.id } }.getOrDefault(goals) }
     }
-    LaunchedEffect(Unit) { refresh() }
+    // Keep visible receipts current; avoid overwriting the result of an in-flight owner action.
+    LaunchedEffect(busy, lifecycle) {
+        if (!busy) {
+            if (lifecycle == null) refresh()
+            else lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                ExecutionStore.revision.collectLatest { refresh() }
+            }
+        }
+    }
 
     fun act(task: ExecutionStore.Task, a: LongTaskAction) = scope.launch {
         busy = true
         runCatching { withContext(Dispatchers.IO) {
             val store = ExecutionTasks.store(context)
             when (a) {
-                LongTaskAction.APPROVE -> if (TaskRunner.approve(store, task.id, System.currentTimeMillis())) {
+                LongTaskAction.APPROVE -> if (TaskRunner.approve(store, task.id, System.currentTimeMillis(), shown = task)) {
                     // He is here: run what he approved now, step by step, until something needs him again.
                     var n = 0
                     while (n++ < 20) {
@@ -94,8 +182,10 @@ fun LongTasksDialog(onClose: () -> Unit) {
                         val env = TaskRunner.Env(attended = true, stopped = ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
                         if (TaskRunner.advance(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
                     }
+                } else { problem = "تغيّرت المهمة. راجع التفاصيل الجديدة قبل الموافقة." }
+                LongTaskAction.DENY -> if (!TaskRunner.denyShown(store, task)) {
+                    problem = "تغيّرت المهمة. راجع التفاصيل الجديدة قبل الرفض."
                 }
-                LongTaskAction.DENY -> store.apply(task.id, Event.DENIED, "refused by the owner")
                 LongTaskAction.HAPPENED -> TaskRunner.resolveUnknown(store, task.id, happened = true)
                 LongTaskAction.NOT_HAPPENED -> TaskRunner.resolveUnknown(store, task.id, happened = false)   // asks his approval again before running
                 LongTaskAction.PAUSE -> store.apply(task.id, Event.PAUSE, "paused by the owner")
@@ -113,21 +203,42 @@ fun LongTasksDialog(onClose: () -> Unit) {
         text = {
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
                 problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-                if (tasks.isEmpty()) item { Text("لا توجد مهام. اطلب من إيجل مهمة على مراحل وستظهر هنا.") }
-                items(tasks, key = { it.id }) { t ->
+                if (readIssue) item {
+                    Text("تعذّر فتح مخزن المهام. لا قرارات قبل إعادة القراءة بنجاح.")
+                    TextButton(onClick = { scope.launch { refresh() } }) { Text("أعد فتح المخزن") }
+                }
+                if (loaded && !readIssue && tasks.isEmpty()) item { Text("لا توجد مهام. اطلب من إيجل مهمة على مراحل وستظهر هنا.") }
+                items(if (readIssue) emptyList() else tasks, key = { it.id }) { t ->
+                    var receiptsOpen by remember(t.id) { mutableStateOf(false) }
                     Column(Modifier.padding(bottom = 14.dp)) {
                         goals[t.goalId]?.let { g -> Text("🎯 ${g.text.take(80)} — ${goalLabel(g.status)} · خطة ${g.version}" +
                             (if (t.planVersion != g.version) " (خطة قديمة)" else ""), style = MaterialTheme.typography.labelMedium)
-                            if (g.status == org.ecangi.agent.iaaa.execution.GoalStore.Status.REVIEW) TextButton(enabled = !busy, onClick = { scope.launch {
+                            if (g.status == org.ecangi.agent.iaaa.execution.GoalStore.Status.REVIEW) TextButton(enabled = !busy && !readIssue, onClick = { scope.launch {
                                 withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).confirm(g.id, g.version, ExecutionTasks.store(context).all()) } }
                                 refresh() } }) { Text("نعم، تحقّق الهدف") } }
                         Text(t.goal + priorityMark(t.priority), style = MaterialTheme.typography.titleSmall)
                         if (!t.state.terminal && !TaskOrder.ready(t, tasks)) Text("تنتظر مهمة قبلها (أو تأكيدك لنتيجتها)", style = MaterialTheme.typography.bodySmall)
                         Text(longTaskStateLabel(t.state), color = MaterialTheme.colorScheme.primary)
-                        if (t.state == State.WAITING_FOR_APPROVAL || t.state == State.OUTCOME_UNKNOWN) Text(approvalLine(t))
+                        if (t.state == State.WAITING_FOR_APPROVAL) Text(approvalLine(t))
+                        if (t.state == State.OUTCOME_UNKNOWN) t.current?.let { step ->
+                            Text("${step.title} (${step.tool})\nالتفاصيل: ${step.args}")
+                        }
                         Text(StepVerifier.report(t).lines().drop(1).joinToString("\n"), style = MaterialTheme.typography.bodySmall)
+                        val returned = t.steps.filter { it.output.isNotBlank() }
+                        if (returned.isNotEmpty()) {
+                            TextButton(onClick = { receiptsOpen = !receiptsOpen }) {
+                                Text(if (receiptsOpen) "إخفاء نتائج الأدوات" else "عرض نتائج الأدوات")
+                            }
+                            if (receiptsOpen) returned.forEach { step ->
+                                val status = if (step.verified == true) "نتيجة متحقّق منها"
+                                    else "مخرجات الأداة، لا تثبت اكتمال الخطوة"
+                                Text("${step.title} · $status", style = MaterialTheme.typography.labelMedium)
+                                Text(step.output, style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.testTag("eagle-long-task-receipt"))
+                            }
+                        }
                         t.audit.lastOrNull()?.detail?.takeIf { it.isNotBlank() }?.let { Text("آخر حدث: $it", style = MaterialTheme.typography.bodySmall) }
-                        Row { longTaskActions(t.state, t.state == State.COMPLETED && !StepVerifier.allVerified(t) && !t.resultConfirmed).forEach { a -> TextButton(enabled = !busy, onClick = { act(t, a) }) { Text(a.label) } } }
+                        Row { longTaskActions(t.state, t.state == State.COMPLETED && !StepVerifier.allVerified(t) && !t.resultConfirmed).forEach { a -> TextButton(enabled = !busy && !readIssue, onClick = { act(t, a) }) { Text(a.label) } } }
                     }
                 }
             }

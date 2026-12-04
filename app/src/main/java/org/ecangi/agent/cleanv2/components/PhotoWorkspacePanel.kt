@@ -52,9 +52,9 @@ import org.ecangi.agent.R
 internal fun photoWorkspaceCanOpen(approvalDialogOpen: Boolean, pickerPending: Boolean): Boolean =
     !approvalDialogOpen && !pickerPending
 
-private tailrec fun Context.activity(): ComponentActivity? = when (this) {
+internal tailrec fun Context.componentActivity(): ComponentActivity? = when (this) {
     is ComponentActivity -> this
-    is ContextWrapper -> if (baseContext === this) null else baseContext.activity()
+    is ContextWrapper -> if (baseContext === this) null else baseContext.componentActivity()
     else -> null
 }
 
@@ -68,7 +68,7 @@ private val photoOutline = Color(0xFF416681)
 @Composable
 internal fun PhotoWorkspacePanel(modifier: Modifier = Modifier, approvalDialogOpen: Boolean = false) {
     val context = LocalContext.current
-    val activity = remember(context) { context.activity() }
+    val activity = remember(context) { context.componentActivity() }
     var open by remember { mutableStateOf(false) }
     var pickerPending by remember { mutableStateOf(false) }
     var selection by remember { mutableStateOf<List<Uri>>(emptyList()) }

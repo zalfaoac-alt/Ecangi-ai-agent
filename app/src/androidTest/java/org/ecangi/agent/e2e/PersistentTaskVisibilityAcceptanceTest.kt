@@ -1,0 +1,68 @@
+package org.ecangi.agent.e2e
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.iaaa.ArithmeticNativeTool
+import org.ecangi.agent.iaaa.execution.ExecutionStore
+import org.ecangi.agent.iaaa.execution.ExecutionTasks
+import org.ecangi.agent.iaaa.execution.TaskMachine
+import org.ecangi.agent.iaaa.execution.TaskRunner
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
+    @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun awaitContains(text: String) {
+        compose.waitUntil(12_000) {
+            compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test fun durableTaskCompletionAndActualToolResultAppearWithoutNotification() = runBlocking {
+        val store = ExecutionTasks.store(context)
+        val goal = "Stored arithmetic " + UUID.randomUUID().toString().take(8)
+        val args = """{"operation":"multiply","a":17,"b":21}"""
+        val task = store.create(goal, "Run local arithmetic", listOf(
+            ExecutionStore.Step("calculation", "حساب محلي", "arithmetic", args, "number returned")
+        ))
+        try {
+            requireNotNull(store.apply(task.id, TaskMachine.Event.QUEUE))
+            awaitContains("جارية أو بالدور")
+            compose.onNodeWithTag("eagle-long-task-status").assertIsDisplayed()
+            compose.onNodeWithText(goal).assertDoesNotExist()
+            val tool = ArithmeticNativeTool()
+            val outcome = TaskRunner.advance(store, task.id, "ui-acceptance",
+                TaskRunner.Env(attended = true, stopped = false, now = System.currentTimeMillis())) { _, input ->
+                true to tool.execute(input)
+            }
+            assertEquals(TaskRunner.Outcome.COMPLETED, outcome)
+            awaitContains("منتهية")
+            compose.onNodeWithTag("eagle-long-task-status").performClick()
+            awaitContains(goal)
+            compose.onNodeWithText(goal).assertIsDisplayed()
+            compose.onNodeWithTag("eagle-long-task-receipt").assertDoesNotExist()
+            compose.onNodeWithText("عرض نتائج الأدوات").performClick()
+            awaitContains("357")
+            compose.onNodeWithTag("eagle-long-task-receipt").assertIsDisplayed()
+            EmulatorEvidence.capture("persistent_task_real_receipt")
+        } finally {
+            val current = store.get(task.id)
+            if (current?.state?.terminal == false) store.apply(task.id, TaskMachine.Event.CANCEL)
+            store.delete(task.id)
+        }
+    }
+}
