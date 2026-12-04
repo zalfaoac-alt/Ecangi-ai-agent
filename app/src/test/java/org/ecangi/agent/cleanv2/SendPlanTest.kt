@@ -88,4 +88,13 @@ class SendPlanTest {
         assertEquals(listOf(next, earlier), pendingResearchCandidates(history + listOf(earlier, next)))
     }
 
+    @Test fun resumingAnOlderResearchBubbleDoesNotMarkTheNewerOneAnswered() {
+        val older = ChatMessage("user", "older", 10)
+        val later = ChatMessage("user", "newer", 11)
+        val reply = ChatMessage("assistant", "older result", 12)
+        val written = SendPlan.withReplyAtOrigin(listOf(older, later), older, reply, resumeOlderResearch = true)
+        assertEquals(listOf(older, reply, later), written)
+        assertEquals(listOf(later), pendingResearchCandidates(written))
+    }
+
 }

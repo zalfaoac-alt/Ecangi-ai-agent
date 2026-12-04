@@ -92,16 +92,17 @@ object ChatTurn {
         val plan = if (resuming) null else understanding.prepare(ModelProviderFactory.createPlanner(context), prompt,
             historyContext(previous, emptyMap()), org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context).map { it.text })
         if (resuming || understanding.deepResearch(plan, prompt)) {
+            val persistentRun = checkpoint?.takeIf { understanding.allowsMemoryLearning(plan, question) }
             val engine = DeepResearchEngine(provider, web, readWeb, preferOriginal = ::preferOriginal,
                 exa = ExaPages({ GroqKeyStore(context, "exa").read() }, SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext))),
-                checkpoint = checkpoint?.takeIf { understanding.allowsMemoryLearning(plan, question) })
+                checkpoint = persistentRun)
             val deep = try { engine.run(question, system) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             if (deep != null) {
                 SelfObservation.observe(improvementLog, question, deep, backedShare(deep.text, deep.toolResults), prompt)
                 return deep
             }
-            if (resuming || engine.resumePending) throw ResearchPaused(checkpoint?.hasSaved() == true)
+            if (resuming || engine.resumePending || persistentRun != null) throw ResearchPaused(checkpoint?.hasSaved() == true)
         }
         val answer = try { NativeToolOrchestrator(
             provider,
@@ -169,7 +170,6 @@ object ChatTurn {
             !DeepAnalysis.needsCritic(parsed.envelope.answer, result.factualCount)) return null
         return DeepAnalysis.critique(provider, parsed.envelope.answer)
     }
-
     internal fun review(text: String, records: List<ToolExecutionRecord>): String? {
         val parsed = AnswerEnvelopeParser.parse(text) as? AnswerEnvelopeParser.Parsed.Ok
         val researchUsed = records.any { it.name == "web_search" || it.name == "read_web_page" }

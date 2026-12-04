@@ -7,14 +7,17 @@ import org.junit.Test
 class ResearchChatDeliveryTest {
     @Test fun checkpointIsRetiredOnlyAfterTheTranscriptCanBeReopened() = runBlocking {
         var retired = 0
-        assertFalse(ResearchChatDelivery.decide({ false }, { true }, { error("must not read") }) { retired++ })
-        assertFalse(ResearchChatDelivery.decide({ true }, { true }, { false }) { retired++ })
+        assertEquals(ResearchChatDelivery.Outcome.RESUME, ResearchChatDelivery.decide({ false }, { true }, { error("must not read") }) { retired++ })
+        assertEquals(ResearchChatDelivery.Outcome.RESUME, ResearchChatDelivery.decide({ true }, { true }, { false }) { retired++ })
         assertEquals(0, retired)
-        assertTrue(ResearchChatDelivery.decide({ true }, { true }, { true }) { retired++ })
+        assertEquals(ResearchChatDelivery.Outcome.DELIVERED, ResearchChatDelivery.decide({ true }, { true }, { true }) { retired++ })
         assertEquals(1, retired)
     }
 
-    @Test fun ordinaryChatsDoNotAttemptCheckpointCleanupOrReadback() = runBlocking {
-        assertTrue(ResearchChatDelivery.decide({ false }, { false }, { error("no checkpoint") }) { error("no checkpoint") })
+    @Test fun failureCannotBeTreatedAsDeliveredEvenWhenCheckpointCannotBeOpened() = runBlocking {
+        assertEquals(ResearchChatDelivery.Outcome.NOT_SAVED, ResearchChatDelivery.decide(
+            { throw java.io.IOException("synthetic write failure") }, { false }, { error("no checkpoint") }) { error("no checkpoint") })
+        assertEquals(ResearchChatDelivery.Outcome.RESUME, ResearchChatDelivery.decide(
+            { throw java.io.IOException("synthetic write failure") }, { true }, { true }) { error("must not retire") })
     }
 }

@@ -86,13 +86,12 @@ fun CleanChatScreen() {
         stopController.stopAll(); TemporaryChat.clear(context); currentSessionId = id; messages = msgs; sourceLines.clear(); citedAnswers.clear()
         input = ""; selectedAttachment = null; failedSend = null; error = ""; followUps = emptyList()
     }
-    fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
-        messages = next
+    fun upsertMessages(next: List<ChatMessage>, publish: Boolean = true): List<ChatSession> {
+        if (publish) messages = next
         if (!TemporaryChat.saved(currentSessionId, temporaryId)) return sessions  // never written to the history
         val session = sessions.firstOrNull { it.id == currentSessionId }?.copy(messages = next, updatedAt = System.currentTimeMillis())
             ?: ChatSession(currentSessionId, ChatHistoryManager.titleFor(next), next, System.currentTimeMillis())
-        sessions = ChatHistoryManager.upsert(sessions, session)
-        return sessions
+        return ChatHistoryManager.upsert(sessions, session).also { if (publish) sessions = it }
     }
     val export = rememberExport(context) { error = it }
     org.ecangi.agent.cleanv2.components.MissedRemindersDialog()   // kept until he says he has seen them
@@ -153,9 +152,10 @@ fun CleanChatScreen() {
                     if (qualification != null || contradicted != null) VoiceDiagnostics.report(context, VoiceDiagnostics.Event.SPEECH_MISMATCH)
                 }
                 reply.message }
-                ensureLive(); val beforeReply = messages; val finalSnapshot = upsertMessages(beforeReply + assistant)
-                val published = withContext(Dispatchers.IO) { ResearchChatDelivery.publish(context, finalSnapshot, sessionId, plan, assistant, temporaryId == sessionId || turn != null) }
-                if (!published) { upsertMessages(beforeReply); throw ResearchPaused(true) }
+                ensureLive(); val next = SendPlan.withReplyAtOrigin(messages, plan.user, assistant, retry?.researchSaved == true); val finalSnapshot = upsertMessages(next, publish = false)
+                val published = if (temporaryId == sessionId) ResearchChatDelivery.Outcome.DELIVERED else withContext(Dispatchers.IO) { ResearchChatDelivery.publish(context, finalSnapshot, sessionId, plan, assistant, turn != null) }
+                if (published != ResearchChatDelivery.Outcome.DELIVERED) { if (published == ResearchChatDelivery.Outcome.RESUME) throw ResearchPaused(true) else throw TurnDeliveryFailed() }
+                ensureLive(); check(currentSessionId == sessionId); messages = next; sessions = finalSnapshot
                 if (turn != null && voiceStyle != null) talk.answered(turn, VoiceResponse.prepare(assistant.content, voiceStyle.language,
                     voiceStyle.answer == VoiceSettings.Answer.FULL, qualification, contradicted, approvalBreak || approvals.pending.value != null))
                 if (turn == null) scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
@@ -167,8 +167,8 @@ fun CleanChatScreen() {
                 throw e
             } catch (e: Exception) {
                 turn?.let { talk.fail(it, ChatErrorText.forError(e, prompt)) }
-                if (turn == null && currentSessionId == sessionId) failedSend = if (e is ResearchPaused && !e.canResume) null else SendPlan.Failed(plan.user, attachment, researchSaved = e is ResearchPaused)
-                error = if (e is ResearchPaused) (if (e.canResume) SendPlan.researchPausedLabel(prompt) else "لم يكتمل البحث ولم يُعرض تقرير غير متحقق.") else ChatErrorText.forError(e, prompt)
+                if (turn == null && currentSessionId == sessionId) failedSend = if (e is TurnDeliveryFailed || e is ResearchPaused && !e.canResume) null else SendPlan.Failed(plan.user, attachment, researchSaved = e is ResearchPaused)
+                error = if (e is TurnDeliveryFailed) "لم أتحقق من حفظ الرد. تحقّق من نتيجة أي إجراء قبل إعادته." else if (e is ResearchPaused) (if (e.canResume) SendPlan.researchPausedLabel(prompt) else "لم يكتمل البحث ولم يُعرض تقرير غير متحقق.") else ChatErrorText.forError(e, prompt)
             } finally {
                 stopController.remove("chat")
                 runningJob = null

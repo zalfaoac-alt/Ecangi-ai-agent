@@ -28,6 +28,14 @@ object SendPlan {
         return Plan(failed.message.content, failed.attachment, failed.message, before.takeLast(10), after)
     }
 
+    fun withReplyAtOrigin(messages: List<ChatMessage>, original: ChatMessage, reply: ChatMessage,
+                          resumeOlderResearch: Boolean): List<ChatMessage> {
+        if (!resumeOlderResearch) return messages + reply
+        val origin = messages.indexOfLast { it == original }
+        check(origin >= 0 && messages.getOrNull(origin + 1)?.role != "assistant") { "Research bubble changed" }
+        return messages.toMutableList().apply { add(origin + 1, reply) }
+    }
+
     fun notSentLabel(question: String): String = when (org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)) {
         "ar" -> "لم يُرسل"
         "fr" -> "Non envoyé"
@@ -85,6 +93,8 @@ internal class ResearchTurnIdentity private constructor(val sessionId: String, v
     }
 }
 
+
+internal class TurnDeliveryFailed : Exception("The conversation result was not durably published.")
 
 internal class ResearchPaused(val canResume: Boolean) : Exception("Research did not produce a verified report.")
 
