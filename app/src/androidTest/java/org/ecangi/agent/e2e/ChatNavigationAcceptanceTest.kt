@@ -53,8 +53,12 @@ class ChatNavigationAcceptanceTest : InstrumentationBase() {
     private fun press(tag: String) = compose.onNodeWithTag(tag)
         .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
 
-    private fun visible(index: Int) = compose.onNodeWithTag("eagle-chat-message-$index", useUnmergedTree = true)
-        .assertIsDisplayed()
+    private fun visible(index: Int) {
+        val target = compose.onNodeWithTag("eagle-chat-message-$index", useUnmergedTree = true)
+        // Programmatic scroll may be posted to Android's main Looper before this frame.
+        compose.waitUntil(8_000) { target.isDisplayed() }
+        target.assertIsDisplayed()
+    }
 
     @Test fun cleanLaunchShowsQuestionRailBeforeTheFirstQuestion() {
         compose.onNodeWithTag("eagle-chat-top").assertIsDisplayed().assertIsNotEnabled()
@@ -118,9 +122,6 @@ class ChatNavigationAcceptanceTest : InstrumentationBase() {
             // Entering the model happens off the UI thread; it does not mean LazyColumn
             // has laid out the newly sent question or scrolled to it yet.
             try {
-                compose.waitUntil(8_000) {
-                    compose.onNodeWithTag("eagle-chat-message-18", useUnmergedTree = true).isDisplayed()
-                }
                 visible(18)
             } catch (failure: Throwable) {
                 runCatching { EmulatorEvidence.capture("new_question_not_visible_in_activity") }

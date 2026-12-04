@@ -110,30 +110,30 @@ internal fun ChatThreadNavigation(
         }
     }
     LaunchedEffect(scroll) {
-        withContext(Dispatchers.Main.immediate) {
-            snapshotFlow { Triple(manualScroll, scroll.isScrollInProgress, scroll.canScrollForward) }
-                .collect { (manual, inProgress, canAdvance) ->
-                    if (manual && !inProgress) {
-                        following = !canAdvance
-                        manualScroll = false
-                    }
+        snapshotFlow { Triple(manualScroll, scroll.isScrollInProgress, scroll.canScrollForward) }
+            .collect { (manual, inProgress, canAdvance) ->
+                if (manual && !inProgress) {
+                    following = !canAdvance
+                    manualScroll = false
                 }
-        }
+            }
     }
     LaunchedEffect(messages, busy, bottomRequest) {
-        // scrollToItem forces an Android view remeasurement. Never run it on the tool
-        // result dispatcher, even if a snapshot notification originated there.
-        withContext(Dispatchers.Main.immediate) {
-            // Sending a fresh question is an explicit move, unlike a reply that arrives while reading above.
-            val sentQuestion = newestQuestion?.takeIf {
-                busy && it.index == messages.lastIndex && newestKey != displayedNewestKey
-            }
-            displayedNewestKey = newestKey
-            if (sentQuestion != null) { manualScroll = false; following = true }
-            if (following && hasThread) {
-                snapshotFlow { scroll.layoutInfo.totalItemsCount }.first { it == tailIndex + 1 }
-                if (sentQuestion != null) scroll.scrollToItem(sentQuestion.index)
-                else scroll.scrollToConversationEnd(tailIndex, messages.lastIndex)
+        // Keep Flow collection in the composition coroutine. Only the operation that
+        // forces a view remeasurement needs to cross onto Android's main dispatcher.
+        val sentQuestion = newestQuestion?.takeIf {
+            busy && it.index == messages.lastIndex && newestKey != displayedNewestKey
+        }
+        displayedNewestKey = newestKey
+        if (sentQuestion != null) { manualScroll = false; following = true }
+        if (following && hasThread) {
+            snapshotFlow { scroll.layoutInfo.totalItemsCount }.first { it == tailIndex + 1 }
+            withContext(Dispatchers.Main) {
+                // A manual jump may have happened while the new layout was being measured.
+                if (following) {
+                    if (sentQuestion != null) scroll.scrollToItem(sentQuestion.index)
+                    else scroll.scrollToConversationEnd(tailIndex, messages.lastIndex)
+                }
             }
         }
     }
@@ -141,7 +141,7 @@ internal fun ChatThreadNavigation(
     fun jumpTo(index: Int) {
         manualScroll = false
         following = false
-        scope.launch(Dispatchers.Main.immediate) {
+        scope.launch(Dispatchers.Main) {
             if (index in 0 until currentCount) scroll.scrollToItem(index)
         }
     }
