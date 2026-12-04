@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -22,6 +23,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import org.ecangi.agent.iaaa.AnswerSourceFlow
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.execution.ExecutionStore
 import org.ecangi.agent.iaaa.execution.ExecutionTasks
 import org.ecangi.agent.iaaa.execution.ResearchStep
@@ -77,22 +79,34 @@ fun BackgroundTaskInputs(
         app.getSharedPreferences("ignacio_background_notification", 0)
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    fun refresh() {
-        scope.launch { tasks = withContext(Dispatchers.IO) { ResearchTasks.all(store) } }
+    var unavailable by remember { mutableStateOf(false) }
+    var refreshRequest by remember { mutableIntStateOf(0) }
+    fun damaged() { tasks = emptyList(); unavailable = true }
+    suspend fun <T> storage(block: suspend () -> T): T? = try {
+        withContext(Dispatchers.IO) { block() }
+    } catch (_: SecureJson.Damaged) {
+        damaged()
+        null
     }
-    LaunchedEffect(store) {
-        tasks = withContext(Dispatchers.IO) {
-            TaskRunner.recover(store, System.currentTimeMillis()); ExecutionTasks.schedule(app); ResearchTasks.all(store)
-        }
-        if (incompleteTasks(tasks).isNotEmpty()) panelOpen = true
+    fun refresh() { refreshRequest++ }
+    LaunchedEffect(store, refreshRequest) {
+        val first = storage {
+            TaskRunner.recover(store, System.currentTimeMillis())
+            ExecutionTasks.schedule(app)
+            ResearchTasks.all(store)
+        } ?: return@LaunchedEffect
+        tasks = first
+        unavailable = false
+        if (refreshRequest == 0 && incompleteTasks(tasks).isNotEmpty()) panelOpen = true
         while (isActive) {
             delay(1500)
-            tasks = withContext(Dispatchers.IO) { ResearchTasks.all(store) }
+            tasks = storage { ResearchTasks.all(store) } ?: break
         }
     }
     var longTasksOpen by remember { mutableStateOf(false) }
     fun create() {
         if (busy || input.isBlank()) return
+        if (unavailable) { panelOpen = true; return }
         try { ResearchStep.plan(input) }
             catch (e: IllegalArgumentException) { onError(e.message ?: "خطة غير صالحة"); return }
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -103,16 +117,22 @@ fun BackgroundTaskInputs(
         }
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { ResearchTasks.create(store, input); ExecutionTasks.schedule(app) }
+                if (storage { ResearchTasks.create(store, input); ExecutionTasks.schedule(app) } == null) {
+                    panelOpen = true
+                    return@launch
+                }
                 onInputChange("")
                 panelOpen = true
                 refresh()
-            } catch (e: Exception) { onError("تعذّر إنشاء المهمة: ${e.message ?: e.javaClass.simpleName}") }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { onError("تعذّر إنشاء المهمة: ${e.message ?: e.javaClass.simpleName}") }
         }
     }
     Column {
         Row {
-            TextButton(onClick = { panelOpen = true }) { Text("المهام الخلفية (${incompleteTasks(tasks).size})") }
+            TextButton(onClick = { panelOpen = true }) {
+                Text(if (unavailable) "المهام الخلفية غير متاحة" else "المهام الخلفية (${incompleteTasks(tasks).size})")
+            }
             TextButton(onClick = { longTasksOpen = true }) { Text("المهام الطويلة") }
         }
         org.ecangi.agent.cleanv2.OwnerStopBar()
@@ -126,25 +146,24 @@ fun BackgroundTaskInputs(
     if (panelOpen) BackgroundTasksPanel(tasks,
         onClose = { panelOpen = false },
         onResume = { id -> scope.launch {
-            withContext(Dispatchers.IO) { ResearchTasks.resume(store, id); ExecutionTasks.schedule(app) }; refresh()
+            if (storage { ResearchTasks.resume(store, id); ExecutionTasks.schedule(app) } != null) refresh()
         } },
         onStop = { id ->
             // Audit B06: a stop from the panel is announced like any other change of state.
-            val stopped = withContext(Dispatchers.IO) { ResearchTasks.stop(store, id).also { store.get(id)?.let { t -> ExecutionTasks.notify(app, t) } } }
-            refresh()
-            stopped
+            val stopped = storage { ResearchTasks.stop(store, id).also { store.get(id)?.let { t -> ExecutionTasks.notify(app, t) } } }
+            stopped ?: false
         },
         onDelete = { id -> scope.launch {
-            withContext(Dispatchers.IO) { ResearchTasks.delete(store, id) }; refresh()
+            if (storage { ResearchTasks.delete(store, id) } != null) refresh()
         } },
-        onRefresh = { refresh() })
+        onRefresh = { refresh() }, unavailable = unavailable)
 }
 
 @Composable
 fun BackgroundTasksPanel(
     tasks: List<ExecutionStore.Task>, onClose: () -> Unit,
     onResume: (String) -> Unit, onStop: suspend (String) -> Boolean,
-    onDelete: (String) -> Unit, onRefresh: () -> Unit
+    onDelete: (String) -> Unit, onRefresh: () -> Unit, unavailable: Boolean = false
 ) {
     val scope = rememberCoroutineScope()
     var deleteTarget by remember { mutableStateOf<String?>(null) }
@@ -155,7 +174,8 @@ fun BackgroundTasksPanel(
         text = {
             Column {
                 if (stopMessage != null) Text(stopMessage!!, color = MaterialTheme.colorScheme.primary)
-                if (tasks.isEmpty()) Text("لا توجد مهام محفوظة")
+                if (unavailable) Text(ExecutionTasks.STORE_UNAVAILABLE, color = MaterialTheme.colorScheme.error)
+                else if (tasks.isEmpty()) Text("لا توجد مهام محفوظة")
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     if (incompleteTasks(tasks).isNotEmpty()) item {
                         Text("المهام غير المكتملة", style = MaterialTheme.typography.titleMedium)
@@ -209,7 +229,7 @@ fun BackgroundTasksPanel(
         confirmButton = { TextButton(onClick = onClose) { Text("إغلاق") } },
         dismissButton = { TextButton(onClick = onRefresh) { Text("تحديث") } }
     )
-    deleteTarget?.let { id ->
+    deleteTarget?.takeUnless { unavailable }?.let { id ->
         AlertDialog(onDismissRequest = { deleteTarget = null },
             title = { Text("تأكيد حذف المهمة") },
             text = { Text("حذف المهمة ونتائجها المحفوظة؟") },

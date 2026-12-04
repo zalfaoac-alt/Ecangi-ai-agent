@@ -9,13 +9,14 @@ import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.UUID
+import org.ecangi.agent.iaaa.projects.ProjectStore
 
 /**
- * The owner's own copy of everything Eagle remembers: conversations, facts (with their history) and summaries.
- * Written after every answer into a folder he chooses (Documents/Eagle, or a Google Drive folder) as one
- * encrypted file, Eagle-memory.eagle (AES-256-GCM, key from his backup passphrase). It opens on a new phone with
- * that passphrase and nowhere without it. No backup is written until he sets a passphrase. Older readable files
- * (Eagle-memory.json/.md) can still be restored. Keys are never included.
+ * An encrypted portable copy of facts (including history/trash), session summaries, chat sessions, and projects.
+ * No device key, credentials, attachments, app settings, or executable tasks are included. Explicit remembered
+ * notes/trash are a separate store and not part of this format. Older v1 JSON and encrypted archives can still open.
+ * Each successful write creates a new, verified generation; it does not truncate or remove previous copies.
  */
 object MemoryBackup {
     const val JSON_NAME = "Eagle-memory.json"
@@ -25,22 +26,25 @@ object MemoryBackup {
     private const val TREE = "backup_tree"
     private const val SALT = "backup_salt"
     private const val KEY = "backup_key"
+    private const val LAST_ATTEMPT = "backup_last_attempt_at"
+    private const val AUTO_INTERVAL = 60 * 60_000L
 
     /** Sets (or changes) the backup passphrase: the derived key is kept on the phone sealed by Android Keystore. */
-    fun setPassphrase(context: Context, pass: CharArray): Boolean {
+    @Synchronized fun setPassphrase(context: Context, pass: CharArray): Boolean {
         require(pass.size >= 8) { "at least 8 characters" }
+        DeviceKey.init(context)
         val device = DeviceKey.get() ?: return false
         val salt = MemoryCrypto.newSalt()
         val key = MemoryCrypto.passphraseKey(pass, salt)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(SALT, b64(salt)).putString(KEY, b64(MemoryCrypto.seal(device, key.encoded))).apply()
-        return true
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(LAST_ATTEMPT)
+            .putString(SALT, b64(salt)).putString(KEY, b64(MemoryCrypto.seal(device, key.encoded))).commit()
     }
 
     fun hasPassphrase(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(KEY)
 
     private fun backupKey(context: Context): Pair<javax.crypto.SecretKey, ByteArray>? {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        DeviceKey.init(context)
         val device = DeviceKey.get() ?: return null
         val sealed = p.getString(KEY, null)?.let(::unb64) ?: return null
         val salt = p.getString(SALT, null)?.let(::unb64) ?: return null
@@ -62,10 +66,11 @@ object MemoryBackup {
     fun folder(context: Context): Uri? =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TREE, null)?.let(Uri::parse)
 
-    fun setFolder(context: Context, tree: Uri) {
+    @Synchronized fun setFolder(context: Context, tree: Uri) {
         context.contentResolver.takePersistableUriPermission(tree,
             android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(TREE, tree.toString()).apply()
+        check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(TREE, tree.toString()).remove(LAST_ATTEMPT).commit())
     }
 
     fun build(facts: JSONArray, summaries: JSONObject, sessions: List<ChatSession>, now: Long = System.currentTimeMillis()): JSONObject =
@@ -74,7 +79,10 @@ object MemoryBackup {
 
     /** Passwords, codes and card numbers typed in a chat never leave the app in the backup. */
     fun masked(sessions: List<ChatSession>): List<ChatSession> = sessions.map { s ->
-        s.copy(messages = s.messages.map { m -> m.copy(content = SecretFilter.mask(m.content), rawReply = m.rawReply?.let(SecretFilter::mask)) })
+        s.copy(title = SecretFilter.mask(s.title), messages = s.messages.map { m ->
+            m.copy(content = SecretFilter.mask(m.content), rawReply = m.rawReply?.let(SecretFilter::mask),
+                verification = m.verification?.takeUnless(SecretFilter::isSecret), attachment = m.attachment?.let(SecretFilter::mask))
+        })
     }
 
     fun markdown(facts: List<FactStore.Fact>, sessions: List<ChatSession>): String = buildString {
@@ -98,47 +106,82 @@ object MemoryBackup {
         incoming.forEach { other ->
             val own = byId[other.id]
             byId[other.id] = if (own == null) other else {
-                val messages = (own.messages + other.messages).distinctBy { Triple(it.timestamp, it.role, it.content) }.sortedBy { it.timestamp }
-                own.copy(messages = messages, updatedAt = maxOf(own.updatedAt, other.updatedAt))
+                fun key(m: ChatMessage) = Triple(m.timestamp, m.role, m.content)
+                val counts = own.messages.groupingBy(::key).eachCount().toMutableMap()
+                val novel = other.messages.filter { message ->
+                    val k = key(message)
+                    val n = counts[k] ?: 0
+                    if (n > 0) counts[k] = n - 1
+                    n == 0
+                }
+                // A merge never reverses the local decision to hide or retain this conversation.
+                own.copy(messages = (own.messages + novel).sortedBy { it.timestamp },
+                    updatedAt = maxOf(own.updatedAt, other.updatedAt))
             }
         }
         return byId.values.sortedByDescending { it.updatedAt }
     }
 
-    /** false = no folder or no passphrase yet (nothing private is ever written unencrypted). */
-    fun autoBackup(context: Context): Boolean {
+    /** Automatic snapshots are hourly at most (new generations are not pruned). Save Now passes [force]. */
+    @Synchronized fun autoBackup(context: Context, force: Boolean = false): Boolean {
         val tree = folder(context) ?: return false
-        val (key, salt) = backupKey(context) ?: return false
-        val facts = DeepMemory.facts(context)
-        val sessions = ChatHistoryManager.loadSessions(context)
-        val summaries = DeepMemory.summaries(context).toJson()
-        // Never write a backup from memory that could not be read: it would replace the one good copy.
-        if (DeviceKey.lost || !facts.healthy() || ChatHistoryManager.unreadable || DeepMemory.summaries(context).damaged) return false
-        val json = build(facts.toJson(), summaries, sessions)
-            .put("projects", JSONArray().apply { org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
-                .forEach { put(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it)) } }).toString()
-        val sealed = seal(key, salt, json)
-        write(context, tree, SEALED_NAME, "application/octet-stream", sealed)
-        return true
+        if (!hasPassphrase(context)) return false
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (!force && now - prefs.getLong(LAST_ATTEMPT, 0) in 0L until AUTO_INTERVAL) return false
+        prefs.edit().putLong(LAST_ATTEMPT, now).apply()
+        val result = try { publish(context, SafDirectory(context, tree), now) != null }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { false }
+        MemoryDisclosures.shared.report(MemoryDisclosures.Operation.BACKUP, result)
+        return result
     }
 
-    /** Restores a backup file into this phone, keeping everything already here. Returns what was added. */
-    fun restore(context: Context, file: Uri, pass: CharArray? = null): String {
-        val bytes = context.contentResolver.openInputStream(file)?.use { it.readBytes() } ?: error("cannot read")
-        val root = JSONObject(openBytes(bytes, pass))   // fully checked before anything here changes
-        require(root.optString("format") == "eagle-memory") { "not an Eagle memory file" }
-        if (DeviceKey.lost) DeviceKey.startOverAfterLoss(listOf(File(context.filesDir, "deepmemory/facts.json"),   // old key gone:
-            File(context.filesDir, "deepmemory/summaries.json"), File(context.filesDir, "chat_sessions.json"),     // set unreadable files aside,
-            File(context.filesDir, "projects.json"))).also { DeepMemory.reopen() }                                  // restore into new ones
-        // Every store must open before anything is merged (never a half restore).
-        if (!DeepMemory.facts(context).healthy()) throw SecureJson.Damaged("memory cannot be opened on this phone right now")
-        org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
-        val facts = DeepMemory.facts(context).mergeFrom(root.optJSONArray("facts") ?: JSONArray())
-        DeepMemory.summaries(context).mergeFrom(root.optJSONObject("summaries") ?: JSONObject())
-        val incoming = ChatHistoryManager.deserialize(root.optJSONArray("sessions")?.toString() ?: "[]")
-        val (before, after) = ChatHistoryManager.update(context) { mine -> mergeSessions(mine, incoming) }
-        val projects = org.ecangi.agent.iaaa.projects.ProjectTools.store(context).mergeFrom(root.optJSONArray("projects") ?: JSONArray())
-        return "facts: $facts, conversations: ${after - before}, projects: $projects"
+    /** Same snapshot and publication path used by Backup; tests may supply an isolated destination adapter. */
+    internal fun publish(context: Context, folder: MemoryBackupGeneration.Directory, now: Long): String? {
+        val (key, salt) = backupKey(context) ?: return null
+        val id = UUID.randomUUID()
+        val json = StagedMemoryRestore.locked(context) { facts, summaryStore, projectStore ->
+            if (DeviceKey.lost || !facts.healthy()) return@locked null
+            StagedMemoryRestore.validateSource(context.filesDir)
+            val history = File(context.filesDir, "chat_sessions.json")
+            val hadHistory = history.exists() || File(history.path + ".bak").exists()
+            val sessions = ChatHistoryManager.loadSessions(context)
+            val summaries = summaryStore.toJson()
+            val projects = projectStore.all()
+            if (ChatHistoryManager.unreadable || (hadHistory && !history.exists()) || summaryStore.damaged)
+                return@locked null
+            MemoryBackupManifest.build(id, now, facts.toJson(), summaries,
+                JSONArray(ChatHistoryManager.serialize(masked(sessions))), JSONArray(projects.map(ProjectStore::encode))).toString()
+        } ?: return null
+        // A newly produced generation must fit a clean restore, not just a provider upload.
+        require(MemoryRestoreJournal.portableBackupFits(json.toByteArray(Charsets.UTF_8).size)) {
+            "Backup exceeds the clean restore size limit; earlier copies were not changed."
+        }
+        val sealed = seal(key, salt, json)
+        val reopened = String(MemoryCrypto.openBackup(key, sealed), Charsets.UTF_8)
+        check(reopened == json) { "backup did not reopen" }
+        MemoryBackupManifest.read(reopened, encrypted = true)
+        return MemoryBackupGeneration.publish(folder, id, now, sealed)
+    }
+
+    /** Restores an explicitly selected generation, merging with the data already on this phone. */
+    @Synchronized fun restore(context: Context, file: Uri, pass: CharArray? = null): String {
+        val bytes = context.contentResolver.openInputStream(file)?.use { MemoryBackupGeneration.readBounded(it) } ?: error("cannot read")
+        val root = MemoryBackupManifest.read(openBytes(bytes, pass), MemoryCrypto.isBackup(bytes))
+        val incomingFacts = root.optJSONArray("facts") ?: JSONArray()
+        val incomingProjects = root.optJSONArray("projects") ?: JSONArray()
+        val incomingSummaries = root.optJSONObject("summaries") ?: JSONObject()
+        val incomingSessions = masked(ChatHistoryManager.deserialize(root.optJSONArray("sessions")?.toString() ?: "[]"))
+        // Parse all selected sections before a first destination write. Legacy partial exports retain their scope.
+        for (i in 0 until incomingFacts.length()) FactStore.decode(incomingFacts.getJSONObject(i))
+        for (i in 0 until incomingProjects.length()) StagedMemoryRestore.checkedProject(incomingProjects.getJSONObject(i))
+        incomingSummaries.keys().forEach { key ->
+            val summary = incomingSummaries.getJSONObject(key)
+            require(summary.getInt("covered") >= 0)
+            summary.getString("text")
+        }
+        return StagedMemoryRestore.restore(context, incomingFacts, incomingSummaries, incomingSessions, incomingProjects)
     }
 
     /** The owner's own request: remove the older readable copies (Eagle-memory.json/.md) from his folder. */
@@ -155,17 +198,29 @@ object MemoryBackup {
         return n
     }
 
-    private fun write(context: Context, tree: Uri, name: String, mime: String, body: ByteArray) {
-        val resolver = context.contentResolver
-        val parentId = DocumentsContract.getTreeDocumentId(tree)
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
-        var target: Uri? = null
-        resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME),
-            null, null, null)?.use { c ->
-            while (c.moveToNext()) if (c.getString(1) == name) { target = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)); break }
+    private class SafDirectory(context: Context, private val tree: Uri) : MemoryBackupGeneration.Directory {
+        private val resolver = context.contentResolver
+        private val parent = DocumentsContract.getTreeDocumentId(tree)
+        private fun uri(id: String): Uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+
+        override fun documents(): List<MemoryBackupGeneration.Document> = resolver.query(
+            DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent),
+            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+            null, null, null)?.use { rows ->
+                buildList { while (rows.moveToNext()) add(MemoryBackupGeneration.Document(rows.getString(0), rows.getString(1))) }
+            } ?: error("cannot inspect backup folder")
+
+        override fun create(name: String): String = DocumentsContract.getDocumentId(
+            DocumentsContract.createDocument(resolver, uri(parent), "application/octet-stream", name)
+                ?: error("cannot create backup document"))
+        override fun write(id: String, bytes: ByteArray) {
+            resolver.openOutputStream(uri(id), "wt")?.use { it.write(bytes) } ?: error("cannot write backup document")
         }
-        val uri = target ?: DocumentsContract.createDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, parentId), mime, name)
-            ?: error("cannot create $name")
-        resolver.openOutputStream(uri, "wt")?.use { it.write(body) } ?: error("cannot write $name")
+        override fun read(id: String, limit: Int): ByteArray = resolver.openInputStream(uri(id))
+            ?.use { MemoryBackupGeneration.readBounded(it, limit) } ?: error("cannot reopen backup document")
+        override fun rename(id: String, name: String): String = DocumentsContract.getDocumentId(
+            DocumentsContract.renameDocument(resolver, uri(id), name)
+                ?: error("storage does not support a verified backup publication"))
+        override fun remove(id: String) { DocumentsContract.deleteDocument(resolver, uri(id)) }
     }
 }

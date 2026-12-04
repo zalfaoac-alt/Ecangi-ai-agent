@@ -57,9 +57,15 @@ class SessionSummaries(private val file: File) {
     @Volatile var damaged = false
         private set
 
+    @Synchronized internal fun <T> lockedForRestore(block: () -> T): T = block()
+
     private fun read(): JSONObject {
         var out = JSONObject()
-        damaged = runCatching { SecureJson.read(file) { out = JSONObject(it) } }.isFailure
+        damaged = runCatching {
+            if (file.name == "summaries.json" && file.parentFile?.name == "deepmemory")
+                MemoryRestoreJournal.requireNoPending(file.parentFile!!.parentFile!!)
+            SecureJson.read(file) { out = JSONObject(it) }
+        }.isFailure
         return out
     }
 

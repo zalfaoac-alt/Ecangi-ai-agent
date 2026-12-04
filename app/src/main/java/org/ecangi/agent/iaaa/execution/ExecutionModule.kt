@@ -39,7 +39,14 @@ class ExecutionModule(context: Context) : AgentModule {
     private fun tool(name: String, description: String, schema: String, run: suspend (JSONObject) -> String) = object : NativeTool {
         override val definition = ToolDefinition(name, description, JSONObject(schema))
         override suspend fun execute(arguments: JSONObject): String = runCatching { run(arguments) }
-            .getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; ScreenPolicy.error("INVALID_ARGUMENT", it.message ?: "failed") }
+            .getOrElse {
+                when (it) {
+                    is kotlinx.coroutines.CancellationException -> throw it
+                    is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged ->
+                        ScreenPolicy.error("TASKS_UNAVAILABLE", ExecutionTasks.STORE_UNAVAILABLE)
+                    else -> ScreenPolicy.error("INVALID_ARGUMENT", it.message ?: "failed")
+                }
+            }
     }
 
     override val tools: List<NativeTool> = listOf(

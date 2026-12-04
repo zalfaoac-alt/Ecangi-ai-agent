@@ -65,4 +65,26 @@ class ChatHistoryManagerTest {
         val merged = ChatHistoryManager.merge(mine, listOf(voiceNew, ChatSession("b", "B", emptyList(), 2)))
         assertEquals(listOf("a", "v", "b"), merged.map { it.id }); assertEquals(5L, merged[1].updatedAt)
     }
+    @Test fun tiedSaveKeepsTheDiskTrashAndTitleAndOnlyAddsNovelMessageOccurrences() {
+        val shared = ChatMessage("user", "common", 1L)
+        val existing = ChatMessage("assistant", "saved", 2L)
+        val novel = ChatMessage("assistant", "new difference at the same time", 2L)
+        val disk = ChatSession("a", "saved title", listOf(shared, existing), 3L, trashed = true)
+        val mine = disk.copy(title = "stale title", messages = listOf(shared, novel, novel), trashed = false)
+        val merged = ChatHistoryManager.merge(listOf(mine), listOf(disk)).single()
+        assertEquals("saved title", merged.title)
+        assertTrue(merged.trashed)
+        assertEquals(listOf(shared, existing, novel, novel), merged.messages)
+        assertEquals(merged, ChatHistoryManager.merge(listOf(mine), listOf(merged)).single())
+    }
+
+    @Test fun publishedHistoryMustMatchEverySealedByteAndNotJustAPrefixOrSize() {
+        val sealed = ByteArray(20_000) { (it % 251).toByte() }
+        fun matches(bytes: ByteArray) = ChatHistoryManager.matchesPublished(sealed, bytes.inputStream())
+        assertTrue(matches(sealed.copyOf()))
+        assertFalse(matches(sealed.copyOf(19_999)))
+        assertFalse(matches(sealed.copyOf(20_001)))
+        assertFalse(matches(sealed.copyOf().also { it[12_345] = (it[12_345] + 1).toByte() }))
+    }
+
 }

@@ -10,7 +10,7 @@ import java.io.FileOutputStream
  * (key fine) are set aside, never deleted, and the owner is told.
  */
 object SecureJson {
-    class Damaged(message: String, cause: Throwable? = null) : Exception(message, cause)
+    open class Damaged(message: String, cause: Throwable? = null) : Exception(message, cause)
 
     /** Pure-ish: the text inside [bytes] (sealed or legacy plain). */
     fun decode(bytes: ByteArray): String {

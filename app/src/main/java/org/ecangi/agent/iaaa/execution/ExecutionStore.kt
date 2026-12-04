@@ -1,12 +1,17 @@
 package org.ecangi.agent.iaaa.execution
 
+import kotlinx.coroutines.CancellationException
+import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.deepmemory.SecretFilter
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.execution.TaskMachine.Event
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.util.UUID
 
 /**
@@ -152,10 +157,47 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         return task.copy(state = to, updated = now(), audit = (task.audit + e).takeLast(MAX_AUDIT))
     }
 
+    internal class UncertainGeneration(cause: Exception) : SecureJson.Damaged(
+        "Execution tasks require recovery; no fallback generation was activated.", cause)
+
+    /** A predecessor may predate a consequential effect. Never activate it as executable state. */
     private fun read(): List<Task> {
-        var out = emptyList<Task>()
-        SecureJson.read(file) { text -> val a = JSONArray(text); out = (0 until a.length()).map { decode(a.getJSONObject(it)) } }
-        return out
+        try {
+            val path = file.absoluteFile.toPath()
+            val bytes = try {
+                Files.readAllBytes(path)
+            } catch (_: NoSuchFileException) {
+                val hasPriorState = try {
+                    Files.newDirectoryStream(path.parent).use { siblings ->
+                        siblings.any { candidate ->
+                            val name = candidate.fileName.toString()
+                            name == file.name + ".prev" || name == file.name + ".tmp" ||
+                                name.startsWith(file.name + ".damaged-")
+                        }
+                    }
+                } catch (_: NoSuchFileException) {
+                    false // No directory yet is a valid first run; other directory I/O failures are not.
+                }
+                check(!hasPriorState) { "Current task generation missing while recovery artifacts exist" }
+                return emptyList()
+            }
+            val decoded = try {
+                SecureJson.decode(bytes)
+            } catch (e: SecureJson.Damaged) {
+                if (DeviceKey.onPhone && !DeviceKey.lost && DeviceKey.get() == null) throw e
+                throw UncertainGeneration(e)
+            }
+            val tokener = JSONTokener(decoded)
+            val array = tokener.nextValue() as? JSONArray ?: error("Expected an execution task array")
+            check(tokener.nextClean() == '\u0000') { "Unexpected data after the execution task array" }
+            return (0 until array.length()).map { decode(array.getJSONObject(it)) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SecureJson.Damaged) {
+            throw e
+        } catch (e: Exception) {
+            throw UncertainGeneration(e)
+        }
     }
 
     private fun write(list: List<Task>) = SecureJson.write(file, JSONArray().apply { list.forEach { put(encode(it)) } }.toString())

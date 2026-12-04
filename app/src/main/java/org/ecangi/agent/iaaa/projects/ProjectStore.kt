@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.projects
 
 import org.ecangi.agent.iaaa.deepmemory.SecretFilter
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
+import org.ecangi.agent.iaaa.deepmemory.MemoryRestoreJournal
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -115,7 +116,10 @@ class ProjectStore(private val file: File) {
         val n = edit(p); write(list.map { if (it.id == id) n else it }); n
     }
 
+    internal fun <T> lockedForRestore(block: () -> T): T = synchronized(LOCK) { block() }
+
     private fun read(): List<Project> {
+        if (file.name == "projects.json") MemoryRestoreJournal.requireNoPending(file.absoluteFile.parentFile!!)
         var out = emptyList<Project>()
         SecureJson.read(file) { t -> val a = JSONArray(t); out = (0 until a.length()).mapNotNull { runCatching { decode(a.getJSONObject(it)) }.getOrNull() } }
         return out

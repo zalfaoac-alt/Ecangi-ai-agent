@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,15 +78,28 @@ fun LongTasksDialog(onClose: () -> Unit) {
     var goals by remember { mutableStateOf(emptyMap<String, org.ecangi.agent.iaaa.execution.GoalStore.Goal>()) }
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
+    var unavailable by remember { mutableStateOf(false) }
     suspend fun refresh() {
-        tasks = withContext(Dispatchers.IO) { runCatching { ExecutionTasks.store(context).all().reversed() } }
-            .onFailure { problem = "تعذّر فتح ملف المهام الآن؛ لم يتغيّر شيء." }.getOrDefault(tasks)
-        goals = withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).all().associateBy { it.id } }.getOrDefault(goals) }
+        try {
+            val snapshot = withContext(Dispatchers.IO) { ExecutionTasks.store(context).all().reversed() to
+                ExecutionTasks.goals(context).all().associateBy { it.id } }
+            tasks = snapshot.first
+            goals = snapshot.second
+            unavailable = false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            tasks = emptyList()
+            goals = emptyMap()
+            unavailable = true
+        }
     }
     LaunchedEffect(Unit) { refresh() }
 
     fun act(task: ExecutionStore.Task, a: LongTaskAction) = scope.launch {
+        if (unavailable) return@launch
         busy = true
+        problem = null
         runCatching { withContext(Dispatchers.IO) {
             val store = ExecutionTasks.store(context)
             when (a) {
@@ -125,13 +139,15 @@ fun LongTasksDialog(onClose: () -> Unit) {
         text = {
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
                 problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-                if (tasks.isEmpty()) item { Text("لا توجد مهام. اطلب من إيجل مهمة على مراحل وستظهر هنا.") }
+                if (unavailable) item { Text(ExecutionTasks.STORE_UNAVAILABLE, color = MaterialTheme.colorScheme.error) }
+                else if (tasks.isEmpty()) item { Text("لا توجد مهام. اطلب من إيجل مهمة على مراحل وستظهر هنا.") }
                 items(tasks, key = { it.id }) { t ->
                     Column(Modifier.padding(bottom = 14.dp)) {
                         goals[t.goalId]?.let { g -> Text("🎯 ${g.text.take(80)} — ${goalLabel(g.status)} · خطة ${g.version}" +
                             (if (t.planVersion != g.version) " (خطة قديمة)" else ""), style = MaterialTheme.typography.labelMedium)
                             if (g.status == org.ecangi.agent.iaaa.execution.GoalStore.Status.REVIEW) TextButton(enabled = !busy, onClick = { scope.launch {
-                                withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).confirm(g.id, g.version, ExecutionTasks.store(context).all()) } }
+                                withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).confirm(g.id, g.version, ExecutionTasks.store(context).all()) }
+                                    .onFailure { if (it is CancellationException) throw it } }
                                 refresh() } }) { Text("نعم، تحقّق الهدف") } }
                         Text(t.goal + priorityMark(t.priority), style = MaterialTheme.typography.titleSmall)
                         if (!t.state.terminal && !TaskOrder.ready(t, tasks)) Text("تنتظر مهمة قبلها (أو تأكيدك لنتيجتها)", style = MaterialTheme.typography.bodySmall)
@@ -144,5 +160,6 @@ fun LongTasksDialog(onClose: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("إغلاق") } })
+        confirmButton = { TextButton(onClick = onClose) { Text("إغلاق") } },
+        dismissButton = { TextButton(onClick = { scope.launch { refresh() } }, enabled = !busy) { Text("تحديث") } })
 }

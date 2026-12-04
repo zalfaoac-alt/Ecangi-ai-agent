@@ -42,7 +42,7 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
     var confirmEmpty by remember { mutableStateOf(false) }
     suspend fun reload() {
         try {
-            val data = withContext(Dispatchers.IO) { memory.recallAll() to memory.trashed() }
+            val data = withContext(Dispatchers.IO) { memory.snapshot() }
             entries = data.first
             trashed = data.second
             unavailable = false

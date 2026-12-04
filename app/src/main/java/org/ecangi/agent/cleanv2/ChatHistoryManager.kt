@@ -4,9 +4,14 @@ import android.content.Context
 import android.util.AtomicFile
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.StorageRecovery
+import org.ecangi.agent.iaaa.deepmemory.MemoryDisclosures
+import org.ecangi.agent.iaaa.deepmemory.MemoryRestoreJournal
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
+import org.ecangi.agent.iaaa.deepmemory.MemoryDisclosures.Operation.HISTORY
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.InputStream
 import java.util.UUID
 
 data class ChatSession(
@@ -20,9 +25,13 @@ data class ChatSession(
 
 object ChatHistoryManager {
     private const val FILE_NAME = "chat_sessions.json"
+    internal const val TURN_SAVE = "turn-save"
+    internal const val USER_EDIT = "user-edit"
+    private const val STORE_UPDATE = "store-update"
     /** AtomicFile.openRead deletes an unfinished ".new" file, so a background read (memory search, backup)
      *  must never run while the chat screen is writing: both go through this lock. */
     private val fileLock = Any()
+    internal fun <T> lockedForRestore(block: () -> T): T = synchronized(fileLock) { block() }
 
     internal fun titleFor(messages: List<ChatMessage>): String {
         val first = messages.firstOrNull { it.role == "user" }?.content?.trim().orEmpty()
@@ -95,7 +104,14 @@ object ChatHistoryManager {
     @Volatile var unwritable = false
         private set
 
-    private fun loadLocked(context: Context): List<ChatSession> {
+    private fun loadLocked(context: Context, strictStage: Boolean = false): List<ChatSession> {
+        try {
+            MemoryRestoreJournal.requireNoPending(context.filesDir)
+        } catch (e: SecureJson.Damaged) {
+            if (strictStage) throw e
+            unreadable = true
+            return emptyList()
+        }
         org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(context)
         unreadable = false
         val file = File(context.filesDir, FILE_NAME)
@@ -105,17 +121,20 @@ object ChatHistoryManager {
                 // Sealed with the phone's key (older plain files are read once and sealed on the next save).
                 deserialize(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(store.openRead().use { it.readBytes() })).also { unreadable = false }
             } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
+                if (strictStage) throw e
                 val key = org.ecangi.agent.iaaa.deepmemory.DeviceKey
                 if (key.lost || key.get() == null) unreadable = true   // key missing right now: keep the file as it is, retry later
                 else if (StorageRecovery.moveAside(file, "The chat history file") == null) unreadable = true   // could not set aside: never overwrite
                 else org.ecangi.agent.iaaa.deepmemory.SecureJson.setAside = file.name
                 emptyList()
             } catch (e: Exception) {
+                if (strictStage) throw SecureJson.Damaged("Could not open staged history.", e)
                 // Never crash on every launch and never overwrite: keep the damaged file, start fresh.
-                StorageRecovery.moveAside(file, "The chat history file")
+                if (StorageRecovery.moveAside(file, "The chat history file") == null) unreadable = true
                 emptyList()
             }
         }
+        if (strictStage) return emptyList()
         val legacy = migrateLegacy(context)
         // Once the old single chat is safely sealed in the new file, its plain-text copy is removed.
         if (legacy.isNotEmpty() && saveLocked(context, legacy))
@@ -125,40 +144,98 @@ object ChatHistoryManager {
 
     /** Writes the screen's sessions; any session saved meanwhile by someone else (voice commands) is kept, never dropped. */
     fun saveSessions(context: Context, sessions: List<ChatSession>) = synchronized(fileLock) {
-        saveLocked(context, merge(sessions, loadLocked(context)))
+        runCatching { saveLocked(context, merge(sessions, loadLocked(context))) }.getOrDefault(false)
+            .also { MemoryDisclosures.shared.report(HISTORY, it, TURN_SAVE) }
     }
 
-    /** Pure: for the same id the newer copy wins (the screen's stale copy never undoes a newer save); disk-only ones are kept. */
+    /** Newer wins; on equal clocks retain the saved title/trash and carry only novel message occurrences. */
     fun merge(mine: List<ChatSession>, onDisk: List<ChatSession>): List<ChatSession> {
         val disk = onDisk.associateBy { it.id }
-        val kept = mine.map { m -> disk[m.id]?.takeIf { it.updatedAt > m.updatedAt } ?: m }
+        val kept = mine.map { m ->
+            val d = disk[m.id]
+            when {
+                d == null || d.updatedAt < m.updatedAt -> m
+                d.updatedAt > m.updatedAt -> d
+                else -> {
+                    val remaining = d.messages.groupingBy { it }.eachCount().toMutableMap()
+                    val extra = m.messages.filter { message ->
+                        val count = remaining[message] ?: 0
+                        if (count > 0) remaining[message] = count - 1
+                        count == 0
+                    }
+                    d.copy(messages = if (extra.isEmpty()) d.messages else (d.messages + extra).sortedBy { it.timestamp })
+                }
+            }
+        }
         return kept + onDisk.filter { d -> mine.none { it.id == d.id } }
     }
 
     /** Read, change and write as one step (used by restore), so no save from the screen slips in between. */
-    fun update(context: Context, change: (List<ChatSession>) -> List<ChatSession>): Pair<Int, Int> = synchronized(fileLock) {
-        val before = loadLocked(context)
-        val after = change(before)
-        if (!saveLocked(context, after)) throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("chat history cannot be opened right now")
-        before.size to after.size
+    fun update(context: Context, change: (List<ChatSession>) -> List<ChatSession>): Pair<Int, Int> =
+        update(context, STORE_UPDATE, change)
+
+    internal fun updateUserEdit(context: Context, change: (List<ChatSession>) -> List<ChatSession>) =
+        update(context, USER_EDIT, change)
+
+    private fun update(context: Context, noticeKey: String, change: (List<ChatSession>) -> List<ChatSession>): Pair<Int, Int> = synchronized(fileLock) {
+        runCatching {
+            val before = loadLocked(context)
+            if (unreadable) throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("chat history cannot be opened right now")
+            val after = change(before)
+            if (!saveLocked(context, after)) throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("chat history cannot be written right now")
+            before.size to after.size
+        }.onSuccess { MemoryDisclosures.shared.report(HISTORY, true, noticeKey) }
+            .onFailure { MemoryDisclosures.shared.report(HISTORY, false, noticeKey) }.getOrThrow()
     }
 
-    /** false = not written (history unreadable right now); update() reports it, never a silent success. */
+    internal fun stageRestore(context: Context, incoming: List<ChatSession>): Pair<Int, Int> = synchronized(fileLock) {
+        val previousRead = unreadable
+        val previousWrite = unwritable
+        try {
+            val prior = loadLocked(context, strictStage = true)
+            val desired = org.ecangi.agent.iaaa.deepmemory.MemoryBackup.mergeSessions(prior, incoming)
+            if (prior == desired) return@synchronized prior.size to prior.size
+            if (!saveLocked(context, desired) || loadLocked(context, strictStage = true) != desired)
+                throw SecureJson.Damaged("Could not verify staged chat history.")
+            prior.size to desired.size
+        } finally {
+            unreadable = previousRead
+            unwritable = previousWrite
+        }
+    }
+
+    /** Compare complete sealed bytes after publication, without allocating another copy of the history. */
+    internal fun matchesPublished(expected: ByteArray, readBack: InputStream): Boolean {
+        val buffer = ByteArray(8192)
+        var offset = 0
+        while (offset < expected.size) {
+            val count = readBack.read(buffer, 0, minOf(buffer.size, expected.size - offset))
+            if (count <= 0) return false
+            for (i in 0 until count) if (expected[offset + i] != buffer[i]) return false
+            offset += count
+        }
+        return readBack.read() == -1
+    }
+
+    /** false = save could not be confirmed; update() reports it, never a silent success. */
     private fun saveLocked(context: Context, sessions: List<ChatSession>): Boolean {
         // History unreadable right now (key unavailable): chatting goes on, but nothing is written over the file.
-        if (unreadable) { loadLocked(context); if (unreadable) return false }
+        if (unreadable) { unwritable = true; return false }
         val store = AtomicFile(File(context.filesDir, FILE_NAME))
         // No key right now: nothing is written (never plain text); the chats stay on screen and are saved next time.
         val payload = try { org.ecangi.agent.iaaa.deepmemory.SecureJson.encode(serialize(sessions)) }
             catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { unwritable = true; return false }
-        unwritable = false
         var output: java.io.FileOutputStream? = null
         try {
             output = store.startWrite()
             output.write(payload)
             store.finishWrite(output)
-            return true
+            output = null
+            val verified = store.openRead().use { matchesPublished(payload, it) }
+            unwritable = !verified
+            return verified
         } catch (e: Exception) {
+            unwritable = true
             if (output != null) store.failWrite(output)
             throw e
         }

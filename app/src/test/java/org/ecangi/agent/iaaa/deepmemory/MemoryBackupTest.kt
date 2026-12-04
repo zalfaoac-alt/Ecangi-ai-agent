@@ -20,6 +20,16 @@ class MemoryBackupTest {
         assertEquals(listOf("س1", "ج1", "س2"), merged.first { it.id == "s1" }.messages.map { it.content })
     }
 
+    @Test fun restoringKeepsSameTimestampMessagesAndLocalTrashAndIsIdempotent() {
+        val first = msg(10, "user", "same text")
+        val novel = msg(10, "assistant", "same timestamp")
+        val local = ChatSession("s", "local title", listOf(first), 10, trashed = true)
+        val incoming = ChatSession("s", "backup title", listOf(first, first, novel), 10)
+        val merged = MemoryBackup.mergeSessions(listOf(local), listOf(incoming))
+        assertEquals(listOf(local.copy(messages = listOf(first, first, novel))), merged)
+        assertEquals(merged, MemoryBackup.mergeSessions(merged, listOf(incoming)))
+    }
+
     @Test fun backupCarriesFactsSummariesAndConversations() {
         val json = MemoryBackup.build(JSONArray().put(JSONObject().put("id", "f")), JSONObject().put("k", JSONObject()),
             listOf(ChatSession("s1", "a", listOf(msg(1, "user", "س")), 1)), now = 7)

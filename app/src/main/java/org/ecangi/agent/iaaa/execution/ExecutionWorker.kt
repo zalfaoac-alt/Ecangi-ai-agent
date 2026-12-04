@@ -59,6 +59,9 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
             }
             goalUpkeep(ctx, store)
             ExecutionTasks.schedule(ctx, minDelay = if (moved) 0 else 60_000)
+        } catch (_: ExecutionStore.UncertainGeneration) {
+            // An ambiguous generation requires reconciliation, not automatic polling or replay.
+            ExecutionTasks.notifyUnavailable(ctx)
         } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
             // The task file cannot be opened right now (phone key unavailable): nothing is changed; try again later.
             ExecutionTasks.scheduleLater(ctx)

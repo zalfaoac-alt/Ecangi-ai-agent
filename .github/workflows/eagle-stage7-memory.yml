@@ -1,11 +1,14 @@
 name: Eagle Stage 7 Memory (Android)
 on:
   push:
-    branches: ["phase8/stages5-7-foundations-dot"]
+    branches: ["phase8/stages5-7-foundations-dot", "phase8/stage7-assurance-dot"]
     paths:
       - 'app/src/main/java/org/ecangi/agent/iaaa/MemoryStore.kt'
       - 'app/src/main/java/org/ecangi/agent/iaaa/SovereignMemory.kt'
       - 'app/src/main/java/org/ecangi/agent/iaaa/StorageRecovery.kt'
+      - 'app/src/main/java/org/ecangi/agent/iaaa/deepmemory/**'
+      - 'app/src/main/java/org/ecangi/agent/iaaa/execution/**'
+      - 'app/src/androidTest/**'
       - 'app/src/androidTest/java/org/ecangi/agent/e2e/Stage7MemoryAcceptanceTest.kt'
       - '.github/workflows/eagle-stage7-memory.yml'
       - 'docs/EAGLE_STAGES_5_7_FOUNDATIONS.md'
@@ -30,7 +33,7 @@ jobs:
         with:
           gradle-version: "8.9"
       - run: sudo chmod a+rw /dev/kvm
-      - name: Verify actual Android storage and Keystore recovery
+      - name: Verify Android storage, Keystore and clean restore
         uses: ReactiveCircus/android-emulator-runner@v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -45,10 +48,18 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib, xml.etree.ElementTree as ET
-          expected='damagedPrimaryRecoversItsEncryptedPredecessorAndNeverPublishesCorruptionAsEmpty'
+          expected={
+              'interruptedRestoreHidesPartialStateFromEveryStoreAndColdRecoveryFinishes',
+              'explicitMemoryMoveAndRestoreAreVisibleAsOneEncryptedGeneration',
+              'damagedPrimaryRecoversItsEncryptedPredecessorAndNeverPublishesCorruptionAsEmpty',
+              'restoreVerifiedGenerationIntoCleanProfileAndRejectCorruptCopy',
+          }
           rows=[c for p in pathlib.Path('app/build/outputs/androidTest-results/connected').rglob('*.xml')
-                for c in ET.parse(p).getroot().iter('testcase') if c.get('name')==expected]
-          assert len(rows)==1 and not any(c.tag in ('failure','error','skipped') for c in rows[0])
+                for c in ET.parse(p).getroot().iter('testcase')]
+          for name in expected:
+              matches=[c for c in rows if c.get('name')==name]
+              assert len(matches)==1, f'{name}: found {len(matches)} results'
+              assert not any(c.tag in ('failure','error','skipped') for c in matches[0]), name
           PY
       - uses: actions/upload-artifact@v4
         if: always()

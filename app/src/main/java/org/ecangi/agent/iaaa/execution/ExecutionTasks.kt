@@ -29,6 +29,10 @@ object ExecutionTasks {
     internal const val WAKE_TAG = "eagle-execution-wake-v2"
     const val RESOURCE_WAIT = 15 * 60_000L
     private const val CHANNEL = "eagle_long_tasks"
+    internal const val STORE_UNAVAILABLE = "تعذّر فتح سجل المهام بأمان. لن تُستأنف المهام تلقائيًا فوق نسخة قديمة."
+
+    internal fun notifyUnavailable(context: Context) =
+        notifyText(context, "exec:store-unavailable", STORE_UNAVAILABLE)
 
     fun goals(context: Context): GoalStore {
         DeviceKey.init(context)
@@ -68,7 +72,16 @@ object ExecutionTasks {
     /** Backoff is local to this wake: an unrelated owner request may still wake the drain now. */
     fun schedule(context: Context, minDelay: Long = 0) {
         val now = System.currentTimeMillis()
-        val wakes = runCatching { nextWakes(store(context).all(), now) }.getOrElse { listOf(Wake(RESOURCE_WAIT, false)) }
+        val wakes = try {
+            nextWakes(store(context).all(), now)
+        } catch (_: ExecutionStore.UncertainGeneration) {
+            notifyUnavailable(context)
+            return
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
+            listOf(Wake(RESOURCE_WAIT, false))
+        }
         wakes.forEach { enqueue(context, it.copy(delayMillis = maxOf(it.delayMillis, minDelay)), now) }
     }
 
@@ -100,17 +113,21 @@ object ExecutionTasks {
     fun runWhileHeIsHere(context: Context, taskId: String, present: () -> Boolean = { AppPresence.here() }) {
         val app = context.applicationContext
         attendedScope.launch {
-            val store = store(app)
-            var n = 0
-            while (n++ < ExecutionWorker.MAX_STEPS_PER_RUN) {
-                val t = store.get(taskId) ?: break
-                // Corrective register R02: presence is checked before every step, never assumed from the start.
-                val here = present()
-                if (!here) break
-                val env = TaskRunner.Env(attended = here, stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
-                if (TaskRunner.advanceUntilStop(store, taskId, "attended", env, ExecutionTools.executor(app, t, attended = here)) != TaskRunner.Outcome.STEP_DONE) break
+            try {
+                val store = store(app)
+                var n = 0
+                while (n++ < ExecutionWorker.MAX_STEPS_PER_RUN) {
+                    val t = store.get(taskId) ?: break
+                    // Corrective register R02: presence is checked before every step, never assumed from the start.
+                    val here = present()
+                    if (!here) break
+                    val env = TaskRunner.Env(attended = here, stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
+                    if (TaskRunner.advanceUntilStop(store, taskId, "attended", env, ExecutionTools.executor(app, t, attended = here)) != TaskRunner.Outcome.STEP_DONE) break
+                }
+                store.get(taskId)?.let { notify(app, it) }
+            } catch (_: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
+                notifyUnavailable(app)
             }
-            store.get(taskId)?.let { notify(app, it) }
         }
     }
 

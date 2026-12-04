@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.iaaa.deepmemory.TextIndex
+import org.ecangi.agent.iaaa.deepmemory.MemoryDisclosures
 
 internal fun historySubtitle(session: ChatSession): String = "${session.messages.size} رسالة"
 
@@ -24,6 +25,19 @@ internal fun historyMatches(session: ChatSession, query: String): Boolean {
 
 internal fun visibleSessions(sessions: List<ChatSession>, query: String, trash: Boolean): List<ChatSession> =
     sessions.filter { it.trashed == trash && historyMatches(it, query) }
+
+internal fun commitHistoryEdit(save: () -> Unit, publish: () -> Unit): Boolean {
+    if (runCatching(save).isFailure) return false
+    publish()
+    return true
+}
+
+@Composable
+internal fun MemoryDisclosureBanner() {
+    val failed by MemoryDisclosures.shared.failures.collectAsState()
+    val note = MemoryDisclosures.notice(failed.keys)
+    if (note.isNotBlank()) Text(note, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error)
+}
 
 /** Past chats: search, rename, move to the chat trash and restore. Nothing here deletes a chat. */
 @Composable
@@ -38,10 +52,16 @@ fun HistoryDialog(
     var trash by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<String?>(null) }
     var newTitle by remember { mutableStateOf("") }
-    fun change(id: String, edit: (ChatSession) -> ChatSession) {
-        // Only the chat that was edited is written: newer messages of other chats on disk are never overwritten.
-        runCatching { ChatHistoryManager.update(context) { saved -> saved.map { if (it.id == id) edit(it) else it } } }
-        onChanged(sessions.map { if (it.id == id) edit(it) else it })
+    fun change(id: String, edit: (ChatSession) -> ChatSession): Boolean {
+        val savedAt = System.currentTimeMillis()
+        fun patch(rows: List<ChatSession>) = rows.map { if (it.id == id) edit(it).copy(updatedAt = savedAt) else it }
+        return commitHistoryEdit({
+            // Edit only that chat under the store lock; never overwrite newer messages in another chat.
+            ChatHistoryManager.updateUserEdit(context) { saved ->
+                check(saved.any { it.id == id }) { "Chat is not in the saved history" }
+                patch(saved)
+            }
+        }, { onChanged(patch(sessions)) })
     }
     val shown = visibleSessions(sessions, query, trash)
     AlertDialog(
@@ -49,6 +69,7 @@ fun HistoryDialog(
         title = { Text(if (trash) "سلة المحادثات" else "المحادثات السابقة") },
         text = {
             Column {
+                MemoryDisclosureBanner()
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("ابحث في المحادثات / Search") })
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
@@ -60,8 +81,8 @@ fun HistoryDialog(
                                     OutlinedTextField(newTitle, { newTitle = it }, Modifier.fillMaxWidth(), singleLine = true)
                                     Row {
                                         TextButton(onClick = {
-                                            if (newTitle.isNotBlank()) change(session.id) { it.copy(title = newTitle.trim()) }
-                                            renaming = null
+                                            if (newTitle.isNotBlank() && change(session.id) { it.copy(title = newTitle.trim()) })
+                                                renaming = null
                                         }) { Text("حفظ") }
                                         TextButton(onClick = { renaming = null }) { Text("إلغاء") }
                                     }

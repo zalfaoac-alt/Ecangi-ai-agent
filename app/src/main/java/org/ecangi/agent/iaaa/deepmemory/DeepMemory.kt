@@ -163,10 +163,14 @@ object DeepMemory {
         scope.launch {
             lock.withLock {
                 if (ScreenPolicy.stopped.get()) return@withLock
-                runCatching { learnLocally(app, question) }  // on the phone, always
-                if (cloudExtraction(app)) runCatching { if (TextIndex.tokens(question).size >= 3 && !PhoneCommand.isCommand(question)) extract(app, question, reply) }
+                val disclosed = MemoryDisclosures.shared
+                disclosed.report(MemoryDisclosures.Operation.FACTS, MemoryDisclosures.outcome { learnLocally(app, question) }, "local")
+                if (cloudExtraction(app) && TextIndex.tokens(question).size >= 3 && !PhoneCommand.isCommand(question)) {
+                    disclosed.report(MemoryDisclosures.Operation.FACTS, MemoryDisclosures.outcome { extract(app, question) }, "optional")
+                }
                 if (ScreenPolicy.stopped.get()) return@withLock
-                runCatching { summarize(app, previous, question, reply) }
+                if (previous.isNotEmpty()) disclosed.report(MemoryDisclosures.Operation.SUMMARY,
+                    MemoryDisclosures.outcome { summarize(app, previous, question, reply) }, key(previous))
                 kotlinx.coroutines.delay(3000) // let the chat screen save this exchange first
                 runCatching { MemoryBackup.autoBackup(app) }
             }
@@ -174,34 +178,43 @@ object DeepMemory {
     }
 
     /** The owner's own words, read by fixed rules on the phone: confirmed facts, slots corrected with history. */
-    fun learnLocally(context: Context, question: String): Int {
+    fun learnLocally(context: Context, question: String): Boolean? {
+        val candidates = LocalExtractor.extract(question).filterNot { SecretFilter.isSecret(it.text) }
+        if (candidates.isEmpty()) return null
         val store = facts(context)
-        return LocalExtractor.extract(question).count { item ->
+        val saved = candidates.count { item ->
             (if (item.slot != null) store.upsertSlot(item.slot, item.text, item.kind) else store.add(item.text, item.kind, source = "owner", status = FactStore.Status.CONFIRMED)) != null
         }
+        return saved == candidates.size
     }
 
-    private suspend fun extract(context: Context, question: String, reply: String) {
+    private suspend fun extract(context: Context, question: String): Boolean? {
         val store = facts(context)
         val all = store.all()
         val related = TextIndex.rank(question, all.map { it.text }, 15).map { all[it.first] }
         val messages = FactExtractor.messages(question, related, java.time.LocalDate.now().toString())
-        val out = ModelProviderFactory.create(context).complete(messages, JSONArray(), "none").content
-        FactExtractor.apply(store, FactExtractor.parse(out, related.map { it.id }.toSet()))
+        val turn = ModelProviderFactory.create(context).complete(messages, JSONArray(), "none")
+        if (turn.finishReason == "length" || turn.toolCalls.isNotEmpty() || turn.content.isNullOrBlank()) return false
+        val ops = FactExtractor.parse(turn.content, related.map { it.id }.toSet())
+        return if (ops.isEmpty()) null else FactExtractor.apply(store, ops).size == ops.size
     }
 
-    private suspend fun summarize(context: Context, previous: List<ChatMessage>, question: String, reply: String) {
+    private suspend fun summarize(context: Context, previous: List<ChatMessage>, question: String, reply: String): Boolean? {
         val all = previous.map { it.role to it.content } + listOf("user" to question, "assistant" to reply)
-        if (previous.isEmpty() || all.size <= RECENT) return
+        if (previous.isEmpty() || all.size <= RECENT) return null
         val older = all.dropLast(RECENT)
         val store = summaries(context)
         val k = key(previous)
-        if (!store.needsUpdate(k, older.size)) return
         val before = store.get(k)
+        if (store.damaged) return false
+        if (older.size - (before?.covered ?: 0) < SessionSummaries.STEP) return null
         val newer = older.drop(before?.covered ?: 0)
         val out = if (cloudExtraction(context)) ModelProviderFactory.create(context)
-            .complete(SessionSummaries.messages(before?.text, newer), JSONArray(), "none").content
+            .complete(SessionSummaries.messages(before?.text, newer), JSONArray(), "none")
+            .takeUnless { it.finishReason == "length" || it.toolCalls.isNotEmpty() }?.content
             else LocalSummary.summarize(before?.text, newer)   // on the phone: the owner's own sentences, nothing invented
-        if (!out.isNullOrBlank()) store.put(k, older.size, out)
+        if (out.isNullOrBlank()) return false
+        store.put(k, older.size, out)
+        return MemoryDisclosures.savedSummary(older.size, out, store.get(k)) && !store.damaged
     }
 }

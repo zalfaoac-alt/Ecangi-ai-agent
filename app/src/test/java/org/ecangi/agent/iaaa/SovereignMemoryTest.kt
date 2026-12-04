@@ -30,7 +30,8 @@ class SovereignMemoryTest {
         trashFile.delete()
         File(tempFile.path + ".prev").deleteRecursively()
         File(trashFile.path + ".prev").deleteRecursively()
-        tempFile.parentFile.listFiles()?.filter { it.name.startsWith(tempFile.name + ".damaged-") }?.forEach { it.delete() }
+        tempFile.parentFile.listFiles()?.filter { it.name.startsWith(tempFile.name + ".damaged-") ||
+            it.name.startsWith(tempFile.name + ".legacy-active-") }?.forEach { it.delete() }
     }
 
     @Test
@@ -106,7 +107,7 @@ class SovereignMemoryTest {
         val item = memory.remember("test", "inert")
         assertTrue(memory.forget(item.id))
         assertEquals(1, memory.emptyTrash())
-        trashFile.writeText("{damaged after clear")
+        tempFile.writeText("{damaged after clear")
         val restarted = SovereignMemory(MemoryStore(tempFile), MemoryStore(trashFile))
         assertTrue(restarted.trashed().isEmpty())
         assertTrue(restarted.recallAll().isEmpty())
@@ -185,5 +186,112 @@ class SovereignMemoryTest {
             org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = { k }
             assertEquals("Rita", MemoryStore(f).load().single().value)                     // still there
         } finally { org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = null; dir.deleteRecursively() }
+    }
+
+    @Test fun legacyListsImportOnceAndTheCombinedPredecessorKeepsBothSides() = runBlocking {
+        val active = SovereignMemory.Entry("active", "legacy", "kept", 1)
+        val archived = SovereignMemory.Entry("archived", "old", "only trash", 2)
+        val duplicate = archived.copy(id = "same", value = "kept private")
+        writeLegacy(tempFile, active, duplicate.copy(value = "interrupted old move"))
+        writeLegacy(trashFile, duplicate, archived)
+        assertEquals(listOf(active) to listOf(duplicate, archived), memory.snapshot())
+        assertTrue(memory.forget(active.id))
+
+        val staleLegacy = trashFile.readBytes()
+        val reopened = SovereignMemory(MemoryStore(tempFile), MemoryStore(trashFile))
+        assertTrue(reopened.recallAll().isEmpty())
+        assertEquals(listOf(duplicate, archived, active), reopened.trashed())
+        assertArrayEquals(staleLegacy, trashFile.readBytes())
+        tempFile.writeText("[{}]")
+        val recovered = SovereignMemory(MemoryStore(tempFile), MemoryStore(trashFile))
+        assertEquals(listOf(active) to listOf(duplicate, archived), recovered.snapshot())
+    }
+
+    @Test fun failedFinalPublicationCannotHalfMoveOrHalfRestoreEvenAfterReload() = runBlocking {
+        var failFinal = false
+        var attemptsAtFinal = 0
+        val fault = MemoryStore(tempFile) { f, bytes ->
+            if (f == tempFile && failFinal) {
+                attemptsAtFinal++
+                throw java.io.IOException("fixture publication failure")
+            }
+            StorageRecovery.writeAtomically(f, bytes)
+        }
+        val subject = SovereignMemory(fault, MemoryStore(trashFile))
+        val item = subject.remember("proof", "retained")
+        val beforeMove = tempFile.readBytes()
+        failFinal = true
+        assertTrue(runCatching { subject.forget(item.id) }.exceptionOrNull() is java.io.IOException)
+        assertEquals(1, attemptsAtFinal)
+        assertEquals(listOf(item), subject.recallAll())
+        assertTrue(subject.trashed().isEmpty())
+        val reloadedAfterMove = SovereignMemory(MemoryStore(tempFile), MemoryStore(trashFile))
+        assertEquals(listOf(item), reloadedAfterMove.recallAll())
+        assertTrue(reloadedAfterMove.trashed().isEmpty())
+        assertArrayEquals(beforeMove, tempFile.readBytes())
+
+        failFinal = false
+        assertTrue(subject.forget(item.id))
+        val beforeRestore = tempFile.readBytes()
+        failFinal = true
+        assertTrue(runCatching { subject.restore(item.id) }.exceptionOrNull() is java.io.IOException)
+        assertEquals(2, attemptsAtFinal)
+        assertTrue(subject.recallAll().isEmpty())
+        assertEquals(listOf(item), subject.trashed())
+        val reloadedAfterRestore = SovereignMemory(MemoryStore(tempFile), MemoryStore(trashFile))
+        assertTrue(reloadedAfterRestore.recallAll().isEmpty())
+        assertEquals(listOf(item), reloadedAfterRestore.trashed())
+        assertArrayEquals(beforeRestore, tempFile.readBytes())
+        failFinal = false
+        assertTrue(reloadedAfterRestore.restore(item.id))
+        assertEquals(listOf(item), reloadedAfterRestore.recallAll())
+        assertTrue(reloadedAfterRestore.trashed().isEmpty())
+    }
+
+    @Test fun unreadableLegacyTrashCannotBeSkippedDuringMigration() = runBlocking {
+        val active = SovereignMemory.Entry("active", "original", "unchanged", 1)
+        writeLegacy(tempFile, active)
+        val before = tempFile.readBytes()
+        trashFile.writeText("[{}]")
+        assertTrue(runCatching { memory.remember("new", "not committed") }.exceptionOrNull()
+            is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged)
+        assertArrayEquals(before, tempFile.readBytes())
+        assertEquals("[{}]", trashFile.readText())
+        assertFalse(File(tempFile.path + ".prev").exists())
+    }
+
+    @Test fun purgeScrubsReadableLegacyTrashAndBothCombinedCopiesButRetainsActive() = runBlocking {
+        val archived = SovereignMemory.Entry("archived", "old", "legacy trash", 1)
+        writeLegacy(trashFile, archived)
+        writeLegacy(File(trashFile.path + ".prev"), archived)
+        val item = memory.remember("safe", "kept")
+        assertEquals(1, memory.emptyTrash())
+        assertEquals("[]", trashFile.readText())
+        assertEquals("[]", File(trashFile.path + ".prev").readText())
+        tempFile.writeText("[{}]")
+        val recovered = SovereignMemory(MemoryStore(tempFile), MemoryStore(trashFile))
+        assertEquals(listOf(item), recovered.recallAll())
+        assertTrue(recovered.trashed().isEmpty())
+    }
+
+    @Test fun twoOpenMemoryInstancesDoNotOverwriteEachOthersCommittedChanges() = runBlocking {
+        val second = SovereignMemory(MemoryStore(tempFile), MemoryStore(trashFile))
+        assertEquals(0, second.count())
+        val first = memory.remember("first", "one")
+        val another = second.remember("second", "two")
+        assertTrue(memory.forget(first.id))
+        assertEquals(listOf(another), second.recallAll())
+        assertEquals(listOf(first), second.trashed())
+        assertTrue(second.restore(first.id))
+        assertEquals(setOf(first, another), memory.recallAll().toSet())
+        assertTrue(memory.trashed().isEmpty())
+    }
+
+    private fun writeLegacy(file: File, vararg items: SovereignMemory.Entry) {
+        val array = org.json.JSONArray(items.map { item ->
+            org.json.JSONObject().put("id", item.id).put("key", item.key)
+                .put("value", item.value).put("timestamp", item.timestamp)
+        })
+        file.writeText(array.toString())
     }
 }

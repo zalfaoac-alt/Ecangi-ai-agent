@@ -135,9 +135,7 @@ fun CleanChatScreen() {
                 var contradicted: String? = null
                 var approvalBreak = false
                 val voiceAudit = turn?.let { VoiceApprovalAudit(context, approvals, prompt) }
-                withContext(Dispatchers.IO) {
-                    ChatHistoryManager.saveSessions(context, firstSnapshot)
-                }
+                if (TemporaryChat.saved(sessionId, temporaryId)) withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, firstSnapshot) }
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = turn != null, channel = "chat-voice-${turn?.session}")?.let { ChatMessage("assistant", it) } ?: run {
                 var attachmentText = ""
@@ -158,7 +156,7 @@ fun CleanChatScreen() {
                 }
                 reply.message }
                 ensureLive(); val finalSnapshot = upsertMessages(messages + assistant)
-                withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
+                if (TemporaryChat.saved(sessionId, temporaryId)) withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
                 if (turn != null && voiceStyle != null) talk.answered(turn, VoiceResponse.prepare(assistant.content, voiceStyle.language,
                     voiceStyle.answer == VoiceSettings.Answer.FULL, qualification, contradicted, approvalBreak || approvals.pending.value != null))
                 if (turn == null) scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
@@ -219,6 +217,7 @@ fun CleanChatScreen() {
                 if (error.isNotBlank()) Text(error,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 12.dp))
+                org.ecangi.agent.cleanv2.components.MemoryDisclosureBanner()
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
                 LiveStatusLine()
                 OutputFilesRow(context, export) { error = it }

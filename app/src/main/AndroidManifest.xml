@@ -32,6 +32,7 @@
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
     </queries>
     <application
+        android:name="org.ecangi.agent.IgnacioApplication"
         android:label="Eagle"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"

@@ -4,6 +4,8 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 class FactStoreTest {
@@ -117,4 +119,156 @@ class FactStoreTest {
         repeat(3) { s.upsertSlot("residence", "يسكن في جونيه", FactStore.Kind.PROFILE, now = 2L + it) }
         assertEquals(1, s.all().count { it.status == FactStore.Status.CONTRADICTED })
     }
+
+    @Test fun newSlotWritesOneSnapshotWithoutAnUnslottedIntermediate() {
+        val file = File(tmp.root, "slot.json")
+        val s = FactStore(file)
+        val seed = s.add("Known profile fact", FactStore.Kind.PROFILE)!!
+        val slot = s.upsertSlot("residence", "Lives in a test city", FactStore.Kind.PROFILE)!!
+        val prior = JSONObject(SecureJson.decode(File(file.path + ".prev").readBytes())).getJSONArray("facts")
+        assertEquals(listOf(seed), (0 until prior.length()).map { FactStore.decode(prior.getJSONObject(it)) })
+        assertEquals("residence", FactStore(file).all().single { it.id == slot.id }.slot)
+    }
+
+    @Test fun diskWriteFailureKeepsLastCommittedFactsForReadsAndRetries() {
+        val file = File(tmp.root, "facts.json")
+        val s = FactStore(file)
+        val fact = s.add("Original test phrase", FactStore.Kind.FACT, now = 1)!!
+        val before = file.readBytes()
+        val original = File(tmp.root, "original-fixture")
+        java.nio.file.Files.move(file.toPath(), original.toPath())
+        assertTrue(file.mkdir())
+        val block = File(file, "not-a-data-file").apply { writeText("blocked") }
+        try {
+            assertNull(s.update(fact.id, "Unsaved correction", now = 2))
+            assertNull(s.add("Unsaved new fact", FactStore.Kind.FACT))
+            assertFalse(s.trash(fact.id, now = 3))
+            val incoming = JSONArray().put(FactStore.encode(fact.copy(text = "Unsaved merge", updated = 4)))
+            assertThrows(SecureJson.Damaged::class.java) { s.mergeFrom(incoming) }
+            assertEquals("blocked", block.readText())
+            assertArrayEquals(before, original.readBytes())
+            assertEquals(listOf(fact), s.all(includeTrashed = true))
+            assertEquals(fact, FactStore.decode(s.toJson().getJSONObject(0)))
+            assertFalse(s.healthy())
+        } finally {
+            assertTrue(file.deleteRecursively())
+            java.nio.file.Files.move(original.toPath(), file.toPath())
+        }
+        assertEquals(listOf(fact), FactStore(file).all(includeTrashed = true))
+        val fixed = s.update(fact.id, "A durable correction", now = 5)!!
+        assertEquals(listOf(FactStore.Version(fact.text, fact.updated)), fixed.history)
+        assertEquals(listOf(fixed), FactStore(file).all())
+        assertTrue(s.healthy())
+    }
+
+    @Test fun failedConfirmationDoesNotClaimSuccessOrSupersedeTheDoubt() {
+        val file = File(tmp.root, "confirmation.json")
+        val s = FactStore(file)
+        val confirmed = s.upsertSlot("residence", "Lives in test city A", FactStore.Kind.PROFILE, now = 1)!!
+        val doubt = s.upsertSlot("residence", "Lives in test city B", FactStore.Kind.PROFILE, now = 2)!!
+        val original = File(tmp.root, "confirmation-fixture")
+        java.nio.file.Files.move(file.toPath(), original.toPath())
+        assertTrue(file.mkdir())
+        try {
+            assertFalse(s.confirm(doubt.id, now = 3))
+            assertEquals(listOf(confirmed, doubt), s.all())
+            assertEquals(FactStore.Status.CONTRADICTED, s.all().single { it.id == doubt.id }.status)
+        } finally {
+            assertTrue(file.delete())
+            java.nio.file.Files.move(original.toPath(), file.toPath())
+        }
+        assertEquals(listOf(confirmed, doubt), FactStore(file).all())
+        assertTrue(s.confirm(doubt.id, now = 4))
+        val persisted = FactStore(file).all()
+        assertEquals(doubt.text, persisted.single { it.id == confirmed.id }.text)
+        assertEquals(FactStore.Status.SUPERSEDED, persisted.single { it.id == doubt.id }.status)
+    }
+
+
+    @Test fun invalidRowsWrongSchemaAndTrailingDataNeverYieldPartialOrEmptyFacts() {
+        val valid = """{"id":"f","text":"Valid row","kind":"FACT","created":1,"updated":1}"""
+        val invalid = listOf("[$valid,{}]", "[$valid,$valid]", "[$valid]{}", "[$valid] // comment",
+            """{"version":21,"facts":[]}""", """{"version":2,"facts":[$valid]}""",
+            "[${valid.replace("\"FACT\"", "4")}]", "[${valid.replace("Valid row", "Valid row\\u0000")},0]")
+        invalid.forEachIndexed { index, bytes ->
+            val f = File(tmp.root, "invalid-$index.json").apply { writeText(bytes) }
+            val s = FactStore(f)
+            assertThrows(SecureJson.Damaged::class.java) { s.all() }
+            assertThrows(SecureJson.Damaged::class.java) { s.toJson() }
+            assertFalse(s.healthy())
+            assertFalse(s.recoveredPrevious)
+            assertNull(s.add("Must not be written", FactStore.Kind.FACT))
+            assertEquals(bytes, f.readText())
+        }
+    }
+
+    @Test fun verifiedPreviousIsReadOnlyAndBothFilesSurviveRepeatedLoads() {
+        val f = File(tmp.root, "recover.json")
+        val original = FactStore(f)
+        val first = original.add("Earlier verified fact", FactStore.Kind.FACT)!!
+        val second = original.add("Later verified fact", FactStore.Kind.FACT)!!
+        val current = f.readBytes()
+        f.appendText(" {}")
+        val corrupt = f.readBytes()
+        val prev = File(f.path + ".prev")
+        val knownGood = prev.readBytes()
+        val s = FactStore(f)
+        repeat(2) {
+            assertEquals(listOf(first), s.all())
+            assertTrue(s.recoveredPrevious)
+            assertEquals(f.name, s.damaged)
+            assertFalse(s.healthy())
+            assertNull(s.add(first.text, first.kind))
+            assertNull(s.update(first.id, "Do not overwrite"))
+            assertFalse(s.trash(first.id))
+            assertThrows(SecureJson.Damaged::class.java) { s.mergeFrom(JSONArray()) }
+            assertArrayEquals(corrupt, f.readBytes())
+            assertArrayEquals(knownGood, prev.readBytes())
+        }
+        f.writeBytes(current) // authorized repair simulated in an isolated fixture
+        assertEquals(listOf(first, second), s.all())
+        assertFalse(s.recoveredPrevious)
+        assertTrue(s.healthy())
+    }
+
+    @Test fun temporaryKeyFailureCannotSilentlyUseAnOlderPlaintextCopy() {
+        val originalOverride = DeviceKey.override
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val f = File(tmp.root, "key-needed.json")
+        try {
+            DeviceKey.override = { key }
+            val first = FactStore(f).add("Encrypted current fact", FactStore.Kind.FACT)!!
+            val current = f.readBytes()
+            val prev = File(f.path + ".prev").apply {
+                writeText("""[{"id":"old","text":"Earlier plaintext","kind":"FACT","created":1,"updated":1}]""")
+            }
+            val earlier = prev.readBytes()
+            DeviceKey.override = { null }
+            val s = FactStore(f)
+            assertThrows(SecureJson.Damaged::class.java) { s.all() }
+            assertFalse(s.recoveredPrevious)
+            assertNull(s.add("Do not write", FactStore.Kind.FACT))
+            assertArrayEquals(current, f.readBytes())
+            assertArrayEquals(earlier, prev.readBytes())
+            DeviceKey.override = { key }
+            assertEquals(listOf(first), s.all())
+        } finally { DeviceKey.override = originalOverride }
+    }
+
+    @Test fun warmCacheCannotOverwriteCorruptionDiscoveredBeforeAWrite() {
+        val f = File(tmp.root, "after-cache.json")
+        val s = FactStore(f)
+        val first = s.add("First committed fact", FactStore.Kind.FACT, now = 1)!!
+        val second = s.update(first.id, "Latest committed fact", now = 2)!!
+        f.appendText(" true")
+        val corrupt = f.readBytes()
+        val prev = File(f.path + ".prev")
+        val knownGood = prev.readBytes()
+        assertNull(s.update(first.id, "Must not replace corrupt bytes", now = 3))
+        assertFalse(s.healthy())
+        assertEquals(listOf(second), s.all())
+        assertArrayEquals(corrupt, f.readBytes())
+        assertArrayEquals(knownGood, prev.readBytes())
+    }
+
 }

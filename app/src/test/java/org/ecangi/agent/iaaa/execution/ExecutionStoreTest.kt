@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.execution
 
+import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.execution.TaskMachine.Event
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.junit.Assert.*
@@ -14,6 +16,44 @@ class ExecutionStoreTest {
     private fun store() = ExecutionStore(File(tmp.root, "tasks.json")) { clock++ }
     private fun steps() = listOf(ExecutionStore.Step("a", "search", "web_search", "{\"query\":\"x\"}", "has results"),
         ExecutionStore.Step("b", "save", "save_to_file", "{}", "file exists"))
+
+    @Test fun ambiguousPrimaryNeverPublishesAQueuedPredecessorOrCallsTheExecutor() = runBlocking {
+        val file = File(tmp.root, "tasks.json")
+        val prev = File(file.path + ".prev")
+        val s = store()
+        val t = s.create("save", "owner", listOf(steps().last()))
+        assertNotNull(s.apply(t.id, Event.QUEUE))
+        assertNotNull(s.apply(t.id, Event.START) { it.copy(lease = "old-worker", leaseAt = clock) })
+        val older = prev.readBytes()
+        val row = org.json.JSONArray(SecureJson.decode(older)).getJSONObject(0)
+        assertEquals(State.QUEUED.name, row.getString("state"))
+        var calls = 0
+        suspend fun assertBlocked() {
+            val error = runCatching {
+                TaskRunner.advance(store(), t.id, "new-worker", TaskRunner.Env(attended = true, stopped = false, now = clock)) { _, _ ->
+                    calls++
+                    true to "synthetic"
+                }
+            }.exceptionOrNull()
+            assertTrue(error.toString(), error is SecureJson.Damaged)
+            assertTrue(runCatching { store().all() }.exceptionOrNull() is SecureJson.Damaged)
+            assertTrue(runCatching { store().create("replacement", "owner", steps()) }.exceptionOrNull() is SecureJson.Damaged)
+            assertArrayEquals(older, prev.readBytes())
+            assertEquals(0, calls)
+        }
+        file.writeText("[{}]")
+        assertBlocked()
+        assertEquals("[{}]", file.readText())
+        assertTrue(file.delete())
+        assertBlocked()
+        assertFalse(file.exists())
+    }
+
+    @Test fun emptyArrayWithTrailingBytesIsNotAnEmptyStore() {
+        val file = File(tmp.root, "tasks.json").apply { writeText("[] unreadable-tail") }
+        assertTrue(runCatching { store().all() }.exceptionOrNull() is SecureJson.Damaged)
+        assertEquals("[] unreadable-tail", file.readText())
+    }
 
     @Test fun aTaskSurvivesAReopenWithItsAuditTrail() {
         val t = store().create("compare phones", "قارنلي التلفونات", steps())
