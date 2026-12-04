@@ -1,13 +1,15 @@
 package org.ecangi.agent.cleanv2
 
 import org.ecangi.agent.cleanv2.components.ChatMessage
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 /**
  * What one send does to the conversation. A send that fails before any answer keeps its user bubble,
  * marked "not sent"; Retry reuses that same bubble (same text and attachment) instead of adding another.
  */
 object SendPlan {
-    data class Failed(val message: ChatMessage, val attachment: String?)
+    data class Failed(val message: ChatMessage, val attachment: String?, val researchSaved: Boolean = false)
 
     data class Plan(val prompt: String, val attachment: String?, val user: ChatMessage,
                     val previous: List<ChatMessage>, val messages: List<ChatMessage>)
@@ -30,6 +32,18 @@ object SendPlan {
         "ar" -> "لم يُرسل"
         "fr" -> "Non envoyé"
         else -> "Not sent"
+    }
+
+    fun researchPausedLabel(question: String): String = when (org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)) {
+        "ar" -> "البحث متوقف وفيه تقدّم محفوظ"
+        "fr" -> "Recherche interrompue, progression conservée"
+        else -> "Research paused, progress saved"
+    }
+
+    fun researchResumeLabel(question: String): String = when (org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)) {
+        "ar" -> "استئناف البحث"
+        "fr" -> "Reprendre la recherche"
+        else -> "Resume research"
     }
 
     fun retryLabel(question: String): String = when (org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)) {
@@ -57,4 +71,28 @@ object SendPlan {
             else -> if (image) "حلّل الصورة" else "اقرأ الملف ولخّصه"
         }
     }
+}
+
+
+/** Owner-created UI identity, not model-supplied text. Retry uses the existing user bubble. */
+internal class ResearchTurnIdentity private constructor(val sessionId: String, val turnId: String) :
+    AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<ResearchTurnIdentity> {
+        fun of(sessionId: String, plan: SendPlan.Plan, privateTurn: Boolean): CoroutineContext =
+            if (privateTurn || sessionId.isBlank() || plan.user.role != "user" || plan.user.timestamp <= 0)
+                kotlin.coroutines.EmptyCoroutineContext
+            else ResearchTurnIdentity(sessionId, plan.user.timestamp.toString())
+    }
+}
+
+
+internal class ResearchPaused(val canResume: Boolean) : Exception("Research did not produce a verified report.")
+
+internal fun pendingResearchRetry(filesDir: java.io.File, sessionId: String, messages: List<ChatMessage>,
+                                  privateTurn: Boolean): SendPlan.Failed? {
+    val user = messages.lastOrNull()?.takeIf { !privateTurn && it.role == "user" && it.attachment == null } ?: return null
+    if (org.ecangi.agent.iaaa.ActionPolicy.ownerForbidsPersistence(user.content)) return null
+    val checkpoint = org.ecangi.agent.iaaa.research.ResearchCheckpoint.forTurn(filesDir, sessionId,
+        user.timestamp.toString(), privateTurn) ?: return null
+    return if (checkpoint.hasSaved()) SendPlan.Failed(user, null, researchSaved = true) else null
 }

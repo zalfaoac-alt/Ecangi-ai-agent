@@ -10,14 +10,17 @@ import org.ecangi.agent.iaaa.GeminiBusy
 import org.ecangi.agent.iaaa.GeminiKeyMissing
 import org.ecangi.agent.iaaa.GeminiModelUnavailable
 import org.ecangi.agent.iaaa.ModelTransportRetry
+import org.ecangi.agent.iaaa.ProviderErrors
+import org.ecangi.agent.iaaa.ProviderErrors.Kind
+import org.ecangi.agent.iaaa.ProviderErrors.Vendor
 import org.ecangi.agent.iaaa.awaitCancellable
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
  * Gemini image analysis with the same resilience as the DeepSeek path:
- * network failures wait 1 s, 3 s, 6 s; HTTP 500/503/429 wait 2 s, 5 s, 10 s; HTTP 404 (model not found)
- * or a still-busy model moves to the fallback model, which is remembered. Waits are cancellable (Stop).
+ * A single budget of three retries across failures/model changes. Only a missing model
+ * selects another configured model. Waits are cancellable (Stop).
  */
 class GeminiVisionClient(
     private val key: () -> String,
@@ -33,7 +36,8 @@ class GeminiVisionClient(
         @Volatile internal var preferred = 0
 
         private val client: OkHttpClient by lazy {
-            OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS)
+            OkHttpClient.Builder().retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
+                .connectTimeout(10, TimeUnit.SECONDS)
                 // 1600 px images (and up to 5 scanned pages) need more than 60 s on mobile networks.
                 .readTimeout(120, TimeUnit.SECONDS).callTimeout(150, TimeUnit.SECONDS).build()
         }
@@ -54,42 +58,44 @@ class GeminiVisionClient(
         if (secret.isBlank()) throw GeminiKeyMissing()
         val start = preferred.coerceIn(0, models.lastIndex)
         var last: IOException = GeminiModelUnavailable("no model tried")
+        val budget = RetryBudget()
         for (index in start..models.lastIndex) {
             val model = models[index]
             try {
-                val raw = withRetry(model, secret, body)
+                val raw = withRetry(model, secret, body, budget)
                 preferred = index
                 return raw
             } catch (e: GeminiModelUnavailable) {
-                last = e
-            } catch (e: GeminiBusy) {
                 last = e
             }
         }
         throw last
     }
 
-    private suspend fun withRetry(model: String, secret: String, body: String): String {
-        var network = 0
-        var busy = 0
+    private class RetryBudget(var used: Int = 0) {
+        suspend fun waitFor(delays: List<Long>, error: IOException) {
+            if (used >= ModelTransportRetry.MAX_RETRIES || used >= delays.size) throw error
+            delay(delays[used++])
+        }
+    }
+
+    private suspend fun withRetry(model: String, secret: String, body: String, budget: RetryBudget): String {
         while (true) {
             val (code, raw) = try {
                 send(model, secret, body)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
-                if (!ModelTransportRetry.isNetwork(e) || network >= networkDelays.size) throw e
-                delay(networkDelays[network++])
+                if (!ModelTransportRetry.isNetwork(e) && ProviderErrors.classify(e).kind != Kind.TRANSPORT) throw e
+                budget.waitFor(networkDelays, e)
                 continue
             }
-            when {
-                code in 200..299 -> return raw
-                code == 404 -> throw GeminiModelUnavailable("$model HTTP 404")
-                code == 429 || code == 500 || code == 503 -> {
-                    if (busy >= busyDelays.size) throw GeminiBusy(code)
-                    delay(busyDelays[busy++])
-                }
-                else -> throw IOException("Gemini Vision HTTP $code")
+            if (code in 200..299) return raw.takeIf { it.isNotBlank() }
+                ?: throw ProviderErrors.InvalidResponse(Vendor.GEMINI, Kind.EMPTY_RESPONSE)
+            when (ProviderErrors.httpKind(code)) {
+                Kind.MODEL_UNAVAILABLE -> throw GeminiModelUnavailable("HTTP 404")
+                Kind.RATE_LIMIT, Kind.SERVER, Kind.TIMEOUT -> budget.waitFor(busyDelays, GeminiBusy(code))
+                else -> throw ProviderErrors.Http(Vendor.GEMINI, code)
             }
         }
     }

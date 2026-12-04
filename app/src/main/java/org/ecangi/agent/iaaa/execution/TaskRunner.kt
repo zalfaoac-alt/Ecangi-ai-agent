@@ -87,7 +87,8 @@ object TaskRunner {
         if (task.state == State.VERIFYING) return finish(store, id)
         if (task.state != State.QUEUED) return Outcome.NOTHING
         val step = task.current ?: return finish(store, id, Event.ALL_DONE)
-
+        if (!StepVerifier.prerequisitesVerified(task))
+            return if (store.apply(id, Event.ALL_DONE, "a prior step has no check evidence", guard = { it == task }) != null) finish(store, id) else Outcome.NOTHING
         if (ExecutionPolicy.needsApproval(task, step, env.now))   // checked right before it runs, against exactly these arguments
             return store.apply(id, Event.NEEDS_APPROVAL, "${step.tool}: ${level(step.tool)}")?.let { Outcome.WAITING_APPROVAL } ?: Outcome.NOTHING
         if (!env.attended && !ExecutionPolicy.backgroundAllowed(step.tool))
@@ -136,10 +137,11 @@ object TaskRunner {
             throw e
         } catch (e: Exception) { false to "TOOL_FAILED:${e.javaClass.simpleName}: ${e.message.orEmpty()}" }
 
-        val verdict = StepVerifier.verify(step.tool, success, output)
+        val verdict = StepVerifier.verifyStep(step, success, output)
         if (verdict.ok) {
             val last = started.next + 1 >= started.steps.size
-            store.apply(id, if (verdict.status == StepVerifier.Status.PARTIAL) Event.GIVE_UP else if (last) Event.ALL_DONE else Event.STEP_DONE, verdict.reason, guard = canCommit) { t ->
+            val stopPlan = verdict.status == StepVerifier.Status.PARTIAL || (!last && !verdict.verified)
+            store.apply(id, if (stopPlan) Event.GIVE_UP else if (last) Event.ALL_DONE else Event.STEP_DONE, verdict.reason, guard = canCommit) { t ->
                 t.copy(lease = null, next = t.next + 1, steps = t.steps.mapIndexed { i, s ->
                     if (i == t.next) s.copy(state = when { verdict.verified -> StepState.DONE
                             verdict.status == StepVerifier.Status.PARTIAL -> StepState.PARTIAL; else -> StepState.EXECUTED },
@@ -152,8 +154,8 @@ object TaskRunner {
                 }
                 return Outcome.NOTHING
             }
-            if (verdict.status == StepVerifier.Status.PARTIAL) {
-                store.note(id, "partial result; remaining steps blocked") { it.copy(report = StepVerifier.report(it)) }
+            if (stopPlan) {
+                store.note(id, "unproven or partial step; remaining steps blocked") { it.copy(report = StepVerifier.report(it)) }
                 return Outcome.FAILED
             }
             return if (last && !stopRequested()) finish(store, id) else Outcome.STEP_DONE
@@ -210,7 +212,6 @@ object TaskRunner {
         return when { proven -> Outcome.COMPLETED; done -> Outcome.AWAITING_CONFIRMATION; else -> Outcome.FAILED }
     }
 
-    /** He accepts a result that has no independent proof (B03): only then does the task count as complete. */
     fun acceptResult(store: ExecutionStore, id: String): Boolean =
         store.apply(id, Event.ACCEPTED_BY_OWNER, "accepted by the owner") { it.copy(resultConfirmed = true) } != null
 

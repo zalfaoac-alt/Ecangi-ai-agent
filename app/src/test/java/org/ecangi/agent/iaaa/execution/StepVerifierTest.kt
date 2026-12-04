@@ -35,13 +35,13 @@ class StepVerifierTest {
     }
 
     @Test fun theReportMarksWhatWasCheckedAndWhatWasNot() {
-        val s = listOf(ExecutionStore.Step("1", "ابحث", "web_search", "{}", "c", ExecutionStore.StepState.DONE, verified = true),
+        val s = listOf(ExecutionStore.Step("1", "ابحث", "web_search", "{}", StepCheckPolicy.SEARCH, state = ExecutionStore.StepState.DONE, verified = true, output = """{"results":[{"url":"https://example.org/proof"}]}"""),
             ExecutionStore.Step("2", "احفظ", "save_to_file", "{}", "c", ExecutionStore.StepState.FAILED, verified = false))
         val t = ExecutionStore.Task("t", "مقارنة", "o", State.VERIFYING, s)
         assertFalse(StepVerifier.allVerified(t))
         val r = StepVerifier.report(t)
         assertTrue(r.contains("✓ 1. ابحث")); assertTrue(r.contains("✗ 2. احفظ"))
-        assertTrue(StepVerifier.allVerified(t.copy(steps = s.map { it.copy(state = ExecutionStore.StepState.DONE, verified = true) })))
+        assertTrue(StepVerifier.allVerified(t.copy(steps = s.take(1))))
     }
 
     /** GPT audit T5-003/004/005 (2026-11-28). */

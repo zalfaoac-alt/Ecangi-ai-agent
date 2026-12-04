@@ -119,6 +119,76 @@ class DeepResearchEngineTest {
         assertTrue(search.calls.isEmpty())
     }
 
+    @get:org.junit.Rule val checkpointFolder = org.junit.rules.TemporaryFolder()
+
+    @Test fun freshEngineResumesAtReportWithSameEvidenceAndNoNewSearch() = runBlocking {
+        val folder = checkpointFolder.newFolder()
+        withKey {
+            val firstSearch = searchTool()
+            val firstRead = readTool()
+            val pending = DeepResearchEngine(interruptedStage("Verified learnings", "length"), firstSearch, firstRead,
+                breadth = 1, depth = 1, checkpoint = handle(folder, "same"))
+            val question = "Analyze the public solar report"
+            assertNull(pending.run(question, JSONArray()))
+            assertTrue(pending.resumePending)
+            assertTrue(handle(folder, "same").hasSaved())
+            assertEquals(1, firstSearch.calls.size)
+            assertEquals(1, firstRead.calls.size)
+            val searchAgain = searchTool()
+            val readAgain = readTool()
+            val resumed = DeepResearchEngine(Script(), searchAgain, readAgain, breadth = 1, depth = 1,
+                checkpoint = handle(folder, "same"))
+            val answer = resumed.run(question, JSONArray())!!
+            assertTrue(answer.toolResults.any { it.name == "read_web_page" && it.output.contains(pageText) })
+            assertEquals(4, answer.modelRounds) // plan, extraction, interrupted report, successful report
+            assertTrue(searchAgain.calls.isEmpty())
+            assertTrue(readAgain.calls.isEmpty())
+            assertFalse(handle(folder, "same").hasSaved())
+        }
+    }
+
+    @Test fun retryOfIncompleteExtractionReusesThePageFromTheCheckpoint() = runBlocking {
+        val folder = checkpointFolder.newFolder()
+        withKey {
+            val q = "Analyze the same public solar report"
+            val firstSearch = searchTool()
+            val firstRead = readTool()
+            assertNull(DeepResearchEngine(interruptedStage("Extract up to", "length"), firstSearch, firstRead,
+                breadth = 1, depth = 1, checkpoint = handle(folder, "extract")).run(q, JSONArray()))
+            assertEquals(1, firstRead.calls.size)
+            val search = searchTool()
+            val read = readTool()
+            val answer = DeepResearchEngine(Script(), search, read,
+                breadth = 1, depth = 1, checkpoint = handle(folder, "extract")).run(q, JSONArray())
+            assertNotNull(answer)
+            assertTrue(search.calls.isEmpty())
+            assertTrue(read.calls.isEmpty())
+        }
+    }
+
+    @Test fun temporaryChatNeverTouchesCheckpointEvenIfCallerProvidedOne() = runBlocking {
+        val folder = checkpointFolder.newFolder()
+        val cp = handle(folder, "private")
+        withKey {
+            kotlinx.coroutines.withContext(org.ecangi.agent.cleanv2.TemporaryChat) {
+                assertNull(DeepResearchEngine(interruptedStage("Verified learnings", "length"), searchTool(), readTool(),
+                    breadth = 1, depth = 1, checkpoint = cp).run("Analyze this report", JSONArray()))
+            }
+            assertTrue(folder.listFiles()!!.isEmpty())
+            assertFalse(cp.hasSaved())
+        }
+    }
+
+    private fun handle(dir: java.io.File, id: String) =
+        ResearchCheckpoint.forTurn(dir, "session", id, privateTurn = false)!!
+
+    private suspend fun withKey(block: suspend () -> Unit) {
+        val key = org.ecangi.agent.iaaa.deepmemory.DeviceKey
+        key.resetForTests()
+        key.override = { javax.crypto.spec.SecretKeySpec(ByteArray(32) { 21 }, "AES") }
+        try { block() } finally { key.override = null; key.resetForTests() }
+    }
+
     @Test fun lenientParsers() {
         val q = DeepResearchPrompts.parseQueries("Sure! {\"queries\":[{\"query\":\"a b\",\"goal\":\"g\"},{\"query\":\"A B\"},{\"query\":\"c\"}]} done", 3)
         assertEquals(listOf("a b" to "g"), q)

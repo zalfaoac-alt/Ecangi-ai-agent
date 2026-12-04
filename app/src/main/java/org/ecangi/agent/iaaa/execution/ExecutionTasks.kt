@@ -101,7 +101,8 @@ object ExecutionTasks {
     fun message(t: ExecutionStore.Task): String? = when (t.state) {
         State.WAITING_FOR_APPROVAL -> "مهمة «${t.goal.take(60)}» تنتظر موافقتك أو وجودك على الهاتف: ${t.current?.title.orEmpty()}"
         State.COMPLETED -> if (StepVerifier.allVerified(t)) "انتهت مهمة «${t.goal.take(60)}» وتم التحقق من كل خطواتها."
-            else "انتهت مهمة «${t.goal.take(60)}» بعد تأكيدك لنتيجتها."
+            else if (t.resultConfirmed) "انتهت مهمة «${t.goal.take(60)}» بعد تأكيدك لنتيجتها."
+            else "أُغلقت المهمة سابقًا، لكن شروطها لا يمكن إثباتها من السجل المحفوظ."
         State.AWAITING_CONFIRMATION -> "انتهت مهمة «${t.goal.take(60)}»؛ بعض خطواتها لم تُثبت نتيجتها، وتنتظر تأكيدك للنتيجة (التفاصيل في التطبيق)."
 
         State.FAILED -> "توقفت مهمة «${t.goal.take(60)}»: ${t.steps.count { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }} من ${t.steps.size} خطوات تمّت. افتح إيجل لترى السبب."

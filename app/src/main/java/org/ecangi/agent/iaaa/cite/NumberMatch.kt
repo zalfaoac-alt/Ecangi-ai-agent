@@ -39,15 +39,64 @@ object NumberMatch {
         return isYear(v) || precision(v) >= 3
     }
 
-    private val MONTHS = Regex("(?i)\\b(\\d{1,2})(?:er|st|nd|rd|th)?\\s+(?:of\\s+)?(?:" +
-        "january|february|march|april|may|june|july|august|september|october|november|december|" +
-        "janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre|" +
-        "يناير|فبراير|مارس|أبريل|ابريل|مايو|يونيو|يوليو|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|" +
-        "كانون|شباط|آذار|اذار|نيسان|أيار|ايار|حزيران|تموز|آب|أيلول|ايلول|تشرين)")
+    private val MONTH_NAMES = listOf(
+        "january|janvier|يناير|كانون الثاني", "february|fevrier|فبراير|شباط",
+        "march|mars|مارس|اذار", "april|avril|ابريل|نيسان", "may|mai|مايو|ايار",
+        "june|juin|يونيو|حزيران", "july|juillet|يوليو|تموز", "august|aout|اغسطس|اب",
+        "september|septembre|سبتمبر|ايلول", "october|octobre|اكتوبر|تشرين الاول",
+        "november|novembre|نوفمبر|تشرين الثاني", "december|decembre|ديسمبر|كانون الاول"
+    ).flatMapIndexed { i, names -> names.split('|').map { it to i + 1 } }.toMap()
+    private val MONTH = MONTH_NAMES.keys.sortedByDescending(String::length).joinToString("|", transform = Regex::escape)
+    private val DATE_DMY = Regex("(?<![\\p{L}\\d])(\\d{1,2})(?:er|st|nd|rd|th)?\\s+(?:of\\s+)?($MONTH)(?!\\p{L})(?:[ ,]+(\\d{4})(?!\\d))?")
+    private val DATE_MDY = Regex("(?<!\\p{L})($MONTH)\\s+(\\d{1,2})(?:st|nd|rd|th)?(?![\\p{L}\\d])(?:[ ,]+(\\d{4})(?!\\d))?")
+    private val DATE_ISO = Regex("(?<![\\p{L}\\d])(\\d{4})-(\\d{2})-(\\d{2})(?![\\p{L}\\d])")
+    private val DATE_MARKS = Regex("\\p{M}+")
+
+    internal data class CalendarDate(val day: Int, val month: Int, val year: Int?) {
+        fun supportedBy(other: CalendarDate) =
+            day == other.day && month == other.month && (year == null || year == other.year)
+    }
+    private data class CalendarSpan(val date: CalendarDate, val range: IntRange)
+    private fun calendarText(raw: String) = NumberTokens.normalizeDigits(
+        DATE_MARKS.replace(Normalizer.normalize(raw, Normalizer.Form.NFD), "")).lowercase(Locale.ROOT)
+
+    private fun calendarSpans(text: String): List<CalendarSpan> {
+        fun read(regex: Regex, day: Int, month: Int, year: Int, numericMonth: Boolean = false) =
+            regex.findAll(text).mapNotNull { match ->
+                val d = match.groupValues[day].toInt()
+                val m = if (numericMonth) match.groupValues[month].toInt() else MONTH_NAMES.getValue(match.groupValues[month])
+                val y = match.groupValues[year].toIntOrNull()
+                // Match only complete valid dates for this narrow veto; do not interpret 03/04 or infer a missing year.
+                val valid = runCatching { java.time.LocalDate.of(y ?: 2000, m, d) }.isSuccess
+                if (valid) CalendarSpan(CalendarDate(d, m, y), match.range) else null
+            }
+        return (read(DATE_ISO, 3, 2, 1, true) + read(DATE_DMY, 1, 2, 3) + read(DATE_MDY, 2, 1, 3))
+            .sortedBy { it.range.first }.fold(emptyList()) { kept, span ->
+                if (kept.lastOrNull()?.range?.last?.let { it >= span.range.first } == true) kept else kept + span
+            }
+    }
+
+    internal fun dates(text: String): List<CalendarDate> = calendarSpans(calendarText(text)).map { it.date }
+
+    internal fun calendarConflict(claim: List<CalendarDate>, quotes: List<String>): String? {
+        if (claim.isEmpty()) return null
+        val cited = quotes.flatMap(::dates)
+        return if (claim.all { date -> cited.any(date::supportedBy) }) null
+        else if (cited.isEmpty()) "date_not_in_quote" else "date_mismatch"
+    }
+
+    /** Remove matched dates from the numeric token pool: dates do not lend operands or independent numbers. */
+    internal fun withoutDates(raw: String): String {
+        val normalized = calendarText(raw)
+        val spans = calendarSpans(normalized)
+        if (spans.isEmpty()) return raw
+        return StringBuilder(normalized).apply {
+            spans.asReversed().forEach { replace(it.range.first, it.range.last + 1, " ") }
+        }.toString()
+    }
 
     /** Day numbers written as part of a date ("16 September", "26 نوفمبر"). */
-    fun dateDays(sentence: String): Set<String> =
-        MONTHS.findAll(NumberTokens.normalizeDigits(sentence)).mapNotNull { NumberTokens.canonical(it.groupValues[1]) }.toSet()
+    fun dateDays(sentence: String): Set<String> = dates(sentence).map { it.day.toString() }.toSet()
 
     fun isYearToken(token: String): Boolean = token.toBigDecimalOrNull()?.let { isYear(it) } ?: false
 
@@ -134,9 +183,9 @@ object NumberMatch {
     /** Veto explicit contradictions tied to the very same figure, before legacy numeric-only fallbacks. */
     internal fun explicitConflict(claim: String, quotes: List<String>): String? {
         if (quotes.isEmpty()) return null
-        val claims = quantities(claim)
+        val claims = quantities(withoutDates(claim))
         if (claims.isEmpty()) return null
-        val cited = quotes.flatMap(::quantities).groupBy { it.value }
+        val cited = quotes.map(::withoutDates).flatMap(::quantities).groupBy { it.value }
         for (quantity in claims) {
             val sameValue = cited[quantity.value] ?: continue
             val units = if (quantity.unit == null || sameValue.none { it.unit != null }) sameValue

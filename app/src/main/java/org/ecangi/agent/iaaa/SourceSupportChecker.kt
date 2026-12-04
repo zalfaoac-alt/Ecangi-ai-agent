@@ -62,6 +62,75 @@ class SourceSupportChecker {
         return sameWording.isNotEmpty() && sameWording.none { it.second == expected.second }
     }
 
+    private val RELATION = mapOf(
+        "recorded" to "record", "reported" to "report", "received" to "receive",
+        "sold" to "sell", "opened" to "open", "closed" to "close",
+        "a enregistre" to "record", "a signale" to "report", "a recu" to "receive",
+        "a vendu" to "sell", "a ouvert" to "open", "a ferme" to "close",
+        "سجل" to "record", "افاد" to "report", "استقبل" to "receive", "باع" to "sell",
+        "فتح" to "open", "اغلق" to "close"
+    )
+    private val LATIN_FRAME = Regex(
+        "(?<![\\p{L}\\p{N}])(?:[Tt]he\\s+|[Ll]e\\s+|[Ll]a\\s+)?" +
+            "([\\p{Lu}][\\p{L}\\p{M}\\p{N}'’.-]*(?:\\s+[\\p{Lu}][\\p{L}\\p{M}\\p{N}'’.-]*){0,4})" +
+            "\\s+(recorded|reported|received|sold|opened|closed|a\\s+(?:enregistré|signalé|reçu|vendu|ouvert|fermé))(?!\\p{L})"
+    )
+    // Arabic lacks capitalization; limit the heuristic to an explicitly delimited actor.
+    private val QUOTED_ARABIC_FRAME = Regex(
+        "(?<!\\p{L})(سجّل|سجل|أفاد|افاد|استقبل|باع|فتح|أغلق|اغلق)\\s+[«“]([^»”]{2,72})[»”]"
+    )
+    private val PRONOUNS = setOf("he", "she", "it", "they", "we", "you", "i", "il", "elle", "ils", "elles", "nous", "vous")
+    private data class ActorAnchor(val entity: String, val relation: String, val start: Int, val end: Int)
+    private data class ActorFrame(val actor: ActorAnchor, val amounts: Set<String>,
+                                  val dates: List<org.ecangi.agent.iaaa.cite.NumberMatch.CalendarDate>)
+
+    private fun actorFrames(text: String): List<ActorFrame> =
+        org.ecangi.agent.iaaa.cite.SentenceSplitter.split(text).flatMap { sentence ->
+            fun anchors(regex: Regex, entity: Int, relation: Int) = regex.findAll(sentence).mapNotNull { m ->
+                val name = normalize(m.groupValues[entity]).text
+                RELATION[normalize(m.groupValues[relation]).text]?.takeUnless { name in PRONOUNS }?.let {
+                    ActorAnchor(name, it, m.range.first, m.range.last + 1)
+                }
+            }
+            val actors = (anchors(LATIN_FRAME, 1, 2) + anchors(QUOTED_ARABIC_FRAME, 2, 1)).sortedBy { it.start }.toList()
+            actors.mapIndexed { i, actor ->
+                val tail = sentence.substring(actor.end, actors.getOrNull(i + 1)?.start ?: sentence.length)
+                val dates = org.ecangi.agent.iaaa.cite.NumberMatch.dates(tail).ifEmpty {
+                    if (actors.size == 1) org.ecangi.agent.iaaa.cite.NumberMatch.dates(sentence.substring(0, actor.start))
+                    else emptyList()
+                }
+                ActorFrame(actor, org.ecangi.agent.iaaa.cite.NumberTokens.extract(
+                    org.ecangi.agent.iaaa.cite.NumberMatch.withoutDates(tail)), dates)
+            }
+        }
+
+    /** Explicit same-relation actor swaps only. Names not parsed by these patterns are not inferred. */
+    internal fun attributionConflict(claim: String, quotes: List<String>): String? {
+        val frames = actorFrames(claim)
+        if (frames.isEmpty()) return null
+        val evidence = quotes.flatMap(::actorFrames)
+        for (expected in frames) {
+            val related = evidence.filter { it.actor.relation == expected.actor.relation }
+            val sameActor = related.filter { it.actor.entity == expected.actor.entity }
+            fun amountMatches(actual: ActorFrame) = expected.amounts.all {
+                val match = org.ecangi.agent.iaaa.cite.NumberMatch.match(it, claim, actual.amounts, 2)
+                match == org.ecangi.agent.iaaa.cite.NumberMatch.Kind.EXACT ||
+                    match == org.ecangi.agent.iaaa.cite.NumberMatch.Kind.ROUNDED
+            }
+            fun dateMatches(actual: ActorFrame) = expected.dates.all { d -> actual.dates.any(d::supportedBy) }
+            if (sameActor.any { amountMatches(it) && dateMatches(it) }) continue
+            if (expected.dates.isNotEmpty() && sameActor.any { amountMatches(it) && it.dates.isNotEmpty() })
+                return "date_attribution_mismatch"
+            if (related.any { it.actor.entity != expected.actor.entity && amountMatches(it) && dateMatches(it) })
+                return "entity_mismatch"
+            if (related.isEmpty() && quotes.isNotEmpty() && (expected.amounts.isNotEmpty() || expected.dates.isNotEmpty()))
+                return "entity_not_in_quote"
+            if (sameActor.isNotEmpty() && expected.amounts.isNotEmpty())
+                return "entity_quantity_not_in_quote"
+        }
+        return null
+    }
+
     private fun polarity(text: String): Pair<String, Boolean> {
         val normalized = normalize(text.replace('’', '\'')).text
         val negative = POLARITY_WORD.containsMatchIn(normalized)

@@ -198,7 +198,7 @@ class CitedAnswerVerifierTest {
         assertEquals(Status.UNVERIFIED, small.segments.single().status)
     }
 
-    @Test fun dateDayFromTheCitedPageIsSupported() {
+    @Test fun aCalendarDateCannotBeAssembledFromPageNumbers() {
         val pageCheck = object : CitedAnswerVerifier.QuoteCheck {
             override fun reasonOrNull(sourceId: String, quote: String) = check.reasonOrNull(sourceId, quote)
             override fun pageNumbers(sourceId: String) = setOf("16", "2026")
@@ -206,7 +206,8 @@ class CitedAnswerVerifierTest {
         val r = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
             "On 16 September 2026 Greater Beirut had 2.4 million people [1]. The figure dates from 2026.",
             listOf(Citation(1, sourceA, quoteA)), pageCheck)
-        assertEquals(listOf(Status.SUPPORTED, Status.DERIVED), r.segments.map { it.status })
+        assertEquals(listOf(Status.UNVERIFIED, Status.DERIVED), r.segments.map { it.status })
+        assertEquals("date_not_in_quote", r.segments.first().reason)
     }
 
     @Test fun swappedCitationNumbersAreDerivedNotSupported() {
@@ -254,6 +255,41 @@ class CitedAnswerVerifierTest {
     }
 
     private data class SegmentResult(val status: Status, val reason: String?)
+
+    @Test fun sameDayAndYearInDifferentMonthsCannotSupportAnExplicitDate() {
+        val quote = "The regional timetable starts on 16 October 2026."
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "date_mismatch")),
+            literalProof("The regional timetable starts on 16 September 2026 [1].", quote))
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "date_mismatch")),
+            literalProof("The regional timetable starts on 16 October 2025 [1].", quote))
+        assertEquals(listOf(SegmentResult(Status.SUPPORTED, null)),
+            literalProof("يبدأ الجدول في ١٦ تشرين الأول ٢٠٢٦ [1].", quote))
+        assertEquals(listOf(SegmentResult(Status.SUPPORTED, null)),
+            literalProof("Le calendrier commence le 2026-10-16 [1].", quote))
+    }
+
+    @Test fun namedActorsCannotBorrowARelatedQuantityFromAnotherActor() {
+        val quote = "North Depot recorded 16 arrivals; South Depot recorded 42 arrivals today."
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "entity_mismatch"), SegmentResult(Status.UNVERIFIED, "entity_mismatch")),
+            literalProof("North Depot recorded 42 arrivals [1]. North Depot recorded 42 arrivals today.", quote))
+        assertEquals(listOf(SegmentResult(Status.SUPPORTED, null)),
+            literalProof("South Depot recorded 42 arrivals [1].", quote))
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "entity_not_in_quote")),
+            literalProof("North Depot recorded 42 arrivals [1].", "The regional report lists 42 total arrivals."))
+    }
+
+    @Test fun aCorrectDateInAnotherActorsFrameCannotSupportTheClaim() {
+        val quote = "North Depot opened on 16 October 2026; South Depot opened on 16 September 2026."
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "date_attribution_mismatch")),
+            literalProof("North Depot opened on 16 September 2026 [1].", quote))
+        assertEquals(listOf(SegmentResult(Status.SUPPORTED, null)),
+            literalProof("On 16 October 2026, North Depot opened [1].", quote))
+    }
+
+    @Test fun calendarDayInAQuoteIsNotAnUnrelatedNumericOperand() {
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "number_not_in_quote")),
+            literalProof("The report counted 16 active vehicles [1].", "The regional report was published on 16 October 2026."))
+    }
 
     @Test fun sameFigureInDifferentKnownUnitsIsNotVerifiedOrDerived() {
         val proof = "The survey measured the road as 10 kilometres."

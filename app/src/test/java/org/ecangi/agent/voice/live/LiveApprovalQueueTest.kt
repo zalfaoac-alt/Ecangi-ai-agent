@@ -84,4 +84,21 @@ class LiveApprovalQueueTest {
         assertFalse(q.decide(id, true))
         assertFalse(answer.await())
     }
+
+    @Test fun aCallbackFromAnotherVoiceQueueCannotApproveTheCurrentDialog() = runTest {
+        val first = LiveApprovalQueue()
+        val second = LiveApprovalQueue()
+        val a = async { first.request("old service", "preview one", "allow") }
+        val b = async { second.request("new service", "preview two", "allow") }
+        runCurrent()
+        val stale = requireNotNull(first.pending.value).id
+        val live = requireNotNull(second.pending.value).id
+        assertNotEquals(stale, live)
+        assertFalse(second.decide(stale, true))
+        assertFalse(b.isCompleted)
+        assertTrue(second.decide(live, true))
+        assertTrue(b.await())
+        first.cancel()
+        assertFalse(a.await())
+    }
 }

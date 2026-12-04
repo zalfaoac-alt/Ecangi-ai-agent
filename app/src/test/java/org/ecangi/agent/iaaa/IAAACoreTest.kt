@@ -25,6 +25,24 @@ class IAAACoreTest {
                      authorization: ToolAuthorization = DenyAllAuthorizations(), maxRounds: Int = 6) =
         NativeToolOrchestrator(provider, tools, permissions, authorization, maxRounds)
 
+    @Test fun lateProviderFailurePreservesTheToolReceiptAndDoesNotRepeatIt() = runBlocking {
+        var round = 0
+        val calls = mutableListOf<String>()
+        val tool = recordingTool("arithmetic", """{"result":42}""", calls)
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                if (round++ == 0) return ModelTurn(null, listOf(NativeToolCall("one", "arithmetic", """{"a":40,"b":2,"operation":"add"}""")))
+                throw ProviderErrors.Http(ProviderErrors.Vendor.DEEPSEEK, 401)
+            }
+        }
+        val result = core(provider, listOf(tool), mapOf("arithmetic" to ToolPermission.READ_ONLY)).run("Add 40 and 2.")
+        assertEquals(ProviderErrors.Kind.AUTHENTICATION, result.providerFailure?.kind)
+        assertEquals(1, calls.size)
+        assertTrue(result.toolResults.single().success)
+        assertEquals("arithmetic", result.toolResults.single().name)
+        assertFalse(result.text.contains("HTTP 401"))
+    }
+
     @Test fun factualChatEnvelopeGetsOneResearchCorrection() = runBlocking {
         val chat = """{"mode":"chat","answer":"Population unknown","citations":[]}"""
         val provider = ScriptedProvider(listOf(ModelTurn(chat), ModelTurn(chat)))

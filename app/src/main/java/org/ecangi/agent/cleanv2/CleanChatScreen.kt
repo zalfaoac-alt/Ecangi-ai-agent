@@ -66,7 +66,6 @@ fun CleanChatScreen() {
     val sourceFlow = remember { AnswerSourceFlow() }
     val sourceLines = remember { mutableStateMapOf<ChatMessage, List<AnswerSourceFlow.Line>>() }
     val citedAnswers = remember { mutableStateMapOf<ChatMessage, CitedAnswerVerifier.Result>() }
-    // A damaged data file found while loading is reported once, never hidden.
     var error by remember { mutableStateOf(StorageRecovery.takeNotes().joinToString(" ")) }
     var showSettings by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
@@ -138,10 +137,9 @@ fun CleanChatScreen() {
                 withContext(Dispatchers.IO) {
                     ChatHistoryManager.saveSessions(context, firstSnapshot)
                 }
-                // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = turn != null, channel = "chat-voice-${turn?.session}")?.let { ChatMessage("assistant", it) } ?: run {
                 var attachmentText = ""
-                val response = withContext(Dispatchers.IO + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + (voiceStyle ?: kotlin.coroutines.EmptyCoroutineContext) + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                val response = withContext(Dispatchers.IO + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + ResearchTurnIdentity.of(sessionId, plan, temporaryId == sessionId || turn != null) + (voiceStyle ?: kotlin.coroutines.EmptyCoroutineContext) + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, voiceAudit ?: approvals, FilePickerHelper.preparePrompt(context, prompt, attachment) { attachmentText = it }, previous)
                 }
                 approvalBreak = voiceAudit?.detect(response.toolResults) == true
@@ -170,8 +168,8 @@ fun CleanChatScreen() {
                 throw e
             } catch (e: Exception) {
                 turn?.let { talk.fail(it, ChatErrorText.forError(e, prompt)) }
-                if (turn == null && currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
-                error = ChatErrorText.forError(e, prompt)
+                if (turn == null && currentSessionId == sessionId) failedSend = if (e is ResearchPaused && !e.canResume) null else SendPlan.Failed(plan.user, attachment, researchSaved = e is ResearchPaused)
+                error = if (e is ResearchPaused) (if (e.canResume) SendPlan.researchPausedLabel(prompt) else "لم يكتمل البحث ولم يُعرض تقرير غير متحقق.") else ChatErrorText.forError(e, prompt)
             } finally {
                 stopController.remove("chat")
                 runningJob = null
@@ -191,7 +189,8 @@ fun CleanChatScreen() {
     }
     if (voiceState == VoiceTurnState.State.Idle) {
     LaunchedEffect(currentSessionId, messages.size, busy) {
-        val total = messages.size + if (busy) 1 else 0
+        val total = messages.size + if (busy) 1 else 0; val session = currentSessionId; val snapshot = messages
+        if (!busy && temporaryId != session) withContext(Dispatchers.IO) { pendingResearchRetry(context.filesDir, session, snapshot, false) }?.let { if (!busy && currentSessionId == session && messages.lastOrNull() == it.message) failedSend = it }
         if (total > 0) scroll.animateScrollToItem(total - 1)
     }
     Scaffold(
@@ -256,6 +255,7 @@ fun CleanChatScreen() {
                     },
                         sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
                         cited = if (msg.role == "assistant") citedAnswers[msg] else null,
+                        researchRetry = failedSend?.takeIf { it.message == msg }?.researchSaved == true,
                         onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } },
                         onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
                         onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment } } else null)

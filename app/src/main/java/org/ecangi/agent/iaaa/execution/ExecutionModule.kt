@@ -42,10 +42,14 @@ class ExecutionModule(context: Context) : AgentModule {
             .getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; ScreenPolicy.error("INVALID_ARGUMENT", it.message ?: "failed") }
     }
 
+    private val checkGuidance = "Use check=arithmetic_result (or arithmetic.result=<number>), results found for web search, " +
+        "or file saved for a byte-verified .txt file, only when it faithfully describes the owner's requirement. " +
+        "Keep any stricter or unknown condition instead of weakening it; the app will not certify it automatically."
+
     override val tools: List<NativeTool> = listOf(
         tool("task_start", "Start a long multi-step task the owner asked for (research then save a report, several lookups…). " +
             "Give the plan: {\"goal\",\"steps\":[{\"title\",\"tool\",\"args\",\"check\"}]}, each step one tool call, at most 20. " +
-            "Only outward or personal steps (messages, calls, sharing photos, deleting personal data) wait for the owner's button; the others run now.",
+            "Only outward or personal steps (messages, calls, sharing photos, deleting personal data) wait for the owner's button; the others run now. " + checkGuidance,
             """{"type":"object","properties":{"goal":{"type":"string"},"steps":{"type":"array","items":{"type":"object"}}},"required":["goal","steps"]}""") { a ->
             val offered = ExecutionTools.offered(app).keys
             when (val plan = TaskPlanner.check(a.toString(), offered)) {
@@ -64,7 +68,7 @@ class ExecutionModule(context: Context) : AgentModule {
         tool("goal_plan", "Plan a larger GOAL the owner set as several tasks that may wait for each other: " +
             "{\"goal\",\"criteria\"(how we know it is achieved),\"deadline\":\"YYYY-MM-DD\"(optional),\"goal_id\"+\"reason\"(only when replanning an existing goal)," +
             "\"tasks\":[{\"goal\",\"priority\":\"high|normal|low\",\"after\":[task numbers it waits for, 1 = first],\"steps\":[...]}]}. " +
-            "At most 8 tasks. Only outward or personal steps wait for the owner's button; a new plan after a failure is approved again.",
+            "At most 8 tasks. Only outward or personal steps wait for the owner's button; a new plan after a failure is approved again. " + checkGuidance,
             """{"type":"object","properties":{"goal":{"type":"string"},"criteria":{"type":"string"},"reason":{"type":"string"},"deadline":{"type":"string"},"goal_id":{"type":"string"},"tasks":{"type":"array","items":{"type":"object"}}},"required":["goal","tasks"]}""") { a ->
             when (val plan = GoalPlanner.check(a.toString(), ExecutionTools.offered(app).keys)) {
                 is GoalPlanner.Result.Rejected -> ScreenPolicy.error("INVALID_PLAN", plan.reasons.joinToString(" "))
@@ -98,6 +102,7 @@ class ExecutionModule(context: Context) : AgentModule {
             """{"type":"object","properties":{}}""") { _ ->
             JSONObject().put("tasks", JSONArray().apply { ExecutionTasks.store(app).all().takeLast(10).forEach { t ->
                 put(JSONObject().put("goal", t.goal).put("state", t.state.name).put("report", StepVerifier.report(t))
+                    .put("verified", StepVerifier.allVerified(t)).put("ownerConfirmed", t.resultConfirmed)
                     .put("goalId", t.goalId).put("priority", t.priority).put("waitsFor", t.dependsOn.size)) } }).toString()
         })
     /** A saved plan with any action waits for his approval; a reading-only plan is queued. */

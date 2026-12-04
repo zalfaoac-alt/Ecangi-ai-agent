@@ -12,7 +12,7 @@ import java.io.File
 class GoalStoreTest {
     @get:Rule val tmp = TemporaryFolder()
     private fun task(id: String, state: State, version: Int = 1) =
-        ExecutionStore.Task(id, "g", "o", state, emptyList(), goalId = "G", planVersion = version)
+        ExecutionStore.Task(id, "g", "o", state, listOf(ExecutionStore.Step("step", "search", "web_search", "{}", StepCheckPolicy.SEARCH, state = ExecutionStore.StepState.DONE, verified = true, output = """{"results":[{"url":"https://example.org/proof"}]}""")), goalId = "G", planVersion = version)
     private val goal = GoalStore.Goal("G", "Finance file", "offer signed", deadline = 1_000, version = 2)
 
     @Test fun aGoalSurvivesAReopen() {

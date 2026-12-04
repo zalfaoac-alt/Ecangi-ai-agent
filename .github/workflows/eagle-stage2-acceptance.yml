@@ -1,7 +1,7 @@
 name: Eagle Phase 2 Acceptance (Android)
 on:
   push:
-    branches: ["phase8/corrective-stage2-dot", "phase8/stages1-4-closure-dot"]
+    branches: ["phase8/corrective-stage2-dot", "phase8/stages1-4-closure-dot", "phase8/stages1-4-assurance-dot"]
   workflow_dispatch:
 permissions:
   contents: read

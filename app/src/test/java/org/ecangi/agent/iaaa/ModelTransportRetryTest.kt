@@ -16,7 +16,7 @@ class ModelTransportRetryTest {
         var calls = 0
         val provider = object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
-                if (++calls == 1) throw IOException("temporary")
+                if (++calls == 1) throw java.net.SocketException("synthetic transport failure")
                 return ModelTurn("ok")
             }
         }
@@ -40,6 +40,36 @@ class ModelTransportRetryTest {
         }
         assertEquals(1, calls)
     }
+    @Test fun authPermissionAndRequestFailuresNeverConsumeARetry() = runTest {
+        for (failure in listOf(DeepSeekKeyMissing(), ProviderErrors.Http(ProviderErrors.Vendor.DEEPSEEK, 401),
+            ProviderErrors.Http(ProviderErrors.Vendor.GEMINI, 403), IOException("unrelated text HTTP 503"))) {
+            var calls = 0
+            val provider = object : LLMProvider {
+                override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                    calls++
+                    throw failure
+                }
+            }
+            assertSame(failure, runCatching { ModelTransportRetry.complete(provider, JSONArray(), JSONArray(), "auto") }.exceptionOrNull())
+            assertEquals(1, calls)
+        }
+        assertEquals(0L, testScheduler.currentTime)
+    }
+
+    @Test fun mixingTransientKindsStillUsesOneBoundedBudget() = runTest {
+        var calls = 0
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                if (++calls == 1) throw java.net.SocketException("synthetic")
+                throw ProviderErrors.Http(ProviderErrors.Vendor.DEEPSEEK, 503)
+            }
+        }
+        assertTrue(runCatching { ModelTransportRetry.complete(provider, JSONArray(), JSONArray(), "auto",
+            List(20) { 1L }) }.isFailure)
+        assertEquals(4, calls)
+        assertEquals(352L, testScheduler.currentTime)
+    }
+
     private class Dns(private val failures: Int) : LLMProvider {
         var calls = 0
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {

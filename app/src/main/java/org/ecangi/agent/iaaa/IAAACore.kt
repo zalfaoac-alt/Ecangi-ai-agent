@@ -14,7 +14,7 @@ data class NativeToolCall(val id: String, val name: String, val arguments: Strin
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
                      val reasoningContent: String? = null, val finishReason: String? = null)
 data class ToolDefinition(val name: String, val description: String, val parameters: JSONObject)
-data class AgentAnswer(val text: String, val toolResults: List<ToolExecutionRecord>, val modelRounds: Int)
+data class AgentAnswer(val text: String, val toolResults: List<ToolExecutionRecord>, val modelRounds: Int, val providerFailure: ProviderErrors.Failure? = null)
 data class ToolExecutionRecord(val id: String, val name: String, val success: Boolean, val output: String)
 
 interface LLMProvider {
@@ -113,8 +113,8 @@ class NativeToolOrchestrator(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (ProviderErrors.isCredential(e)) throw e
-                return ProviderFailure.answer(prompt, round)
+                if (observations.isEmpty() && ProviderErrors.isCredential(e)) throw e
+                return ProviderFailure.from(e, prompt, round).copy(toolResults = observations.toList())
             }
             if (reply.finishReason == "length") {
                 if (requireTool != null && !requiredSucceeded)
@@ -123,7 +123,7 @@ class NativeToolOrchestrator(
                     .put("content", if (envelopeMode) ChatPrompts.truncatedRetry() else IAAAPrompts.truncatedReply()))
                 val revision = try { provider.complete(shorter, JSONArray(), "none") }
                     catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { return ProviderFailure.answer(prompt, round + 1) }
+                    catch (e: Exception) { return ProviderFailure.from(e, prompt, round + 1).copy(toolResults = observations.toList()) }
                 val revised = revision.content?.trim().orEmpty()
                 val safe = if (revision.finishReason == "length" || revision.toolCalls.isNotEmpty() ||
                     revised.isEmpty()) AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER else revised
@@ -135,7 +135,7 @@ class NativeToolOrchestrator(
                     throw IllegalStateException("Required tool was not executed: $requireTool")
                 }
                 val text = reply.content?.trim().orEmpty()
-                if (text.isEmpty()) return ProviderFailure.answer(prompt, round, ProviderFailure.Kind.EMPTY)
+                if (text.isEmpty()) return ProviderFailure.answer(prompt, round, ProviderFailure.Kind.EMPTY).copy(toolResults = observations.toList())
                 if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {
                     if (!memoryCorrectionSent && round < maxRounds && offered("remember") && ActionPolicy.asksToRemember(question) &&
                         observations.none { it.name == "remember" }) {
@@ -191,7 +191,7 @@ class NativeToolOrchestrator(
                     }
                     if (revision.finishReason == "length") AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER
                     else if (revision.toolCalls.isNotEmpty()) "" else revision.content?.trim().orEmpty()
-                }) } catch (_: ProviderFailure.Exception) { return ProviderFailure.answer(prompt, round + 1) }
+                }) } catch (_: ProviderFailure.Exception) { return ProviderFailure.answer(prompt, round + 1).copy(toolResults = observations.toList()) }
                 return AgentAnswer(checked.raw, observations.toList(),
                     round + checked.retries)
             }
@@ -260,7 +260,7 @@ class NativeToolOrchestrator(
         observations: List<ToolExecutionRecord>, rounds: Int): AgentAnswer {
         val kept = try { EnvelopeReplyGuard.finalize(provider, messages, ActionPolicy.userQuestion(prompt), text, failClosed = true) }
             catch (e: CancellationException) { throw e }
-            catch (_: Exception) { return ProviderFailure.answer(prompt, rounds + 1) }
+            catch (e: Exception) { return ProviderFailure.from(e, prompt, rounds + 1).copy(toolResults = observations.toList()) }
         return AgentAnswer(kept.text, observations.toList(), rounds + kept.extraRounds)
     }
     private suspend fun executeOne(call: NativeToolCall, policy: RunPolicy): ToolExecutionRecord {

@@ -63,7 +63,7 @@ class DeepSeekNativeProviderTest {
         val result = DeepSeekNativeProvider({ "test-key" },
             client = fakeResponse("length", request)).complete(JSONArray(), JSONArray(), "none")
         assertEquals("length", result.finishReason)
-        assertEquals("[{\"text\":", result.content)
+        assertEquals(null, result.content)
         assertTrue(result.toolCalls.isEmpty())
     }
 
@@ -122,9 +122,38 @@ class DeepSeekNativeProviderTest {
         assertEquals(1, seen.size)
     }
 
-    @Test fun unknownModelDetectionNeedsTheWordModel() {
+    @Test fun wireHttpFailureDoesNotRetainTheServerErrorBody() = runBlocking {
+        DeepSeekNativeProvider.preferred = 0
+        val requests = mutableListOf<JSONObject>()
+        val marker = "redacted-test-sentinel"
+        val provider = DeepSeekNativeProvider({ "fixture-only" },
+            client = firstFails(401, """{"error":{"message":"$marker"}}""", requests))
+        val failure = runCatching { provider.complete(JSONArray(), JSONArray(), "none") }.exceptionOrNull()!!
+        assertEquals(ProviderErrors.Failure(ProviderErrors.Kind.AUTHENTICATION, ProviderErrors.Vendor.DEEPSEEK, 401),
+            ProviderErrors.classify(failure))
+        assertEquals("DeepSeek HTTP 401", failure.message)
+        assertEquals(1, requests.size)
+    }
+
+    @Test fun malformedOrFilteredSuccessfulHttpIsNotACompletedAnswer() = runBlocking {
+        for ((raw, expected) in listOf(
+            "" to ProviderErrors.Kind.EMPTY_RESPONSE,
+            "{malformed" to ProviderErrors.Kind.PROTOCOL,
+            """{"choices":[{"finish_reason":"content_filter","message":{"content":"fixture cannot appear"}}]}""" to ProviderErrors.Kind.BLOCKED,
+            """{"choices":[{"finish_reason":"tool_calls","message":{"tool_calls":[]}}]}""" to ProviderErrors.Kind.PROTOCOL
+        )) {
+            DeepSeekNativeProvider.preferred = 0
+            val provider = DeepSeekNativeProvider({ "fixture-only" }, client = firstFails(200, raw, mutableListOf()))
+            val failure = runCatching { provider.complete(JSONArray(), JSONArray(), "none") }.exceptionOrNull()!!
+            assertEquals(expected, ProviderErrors.classify(failure).kind)
+            assertTrue(!failure.message.orEmpty().contains("fixture cannot appear"))
+        }
+    }
+
+    @Test fun unknownModelDetectionNeedsSpecificProviderSignals() {
         assertTrue(DeepSeekNativeProvider.isUnknownModel(400, "Model Not Exist"))
         assertTrue(DeepSeekNativeProvider.isUnknownModel(400, "unknown parameter: thinking"))
+        assertTrue(!DeepSeekNativeProvider.isUnknownModel(400, "Invalid model message format and thinking configuration"))
         assertTrue(!DeepSeekNativeProvider.isUnknownModel(400, "Invalid request: messages"))
         assertTrue(!DeepSeekNativeProvider.isUnknownModel(401, "model"))
     }

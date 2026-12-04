@@ -10,7 +10,10 @@ import okhttp3.Callback
 import okhttp3.Response
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.ecangi.agent.iaaa.ProviderErrors.Kind
+import org.ecangi.agent.iaaa.ProviderErrors.Vendor
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import kotlin.coroutines.resume
@@ -27,6 +30,7 @@ class DeepSeekNativeProvider(
     private val apiKey: () -> String,
     private val models: List<String> = DEFAULT_MODELS,
     private val client: OkHttpClient = OkHttpClient.Builder()
+        .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
         .connectTimeout(10, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS)
         .callTimeout(120, TimeUnit.SECONDS).build(),
     /** Set for the request planner (0.0): the same message should get the same plan every time. */
@@ -44,19 +48,24 @@ class DeepSeekNativeProvider(
         internal fun startIndex(preferred: Int, fellBackAt: Long, now: Long): Int =
             if (preferred > 0 && now - fellBackAt >= RETRY_MAIN_MILLIS) 0 else preferred
 
-        /**
-         * HTTP 400/404 naming the model (or the thinking switch, which only the new name receives) means
-         * "this model setup is not accepted", so the next name is tried; any other error is reported as is.
-         */
-        internal fun isUnknownModel(code: Int, body: String): Boolean =
-            (code == 400 || code == 404) &&
-                (body.contains("model", ignoreCase = true) || body.contains("thinking", ignoreCase = true))
+        private val modelMissing = Regex("(?i)\\b(?:model(?: [^\\r\\n]{0,40})? (?:not found|not exist|does not exist)|unknown model)\\b")
+        private val thinkingUnsupported = Regex("""(?i)\b(?:unknown|unsupported) (?:parameter|field)[: ]+["'\s]*thinking\b""")
+
+        /** Only an explicit unknown model/setup error permits trying the alternate model at the same endpoint. */
+        internal fun isUnknownModel(code: Int, body: String): Boolean {
+            if (code != 400 && code != 404) return false
+            val error = runCatching { JSONObject(body).optJSONObject("error") }.getOrNull()
+            val type = error?.optString("code")
+            val description = error?.optString("message")?.takeIf { it.isNotBlank() } ?: body
+            return type in setOf("model_not_found", "model_not_exist") ||
+                modelMissing.containsMatchIn(description) || thinkingUnsupported.containsMatchIn(description)
+        }
     }
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
         require(models.isNotEmpty())
         val start = startIndex(preferred, fellBackAt, System.currentTimeMillis()).coerceIn(0, models.lastIndex)
-        var lastError: IOException? = null
+        var lastError: UnknownModelException? = null
         for (index in start..models.lastIndex) {
             try {
                 val turn = completeWith(models[index], messages, tools, toolChoice)
@@ -67,10 +76,10 @@ class DeepSeekNativeProvider(
                 lastError = e
             }
         }
-        throw lastError ?: IOException("DeepSeek model unavailable")
+        throw ProviderErrors.Http(Vendor.DEEPSEEK, lastError?.status ?: 404, Kind.MODEL_UNAVAILABLE)
     }
 
-    private class UnknownModelException(message: String) : IOException(message)
+    private class UnknownModelException(val status: Int) : IOException()
 
     private suspend fun completeWith(model: String, messages: JSONArray, tools: JSONArray,
                                      toolChoice: String): ModelTurn =
@@ -95,36 +104,46 @@ class DeepSeekNativeProvider(
                 .build()
             client.awaitCancellable(request) { response ->
                 if (!response.isSuccessful) {
-                    // The error body never contains the key; a short excerpt makes failures understandable.
-                    val detail = runCatching { response.body?.string().orEmpty() }.getOrDefault("")
-                        .replace(Regex("\\s+"), " ").take(160)
-                    if (isUnknownModel(response.code, detail))
-                        throw UnknownModelException("DeepSeek HTTP ${response.code} (model $model): $detail")
-                    throw IOException("DeepSeek HTTP ${response.code}" + if (detail.isBlank()) "" else ": $detail")
+                    if (response.code in setOf(400, 404) && isUnknownModel(response.code, response.peekBody(4096).string()))
+                        throw UnknownModelException(response.code)
+                    throw ProviderErrors.Http(Vendor.DEEPSEEK, response.code)
                 }
-                val raw = response.body?.string() ?: throw IOException("Empty HTTP body")
-                val choice = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
+                val raw = response.body?.string()?.takeIf { it.isNotBlank() }
+                    ?: throw ProviderErrors.InvalidResponse(Vendor.DEEPSEEK, Kind.EMPTY_RESPONSE)
+                parseTurn(raw, toolChoice)
+            }
+        }
+
+    private fun parseTurn(raw: String, toolChoice: String): ModelTurn = try {
+        val choice = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
+        val reason = choice.getString("finish_reason")
+        when (reason) {
+            "length" -> ModelTurn(null, finishReason = reason) // never publish or execute even parseable partial output
+            "content_filter" -> throw ProviderErrors.InvalidResponse(Vendor.DEEPSEEK, Kind.BLOCKED)
+            "insufficient_system_resource" -> throw ProviderErrors.InvalidResponse(Vendor.DEEPSEEK, Kind.SERVER)
+            "stop", "tool_calls" -> {
                 val message = choice.getJSONObject("message")
-                val finishReason = choice.optString("finish_reason").takeIf { it.isNotBlank() }
-                // A truncated tool-call payload is not safe to execute.
-                val calls = if (finishReason == "length") JSONArray()
-                    else message.optJSONArray("tool_calls") ?: JSONArray()
+                val calls = message.optJSONArray("tool_calls") ?: JSONArray()
+                require((reason == "tool_calls" && calls.length() > 0 && toolChoice != "none") ||
+                    (reason == "stop" && calls.length() == 0))
                 val parsed = (0 until calls.length()).map { index ->
                     val call = calls.getJSONObject(index)
                     require(call.getString("type") == "function")
                     val function = call.getJSONObject("function")
-                    NativeToolCall(call.getString("id"), function.getString("name"),
-                        function.getString("arguments"))
+                    NativeToolCall(call.getString("id"), function.getString("name"), function.getString("arguments"))
                 }
-                ModelTurn(
-                    content = if (message.isNull("content")) null else message.optString("content", ""),
-                    toolCalls = parsed,
-                    reasoningContent = if (message.isNull("reasoning_content")) null
-                        else message.optString("reasoning_content", ""),
-                    finishReason = finishReason
-                )
+                val content = message.opt("content") as? String
+                if (reason == "stop" && content.isNullOrBlank())
+                    throw ProviderErrors.InvalidResponse(Vendor.DEEPSEEK, Kind.EMPTY_RESPONSE)
+                ModelTurn(content, parsed, message.opt("reasoning_content") as? String, reason)
             }
+            else -> throw ProviderErrors.InvalidResponse(Vendor.DEEPSEEK, Kind.PROTOCOL)
         }
+    } catch (_: JSONException) {
+        throw ProviderErrors.InvalidResponse(Vendor.DEEPSEEK, Kind.PROTOCOL)
+    } catch (_: IllegalArgumentException) {
+        throw ProviderErrors.InvalidResponse(Vendor.DEEPSEEK, Kind.PROTOCOL)
+    }
 }
 
 /**

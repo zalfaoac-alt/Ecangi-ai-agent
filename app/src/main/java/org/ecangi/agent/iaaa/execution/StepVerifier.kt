@@ -43,6 +43,19 @@ object StepVerifier {
         return verdict.copy(retryable = kind == RetryPolicy.Kind.TRANSIENT || kind == RetryPolicy.Kind.RESOURCE)
     }
 
+    /** A verified tool receipt does not by itself prove the task step's explicit check. */
+    internal fun verifyStep(step: ExecutionStore.Step, success: Boolean, output: String): Verdict {
+        val toolVerdict = verify(step.tool, success, output)
+        if (!toolVerdict.verified) return toolVerdict
+        return when (StepCheckPolicy.evaluate(step, output)) {
+            StepCheckPolicy.Result.MATCH -> toolVerdict
+            StepCheckPolicy.Result.UNSUPPORTED -> toolVerdict.copy(status = Status.EXECUTED,
+                reason = "step check has no automatic verifier; review required")
+            StepCheckPolicy.Result.UNPROVEN -> toolVerdict.copy(status = Status.EXECUTED,
+                reason = "evidence did not establish the step check; review required")
+        }
+    }
+
     private fun judgeOutput(tool: String, success: Boolean, output: String): Verdict {
         val out = output.trim()
         if (!success || FAILURE_CODES.containsMatchIn(out)) return Verdict(false, "the tool reported a failure: ${out.take(80)}", Failure.TOOL_ERROR)
@@ -142,26 +155,38 @@ object StepVerifier {
         else -> false
     }
 
-    /** The whole task: every step done and verified. */
-    fun allVerified(task: ExecutionStore.Task) = task.steps.all { it.state == ExecutionStore.StepState.DONE && it.verified == true }
+    // Pre-upgrade stores may already contain DONE/verified=true from the old tool-only rule.
+    private fun verifiedStep(step: ExecutionStore.Step): Boolean =
+        step.state == ExecutionStore.StepState.DONE && step.verified == true &&
+            verifyStep(step, true, if (step.tool == ResearchStep.TOOL) step.citations else step.output).verified
 
-    /** Every step done, some without independent proof (the report says which). */
-    fun allDone(task: ExecutionStore.Task) = task.steps.all { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }
+    /** The whole task: at least one step, all proven against exactly their stored checks. */
+    fun allVerified(task: ExecutionStore.Task) = task.steps.isNotEmpty() && task.steps.all(::verifiedStep)
+
+    /** Do not trust a pre-upgrade cursor if a prerequisite still lacks evidence or explicit owner reconciliation. */
+    internal fun prerequisitesVerified(task: ExecutionStore.Task) = task.steps.take(task.next).all {
+        verifiedStep(it) || (it.state == ExecutionStore.StepState.EXECUTED && it.ownerConfirmed)
+    }
+
+    /** Every step ran (possibly without proof). Empty plans are never completion evidence. */
+    fun allDone(task: ExecutionStore.Task) = task.steps.isNotEmpty() &&
+        task.steps.all { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }
 
     /** A short, honest report: what was done and checked, and what was not. */
     fun report(task: ExecutionStore.Task): String = buildString {
         appendLine(task.goal)
         task.steps.forEachIndexed { i, s ->
-            val mark = when { s.state == ExecutionStore.StepState.DONE && s.verified == true -> "✓"
+            val proven = verifiedStep(s)
+            val mark = when { proven -> "✓"
                 s.state == ExecutionStore.StepState.DONE || s.state == ExecutionStore.StepState.EXECUTED -> "?"
                 s.state == ExecutionStore.StepState.PARTIAL -> "◐"; s.state == ExecutionStore.StepState.FAILED -> "✗"; s.state == ExecutionStore.StepState.OUTCOME_UNKNOWN -> "⚠"; else -> "…" }
             val note = when (s.state) { ExecutionStore.StepState.EXECUTED -> " (تمّ دون تحقق مستقل)"
                 ExecutionStore.StepState.PARTIAL -> " (تمّ جزئياً فقط: ${s.output.take(60)})"
-                ExecutionStore.StepState.OUTCOME_UNKNOWN -> " (انقطع أثناء التنفيذ: تحقّق إن حصل)"; else -> "" }
+                ExecutionStore.StepState.OUTCOME_UNKNOWN -> " (انقطع أثناء التنفيذ: تحقّق إن حصل)"
+                ExecutionStore.StepState.DONE -> if (proven) "" else " (الشرط غير مُثبت بالأدلة المحفوظة)"; else -> "" }
             appendLine("$mark ${i + 1}. ${s.title}$note")
             // B03: an unverified step says what its check required, so "done" never hides what was not proven.
-            if (s.state != ExecutionStore.StepState.DONE || s.verified != true)
-                if (s.check.isNotBlank()) appendLine("    الشرط: ${s.check}")
+            if (!proven && s.check.isNotBlank()) appendLine("    الشرط: ${s.check}")
         }
     }.trim()
 }

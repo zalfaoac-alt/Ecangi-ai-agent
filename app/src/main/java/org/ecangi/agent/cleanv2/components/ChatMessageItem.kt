@@ -87,7 +87,7 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                     showTimestamp: Boolean = true,
                     onRetry: (() -> Unit)? = null,
                     onRegenerate: (() -> Unit)? = null,
-                    onEdit: (() -> Unit)? = null) {
+                    onEdit: (() -> Unit)? = null, researchRetry: Boolean = false) {
     val isUser = isUserMessage(message)
     // Labels must survive a screen rebuild: fall back to the result saved with the message.
     val saved = remember(message) { if (cited == null) VerificationCodec.decode(message.verification) else null }
@@ -132,9 +132,9 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (onRetry != null) {
-                    Text(SendPlan.notSentLabel(message.content), color = MaterialTheme.colorScheme.error,
+                    Text(if (researchRetry) SendPlan.researchPausedLabel(message.content) else SendPlan.notSentLabel(message.content), color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.labelSmall)
-                    TextButton(onClick = onRetry) { Text(SendPlan.retryLabel(message.content)) }
+                    TextButton(onClick = onRetry) { Text(if (researchRetry) SendPlan.researchResumeLabel(message.content) else SendPlan.retryLabel(message.content)) }
                 }
                 if (shouldShowTimestamp(showTimestamp)) Text(time,
                     style = MaterialTheme.typography.labelSmall,

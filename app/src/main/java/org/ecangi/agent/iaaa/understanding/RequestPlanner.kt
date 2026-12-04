@@ -26,7 +26,8 @@ internal class RequestPlanner(private val provider: LLMProvider, private val tim
             val raw = try { withTimeoutOrNull(timeoutMs) { provider.complete(messages(turn), tools(), "required") } }
                 catch (e: CancellationException) { throw e } catch (_: Exception) { return RequestPlan.unavailable() }
                 ?: return RequestPlan.unavailable()
-            val call = raw.toolCalls.firstOrNull { it.name == RequestPlan.TOOL } ?: return@repeat
+            if (raw.finishReason != null && raw.finishReason !in setOf("tool_calls", "stop")) return@repeat
+            val call = raw.toolCalls.singleOrNull()?.takeIf { it.name == RequestPlan.TOOL && it.id.isNotBlank() } ?: return@repeat
             val plan = RequestPlan.parse(call.arguments) ?: return@repeat
             return PlanGuard.apply(plan, turn.ownerText)
         }

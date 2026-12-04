@@ -37,7 +37,6 @@ class LiveVoiceService : Service() {
         private const val ID = 7103
         private const val START = "org.ecangi.agent.voice.START"
         private const val STOP = "org.ecangi.agent.voice.STOP"
-        private const val APPROVE = "org.ecangi.agent.voice.APPROVE"
         private const val REJECT = "org.ecangi.agent.voice.REJECT"
         private const val APPROVAL_SCHEME = "eagle-live-approval"
         private const val APPROVAL_ID = "approvalId"
@@ -66,13 +65,9 @@ class LiveVoiceService : Service() {
     private val approvalReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (!foregroundStarted || ScreenPolicy.stopped.get()) return
-            val allowed = when (intent.action) {
-                APPROVE -> true
-                REJECT -> false
-                else -> return
-            }
+            if (intent.action != REJECT) return
             val id = intent.getLongExtra(APPROVAL_ID, 0)
-            if (id > 0 && intent.data == approvalUri(id)) approvals.decide(id, allowed)
+            if (id > 0 && intent.data == approvalUri(id)) approvals.decide(id, false)
         }
     }
     private val stopListener: (Boolean) -> Unit = { stopped -> if (stopped) scope.launch { halt() } }
@@ -82,7 +77,6 @@ class LiveVoiceService : Service() {
         ScreenPolicy.attach(this)
         ScreenPolicy.addStopListener(stopListener)
         val approvalFilter = IntentFilter().apply {
-            addAction(APPROVE)
             addAction(REJECT)
             addDataScheme(APPROVAL_SCHEME)
         }
@@ -226,10 +220,10 @@ class LiveVoiceService : Service() {
     private fun approvalUri(id: Long): Uri =
         Uri.Builder().scheme(APPROVAL_SCHEME).authority(approvalSession).appendPath(id.toString()).build()
 
-    private fun approvalAction(id: Long, action: String, label: String): Notification.Action {
-        val reply = Intent(action).setPackage(packageName).setData(approvalUri(id)).putExtra(APPROVAL_ID, id)
+    private fun rejectApprovalAction(id: Long): Notification.Action {
+        val reply = Intent(REJECT).setPackage(packageName).setData(approvalUri(id)).putExtra(APPROVAL_ID, id)
         val pending = PendingIntent.getBroadcast(this, ID, reply, PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Action.Builder(null, label, pending).build()
+        return Notification.Action.Builder(null, "رفض", pending).build()
     }
 
     private fun notification(): Notification {
@@ -240,18 +234,11 @@ class LiveVoiceService : Service() {
         val pending = approvals.pending.value
         val builder = Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("Eagle AI — الصوت")
-            .setContentText(if (pending != null) "طلب موافقة — اضغط لعرض التفاصيل في Eagle" else listOf(mutableState.value.status.ifBlank { "جلسة صوتية نشطة — اضغط للعودة" },
+            .setContentText(if (pending != null) LiveApprovalText.pendingNotice() else listOf(mutableState.value.status.ifBlank { "جلسة صوتية نشطة — اضغط للعودة" },
                 mutableState.value.taskSummary).filter { it.isNotBlank() }.joinToString(" | "))
             .setContentIntent(open)
-        if (pending != null) {
-            // The notification shows the exact request text, so approval is informed. Approve and reject
-            // both carry the request ID, and decide() refuses any ID that is no longer pending.
-            builder.setStyle(Notification.BigTextStyle().setBigContentTitle(LiveApprovalText.title(pending))
-                .bigText(LiveApprovalText.body(pending)))
-            builder.setContentTitle(LiveApprovalText.title(pending))
-            builder.addAction(approvalAction(pending.id, APPROVE, "موافقة"))
-            builder.addAction(approvalAction(pending.id, REJECT, "رفض"))
-        }
+        // Only the app presents the full review. The notification never authorizes or shows private arguments.
+        if (pending != null) builder.addAction(rejectApprovalAction(pending.id))
         return builder.addAction(Notification.Action.Builder(null, "إيقاف", stop).build())
             .setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE).build()
     }

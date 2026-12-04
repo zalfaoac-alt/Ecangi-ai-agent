@@ -53,6 +53,31 @@ class GeminiFallbackProviderTest {
         assertTrue(GeminiFallbackProvider.fallsBack(IOException("DeepSeek HTTP 503"), transientSoFar = 3))
     }
 
+    @Test fun requiredToolsAndCredentialsNeverTriggerCrossProviderFallback() = runBlocking {
+        for ((failure, choice) in listOf(
+            ProviderErrors.Http(ProviderErrors.Vendor.DEEPSEEK, 402) to "required",
+            ProviderErrors.Http(ProviderErrors.Vendor.DEEPSEEK, 401) to "auto",
+            ProviderErrors.Http(ProviderErrors.Vendor.DEEPSEEK, 403) to "auto",
+            DeepSeekKeyMissing() to "auto"
+        )) {
+            var sent = 0
+            val p = GeminiFallbackProvider(failing(failure), { sent++; geminiCandidate("STOP") }) { true }
+            assertSame(failure, runCatching { p.complete(msgs, JSONArray(), choice) }.exceptionOrNull())
+            assertEquals(0, sent)
+        }
+    }
+
+    @Test fun independentFailuresDoNotAccumulateToTriggerFallback() = runBlocking {
+        var sent = 0
+        val failure = ProviderErrors.Http(ProviderErrors.Vendor.DEEPSEEK, 503)
+        val p = GeminiFallbackProvider(failing(failure), { sent++; geminiCandidate("STOP") }) { true }
+        repeat(5) { assertSame(failure, runCatching { p.complete(msgs, JSONArray(), "auto") }.exceptionOrNull()) }
+        assertEquals(0, sent)
+        val complete = ModelTransportRetry.complete(p, msgs, JSONArray(), "auto", List(3) { 0L })
+        assertEquals("stop", complete.finishReason)
+        assertEquals(1, sent)
+    }
+
     @Test fun privateToolResultsNeverGoToGemini() {
         val m = JSONArray(msgs.toString()).put(JSONObject().put("role", "tool").put("content", "dentist at 5pm"))
         assertFalse(GeminiFallbackProvider.request(m).contains("dentist"))

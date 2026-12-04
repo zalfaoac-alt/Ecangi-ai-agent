@@ -32,6 +32,13 @@ class ChatErrorTextTest {
         assertTrue(ChatErrorText.forError(java.net.UnknownHostException("x"), "hi").contains("connection problem"))
     }
 
+    @Test fun typedAndUnknownFailuresNeverEchoSensitiveErrorDetails() {
+        val marker = "fixture-private-error-detail"
+        val typed = org.ecangi.agent.iaaa.ProviderErrors.Http(org.ecangi.agent.iaaa.ProviderErrors.Vendor.DEEPSEEK, 402)
+        assertTrue(ChatErrorText.forError(typed, "سؤال").contains("رصيد DeepSeek"))
+        assertFalse(ChatErrorText.forError(IOException("unrecognised $marker"), "question").contains(marker))
+    }
+
     @Test fun unreadableDocumentsGetClearMessages() {
         assertTrue(ChatErrorText.forError(DocumentUnreadable(DocumentUnreadable.Reason.ENCRYPTED), "read it")
             .contains("password-protected"))

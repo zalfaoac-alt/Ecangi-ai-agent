@@ -5,6 +5,15 @@ import org.junit.Test
 import java.time.LocalDateTime
 
 class ScheduledWorkerTest {
+    @Test fun scheduledProviderRetryIsBoundedAndNeverRepeatsCredentialsOrQuotaFailures() {
+        val kind = org.ecangi.agent.iaaa.ProviderErrors.Kind.TIMEOUT
+        org.junit.Assert.assertTrue(ScheduledWorker.canRetryProvider(kind, "ok"))
+        org.junit.Assert.assertFalse(ScheduledWorker.canRetryProvider(kind, "retrying"))
+        for (blocked in listOf(org.ecangi.agent.iaaa.ProviderErrors.Kind.AUTHENTICATION,
+                org.ecangi.agent.iaaa.ProviderErrors.Kind.BILLING, org.ecangi.agent.iaaa.ProviderErrors.Kind.RATE_LIMIT))
+            org.junit.Assert.assertFalse(ScheduledWorker.canRetryProvider(blocked, "ok"))
+    }
+
     @Test fun entriesSurviveEncoding() {
         val e = ScheduleStore.Entry("a1", true, "07:00", "brief", lastResult = "sunny")
         assertEquals(e, ScheduleStore.decode(ScheduleStore.encode(e)))

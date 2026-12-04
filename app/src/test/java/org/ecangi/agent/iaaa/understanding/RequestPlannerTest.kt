@@ -42,4 +42,33 @@ class RequestPlannerTest {
         assertTrue("notes.pdf" in sent)
         assertFalse("Extracted document text" in sent)
     }
+    @Test fun scopeOnlyCorrectionAndARequestNeedingARealNameRemainDifferent() = runBlocking {
+        val corrected = """{"decision":"ANSWER","scope":"LOCAL","steps":[{"intent":"CORRECT","target":"new branch, this list only"}],
+            "order":[],"constraints":["CURRENT_TURN_ONLY","DO_NOT_PERSIST"],"context":"SAVED","contradiction":true}"""
+        val askForMissingName = """{"decision":"CLARIFY","scope":"LOCAL","steps":[{"intent":"CLARIFY","target":"name of replacement branch"}],
+            "order":[],"constraints":["DO_NOT_PERSIST"],"context":"SAVED","contradiction":true,"clarify_question":"What is the branch name?"}"""
+        val only = RequestPlanner(Scripted(corrected)).plan(RequestPlanner.Turn(
+            "Use the replacement branch for this list only. Do not save this.", confirmed = listOf("branch: prior location")))
+        val deliver = RequestPlanner(Scripted(askForMissingName)).plan(RequestPlanner.Turn(
+            "Publish the list for the replacement branch now, with its full legal name.", confirmed = listOf("branch: prior location")))
+        assertEquals(RequestPlan.Decision.ANSWER, only.decision)
+        assertEquals(RequestPlan.Intent.CORRECT, only.steps.single().intent)
+        assertFalse(RequestUnderstanding.allowsMemoryLearning(only, "Use this branch for today."))
+        assertTrue(only.tools.isEmpty())
+        assertEquals(RequestPlan.Decision.CLARIFY, deliver.decision)
+        assertTrue(deliver.tools.isEmpty())
+    }
+
+    @Test fun duplicatePlanCallsAndTruncatedPlansAreNeverAcceptedEvenWithValidJson() = runBlocking {
+        val call = NativeToolCall("1", RequestPlan.TOOL, plan)
+        val rejected = listOf(ModelTurn(null, listOf(call, call.copy(id = "2")), finishReason = "tool_calls"),
+            ModelTurn(null, listOf(call), finishReason = "length"))
+        var attempts = 0
+        val fake = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn = rejected[attempts++]
+        }
+        assertFalse(RequestPlanner(fake).plan(RequestPlanner.Turn("draft a note")).fromModel)
+        assertEquals(2, attempts)
+    }
+
 }

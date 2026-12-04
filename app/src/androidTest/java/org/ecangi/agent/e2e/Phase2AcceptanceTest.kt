@@ -256,7 +256,7 @@ class Phase2AcceptanceTest {
         val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
         val id = UUID.randomUUID().toString()
         val notificationId = ("exec:" + id).hashCode() and Int.MAX_VALUE
-        val step = ExecutionStore.Step("step", "read", "web_search", "{}", "works")
+        val step = ExecutionStore.Step("step", "read", "web_search", "{}", "results found")
         val waiting = ExecutionStore.Task(id, "goal", "", TaskMachine.State.WAITING_FOR_APPROVAL, listOf(step))
         fun awaitText(expected: String) {
             val deadline = android.os.SystemClock.elapsedRealtime() + 7_000
@@ -274,7 +274,7 @@ class Phase2AcceptanceTest {
             ExecutionTasks.notify(context, waiting)
             awaitText("مهمة «goal» تنتظر موافقتك أو وجودك على الهاتف: read")
             val complete = waiting.copy(state = TaskMachine.State.COMPLETED, next = 1,
-                steps = listOf(step.copy(state = ExecutionStore.StepState.DONE, verified = true)))
+                steps = listOf(step.copy(state = ExecutionStore.StepState.DONE, verified = true, output = """{"results":[{"url":"https://example.org/proof"}]}""")))
             ExecutionTasks.notify(context, complete)
             awaitText("انتهت مهمة «goal» وتم التحقق من كل خطواتها.")
         } finally {

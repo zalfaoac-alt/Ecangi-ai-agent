@@ -32,10 +32,19 @@ class GeminiVisionClientTest {
         assertEquals(7_000L, testScheduler.currentTime)
     }
 
-    @Test fun stillBusyMovesToFallbackModel() = runTest {
+    @Test fun busyOrQuotaDoesNotResetTheBudgetOnAnotherModel() = runTest {
         val script = Script(listOf(503 to "", 503 to "", 503 to "", 429 to "", 200 to "ok"))
-        assertEquals("ok", client(script).generate("{}"))
-        assertEquals("gemini-flash-latest", script.models.last())
+        val failure = runCatching { client(script).generate("{}") }.exceptionOrNull()!!
+        assertEquals(org.ecangi.agent.iaaa.ProviderErrors.Kind.RATE_LIMIT,
+            org.ecangi.agent.iaaa.ProviderErrors.classify(failure).kind)
+        assertEquals(List(4) { "gemini-3.6-flash" }, script.models)
+    }
+
+    @Test fun theSameBudgetHoldsAcrossNetworkFailureAndAnExplicitlyMissingModel() = runTest {
+        val script = Script(listOf(UnknownHostException("fixture"), 503 to "", 404 to "", 503 to "", 503 to "", 200 to "ok"))
+        assertTrue(runCatching { client(script).generate("{}") }.isFailure)
+        assertEquals(listOf("gemini-3.6-flash", "gemini-3.6-flash", "gemini-3.6-flash",
+            "gemini-flash-latest", "gemini-flash-latest"), script.models)
     }
 
     @Test fun modelNotFoundUsesFallbackAndRemembersIt() = runTest {

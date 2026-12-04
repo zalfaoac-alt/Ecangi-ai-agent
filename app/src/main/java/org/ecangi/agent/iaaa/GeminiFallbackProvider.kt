@@ -4,12 +4,12 @@ import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.cleanv2.FilePickerHelper
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.IOException
+import org.ecangi.agent.iaaa.ProviderErrors.Kind
+import kotlin.coroutines.coroutineContext
 
 /**
- * When DeepSeek cannot answer (no connection to it, its servers fail, the balance is empty, the key is rejected),
- * the same conversation goes to Gemini — the key and host Eagle already uses for images — without tools, and
- * the answer says so. If Gemini fails too, the original DeepSeek error is reported unchanged.
+ * A configured Gemini can give a restricted text answer on eligible failures, never when a tool is
+ * required or credentials are denied. If Gemini fails, the original primary failure is preserved.
  */
 class GeminiFallbackProvider(
     val primary: LLMProvider,
@@ -71,26 +71,26 @@ class GeminiFallbackProvider(
             JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", text)))
 
         /**
-         * Pure: should this failure go to Gemini now? Balance/key problems: at once. Server errors and timeouts: only
-         * after DeepSeek was already retried [transientSoFar] times. No internet at all (Gemini cannot help) and
-         * Eagle's own bad requests: never.
+         * Billing and quota permit the existing configured text fallback. Server/timeout only after this
+         * request's primary retry budget, not after unrelated failures on another conversation or branch.
          */
-        fun fallsBack(e: Throwable, transientSoFar: Int = TRANSIENT_TRIES): Boolean = when {
-            e is CancellationException || e is java.net.UnknownHostException || e is java.net.ConnectException -> false
-            e is DeepSeekKeyMissing || Regex("HTTP (401|402|403|429)").containsMatchIn(e.message.orEmpty()) -> true
-            e is IOException && Regex("HTTP (400|404|422)").containsMatchIn(e.message.orEmpty()) -> false
-            e is IOException -> transientSoFar >= TRANSIENT_TRIES  // server errors, timeouts, broken streams
-            else -> false
+        fun fallsBack(e: Throwable, transientSoFar: Int = TRANSIENT_TRIES): Boolean {
+            val failure = ProviderErrors.classify(e)
+            if (failure.vendor == ProviderErrors.Vendor.GEMINI) return false
+            return when (failure.kind) {
+                Kind.BILLING, Kind.RATE_LIMIT -> true
+                Kind.SERVER, Kind.TIMEOUT -> transientSoFar >= TRANSIENT_TRIES
+                else -> false
+            }
         }
-        const val TRANSIENT_TRIES = 3
+        const val TRANSIENT_TRIES = ModelTransportRetry.MAX_RETRIES
     }
-    private var transient = 0
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn = try {
-        primary.complete(messages, tools, toolChoice).also { transient = 0 }
-    } catch (e: Throwable) {
-        if (e is IOException) transient++
-        if (!fallsBack(e, transient) || !geminiReady()) throw e
+        primary.complete(messages, tools, toolChoice)
+    } catch (e: Exception) {
+        val attempts = coroutineContext[ModelTransportRetry.Attempt]?.retries ?: 0
+        if (toolChoice == "required" || !fallsBack(e, attempts) || !geminiReady()) throw e
         val candidate = try { finishedCandidate(gemini(request(messages))) }
             catch (c: CancellationException) { throw c } catch (_: Exception) { throw e }
         if (candidate == null) throw e

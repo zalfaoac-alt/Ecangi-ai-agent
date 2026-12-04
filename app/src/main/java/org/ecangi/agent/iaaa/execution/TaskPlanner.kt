@@ -50,6 +50,7 @@ object TaskPlanner {
         appendLine("{\"goal\":\"...\",\"steps\":[{\"title\":\"short, in the owner's language\",\"tool\":\"tool_name\",\"args\":{...},\"check\":\"how we will know this step worked\"}]}")
         appendLine("At most ${ExecutionStore.MAX_STEPS} steps. Use only these tools:")
         offered.filterKeys { ExecutionPolicy.levelOf(it) != null }.forEach { (n, d) -> appendLine("- $n: ${d.take(160)}") }
+        appendLine("Use automatic checks only when they express the actual requirement: arithmetic_result or arithmetic.result=<number>, results found for web search, or file saved for text files. Keep any stricter requirement in check unchanged; unsupported checks require owner review and must not be weakened to gain verification.")
         append("Do not plan steps that send, call, delete or tap unless the owner's own words asked for them; those wait for his approval one by one.")
     }
 }

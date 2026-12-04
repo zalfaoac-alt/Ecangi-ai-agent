@@ -21,7 +21,15 @@ class TaskRunnerTest {
         val queue = ArrayDeque(results.toList())
         return { tool, _ -> calls += tool; queue.removeFirst() }
     }
-    private fun step(tool: String) = ExecutionStore.Step("id-$tool", "do $tool", tool, "{}", "works")
+    private fun step(tool: String): ExecutionStore.Step {
+        val (args, check) = when (tool) {
+            "web_search" -> "{}" to StepCheckPolicy.SEARCH
+            "arithmetic" -> """{"operation":"add","a":40,"b":2}""" to StepCheckPolicy.ARITHMETIC
+            "save_to_file" -> """{"filename":"a.txt","content":"hello"}""" to StepCheckPolicy.SAVE
+            else -> "{}" to "review the result manually"
+        }
+        return ExecutionStore.Step("id-$tool", "do $tool", tool, args, check)
+    }
     private fun queued(vararg tools: String): String {
         val t = store.create("goal", "owner words", tools.map(::step))
         store.apply(t.id, TaskMachine.Event.QUEUE); return t.id
@@ -30,7 +38,7 @@ class TaskRunnerTest {
     private fun approveShown(id: String, now: Long): Boolean =
         store.get(id)!!.current!!.let { TaskRunner.approve(store, id, now, it.id, ExecutionPolicy.stepHash(it)) }
     private val searchOk = true to """{"results":[{"url":"https://a.b"}]}"""
-    private val savedOk = true to """{"saved":true,"filename":"a.txt","bytes":12,"readBack":true}"""
+    private val savedOk = true to """{"saved":true,"filename":"a.txt","bytes":5,"readBack":true,"content_verified":true,"verification":"content","sha256":"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"}"""
 
     @Test fun readingStepsRunAloneAndTheTaskIsVerifiedAtTheEnd() = runBlocking {
         val id = queued("web_search", "arithmetic")
@@ -237,7 +245,10 @@ class TaskRunnerTest {
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
         approveShown(id, 5)
         assertNull(store.get(id)!!.approvedAt)                                   // only the call was approved
-        assertEquals(Outcome.STEP_DONE, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
+        // A simulated call timing out may already have happened. Continuing requires separate owner reconciliation,
+        // which must not count as approving the next operation.
+        assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "w", present, exec(false to "SocketTimeoutException: timeout")))
+        assertTrue(TaskRunner.resolveUnknown(store, id, happened = true, shown = store.get(id)!!.current!!))
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))   // the message asks on its own
         assertEquals(1, calls.size)
     }
@@ -252,7 +263,7 @@ class TaskRunnerTest {
     @Test fun aTaskPausedDuringItsFinalCheckFinishesAfterResume() = runBlocking {
         val id = queued("web_search")
         store.apply(id, TaskMachine.Event.START) { it.copy(lease = "w") }
-        store.apply(id, TaskMachine.Event.ALL_DONE) { it.copy(next = 1, steps = it.steps.map { s -> s.copy(state = ExecutionStore.StepState.DONE, verified = true) }) }
+        store.apply(id, TaskMachine.Event.ALL_DONE) { it.copy(next = 1, steps = it.steps.map { s -> s.copy(state = ExecutionStore.StepState.DONE, verified = true, output = searchOk.second) }) }
         store.apply(id, TaskMachine.Event.PAUSE); store.apply(id, TaskMachine.Event.RESUME)
         assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec()))
     }

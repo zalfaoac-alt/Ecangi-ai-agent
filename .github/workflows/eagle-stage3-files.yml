@@ -1,7 +1,7 @@
-name: Eagle Phase 3 Files (Android)
+name: Eagle Files and Research Acceptance (Android)
 on:
   push:
-    branches: ["phase8/stages1-4-closure-dot"]
+    branches: ["phase8/stages1-4-closure-dot", "phase8/stages1-4-assurance-dot"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,7 +24,7 @@ jobs:
           gradle-version: "8.9"
       - name: Grant KVM access
         run: sudo chmod a+rw /dev/kvm
-      - name: Run Phase 3 files acceptance on Android API ${{ matrix.api }}
+      - name: Run files and research acceptance on Android API ${{ matrix.api }}
         uses: ReactiveCircus/android-emulator-runner@v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -34,7 +34,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           disk-size: 4096M
-          script: gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.Stage3FilesAcceptanceTest,org.ecangi.agent.e2e.DocumentsAndroidTest --stacktrace
+          script: gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.Stage3FilesAcceptanceTest,org.ecangi.agent.e2e.DocumentsAndroidTest,org.ecangi.agent.e2e.Stage4ResearchAcceptanceTest --stacktrace
       - name: Require zero missing or skipped acceptance cases
         run: |
           python3 - <<'PY'
@@ -49,7 +49,9 @@ jobs:
                       "aMultiPagePdfDoesNotRepeatOffPageContent",
                       "androidReadsAnExcelNamespacePrefixWithoutLosingCells",
                       "androidOcrDisclosesClippingAndResumesOnASeparateTurn",
-                      "androidPdfVerificationRejectsDifferentUnitsInRealFiles"}
+                      "androidPdfVerificationRejectsDifferentUnitsInRealFiles",
+                      "androidEncryptedResearchResumeUsesRetainedEvidenceWithoutRepeatingReads",
+                      "androidTemporaryTurnDoesNotWriteAResearchCheckpoint"}
           observed = set()
           for file in pathlib.Path("app/build/outputs/androidTest-results/connected").rglob("*.xml"):
               for c in ET.parse(file).getroot().iter("testcase"):
@@ -58,7 +60,7 @@ jobs:
                   assert n not in observed and not any(x.tag in {"failure","error","skipped"} for x in c), n
                   observed.add(n)
           assert observed == expected, f"Missing: {expected-observed}"
-          print(f"Phase 3 files Android acceptance: {len(observed)} passed, 0 failed, 0 skipped")
+          print(f"Files and research Android acceptance: {len(observed)} passed, 0 failed, 0 skipped")
           PY
       - uses: actions/upload-artifact@v4
         if: always()

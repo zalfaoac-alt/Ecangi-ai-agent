@@ -6,7 +6,7 @@ import org.junit.Test
 
 class ExecutionTasksTest {
     private fun t(state: State, retryAt: Long? = null) = ExecutionStore.Task("t$state$retryAt", "قارن التلفونات", "o", state,
-        listOf(ExecutionStore.Step("s", "ابحث", "web_search", "{}", "c")), retryAt = retryAt)
+        listOf(ExecutionStore.Step("s", "ابحث", "web_search", "{}", StepCheckPolicy.SEARCH)), retryAt = retryAt)
 
     @Test fun cancellationOfATaskWithDependenciesDoesNotInventTheReason() {
         val task = ExecutionStore.Task("after", "synthetic", "owner", TaskMachine.State.CANCELLED,
@@ -32,7 +32,8 @@ class ExecutionTasksTest {
 
     @Test fun heIsToldWhatNeedsHimAndWhatFinished() {
         assertTrue(ExecutionTasks.message(t(State.WAITING_FOR_APPROVAL))!!.contains("تنتظر موافقتك أو وجودك على الهاتف: ابحث"))
-        val verified = t(State.COMPLETED).let { it.copy(steps = it.steps.map { s -> s.copy(state = ExecutionStore.StepState.DONE, verified = true) }) }
+        val verified = t(State.COMPLETED).let { it.copy(steps = it.steps.map { s -> s.copy(state = ExecutionStore.StepState.DONE, verified = true,
+            output = """{"results":[{"url":"https://example.org/proof"}]}""") }) }
         assertTrue(ExecutionTasks.message(verified)!!.contains("تم التحقق"))
         assertTrue(ExecutionTasks.message(t(State.AWAITING_CONFIRMATION))!!.contains("تنتظر تأكيدك"))   // never "complete" without proof
         assertTrue(ExecutionTasks.message(t(State.FAILED))!!.contains("0 من 1"))

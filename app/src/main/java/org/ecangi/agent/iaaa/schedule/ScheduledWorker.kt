@@ -19,6 +19,9 @@ import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.DenyAllAuthorizations
 import org.ecangi.agent.iaaa.MemoryProvider
+import org.ecangi.agent.iaaa.ProviderErrors
+import org.ecangi.agent.iaaa.ProviderFailure
+import org.ecangi.agent.iaaa.ToolLimitEnding
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import java.io.File
 import java.time.LocalDateTime
@@ -49,6 +52,10 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
     }
 
     companion object {
+        internal fun canRetryProvider(kind: ProviderErrors.Kind?, previousStatus: String): Boolean =
+            previousStatus != "retrying" && kind in setOf(ProviderErrors.Kind.DNS, ProviderErrors.Kind.CONNECTION,
+                ProviderErrors.Kind.TIMEOUT, ProviderErrors.Kind.TRANSPORT, ProviderErrors.Kind.SERVER)
+
         private const val ID = "schedule_id"
         private const val CHANNEL = "eagle_reminders"
 
@@ -143,19 +150,23 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             return Result.success()
         }
         try {
-            var failed = false
+            var failure: ProviderErrors.Kind? = null
             val answer = try {
                 val memory = MemoryProvider.getOrInit { File(ctx.filesDir, "sovereign_memory.json") }
                 val reply = kotlinx.coroutines.withContext(PhoneIntents.Unattended) {
                     org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, DenyAllAuthorizations(), e.text, emptyList())
                 }
+                failure = reply.providerFailure?.kind
                 org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { "تعذّر الرد ($it)" }, question = e.text).message.content
             } catch (c: CancellationException) { return Result.success() }  // the owner pressed Stop: no false error notice
-            catch (t: Throwable) { failed = true; "تعذّر تنفيذ المهمة: " + t.javaClass.simpleName }
-            val retry = failed && e.lastStatus != "retrying"  // one retry in 15 minutes (network back, model back)
+            catch (t: Exception) {
+                failure = ProviderErrors.classify(t).kind
+                ProviderFailure.presentation(t, ToolLimitEnding.languageOf(e.text)) ?: "تعذّر تنفيذ المهمة."
+            }
+            val retry = canRetryProvider(failure, e.lastStatus)
             val shown = if (retry) true else notify(ctx, e.id, "Eagle — " + e.text.take(60), answer)
             s.update(e.id) { it.copy(lastRun = stamp, lastResult = answer.take(4000), missed = it.missed || !shown,
-                lastStatus = when { retry -> "retrying"; failed -> "failed"; !shown -> "not_shown"; else -> "ok" },
+                lastStatus = when { retry -> "retrying"; failure != null -> "failed"; !shown -> "not_shown"; else -> "ok" },
                 retryAt = if (retry) LocalDateTime.now().plusMinutes(15).toString().take(16) else "") }
         } finally {
             runCatching { s.get(e.id) }.getOrNull()?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }  // tomorrow's run, whatever happened today

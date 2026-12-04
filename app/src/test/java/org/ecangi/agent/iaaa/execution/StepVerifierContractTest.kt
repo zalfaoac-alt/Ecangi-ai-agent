@@ -55,7 +55,7 @@ class StepVerifierContractTest {
 
     /** Audit B03: a plan with one failed step is never proven, even when another step was verified. */
     @Test fun aFailedStepBlocksProofOfThePlan() {
-        val proved = ExecutionStore.Step("a", "read", "web_search", "{}", "works", state = ExecutionStore.StepState.DONE, verified = true)
+        val proved = ExecutionStore.Step("a", "read", "web_search", "{}", StepCheckPolicy.SEARCH, state = ExecutionStore.StepState.DONE, verified = true, output = """{"results":[{"url":"https://example.org/proof"}]}""")
         val failed = ExecutionStore.Step("b", "save", "save_to_file", "{}", "works", state = ExecutionStore.StepState.FAILED)
         val plan = ExecutionStore.Task("t", "goal", "", TaskMachine.State.RUNNING, listOf(proved, failed))
         assertFalse(StepVerifier.allVerified(plan))

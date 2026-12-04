@@ -61,4 +61,22 @@ class SendPlanTest {
         assertEquals("Analyse the image", SendPlan.defaultPrompt("a.jpg", "en"))
         assertEquals("Lis le fichier et résume-le", SendPlan.defaultPrompt("cv.pdf", "fr"))
     }
+    @Test fun onlySamePersistentUserBubbleSharesResearchIdentityWithItsRetry() {
+        val bubble = ChatMessage("user", "synthetic research", 314L)
+        val retry = SendPlan.retry(history + bubble, SendPlan.Failed(bubble, null))
+        val identity = ResearchTurnIdentity.of("chat-a", retry, privateTurn = false)[ResearchTurnIdentity]
+        assertEquals("chat-a", identity?.sessionId)
+        assertEquals("314", identity?.turnId)
+        assertNull(ResearchTurnIdentity.of("chat-a", retry, privateTurn = true)[ResearchTurnIdentity])
+        assertNull(ResearchTurnIdentity.of("", retry, privateTurn = false)[ResearchTurnIdentity])
+        val other = ResearchTurnIdentity.of("chat-b", retry, privateTurn = false)[ResearchTurnIdentity]
+        assertNotEquals(identity?.sessionId, other?.sessionId)
+    }
+
+    @Test fun researchResumeDoesNotSayTheOriginalRequestWasNotSent() {
+        val q = "استئناف البحث"
+        assertEquals("استئناف البحث", SendPlan.researchResumeLabel(q))
+        assertNotEquals(SendPlan.notSentLabel(q), SendPlan.researchPausedLabel(q))
+    }
+
 }

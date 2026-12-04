@@ -2,42 +2,42 @@ package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.iaaa.ProviderErrors.Kind
 import org.json.JSONArray
-import java.io.IOException
-import java.net.ConnectException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 object ModelTransportRetry {
     /** Mobile DNS and connection failures often clear within seconds, so they get longer waits. */
     val NETWORK_DELAYS = listOf(1_000L, 3_000L, 6_000L)
+    const val MAX_RETRIES = 3
     private val SHORT_DELAYS = listOf(350L, 700L)
-    private val NEVER_RETRY = Regex("HTTP (400|401|402|403|404|422|429)")
-    private val SERVER_ERROR = Regex("HTTP 5\\d\\d")
+    private val slowNetwork = setOf(Kind.DNS, Kind.CONNECTION, Kind.TIMEOUT, Kind.SERVER)
 
-    /** True for failures caused by the network or a busy server, not by the request itself. */
-    fun isNetwork(e: Throwable): Boolean = e is UnknownHostException || e is ConnectException ||
-        e is SocketTimeoutException || SERVER_ERROR.containsMatchIn(e.message.orEmpty())
+    /** One attempt counter per coroutine request, never a count shared by unrelated model calls. */
+    internal class Attempt(val retries: Int) : AbstractCoroutineContextElement(Attempt) {
+        companion object Key : CoroutineContext.Key<Attempt>
+    }
 
-    /**
-     * Retry transient transport errors; cancellation (Stop) and request errors are not retried.
-     * Network failures wait 1 s, 3 s, 6 s; other I/O failures keep the earlier short waits.
-     * Every wait is a cancellable delay, so Stop ends the request immediately.
-     */
+    fun isNetwork(error: Throwable): Boolean = ProviderErrors.classify(error).kind in slowNetwork
+
     suspend fun complete(provider: LLMProvider, messages: JSONArray, definitions: JSONArray, choice: String,
                          networkDelays: List<Long> = NETWORK_DELAYS): ModelTurn {
-        var attempt = 0
+        var retries = 0
         while (true) {
             try {
-                return provider.complete(messages, definitions, choice)
+                return withContext(Attempt(retries)) { provider.complete(messages, definitions, choice) }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: IOException) {
-                if (NEVER_RETRY.containsMatchIn(e.message.orEmpty())) throw e
-                val delays = if (isNetwork(e)) networkDelays else SHORT_DELAYS
-                if (attempt >= delays.size) throw e
-                delay(delays[attempt])
-                attempt++
+            } catch (e: Exception) {
+                val delays = when (ProviderErrors.classify(e).kind) {
+                    in slowNetwork -> networkDelays
+                    Kind.TRANSPORT -> SHORT_DELAYS
+                    else -> throw e
+                }
+                if (retries >= MAX_RETRIES || retries >= delays.size) throw e
+                delay(delays[retries++])
             }
         }
     }

@@ -1,5 +1,4 @@
 package org.ecangi.agent.cleanv2
-
 import android.content.Context
 import org.ecangi.agent.GroqKeyStore
 import java.io.File
@@ -23,23 +22,19 @@ import org.ecangi.agent.iaaa.screen.*
 import org.ecangi.agent.iaaa.tools.*
 import org.json.JSONArray
 import org.json.JSONObject
-
 /** One chat turn: tools, capability-aware system prompt, the model run, and how the reply is shown. */
 object ChatTurn {
     /** Stored for old-format checked answers; VerificationCodec cannot read it, so labels never vanish. */
     const val LEGACY_VERIFICATION = "legacy-lines"
-
     data class Reply(
         val message: ChatMessage,
         val lines: List<AnswerSourceFlow.Line>?,
         val cited: CitedAnswerVerifier.Result?
     )
-
     fun systemMessages(tools: List<Pair<String, String>>, modules: List<String>,
                        today: String, zone: String): JSONArray =
         JSONArray().put(JSONObject().put("role", "system")
             .put("content", ChatPrompts.system(CapabilityManifest.build(tools, modules), today, zone)))
-
     /** Historical evidence is context only, never a current-request citation. */
     internal fun historyContext(previous: List<ChatMessage>, sourceUrls: Map<String, String>): List<Pair<String, String>> =
         previous.map { message ->
@@ -65,12 +60,10 @@ object ChatTurn {
                 message.role to (metadata.toString() + "\n" + message.content)
             }
         }
-
     /** One request; the owner's floating Stop cancels it wherever it is. */
     suspend fun run(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String,
         previous: List<ChatMessage>): AgentAnswer = ScreenPolicy.stoppable { kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty()) + org.ecangi.agent.iaaa.understanding.RequestUnderstanding.TurnScope(prompt)) {
-            runTurn(context, memory, approvals, prompt, previous).also { answer -> org.ecangi.agent.iaaa.understanding.RequestUnderstanding.let { u -> if (kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null && u.allowsMemoryLearning(u.cached(prompt), ActionPolicy.userQuestion(prompt))) org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prompt, previous, answer) } } } }
-
+            runTurn(context, memory, approvals, prompt, previous).also { answer -> org.ecangi.agent.iaaa.understanding.RequestUnderstanding.let { u -> if (answer.providerFailure == null && kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null && u.allowsMemoryLearning(u.cached(prompt), ActionPolicy.userQuestion(prompt))) org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prompt, previous, answer) } } } }
     private suspend fun runTurn(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String, previous: List<ChatMessage>): AgentAnswer {
         val arithmetic = ArithmeticNativeTool()
         val web = WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() })
@@ -90,16 +83,25 @@ object ChatTurn {
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id)))).let { kotlin.coroutines.coroutineContext[VoiceResponse.Preference]?.attach(it) ?: it }
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
-        // A new request never lifts the owner's Stop: only «فعّل الخدمة» or a long press on ▶ does (EnableService).
         val question = ActionPolicy.userQuestion(prompt)
-        if (org.ecangi.agent.iaaa.understanding.RequestUnderstanding.let { u -> u.deepResearch(u.prepare(ModelProviderFactory.createPlanner(context), prompt, historyContext(previous, emptyMap()), org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context).map { it.text }), prompt) }) {
-            val deep = try { DeepResearchEngine(provider, web, readWeb, preferOriginal = ::preferOriginal,
-                exa = ExaPages({ GroqKeyStore(context, "exa").read() }, SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext)))).run(question, system) }
+        val understanding = org.ecangi.agent.iaaa.understanding.RequestUnderstanding
+        val identity = kotlin.coroutines.coroutineContext[ResearchTurnIdentity]
+        val privateResearch = kotlin.coroutines.coroutineContext[TemporaryChat.Key] != null || prompt.startsWith(ActionPolicy.QUESTION_PREFIX) || ActionPolicy.ownerForbidsPersistence(question)
+        val checkpoint = org.ecangi.agent.iaaa.research.ResearchCheckpoint.forTurn(context.filesDir, identity?.sessionId, identity?.turnId, privateResearch)
+        val resuming = checkpoint?.hasSaved() == true
+        val plan = if (resuming) null else understanding.prepare(ModelProviderFactory.createPlanner(context), prompt,
+            historyContext(previous, emptyMap()), org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context).map { it.text })
+        if (resuming || understanding.deepResearch(plan, prompt)) {
+            val engine = DeepResearchEngine(provider, web, readWeb, preferOriginal = ::preferOriginal,
+                exa = ExaPages({ GroqKeyStore(context, "exa").read() }, SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext))),
+                checkpoint = checkpoint?.takeIf { understanding.allowsMemoryLearning(plan, question) })
+            val deep = try { engine.run(question, system) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             if (deep != null) {
                 SelfObservation.observe(improvementLog, question, deep, backedShare(deep.text, deep.toolResults), prompt)
                 return deep
             }
+            if (resuming || engine.resumePending) throw ResearchPaused(checkpoint?.hasSaved() == true)
         }
         val answer = try { NativeToolOrchestrator(
             provider,
@@ -153,14 +155,12 @@ object ChatTurn {
         return "\nPages read in this request (cite them with these sourceIds):\n" +
             pages.joinToString("\n") { "- sourceId ${it.first}: ${it.second}" }
     }
-
     /** The app's reviewer: citation revision, plus the independent critic for long research reports (R1). */
     fun reviewerFor(provider: LLMProvider, question: String): suspend (String, List<ToolExecutionRecord>) -> String? = { text, records ->
         listOfNotNull(org.ecangi.agent.iaaa.cite.TranslationRequest.let { t -> if (t.isRequest(question) && t.target(question) != null) t.review(question, text) else review(text, records) },
             if (org.ecangi.agent.iaaa.understanding.RequestUnderstanding.let { u -> u.deepResearch(u.cached(question), question) }) deepCritique(provider, text, records) else null, org.ecangi.agent.iaaa.cognitive.AnswerQuality.review(question, text))
             .takeIf { it.isNotEmpty() }?.joinToString("\n\n")
     }
-
     private suspend fun deepCritique(provider: LLMProvider, text: String, records: List<ToolExecutionRecord>): String? {
         val parsed = AnswerEnvelopeParser.parse(text) as? AnswerEnvelopeParser.Parsed.Ok ?: return null
         val result = (assemble(text, records, AnswerSourceFlow().sessionSources(records))

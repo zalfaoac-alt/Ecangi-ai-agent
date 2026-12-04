@@ -7,7 +7,7 @@ import org.junit.Test
 class TaskOrderTest {
     private fun t(id: String, state: State = State.QUEUED, priority: Int = TaskOrder.NORMAL, deps: List<String> = emptyList(),
                   deadline: Long? = null, created: Long = 0) =
-        ExecutionStore.Task(id, "g", "o", state, emptyList(), created = created, priority = priority, dependsOn = deps, deadline = deadline)
+        ExecutionStore.Task(id, "g", "o", state, listOf(ExecutionStore.Step("step", "search", "web_search", "{}", StepCheckPolicy.SEARCH, state = ExecutionStore.StepState.DONE, verified = true, output = """{"results":[{"url":"https://example.org/proof"}]}""")), created = created, priority = priority, dependsOn = deps, deadline = deadline)
 
     @Test fun aTaskWaitsUntilEveryTaskBeforeItIsDone() {
         val a = t("a", State.RUNNING); val b = t("b", deps = listOf("a"))
