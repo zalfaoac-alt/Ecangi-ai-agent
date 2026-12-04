@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.execution
 
+import org.ecangi.agent.iaaa.photos.PhotoMoveReceipt
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.ecangi.agent.iaaa.execution.TaskRunner.Outcome
@@ -184,7 +185,7 @@ class TaskRunnerTest {
         val id = queued("photos_move")
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
         assertTrue(TaskRunner.approve(store, id, now = 5))
-        val out = TaskRunner.advance(store, id, "w", present, exec(true to """{"moved":1,"requested":3,"album":"Trip"}"""))
+        val out = TaskRunner.advance(store, id, "w", present, exec(true to PhotoMoveReceipt.Batch(3, 1, 0, 2).json("Trip")))
         val t = store.get(id)!!
         assertEquals(ExecutionStore.StepState.PARTIAL, t.steps[0].state); assertEquals(false, t.steps[0].verified)
         assertEquals(Outcome.FAILED, out); assertTrue(StepVerifier.report(t).contains("◐ 1."))
@@ -195,8 +196,29 @@ class TaskRunnerTest {
         val id = queued("photos_move", "web_search")
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
         assertTrue(TaskRunner.approve(store, id, now = 5))
-        assertEquals(Outcome.FAILED, TaskRunner.advance(store, id, "w", present, exec(true to """{"moved":2,"requested":5}""")))
+        assertEquals(Outcome.FAILED, TaskRunner.advance(store, id, "w", present, exec(true to PhotoMoveReceipt.Batch(5, 2, 0, 3).json("Trip"))))
+        assertEquals(ExecutionStore.StepState.PARTIAL, store.get(id)!!.steps[0].state)
         assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "w", present, exec(searchOk)))
         assertEquals(ExecutionStore.StepState.PENDING, store.get(id)!!.steps[1].state)
+    }
+
+    @Test fun anOldPhotoMoveReceiptCannotAdvanceOrReplayAWrite() = runBlocking {
+        val id = queued("photos_move", "web_search")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, now = 5))
+        val result = """{"moved":2,"requested":5,"album":"Trip"}"""
+        assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "w", present, exec(true to result)))
+        val task = store.get(id)!!
+        assertEquals(ExecutionStore.StepState.OUTCOME_UNKNOWN, task.steps[0].state)
+        assertNull(task.steps[0].verified)
+        assertNull(task.steps[0].approvedAt)
+        assertNull(task.approvedAt)
+        assertEquals("", task.approvedPlan)
+        assertEquals(ExecutionStore.StepState.PENDING, task.steps[1].state)
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "w", present, exec(searchOk)))
+        assertEquals(1, store.get(id)!!.steps[0].attempts)
+        assertTrue(TaskRunner.resolveUnknown(store, id, happened = false))
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        assertEquals(listOf("photos_move"), calls)
     }
 }

@@ -52,6 +52,10 @@ object TaskRunner {
         } catch (e: Exception) { false to "TOOL_FAILED:${e.javaClass.simpleName}: ${e.message.orEmpty()}" }
 
         val verdict = StepVerifier.verify(step.tool, success, output)
+        if (verdict.status == StepVerifier.Status.UNCONFIRMED) {
+            interrupted(store, id, step, workerId, verdict.reason)
+            return Outcome.UNKNOWN
+        }
         if (verdict.ok) {
             val last = started.next + 1 >= started.steps.size
             store.apply(id, if (verdict.status == StepVerifier.Status.PARTIAL) Event.GIVE_UP else if (last) Event.ALL_DONE else Event.STEP_DONE, verdict.reason, guard = { it.lease == workerId }) { t ->
@@ -124,8 +128,12 @@ object TaskRunner {
     private fun interrupted(store: ExecutionStore, id: String, step: ExecutionStore.Step, holder: String?, why: String) {
         if (!ExecutionPolicy.consequential(step.tool))
             store.apply(id, Event.LEASE_LOST, why, guard = { it.lease == holder }) { t -> t.copy(lease = null, steps = reset(t)) }
-        else store.apply(id, Event.UNCERTAIN, why, guard = { it.lease == holder }) { t -> t.copy(lease = null, steps = t.steps.mapIndexed { i, s ->
-            if (i == t.next) s.copy(state = StepState.OUTCOME_UNKNOWN, approvedAt = null, approvedHash = "") else s }) }
+        else store.apply(id, Event.UNCERTAIN, why, guard = { it.lease == holder }) { t ->
+            val revokePlan = ExecutionPolicy.levelOf(step.tool) == ExecutionPolicy.Level.REVERSIBLE
+            t.copy(lease = null, approvedAt = if (revokePlan) null else t.approvedAt,
+                approvedPlan = if (revokePlan) "" else t.approvedPlan, steps = t.steps.mapIndexed { i, s ->
+                    if (i == t.next) s.copy(state = StepState.OUTCOME_UNKNOWN, approvedAt = null, approvedHash = "") else s })
+        }
             ?.let { store.note(id, "report") { it.copy(report = StepVerifier.report(it)) } }
     }
 

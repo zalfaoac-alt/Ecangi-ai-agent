@@ -10,12 +10,12 @@ import org.ecangi.agent.iaaa.photos.PhotoMoveReceipt
  * ones for the tools whose success can be read from the output. The final report says which steps were verified.
  */
 object StepVerifier {
-    /** VERIFIED = the output proves the result; EXECUTED = the tool ran and reported no error, without proof; FAILED. */
+    /** VERIFIED = the output proves the result; EXECUTED = the tool ran and reported no error, without proof. UNCONFIRMED = possible effect, hold for owner confirmation. */
     /** PARTIAL (audit T5-005): only part of what was asked was done ("N of M") — not verified, never retried on its own. */
-    enum class Status { VERIFIED, EXECUTED, PARTIAL, FAILED }
+    enum class Status { VERIFIED, EXECUTED, PARTIAL, UNCONFIRMED, FAILED }
     data class Verdict(val status: Status, val reason: String) {
         constructor(ok: Boolean, reason: String) : this(if (ok) Status.VERIFIED else Status.FAILED, reason)
-        val ok get() = status != Status.FAILED
+        val ok get() = status != Status.FAILED && status != Status.UNCONFIRMED
         val verified get() = status == Status.VERIFIED
     }
 
@@ -50,12 +50,15 @@ object StepVerifier {
     }
 
     private fun photoMove(json: JSONObject?): Verdict {
-        val result = PhotoMoveReceipt.parse(json) ?: return Verdict(false, "no per-item destination readback")
+        if (json?.has("error") == true || json?.opt("ok") == false)
+            return Verdict(false, "the move tool reported an error")
+        val result = PhotoMoveReceipt.parse(json)
+            ?: return Verdict(Status.UNCONFIRMED, "no per-item destination readback")
         val checked = result.moved + result.alreadyThere
         return when {
             checked == result.requested -> ok("all destination locations read back")
             checked > 0 -> Verdict(Status.PARTIAL, "only $checked of ${result.requested} confirmed in destination")
-            else -> Verdict(false, "destination is not confirmed")
+            else -> Verdict(Status.UNCONFIRMED, "destination is not confirmed")
         }
     }
 

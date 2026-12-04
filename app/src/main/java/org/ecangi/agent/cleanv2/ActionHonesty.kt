@@ -54,7 +54,7 @@ object ActionHonesty {
         .filter { it.status != Status.VERIFIED }
         .distinctBy { it.tool to it.status }
 
-    data class Check(val text: String, val contradicts: Boolean)
+    data class Check(val text: String, val contradicts: Boolean, val outcomeUnconfirmed: Boolean = false)
 
     /** [asked] = his words asked for an action (so a bare "done" with no action is a false claim). */
     fun check(records: List<ToolExecutionRecord>, answer: String, lang: String, asked: Boolean): Check? {
@@ -67,12 +67,13 @@ object ActionHonesty {
         val missing = if (!actionContext) emptyList() else claimedKinds(answer).filter { k -> of(k).none { it == Status.VERIFIED } }
         val lines = mutableListOf<String>()
         if (claimed && asked && actions.isEmpty()) lines += noAction(lang)
-        else missing.forEach { k -> lines += if (of(k).any { it == Status.EXECUTED }) unprovenKind(k, lang) else noKind(k, lang) }
-        val items = unproven(records).filter { it.status == Status.FAILED || it.status == Status.PARTIAL || claimed }
+        else missing.forEach { k -> lines += if (of(k).any { it == Status.EXECUTED || it == Status.UNCONFIRMED }) unprovenKind(k, lang) else noKind(k, lang) }
+        val items = unproven(records).filter { it.status == Status.FAILED || it.status == Status.PARTIAL || it.status == Status.UNCONFIRMED || claimed }
         items.forEach { lines += line(it, lang) }
         if (lines.isEmpty()) return null
         return Check(lines.joinToString("\n", prefix = header(lang) + "\n"),
-            contradicts = lines.size > items.size || (claimed && items.any { it.status == Status.FAILED || it.status == Status.PARTIAL }))
+            contradicts = lines.size > items.size || (claimed && items.any { it.status == Status.FAILED || it.status == Status.PARTIAL || it.status == Status.UNCONFIRMED }),
+            outcomeUnconfirmed = items.any { it.status == Status.UNCONFIRMED })
     }
 
     private fun what(k: Kind) = when (k) { Kind.SEND -> listOf("إرسال", "sent", "envoi"); Kind.SAVE -> listOf("حفظ", "saved", "enregistrement")
@@ -113,6 +114,11 @@ object ActionHonesty {
         Status.FAILED -> when (lang) {
             "ar" -> "✗ لم يتمّ «${i.tool}» — ${i.reason}"; "fr" -> "✗ « ${i.tool} » n'a pas abouti — ${i.reason}"
             else -> "✗ «${i.tool}» did not succeed — ${i.reason}" }
+        Status.UNCONFIRMED -> when (lang) {
+            "ar" -> "? لم أتمكن من التحقق من نتيجة «${i.tool}». تحقّق من مكان الصور قبل إعادة المحاولة."
+            "fr" -> "? Résultat de « ${i.tool} » non confirmé. Vérifiez l’emplacement avant de réessayer."
+            else -> "? «${i.tool}» outcome unconfirmed: ${i.reason}. Check the destination before retrying."
+        }
         Status.PARTIAL -> when (lang) {
             "ar" -> "◐ «${i.tool}» تمّ جزئياً فقط — ${i.reason}"; "fr" -> "◐ « ${i.tool} » partiellement — ${i.reason}"
             else -> "◐ «${i.tool}» only partly done — ${i.reason}" }
@@ -123,9 +129,16 @@ object ActionHonesty {
     }
 
     /** Re-audit R-T5-02: the model's wording stays visible (nothing is silently rewritten) but is marked as unchecked. */
-    private fun before(lang: String) = when (lang) {
+    private fun before(lang: String, unconfirmed: Boolean): String {
+        if (unconfirmed) return when (lang) {
+            "ar" -> "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):"
+            "fr" -> "— Texte écrit avant la vérification (résultat non confirmé) :"
+            else -> "— What Eagle wrote before the check (outcome not confirmed):"
+        }
+        return when (lang) {
         "ar" -> "— ما كتبه إيجل قبل التحقق (فيه ما لا يطابق ما جرى):"; "fr" -> "— Texte écrit avant la vérification (contient une affirmation inexacte) :"
         else -> "— What Eagle wrote before the check (contains a claim that did not happen):"
+        }
     }
 
     /** Adds the status where the answer is drawn (plain text, cited view, legacy lines): first when it contradicts. */
@@ -133,12 +146,12 @@ object ActionHonesty {
         val lang = ToolLimitEnding.languageOf(question.ifBlank { reply.message.content })
         val c = check(records, reply.message.content, lang, asked = PhoneIntents.anyAction(question)) ?: return reply
         val seg = CitedAnswerVerifier.Segment(c.text, CitedAnswerVerifier.Status.PLAIN, emptyList(), null)
-        val label = CitedAnswerVerifier.Segment(before(lang), CitedAnswerVerifier.Status.PLAIN, emptyList(), null)
+        val label = CitedAnswerVerifier.Segment(before(lang, c.outcomeUnconfirmed), CitedAnswerVerifier.Status.PLAIN, emptyList(), null)
         val cited = reply.cited?.let { it.copy(segments = if (c.contradicts) listOf(seg, label) + it.segments else it.segments + seg) }
         val line = AnswerSourceFlow.Line(c.text, AnswerSourceFlow.Status.UNVERIFIED, type = "action")
         val body = reply.message.content.trim()
         return reply.copy(
-            message = reply.message.copy(content = if (c.contradicts) c.text + "\n\n" + before(lang) + "\n" + body else body + "\n\n" + c.text,
+            message = reply.message.copy(content = if (c.contradicts) c.text + "\n\n" + before(lang, c.outcomeUnconfirmed) + "\n" + body else body + "\n\n" + c.text,
                 verification = if (cited != null) VerificationCodec.encode(cited) else reply.message.verification),
             lines = reply.lines?.let { if (c.contradicts) listOf(line) + it else it + line },
             cited = cited)

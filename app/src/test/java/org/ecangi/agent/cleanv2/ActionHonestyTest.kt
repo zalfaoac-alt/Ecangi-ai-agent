@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2
 
+import org.ecangi.agent.iaaa.photos.PhotoMoveReceipt
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.junit.Assert.assertEquals
@@ -91,8 +92,18 @@ class ActionHonestyTest {
 
     /** GPT audit T5-005: a partial action is always shown. */
     @Test fun aPartialActionIsShown() {
-        val f = ActionHonesty.footer(listOf(rec("photos_move", true, """{"moved":1,"requested":100}""")), "Here you go", "en")!!
+        val receipt = PhotoMoveReceipt.Batch(100, 1, 0, 99).json("Trip")
+        val f = ActionHonesty.footer(listOf(rec("photos_move", true, receipt)), "Here you go", "en")!!
         assertTrue(f.contains("only partly done")); assertTrue(f.contains("1 of 100"))
+    }
+
+    @Test fun legacyPhotoMoveCounterDoesNotClaimVerifiedOrPartlyDone() {
+        val old = rec("photos_move", true, """{"moved":1,"requested":100}""")
+        val notice = ActionHonesty.footer(listOf(old), "I moved the photos.", "en")!!
+        assertFalse(notice.contains("only partly done"))
+        assertTrue(notice.contains("no per-item destination readback"))
+        assertFalse(notice.contains("no such action succeeded"))
+        assertTrue(notice.contains("outcome unconfirmed"))
     }
 
     /** Re-audit R-T5-01: "saved and sent" with only a save — the send claim is caught. */
