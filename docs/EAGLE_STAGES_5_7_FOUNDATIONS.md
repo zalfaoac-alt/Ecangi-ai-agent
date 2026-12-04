@@ -15,6 +15,10 @@ Reference: [Android WorkManager unique work and chain semantics](https://develop
 ## Stage 7 (narrow E01/E04/F16 foundation)
 Explicit memories and their trash publish in-memory state only after each corresponding store write. A backup predecessor must validate as an entry list before it is used, and a corrupt store cannot become a new empty store. A failed previous-copy publication does not overwrite a valid primary; a recovered previous copy is kept. Existing encrypted bytes and KeyStore use remain in place; a removed or invalid key is not replaced by plain text. Android acceptance uses a disposable private folder and the emulator's actual Keystore.
 
+Recovery from the predecessor is disclosed as potentially missing newer changes. Emptying the local trash clears both of its automatic generations, not separately retained exports or quarantine artifacts. Local resource checks run on a clock; only actual network errors wait for connectivity.
+
 These are single-store guarantees, not a transactional claim across facts, chats, projects, trash and external backups. E02 multi-store atomicity, E03 verified generation/manifest before any SAF publication, E05 broader state/error disclosures and E06 full clean restore remain separate work.
 
 Reference: [Android AtomicFile write/rename and locking contract](https://developer.android.com/reference/androidx/core/util/AtomicFile). This project uses a same-directory flushed temporary file and atomic rename rather than adding another storage dependency. It uses its own lock because atomic replacement alone does not serialize writers. [SQLite atomic commit](https://www.sqlite.org/atomiccommit.html) is the comparison for a future multi-store transaction design, not something this branch introduces.
+
+Known carry-over before release: a rollback of the shared task store to its older generation may require reconciliation of previously attempted consequential operations. This branch does not change that shared task policy.

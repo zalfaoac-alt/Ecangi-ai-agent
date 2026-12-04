@@ -53,8 +53,11 @@ object ExecutionTasks {
             .minOfOrNull { ((it.retryAt ?: now) - now).coerceAtLeast(0) }
         val deadline = tasks.filter { !it.state.terminal && it.deadline != null && it.deadline > now }
             .minOfOrNull { it.deadline!! - now }
-        val resource = if (live.any { it.state == State.WAITING_FOR_RESOURCE }) Wake(RESOURCE_WAIT, true) else null
-        return listOfNotNull(listOfNotNull(retry, stale, deadline).minOrNull()?.let { Wake(it, false) }, resource)
+        val waiting = live.filter { it.state == State.WAITING_FOR_RESOURCE }
+        val (online, local) = waiting.partition { RetryPolicy.requiresNetwork(it.current?.output.orEmpty()) }
+        val localDue = local.minOfOrNull { (it.updated + RetryPolicy.RECHECK_MILLIS - now).coerceAtLeast(0) }
+        val networkWake = if (online.isNotEmpty()) Wake(RESOURCE_WAIT, true) else null
+        return listOfNotNull(listOfNotNull(retry, stale, deadline, localDue).minOrNull()?.let { Wake(it, false) }, networkWake)
     }
 
     fun nextWake(tasks: List<ExecutionStore.Task>, now: Long): Wake? =

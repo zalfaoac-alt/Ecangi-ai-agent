@@ -25,8 +25,10 @@ object RetryPolicy {
 
     /** Audit P8-007: a task waiting for the network resumes only when the network is back; one waiting for something
      *  else is not woken by the network, it is simply tried again after [RECHECK_MILLIS] (waits never use up tries). */
+    internal fun requiresNetwork(lastError: String): Boolean = NETWORK.containsMatchIn(lastError)
+
     fun resourceBack(lastError: String, networkUp: Boolean, waitedMillis: Long): Boolean =
-        if (NETWORK.containsMatchIn(lastError)) networkUp else waitedMillis >= RECHECK_MILLIS
+        if (requiresNetwork(lastError)) networkUp else waitedMillis >= RECHECK_MILLIS
 
     fun classify(error: String): Kind = when {
         STOPPED.containsMatchIn(error) -> Kind.STOPPED

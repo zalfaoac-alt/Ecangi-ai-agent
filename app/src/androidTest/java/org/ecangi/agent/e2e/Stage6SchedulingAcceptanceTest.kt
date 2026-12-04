@@ -108,7 +108,7 @@ class Stage6SchedulingAcceptanceTest {
         assertEquals(1, step.attempts)
         assertTrue(step.output.contains("42"))
         assertTrue(requireNotNull(step.startedAt) >= retryAt)
-        assertTrue(f.wakes().any { it.id !in f.previousWakes && it.state.isFinished })
+        waitFor { f.wakes().any { it.id !in f.previousWakes && it.state == WorkInfo.State.SUCCEEDED } }
     }
 
     private fun waitFor(ready: () -> Boolean) {

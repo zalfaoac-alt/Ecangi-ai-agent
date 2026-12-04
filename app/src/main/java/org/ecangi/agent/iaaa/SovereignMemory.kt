@@ -108,12 +108,12 @@ class SovereignMemory(
         }
     }
 
-    /** Permanent deletion: only from the owner's explicit "Empty trash" command. */
+    /** Explicit local trash purge. Separately retained exports and quarantined copies are not modified. */
     suspend fun emptyTrash(): Int {
         ensureLoaded()
         return mutex.withLock {
             val count = trash.size
-            trashStore.save(emptyList())
+            trashStore.emptyWithPredecessor()
             trash = mutableListOf()
             count
         }

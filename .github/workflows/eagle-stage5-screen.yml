@@ -8,6 +8,7 @@ on:
       - 'app/src/debug/**'
       - 'app/src/androidTest/java/org/ecangi/agent/e2e/Stage5ScreenAcceptanceTest.kt'
       - '.github/workflows/eagle-stage5-screen.yml'
+      - 'docs/EAGLE_STAGES_5_7_FOUNDATIONS.md'
   workflow_dispatch:
 permissions:
   contents: read

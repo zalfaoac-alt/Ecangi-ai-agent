@@ -4,6 +4,7 @@ import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.File
 
 /** Explicit memory and its trash only. Other JSON stores retain their own recovery behavior. */
@@ -11,11 +12,13 @@ class MemoryStore(private val file: File) {
     companion object { private val LOCK = Any() }
     private val previous get() = File(file.path + ".prev")
 
-    private fun parse(text: String): List<SovereignMemory.Entry> = JSONArray(text).let { arr ->
-        List(arr.length()) { i ->
+    private fun parse(text: String): List<SovereignMemory.Entry> {
+        val tokener = JSONTokener(text)
+        val arr = tokener.nextValue() as? JSONArray ?: error("Explicit memory must be an entry list")
+        check(tokener.nextClean() == '\u0000') { "Unexpected data after memory entries" }
+        return List(arr.length()) { i ->
             val obj = arr.getJSONObject(i)
-            SovereignMemory.Entry(obj.getString("id"), obj.getString("key"), obj.getString("value"),
-                obj.optLong("timestamp", 0L))
+            SovereignMemory.Entry(obj.getString("id"), obj.getString("key"), obj.getString("value"), obj.optLong("timestamp", 0L))
         }
     }
 
@@ -26,9 +29,11 @@ class MemoryStore(private val file: File) {
     fun load(): List<SovereignMemory.Entry> = synchronized(LOCK) {
         if (!file.exists() && !previous.exists()) return@synchronized emptyList()
         val current = decode(file)
-        val valid = current.getOrNull() ?: decode(previous).getOrNull()
+        current.getOrNull()?.let { return@synchronized parse(it) }
+        val recovered = decode(previous).getOrNull()
             ?: throw SecureJson.Damaged("Explicit memory is unreadable; recovery is required.", current.exceptionOrNull())
-        parse(valid)
+        StorageRecovery.reportRecovered("The memory file")
+        parse(recovered)
     }
 
     fun save(entries: List<SovereignMemory.Entry>) = synchronized(LOCK) {
@@ -50,4 +55,16 @@ class MemoryStore(private val file: File) {
         }
         StorageRecovery.writeAtomically(file, encoded)
     }
+
+    /** Explicitly empty the live trash and its automatic fallback. Never erase a damaged store implicitly. */
+    internal fun emptyWithPredecessor() = synchronized(LOCK) {
+        if (!file.exists() && !previous.exists()) return@synchronized
+        if (DeviceKey.lost || (decode(file).isFailure && decode(previous).isFailure))
+            throw SecureJson.Damaged("Refusing to erase an unreadable memory store.")
+        val empty = SecureJson.encode("[]")
+        // Once this returns, neither primary nor automatic predecessor has entries. On failure the old primary stays.
+        StorageRecovery.writeAtomically(previous, empty)
+        StorageRecovery.writeAtomically(file, empty)
+    }
+
 }

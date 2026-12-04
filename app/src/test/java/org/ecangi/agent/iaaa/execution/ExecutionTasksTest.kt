@@ -15,9 +15,10 @@ class ExecutionTasksTest {
     }
 
     @Test fun aMissingResourceNeverMakesItSpin() {
-        val w = ExecutionTasks.nextWake(listOf(t(State.WAITING_FOR_RESOURCE)), 0)!!
+        val online = t(State.WAITING_FOR_RESOURCE).let { t -> t.copy(steps = t.steps.map { it.copy(output = "NO_NETWORK") }) }
+        val w = ExecutionTasks.nextWake(listOf(online), 0)!!
         assertEquals(ExecutionTasks.RESOURCE_WAIT, w.delayMillis); assertTrue(w.network)
-        assertEquals(ExecutionTasks.Wake(1000, false), ExecutionTasks.nextWake(listOf(t(State.WAITING_FOR_RESOURCE), t(State.RETRYING, 1000)), 0))
+        assertEquals(ExecutionTasks.Wake(1000, false), ExecutionTasks.nextWake(listOf(online, t(State.RETRYING, 1000)), 0))
     }
 
     @Test fun heIsToldWhatNeedsHimAndWhatFinished() {

@@ -102,6 +102,25 @@ class SovereignMemoryTest {
         assertTrue(SovereignMemory(MemoryStore(tempFile), MemoryStore(trashFile)).trashed().isEmpty())
     }
 
+    @Test fun emptyingTrashCannotResurrectItsEntriesFromTheAutomaticPredecessor() = runBlocking {
+        val item = memory.remember("test", "inert")
+        assertTrue(memory.forget(item.id))
+        assertEquals(1, memory.emptyTrash())
+        trashFile.writeText("{damaged after clear")
+        val restarted = SovereignMemory(MemoryStore(tempFile), MemoryStore(trashFile))
+        assertTrue(restarted.trashed().isEmpty())
+        assertTrue(restarted.recallAll().isEmpty())
+    }
+
+    @Test fun trailingDamageUsesPredecessorAndReportsDegradedRecovery() = runBlocking {
+        val old = memory.remember("old", "safe")
+        memory.remember("new", "will be missing")
+        tempFile.appendText("unexpected")
+        StorageRecovery.takeNotes()
+        assertEquals(listOf(old), MemoryStore(tempFile).load())
+        assertTrue(StorageRecovery.takeNotes().single().contains("earlier verified copy"))
+    }
+
     @Test
     fun damagedFileIsNotOverwrittenOrTreatedAsEmpty() = runBlocking {
         tempFile.writeText(CUT)

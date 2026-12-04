@@ -42,8 +42,9 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
     var confirmEmpty by remember { mutableStateOf(false) }
     suspend fun reload() {
         try {
-            entries = memory.recallAll()
-            trashed = memory.trashed()
+            val data = withContext(Dispatchers.IO) { memory.recallAll() to memory.trashed() }
+            entries = data.first
+            trashed = data.second
             unavailable = false
             StorageRecovery.takeNotes().takeIf { it.isNotEmpty() }?.let { notice = it.joinToString(" ") }
         } catch (e: CancellationException) {
@@ -55,7 +56,7 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
     }
     fun act(block: suspend () -> Unit) {
         scope.launch {
-            try { block(); reload() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            try { withContext(Dispatchers.IO) { block() }; reload() } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 notice = "Action failed: " + e.javaClass.simpleName
             }
         }
@@ -85,8 +86,8 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
                         }
                     }
                 }
-                if (view == MemoryView.TRASH && trashed.isNotEmpty())
-                    TextButton(onClick = { confirmEmpty = true }) { Text("Empty trash (permanent)") }
+                if (!unavailable && view == MemoryView.TRASH && trashed.isNotEmpty())
+                    TextButton(onClick = { confirmEmpty = true }) { Text("Empty local trash") }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
@@ -94,9 +95,9 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
     )
     if (confirmEmpty) AlertDialog(
         onDismissRequest = { confirmEmpty = false },
-        title = { Text("Delete " + trashed.size + " entries for good?") },
-        text = { Text("This cannot be undone.") },
-        confirmButton = { TextButton(onClick = { confirmEmpty = false; act { memory.emptyTrash() } }) { Text("Delete for good") } },
+        title = { Text("Empty " + trashed.size + " local trash entries?") },
+        text = { Text("This clears the local trash and its automatic fallback. Separate backups are not changed.") },
+        confirmButton = { TextButton(onClick = { confirmEmpty = false; act { memory.emptyTrash() } }) { Text("Empty local trash") } },
         dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text("Cancel") } }
     )
 }

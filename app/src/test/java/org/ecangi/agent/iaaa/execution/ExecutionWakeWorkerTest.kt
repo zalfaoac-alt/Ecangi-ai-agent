@@ -21,7 +21,8 @@ class ExecutionWakeWorkerTest {
         val now = 100_000L
         val retry = ExecutionStore.Task("retry", "retry", "", State.RETRYING, emptyList(),
             retryAt = now + ExecutionTasks.RESOURCE_WAIT + 5_000L)
-        val network = ExecutionStore.Task("network", "network", "", State.WAITING_FOR_RESOURCE, emptyList())
+        val network = ExecutionStore.Task("network", "network", "", State.WAITING_FOR_RESOURCE,
+            listOf(ExecutionStore.Step("s", "research", "web_search", "{}", "", output = "NO_NETWORK")))
         val dependent = ExecutionStore.Task("child", "child", "", State.QUEUED, emptyList(),
             priority = TaskOrder.HIGH, dependsOn = listOf(retry.id))
         assertEquals(listOf(ExecutionTasks.Wake(ExecutionTasks.RESOURCE_WAIT + 5_000L, false),
@@ -30,4 +31,14 @@ class ExecutionWakeWorkerTest {
         val urgent = dependent.copy(id = "urgent", dependsOn = emptyList())
         assertTrue(ExecutionTasks.Wake(0, false) in ExecutionTasks.nextWakes(listOf(retry, network, dependent, urgent), now))
     }
+
+    @Test fun waitingForStorageUsesClockEvenWhenNetworkIsUnavailable() {
+        val now = 400_000L
+        val storage = ExecutionStore.Task("storage", "save", "", State.WAITING_FOR_RESOURCE,
+            listOf(ExecutionStore.Step("s", "save", "save_to_file", "{}", "", output = "ENOSPC")),
+            updated = now - 1_000L)
+        assertEquals(listOf(ExecutionTasks.Wake(RetryPolicy.RECHECK_MILLIS - 1_000L, false)),
+            ExecutionTasks.nextWakes(listOf(storage), now))
+    }
+
 }

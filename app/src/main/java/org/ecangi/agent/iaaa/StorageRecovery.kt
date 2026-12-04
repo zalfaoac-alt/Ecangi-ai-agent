@@ -24,6 +24,11 @@ object StorageRecovery {
         return if (moved) target else null
     }
 
+    internal fun reportRecovered(what: String) {
+        val notice = "$what was recovered from an earlier verified copy; newer changes may be missing."
+        notes.addIfAbsent(notice)
+    }
+
     /** Notices not yet shown; each is returned once. */
     fun takeNotes(): List<String> {
         val out = notes.toList()
