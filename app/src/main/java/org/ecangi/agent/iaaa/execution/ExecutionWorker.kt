@@ -35,7 +35,7 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
             }
             // T7: a task whose earlier task failed is never run on a broken basis; he is told and asked for a new plan.
             store.all().filter { !it.state.terminal && it.state !in setOf(State.RUNNING, State.OUTCOME_UNKNOWN) }.forEach { t -> TaskOrder.blockedBy(t, store.all())?.let {
-                store.apply(t.id, TaskMachine.Event.CANCEL, "blocked: an earlier task of this goal did not complete — a new plan is needed", guard = { it == t })
+                store.apply(t.id, TaskMachine.Event.CANCEL, ExecutionTasks.BLOCKED_DEPENDENCY_NOTICE, guard = { it == t })
                     ?.let { c -> ExecutionTasks.notify(ctx, c) } } }
             goalUpkeep(ctx, store)
             // T7 resources: on low battery (not charging) background steps wait.
@@ -74,7 +74,7 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val next = GoalStore.status(g, tasks, now)
             if (next != g.status) goals.save(g.copy(status = next))
             if (next == GoalStore.Status.REVIEW) ExecutionTasks.notifyText(ctx, "goal:" + g.id,
-                "انتهت خطة الهدف «${g.text.take(60)}» وكل نتائجها مثبتة. هل تحقّق الهدف فعلاً؟ افتح المهام وأكّد.")
+                "انتهت خطة الهدف «${g.text.take(60)}» وهي بانتظار مراجعتك. هل تحقّق الهدف فعلاً؟ افتح المهام وأكّد.")
             if (next == GoalStore.Status.OVERDUE && g.status != GoalStore.Status.OVERDUE) ExecutionTasks.notifyText(ctx, "goal:" + g.id,
                 "فات موعد الهدف «${g.text.take(60)}» ولم يكتمل. افتح إيجل: نكمل كما هو، أم نضع خطة جديدة؟")
         }

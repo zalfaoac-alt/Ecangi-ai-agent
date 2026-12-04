@@ -8,6 +8,16 @@ class ExecutionTasksTest {
     private fun t(state: State, retryAt: Long? = null) = ExecutionStore.Task("t$state$retryAt", "قارن التلفونات", "o", state,
         listOf(ExecutionStore.Step("s", "ابحث", "web_search", "{}", "c")), retryAt = retryAt)
 
+    @Test fun cancellationOfATaskWithDependenciesDoesNotInventTheReason() {
+        val task = ExecutionStore.Task("after", "synthetic", "owner", TaskMachine.State.CANCELLED,
+            emptyList(), goalId = "goal", dependsOn = listOf("before"))
+        fun cancelledFor(reason: String) = task.copy(audit = listOf(ExecutionStore.AuditEvent(1L,
+            TaskMachine.Event.CANCEL.name, TaskMachine.State.OUTCOME_UNKNOWN.name, TaskMachine.State.CANCELLED.name, reason)))
+        org.junit.Assert.assertTrue(ExecutionTasks.message(cancelledFor("owner requested cancellation"))!!.contains("تم إلغاء"))
+        org.junit.Assert.assertFalse(ExecutionTasks.message(cancelledFor("owner requested cancellation"))!!.contains("تعتمد"))
+        org.junit.Assert.assertTrue(ExecutionTasks.message(cancelledFor(ExecutionTasks.BLOCKED_DEPENDENCY_NOTICE))!!.contains("تعتمد"))
+    }
+
     @Test fun theWorkerWakesOnlyWhenThereIsSomethingToDo() {
         assertNull(ExecutionTasks.nextWake(listOf(t(State.PAUSED), t(State.WAITING_FOR_APPROVAL), t(State.COMPLETED)), 0))
         assertEquals(ExecutionTasks.Wake(0, false), ExecutionTasks.nextWake(listOf(t(State.QUEUED), t(State.RETRYING, 500)), 0))

@@ -25,7 +25,8 @@ class ActionGateTest {
         assertFalse(ask("dial", "لا تتصل بأحمد").allowed)                       // negation
         assertFalse(ask("compose_message", "شو أخبار الطقس؟").allowed)          // not asked
         assertFalse(ask("set_alarm", null).allowed)                              // no owner message at all
-        assertTrue(ask("set_alarm", "إيه", earlier = "نبهني الساعة 7").allowed)  // short yes continues his request
+        assertFalse(ask("set_alarm", "إيه", earlier = "نبهني الساعة 7").allowed) // ambiguous assent is not a new order
+        assertTrue(ask("set_alarm", "غيّر المنبّه إلى 7:30", earlier = "نبهني الساعة 7").allowed)
     }
 
     @Test fun unknownToolsAreTreatedAsStrictly() {

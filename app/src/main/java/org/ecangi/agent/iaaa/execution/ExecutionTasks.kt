@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 object ExecutionTasks {
     const val WORK = "eagle-execution"
     const val RESOURCE_WAIT = 15 * 60_000L
+    internal const val BLOCKED_DEPENDENCY_NOTICE = "blocked: an earlier task of this goal did not complete — a new plan is needed"
     private const val CHANNEL = "eagle_long_tasks"
 
     fun goals(context: Context): GoalStore {
@@ -104,8 +105,9 @@ object ExecutionTasks {
         State.AWAITING_CONFIRMATION -> "انتهت مهمة «${t.goal.take(60)}»؛ بعض خطواتها لم تُثبت نتيجتها، وتنتظر تأكيدك للنتيجة (التفاصيل في التطبيق)."
 
         State.FAILED -> "توقفت مهمة «${t.goal.take(60)}»: ${t.steps.count { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }} من ${t.steps.size} خطوات تمّت. افتح إيجل لترى السبب."
-        State.CANCELLED -> if (t.goalId.isBlank() || t.dependsOn.isEmpty()) "تم إلغاء المهمة. افتح إيجل للتفاصيل."
-            else "مهمة «${t.goal.take(60)}» لم تبدأ لأن مهمة قبلها في الهدف نفسه لم تكتمل. اطلب من إيجل خطة جديدة للهدف."
+        State.CANCELLED -> if (t.audit.lastOrNull { it.event == TaskMachine.Event.CANCEL.name }?.detail == BLOCKED_DEPENDENCY_NOTICE)
+            "أُوقفت مهمة «${t.goal.take(60)}» لأن مهمة تعتمد عليها لم تكتمل. افتح إيجل لمراجعة الخطة."
+            else "تم إلغاء المهمة. افتح إيجل للتفاصيل."
         State.WAITING_FOR_RESOURCE -> "مهمة بانتظار مورد لازم. افتح إيجل للتفاصيل."
         State.PAUSED -> "مهمة «${t.goal.take(60)}» متوقفة (Stop)."
         State.OUTCOME_UNKNOWN -> "مهمة «${t.goal.take(60)}»: انقطعت خطوة «${t.current?.title.orEmpty()}» أثناء تنفيذها. لن أعيدها وحدي — افتح إيجل وقل لي إن حصلت."
