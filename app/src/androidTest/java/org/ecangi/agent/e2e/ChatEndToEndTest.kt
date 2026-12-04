@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -87,7 +88,9 @@ class ChatEndToEndTest : InstrumentationBase() {
             .assertTextContains(ctx.getString(R.string.label_not_verified), substring = true)
         compose.onAllNodesWithText(ctx.getString(R.string.label_derived), substring = true).assertCountEquals(1)
         EmulatorEvidence.capture("03_rich_answer_table")
-        compose.onNodeWithText(SourceGroups.display(FakeReadWebTool.URL_A), substring = true).performClick()
+        // The workspace and large font can shorten the viewport; a composed chip is not necessarily visible.
+        compose.onNodeWithText(SourceGroups.display(FakeReadWebTool.URL_A), substring = true)
+            .performScrollTo().assertIsDisplayed().performClick()
         awaitText(ctx.getString(R.string.quote_dialog_title))
         awaitText(FakeReadWebTool.TEXT_A)
         EmulatorEvidence.capture("04_sources_dialog")
