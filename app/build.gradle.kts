@@ -3,15 +3,19 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+// Opt-in internal trial. A different application ID keeps the owner's existing install and data intact.
+val eagleTrial = providers.gradleProperty("eagleTrial").map { it == "true" }.orElse(false).get()
+
 android {
     namespace = "org.ecangi.agent"
     compileSdk = 35
     defaultConfig {
-        applicationId = "org.ignacio.aiagent"
+        applicationId = if (eagleTrial) "org.ignacio.aiagent.trial" else "org.ignacio.aiagent"
+        manifestPlaceholders["eagleDisplayName"] = if (eagleTrial) "Eagle Trial" else "Eagle"
         minSdk = 26
         targetSdk = 34
         versionCode = 10000
-        versionName = "minimal-recovery-1"
+        versionName = if (eagleTrial) "minimal-recovery-1-trial" else "minimal-recovery-1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Phase 5A (owner-approved 2026-11-28): every incident names the exact build it happened on.
         buildConfigField("String", "GIT_SHA", "\"${(System.getenv("GITHUB_SHA") ?: "local").take(12)}\"")

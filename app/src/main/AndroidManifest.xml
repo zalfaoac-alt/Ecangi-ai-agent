@@ -29,7 +29,7 @@
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
     </queries>
     <application
-        android:label="Eagle"
+        android:label="${eagleDisplayName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
@@ -88,7 +88,7 @@
             </intent-filter>
         </receiver>
         <service android:name="org.ecangi.agent.iaaa.screen.EagleAccessibilityService"
-            android:label="Eagle"
+            android:label="${eagleDisplayName}"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="false">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
