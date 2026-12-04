@@ -133,7 +133,9 @@ class PhotoWorkspaceAcceptanceTest : InstrumentationBase() {
     @Test fun thumbnailLoaderUsesBoundedActualPixels() = runBlocking {
         val fixture = createMediaImage()
         try {
-            val preview = PhotoPreviewLoader.load(context.contentResolver, fixture) as PhotoPreview.Ready
+            val result = PhotoPreviewLoader.load(context.contentResolver, fixture)
+            assertTrue("expected decoded MediaStore thumbnail, received: $result", result is PhotoPreview.Ready)
+            val preview = result as PhotoPreview.Ready
             assertTrue(preview.image.width in 1..PhotoPreviewLoader.MAX_SIDE)
             assertTrue(preview.image.height in 1..PhotoPreviewLoader.MAX_SIDE)
             val copy = checkNotNull(preview.image.copy(Bitmap.Config.ARGB_8888, false))
@@ -146,6 +148,27 @@ class PhotoWorkspaceAcceptanceTest : InstrumentationBase() {
         } finally {
             context.contentResolver.delete(fixture, null, null)
         }
+    }
+
+    @Test fun providerThumbnailCanBeLargerThanRequestedWithoutLosingAspectRatioOrPixels() {
+        val thumbnail = Bitmap.createBitmap(512, 256, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.RED)
+        }
+        val result = PhotoPreviewLoader.fitProviderThumbnail(thumbnail)
+        assertTrue("expected bounded resize: $result", result is PhotoPreview.Ready)
+        val resized = (result as PhotoPreview.Ready).image
+        try {
+            assertEquals(320, resized.width)
+            assertEquals(160, resized.height)
+            assertEquals(Color.RED, resized.getPixel(100, 100))
+            assertTrue(thumbnail.isRecycled)
+        } finally {
+            resized.recycle()
+        }
+
+        val excessive = Bitmap.createBitmap(641, 1, Bitmap.Config.ARGB_8888)
+        assertEquals(PhotoPreview.Unavailable.UNREADABLE, PhotoPreviewLoader.fitProviderThumbnail(excessive))
+        assertTrue(excessive.isRecycled)
     }
 
     private fun createMediaImage(): Uri {

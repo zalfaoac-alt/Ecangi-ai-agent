@@ -30,6 +30,8 @@ internal sealed interface PhotoPreview {
 internal object PhotoPreviewLoader {
     const val MAX_SIDE = 320
     private const val MAX_BYTES = MAX_SIDE * MAX_SIDE * 4
+    private const val MAX_PROVIDER_SIDE = MAX_SIDE * 2
+    private const val MAX_PROVIDER_BYTES = MAX_PROVIDER_SIDE * MAX_PROVIDER_SIDE * 8
     private const val TIMEOUT_MS = 8_000L
     // Rate-limit stalled providers even when they fail to honor CancellationSignal.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -50,9 +52,7 @@ internal object PhotoPreviewLoader {
                 if (!continuation.isActive) return@Runnable
                 val result = try {
                     val thumbnail = resolver.loadThumbnail(uri, Size(MAX_SIDE, MAX_SIDE), signal)
-                    if (thumbnail.width > MAX_SIDE || thumbnail.height > MAX_SIDE ||
-                        thumbnail.allocationByteCount > MAX_BYTES) PhotoPreview.Unavailable.UNREADABLE
-                    else PhotoPreview.Ready(thumbnail)
+                    fitProviderThumbnail(thumbnail)
                 } catch (_: SecurityException) {
                     PhotoPreview.Unavailable.NOT_ALLOWED
                 } catch (_: FileNotFoundException) {
@@ -67,4 +67,37 @@ internal object PhotoPreviewLoader {
                 if (continuation.isActive) continuation.resume(result)
             })
         }
+
+    /** The framework requests a rough size. Bound the returned copy without opening the original. */
+    internal fun fitProviderThumbnail(owned: Bitmap): PhotoPreview {
+        var image = owned
+        var keep = false
+        try {
+            val width = image.width
+            val height = image.height
+            val longest = maxOf(width, height)
+            if (longest > MAX_PROVIDER_SIDE || image.allocationByteCount > MAX_PROVIDER_BYTES) {
+                return PhotoPreview.Unavailable.UNREADABLE
+            }
+            if (longest > MAX_SIDE) {
+                val scaled = Bitmap.createScaledBitmap(
+                    image, (width * MAX_SIDE / longest).coerceAtLeast(1),
+                    (height * MAX_SIDE / longest).coerceAtLeast(1), true
+                )
+                if (scaled !== image) image.recycle()
+                image = scaled
+            }
+            if (image.allocationByteCount > MAX_BYTES) {
+                val compact = image.copy(Bitmap.Config.ARGB_8888, false)
+                    ?: return PhotoPreview.Unavailable.UNREADABLE
+                if (compact !== image) image.recycle()
+                image = compact
+            }
+            if (image.allocationByteCount > MAX_BYTES) return PhotoPreview.Unavailable.UNREADABLE
+            keep = true
+            return PhotoPreview.Ready(image)
+        } finally {
+            if (!keep) image.recycle()
+        }
+    }
 }
