@@ -9,6 +9,10 @@ class VoiceProfileTest {
         assertEquals("Vindemiatrix", VoiceProfile.voice(1))
         assertNull(VoiceProfile.voice(2))
     }
+    @Test fun masculineVoiceDoesNotInheritFemininePrompt() {
+        assertEquals("Charon", VoiceProfile.voice(3))
+        assertFalse(VoiceProfile.instruction(VoiceProfile.Language.MSA, "Charon").contains("أنثوية"))
+    }
     @Test fun originalBufferIsUnchanged() { assertEquals(0, VoiceProfile.bufferMs(0)) }
     @Test fun bufferModesRespectPcmFormat() {
         assertEquals(24000, VoiceProfile.playbackBytes(VoiceProfile.bufferMs(1), 4096))

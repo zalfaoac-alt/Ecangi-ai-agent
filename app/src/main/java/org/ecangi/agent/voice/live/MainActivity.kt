@@ -41,6 +41,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var configUi: LiveConfigUi
     private lateinit var taskPanel: LiveTaskPanel
+    private lateinit var avatar: VoiceAvatarHeader
     private lateinit var transcript: TextView
     private lateinit var metrics: TextView
     private lateinit var start: Button
@@ -70,6 +71,7 @@ class MainActivity : Activity() {
             Button(this).apply { text = value; setOnClickListener { action() }; column.addView(this) }
         label("Eagle AI — المحادثة الصوتية", 24f)
         label("الصوت يرسل إلى Google. كل طلب صوتي ينتقل إلى نواة Eagle؛ الإجراءات الحساسة تبقى خاضعة لصلاحياتها وموافقاتك.")
+        avatar = VoiceAvatarHeader(this, column)
         taskPanel = LiveTaskPanel(this, column)
         fun picker(options: List<String>, selected: Int): Spinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options)
@@ -79,7 +81,8 @@ class MainActivity : Activity() {
         label("لغة المحادثة")
         languagePicker = picker(listOf("لبنانية عامة — تجريبية", "العربية الفصحى"), 0)
         label("الصوت")
-        voicePicker = picker(listOf("Sulafat — أنثوي دافئ", "Vindemiatrix — أنثوي لطيف", "صوت Google الأصلي"), 0)
+        voicePicker = picker(listOf("Sulafat — أنثوي دافئ", "Vindemiatrix — أنثوي لطيف", "صوت Google الأصلي", "Charon — ذكوري واضح"), VoiceAvatarSettings.voiceIndex(this))
+        avatar.bindVoicePicker(voicePicker)
         label("تشغيل الصوت")
         bufferPicker = picker(listOf(
             "إعداد Google الأصلي", "استقرار — 500ms", "شبكة ضعيفة — 1000ms",
@@ -102,7 +105,6 @@ class MainActivity : Activity() {
         }
         refresh()
     }
-
     private fun configure(c: LabConfig) {
         val configured = FirebaseApp.getApps(this).firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
             ?: FirebaseApp.initializeApp(this, FirebaseOptions.Builder()
@@ -156,7 +158,6 @@ class MainActivity : Activity() {
             }
         }
     }
-
     private fun refresh() {
         val busy = active || starting || importing
         start.isEnabled = app != null && !busy
@@ -232,7 +233,6 @@ class MainActivity : Activity() {
             .setOnCancelListener { starting = false; refresh() }.create()
         consent.show()
     }
-
     private fun startSession(shareAnswers: Boolean) {
         val language = if (languagePicker.selectedItemPosition == 1) VoiceProfile.Language.MSA else VoiceProfile.Language.LEBANESE
         status.text = "اتصال…"
@@ -248,6 +248,7 @@ class MainActivity : Activity() {
         org.ecangi.agent.iaaa.execution.AppPresence.onScreen.set(true)
         org.ecangi.agent.iaaa.screen.EagleAccessibilityService.instance?.refreshOwnerControls()
         observing = scope.launch {
+            launch { avatar.observe() }
             launch { LiveVoiceService.taskRows.collect { taskPanel.render(it) } }
             launch { LiveVoiceService.state.collect { s ->
                 if (s.active || s.status.isNotBlank()) {

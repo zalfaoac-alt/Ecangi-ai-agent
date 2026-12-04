@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_nav_top">Début de la conversation</string>
+    <string name="chat_nav_bottom">Fin de la conversation</string>
+    <string name="chat_nav_questions">Vos questions</string>
+    <string name="chat_nav_latest_question">Aller à votre dernière question</string>
+    <string name="chat_nav_numbered_question">%1$d. %2$s</string>
+    <string name="chat_nav_attachment">Pièce jointe</string>
+</resources>

@@ -5,9 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -49,7 +46,6 @@ class CleanChatActivity : ComponentActivity() {
 fun CleanChatScreen() {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    val scroll = rememberLazyListState()
     val initialSessions = remember(context) { ChatHistoryManager.loadSessions(context) }
     var sessions by remember(context) { mutableStateOf(initialSessions) }
     var currentSessionId by remember(context) { mutableStateOf(
@@ -189,9 +185,8 @@ fun CleanChatScreen() {
     }
     if (voiceState == VoiceTurnState.State.Idle) {
     LaunchedEffect(currentSessionId, messages.size, busy) {
-        val total = messages.size + if (busy) 1 else 0; val session = currentSessionId; val snapshot = messages
+        val session = currentSessionId; val snapshot = messages
         if (!busy && temporaryId != session) withContext(Dispatchers.IO) { pendingResearchRetry(context.filesDir, session, snapshot, false) }?.let { if (!busy && currentSessionId == session && it.message in messages && failedSend?.researchSaved != false) failedSend = it }
-        if (total > 0) scroll.animateScrollToItem(total - 1)
     }
     Scaffold(
         topBar = {
@@ -230,15 +225,12 @@ fun CleanChatScreen() {
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (messages.isEmpty() && !busy) ChatEmptyState()
-            else LazyColumn(
-                state = scroll,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                items(messages) { msg ->
+        ChatThreadNavigation(currentSessionId, messages, busy, Modifier.padding(padding),
+            emptyContent = { ChatEmptyState() }, accessory = { VoiceCompanionCorner() }, footer = {
+                if (busy) Text("Thinking...", color = MaterialTheme.colorScheme.primary)
+                else FollowUpChips(followUps) { input = it; followUps = emptyList() }
+            }
+        ) { msg ->
                     ChatMessageItem(msg, onSpeak = { spoken ->
                         voice.finishDictation()
                         ttsManager.stop(); VoiceAudioLease.release(ttsManager)
@@ -259,10 +251,6 @@ fun CleanChatScreen() {
                         onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } },
                         onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
                         onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment } } else null)
-                }
-                if (!busy) item { FollowUpChips(followUps) { input = it; followUps = emptyList() } }  // he reads it and presses Send himself
-                if (busy) item { Text("Thinking...", color = MaterialTheme.colorScheme.primary) }
-            }
         }
     }
     if (showHistory) HistoryDialog(

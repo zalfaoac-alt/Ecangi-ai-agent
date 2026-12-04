@@ -1,0 +1,126 @@
+package org.ecangi.agent.e2e
+
+import android.view.View
+import android.view.ViewGroup
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.CompletableDeferred
+import org.ecangi.agent.cleanv2.ChatHistoryManager
+import org.ecangi.agent.cleanv2.ChatSession
+import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.components.ChatMessage
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ModelProviderFactory
+import org.ecangi.agent.iaaa.ModelTurn
+import org.json.JSONArray
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ChatNavigationAcceptanceTest : InstrumentationBase() {
+    @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+    private val target get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun seed() {
+        val main = (1..9).flatMap { number ->
+            listOf(ChatMessage("user", "سؤال تجريبي مستقل رقم $number", 100L + number * 2),
+                ChatMessage("assistant", (1..7).joinToString("\n\n") { "جواب تجريبي $number، فقرة $it." },
+                    101L + number * 2))
+        }
+        require(ChatHistoryManager.saveSessions(target, listOf(
+            ChatSession("nav-a", "محادثة الاختبار الأولى", main, 120L),
+            ChatSession("nav-b", "محادثة الاختبار الثانية", listOf(ChatMessage("user", "سؤال المحادثة الثانية فقط", 80L)), 80L)
+        )))
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+    }
+
+    private fun press(tag: String) = compose.onNodeWithTag(tag)
+        .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
+
+    private fun visible(index: Int) = compose.onNodeWithTag("eagle-chat-message-$index", useUnmergedTree = true)
+        .assertIsDisplayed()
+
+    @Test fun rightRailJumpsToTopBottomAndExactQuestionsInRtl() {
+        seed()
+        compose.runOnUiThread {
+            val content = compose.activity.findViewById<ViewGroup>(android.R.id.content)
+            content.layoutDirection = View.LAYOUT_DIRECTION_RTL
+            content.getChildAt(0).layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        val rail = compose.onNodeWithTag("eagle-chat-navigation").fetchSemanticsNode().boundsInRoot
+        val thread = compose.onNodeWithTag("eagle-chat-thread").fetchSemanticsNode().boundsInRoot
+        assertTrue("Right rail must have dedicated width to the physical right", rail.left >= thread.right)
+        press("eagle-chat-top")
+        visible(0)
+        press("eagle-chat-questions")
+        compose.onNodeWithTag("eagle-chat-question-list").performScrollToKey(2)
+        press("eagle-chat-question-2")
+        visible(2)
+        press("eagle-chat-latest-question")
+        visible(16)
+        press("eagle-chat-bottom")
+        visible(17)
+    }
+
+    @Test fun aNewAnswerKeepsTheOldQuestionAnchorUntilReturningToBottom() {
+        seed()
+        useFake(FakeModelProvider.Mode.ENVELOPE_CHAT)
+        val entered = java.util.concurrent.atomic.AtomicBoolean()
+        val result = CompletableDeferred<ModelTurn>()
+        val question = "Hello, please answer this synthetic test later."
+        val reply = "Navigation test answer, preserved independently."
+        val plannerStub = FakeModelProvider(FakeModelProvider.Mode.ENVELOPE_CHAT)
+        ModelProviderFactory.modelOverride = {
+            object : LLMProvider {
+                override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                    if ((0 until tools.length()).any { i ->
+                            tools.optJSONObject(i)?.optJSONObject("function")?.optString("name") == "submit_plan"
+                        }) return plannerStub.complete(messages, tools, toolChoice)
+                    entered.set(true)
+                    return result.await()
+                }
+            }
+        }
+        try {
+            press("eagle-chat-top")
+            visible(0)
+            compose.onNode(hasSetTextAction()).performTextReplacement(question)
+            val send = hasContentDescription("Send") and hasClickAction()
+            compose.onNode(send).performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
+            compose.waitUntil(15_000) { entered.get() }
+            visible(18)
+            press("eagle-chat-top")
+            visible(0)
+            result.complete(ModelTurn("""{"mode":"chat","answer":"$reply","citations":[]}""", finishReason = "stop"))
+            compose.waitUntil(20_000) {
+                ChatHistoryManager.loadSessions(target).firstOrNull()?.messages?.lastOrNull()?.content?.contains(reply) == true
+            }
+            compose.waitForIdle()
+            visible(0)
+            press("eagle-chat-bottom")
+            compose.onNodeWithText(reply, substring = true).assertIsDisplayed()
+        } finally {
+            result.cancel()
+        }
+    }
+
+    @Test fun questionLadderSwitchesWithTheConversation() {
+        seed()
+        press("eagle-chat-questions")
+        compose.onNodeWithTag("eagle-chat-question-9").assertIsDisplayed()
+        compose.onNodeWithText(target.getString(org.ecangi.agent.R.string.action_close)).performClick()
+        compose.onNodeWithContentDescription("History").performClick()
+        compose.onNodeWithText("محادثة الاختبار الثانية").performClick()
+        press("eagle-chat-questions")
+        compose.onNodeWithTag("eagle-chat-question-9").assertDoesNotExist()
+        compose.onNodeWithTag("eagle-chat-question-1").assertTextContains("سؤال المحادثة الثانية فقط", substring = true)
+        press("eagle-chat-question-1")
+        visible(0)
+    }
+}

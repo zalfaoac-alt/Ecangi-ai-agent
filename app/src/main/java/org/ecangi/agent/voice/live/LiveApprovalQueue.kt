@@ -8,7 +8,8 @@ import org.ecangi.agent.iaaa.governance.approvalFingerprint
 import java.util.concurrent.atomic.AtomicLong
 
 internal data class LiveSessionState(val active: Boolean = false, val status: String = "",
-    val metrics: String = "", val transcript: String = "", val taskSummary: String = "")
+    val metrics: String = "", val transcript: String = "", val taskSummary: String = "",
+    val voiceName: String? = null, val phase: LiveReadiness.Phase? = null, val connectionLost: Boolean = false)
 
 /** Only the exact pending local dialog can authorize a request. */
 internal class LiveApprovalQueue(now: () -> Long = ::approvalElapsedMillis) {

@@ -15,6 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.graphics.Color
@@ -23,6 +26,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import org.ecangi.agent.voice.live.LiveApprovalNotice
+import org.ecangi.agent.voice.live.LiveVoiceService
+import org.ecangi.agent.voice.live.VoiceAvatarSettings
+import org.ecangi.agent.voice.live.VoiceAvatarView
 
 internal class ChatVoiceControls(
     val dictating: Boolean,
@@ -101,6 +108,20 @@ internal fun openGeminiLive(context: Context) {
     context.startActivity(android.content.Intent(context, org.ecangi.agent.voice.live.MainActivity::class.java)
         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
         .putExtra("eagle_live_start", true))
+}
+
+/** A local state indicator and review shortcut, not a microphone or approval button. */
+@Composable
+internal fun VoiceCompanionCorner(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val state by LiveVoiceService.state.collectAsState()
+    val pending by LiveVoiceService.approvals.pending.collectAsState()
+    val tasks by LiveVoiceService.taskRows.collectAsState()
+    val revision by VoiceAvatarSettings.revision.collectAsState()
+    val character = remember(context, state.active, state.voiceName, revision) { VoiceAvatarSettings.selected(context, state) }
+    val moment = VoiceAvatarSettings.moment(state, pending != null, tasks)
+    AndroidView(factory = { VoiceAvatarView(it) }, update = { it.render(character, moment) },
+        modifier = modifier.size(48.dp).clickable { context.startActivity(LiveApprovalNotice.reviewIntent(context)) })
 }
 
 /** Session status stays visible in the composer without another permanent action button. */

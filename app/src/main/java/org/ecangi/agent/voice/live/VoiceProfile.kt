@@ -5,6 +5,7 @@ internal object VoiceProfile {
     fun voice(index: Int): String? = when (index) {
         0 -> "Sulafat"
         1 -> "Vindemiatrix"
+        3 -> "Charon"
         else -> null
     }
     fun bufferMs(index: Int): Int = when (index) {
@@ -29,7 +30,11 @@ internal object VoiceProfile {
             Language.LEBANESE -> "احكِ باللهجة اللبنانية المحكية العادية والطبيعية، بلا تقليد منطقة معيّنة أو مبالغة أو خلط بلهجات أخرى. جاوب باختصار ووضوح."
             Language.MSA -> "أجب بالعربية الفصحى فقط، بإيجاز."
         }
-        val style = if (voice != null) "استخدمي نبرة أنثوية ناضجة وهادئة ودافئة وناعمة، كصوت امرأة في منتصف العمر، بإيقاع طبيعي ومريح من دون تصنّع أو همس مبالغ فيه." else ""
+        val style = when (voice) {
+            "Sulafat", "Vindemiatrix" -> "استخدمي نبرة أنثوية ناضجة وهادئة ودافئة وناعمة، كصوت امرأة في منتصف العمر، بإيقاع طبيعي ومريح من دون تصنّع أو همس مبالغ فيه."
+            "Charon" -> "استخدم نبرة هادئة وواضحة وطبيعية، بإيقاع مريح ومن دون مبالغة."
+            else -> ""
+        }
         return listOf(base, dialect, style).filter { it.isNotBlank() }.joinToString(" ")
     }
 }

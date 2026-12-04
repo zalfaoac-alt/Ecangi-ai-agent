@@ -123,10 +123,10 @@ class LiveVoiceService : Service() {
             stopSelf(); return START_NOT_STICKY
         }
         mutableTasks.value = emptyList()
-        mutableState.value = LiveSessionState(active = true, status = "اتصال…")
         val language = runCatching { VoiceProfile.Language.valueOf(intent.getStringExtra("language").orEmpty()) }.getOrDefault(VoiceProfile.Language.MSA)
         val buffer = intent.getIntExtra("buffer", 1500)
         val voice = intent.getStringExtra("voice")
+        mutableState.value = LiveSessionState(active = true, status = "اتصال…", voiceName = voice)
         val shareAnswers = intent.getBooleanExtra("share_answers", false)
         val history = mutableListOf<ChatMessage>()
         val work = scope.launch(start = CoroutineStart.LAZY) {
@@ -155,11 +155,11 @@ class LiveVoiceService : Service() {
                     val wait = LiveRetryPolicy.delayMs(failures, !ScreenPolicy.stopped.get() &&
                         checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
                         canNotify(this@LiveVoiceService)) ?: break
-                    mutableState.value = mutableState.value.copy(status = "إعادة الاتصال بالصوت تلقائياً…", transcript = "")
+                    mutableState.value = mutableState.value.copy(status = "إعادة الاتصال بالصوت تلقائياً…", transcript = "", phase = null, connectionLost = true)
                     delay(wait)
                 }
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { mutableState.value = LiveSessionState(status = "تعذّر بدء الجلسة.") }
+            catch (_: Exception) { mutableState.update { it.copy(status = "تعذّر بدء الجلسة.", phase = null, connectionLost = true) } }
             finally {
                 tasks.close()
                 taskStatus.cancel(); taskRows.cancel(); mutableTasks.value = emptyList()
@@ -203,7 +203,7 @@ class LiveVoiceService : Service() {
             var firstInput = -1L; var firstOutput = -1L
             var input = ""; var output = ""
             mutableState.value = LiveSessionState(true, "متصل — جارٍ التحقق من الميكروفون",
-                "اتصال: ${connectedMs}ms | مخزن مطلوب: ${bufferMs}ms", taskSummary = tasks.summary.value)
+                "اتصال: ${connectedMs}ms | مخزن مطلوب: ${bufferMs}ms", taskSummary = tasks.summary.value, voiceName = voiceName)
             val onTranscript: (Transcription?, Transcription?) -> Unit = { incoming, outgoing ->
                 val now = SystemClock.elapsedRealtime() - started
                 incoming?.text?.let { if (firstInput < 0) firstInput = now; input = (input + it).takeLast(500) }
@@ -213,7 +213,7 @@ class LiveVoiceService : Service() {
                     transcript = "أنت: $input\nEagle: $output") }
             }
             val transport = LiveDuplexTransport(bufferMs, authority, ownerUi::handle, onTranscript,
-                { phase -> mutableState.update { it.copy(status = phase.label) } }, SystemClock::elapsedRealtime)
+                { phase -> mutableState.update { it.copy(status = phase.label, phase = phase) } }, SystemClock::elapsedRealtime)
             // Runtime permission can be revoked after service start, especially during a reconnect.
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
                 throw SecurityException("RECORD_AUDIO unavailable")
@@ -221,16 +221,16 @@ class LiveVoiceService : Service() {
             android.util.Log.i("EagleLive", "DUPLEX_TRANSPORT_STARTED")
             transport.run(activeSession)
             android.util.Log.i("EagleLive", "AUDIO_CONVERSATION_ENDED")
-            mutableState.value = mutableState.value.copy(status = "انتهت الجلسة الصوتية من المحرك. يمكنك البدء مجدداً.")
+            mutableState.value = mutableState.value.copy(status = "انتهت الجلسة الصوتية من المحرك. يمكنك البدء مجدداً.", phase = null, connectionLost = true)
         } catch (_: TimeoutCancellationException) {
-            mutableState.value = mutableState.value.copy(status = "انتهت مهلة الاتصال. تحقق من الشبكة وApp Check.")
+            mutableState.value = mutableState.value.copy(status = "انتهت مهلة الاتصال. تحقق من الشبكة وApp Check.", phase = null, connectionLost = true)
         } catch (e: CancellationException) {
-            mutableState.value = mutableState.value.copy(status = "متوقف.")
+            mutableState.value = mutableState.value.copy(status = "متوقف.", phase = null, connectionLost = false)
             throw e
         } catch (_: SecurityException) {
-            mutableState.value = mutableState.value.copy(status = "إذن الميكروفون غير متاح — أعد تفعيله قبل البدء.")
+            mutableState.value = mutableState.value.copy(status = "إذن الميكروفون غير متاح — أعد تفعيله قبل البدء.", phase = LiveReadiness.Phase.MIC_UNAVAILABLE)
         } catch (e: Exception) {
-            mutableState.value = mutableState.value.copy(status = "تعذّر الاتصال أو الصوت: ${e.javaClass.simpleName}.")
+            mutableState.value = mutableState.value.copy(status = "تعذّر الاتصال أو الصوت: ${e.javaClass.simpleName}.", phase = null, connectionLost = true)
         } finally {
             approvals.cancel()
             withContext(NonCancellable) { withTimeoutOrNull(3000L) { session?.close() } }

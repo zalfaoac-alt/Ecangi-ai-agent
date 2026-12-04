@@ -1,0 +1,202 @@
+package org.ecangi.agent.cleanv2
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.QuestionAnswer
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import org.ecangi.agent.R
+import org.ecangi.agent.cleanv2.components.ChatMessage
+
+internal data class ChatQuestionAnchor(val index: Int, val number: Int, val preview: String)
+private val whiteSpace = Regex("\\s+")
+
+internal fun chatQuestionAnchors(messages: List<ChatMessage>): List<ChatQuestionAnchor> = buildList {
+    for ((index, message) in messages.withIndex()) {
+        if (message.role != "user") continue
+        val text = message.content.trim().replace(whiteSpace, " ")
+        val preview = if (text.length <= 88) text
+            else text.take(88).trimEnd { it.isWhitespace() || it.isHighSurrogate() } + "…"
+        add(ChatQuestionAnchor(index, size + 1, preview))
+    }
+}
+
+/** Preserve the visible bubble if a resumed answer is inserted above it. Keys never contain conversation text. */
+internal fun chatTimelineKeys(messages: List<ChatMessage>): List<String> {
+    val counts = mutableMapOf<Pair<String, Long>, Int>()
+    return messages.map { message ->
+        val identity = message.role to message.timestamp
+        val occurrence = counts.getOrDefault(identity, 0)
+        counts[identity] = occurrence + 1
+        "message:${identity.first}:${identity.second}:$occurrence"
+    }
+}
+
+@Composable
+internal fun ChatThreadNavigation(
+    sessionId: String,
+    messages: List<ChatMessage>,
+    busy: Boolean,
+    modifier: Modifier = Modifier,
+    emptyContent: @Composable () -> Unit,
+    footer: @Composable () -> Unit,
+    accessory: @Composable () -> Unit = {},
+    message: @Composable (ChatMessage) -> Unit
+) = key(sessionId) {
+    val direction = LocalLayoutDirection.current
+    val scroll = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val anchors = remember(messages) { chatQuestionAnchors(messages) }
+    val messageKeys = remember(messages) { chatTimelineKeys(messages) }
+    val newestQuestion = anchors.lastOrNull()
+    val newestKey = newestQuestion?.let { messageKeys[it.index] }
+    var displayedNewestKey by remember { mutableStateOf(newestKey) }
+    val hasThread = messages.isNotEmpty() || busy
+    val tailIndex = messages.size + 1 // Footer then an explicit last item, even after a screen-tall answer.
+    val currentTail by rememberUpdatedState(tailIndex)
+    val currentCount by rememberUpdatedState(messages.size)
+    var following by remember { mutableStateOf(true) }
+    var manualScroll by remember { mutableStateOf(false) }
+    var ladderOpen by remember { mutableStateOf(false) }
+
+    val gestures = remember(scroll) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f) {
+                    manualScroll = true
+                    if (available.y > 0f && scroll.canScrollBackward) following = false
+                }
+                return Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(scroll) {
+        snapshotFlow { Triple(manualScroll, scroll.isScrollInProgress, scroll.canScrollForward) }
+            .collect { (manual, inProgress, canAdvance) ->
+                if (manual && !inProgress) {
+                    following = !canAdvance
+                    manualScroll = false
+                }
+            }
+    }
+    LaunchedEffect(messages, busy) {
+        // Sending a fresh question is an explicit move, unlike a reply that arrives while reading above.
+        val sentQuestion = newestQuestion?.takeIf {
+            busy && it.index == messages.lastIndex && newestKey != displayedNewestKey
+        }
+        displayedNewestKey = newestKey
+        if (sentQuestion != null) { manualScroll = false; following = true }
+        if (following && hasThread) {
+            snapshotFlow { scroll.layoutInfo.totalItemsCount }.first { it == tailIndex + 1 }
+            scroll.scrollToItem(sentQuestion?.index ?: tailIndex)
+        }
+    }
+
+    fun jumpTo(index: Int) {
+        manualScroll = false
+        following = false
+        scope.launch {
+            if (index in 0 until currentCount) scroll.scrollToItem(index)
+        }
+    }
+
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    if (!hasThread) emptyContent()
+                    else LazyColumn(
+                        modifier = Modifier.fillMaxSize().nestedScroll(gestures).testTag("eagle-chat-thread"),
+                        state = scroll,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        itemsIndexed(messages, key = { index, _ -> messageKeys[index] }) { index, bubble ->
+                            Box(Modifier.testTag("eagle-chat-message-$index")) { message(bubble) }
+                        }
+                        item(key = "footer") { footer() }
+                        item(key = "tail") { Spacer(Modifier.height(1.dp)) }
+                    }
+                }
+                Column(
+                    Modifier.width(48.dp).fillMaxHeight().verticalScroll(rememberScrollState())
+                        .testTag("eagle-chat-navigation"),
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                ) {
+                    if (hasThread) {
+                        IconButton(onClick = { jumpTo(0) }, enabled = messages.isNotEmpty(),
+                            modifier = Modifier.testTag("eagle-chat-top")) {
+                            Icon(Icons.Default.ArrowUpward, stringResource(R.string.chat_nav_top))
+                        }
+                        IconButton(onClick = { ladderOpen = true }, enabled = anchors.isNotEmpty(),
+                            modifier = Modifier.testTag("eagle-chat-questions")) {
+                            Icon(Icons.Default.FormatListNumbered, stringResource(R.string.chat_nav_questions))
+                        }
+                        IconButton(onClick = { anchors.lastOrNull()?.let { jumpTo(it.index) } },
+                            enabled = anchors.isNotEmpty(), modifier = Modifier.testTag("eagle-chat-latest-question")) {
+                            Icon(Icons.Default.QuestionAnswer, stringResource(R.string.chat_nav_latest_question))
+                        }
+                        IconButton(onClick = {
+                            manualScroll = false
+                            following = true
+                            scope.launch {
+                                val target = currentTail
+                                if (scroll.layoutInfo.totalItemsCount > target) scroll.scrollToItem(target)
+                            }
+                        }, modifier = Modifier.testTag("eagle-chat-bottom")) {
+                            Icon(Icons.Default.ArrowDownward, stringResource(R.string.chat_nav_bottom))
+                        }
+                    }
+                    accessory()
+                }
+            }
+        }
+    }
+
+    if (ladderOpen && anchors.isNotEmpty()) {
+        AlertDialog(onDismissRequest = { ladderOpen = false },
+            title = { Text(stringResource(R.string.chat_nav_questions)) },
+            text = {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 340.dp).testTag("eagle-chat-question-list")) {
+                    items(anchors.asReversed(), key = { it.number }) { anchor ->
+                        TextButton(
+                            onClick = { ladderOpen = false; jumpTo(anchor.index) },
+                            modifier = Modifier.fillMaxWidth().testTag("eagle-chat-question-${anchor.number}")
+                        ) {
+                            Text(
+                                stringResource(R.string.chat_nav_numbered_question, anchor.number,
+                                    anchor.preview.ifBlank { stringResource(R.string.chat_nav_attachment) }),
+                                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { ladderOpen = false }) {
+                Text(stringResource(R.string.action_close))
+            } }
+        )
+    }
+}
