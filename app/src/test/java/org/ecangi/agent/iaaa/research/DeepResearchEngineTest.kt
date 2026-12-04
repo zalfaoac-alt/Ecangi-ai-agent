@@ -1,6 +1,13 @@
 package org.ecangi.agent.iaaa.research
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.ecangi.agent.iaaa.live.LiveExecutionJournal
+import org.ecangi.agent.iaaa.live.LivePhase
+import org.ecangi.agent.iaaa.live.LiveReason
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.NativeTool
@@ -68,6 +75,94 @@ class DeepResearchEngineTest {
         assertTrue(read.calls.none { it.getString("url").startsWith("http://") })
         assertEquals(read.calls.size, read.calls.map { it.getString("url") }.toSet().size)
     }
+
+    @Test fun showsOnlyObservedHostsWhileDeepResearchIsStillInProgress() = runBlocking {
+        val journal = LiveExecutionJournal("deep-test")
+        val readEntered = CompletableDeferred<Unit>()
+        val allowRead = CompletableDeferred<Unit>()
+        val reportEntered = CompletableDeferred<Unit>()
+        val allowReport = CompletableDeferred<Unit>()
+        val read = object : NativeTool {
+            override val definition = readTool().definition
+            override suspend fun execute(arguments: JSONObject): String {
+                readEntered.complete(Unit)
+                allowRead.await()
+                return webReceipt().toString()
+            }
+        }
+        val script = Script()
+        val model = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                if (messages.getJSONObject(messages.length() - 1).getString("content").contains("Verified learnings")) {
+                    reportEntered.complete(Unit)
+                    allowReport.await()
+                }
+                return script.complete(messages, tools, toolChoice)
+            }
+        }
+        val job = launch(journal) {
+            assertNotNull(DeepResearchEngine(model, searchTool(), read, breadth = 1, depth = 1)
+                .run("Analyze solar power in Lebanon", JSONArray()))
+        }
+        try {
+            withTimeout(2_000) { readEntered.await() }
+            val running = journal.events.value.single()
+            assertEquals(LivePhase.RUNNING, running.phase)
+            assertNull(running.evidence)
+            allowRead.complete(Unit)
+            withTimeout(2_000) { reportEntered.await() }
+            val observed = journal.events.value.single()
+            assertEquals(LivePhase.OBSERVED, observed.phase)
+            assertEquals("example.org", observed.evidence?.webHost)
+            assertFalse(observed.toString().contains("secret"))
+            assertFalse(observed.toString().contains("1,081"))
+            allowReport.complete(Unit)
+            withTimeout(2_000) { job.join() }
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun cancelledOrRejectedReadsNeverCreateAnObservedSource() = runBlocking {
+        val rejected = LiveExecutionJournal("deep-rejected")
+        val read = Tool("read_web_page") {
+            webReceipt().put("success", false).put("httpCode", 403).toString()
+        }
+        kotlinx.coroutines.withContext(rejected) {
+            assertNull(DeepResearchEngine(Script(), searchTool(), read, breadth = 1, depth = 1)
+                .run("Analyze solar power in Lebanon", JSONArray()))
+        }
+        assertEquals(LivePhase.FAILED, rejected.events.value.single().phase)
+        assertEquals(LiveReason.WEB_ACCESS_DENIED, rejected.events.value.single().reason)
+        assertNull(rejected.events.value.single().evidence)
+
+        val entered = CompletableDeferred<Unit>()
+        val blocked = object : NativeTool {
+            override val definition = readTool().definition
+            override suspend fun execute(arguments: JSONObject): String {
+                entered.complete(Unit)
+                CompletableDeferred<Unit>().await()
+                error("unreachable")
+            }
+        }
+        val cancelled = LiveExecutionJournal("deep-cancelled")
+        val job = launch(cancelled) {
+            DeepResearchEngine(Script(), searchTool(), blocked, breadth = 1, depth = 1)
+                .run("Analyze solar power in Lebanon", JSONArray())
+        }
+        try {
+            withTimeout(2_000) { entered.await() }
+        } finally {
+            job.cancelAndJoin()
+        }
+        assertEquals(LivePhase.CANCELLED, cancelled.events.value.single().phase)
+        assertNull(cancelled.events.value.single().evidence)
+    }
+
+    private fun webReceipt(): JSONObject = JSONObject().put("url", "https://example.org/private?token=secret")
+        .put("success", true).put("httpCode", 200).put("truncated", false)
+        .put("sourceId", UUID.randomUUID().toString()).put("text", pageText)
+        .put("verification", "PUBLIC_PAGE_UNTRUSTED")
 
     @Test fun nothingVerifiableMeansFallback() = runBlocking {
         val empty = Tool("web_search") { """{"results":[]}""" }

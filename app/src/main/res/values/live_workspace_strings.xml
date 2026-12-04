@@ -23,6 +23,7 @@
     <string name="live_workspace_document_structure">Document structure checked</string>
     <string name="live_workspace_document_extracted">Document content was extracted; coverage may be partial.</string>
     <string name="live_workspace_web_retrieved">Page text was retrieved. This does not verify its claims.</string>
+    <string name="live_workspace_web_indexed">Search index supplied page text. This does not verify its claims.</string>
     <string name="live_workspace_web_partial">Only part of the page text was retrieved.</string>
     <string name="live_workspace_bytes">%1$d bytes</string>
     <string name="live_workspace_characters">%1$d text characters</string>

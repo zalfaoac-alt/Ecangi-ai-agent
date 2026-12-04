@@ -23,6 +23,7 @@
     <string name="live_workspace_document_structure">Structure du document vérifiée</string>
     <string name="live_workspace_document_extracted">Du contenu a été extrait ; la lecture peut être partielle.</string>
     <string name="live_workspace_web_retrieved">Le texte de la page a été récupéré sans vérifier ses affirmations.</string>
+    <string name="live_workspace_web_indexed">L’index de recherche a fourni du texte de la page. Ses affirmations ne sont pas vérifiées.</string>
     <string name="live_workspace_web_partial">Seule une partie du texte de la page a été récupérée.</string>
     <string name="live_workspace_bytes">%1$d octets</string>
     <string name="live_workspace_characters">%1$d caractères de texte</string>

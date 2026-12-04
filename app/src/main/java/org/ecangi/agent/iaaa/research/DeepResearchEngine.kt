@@ -11,9 +11,12 @@ import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.SourceSupportChecker
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.cite.DeepAnalysis
+import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.coroutineContext
 
 /**
  * R2 deep research, ported from dzhng/deep-research (MIT licence, github.com/dzhng/deep-research):
@@ -45,6 +48,9 @@ class DeepResearchEngine(
     private val visited = mutableSetOf<String>()
     private val modelCalls = AtomicInteger(0)
     private val ids = AtomicInteger(0)
+    private val observationScope = UUID.randomUUID().toString()
+
+    private fun observationId(recordId: String) = "deep:$observationScope:$recordId"
 
     /** null when nothing verifiable was found, so the caller can fall back to the normal agent loop. */
     suspend fun run(question: String, system: JSONArray): AgentAnswer? {
@@ -114,7 +120,10 @@ class DeepResearchEngine(
                 JSONObject().put("query", query).put("source", "exa").put("results", hits.size).toString()) }
             val pages = hits.filter { synchronized(visited) { visited.add(it.url) } }.take(pagesPerQuery).mapNotNull { hit ->
                 val out = exa.record(hit) ?: return@mapNotNull null
-                synchronized(records) { records += ToolExecutionRecord("deep-" + ids.incrementAndGet(), "read_web_page", true, out) }
+                val id = "deep-" + ids.incrementAndGet()
+                synchronized(records) { records += ToolExecutionRecord(id, "read_web_page", true, out) }
+                // Report Exa's already-retrieved extract only after record() returns a receipt.
+                coroutineContext[LiveExecutionJournal]?.indexedWebExtract(observationId(id), out)
                 Page(JSONObject(out).getString("sourceId"), hit.url, JSONObject(out).getString("text"))
             }
             if (pages.isNotEmpty()) return pages
@@ -136,17 +145,22 @@ class DeepResearchEngine(
 
     private suspend fun tool(t: NativeTool, args: JSONObject): String? {
         val id = "deep-" + ids.incrementAndGet()
+        val name = t.definition.name
+        val key = observationId(id)
+        val journal = coroutineContext[LiveExecutionJournal].takeIf { name == "read_web_page" }
+        journal?.started(key, name)
         return try {
             val out = t.execute(args)
-            synchronized(records) { records += ToolExecutionRecord(id, t.definition.name, true, out) }
+            synchronized(records) { records += ToolExecutionRecord(id, name, true, out) }
+            journal?.finished(key, name, true, out)
             out
         } catch (e: CancellationException) {
+            journal?.cancelled(key, name)
             throw e
         } catch (e: Exception) {
-            synchronized(records) {
-                records += ToolExecutionRecord(id, t.definition.name, false,
-                    JSONObject().put("error", e.javaClass.simpleName).put("url", args.optString("url")).toString())
-            }
+            val rawError = JSONObject().put("error", e.javaClass.simpleName).put("url", args.optString("url")).toString()
+            synchronized(records) { records += ToolExecutionRecord(id, name, false, rawError) }
+            journal?.finished(key, name, false, rawError)
             null
         }
     }

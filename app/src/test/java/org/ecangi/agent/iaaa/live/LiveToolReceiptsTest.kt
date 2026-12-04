@@ -9,6 +9,29 @@ class LiveToolReceiptsTest {
     private fun parsed(tool: LiveTool, output: JSONObject, target: LiveReceiptTarget? = null) =
         LiveToolReceipts.classify(tool, true, target, true, output.toString())
 
+    @Test fun indexedSourceNeverClaimsDirectFetchAndOnlyProjectsTheHost() {
+        val journal = LiveExecutionJournal("research")
+        val receipt = JSONObject().put("success", true).put("httpCode", 200).put("truncated", false)
+            .put("verification", "PUBLIC_PAGE_UNTRUSTED").put("text", "private excerpt")
+            .put("sourceId", "b0046bd1-5c15-42ce-a0c7-7abf8fa0a560")
+            .put("extractor", "exa").put("url", "https://data.example.org/path?password=hidden")
+        journal.indexedWebExtract("indexed", receipt.toString())
+        val evidence = journal.events.value.single().evidence!!
+        assertEquals(LivePhase.OBSERVED, journal.events.value.single().phase)
+        assertEquals(listOf(LivePhase.OBSERVED), journal.recentTransitions().map { it.phase })
+        assertEquals("data.example.org", evidence.webHost)
+        assertTrue(evidence.webViaIndex)
+        assertNull(evidence.httpStatus)
+        assertFalse(evidence.toString().contains("hidden"))
+        assertFalse(evidence.toString().contains("private excerpt"))
+
+        listOf("https://foo@example.org/report", "https://192.168.1.4/report", "https://host.internal/report")
+            .forEachIndexed { index, url ->
+                journal.indexedWebExtract("invalid-host-$index", receipt.put("url", url).toString())
+                assertNull(journal.events.value.last().evidence?.webHost)
+            }
+    }
+
     @Test fun textSaveNeedsAnActualBooleanReadBackAndPositiveBytes() {
         val receipt = JSONObject().put("filename", "report.txt").put("saved", true).put("readBack", true).put("bytes", 9)
         val target = LiveReceiptTarget(name = "report.txt")
@@ -71,7 +94,9 @@ class LiveToolReceiptsTest {
             .put("sourceId", "e8197688-86eb-490f-963e-1164516fa4c0")
         val decision = parsed(LiveTool.READ_WEB_PAGE, receipt)
         assertEquals(LivePhase.OBSERVED, decision.phase)
-        assertEquals(LiveEvidence(LiveEvidenceKind.WEB_PARTIAL, textCharacters = 15, httpStatus = 200), decision.evidence)
+        assertEquals(LiveEvidence(LiveEvidenceKind.WEB_PARTIAL, textCharacters = 15, httpStatus = 200, webHost = "example.test"),
+            decision.evidence)
+        assertFalse(decision.toString().contains("https://"))
         assertFalse(decision.toString().contains("owner-private"))
         assertFalse(decision.toString().contains("private excerpt"))
         assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.READ_WEB_PAGE, receipt.put("sourceId", JSONObject.NULL)).phase)

@@ -23,6 +23,7 @@
     <string name="live_workspace_document_structure">تم التحقق من بنية المستند</string>
     <string name="live_workspace_document_extracted">استُخرج محتوى من المستند؛ قد تكون القراءة جزئية.</string>
     <string name="live_workspace_web_retrieved">استُخرج نص الصفحة. هذا لا يثبت صحة ما ورد فيها.</string>
+    <string name="live_workspace_web_indexed">أعاد فهرس البحث نصًا من الصفحة. هذا لا يثبت صحة ما ورد فيها.</string>
     <string name="live_workspace_web_partial">استُخرج جزء فقط من نص الصفحة.</string>
     <string name="live_workspace_bytes">%1$d بايت</string>
     <string name="live_workspace_characters">%1$d حرفًا نصيًا</string>

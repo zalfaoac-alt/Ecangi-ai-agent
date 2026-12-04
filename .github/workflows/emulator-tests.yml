@@ -7,7 +7,11 @@ permissions:
   contents: read
 jobs:
   emulator-tests:
-    name: API 34 x86_64 instrumented UI tests
+    name: API ${{ matrix.api }} x86_64 instrumented UI tests
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(github.ref_name == 'phase8/work' && '[34,35]' || '[34]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -34,10 +38,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
-      - name: Emulator API 34 x86_64 and connected tests
+      - name: Emulator API ${{ matrix.api }} x86_64 and connected tests
         uses: ReactiveCircus/android-emulator-runner@v2.38.0
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
@@ -49,7 +53,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: emulator-junit-xml
+          name: ${{ matrix.api == 34 && 'emulator-junit-xml' || format('emulator-junit-xml-api-{0}', matrix.api) }}
           path: app/build/outputs/androidTest-results/connected/
           if-no-files-found: warn
           retention-days: 14
@@ -57,7 +61,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: emulator-step-screenshots
+          name: ${{ matrix.api == 34 && 'emulator-step-screenshots' || format('emulator-step-screenshots-api-{0}', matrix.api) }}
           path: emulator-evidence/
           if-no-files-found: error
           retention-days: 14

@@ -40,7 +40,10 @@ data class LiveEvidence(
     val displayName: String? = null,
     val movedItems: Int? = null,
     val alreadyInDestination: Int? = null,
-    val requestedItems: Int? = null
+    val requestedItems: Int? = null,
+    /** Public source host only. No path, port, user information or query is projected. */
+    val webHost: String? = null,
+    val webViaIndex: Boolean = false
 )
 
 data class LiveExecutionEvent(
@@ -97,6 +100,15 @@ class LiveExecutionJournal(
         val decision = LiveToolReceipts.classify(tool, old?.event?.phase == LivePhase.RUNNING, old?.receiptTarget,
             transportSuccess, output)
         put(callId, tool, decision.phase, evidence = decision.evidence, reason = decision.reason)
+    }
+
+    /** An indexed page arrived with search results; Eagle never directly fetched it. */
+    @Synchronized internal fun indexedWebExtract(callId: String, output: String) {
+        val tool = tracked(callId, LiveTool.READ_WEB_PAGE.key) ?: return
+        if (rows.containsKey(callId)) return
+        val decision = LiveToolReceipts.classify(tool, true, null, true, output)
+        val evidence = decision.evidence?.takeIf { it.webViaIndex } ?: return
+        put(callId, tool, LivePhase.OBSERVED, evidence = evidence)
     }
 
     @Synchronized fun cancelled(callId: String, toolName: String) {

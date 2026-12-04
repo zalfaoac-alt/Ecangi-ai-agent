@@ -206,7 +206,12 @@ private fun WorkspaceEventRow(
                     Text(name, style = MaterialTheme.typography.bodyMedium, color = workTitle,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                Text(stringResource(evidence.kind.label()), style = MaterialTheme.typography.bodySmall, color = workDetails)
+                Text(stringResource(if (evidence.webViaIndex) R.string.live_workspace_web_indexed
+                    else evidence.kind.label()), style = MaterialTheme.typography.bodySmall, color = workDetails)
+                evidence.webHost?.let { host ->
+                    Text(host, style = MaterialTheme.typography.labelSmall, color = workDetails,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("eagle-live-web-host"))
+                }
                 if (evidence.kind in setOf(LiveEvidenceKind.PDF_STRUCTURE, LiveEvidenceKind.DOCUMENT_STRUCTURE)) {
                     Text(stringResource(R.string.live_workspace_file_content_unchecked), style = MaterialTheme.typography.bodySmall, color = workDetails)
                 }

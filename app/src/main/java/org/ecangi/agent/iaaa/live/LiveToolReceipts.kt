@@ -5,6 +5,8 @@ import org.ecangi.agent.iaaa.photos.PhotoMoveReceipt
 import org.ecangi.agent.iaaa.photos.PhotoLogic
 import org.ecangi.agent.iaaa.photos.PhotoTools
 import org.json.JSONTokener
+import java.net.URI
+import java.util.Locale
 
 /** Only bounded, local presentation data; not a second copy of arguments, content or tool output. */
 internal data class LiveReceiptTarget(val name: String? = null, val format: String? = null, val count: Int? = null)
@@ -13,6 +15,7 @@ internal object LiveToolReceipts {
     private val safeLeaf = Regex("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} ._-]{0,84}")
     private val formats = setOf("csv", "json", "md", "html", "docx", "xlsx", "pdf")
     private val uuid = Regex("[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}")
+    private val dnsLabel = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
     private val maximumDocumentBytes = 20L * 1024 * 1024
 
     data class Decision(val phase: LivePhase, val evidence: LiveEvidence? = null, val reason: LiveReason? = null)
@@ -138,7 +141,25 @@ internal object LiveToolReceipts {
         val text = receipt.string("text")?.takeIf { it.isNotBlank() && it.length <= 24_000 } ?: return missing()
         val truncated = receipt.opt("truncated") as? Boolean ?: return missing()
         val kind = if (truncated) LiveEvidenceKind.WEB_PARTIAL else LiveEvidenceKind.WEB_TEXT_RETRIEVED
-        return Decision(LivePhase.OBSERVED, LiveEvidence(kind, textCharacters = text.length, httpStatus = status))
+        // The Exa adapter formats an indexed extract like a web source. Its 200 is not
+        // a status from the publisher and must never be shown as one.
+        val fromIndex = receipt.string("extractor") == "exa"
+        return Decision(LivePhase.OBSERVED, LiveEvidence(kind, textCharacters = text.length,
+            httpStatus = status.takeUnless { fromIndex }, webHost = receipt.string("url")?.let(::publicHost),
+            webViaIndex = fromIndex))
+    }
+
+    private fun publicHost(url: String): String? {
+        if (url.length !in 12..1900) return null
+        val parsed = runCatching { URI(url) }.getOrNull() ?: return null
+        if (parsed.scheme?.lowercase(Locale.ROOT) !in setOf("http", "https") || parsed.rawUserInfo != null) return null
+        val host = parsed.host?.lowercase(Locale.ROOT)?.removeSuffix(".") ?: return null
+        val labels = host.split('.')
+        return host.takeIf {
+            it.length <= 120 && labels.size >= 2 && labels.all(dnsLabel::matches) &&
+                labels.last().any { ch -> ch in 'a'..'z' } &&
+                labels.last() !in setOf("localhost", "local", "internal", "home", "lan", "onion")
+        }
     }
 
     private fun photosMoved(receipt: JSONObject, target: LiveReceiptTarget?): Decision {

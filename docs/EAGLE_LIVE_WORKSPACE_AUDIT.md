@@ -49,3 +49,9 @@ Official engineering references: [Compose animation](https://developer.android.c
 ### Recheck of the second batch
 
 First emulator run 47426188110 completed 33 cases with three failures. The failure screenshot of the approval-details case showed a Pixel Launcher “isn't responding” system dialog over the emulator, not a verified regression (the test remains unchanged and must pass again). The two photo cases exercised real Android thumbnail reading but did not get a ready preview. Android's thumbnail size request is approximate; fit modestly oversized provider thumbnails to the exact limit while retaining strict input/output bounds, without falling back to the original image. The new acceptance checks both proportional resizing with real pixels and rejection of excessive input. The original actual MediaStore and UI acceptance remain mandatory. The separate APK run 47426188076 stopped at dependency download (HTTP 429); it did not certify the source or produce an APK.
+
+## Research evidence projection
+
+Ordinary tool reads and the existing deep-research loop's read calls are now projected into the same foreground workspace. A domain appears only after an accepted retrieval receipt, never merely because a model mentioned an address. The host is inert text; page content, URL paths, query strings and credentials are not included. Rejected/time-out/cancelled reads do not acquire an observed source. The existing Exa path presents already-indexed extracts with a distinct label and no publisher HTTP status or invented direct fetch. Observing retrieved text does not verify the publisher's assertions. The existing quote/citation verifier is independent and unchanged. This batch does not add network calls, credentials or media access; unit and Android UI tests use controlled receipts, not a live provider.
+
+CI keeps Android 14 and adds an Android 15 emulator on the development branch. A passing emulator is not Realme C67 performance or audio acceptance.

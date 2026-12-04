@@ -1,5 +1,8 @@
 package org.ecangi.agent.e2e
 
+import androidx.activity.compose.setContent
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -17,10 +20,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CompletableDeferred
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.components.LiveWorkspacePanel
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.NativeToolCall
+import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -126,6 +131,29 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         compose.onNodeWithText(unverified).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
         assertEquals(previous, output.readText())
+    }
+
+    @Test fun indexedSourceLabelNeverDisplaysItsSyntheticStatusOrPrivatePayload() {
+        val journal = LiveExecutionJournal("indexed-workspace")
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                MaterialTheme { LiveWorkspacePanel(journal.events.collectAsState().value) }
+            }
+        }
+        compose.onNodeWithTag("eagle-live-web-host").assertDoesNotExist()
+        val receipt = JSONObject().put("success", true).put("httpCode", 200).put("truncated", false)
+            .put("verification", "PUBLIC_PAGE_UNTRUSTED").put("text", "synthetic-private-excerpt")
+            .put("sourceId", UUID.randomUUID().toString()).put("extractor", "exa")
+            .put("url", "https://data.example.org/account?token=secret")
+        journal.indexedWebExtract("indexed-result", receipt.toString())
+        val caption = context.getString(R.string.live_workspace_web_indexed)
+        awaitText(caption)
+        compose.onNodeWithTag("eagle-live-web-host").assertIsDisplayed()
+        compose.onNodeWithText("data.example.org").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.live_workspace_http, 200)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
+        compose.onNodeWithText("synthetic-private-excerpt", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("token=secret", substring = true).assertDoesNotExist()
     }
 
     @Test fun newApprovalClosesReadOnlyDetailsBeforeAnySecondWrite() {
