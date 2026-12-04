@@ -71,6 +71,8 @@ Goals (steps)
   "Don't mention X" / "لا تذكر" / "ne mentionne pas" is a limit on the wording, never REMEMBER. Saving a file he
   asks for is SAVE_FILE; directions to a place are NAVIGATE.
 - A short follow-up that points back ("and the last one?", "ou la version imprimée ?", "w el tene?") is FOLLOW_UP.
+- A recipient he names by role or name ("the engineer", "Mum", "Sam", "المحاسب") is enough: the app finds the
+  contact. Do not CLARIFY who it is; ask only when the message gives no recipient at all.
 - Changing a detail of an action he asks for in this message (the recipient, the time) is part of that action,
   never a separate step: "change the recipient from Nia to Sam, then send it" = one SEND_MESSAGE to Sam.
 - He corrects a saved fact, or says not to use a saved value: CORRECT. Changing something inside a draft or an

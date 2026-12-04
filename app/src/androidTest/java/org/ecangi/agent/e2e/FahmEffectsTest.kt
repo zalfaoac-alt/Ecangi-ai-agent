@@ -74,7 +74,11 @@ class FahmEffectsTest {
                     val record = done[sig]?.let { JSONObject(it.toString()).put("id", row.getString("id")).put("reused", true) }
                         ?: runCase(row, memory, launches).also { done[sig] = it }
                     file.appendText(record.toString() + "\n")
-                    android.util.Log.i("FAHM_EFFECT", set + "\t" + record)   // backup channel, collected from logcat
+                    // Backup channel, collected from logcat (one line holds about 4 KB; Arabic uses 2 bytes a letter).
+                    val brief = JSONObject(record.toString()).put("answer", record.optString("answer").take(160))
+                        .put("tool_calls", JSONArray((0 until record.getJSONArray("tool_calls").length()).map {
+                            record.getJSONArray("tool_calls").getJSONObject(it).let { t -> JSONObject(t.toString()).put("output", t.optString("output").take(40)) } }))
+                    android.util.Log.i("FAHM_EFFECT", set + "\t" + brief.toString().take(3800))
                 }
             }
         } finally {
