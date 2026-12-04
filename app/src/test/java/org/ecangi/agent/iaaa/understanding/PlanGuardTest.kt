@@ -81,4 +81,14 @@ class PlanGuardTest {
         assertTrue(PlanGuard.wrongFileQuestion("لخّص الميزانية مش التقرير").startsWith("الملف المرفق"))
         assertTrue(PlanGuard.wrongFileQuestion("Résume le budget joint").startsWith("Le fichier"))
     }
+
+    @Test fun aScopeCorrectionWithoutAnOutputStaysAnAnswerAndSavesNothing() {
+        val plan = RequestPlan(Decision.ANSWER, Scope.LOCAL, listOf(Step(Intent.CORRECT, "report_region: new region, this report only")),
+            emptyList(), listOf(Constraint.CURRENT_TURN_ONLY, Constraint.DO_NOT_PERSIST), RequestPlan.Context.SAVED, contradiction = true,
+            fromModel = true)
+        val guarded = PlanGuard.apply(plan, "لا تستخدم المحافظة التي ذكرتها قديماً")
+        assertEquals(Decision.ANSWER, guarded.decision)
+        assertTrue(guarded.steps.none { it.intent == Intent.CLARIFY })
+        assertEquals(false, RequestUnderstanding.planAllows(guarded, "remember"))
+    }
 }

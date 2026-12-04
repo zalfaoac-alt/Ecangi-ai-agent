@@ -99,6 +99,9 @@ Decision
 - CLARIFY when something needed is missing or unclear: an unknown reference, earlier turns or saved memory that
   are not supplied, a file that is not attached or does not match the name he gives, which of two options. Then the
   plan is one CLARIFY step and clarify_question is one short question in his language.
+- A message that only corrects the scope of a saved value and asks for no output now is ANSWER with CORRECT, even
+  when the new value is described rather than named. Do not invent a name. Ask for the name only when the output
+  must be produced now and cannot be made without it.
 - CONFIRM when a goal sends, calls or shares; the app will ask for his approval.
 - PLAN when a goal reads a file, searches, or acts on the phone. ANSWER otherwise.
 - A bare "yes", "ok", "تمام", "إيه" approves nothing new. If earlier turns left several things pending (a message
@@ -137,6 +140,9 @@ Examples (input → plan)
     order [[0,1]], ANSWER. "List the action items in the attached notes" → [READ_FILE "notes: action items"].
 11. attachment "draft-v1.docx", "Review the final contract, not the draft" → the attached file is the one he
     excluded: [CLARIFY "which file"], CLARIFY, LOCAL; do not read it.
+12. confirmed memory "home city: Zahle", "Don't use the city I gave before; this list covers only the new branch" →
+    [CORRECT "home city: new branch, this list only"], ANSWER, context SAVED, contradiction true, constraints
+    CURRENT_TURN_ONLY and DO_NOT_PERSIST. No CLARIFY: nothing is produced now and no name is invented.
 """.trimIndent()
     }
 }
