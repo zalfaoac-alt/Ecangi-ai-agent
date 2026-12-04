@@ -122,9 +122,18 @@ class ChatNavigationAcceptanceTest : InstrumentationBase() {
         seed()
         press("eagle-chat-questions")
         compose.onNodeWithTag("eagle-chat-question-9").assertIsDisplayed()
-        compose.onNodeWithText(target.getString(org.ecangi.agent.R.string.action_close)).performClick()
-        compose.onNodeWithContentDescription("History").performClick()
-        compose.onNodeWithText("محادثة الاختبار الثانية").performClick()
+        compose.onNodeWithText(target.getString(org.ecangi.agent.R.string.action_close))
+            .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
+        compose.onNodeWithTag("eagle-chat-question-list").assertDoesNotExist()
+        compose.onNodeWithContentDescription("History")
+            .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
+        // Select the clickable History card itself, not a coordinate on its nested title.
+        // Handle the old and new dialogs independently; Android can still be dismissing a window.
+        compose.onNode(hasText("محادثة الاختبار الثانية") and hasClickAction())
+            .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
+        compose.onNodeWithText("محادثة الاختبار الثانية").assertDoesNotExist()
+        compose.onNodeWithText("سؤال المحادثة الثانية فقط").assertIsDisplayed()
+        visible(0)
         press("eagle-chat-questions")
         compose.onNodeWithTag("eagle-chat-question-9").assertDoesNotExist()
         compose.onNodeWithTag("eagle-chat-question-1").assertTextContains("سؤال المحادثة الثانية فقط", substring = true)
