@@ -5,6 +5,16 @@ import org.junit.Test
 import javax.crypto.spec.SecretKeySpec
 
 class StagedMemoryRestoreTest {
+    @Test fun anAlreadyQuarantinedStoreIsNotAHealthyEmptyBackupSource() {
+        val root = java.nio.file.Files.createTempDirectory("quarantine-source-").toFile()
+        try {
+            val archived = java.io.File(root, "projects.json.damaged-1").also { it.writeText("retained evidence") }
+            assertTrue(runCatching { StagedMemoryRestore.validateSource(root) }.exceptionOrNull() is SecureJson.Damaged)
+            assertFalse(java.io.File(root, "projects.json").exists())
+            assertEquals("retained evidence", archived.readText())
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun aMalformedProjectAmongValidRowsCannotBeExportedAsAnIncompleteSnapshot() {
         val root = java.nio.file.Files.createTempDirectory("staged-source-").toFile()
         try {

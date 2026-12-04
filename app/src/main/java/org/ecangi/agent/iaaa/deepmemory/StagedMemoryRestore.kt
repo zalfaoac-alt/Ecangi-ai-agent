@@ -60,6 +60,7 @@ internal object StagedMemoryRestore {
             JSONArray(context.getSharedPreferences("ignacio_minimal_chat", Context.MODE_PRIVATE)
                 .getString("messages", "[]") ?: "[]").length() > 0)
             throw SecureJson.Damaged("Open the existing chat history to migrate it before restoring a backup.")
+        validateSource(root)
         val stage = Files.createTempDirectory(root.toPath(), STAGE_PREFIX).toFile()
         try {
             val original = mutableMapOf<String, ByteArray>()
@@ -100,8 +101,14 @@ internal object StagedMemoryRestore {
             if (path == storePaths[2] && File(target.path + ".bak").exists())
                 throw SecureJson.Damaged("Chat history has an unresolved Android rollback file.")
             if (!target.exists()) {
-                if (File(target.path + ".prev").exists() || File(target.path + ".bak").exists())
-                    throw SecureJson.Damaged("Existing memory has an unresolved predecessor.")
+                val dir = target.absoluteFile.parentFile!!
+                val siblings = if (!Files.notExists(dir.toPath())) Files.newDirectoryStream(dir.toPath()).use { rows ->
+                    rows.map { it.fileName.toString() }
+                } else emptyList()
+                val names = listOf(target.name, target.name + ".prev", target.name + ".bak")
+                if (siblings.any { name -> name == names[1] || name == names[2] ||
+                        names.any { name.startsWith(it + ".damaged-") || name.startsWith(it + ".lost-key-") } })
+                    throw SecureJson.Damaged("Existing memory has an unresolved predecessor or quarantine.")
                 continue
             }
             val chars = SecureJson.decode(target.inputStream().use { MemoryBackupGeneration.readBounded(it) })
