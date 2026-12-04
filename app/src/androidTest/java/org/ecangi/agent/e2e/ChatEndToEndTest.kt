@@ -1,6 +1,10 @@
 package org.ecangi.agent.e2e
 
+import android.os.Build
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -30,8 +34,15 @@ class ChatEndToEndTest : InstrumentationBase() {
     }
     private fun send(question: String) {
         compose.onNodeWithText("Message Eagle...").performTextInput(question)
-        EmulatorEvidence.capture("01_question_entered")
-        compose.onNodeWithContentDescription("Send").performClick()
+        compose.onNodeWithText(question).assertTextContains(question)
+        val send = compose.onNodeWithContentDescription("Send").assertIsDisplayed()
+        // Capture the app window rather than starting device-wide UiAutomation mid-IME edit.
+        // This still records real pixels, but does not switch accessibility sessions during typing.
+        if (Build.VERSION.SDK_INT >= 26) {
+            EmulatorEvidence.capturePixels("01_question_entered", compose.onRoot().captureToImage().asAndroidBitmap())
+        }
+        compose.onNodeWithText(question).assertTextContains(question)
+        send.performClick()
         EmulatorEvidence.capture("02_request_sent")
     }
 

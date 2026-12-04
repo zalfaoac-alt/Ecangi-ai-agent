@@ -11,12 +11,20 @@ import java.io.FileOutputStream
 object EmulatorEvidence {
     @Volatile private var current: String = "unknown"
     fun begin(testName: String) { current = testName.replace(Regex("[^A-Za-z0-9_-]"), "_") }
+    fun capturePixels(step: String, bitmap: Bitmap) {
+        try {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val dir = requireNotNull(context.getExternalFilesDir("ignacio-ui-screenshots"))
+            check(dir.isDirectory || dir.mkdirs())
+            val label = step.replace(Regex("[^A-Za-z0-9_-]"), "_")
+            FileOutputStream(File(dir, "${current}_${label}.png")).use { out ->
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out))
+            }
+        } finally { bitmap.recycle() }
+    }
+
     fun capture(step: String) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
-        val dir = requireNotNull(context.getExternalFilesDir("ignacio-ui-screenshots"))
-        check(dir.isDirectory || dir.mkdirs())
-        val label = step.replace(Regex("[^A-Za-z0-9_-]"), "_")
         var shot: Bitmap? = null
         for (attempt in 1..3) {
             instrumentation.waitForIdleSync()
@@ -27,12 +35,7 @@ object EmulatorEvidence {
             if (shot != null) break
             Thread.sleep(500L)
         }
-        val bitmap = requireNotNull(shot) { "Emulator screenshot capture failed after 3 attempts: $label" }
-        try {
-            FileOutputStream(File(dir, "${current}_${label}.png")).use { out ->
-                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out))
-            }
-        } finally { bitmap.recycle() }
+        capturePixels(step, requireNotNull(shot) { "Emulator screenshot capture failed after 3 attempts: $step" })
     }
 }
 
