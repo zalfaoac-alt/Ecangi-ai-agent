@@ -28,7 +28,7 @@ class LiveToolReceiptsTest {
 
     @Test fun structuralPdfOrOfficeReceiptNeverClaimsFullVerification() {
         val oldPdf = JSONObject().put("filename", "report.pdf").put("saved", true).put("readBack", true).put("bytes", 128)
-        val old = parsed(LiveTool.SAVE_FILE, oldPdf)
+        val old = parsed(LiveTool.SAVE_FILE, oldPdf, LiveReceiptTarget(name = "report.pdf"))
         assertEquals(LivePhase.OBSERVED, old.phase)
         assertEquals(LiveEvidenceKind.PDF_STRUCTURE, old.evidence?.kind)
         val create = JSONObject().put("file", "created/report.pdf").put("saved", true).put("verified", true).put("bytes", 128)
@@ -39,8 +39,17 @@ class LiveToolReceiptsTest {
         assertEquals("report.pdf", pdf.evidence?.displayName)
         val office = create.put("file", "created/report.xlsx")
             .put("checks", JSONArray(listOf("Office ZIP opened", "Office: 4 XML parts parsed")))
-        assertEquals(LivePhase.OBSERVED, parsed(LiveTool.CREATE_DOCUMENT, office).phase)
+        assertEquals(LivePhase.OBSERVED, parsed(LiveTool.CREATE_DOCUMENT, office, LiveReceiptTarget(format = "xlsx")).phase)
         assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.CREATE_DOCUMENT, office, LiveReceiptTarget(format = "md")).phase)
+    }
+
+    @Test fun writtenResultWithoutAuthorizedTargetNeverBecomesVerified() {
+        val output = JSONObject().put("filename", "report.txt").put("saved", true).put("readBack", true).put("bytes", 9)
+        assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.SAVE_FILE, output).phase)
+        val created = JSONObject().put("file", "created/report.md").put("saved", true).put("verified", true)
+            .put("bytes", 9).put("checks", JSONArray(listOf("UTF-8 text read back")))
+        assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.CREATE_DOCUMENT, created).phase)
+        assertEquals(LivePhase.VERIFIED, parsed(LiveTool.CREATE_DOCUMENT, created, LiveReceiptTarget(format = "md")).phase)
     }
 
     @Test fun metadataCannotPackAPathOrUntrustedErrorIntoProjection() {

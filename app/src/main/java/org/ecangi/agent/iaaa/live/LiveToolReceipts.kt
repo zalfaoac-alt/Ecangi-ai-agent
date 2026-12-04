@@ -55,12 +55,12 @@ internal object LiveToolReceipts {
         if (receipt.opt("saved") != true || receipt.opt("readBack") != true) return missing()
         val rawName = receipt.string("filename") ?: return missing()
         val name = leaf(rawName) ?: return missing()
-        if (target?.name != null && target.name != name) return missing()
+        if (target?.name != name) return missing()
         return when {
             name.endsWith(".txt") && bytes <= 256_000 -> Decision(LivePhase.VERIFIED,
-                LiveEvidence(LiveEvidenceKind.TEXT_READ_BACK, bytes = bytes, displayName = target?.name))
+                LiveEvidence(LiveEvidenceKind.TEXT_READ_BACK, bytes = bytes, displayName = name))
             name.endsWith(".pdf") -> Decision(LivePhase.OBSERVED,
-                LiveEvidence(LiveEvidenceKind.PDF_STRUCTURE, bytes = bytes, displayName = target?.name))
+                LiveEvidence(LiveEvidenceKind.PDF_STRUCTURE, bytes = bytes, displayName = name))
             else -> missing()
         }
     }
@@ -72,7 +72,7 @@ internal object LiveToolReceipts {
         val path = receipt.string("file") ?: return missing()
         val name = leaf(path.removePrefix("created/"))?.takeIf { path == "created/$it" } ?: return missing()
         val format = name.substringAfterLast('.', "")
-        if (format !in formats || (target?.format != null && target.format != format)) return missing()
+        if (format !in formats || target?.format != format) return missing()
         val checks = receipt.optJSONArray("checks") ?: return missing()
         val first = checks.opt(0) as? String ?: return missing()
         val kind = when (format) {
@@ -89,7 +89,7 @@ internal object LiveToolReceipts {
             else -> return missing()
         }
         return Decision(if (kind == LiveEvidenceKind.TEXT_READ_BACK) LivePhase.VERIFIED else LivePhase.OBSERVED,
-            LiveEvidence(kind, bytes = bytes, displayName = name.takeIf { target?.format == format }))
+            LiveEvidence(kind, bytes = bytes, displayName = name))
     }
 
     private fun read(receipt: JSONObject, target: LiveReceiptTarget?): Decision {

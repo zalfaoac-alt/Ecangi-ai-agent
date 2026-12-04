@@ -1,6 +1,10 @@
 package org.ecangi.agent.e2e
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -83,7 +87,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
     @Test fun realSavedBytesAppearAsVerifiedOnlyAfterExplicitApproval() = approvedFixture { output ->
         startSave()
         assertFalse("must not write before approval", output.exists())
-        compose.onNodeWithText(output.name).assertIsDisplayed()
+        compose.onNode(hasText(output.name) and hasAnyAncestor(isDialog())).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
 
         compose.onNodeWithText("Approve").performClick()
@@ -91,7 +95,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         awaitText(verified)
         compose.onNodeWithTag("eagle-live-workspace").assertIsDisplayed()
         compose.onNodeWithText(verified).assertIsDisplayed()
-        compose.onNodeWithText(output.name).assertIsDisplayed()
+        compose.onNode(hasText(output.name) and hasAnyAncestor(hasTestTag("eagle-live-workspace"))).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.live_workspace_text_readback)).assertIsDisplayed()
         assertEquals("the displayed receipt reflects actual app-private bytes", sample, output.readText())
         compose.onNodeWithTag("eagle-live-workspace-details").performClick()
@@ -137,7 +141,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
             nextCall.complete(Unit)
             awaitText("Approve saving a file?")
             compose.onNodeWithTag("eagle-live-workspace-log").assertDoesNotExist()
-            compose.onNodeWithText(second.name).assertIsDisplayed()
+            compose.onNode(hasText(second.name) and hasAnyAncestor(isDialog())).assertIsDisplayed()
             assertFalse("approval for the first file never approves the second", second.exists())
 
             compose.onNodeWithText("Deny").performClick()
