@@ -30,6 +30,7 @@ internal object ResearchNeed {
         if (scope == EvidenceScope.SUPPLIED) return Route.CHAT
         if (scope == EvidenceScope.OUTSIDE) return Route.RESEARCH_STRONG
         val q = question.trim().lowercase(java.util.Locale.ROOT)
+        if (ReplyFollowUp.isDirect(q)) return Route.CHAT
         // An explicit request to study, analyse or recommend is always researched, even without a number or "?".
         if (DeepAnalysis.isDeep(q)) return Route.RESEARCH_STRONG
         // "وين أقرب صيدلية؟", "نبهني الساعة 7": the phone does it (the map knows where he is); no web research forced.

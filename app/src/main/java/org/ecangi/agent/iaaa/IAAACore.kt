@@ -1,5 +1,4 @@
 package org.ecangi.agent.iaaa
-
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
@@ -8,6 +7,7 @@ import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.cite.EvidenceScope
 import org.ecangi.agent.iaaa.cite.ResearchNeed
+import org.ecangi.agent.iaaa.screen.ScreenTap
 /** New internal protocol. Does not depend on legacy ChatTransport or swarm classes. */
 data class NativeToolCall(val id: String, val name: String, val arguments: String)
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
@@ -15,18 +15,15 @@ data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> =
 data class ToolDefinition(val name: String, val description: String, val parameters: JSONObject)
 data class AgentAnswer(val text: String, val toolResults: List<ToolExecutionRecord>, val modelRounds: Int)
 data class ToolExecutionRecord(val id: String, val name: String, val success: Boolean, val output: String)
-
 interface LLMProvider {
     suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn
 }
-
 interface NativeTool {
     val definition: ToolDefinition
     /** A tool implementation must validate its own argument schema and inputs. */
     suspend fun execute(arguments: JSONObject): String
 }
 enum class ToolPermission { READ_ONLY, APPROVAL_REQUIRED, FORBIDDEN }
-
 /** The adapter must be backed by the existing SovereignApprovalGate before enabling writes. */
 interface ToolAuthorization {
     suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean
@@ -35,7 +32,6 @@ interface ToolAuthorization {
 class DenyAllAuthorizations : ToolAuthorization {
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject) = false
 }
-
 class NativeToolOrchestrator(
     private val provider: LLMProvider,
     tools: List<NativeTool>,
@@ -90,6 +86,7 @@ class NativeToolOrchestrator(
         val seenCallIds = mutableSetOf<String>()
         val seenReadCalls = mutableSetOf<String>()
         var totalToolCalls = 0
+        var tapOutcomeUnknown = false
         var requiredSucceeded = false
         var researchCorrectionSent = false
         var requireResearchNextRound = false
@@ -210,6 +207,8 @@ class NativeToolOrchestrator(
                 check(call.id.isNotBlank() && seenCallIds.add(call.id)) { "Missing or duplicate tool_call id" }
                 val record = when {
                     !scope.permits(call.name) -> ToolExecutionRecord(call.id, call.name, false, "OUTSIDE_EVIDENCE_SCOPE")
+                    call.name == "screen_tap" && tapOutcomeUnknown ->
+                        ToolExecutionRecord(call.id, call.name, false, "TAP_PREVIOUS_OUTCOME_UNVERIFIED: Ask the owner to check the result; do not repeat the tap.")
                     permissionFor(call.name) == ToolPermission.READ_ONLY && !seenReadCalls.add(call.name + ":" + call.arguments) ->
                         ToolExecutionRecord(call.id, call.name, false, "DUPLICATE_READ_CALL")
                     else -> executeOne(call, policy)
@@ -217,6 +216,7 @@ class NativeToolOrchestrator(
                 totalToolCalls++
                 observations.add(record)
                 policy.observe(call.name, record)
+                if (call.name == "screen_tap" && ScreenTap.isUnverified(record.output)) tapOutcomeUnknown = true
                 if (call.name == requireTool && record.success) requiredSucceeded = true
                 val outputLimit = if (call.name == "read_web_page") 64_000 else 8_000
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.id)
@@ -254,7 +254,6 @@ class NativeToolOrchestrator(
         return ToolLimitEnding.partialAnswer(observations, rounds + 1, reason, permissions,
             ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt)))
     }
-
     private suspend fun finishLanguage(messages: JSONArray, prompt: String, text: String,
         observations: List<ToolExecutionRecord>, rounds: Int): AgentAnswer {
         val kept = try { EnvelopeReplyGuard.finalize(provider, messages, ActionPolicy.userQuestion(prompt), text, failClosed = true) }
@@ -290,7 +289,8 @@ class NativeToolOrchestrator(
         return try {
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
-            ToolExecutionRecord(call.id, call.name, true, tool.execute(args))
+            val output = tool.execute(args)
+            ToolExecutionRecord(call.id, call.name, call.name != "screen_tap" || ScreenTap.completed(output), output)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

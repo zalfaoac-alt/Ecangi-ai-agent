@@ -7,7 +7,12 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import kotlin.coroutines.resume
 
 /**
  * Eagle's eyes and hands on other apps. The traversal (visible, sized, depth-guarded, cycle-guarded) and
@@ -21,11 +26,14 @@ class EagleAccessibilityService : AccessibilityService() {
             private set
         private const val MIN_SIZE = 5
         private const val MAX_DEPTH = 60
+        private const val TAP_CALLBACK_TIMEOUT_MS = 2_000L
     }
 
     @Volatile var currentPackage: String = ""
         private set
     private val snapshot = mutableListOf<Pair<ScreenElement, AccessibilityNodeInfo>>()
+    private var snapshotWindowId: Int? = null
+    private var snapshotPackage = ""
     private var overlay: EagleOverlay? = null
 
     override fun onServiceConnected() {
@@ -55,8 +63,14 @@ class EagleAccessibilityService : AccessibilityService() {
     /** Visible elements of the active window, numbered from 1 (DroidRun Portal traversal, simplified). */
     @Synchronized fun readScreen(): List<ScreenElement> {
         snapshot.clear()
+        snapshotWindowId = null
+        snapshotPackage = ""
         val root = runCatching { rootInActiveWindow }.getOrNull() ?: return emptyList()
-        root.packageName?.toString()?.let { currentPackage = it }
+        val packageName = root.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return emptyList()
+        currentPackage = packageName
+        if (ScreenPolicy.isBlockedPackage(packageName)) return emptyList()
+        snapshotWindowId = root.windowId
+        snapshotPackage = packageName
         val screen = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
         collect(root, screen, 0, mutableSetOf())
         return snapshot.map { it.first }
@@ -86,7 +100,61 @@ class EagleAccessibilityService : AccessibilityService() {
 
     @Synchronized fun element(index: Int): ScreenElement? = snapshot.getOrNull(index - 1)?.first
 
-    fun tap(x: Int, y: Int): Boolean = gesture(Path().apply { moveTo(x.toFloat(), y.toFloat()) }, 50)
+    internal suspend fun tap(target: ScreenElement): TapDispatch = withContext(Dispatchers.Main.immediate) {
+        withTimeoutOrNull(TAP_CALLBACK_TIMEOUT_MS) {
+            suspendCancellableCoroutine { continuation ->
+                val callback = object : GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        if (continuation.isActive) continuation.resume(TapDispatch.COMPLETED)
+                    }
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        if (continuation.isActive) continuation.resume(TapDispatch.UNCONFIRMED)
+                    }
+                }
+                if (continuation.isActive) {
+                    val failure = submitTap(target, callback)
+                    if (failure != null && continuation.isActive) continuation.resume(failure)
+                }
+            }
+        } ?: TapDispatch.UNCONFIRMED
+    }
+
+    @Synchronized
+    private fun submitTap(target: ScreenElement, callback: GestureResultCallback): TapDispatch? {
+        if (instance !== this || ScreenPolicy.stopped.get()) return TapDispatch.STALE_SCREEN
+        val (element, node) = snapshot.getOrNull(target.index - 1) ?: return TapDispatch.STALE_SCREEN
+        if (element !== target) return TapDispatch.STALE_SCREEN  // Another request replaced the snapshot.
+        try {
+            val root = rootInActiveWindow ?: return TapDispatch.STALE_SCREEN
+            val packageName = root.packageName?.toString().orEmpty()
+            if (packageName.isBlank() || packageName != snapshotPackage ||
+                ScreenPolicy.isBlockedPackage(packageName) || root.windowId != snapshotWindowId ||
+                !node.refresh() || !node.isVisibleToUser || !node.isEnabled) return TapDispatch.STALE_SCREEN
+            val label = node.text?.toString().orEmpty().ifBlank { node.contentDescription?.toString().orEmpty() }
+                .ifBlank { node.viewIdResourceName?.substringAfterLast('/').orEmpty() }
+            val bounds = Rect().also { node.getBoundsInScreen(it) }
+            val display = resources.displayMetrics
+            if (target.centerX !in 0 until display.widthPixels || target.centerY !in 0 until display.heightPixels ||
+                label != target.text || ScreenPolicy.isSensitive(label) ||
+                bounds.left != target.left || bounds.top != target.top ||
+                bounds.right != target.right || bounds.bottom != target.bottom ||
+                ScreenPolicy.stopped.get()) return TapDispatch.STALE_SCREEN
+        } catch (_: RuntimeException) {
+            return TapDispatch.STALE_SCREEN  // Could not validate the current target; never dispatch.
+        }
+        // Consume these indices even when dispatch fails; no stale indexed retry.
+        snapshot.clear()
+        snapshotWindowId = null
+        snapshotPackage = ""
+        val path = Path().apply { moveTo(target.centerX.toFloat(), target.centerY.toFloat()) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 50)).build()
+        return try {
+            if (dispatchGesture(gesture, callback, null)) null else TapDispatch.REJECTED
+        } catch (_: RuntimeException) {
+            TapDispatch.UNCONFIRMED  // An exception is not proof there was no effect.
+        }
+    }
 
     fun swipe(x1: Int, y1: Int, x2: Int, y2: Int): Boolean =
         gesture(Path().apply { moveTo(x1.toFloat(), y1.toFloat()); lineTo(x2.toFloat(), y2.toFloat()) }, 300)

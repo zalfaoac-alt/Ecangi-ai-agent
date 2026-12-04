@@ -7,6 +7,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.ecangi.agent.cleanv2.ChatTurn
+import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.*
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.iaaa.cite.DeepAnalysis
@@ -117,6 +118,7 @@ class ExamHarness(
         val meter = UsageMeter()
         val provider = providerFor(meter)
         val history = mutableListOf<Pair<String, String>>()
+        var previousReply: ChatMessage? = null
         val turns = mutableListOf<TurnOutcome>()
         val details = mutableListOf<JSONObject>()
         for (turn in s.turns) {
@@ -127,7 +129,8 @@ class ExamHarness(
                 val response = withTimeout(TURN_TIMEOUT_MS) {
                     val system = DeepAnalysis.systemFor(turn.text, systemMessages(dir, memory))
                     // Mirrors ChatTurn.run: an explicit analysis request uses the in-app deep research engine first.
-                    (if (DeepAnalysis.isDeep(turn.text) && turn.attachment == null) deepEngine(provider, dir, executed)
+                    (if (turn.attachment == null) ChatTurn.savedProvenance(turn.text, listOfNotNull(previousReply)) else null)
+                        ?: (if (DeepAnalysis.isDeep(turn.text) && turn.attachment == null) deepEngine(provider, dir, executed)
                         .run(turn.text, system) else null)
                         ?: orchestrator(provider, dir, memory, approvals, executed, turn.text).run(prompt(turn), history.takeLast(10),
                             systemMessages = system, envelopeMode = true)
@@ -135,6 +138,7 @@ class ExamHarness(
                 if (ProviderFailure.isFailure(response, prompt(turn)))
                     throw java.io.IOException("AI provider request failed")
                 val reply = ChatTurn.reply(response, AnswerSourceFlow(), { code -> "FAILED:$code" })
+                previousReply = reply.message
                 history += "user" to turn.text
                 history += "assistant" to reply.message.content
                 outcomeOf(turn, response, reply, approvals.requested, started)

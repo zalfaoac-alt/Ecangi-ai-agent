@@ -37,14 +37,17 @@ object ImprovementProposals {
         return when (kind) {
             FailureLog.Kind.TOOL_FAILURE -> Proposal(id, "Tool keeps failing: $key",
                 "The tool call '$key' failed ${list.size} times in the last 14 days.", examples, list.size,
-                "Find the cause from these examples (blocked site, format, timeout) and handle it: a fallback, " +
+                if (key == "screen_tap") "Check the recorded phone-tool reason and whether the screen changed. " +
+                    "Distinguish a safety refusal from a failure. Read the current screen before suggesting another action; " +
+                    "never automatically repeat a tap whose outcome is unknown."
+                else "Find the cause from these examples (blocked site, format, timeout) and handle it: a fallback, " +
                     "a clearer message, or skipping that source.", "Low: limited to this tool's error handling.")
             FailureLog.Kind.PROVIDER_ERROR -> Proposal(id, "AI service errors: $key",
                 "The AI service answered with '$key' ${list.size} times in the last 14 days.", examples, list.size,
                 "Check the account (balance, key, limits) and the retry/fallback for this error.",
                 "Low to medium: affects how requests are retried.")
             FailureLog.Kind.LOW_VERIFICATION -> Proposal(id, "Weakly sourced answers",
-                "${list.size} research answers had less than 60% of their factual sentences backed by sources.",
+                "${list.size} answers were flagged below 60% support among segments counted by the automatic source checker. This is not a measure of overall accuracy.",
                 examples, list.size,
                 "Review these questions in the exam: add them as scenarios, then improve search or citation rules.",
                 "Medium: research prompts and verification rules are shared by all answers.")

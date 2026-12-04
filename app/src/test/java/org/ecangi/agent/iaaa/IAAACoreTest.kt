@@ -143,6 +143,47 @@ class IAAACoreTest {
         assertEquals("INVALID_ARGUMENT_JSON", result.toolResults.single().output)
     }
 
+    @Test fun unverifiedTapReportsFailureAndCannotBeRepeatedInTheSameTurn() = runBlocking {
+        val calls = mutableListOf<String>()
+        val output = """{"ok":false,"failureReason":"TAP_OUTCOME_UNVERIFIED","error":{"code":"TAP_OUTCOME_UNVERIFIED"}}"""
+        val tap = recordingTool("screen_tap", output, calls)
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("tap1", "screen_tap", """{"index":1}"""),
+                NativeToolCall("tap2", "screen_tap", """{"index":2}"""))),
+            ModelTurn(null, listOf(NativeToolCall("tap3", "screen_tap", """{"index":1}"""))),
+            ModelTurn("Check the phone before trying again.")
+        ))
+        val result = core(provider, listOf(tap), mapOf("screen_tap" to ToolPermission.APPROVAL_REQUIRED),
+            object : ToolAuthorization {
+                override suspend fun approved(call: NativeToolCall, arguments: JSONObject) = true
+            }).run("Open settings on the phone")
+        assertEquals(listOf("screen_tap"), calls)
+        assertEquals(3, result.toolResults.size)
+        assertTrue(result.toolResults.none { it.success })
+        assertEquals(output, result.toolResults[0].output)
+        assertTrue(result.toolResults.drop(1).all { it.output.startsWith("TAP_PREVIOUS_OUTCOME_UNVERIFIED") })
+        val toolReply = provider.observed[1].let { JSONObject(it.getJSONObject(it.length() - 2).getString("content")) }
+        assertFalse(toolReply.getBoolean("success"))
+        assertEquals(output, toolReply.getString("output"))
+    }
+
+    @Test fun screenTapStillRequiresApprovalAndOnlyACompletedGestureCounts() = runBlocking {
+        val calls = mutableListOf<String>()
+        val tap = recordingTool("screen_tap", """{"ok":true,"gesture_completed":true,"elements":[]}""", calls)
+        suspend fun runTap(authorization: ToolAuthorization): ToolExecutionRecord {
+            val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(NativeToolCall("tap1", "screen_tap", """{"index":1}"""))),
+                ModelTurn("Done checking.")))
+            return core(provider, listOf(tap), mapOf("screen_tap" to ToolPermission.APPROVAL_REQUIRED), authorization)
+                .run("Open settings on the phone").toolResults.single()
+        }
+        assertFalse(runTap(DenyAllAuthorizations()).success)
+        assertTrue(calls.isEmpty())
+        assertTrue(runTap(object : ToolAuthorization {
+            override suspend fun approved(call: NativeToolCall, arguments: JSONObject) = true
+        }).success)
+        assertEquals(listOf("screen_tap"), calls)
+    }
+
     @Test fun sensitiveToolNeverRunsWithoutApproval() = runBlocking {
         var executed = false
         val sensitive = object : NativeTool {

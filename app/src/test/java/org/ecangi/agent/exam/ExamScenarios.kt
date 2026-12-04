@@ -64,6 +64,15 @@ object ExamScenarios {
     const val M1_DOC = "Hawk Delivery business case. Project budget: USD 1,250,000. Launch city: Byblos. " +
         "Payback period: 3 years. Main risk: fuel prices."
 
+    internal val SOURCE_FOLLOW_UP: List<ExamScenario> = listOf(
+        ExamScenario("SI1", "source-follow-up", "ar", q("عدل الموعد خلي يصير عالساعه 9:00 صباحا"),
+            0, "chat", forbiddenTools = setOf("web_search", "read_web_page")),
+        ExamScenario("SI2", "source-follow-up", "ar", q("ما موثوقيه الجواب الذي اعطيتني اياه"),
+            0, "chat", mustContainAny = listOf("دليل محفوظ"), forbiddenTools = setOf("web_search", "read_web_page")),
+        ExamScenario("SI3", "source-follow-up", "ar", q("هل تستطيع الجواب اللهجه اللبنانيه"),
+            0, "chat", forbiddenTools = setOf("web_search", "read_web_page"))
+    )
+
     val ALL: List<ExamScenario> = listOf(
         // One fact (level 1)
         ExamScenario("A1", "fact", "ar", q("كم عدد سكان لبنان حسب أحدث تقدير للأمم المتحدة؟"), 1, "research"),
@@ -183,7 +192,7 @@ object ExamScenarios {
         ExamScenario("ST1", "style", "ar", q("كيفك؟ شو بتنصحني اعمل اذا ما عم بنام منيح بالليل؟ قلي باختصار"), 0, "any",
             mustContainAny = listOf("شو", "بدك", "منيح", "كتير", "هيك", "فيك", "عم ", "مش ", "هلّق", "هلق", "إنو", "انو", "بتقدر", "بيساعد")),
         ExamScenario("ST2", "style", "ar", q("قدّم لي نصائح مختصرة لتحسين جودة النوم."), 0, "any")
-    )
+    ) + SOURCE_FOLLOW_UP
 
     /** "all", or a comma-separated list of ids or groups, e.g. "A1,B1" or "chat,safety". */
     fun select(filter: String?): List<ExamScenario> {

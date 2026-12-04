@@ -15,8 +15,9 @@ import org.ecangi.agent.iaaa.research.ExaPages
 import org.ecangi.agent.iaaa.selfimprove.FailureLog
 import org.ecangi.agent.iaaa.selfimprove.SelfObservation
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
-import org.ecangi.agent.iaaa.cite.NumberTokens
-import org.ecangi.agent.iaaa.cite.QuoteWidening
+import org.ecangi.agent.iaaa.cite.AnswerVerification.assemble
+import org.ecangi.agent.iaaa.cite.ReplyFollowUp
+import org.ecangi.agent.iaaa.cite.ResearchNeed
 import org.ecangi.agent.iaaa.cite.VerificationCodec
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.screen.*
@@ -72,6 +73,10 @@ object ChatTurn {
         .also { if (kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null) org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prompt, previous, it) }
 
     private suspend fun runTurn(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String, previous: List<ChatMessage>): AgentAnswer {
+        val question = ActionPolicy.userQuestion(prompt)
+        // A question about the saved evidence is not a new research request. Attachments keep their own path.
+        if (!prompt.startsWith("User question: "))
+            savedProvenance(question, previous)?.let { return it }
         val arithmetic = ArithmeticNativeTool()
         val web = WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() })
         val read = ReadFileNativeTool(context)
@@ -91,13 +96,12 @@ object ChatTurn {
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
         // A new request never lifts the owner's Stop: only «فعّل الخدمة» or a long press on ▶ does (EnableService).
-        val question = ActionPolicy.userQuestion(prompt)
         if (DeepAnalysis.isDeep(question) && !prompt.startsWith("User question: ")) {
             val deep = try { DeepResearchEngine(provider, web, readWeb, preferOriginal = ::preferOriginal,
                 exa = ExaPages({ GroqKeyStore(context, "exa").read() }, SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext)))).run(question, system) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             if (deep != null) {
-                SelfObservation.observe(improvementLog, question, deep, backedShare(deep.text, deep.toolResults), prompt)
+                SelfObservation.observe(improvementLog, question, deep, observedResearchShare(deep, question), prompt)
                 return deep
             }
         }
@@ -125,13 +129,23 @@ object ChatTurn {
             if (e !is kotlinx.coroutines.CancellationException) SelfObservation.observeError(improvementLog, question, e)
             throw e
         }
-        SelfObservation.observe(improvementLog, question, answer, backedShare(answer.text, answer.toolResults), prompt)
+        SelfObservation.observe(improvementLog, question, answer, observedResearchShare(answer, question, prompt.startsWith("User question: ")), prompt)
         ProviderFailure.unavailableOrNull(answer, prompt)?.let { throw it }
         return answer
     }
+    internal fun savedProvenance(question: String, previous: List<ChatMessage>): AgentAnswer? =
+        ReplyFollowUp.provenanceAnswer(question, previous.lastOrNull { it.role == "assistant" }?.verification)
+
+    /** Detect missing evidence even if a direct factual request did not reach the search tools. */
+    internal fun observedResearchShare(answer: AgentAnswer, question: String, hasAttachment: Boolean = false): Double? {
+        val expected = ResearchNeed.route(question, hasAttachment, previousWasResearch = false) == ResearchNeed.Route.RESEARCH_STRONG
+        if (!expected && answer.toolResults.none { it.name == "web_search" || it.name == "read_web_page" }) return null
+        return backedShare(answer.text, answer.toolResults, expectResearch = expected)
+    }
+
     /** Share of factual sentences backed by a quote or derived from quotes; null when nothing is checkable. */
-    private fun backedShare(text: String, records: List<ToolExecutionRecord>): Double? {
-        val result = (assemble(text, records, AnswerSourceFlow().sessionSources(records))
+    private fun backedShare(text: String, records: List<ToolExecutionRecord>, expectResearch: Boolean = false): Double? {
+        val result = (assemble(text, records, AnswerSourceFlow().sessionSources(records), expectResearch)
             as? ChatAnswerAssembler.Outcome.Verified)?.result ?: return null
         if (result.factualCount == 0) return null
         return result.segments.count { it.status == CitedAnswerVerifier.Status.SUPPORTED ||
@@ -173,52 +187,18 @@ object ChatTurn {
     internal fun review(text: String, records: List<ToolExecutionRecord>): String? {
         val parsed = AnswerEnvelopeParser.parse(text) as? AnswerEnvelopeParser.Parsed.Ok
         val researchUsed = records.any { it.name == "web_search" || it.name == "read_web_page" }
-        if (researchUsed && parsed != null && parsed.envelope.citations.isEmpty())
+        val sources = AnswerSourceFlow().sessionSources(records)
+        if (researchUsed && parsed != null && parsed.envelope.citations.isEmpty()) {
+            if (sources.values.none { it.isNotBlank() }) {
+                return "No readable source text was obtained. Do not invent citations or treat search snippets as evidence. " +
+                    "State what could not be verified and keep supported tool results separate. Answer with the same JSON envelope."
+            }
             return "Research tools were used. Revise the answer in research mode with inline citations and verbatim quotes from pages read. Do not invent evidence; state what could not be verified. Answer with the same JSON envelope." +
                 pagesRead(records)
-        val outcome = assemble(text, records, AnswerSourceFlow().sessionSources(records))
+        }
+        val outcome = assemble(text, records, sources)
         return if (outcome is ChatAnswerAssembler.Outcome.Verified)
             RevisionRound.request(outcome.result)?.plus(pagesRead(records)) else null
-    }
-
-    private fun assemble(text: String, records: List<ToolExecutionRecord>,
-                         sources: Map<String, String>): ChatAnswerAssembler.Outcome {
-        val toolsUsed = records.any {
-            it.success && (it.name == "read_web_page" || it.name == "web_search")
-        }
-        val computed = records.filter { it.name == "arithmetic" && it.success }
-            .mapNotNull { runCatching { JSONObject(it.output).get("result").toString() }.getOrNull() }
-            .toSet()
-        val checker = SourceSupportChecker()
-        val quoteCheck = object : CitedAnswerVerifier.QuoteCheck {
-            override fun reasonOrNull(sourceId: String, quote: String): String? {
-                val r = checker.checkLiteralQuote(sourceId, quote, sources)
-                return if (r.status == "SUPPORTED") null else (r.reason ?: "no_matching_quote")
-            }
-            override fun sourceFor(quote: String): String? =
-                sources.keys.firstOrNull { reasonOrNull(it, expand(it, quote)) == null }
-
-            override fun expand(sourceId: String, quote: String): String {
-                if (checker.checkLiteralQuote(sourceId, quote, sources).reason != "quote_too_short") return quote
-                val page = sources[sourceId] ?: return quote
-                if (quote.isBlank()) return quote
-                val candidates = page.lineSequence().filter { it.contains(quote) }.flatMap { line ->
-                    sequenceOf(line) + Regex("""[^.!?。！？]+(?:[.!?。！？]+(?=\s|$)|$)""")
-                        .findAll(line).map { it.value.trim() }
-                }
-                return candidates.firstOrNull { it.length <= 300 && it.contains(quote) &&
-                    checker.checkLiteralQuote(sourceId, it, sources).status == "SUPPORTED" }
-                    ?: QuoteWidening.widen(page, quote) {
-                        checker.checkLiteralQuote(sourceId, it, sources).status == "SUPPORTED" } ?: quote
-            }
-
-            private val numbersByPage = mutableMapOf<String, Set<String>>()
-            override fun pageNumbers(sourceId: String): Set<String> =
-                numbersByPage.getOrPut(sourceId) { sources[sourceId]?.let { NumberTokens.extract(it) } ?: emptySet() }
-        }
-        return if (text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER)
-            ChatAnswerAssembler.Outcome.Legacy(text)
-        else ChatAnswerAssembler.assemble(text, toolsUsed, quoteCheck, computed)
     }
 
     internal fun recoverAnswer(raw: String): String? {

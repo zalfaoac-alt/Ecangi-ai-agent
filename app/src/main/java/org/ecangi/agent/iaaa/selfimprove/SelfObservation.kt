@@ -12,11 +12,17 @@ object SelfObservation {
         log ?: return  // a temporary chat leaves no trace
         runCatching {
             answer.toolResults.filter { !it.success }.forEach { r ->
+                // A replay blocked after an unknown tap is not another failed gesture.
+                if (r.name == "screen_tap" && r.output.startsWith("TAP_PREVIOUS_OUTCOME_UNVERIFIED:")) return@forEach
                 val o = runCatching { JSONObject(r.output) }.getOrNull()
                 val host = o?.optString("url")?.let { runCatching { java.net.URI(it).host }.getOrNull() }.orEmpty()
                 val reason = o?.optString("failureReason")?.takeIf { it.isNotBlank() && it != "null" }
-                log.record(FailureLog.Kind.TOOL_FAILURE, r.name + if (host.isEmpty()) "" else ":$host",
-                    listOfNotNull(question, reason).joinToString(" — "))
+                    ?: if (r.name == "screen_tap") o?.optJSONObject("error")?.optString("code")?.takeIf { it.isNotBlank() }
+                    else null
+                // Keep the bounded tap diagnostic ahead of the question so the local log cannot truncate it away.
+                val example = if (r.name == "screen_tap" && reason?.matches(Regex("[a-zA-Z0-9_]{1,64}")) == true)
+                    "$reason — $question" else listOfNotNull(question, reason).joinToString(" — ")
+                log.record(FailureLog.Kind.TOOL_FAILURE, r.name + if (host.isEmpty()) "" else ":$host", example)
             }
             if (ProviderFailure.isFailure(answer, prompt))
                 log.record(FailureLog.Kind.PROVIDER_ERROR, "unreachable", question)

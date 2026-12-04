@@ -20,6 +20,7 @@ data class ScreenElement(
 
 /** The owner's rules for screen control. Pure, so every rule is tested on the JVM. */
 object ScreenPolicy {
+    internal const val PUBLISHED_ELEMENTS = 120
     /** Set by the floating Stop button; lifted only by the owner's direct order (long press on ▶, «فعّل الخدمة»). */
     val stopped = AtomicBoolean(false)
     private val listeners = CopyOnWriteArrayList<(Boolean) -> Unit>()
@@ -68,7 +69,7 @@ object ScreenPolicy {
     /** Irreversible or outside-the-phone buttons: the owner presses them himself. */
     fun isSensitive(label: String): Boolean = SENSITIVE.containsMatchIn(label)
 
-    fun toJson(packageName: String, elements: List<ScreenElement>, maxElements: Int = 120): String {
+    fun toJson(packageName: String, elements: List<ScreenElement>, maxElements: Int = PUBLISHED_ELEMENTS): String {
         val rows = JSONArray()
         elements.take(maxElements).forEach { e ->
             rows.put(JSONObject().put("index", e.index).put("text", e.text.take(120)).put("type", e.type)
