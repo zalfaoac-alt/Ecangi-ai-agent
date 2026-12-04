@@ -79,7 +79,7 @@ internal class ResearchTurnIdentity private constructor(val sessionId: String, v
     AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<ResearchTurnIdentity> {
         fun of(sessionId: String, plan: SendPlan.Plan, privateTurn: Boolean): CoroutineContext =
-            if (privateTurn || sessionId.isBlank() || plan.user.role != "user" || plan.user.timestamp <= 0)
+            if (privateTurn || sessionId.isBlank() || plan.attachment != null || plan.user.attachment != null || plan.user.role != "user" || plan.user.timestamp <= 0)
                 kotlin.coroutines.EmptyCoroutineContext
             else ResearchTurnIdentity(sessionId, plan.user.timestamp.toString())
     }
@@ -88,11 +88,19 @@ internal class ResearchTurnIdentity private constructor(val sessionId: String, v
 
 internal class ResearchPaused(val canResume: Boolean) : Exception("Research did not produce a verified report.")
 
-internal fun pendingResearchRetry(filesDir: java.io.File, sessionId: String, messages: List<ChatMessage>,
+internal fun pendingResearchCandidates(messages: List<ChatMessage>): List<ChatMessage> =
+    messages.indices.reversed().filter { i -> messages[i].role == "user" &&
+        messages[i].attachment == null && messages.getOrNull(i + 1)?.role != "assistant" }
+        .take(10).map { messages[it] }
+
+internal suspend fun pendingResearchRetry(filesDir: java.io.File, sessionId: String, messages: List<ChatMessage>,
                                   privateTurn: Boolean): SendPlan.Failed? {
-    val user = messages.lastOrNull()?.takeIf { !privateTurn && it.role == "user" && it.attachment == null } ?: return null
-    if (org.ecangi.agent.iaaa.ActionPolicy.ownerForbidsPersistence(user.content)) return null
-    val checkpoint = org.ecangi.agent.iaaa.research.ResearchCheckpoint.forTurn(filesDir, sessionId,
-        user.timestamp.toString(), privateTurn) ?: return null
-    return if (checkpoint.hasSaved()) SendPlan.Failed(user, null, researchSaved = true) else null
+    if (privateTurn) return null
+    org.ecangi.agent.iaaa.research.ResearchCheckpoint.purgeExpired(filesDir)
+    return pendingResearchCandidates(messages).firstNotNullOfOrNull { user ->
+        if (org.ecangi.agent.iaaa.ActionPolicy.ownerForbidsPersistence(user.content)) return@firstNotNullOfOrNull null
+        val checkpoint = org.ecangi.agent.iaaa.research.ResearchCheckpoint.forTurn(filesDir, sessionId,
+            user.timestamp.toString(), false)
+        if (checkpoint?.hasSaved() == true) SendPlan.Failed(user, null, researchSaved = true) else null
+    }
 }

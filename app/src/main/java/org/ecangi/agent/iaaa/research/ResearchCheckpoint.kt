@@ -44,6 +44,14 @@ class ResearchCheckpoint private constructor(
             return ResearchCheckpoint(File(filesDir, DIR), digest.take(2).toInt(16) % SLOTS, digest, clock)
         }
 
+        /** Remove expired private payload at next ordinary chat open, preserving a no-replay marker. */
+        suspend fun purgeExpired(filesDir: File) {
+            for (index in 0 until SLOTS) {
+                val checkpoint = ResearchCheckpoint(File(filesDir, DIR), index, "", System::currentTimeMillis)
+                checkpoint.expireToMarker()
+            }
+        }
+
         internal fun digest(text: String): String = MessageDigest.getInstance("SHA-256")
             .digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     }
@@ -57,11 +65,36 @@ class ResearchCheckpoint private constructor(
 
     /** Local-only authenticated presence check. Call on IO for UI; it never runs research or changes disk. */
     fun hasSaved(): Boolean = runCatching {
-        load(null)?.getInt("modelUsed")?.let { it in 0 until ResearchProgress.MAX_MODEL } == true
+        load(null)?.let { item ->
+            ResearchProgress.isCompleted(item) || item.getInt("modelUsed") in 0 until ResearchProgress.MAX_MODEL
+        } == true
     }.getOrDefault(false)
 
+    /** Acknowledge only after the exact answer is durably saved in the visible history. */
+    suspend fun markDelivered(): Boolean = locked {
+        try {
+            val loaded = load(null)
+            if (loaded == null || !ResearchProgress.isCompleted(loaded)) false
+            else { clear(); true }
+        } catch (_: Unavailable) { false }
+          catch (_: SlotInUse) { false }
+    }
+
     internal fun load(binding: String?): JSONObject? = checked {
-        if (!file.exists()) return@checked null
+        val all = readAuthenticated() ?: return@checked null
+        val age = clock() - all.getLong("created")
+        // Do not repeat an expired job under its old identity (would silently reset its budget).
+        if (age !in 0..MAX_AGE) {
+            if (all.getString("identity") == identity) throw Unavailable()
+            return@checked null
+        }
+        if (all.getString("identity") != identity) throw SlotInUse()
+        check(binding == null || all.getString("binding") == binding)
+        all
+    }
+
+    private fun readAuthenticated(): JSONObject? {
+        if (!file.exists()) return null
         val raw = file.inputStream().use { input ->
             val result = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(16 * 1024)
@@ -75,23 +108,28 @@ class ResearchCheckpoint private constructor(
         }
         check(MemoryCrypto.isSealed(raw))
         if (!DeviceKey.onPhone) DeviceKey.init(directory.parentFile!!)
-        val all = JSONObject(SecureJson.decode(raw))
-        check(all.getInt("schema") == 1)
-        val age = clock() - all.getLong("created")
-        // Do not repeat an expired job under its old identity (would silently reset its budget).
-        if (age !in 0..MAX_AGE) {
-            if (all.getString("identity") == identity) throw Unavailable()
-            return@checked null
-        }
-        if (all.getString("identity") != identity) throw SlotInUse()
-        check(binding == null || all.getString("binding") == binding)
-        all
+        return JSONObject(SecureJson.decode(raw)).also { check(it.getInt("schema") == 1) }
+    }
+
+    internal suspend fun expireToMarker(): Boolean = locked {
+        try {
+            val item = readAuthenticated() ?: return@locked false
+            val created = item.getLong("created")
+            if (clock() - created <= MAX_AGE || item.optBoolean("retired")) return@locked false
+            writeSealed(JSONObject().put("schema", 1).put("identity", item.getString("identity"))
+                .put("created", created).put("retired", true))
+            true
+        } catch (_: Exception) { false }
     }
 
     internal fun save(binding: String, state: JSONObject) = checked {
         if (!DeviceKey.onPhone) DeviceKey.init(directory.parentFile!!)
         val wrapper = JSONObject(state.toString()).put("schema", 1).put("identity", identity)
             .put("binding", binding).put("created", state.optLong("created", clock()))
+        writeSealed(wrapper)
+    }
+
+    private fun writeSealed(wrapper: JSONObject) {
         val payload = SecureJson.encode(wrapper.toString())
         check(payload.size in 1..MAX_BYTES && MemoryCrypto.isSealed(payload))
         if (!directory.isDirectory) {

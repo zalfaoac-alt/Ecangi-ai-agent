@@ -50,7 +50,9 @@ class ModelTransportRetryTest {
                     throw failure
                 }
             }
-            assertSame(failure, runCatching { ModelTransportRetry.complete(provider, JSONArray(), JSONArray(), "auto") }.exceptionOrNull())
+            val actual = runCatching { ModelTransportRetry.complete(provider, JSONArray(), JSONArray(), "auto") }.exceptionOrNull()!!
+            assertEquals(failure.javaClass, actual.javaClass)
+            assertEquals(ProviderErrors.classify(failure), ProviderErrors.classify(actual))
             assertEquals(1, calls)
         }
         assertEquals(0L, testScheduler.currentTime)

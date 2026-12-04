@@ -68,6 +68,15 @@ class Stage4ResearchAcceptanceTest {
             assertNotNull(answer)
             assertTrue(answer!!.toolResults.any { it.name == "read_web_page" && it.output.contains(quote) })
             assertEquals(0, notRepeatedSearch.calls); assertEquals(0, notRepeatedRead.calls)
+            assertTrue(checkpoint().hasSaved()) // UI has not durably published the assistant result yet.
+            val offline = object : LLMProvider {
+                override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+                    error("completed report must not call a provider")
+            }
+            val redelivered = DeepResearchEngine(offline, notRepeatedSearch, notRepeatedRead,
+                breadth = 1, depth = 1, checkpoint = checkpoint()).run(q, JSONArray())
+            assertEquals(answer!!.text, redelivered?.text)
+            assertTrue(checkpoint().markDelivered())
             assertFalse(checkpoint().hasSaved())
         } finally { profile.deleteRecursively() }
         Unit

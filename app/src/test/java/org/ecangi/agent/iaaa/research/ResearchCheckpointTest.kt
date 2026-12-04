@@ -52,4 +52,22 @@ class ResearchCheckpointTest {
         assertThrows(ResearchCheckpoint.Unavailable::class.java) { same.load("binding") }
         assertEquals("damaged", file.readText())
     }
+    @Test fun expiredCheckpointDiscardsEvidenceButCannotRestartTheOldTurn() = kotlinx.coroutines.runBlocking {
+        val dir = folder.newFolder()
+        var now = 1000L
+        val handle = ResearchCheckpoint.make(dir, "session", "expired", false) { now }!!
+        ResearchProgress(handle, "bound", ResearchProgress.Work("private fixture phrase", "goal", 1, 1)).save()
+        assertFalse(handle.expireToMarker())
+        now += ResearchCheckpoint.MAX_AGE + 1
+        assertTrue(handle.expireToMarker())
+        val file = dir.walkTopDown().single { it.isFile }
+        val marker = org.json.JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes()))
+        assertTrue(marker.getBoolean("retired"))
+        assertFalse(marker.has("remaining"))
+        assertFalse(marker.toString().contains("private fixture phrase"))
+        assertFalse(handle.hasSaved())
+        assertTrue(runCatching { handle.load("bound") }.exceptionOrNull() is ResearchCheckpoint.Unavailable)
+        assertFalse(handle.expireToMarker())
+    }
+
 }

@@ -134,12 +134,10 @@ fun CleanChatScreen() {
                 var contradicted: String? = null
                 var approvalBreak = false
                 val voiceAudit = turn?.let { VoiceApprovalAudit(context, approvals, prompt) }
-                withContext(Dispatchers.IO) {
-                    ChatHistoryManager.saveSessions(context, firstSnapshot)
-                }
+                val firstSaved = withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, firstSnapshot) }
                 val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = turn != null, channel = "chat-voice-${turn?.session}")?.let { ChatMessage("assistant", it) } ?: run {
                 var attachmentText = ""
-                val response = withContext(Dispatchers.IO + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + ResearchTurnIdentity.of(sessionId, plan, temporaryId == sessionId || turn != null) + (voiceStyle ?: kotlin.coroutines.EmptyCoroutineContext) + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                val response = withContext(Dispatchers.IO + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + ResearchTurnIdentity.of(sessionId, plan, temporaryId == sessionId || turn != null || !firstSaved) + (voiceStyle ?: kotlin.coroutines.EmptyCoroutineContext) + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, voiceAudit ?: approvals, FilePickerHelper.preparePrompt(context, prompt, attachment) { attachmentText = it }, previous)
                 }
                 approvalBreak = voiceAudit?.detect(response.toolResults) == true
@@ -155,8 +153,9 @@ fun CleanChatScreen() {
                     if (qualification != null || contradicted != null) VoiceDiagnostics.report(context, VoiceDiagnostics.Event.SPEECH_MISMATCH)
                 }
                 reply.message }
-                ensureLive(); val finalSnapshot = upsertMessages(messages + assistant)
-                withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
+                ensureLive(); val beforeReply = messages; val finalSnapshot = upsertMessages(beforeReply + assistant)
+                val published = withContext(Dispatchers.IO) { ResearchChatDelivery.publish(context, finalSnapshot, sessionId, plan, assistant, temporaryId == sessionId || turn != null) }
+                if (!published) { upsertMessages(beforeReply); throw ResearchPaused(true) }
                 if (turn != null && voiceStyle != null) talk.answered(turn, VoiceResponse.prepare(assistant.content, voiceStyle.language,
                     voiceStyle.answer == VoiceSettings.Answer.FULL, qualification, contradicted, approvalBreak || approvals.pending.value != null))
                 if (turn == null) scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
@@ -190,7 +189,7 @@ fun CleanChatScreen() {
     if (voiceState == VoiceTurnState.State.Idle) {
     LaunchedEffect(currentSessionId, messages.size, busy) {
         val total = messages.size + if (busy) 1 else 0; val session = currentSessionId; val snapshot = messages
-        if (!busy && temporaryId != session) withContext(Dispatchers.IO) { pendingResearchRetry(context.filesDir, session, snapshot, false) }?.let { if (!busy && currentSessionId == session && messages.lastOrNull() == it.message) failedSend = it }
+        if (!busy && temporaryId != session) withContext(Dispatchers.IO) { pendingResearchRetry(context.filesDir, session, snapshot, false) }?.let { if (!busy && currentSessionId == session && it.message in messages && failedSend?.researchSaved != false) failedSend = it }
         if (total > 0) scroll.animateScrollToItem(total - 1)
     }
     Scaffold(

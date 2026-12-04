@@ -143,7 +143,20 @@ class DeepResearchEngineTest {
             assertEquals(4, answer.modelRounds) // plan, extraction, interrupted report, successful report
             assertTrue(searchAgain.calls.isEmpty())
             assertTrue(readAgain.calls.isEmpty())
+            assertTrue(handle(folder, "same").hasSaved())   // completion is not a durable transcript acknowledgment
+            val shouldNeverRun = object : LLMProvider {
+                override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+                    error("A completed report must not call the model again")
+            }
+            val replaySearch = searchTool()
+            val replayRead = readTool()
+            val restarted = DeepResearchEngine(shouldNeverRun, replaySearch, replayRead, breadth = 1, depth = 1,
+                checkpoint = handle(folder, "same"))
+            assertEquals(answer, restarted.run(question, JSONArray()))
+            assertTrue(replaySearch.calls.isEmpty() && replayRead.calls.isEmpty())
+            assertTrue(handle(folder, "same").markDelivered())
             assertFalse(handle(folder, "same").hasSaved())
+            assertFalse(handle(folder, "same").markDelivered())
         }
     }
 

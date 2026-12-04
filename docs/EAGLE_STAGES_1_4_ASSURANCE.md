@@ -12,8 +12,10 @@ production signing is implied. Prior oracle results do not belong to this candid
   flags do not imply verification and never cause automatic replay.
 - **Research:** for a persistent typed chat with a stable user-bubble identity, preserve authenticated
   encrypted checkpoints, report/extraction evidence and remote call debits. A user retry resumes
-  the matching checkpoint only. Never create it for temporary or attachment turns. No automatic
-  web activity merely from listing or opening a chat.
+  the matching checkpoint only. Completed evidence is kept until its transcript is visibly saved
+  and reopened. Expired payloads are reduced to sealed no-replay markers on ordinary chat access.
+  Four bounded slots can temporarily conflict. Never create a checkpoint for temporary or attachment
+  turns. No automatic web activity merely from listing or opening a chat.
 - **Evidence:** recognize certain date/entity and explicit contradiction mismatches. This is not
   general semantic entailment or free-form goal verification.
 - **Providers:** typed protocol/HTTP/transport outcomes, bounded retries and safe display without

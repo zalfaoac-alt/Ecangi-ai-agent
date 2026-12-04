@@ -329,7 +329,7 @@ class IAAACoreTest {
         assertEquals("Verified synthesis with citations", result.text)
     }
 
-    @Test fun networkFailureAfterEvidenceReturnsNoExtracts() = runBlocking {
+    @Test fun networkFailureKeepsAReceiptButDoesNotDisplayUnverifiedExtracts() = runBlocking {
         val research = object : NativeTool {
             override val definition = ToolDefinition("web_search", "Search", JSONObject("""{"type":"object"}"""))
             override suspend fun execute(arguments: JSONObject): String =
@@ -339,16 +339,17 @@ class IAAACoreTest {
             var calls = 0
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 calls++
-                if (calls > 1) throw java.io.IOException("temporary timeout")
+                if (calls > 1) throw java.net.SocketTimeoutException("synthetic timeout")
                 return ModelTurn(null, listOf(NativeToolCall("first", "web_search", "{}")))
             }
         }
         val result = NativeToolOrchestrator(provider, listOf(research),
             mapOf("web_search" to ToolPermission.READ_ONLY)).run("research")
         assertEquals(4, provider.calls)
-        assertTrue(result.text.contains("connection problem"))
+        assertEquals(ProviderErrors.Kind.TIMEOUT, result.providerFailure?.kind)
+        assertTrue(result.text.contains("took too long"))
         assertFalse(result.text.contains("https://example.org/source-a"))
-        assertTrue(result.toolResults.isEmpty())
+        assertEquals("web_search", result.toolResults.single().name)
     }
 
     @Test fun repeatedReadCallIsNotExecutedTwice() = runBlocking {

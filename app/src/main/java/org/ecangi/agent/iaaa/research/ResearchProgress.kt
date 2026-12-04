@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.research
 
 import org.ecangi.agent.iaaa.ToolExecutionRecord
+import org.ecangi.agent.iaaa.AgentAnswer
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -14,6 +15,14 @@ internal class ResearchProgress(private val disk: ResearchCheckpoint, private va
         const val MAX_RECORDS = 64
         const val MAX_VISITED = MAX_WEB * 4
         const val MAX_FINDINGS = 60
+        private const val MAX_REPORT_CHARS = 160_000
+        internal fun isCompleted(row: JSONObject): Boolean {
+            val done = row.optJSONObject("completed") ?: return false
+            val text = done.opt("text") as? String ?: return false
+            val rounds = done.opt("rounds") as? Int ?: return false
+            return text.length in 1..MAX_REPORT_CHARS && rounds in 1..MAX_MODEL &&
+                row.optJSONArray("remaining")?.length() == 0 && row.isNull("pages")
+        }
         private fun JSONArray.objects(max: Int): List<JSONObject> {
             check(length() <= max)
             return List(length()) { getJSONObject(it) }
@@ -43,8 +52,22 @@ internal class ResearchProgress(private val disk: ResearchCheckpoint, private va
     var webUsed = old?.getInt("webUsed") ?: 0
         private set
 
+    private var completed: AgentAnswer? = old?.takeIf(::isCompleted)?.getJSONObject("completed")
+        ?.let { AgentAnswer(it.getString("text"), records, it.getInt("rounds")) }
+
+    fun completedReport(): AgentAnswer? = completed
+
+    /** Seal the final answer and exact receipts before returning it to a caller. */
+    fun finish(answer: AgentAnswer) {
+        check(queue.isEmpty() && pages == null && answer.text.length in 1..MAX_REPORT_CHARS &&
+            answer.modelRounds in 1..MAX_MODEL && answer.toolResults == records)
+        completed = answer
+        save()
+    }
+
     init {
         check(modelUsed in 0..MAX_MODEL && webUsed in 0..MAX_WEB)
+        check(old?.has("completed") != true || completed != null)
         check(queue.all { it.text.length <= 6000 && (it.goal?.length ?: 0) <= 500 && it.width in 1..4 && it.level in 1..3 })
     }
 
@@ -67,6 +90,7 @@ internal class ResearchProgress(private val disk: ResearchCheckpoint, private va
     fun save() {
         check(queue.size <= MAX_WORK && records.size <= MAX_RECORDS && findings.size <= MAX_FINDINGS && visited.size <= MAX_VISITED)
         disk.save(binding, JSONObject().put("created", created).put("modelUsed", modelUsed).put("webUsed", webUsed)
+            .put("completed", completed?.let { JSONObject().put("text", it.text).put("rounds", it.modelRounds) })
             .put("remaining", JSONArray(queue.map { JSONObject().put("text", it.text).put("goal", it.goal ?: JSONObject.NULL)
                 .put("width", it.width).put("level", it.level) }))
             .put("findings", JSONArray(findings.map { JSONObject().put("text", it.text).put("id", it.sourceId)

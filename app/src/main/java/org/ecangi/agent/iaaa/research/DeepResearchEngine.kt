@@ -69,6 +69,7 @@ class DeepResearchEngine(
                 val binding = ResearchCheckpoint.digest(JSONArray(listOf(question, breadth, depth, pagesPerQuery, maxPageChars, critic)).toString())
                 val state = ResearchProgress(it, binding, ResearchProgress.Work("", null, breadth, depth))
                 progress = state
+                state.completedReport()?.let { return@locked it }  // history may not have committed before a restart
                 records.clear(); records.addAll(state.records)
                 learnings.clear(); learnings.addAll(state.findings)
                 visited.clear(); visited.addAll(state.visited)
@@ -76,7 +77,8 @@ class DeepResearchEngine(
                 modelCalls.set(state.modelUsed)
                 if (!resumeResearch(question, state)) return@locked null
                 val answer = report(question, system)
-                if (answer != null || state.findings.isEmpty()) {
+                if (answer != null) state.finish(answer)
+                else if (state.findings.isEmpty()) {
                     it.clear()
                     resumePending = false
                 }

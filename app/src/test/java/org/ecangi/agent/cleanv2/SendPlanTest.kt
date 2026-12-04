@@ -69,6 +69,7 @@ class SendPlanTest {
         assertEquals("314", identity?.turnId)
         assertNull(ResearchTurnIdentity.of("chat-a", retry, privateTurn = true)[ResearchTurnIdentity])
         assertNull(ResearchTurnIdentity.of("", retry, privateTurn = false)[ResearchTurnIdentity])
+        assertNull(ResearchTurnIdentity.of("chat-a", retry.copy(attachment = "ignored.pdf"), privateTurn = false)[ResearchTurnIdentity])
         val other = ResearchTurnIdentity.of("chat-b", retry, privateTurn = false)[ResearchTurnIdentity]
         assertNotEquals(identity?.sessionId, other?.sessionId)
     }
@@ -77,6 +78,14 @@ class SendPlanTest {
         val q = "استئناف البحث"
         assertEquals("استئناف البحث", SendPlan.researchResumeLabel(q))
         assertNotEquals(SendPlan.notSentLabel(q), SendPlan.researchPausedLabel(q))
+    }
+
+    @Test fun aLaterConversationDoesNotHideAnEarlierUnansweredResearchBubble() {
+        val earlier = ChatMessage("user", "pending research", 10)
+        val next = ChatMessage("user", "unrelated newer question", 11)
+        val answered = ChatMessage("assistant", "response for newer question", 12)
+        assertEquals(listOf(earlier), pendingResearchCandidates(history + listOf(earlier, next, answered)))
+        assertEquals(listOf(next, earlier), pendingResearchCandidates(history + listOf(earlier, next)))
     }
 
 }
