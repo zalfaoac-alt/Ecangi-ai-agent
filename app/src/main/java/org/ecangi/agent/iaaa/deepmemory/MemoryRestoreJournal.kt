@@ -119,11 +119,12 @@ internal object MemoryRestoreJournal {
         if (DeviceKey.onPhone) check(MemoryCrypto.isSealed(encoded)) { "Unsealed memory restore journal." }
         val tokener = JSONTokener(SecureJson.decode(encoded))
         val root = tokener.nextValue() as? JSONObject ?: error("Invalid memory restore journal.")
-        check(tokener.nextClean() == '\u0000' && root.keySet() == setOf("format", "version", "entries") &&
+        check(tokener.nextClean() == '\u0000' && root.keys().asSequence().toSet() == setOf("format", "version", "entries") &&
             root.opt("format") == FORMAT && root.opt("version") == VERSION
         ) { "Unsupported memory restore journal." }
         val boxed = root.getJSONObject("entries")
-        check(boxed.keySet().isNotEmpty() && boxed.keySet().all { it in allowedStores }) { "Unexpected memory store in restore journal." }
+        val keys = boxed.keys().asSequence().toSet()
+        check(keys.isNotEmpty() && keys.all { it in allowedStores }) { "Unexpected memory store in restore journal." }
         var total = 0L
         val after = stores.filter { boxed.has(it) }.associateWith { id ->
             val value = boxed.get(id) as? String ?: error("Invalid memory restore payload.")
