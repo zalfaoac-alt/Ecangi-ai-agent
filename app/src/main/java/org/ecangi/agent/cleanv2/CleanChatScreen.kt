@@ -196,6 +196,7 @@ fun CleanChatScreen() {
     }
     Scaffold(
         topBar = {
+          Column {
             ChatTopBar(
                 onShowHistory = { if (!busy) showHistory = true },
                 onNewChat = { if (!busy) openChat(UUID.randomUUID().toString(), emptyList()) },
@@ -213,6 +214,8 @@ fun CleanChatScreen() {
                 },
                 busy = busy
             )
+            ActivityTicker()
+          }
         },
         bottomBar = {
             Column {
@@ -220,7 +223,6 @@ fun CleanChatScreen() {
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 12.dp))
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
-                LiveStatusLine()
                 OutputFilesRow(context, export) { error = it }
                 BackgroundTaskInputs(
                     input = input, onInputChange = { input = it }, busy = busy,
@@ -231,7 +233,8 @@ fun CleanChatScreen() {
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(padding)) {
+          Column(Modifier.fillMaxSize()) {
             if (messages.isEmpty() && !busy) ChatEmptyState()
             else LazyColumn(
                 state = scroll,
@@ -263,6 +266,8 @@ fun CleanChatScreen() {
                 if (!busy) item { FollowUpChips(followUps) { input = it; followUps = emptyList() } }  // he reads it and presses Send himself
                 if (busy) item { Text("Thinking...", color = MaterialTheme.colorScheme.primary) }
             }
+          }
+          ChatAvatar(Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(8.dp))
         }
     }
     if (showHistory) HistoryDialog(

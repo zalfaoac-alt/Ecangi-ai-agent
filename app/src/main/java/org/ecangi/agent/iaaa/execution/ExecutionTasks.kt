@@ -119,6 +119,7 @@ object ExecutionTasks {
     }
 
     fun notifyText(context: Context, key: String, text: String) {
+        ActivityFeed.post(text)
         postPrivateTaskMessage(context, key.hashCode() and Int.MAX_VALUE, CHANNEL, "Eagle long tasks",
             NotificationManager.IMPORTANCE_DEFAULT, text)
     }
