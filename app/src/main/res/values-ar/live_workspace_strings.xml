@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_workspace_title">مساحة العمل الحيّة</string>
+    <string name="live_workspace_details">التفاصيل</string>
+    <string name="live_workspace_close">إغلاق</string>
+    <string name="live_workspace_save">حفظ ملف</string>
+    <string name="live_workspace_create">إنشاء مستند</string>
+    <string name="live_workspace_read">قراءة ملف محفوظ</string>
+    <string name="live_workspace_document">قراءة مستند</string>
+    <string name="live_workspace_web">قراءة مصدر على الويب</string>
+    <string name="live_workspace_working">قيد التنفيذ</string>
+    <string name="live_workspace_approval">بانتظار موافقتك</string>
+    <string name="live_workspace_blocked">لم يُنفّذ</string>
+    <string name="live_workspace_failed">فشلت العملية</string>
+    <string name="live_workspace_unverified">النتيجة غير متحقّق منها</string>
+    <string name="live_workspace_observed">رُصدت نتيجة ولم يُتحقّق من اكتمالها</string>
+    <string name="live_workspace_verified">تم التحقق من النتيجة</string>
+    <string name="live_workspace_cancelled">توقّف</string>
+    <string name="live_workspace_text_readback">أُعيدت قراءة النص المحفوظ وطابق النص المطلوب.</string>
+    <string name="live_workspace_pdf_structure">تم التحقق من بنية الـPDF</string>
+    <string name="live_workspace_file_content_unchecked">أُعيد فتح الملف، ولم يُفحص محتواه.</string>
+    <string name="live_workspace_local_read">استُخرج النص من مساحة تخزين التطبيق.</string>
+    <string name="live_workspace_document_structure">تم التحقق من بنية المستند</string>
+    <string name="live_workspace_document_extracted">استُخرج محتوى من المستند؛ قد تكون القراءة جزئية.</string>
+    <string name="live_workspace_web_retrieved">استُخرج نص الصفحة. هذا لا يثبت صحة ما ورد فيها.</string>
+    <string name="live_workspace_web_partial">استُخرج جزء فقط من نص الصفحة.</string>
+    <string name="live_workspace_bytes">%1$d بايت</string>
+    <string name="live_workspace_characters">%1$d حرفًا نصيًا</string>
+    <string name="live_workspace_http">HTTP %1$d</string>
+    <string name="live_workspace_reason_approval">استخدم نافذة الموافقة المخصّصة لهذا الإجراء.</string>
+    <string name="live_workspace_reason_no_approval">لم يُنفّذ الإجراء لأن الموافقة لم تُمنح.</string>
+    <string name="live_workspace_reason_scope">الإجراء خارج النطاق المسموح به لهذا الطلب.</string>
+    <string name="live_workspace_reason_unavailable">هذه الأداة غير متاحة في هذه الجلسة.</string>
+    <string name="live_workspace_reason_invalid">تحقق من الطلب أو الملف المحدّد قبل إعادة المحاولة.</string>
+    <string name="live_workspace_reason_error">أعادت الأداة خطأً؛ السبب الدقيق غير معروف.</string>
+    <string name="live_workspace_reason_receipt">لم تقدّم الأداة دليلاً صالحًا على النتيجة.</string>
+    <string name="live_workspace_reason_web_denied">رفض المصدر الوصول. لم يُتحقّق من محتوى الصفحة.</string>
+    <string name="live_workspace_reason_web_timeout">لم يُجب المصدر قبل انتهاء المهلة.</string>
+    <string name="live_workspace_reason_web_unavailable">تعذّر الوصول إلى المصدر.</string>
+    <string name="live_workspace_reason_cancelled">انقطع التنفيذ.</string>
+    <string name="live_workspace_reason_unknown">تحقّق من النتيجة الفعلية قبل إعادة المحاولة.</string>
+</resources>

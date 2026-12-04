@@ -1,0 +1,150 @@
+package org.ecangi.agent.e2e
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.CompletableDeferred
+import org.ecangi.agent.R
+import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ModelProviderFactory
+import org.ecangi.agent.iaaa.ModelTurn
+import org.ecangi.agent.iaaa.NativeToolCall
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
+
+/** Only the model's routing is scripted. UI decision, storage, bytes and verification are production code. */
+@RunWith(AndroidJUnit4::class)
+class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
+    @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val sample = "Local execution acceptance sample.\nمحتوى اختبار محلي\n"
+
+    private fun awaitText(text: String) {
+        compose.waitUntil(45_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun nextOutput(output: File): File =
+        output.resolveSibling(output.nameWithoutExtension + "-next.txt")
+
+    private fun approvedFixture(nextCall: CompletableDeferred<Unit>? = null, block: (File) -> Unit) {
+        val filename = "workspace-${UUID.randomUUID().toString().take(12)}.txt"
+        val output = File(context.filesDir, "agent_outputs/$filename")
+        // Existing hook bypasses provider credentials; all local tools, policy and real approval remain unchanged.
+        useFake(FakeModelProvider.Mode.ENVELOPE_CHAT)
+        val rounds = AtomicInteger()
+        val provider = object : LLMProvider {
+            private fun save(id: String, name: String): ModelTurn {
+                val args = JSONObject().put("filename", name).put("content", sample).toString()
+                return ModelTurn(null, listOf(NativeToolCall(id, "save_to_file", args)))
+            }
+
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                val round = rounds.getAndIncrement()
+                if (round == 0) return save("ws-save", filename)
+                if (round == 1 && nextCall != null) {
+                    nextCall.await()
+                    return save("ws-next-save", nextOutput(output).name)
+                }
+                return ModelTurn("""{"mode":"chat","answer":"Review the local receipt below.","citations":[]}""")
+            }
+        }
+        ModelProviderFactory.modelOverride = { provider }
+        try {
+            block(output)
+        } finally {
+            nextCall?.cancel()
+            nextOutput(output).delete()
+            output.delete()
+        }
+    }
+
+    private fun startSave() {
+        compose.onNodeWithText("Message Eagle...").performTextInput("Save the draft inside Eagle.")
+        compose.onNodeWithContentDescription("Send").performClick()
+        awaitText("Approve saving a file?")
+    }
+
+    @Test fun realSavedBytesAppearAsVerifiedOnlyAfterExplicitApproval() = approvedFixture { output ->
+        startSave()
+        assertFalse("must not write before approval", output.exists())
+        compose.onNodeWithText(output.name).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
+
+        compose.onNodeWithText("Approve").performClick()
+        val verified = context.getString(R.string.live_workspace_verified)
+        awaitText(verified)
+        compose.onNodeWithTag("eagle-live-workspace").assertIsDisplayed()
+        compose.onNodeWithText(verified).assertIsDisplayed()
+        compose.onNodeWithText(output.name).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.live_workspace_text_readback)).assertIsDisplayed()
+        assertEquals("the displayed receipt reflects actual app-private bytes", sample, output.readText())
+        compose.onNodeWithTag("eagle-live-workspace-details").performClick()
+        compose.onNodeWithTag("eagle-live-workspace-log").assertIsDisplayed()
+        EmulatorEvidence.capture("workspace_verified_real_text")
+    }
+
+    @Test fun refusingTheApprovalDoesNotCreateAFileOrShowVerified() = approvedFixture { output ->
+        startSave()
+        assertFalse(output.exists())
+        compose.onNodeWithText("Deny").performClick()
+        val blocked = context.getString(R.string.live_workspace_blocked)
+        awaitText(blocked)
+        compose.onNodeWithText(blocked).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
+        assertFalse("a refused operation must never create the file", output.exists())
+    }
+
+    @Test fun existingFileIsNotOverwrittenOrReportedAsSuccess() = approvedFixture { output ->
+        val previous = "Do not overwrite this actual file."
+        output.parentFile!!.mkdirs()
+        output.writeText(previous)
+        startSave()
+        compose.onNodeWithText("Approve").performClick()
+        // The orchestrator only sees a write exception. Without an exact preflight receipt, report uncertainty.
+        val unverified = context.getString(R.string.live_workspace_unverified)
+        awaitText(unverified)
+        compose.onNodeWithText(unverified).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
+        assertEquals(previous, output.readText())
+    }
+
+    @Test fun newApprovalClosesReadOnlyDetailsBeforeAnySecondWrite() {
+        val nextCall = CompletableDeferred<Unit>()
+        approvedFixture(nextCall) { first ->
+            startSave()
+            compose.onNodeWithText("Approve").performClick()
+            awaitText(context.getString(R.string.live_workspace_verified))
+            compose.onNodeWithTag("eagle-live-workspace-details").performClick()
+            compose.onNodeWithTag("eagle-live-workspace-log").assertIsDisplayed()
+
+            val second = nextOutput(first)
+            nextCall.complete(Unit)
+            awaitText("Approve saving a file?")
+            compose.onNodeWithTag("eagle-live-workspace-log").assertDoesNotExist()
+            compose.onNodeWithText(second.name).assertIsDisplayed()
+            assertFalse("approval for the first file never approves the second", second.exists())
+
+            compose.onNodeWithText("Deny").performClick()
+            awaitText(context.getString(R.string.live_workspace_blocked))
+            compose.onNodeWithTag("eagle-live-workspace-log").assertDoesNotExist()
+            assertEquals(sample, first.readText())
+            assertFalse(second.exists())
+        }
+    }
+}

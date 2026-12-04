@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_workspace_title">Espace de travail en direct</string>
+    <string name="live_workspace_details">Détails</string>
+    <string name="live_workspace_close">Fermer</string>
+    <string name="live_workspace_save">Enregistrer un fichier</string>
+    <string name="live_workspace_create">Créer un document</string>
+    <string name="live_workspace_read">Lire un fichier enregistré</string>
+    <string name="live_workspace_document">Lire un document</string>
+    <string name="live_workspace_web">Lire une source web</string>
+    <string name="live_workspace_working">En cours</string>
+    <string name="live_workspace_approval">En attente de votre accord</string>
+    <string name="live_workspace_blocked">Non exécuté</string>
+    <string name="live_workspace_failed">Échec de l’opération</string>
+    <string name="live_workspace_unverified">Résultat non vérifié</string>
+    <string name="live_workspace_observed">Résultat observé, sans vérification complète</string>
+    <string name="live_workspace_verified">Résultat vérifié</string>
+    <string name="live_workspace_cancelled">Arrêté</string>
+    <string name="live_workspace_text_readback">Le texte enregistré a été relu et correspond au texte demandé.</string>
+    <string name="live_workspace_pdf_structure">Structure du PDF vérifiée</string>
+    <string name="live_workspace_file_content_unchecked">Le fichier a été rouvert sans vérification du contenu.</string>
+    <string name="live_workspace_local_read">Le texte a été lu dans le stockage de l’application.</string>
+    <string name="live_workspace_document_structure">Structure du document vérifiée</string>
+    <string name="live_workspace_document_extracted">Du contenu a été extrait ; la lecture peut être partielle.</string>
+    <string name="live_workspace_web_retrieved">Le texte de la page a été récupéré sans vérifier ses affirmations.</string>
+    <string name="live_workspace_web_partial">Seule une partie du texte de la page a été récupérée.</string>
+    <string name="live_workspace_bytes">%1$d octets</string>
+    <string name="live_workspace_characters">%1$d caractères de texte</string>
+    <string name="live_workspace_http">HTTP %1$d</string>
+    <string name="live_workspace_reason_approval">Utilisez la fenêtre de confirmation de cette action.</string>
+    <string name="live_workspace_reason_no_approval">L’action n’a pas été exécutée faute d’accord.</string>
+    <string name="live_workspace_reason_scope">Cette action sort du périmètre autorisé pour cette demande.</string>
+    <string name="live_workspace_reason_unavailable">Cet outil n’est pas disponible dans cette session.</string>
+    <string name="live_workspace_reason_invalid">Vérifiez la demande ou le fichier avant de réessayer.</string>
+    <string name="live_workspace_reason_error">L’outil a signalé une erreur ; la cause précise reste inconnue.</string>
+    <string name="live_workspace_reason_receipt">L’outil n’a pas fourni de preuve exploitable du résultat.</string>
+    <string name="live_workspace_reason_web_denied">La source a refusé l’accès. Aucun contenu n’a été confirmé.</string>
+    <string name="live_workspace_reason_web_timeout">La source n’a pas répondu dans le délai prévu.</string>
+    <string name="live_workspace_reason_web_unavailable">La source n’a pas pu être atteinte.</string>
+    <string name="live_workspace_reason_cancelled">L’exécution a été interrompue.</string>
+    <string name="live_workspace_reason_unknown">Vérifiez le résultat réel avant de réessayer.</string>
+</resources>

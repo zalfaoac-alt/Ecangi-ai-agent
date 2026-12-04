@@ -19,6 +19,7 @@ import kotlinx.coroutines.*
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
+import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import org.ecangi.agent.cleanv2.components.*
 import org.ecangi.agent.iaaa.*
 import org.ecangi.agent.iaaa.tools.*
@@ -62,6 +63,7 @@ fun CleanChatScreen() {
     var failedSend by remember { mutableStateOf<SendPlan.Failed?>(null) }
     var busy by remember { mutableStateOf(false) }
     var runningJob by remember { mutableStateOf<Job?>(null) }
+    var liveJournal by remember(currentSessionId) { mutableStateOf<LiveExecutionJournal?>(null) }
     val stopController = remember { StopController() }
     var voiceActive by remember { mutableStateOf(false) }
     var speaking by remember { mutableStateOf(false) }
@@ -141,6 +143,7 @@ fun CleanChatScreen() {
         followUps = emptyList()
         busy = true
         val sessionId = currentSessionId
+        val journal = LiveExecutionJournal(UUID.randomUUID().toString()); liveJournal = journal
         val firstSnapshot = upsertMessages(plan.messages)
         runningJob = scope.launch {
             try {
@@ -149,7 +152,7 @@ fun CleanChatScreen() {
                 }
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = talk.active, channel = "chat-talk")?.let { ChatMessage("assistant", it) } ?: run {
-                val response = withContext(Dispatchers.IO + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, approvals, FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
                 }
                 val reply = withContext(Dispatchers.Default) {
@@ -173,7 +176,7 @@ fun CleanChatScreen() {
                 if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
                 error = ChatErrorText.forError(e, prompt)
             } finally {
-                stopController.remove("chat")
+                journal.endObservation(); stopController.remove("chat")
                 runningJob = null
                 busy = false
             }
@@ -233,6 +236,7 @@ fun CleanChatScreen() {
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            liveJournal?.let { journal -> LiveWorkspacePanel(journal.events.collectAsState().value, approvalDialogOpen = pending != null) }
             if (messages.isEmpty() && !busy) ChatEmptyState()
             else LazyColumn(
                 state = scroll,

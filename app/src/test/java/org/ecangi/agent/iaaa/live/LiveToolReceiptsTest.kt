@@ -1,0 +1,82 @@
+package org.ecangi.agent.iaaa.live
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class LiveToolReceiptsTest {
+    private fun parsed(tool: LiveTool, output: JSONObject, target: LiveReceiptTarget? = null) =
+        LiveToolReceipts.classify(tool, true, target, true, output.toString())
+
+    @Test fun textSaveNeedsAnActualBooleanReadBackAndPositiveBytes() {
+        val receipt = JSONObject().put("filename", "report.txt").put("saved", true).put("readBack", true).put("bytes", 9)
+        val target = LiveReceiptTarget(name = "report.txt")
+        assertEquals(LivePhase.VERIFIED, parsed(LiveTool.SAVE_FILE, receipt, target).phase)
+        assertEquals("report.txt", parsed(LiveTool.SAVE_FILE, receipt, target).evidence?.displayName)
+        for (mutated in listOf(
+            JSONObject(receipt.toString()).put("readBack", "true"),
+            JSONObject(receipt.toString()).put("saved", "true"),
+            JSONObject(receipt.toString()).put("bytes", 1.5),
+            JSONObject(receipt.toString()).put("bytes", 0),
+            JSONObject(receipt.toString()).put("filename", "other.txt"),
+            JSONObject(receipt.toString()).put("filename", "/private/report.txt")
+        )) {
+            assertEquals(mutated.toString(), LivePhase.UNVERIFIED, parsed(LiveTool.SAVE_FILE, mutated, target).phase)
+        }
+    }
+
+    @Test fun structuralPdfOrOfficeReceiptNeverClaimsFullVerification() {
+        val oldPdf = JSONObject().put("filename", "report.pdf").put("saved", true).put("readBack", true).put("bytes", 128)
+        val old = parsed(LiveTool.SAVE_FILE, oldPdf)
+        assertEquals(LivePhase.OBSERVED, old.phase)
+        assertEquals(LiveEvidenceKind.PDF_STRUCTURE, old.evidence?.kind)
+        val create = JSONObject().put("file", "created/report.pdf").put("saved", true).put("verified", true).put("bytes", 128)
+            .put("checks", JSONArray(listOf("PDF header", "PDF: 2 pages")))
+        val pdf = parsed(LiveTool.CREATE_DOCUMENT, create, LiveReceiptTarget(format = "pdf"))
+        assertEquals(LivePhase.OBSERVED, pdf.phase)
+        assertEquals(LiveEvidenceKind.PDF_STRUCTURE, pdf.evidence?.kind)
+        assertEquals("report.pdf", pdf.evidence?.displayName)
+        val office = create.put("file", "created/report.xlsx")
+            .put("checks", JSONArray(listOf("Office ZIP opened", "Office: 4 XML parts parsed")))
+        assertEquals(LivePhase.OBSERVED, parsed(LiveTool.CREATE_DOCUMENT, office).phase)
+        assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.CREATE_DOCUMENT, office, LiveReceiptTarget(format = "md")).phase)
+    }
+
+    @Test fun metadataCannotPackAPathOrUntrustedErrorIntoProjection() {
+        val malicious = "secret@example.test/contacts"
+        val rejected = JSONObject().put("status", "error").put("reason", malicious)
+        val decision = parsed(LiveTool.READ_DOCUMENT, rejected)
+        assertEquals(LiveReason.TOOL_ERROR, decision.reason)
+        assertFalse(decision.toString().contains(malicious))
+        assertNull(LiveToolReceipts.target(LiveTool.SAVE_FILE, JSONObject().put("filename", "../private.txt")))
+        assertNull(LiveToolReceipts.target(LiveTool.SAVE_FILE, JSONObject().put("filename", "test\u202Etxt")))
+        assertEquals("report.txt", LiveToolReceipts.target(LiveTool.READ_DOCUMENT,
+            JSONObject().put("filename", "created/report.txt"))?.name)
+    }
+
+    @Test fun genuineWebReceiptIsObservedButNeverVerifiesFactsAndDoesNotKeepAUrl() {
+        val receipt = JSONObject().put("url", "https://example.test/?secret=owner-private")
+            .put("success", true).put("httpCode", 200).put("truncated", true)
+            .put("verification", "PUBLIC_PAGE_UNTRUSTED").put("text", "private excerpt")
+            .put("sourceId", "e8197688-86eb-490f-963e-1164516fa4c0")
+        val decision = parsed(LiveTool.READ_WEB_PAGE, receipt)
+        assertEquals(LivePhase.OBSERVED, decision.phase)
+        assertEquals(LiveEvidence(LiveEvidenceKind.WEB_PARTIAL, textCharacters = 15, httpStatus = 200), decision.evidence)
+        assertFalse(decision.toString().contains("owner-private"))
+        assertFalse(decision.toString().contains("private excerpt"))
+        assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.READ_WEB_PAGE, receipt.put("sourceId", JSONObject.NULL)).phase)
+        assertEquals(LiveReason.WEB_ACCESS_DENIED, parsed(LiveTool.READ_WEB_PAGE, receipt.put("success", false).put("httpCode", 403)).reason)
+        assertEquals(LiveReason.WEB_TIMEOUT, parsed(LiveTool.READ_WEB_PAGE, receipt.put("httpCode", 504)).reason)
+    }
+
+    @Test fun transportSuccessWithoutAToolStartOrAWellFormedReceiptCannotShowSuccess() {
+        val good = """{"saved":true,"readBack":true,"filename":"report.txt","bytes":7}"""
+        assertEquals(LivePhase.UNVERIFIED,
+            LiveToolReceipts.classify(LiveTool.SAVE_FILE, false, null, true, good).phase)
+        assertEquals(LivePhase.UNVERIFIED,
+            LiveToolReceipts.classify(LiveTool.SAVE_FILE, true, null, true, good + " trailing").phase)
+        assertEquals(LivePhase.UNVERIFIED,
+            LiveToolReceipts.classify(LiveTool.SAVE_FILE, true, null, true, "x".repeat(5001)).phase)
+    }
+}

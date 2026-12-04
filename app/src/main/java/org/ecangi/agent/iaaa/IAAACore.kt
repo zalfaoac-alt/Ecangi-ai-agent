@@ -8,6 +8,8 @@ import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.cite.EvidenceScope
 import org.ecangi.agent.iaaa.cite.ResearchNeed
 import org.ecangi.agent.iaaa.screen.ScreenTap
+import org.ecangi.agent.iaaa.live.LiveExecutionJournal
+import kotlin.coroutines.coroutineContext
 /** New internal protocol. Does not depend on legacy ChatTransport or swarm classes. */
 data class NativeToolCall(val id: String, val name: String, val arguments: String)
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
@@ -48,7 +50,6 @@ class NativeToolOrchestrator(
     private val registered = tools.associateBy { it.definition.name }
     private fun activeModules(): ModuleRegistry? = moduleRegistry ?: ModuleRegistry.activeOrNull()
     private fun activeTools(): Map<String, NativeTool> {
-        // Core names always win; modules must not impersonate a built-in tool.
         val modules = activeModules()?.enabledTools().orEmpty()
             .filter { it.tool.definition.name !in registered }
         return registered + modules.associate { it.tool.definition.name to it.tool }
@@ -77,7 +78,7 @@ class NativeToolOrchestrator(
             messages.put(JSONObject().put("role", role).put("content", content.take(4000)))
         }
         messages.put(JSONObject().put("role", "user").put("content", prompt))
-        val observations = mutableListOf<ToolExecutionRecord>()
+        val observations = mutableListOf<ToolExecutionRecord>(); val journal = coroutineContext[LiveExecutionJournal]
         val policy = RunPolicy(prompt)
         val previousWasResearch = context.lastOrNull { it.first == "assistant" }?.second?.let {
             runCatching { JSONObject(it.substringBefore('\n')).optString("mode").equals("research", true) }.getOrDefault(false)
@@ -167,7 +168,6 @@ class NativeToolOrchestrator(
                 }
                 val verification = AnswerSourceFlow()
                 val sources = verification.sessionSources(observations)
-                // Old non-JSON tool clients are unchanged; research/JSON answers are verified.
                 val jsonPath = text.contains('[') && text.contains(']') ||
                     text.trimStart().startsWith("```")
                 if (!jsonPath) return AgentAnswer(text, observations.toList(), round)
@@ -200,7 +200,6 @@ class NativeToolOrchestrator(
                             .put("function", JSONObject().put("name", call.name).put("arguments", call.arguments)))
                     }
                 })
-            // Preserve DeepSeek thinking-mode protocol state within the current tool cycle.
             if (reply.reasoningContent != null) assistant.put("reasoning_content", reply.reasoningContent)
             messages.put(assistant)
             for (call in reply.toolCalls) {
@@ -214,7 +213,7 @@ class NativeToolOrchestrator(
                     else -> executeOne(call, policy)
                 }
                 totalToolCalls++
-                observations.add(record)
+                observations.add(record); journal?.finished(call.id, call.name, record.success, record.output)
                 policy.observe(call.name, record)
                 if (call.name == "screen_tap" && ScreenTap.isUnverified(record.output)) tapOutcomeUnknown = true
                 if (call.name == requireTool && record.success) requiredSucceeded = true
@@ -226,10 +225,8 @@ class NativeToolOrchestrator(
         }
         return finishAtLimit(messages, observations, maxRounds, "Research reached its tool-round limit", prompt, requireTool == null || requiredSucceeded)
     }
-    private suspend fun finishAtLimit(
-        messages: JSONArray, observations: List<ToolExecutionRecord>, rounds: Int,
-        reason: String, prompt: String, requiredSatisfied: Boolean
-    ): AgentAnswer {
+    private suspend fun finishAtLimit(messages: JSONArray, observations: List<ToolExecutionRecord>, rounds: Int,
+        reason: String, prompt: String, requiredSatisfied: Boolean): AgentAnswer {
         if (prompt.startsWith("User question: ")) return ProviderFailure.answer(prompt, rounds, ProviderFailure.Kind.INCOMPLETE)
         val finalMessages = JSONArray(messages.toString()).put(JSONObject().put("role", "user")
             .put("content", ToolLimitEnding.FINAL_INSTRUCTION))
@@ -261,18 +258,22 @@ class NativeToolOrchestrator(
             catch (_: Exception) { return ProviderFailure.answer(prompt, rounds + 1) }
         return AgentAnswer(kept.text, observations.toList(), rounds + kept.extraRounds)
     }
-
     private suspend fun executeOne(call: NativeToolCall, policy: RunPolicy): ToolExecutionRecord {
         val registry = activeModules()
         val owner = registry?.ownerOfTool(call.name)
-        val record = executeAuthorizedTool(call, policy)
+        val journal = coroutineContext[LiveExecutionJournal]
+        val record = try { executeAuthorizedTool(call, policy, journal) } catch (e: CancellationException) {
+            journal?.cancelled(call.id, call.name); throw e
+        }
         if (owner != null) registry.recordToolAction(owner, record.success,
             denied = record.output in setOf("FORBIDDEN", "UNKNOWN_TOOL", "MODULE_DISABLED",
                 "APPROVAL_REQUIRED_OR_DENIED", ActionPolicy.URL_NOT_ALLOWED) || org.ecangi.agent.iaaa.governance.ActionGate.isRefusal(record.output))
         return record
     }
-
-    private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy): ToolExecutionRecord {
+    private suspend fun observedApproval(call: NativeToolCall, args: JSONObject, journal: LiveExecutionJournal?): Boolean {
+        journal?.waitingApproval(call.id, call.name); return authorization.approved(call, args)
+    }
+    private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy, journal: LiveExecutionJournal?): ToolExecutionRecord {
         val tool = activeTools()[call.name]
             ?: return ToolExecutionRecord(call.id, call.name, false, "UNKNOWN_TOOL")
         val permission = permissionFor(call.name)
@@ -281,15 +282,14 @@ class NativeToolOrchestrator(
         val args = try { JSONObject(call.arguments) }
                    catch (_: Exception) { return ToolExecutionRecord(call.id, call.name, false, "INVALID_ARGUMENT_JSON") }
         if (permission == ToolPermission.APPROVAL_REQUIRED && !policy.autoApproves(call.name) &&
-            !authorization.approved(call, args))
-            return ToolExecutionRecord(call.id, call.name, false, "APPROVAL_REQUIRED_OR_DENIED")
+            !observedApproval(call, args, journal)) return ToolExecutionRecord(call.id, call.name, false, "APPROVAL_REQUIRED_OR_DENIED")
         // A page URL the owner did not write and search did not return could carry private data out.
-        if (policy.urlNeedsApproval(call.name, args) && !authorization.approved(call, args))
+        if (policy.urlNeedsApproval(call.name, args) && !observedApproval(call, args, journal))
             return ToolExecutionRecord(call.id, call.name, false, ActionPolicy.URL_NOT_ALLOWED)
         return try {
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
-            val output = tool.execute(args)
+            journal?.started(call.id, call.name, args); val output = tool.execute(args)
             ToolExecutionRecord(call.id, call.name, call.name != "screen_tap" || ScreenTap.completed(output), output)
         } catch (e: CancellationException) {
             throw e

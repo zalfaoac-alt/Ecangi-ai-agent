@@ -1,0 +1,167 @@
+package org.ecangi.agent.iaaa.live
+
+import org.json.JSONObject
+import org.json.JSONTokener
+
+/** Only bounded, local presentation data; not a second copy of arguments, content or tool output. */
+internal data class LiveReceiptTarget(val name: String? = null, val format: String? = null)
+
+internal object LiveToolReceipts {
+    private val safeLeaf = Regex("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} ._-]{0,84}")
+    private val formats = setOf("csv", "json", "md", "html", "docx", "xlsx", "pdf")
+    private val uuid = Regex("[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}")
+    private val maximumDocumentBytes = 20L * 1024 * 1024
+
+    data class Decision(val phase: LivePhase, val evidence: LiveEvidence? = null, val reason: LiveReason? = null)
+
+    fun target(tool: LiveTool, args: JSONObject?): LiveReceiptTarget? = when (tool) {
+        LiveTool.SAVE_FILE, LiveTool.READ_FILE -> args?.string("filename")?.let(::leaf)?.let { LiveReceiptTarget(name = it) }
+        LiveTool.READ_DOCUMENT -> args?.string("filename")?.trim()?.let(::documentReadLeaf)
+            ?.let { LiveReceiptTarget(name = it) }
+        LiveTool.CREATE_DOCUMENT -> args?.string("format")?.takeIf(formats::contains)?.let { LiveReceiptTarget(format = it) }
+        LiveTool.READ_WEB_PAGE -> null
+    }
+
+    fun classify(tool: LiveTool, started: Boolean, target: LiveReceiptTarget?, transportSuccess: Boolean, raw: String): Decision {
+        if (!transportSuccess) return when (raw) {
+            "APPROVAL_REQUIRED_OR_DENIED", "URL_NOT_FROM_SEARCH_OR_USER_DENIED" ->
+                Decision(LivePhase.BLOCKED, reason = LiveReason.APPROVAL_NOT_GRANTED)
+            "OUTSIDE_EVIDENCE_SCOPE" -> Decision(LivePhase.BLOCKED, reason = LiveReason.OUTSIDE_SCOPE)
+            "FORBIDDEN", "MODULE_DISABLED", "UNKNOWN_TOOL" -> Decision(LivePhase.BLOCKED, reason = LiveReason.TOOL_UNAVAILABLE)
+            "INVALID_ARGUMENT_JSON" -> Decision(LivePhase.FAILED, reason = LiveReason.INVALID_INPUT)
+            else -> if (started && tool.writes) Decision(LivePhase.UNVERIFIED, reason = LiveReason.OUTCOME_UNKNOWN)
+                else Decision(LivePhase.FAILED, reason = LiveReason.TOOL_ERROR)
+        }
+        if (!started) return missing()
+        val receipt = parse(raw, tool) ?: return missing()
+        val gateCode = receipt.optJSONObject("error")?.string("code")
+        if (gateCode == "PERMISSION_DENIED" || gateCode == "STOPPED_BY_OWNER" || gateCode == "NEEDS_OWNER") {
+            return Decision(LivePhase.BLOCKED, reason = if (gateCode == "STOPPED_BY_OWNER") LiveReason.CANCELLED
+                else LiveReason.TOOL_UNAVAILABLE)
+        }
+        if (receipt.opt("ok") == false || receipt.has("error")) return Decision(LivePhase.FAILED, reason = LiveReason.TOOL_ERROR)
+        return when (tool) {
+            LiveTool.SAVE_FILE -> saved(receipt, target)
+            LiveTool.CREATE_DOCUMENT -> created(receipt, target)
+            LiveTool.READ_FILE -> read(receipt, target)
+            LiveTool.READ_DOCUMENT -> extracted(receipt, target)
+            LiveTool.READ_WEB_PAGE -> web(receipt)
+        }
+    }
+
+    private fun saved(receipt: JSONObject, target: LiveReceiptTarget?): Decision {
+        if (receipt.opt("saved") == false) return failed()
+        val bytes = receipt.count("bytes", 256_000L * 32)?.takeIf { it > 0 } ?: return missing()
+        if (receipt.opt("saved") != true || receipt.opt("readBack") != true) return missing()
+        val rawName = receipt.string("filename") ?: return missing()
+        val name = leaf(rawName) ?: return missing()
+        if (target?.name != null && target.name != name) return missing()
+        return when {
+            name.endsWith(".txt") && bytes <= 256_000 -> Decision(LivePhase.VERIFIED,
+                LiveEvidence(LiveEvidenceKind.TEXT_READ_BACK, bytes = bytes, displayName = target?.name))
+            name.endsWith(".pdf") -> Decision(LivePhase.OBSERVED,
+                LiveEvidence(LiveEvidenceKind.PDF_STRUCTURE, bytes = bytes, displayName = target?.name))
+            else -> missing()
+        }
+    }
+
+    private fun created(receipt: JSONObject, target: LiveReceiptTarget?): Decision {
+        if (receipt.opt("saved") == false) return failed()
+        val bytes = receipt.count("bytes", maximumDocumentBytes)?.takeIf { it > 0 } ?: return missing()
+        if (receipt.opt("saved") != true || receipt.opt("verified") != true) return missing()
+        val path = receipt.string("file") ?: return missing()
+        val name = leaf(path.removePrefix("created/"))?.takeIf { path == "created/$it" } ?: return missing()
+        val format = name.substringAfterLast('.', "")
+        if (format !in formats || (target?.format != null && target.format != format)) return missing()
+        val checks = receipt.optJSONArray("checks") ?: return missing()
+        val first = checks.opt(0) as? String ?: return missing()
+        val kind = when (format) {
+            "md", "html" -> if (checks.length() == 1 && first == "UTF-8 text read back") LiveEvidenceKind.TEXT_READ_BACK else return missing()
+            "pdf" -> if (checks.length() == 2 && first == "PDF header" &&
+                (checks.opt(1) as? String)?.matches(Regex("PDF: [1-9][0-9]{0,6} pages")) == true)
+                LiveEvidenceKind.PDF_STRUCTURE else return missing()
+            "csv" -> if (checks.length() == 1 && first.matches(Regex("CSV: [0-9]{1,7} rows")))
+                LiveEvidenceKind.DOCUMENT_STRUCTURE else return missing()
+            "json" -> if (checks.length() == 1 && first == "JSON parsed") LiveEvidenceKind.DOCUMENT_STRUCTURE else return missing()
+            "docx", "xlsx" -> if (checks.length() == 2 && first == "Office ZIP opened" &&
+                (checks.opt(1) as? String)?.matches(Regex("Office: [1-9][0-9]{0,3} XML parts parsed")) == true)
+                LiveEvidenceKind.DOCUMENT_STRUCTURE else return missing()
+            else -> return missing()
+        }
+        return Decision(if (kind == LiveEvidenceKind.TEXT_READ_BACK) LivePhase.VERIFIED else LivePhase.OBSERVED,
+            LiveEvidence(kind, bytes = bytes, displayName = name.takeIf { target?.format == format }))
+    }
+
+    private fun read(receipt: JSONObject, target: LiveReceiptTarget?): Decision {
+        val name = receipt.string("filename")?.let(::leaf)?.takeIf { it.endsWith(".txt") } ?: return missing()
+        val text = receipt.string("content")?.takeIf { it.length <= 256_000 } ?: return missing()
+        if (target?.name != null && target.name != name) return missing()
+        return Decision(LivePhase.OBSERVED, LiveEvidence(LiveEvidenceKind.LOCAL_TEXT_READ,
+            textCharacters = text.length, displayName = target?.name))
+    }
+
+    private fun extracted(receipt: JSONObject, target: LiveReceiptTarget?): Decision {
+        if (receipt.string("status") == "error") return failed()
+        if (receipt.string("status") != "ok") return missing()
+        val returnedName = receipt.string("filename")?.let(::documentReadLeaf)
+        if (target?.name != null && target.name != returnedName) return missing()
+        val bytes = receipt.count("size", maximumDocumentBytes) ?: return missing()
+        val text = receipt.string("text")?.takeIf { it.length <= 100_000 } ?: return missing()
+        return if (text.isNotBlank()) Decision(LivePhase.OBSERVED, LiveEvidence(LiveEvidenceKind.DOCUMENT_EXTRACTED,
+            bytes = bytes, textCharacters = text.length, displayName = target?.name)) else missing()
+    }
+
+    private fun web(receipt: JSONObject): Decision {
+        val status = receipt.count("httpCode", 599)?.toInt()?.takeIf { it >= 100 }
+        if (receipt.opt("success") == false) {
+            val reason = when {
+                status == 401 || status == 403 -> LiveReason.WEB_ACCESS_DENIED
+                status == 408 || status == 504 || receipt.string("failureReason") == "SocketTimeoutException" ->
+                    LiveReason.WEB_TIMEOUT
+                else -> LiveReason.WEB_UNAVAILABLE
+            }
+            return Decision(LivePhase.FAILED, reason = reason)
+        }
+        if (receipt.opt("success") != true || (status == null || status !in 200..299) ||
+            receipt.string("verification") != "PUBLIC_PAGE_UNTRUSTED" ||
+            receipt.string("sourceId")?.matches(uuid) != true) return missing()
+        val text = receipt.string("text")?.takeIf { it.isNotBlank() && it.length <= 24_000 } ?: return missing()
+        val truncated = receipt.opt("truncated") as? Boolean ?: return missing()
+        val kind = if (truncated) LiveEvidenceKind.WEB_PARTIAL else LiveEvidenceKind.WEB_TEXT_RETRIEVED
+        return Decision(LivePhase.OBSERVED, LiveEvidence(kind, textCharacters = text.length, httpStatus = status))
+    }
+
+    private fun parse(input: String, tool: LiveTool): JSONObject? {
+        val limit = when (tool) {
+            LiveTool.READ_FILE -> 1_537_000
+            LiveTool.READ_DOCUMENT -> 610_000
+            LiveTool.READ_WEB_PAGE -> 150_000
+            else -> 5_000
+        }
+        if (input.length !in 2..limit || !input.startsWith('{')) return null
+        return runCatching {
+            val tokenizer = JSONTokener(input)
+            (tokenizer.nextValue() as? JSONObject)?.takeIf { tokenizer.nextClean() == '\u0000' }
+        }.getOrNull()
+    }
+
+    private fun leaf(value: String): String? =
+        value.takeIf { safeLeaf.matches(it) && ".." !in it && !it.endsWith('.') && !it.endsWith(' ') }
+
+    private fun documentReadLeaf(value: String): String? {
+        // Existing tool can use a private subfolder; the workspace can show only the matching leaf.
+        if (value.startsWith('/') || '\\' in value || ".." in value) return null
+        return leaf(value.substringAfterLast('/'))
+    }
+
+    private fun JSONObject.string(key: String): String? = opt(key) as? String
+    private fun JSONObject.count(key: String, maximum: Long): Long? =
+        when (val value = opt(key)) {
+            is Int -> value.toLong().takeIf { it in 0..maximum }
+            is Long -> value.takeIf { it in 0..maximum }
+            else -> null
+        }
+
+    private fun missing() = Decision(LivePhase.UNVERIFIED, reason = LiveReason.RECEIPT_MISSING)
+    private fun failed() = Decision(LivePhase.FAILED, reason = LiveReason.TOOL_ERROR)
+}
