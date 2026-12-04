@@ -59,6 +59,15 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
             awaitContains("357")
             compose.onNodeWithTag("eagle-long-task-receipt").assertIsDisplayed()
             EmulatorEvidence.capture("persistent_task_real_receipt")
+            // A destroyed screen must unregister cleanly; the rebuilt screen reads the same stored result.
+            compose.activityRule.scenario.recreate()
+            awaitContains("منتهية")
+            compose.onNodeWithTag("eagle-long-task-status").performClick()
+            awaitContains(goal)
+            compose.onNodeWithTag("eagle-long-task-receipt").assertDoesNotExist()
+            compose.onNodeWithText("عرض نتائج الأدوات").performClick()
+            awaitContains("357")
+            compose.onNodeWithTag("eagle-long-task-receipt").assertIsDisplayed()
         } finally {
             val current = store.get(task.id)
             if (current?.state?.terminal == false) store.apply(task.id, TaskMachine.Event.CANCEL)

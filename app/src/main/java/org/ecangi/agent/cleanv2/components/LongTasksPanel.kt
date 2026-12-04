@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -96,16 +96,33 @@ internal fun longTaskStatus(tasks: List<ExecutionStore.Task>): LongTaskStatus {
     return LongTaskStatus(approvals, active, results, uncertain)
 }
 
+/** Register/unregister from Compose's UI apply/dispose, not a cancellable collector's dispatcher. */
+@Composable
+private fun rememberTaskSurfaceStarted(lifecycle: Lifecycle?): Boolean {
+    var started by remember(lifecycle) {
+        mutableStateOf(lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true)
+    }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { source, _ ->
+            started = source.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+    return started
+}
+
 @Composable
 internal fun LongTaskStatusButton(enabled: Boolean, onClick: () -> Unit) {
     val local = LocalContext.current
     val app = local.applicationContext
     val lifecycle = local.componentActivity()?.lifecycle
+    val started = rememberTaskSurfaceStarted(lifecycle)
     var status by remember(app) { mutableStateOf<LongTaskStatus?>(null) }
     var unavailable by remember(app) { mutableStateOf(false) }
-    LaunchedEffect(app, lifecycle) {
+    LaunchedEffect(app, started) {
         // Do not keep opening the task file while chat is off-screen.
-        lifecycle?.repeatOnLifecycle(Lifecycle.State.STARTED) {
+        if (started) {
             ExecutionStore.revision.collectLatest {
                 try {
                     status = withContext(Dispatchers.IO) { longTaskStatus(ExecutionTasks.store(app).all()) }
@@ -140,6 +157,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
     val local = LocalContext.current
     val context = local.applicationContext
     val lifecycle = local.componentActivity()?.lifecycle
+    val started = rememberTaskSurfaceStarted(lifecycle)
     val scope = rememberCoroutineScope()
     var tasks by remember { mutableStateOf(emptyList<ExecutionStore.Task>()) }
     var goals by remember { mutableStateOf(emptyMap<String, org.ecangi.agent.iaaa.execution.GoalStore.Goal>()) }
@@ -160,12 +178,10 @@ fun LongTasksDialog(onClose: () -> Unit) {
         goals = withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).all().associateBy { it.id } }.getOrDefault(goals) }
     }
     // Keep visible receipts current; avoid overwriting the result of an in-flight owner action.
-    LaunchedEffect(busy, lifecycle) {
+    LaunchedEffect(busy, started, lifecycle) {
         if (!busy) {
             if (lifecycle == null) refresh()
-            else lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                ExecutionStore.revision.collectLatest { refresh() }
-            }
+            else if (started) ExecutionStore.revision.collectLatest { refresh() }
         }
     }
 
