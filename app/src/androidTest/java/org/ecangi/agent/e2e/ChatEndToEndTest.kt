@@ -1,5 +1,11 @@
 package org.ecangi.agent.e2e
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
@@ -173,14 +179,47 @@ class ChatEndToEndTest : InstrumentationBase() {
     }
 
     @Test fun lateAnswerArrivingAfterStopIsNeverShown() {
-        useFake(FakeModelProvider.Mode.LATE_AFTER_STOP)
-        send("Start a long processing task")
-        awaitText("Thinking...")
-        compose.onNodeWithContentDescription("Stop response").performClick()
-        awaitText("تم إيقاف الطلب")
-        Thread.sleep(8_000)   // the late answer is produced 3 s after Stop; wait past it
-        compose.waitForIdle()
-        compose.onNodeWithText("LATE-ANSWER-7731").assertDoesNotExist()
-        EmulatorEvidence.capture("06_late_answer_blocked")
+        useFake(FakeModelProvider.Mode.ENVELOPE_CHAT)
+        val pending = java.util.concurrent.atomic.AtomicReference<
+            kotlin.coroutines.Continuation<org.ecangi.agent.iaaa.ModelTurn>?>()
+        val plannerStub = FakeModelProvider(FakeModelProvider.Mode.ENVELOPE_CHAT)
+        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+        val late = org.ecangi.agent.iaaa.ModelTurn(
+            """{"mode":"chat","answer":"LATE-ANSWER-7731","citations":[]}""", finishReason = "stop")
+        org.ecangi.agent.iaaa.ModelProviderFactory.modelOverride = {
+            object : org.ecangi.agent.iaaa.LLMProvider {
+                override suspend fun complete(messages: org.json.JSONArray, tools: org.json.JSONArray, toolChoice: String):
+                    org.ecangi.agent.iaaa.ModelTurn {
+                    if ((0 until tools.length()).any { i ->
+                            tools.optJSONObject(i)?.optJSONObject("function")?.optString("name") == "submit_plan"
+                        }) return plannerStub.complete(messages, tools, toolChoice)
+                    // Plain suspendCoroutine explicitly permits the fixture to reply after cancellation.
+                    return kotlin.coroutines.suspendCoroutine { next ->
+                        check(pending.compareAndSet(null, next))
+                        if (finished.get()) pending.getAndSet(null)?.resumeWith(Result.success(late))
+                    }
+                }
+            }
+        }
+        try {
+            // Do not depend on API-specific keyboard focus or a touch target under the IME.
+            // Invoke the real Send button; its absence still fails the test.
+            compose.waitUntil(12_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
+            compose.onNode(hasSetTextAction()).performTextReplacement("Please give a delayed reply")
+            val sendButton = hasContentDescription("Send") and hasClickAction()
+            compose.waitUntil(12_000) { compose.onAllNodes(sendButton).fetchSemanticsNodes().size == 1 }
+            compose.onNode(sendButton).performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
+            compose.waitUntil(12_000) { pending.get() != null }
+            compose.onNodeWithContentDescription("Stop response").performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
+            awaitText("تم إيقاف الطلب")
+            requireNotNull(pending.getAndSet(null)).resumeWith(Result.success(late))
+            compose.waitUntil(12_000) { compose.onAllNodesWithText("Thinking...").fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithText("LATE-ANSWER-7731", substring = true).assertDoesNotExist()
+            EmulatorEvidence.capture("06_late_answer_blocked")
+        } finally {
+            // Always release the non-cancellable fixture, including if an assertion failed.
+            finished.set(true)
+            pending.getAndSet(null)?.resumeWith(Result.success(late))
+        }
     }
 }

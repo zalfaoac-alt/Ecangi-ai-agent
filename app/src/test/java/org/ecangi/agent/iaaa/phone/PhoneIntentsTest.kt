@@ -54,10 +54,11 @@ class PhoneIntentsTest {
         assertFalse(PhoneIntents.ownerAsked("dial", owner("which phone should I buy?")))
     }
 
-    @Test fun aShortFollowUpCountsWithTheMessageBefore() {
-        assertTrue(PhoneIntents.ownerAsked("set_alarm", owner("إيه", "نبهني الساعة 7")))
-        assertTrue(PhoneIntents.ownerAsked("set_alarm", owner("make it 7:30", "set an alarm for 7")))
+    @Test fun aReversibleFollowUpMustNameTheActionInTheCurrentMessage() {
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("إيه", "نبهني الساعة 7")))
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("make it 7:30", "set an alarm for 7")))
         assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("اشرح لي بالتفصيل كيف تعمل الساعات الذرية في المختبرات", "نبهني الساعة 7")))
+        assertTrue(PhoneIntents.ownerAsked("set_alarm", owner("change the alarm to 7:30", "set an alarm for 7")))
     }
 
     @Test fun nearbyPlacesNeedTheOwnersWords() {
@@ -83,7 +84,7 @@ class PhoneIntentsTest {
         assertFalse(PhoneIntents.ownerAsked("dial", owner("ne l'appelle pas")))
         assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("لا، خلص", "نبهني الساعة 7")))
         assertTrue(PhoneIntents.ownerAsked("dial", owner("اتصل بأحمد")))
-        assertTrue(PhoneIntents.ownerAsked("set_alarm", owner("إيه", "نبهني الساعة 7")))
+        assertTrue(PhoneIntents.ownerAsked("set_alarm", owner("إيه، اضبط المنبّه الساعة 7")))
     }
 
     @Test fun weeklyWordsAndPhoneOrders() {

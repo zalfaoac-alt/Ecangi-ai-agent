@@ -34,6 +34,17 @@ object ChatErrorText {
             e is GeminiBusy -> pick("خدمة تحليل الصور مشغولة الآن (HTTP ${e.code}). حاول بعد قليل.",
                 "The image analysis service is busy (HTTP ${e.code}). Please try again shortly.",
                 "Le service d’analyse d’images est occupé (HTTP ${e.code}). Réessayez dans un instant.")
+            e is ImageAnalysisIssue -> when (e.reason) {
+                ImageAnalysisIssue.Reason.UNSUPPORTED -> pick("صيغة الصورة غير مدعومة. استعمل JPEG أو PNG أو WebP.",
+                    "Image format unsupported. Use JPEG, PNG or WebP.", "Format non pris en charge. Utilisez JPEG, PNG ou WebP.")
+                ImageAnalysisIssue.Reason.CORRUPT -> pick("الصورة تالفة أو لا يمكن فتحها.", "The image is damaged or cannot be opened.",
+                    "L’image est endommagée ou illisible.")
+                ImageAnalysisIssue.Reason.TOO_LARGE -> pick("الصورة أكبر من الحد الآمن للهاتف. قلّل حجمها وأرفقها مجددًا.",
+                    "The image exceeds the phone’s safe size limit. Resize it and attach it again.",
+                    "L’image dépasse la limite sûre. Redimensionnez-la puis joignez-la à nouveau.")
+                ImageAnalysisIssue.Reason.SEND_FAILED -> pick("تعذّر إرسال الصورة أو الحصول على نتيجة تحليل. لم تُحلّل الصورة.",
+                    "The image could not be sent or returned no analysis.", "L’envoi a échoué ou n’a fourni aucune analyse.")
+            }
             e is DocumentUnreadable -> when (e.reason) {
                 DocumentUnreadable.Reason.ENCRYPTED -> pick("هذا الملف PDF محمي بكلمة سر، لذلك لا أستطيع قراءته.",
                     "This PDF is password-protected, so I cannot read it.",

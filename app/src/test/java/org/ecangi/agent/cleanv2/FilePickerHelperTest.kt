@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -55,4 +56,53 @@ class FilePickerHelperTest {
         assertFalse(FilePickerHelper.importable("file", null, "org.ignacio.aiagent"))
         assertFalse(FilePickerHelper.importable("content", "org.ignacio.aiagent.files", "org.ignacio.aiagent"))
     }
+
+    @Test fun ignoredAndWrongAttachmentsNeverEnterTheReaders() = runBlocking {
+        val cases = listOf(
+            "Explain PDF. Ignore the attached file." to "private.pdf",
+            "اقرأ الملف المطلوب، ما تستعمل المرفق." to "photo.png",
+            "Ne lis pas la pièce jointe." to "minutes.pdf",
+            "Summarize the budget, not the annual report." to "annual-report.pdf",
+            "Read «Budget June.xlsx» only." to "other.xlsx",
+            "2ra notes.txt bas; ma testa3mil lsoura l merfa2a badalo." to "image.png"
+        )
+        for ((question, name) in cases)
+            assertEquals(question, FilePickerHelper.prepareSelected(question, name) { _, _ -> error("attachment opened") })
+    }
+
+    @Test fun fullLocalOrUploadProhibitionNeverEntersFileOrCloudReaders() = runBlocking {
+        for (question in listOf("Do not upload this attachment.", "Read it locally only.", "Analyse hors ligne.", "اقرأ المرفق محليًا فقط.")) {
+            val failure = runCatching {
+                FilePickerHelper.prepareSelected(question, "private.pdf") { _, _ -> error("attachment opened") }
+            }.exceptionOrNull()
+            assertTrue(question, failure is IllegalArgumentException)
+        }
+    }
+
+    @Test fun embeddedTextRemainsReadableWithoutCloudOcr() = runBlocking {
+        for (question in listOf("Read the PDF using embedded text only.", "Extrais le texte intégré uniquement.",
+            "استخرج النص المضمّن فقط.", "2ra l PDF. Ma testa3mil OCR 3al cloud.")) {
+            assertEquals(question, "read-locally", FilePickerHelper.prepareSelected(question, "scan.pdf") { path, allowOcr ->
+                assertEquals("scan.pdf", path)
+                assertFalse(allowOcr)
+                "read-locally"
+            })
+        }
+        val failure = runCatching {
+            FilePickerHelper.prepareSelected("No cloud OCR.", "photo.png") { _, _ -> error("image sent") }
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+    }
+
+    @Test fun quotedProhibitionsAndSearchOnlyConstraintsDoNotChangePermission() = runBlocking {
+        for (question in listOf("Read the attached image; do not search the web.",
+            "Translate « do not upload » from the attached document.", "Read «Budget June.xlsx» only.")) {
+            val name = if (question.contains("xlsx")) "Budget June.xlsx" else "material.pdf"
+            assertEquals(question, "normal", FilePickerHelper.prepareSelected(question, name) { _, allowOcr ->
+                assertTrue(allowOcr)
+                "normal"
+            })
+        }
+    }
+
 }

@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.cite
 
 import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.completePlainTextOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -71,7 +72,7 @@ object DeepAnalysis {
     /** One critic call; any failure (network, quota) simply means no critique, never a failed answer. */
     suspend fun critique(provider: LLMProvider, answer: String): String? {
         val reply = try {
-            provider.complete(criticMessages(answer), JSONArray(), "none").content
+            provider.complete(criticMessages(answer), JSONArray(), "none").completePlainTextOrNull()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

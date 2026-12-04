@@ -144,7 +144,11 @@ class Phase2AcceptanceTest {
                 oneStarted.await(); twoStarted.await()
                 assertNull(store.apply(secondId, TaskMachine.Event.PAUSE))
                 assertTrue(TaskRunner.cancel(store, firstId))
-                assertEquals(TaskRunner.Outcome.NOTHING, one.await())
+                assertEquals(TaskRunner.Outcome.UNKNOWN, one.await())
+                val cancelled = requireNotNull(ExecutionStore(File(root, "execution.json")).get(firstId))
+                assertEquals(TaskMachine.State.OUTCOME_UNKNOWN, cancelled.state)
+                assertTrue(cancelled.cancelAfterReconciliation)
+                assertTrue(TaskRunner.resolveUnknown(store, firstId, false, requireNotNull(cancelled.current)))
                 assertEquals(TaskMachine.State.CANCELLED, store.get(firstId)?.state)
                 assertEquals(TaskMachine.State.RUNNING, store.get(secondId)?.state)
                 assertFalse(ScreenPolicy.stopped.get())
@@ -159,6 +163,55 @@ class Phase2AcceptanceTest {
                     error("Uncertain write must never be replayed automatically")
                 })
             } finally { one.cancel(); two.cancel() }
+        }
+    }
+
+    @Test fun cancellationPreservesAnAppliedWriteWithoutReplayingOrContinuing() = runBlocking {
+        val store = ExecutionStore(File(root, "durable.json"))
+        val touched = File(root, "synthetic-side-effect")
+        val task = store.create("synthetic write then read", "offline test", listOf(
+            ExecutionStore.Step("first", "write", "save_to_file", "{}", "fixture file"),
+            ExecutionStore.Step("second", "read", "arithmetic", "{}", "fixture arithmetic")))
+        val id = task.id
+        assertNotNull(store.apply(id, TaskMachine.Event.QUEUE))
+        val start = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        val operation = async {
+            TaskRunner.advance(store, id, "synthetic-writer", env()) { _, _ ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    touched.writeText("committed fixture")
+                    start.complete(Unit)
+                    finish.await()
+                }
+                true to """{"saved":true,"filename":"fixture.txt","bytes":17,"readBack":true}"""
+            }
+        }
+        try {
+            withTimeout(8_000) { start.await() }
+            assertTrue(TaskRunner.cancel(store, id))
+            val reopened = ExecutionStore(File(root, "durable.json"))
+            val state = requireNotNull(reopened.get(id))
+            val shown = requireNotNull(state.current)
+            assertEquals(TaskMachine.State.OUTCOME_UNKNOWN, state.state)
+            assertTrue(state.cancelAfterReconciliation)
+            assertFalse("Do not reconcile while the write is unwinding", TaskRunner.resolveUnknown(reopened, id, true, shown))
+            finish.complete(Unit)
+            assertEquals(TaskRunner.Outcome.UNKNOWN, withTimeout(8_000) { operation.await() })
+            assertFalse("A stale displayed attempt cannot resolve a different attempt",
+                TaskRunner.resolveUnknown(reopened, id, true, shown.copy(attempts = shown.attempts - 1)))
+            assertFalse("A stale displayed payload cannot resolve different arguments",
+                TaskRunner.resolveUnknown(reopened, id, true, shown.copy(args = """{"changed":true}""")))
+            assertTrue(TaskRunner.resolveUnknown(reopened, id, true, shown))
+            assertEquals(TaskMachine.State.CANCELLED, reopened.get(id)?.state)
+            assertEquals(ExecutionStore.StepState.PENDING, reopened.get(id)?.steps?.get(1)?.state)
+            assertEquals(0, reopened.get(id)?.steps?.get(1)?.attempts)
+            assertEquals("committed fixture", touched.readText())
+            assertEquals(TaskRunner.Outcome.NOTHING, TaskRunner.advance(reopened, id, "another", env()) { _, _ ->
+                error("A cancelled consequential step must not replay")
+            })
+        } finally {
+            finish.complete(Unit)
+            operation.cancel()
         }
     }
 

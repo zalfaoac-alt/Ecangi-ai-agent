@@ -4,6 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ToolLimitEndingTest {
+    @Test fun modelGetsClearDenialAndWholeBoundedDocumentReceipt() {
+        val spoken = ToolLimitEnding.forModel("compose_message", "APPROVAL_REQUIRED_OR_DENIED", 8000, "أرسل مسودة")
+        org.junit.Assert.assertEquals("لم يُنفّذ الإجراء لأن الموافقة لم تُمنح.", spoken)
+        val bounded = "x".repeat(8001) + "coverage"
+        org.junit.Assert.assertEquals(bounded, ToolLimitEnding.forModel("read_document", bounded, 8000, "read it"))
+        org.junit.Assert.assertEquals(8000, ToolLimitEnding.forModel("other", bounded, 8000, "read it").length)
+    }
+
     @Test fun arabicLanguage() = assertEquals("ar", ToolLimitEnding.languageOf("ما عدد سكان لبنان؟"))
     @Test fun englishLanguage() = assertEquals("en", ToolLimitEnding.languageOf("What is the population of Lebanon?"))
     @Test fun frenchLanguage() = assertEquals("fr", ToolLimitEnding.languageOf("Quelle est la population du Liban ?"))

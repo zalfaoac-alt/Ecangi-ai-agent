@@ -38,7 +38,8 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
                     val goalId: String = "", val priority: Int = TaskOrder.NORMAL, val dependsOn: List<String> = emptyList(),
                     val deadline: Long? = null,
                     /** He confirmed a result that had no independent proof, so tasks after it may start (audit T7-002). */
-                    val resultConfirmed: Boolean = false, val planVersion: Int = 1, val goalMetadata: String = "") {
+                    val resultConfirmed: Boolean = false, val planVersion: Int = 1, val goalMetadata: String = "",
+                    val cancelAfterReconciliation: Boolean = false) {
         val current: Step? get() = steps.getOrNull(next)
     }
 
@@ -120,12 +121,32 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@synchronized null
         if (event == Event.START && !TaskOrder.ready(list[i], list)) return@synchronized null
         if (!guard(list[i])) return@synchronized null   // e.g. the step is no longer this worker's (lease)
-        // A UI pause must not release the lease of an action that could still change the phone.
-        // The runner alone settles an interrupted consequential operation as OUTCOME_UNKNOWN.
         if (event == Event.PAUSE && list[i].state == State.RUNNING &&
-            list[i].current?.let { ExecutionPolicy.consequential(it.tool) } == true) return@synchronized null
+            list[i].current?.let { ExecutionPolicy.consequential(it.tool) } != false) return@synchronized null
         val moved = move(edit(list[i]), event, detail, from = list[i].state) ?: return@synchronized null
         list[i] = moved; write(list); moved
+    }
+
+    /** Cancel remaining work without claiming that a running write was undone. */
+    fun requestCancel(id: String): Task? = synchronized(LOCK) {
+        val before = get(id) ?: return@synchronized null
+        when {
+            before.cancelAfterReconciliation -> before
+            before.state == State.OUTCOME_UNKNOWN -> note(id, "owner requested cancellation; effect still unknown") {
+                it.copy(cancelAfterReconciliation = true)
+            }
+            before.state == State.RUNNING &&
+                before.current?.let { ExecutionPolicy.consequential(it.tool) } == true ->
+                apply(id, Event.UNCERTAIN, "cancel requested while an action was running") { t ->
+                    val uncertain = t.copy(state = State.OUTCOME_UNKNOWN, cancelAfterReconciliation = true, lease = null,
+                        steps = t.steps.mapIndexed { i, step ->
+                        if (i != t.next) step else step.copy(state = StepState.OUTCOME_UNKNOWN,
+                            approvedAt = null, approvedHash = "")
+                    })
+                    uncertain.copy(report = StepVerifier.report(uncertain))
+                }
+            else -> apply(id, Event.CANCEL, "cancelled by the owner") { it.copy(lease = null) }
+        }
     }
 
     /** Changes a task without a state change (a step's output, approval of one step), with an audit line. */
@@ -165,6 +186,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         .put("created", t.created).put("updated", t.updated).put("report", t.report).put("approvedPlan", t.approvedPlan)
         .put("goalId", t.goalId).put("priority", t.priority).put("deadline", t.deadline).put("dependsOn", JSONArray(t.dependsOn))
         .put("confirmed", t.resultConfirmed).put("planVersion", t.planVersion).put("goalMetadata", t.goalMetadata)
+        .put("cancelAfterReconciliation", t.cancelAfterReconciliation)
         .put("steps", JSONArray().apply { t.steps.forEach { s -> put(JSONObject().put("id", s.id).put("title", s.title).put("tool", s.tool)
             .put("args", s.args).put("check", s.check).put("state", s.state.name).put("attempts", s.attempts)
             .put("output", s.output).put("verified", s.verified).put("approvedAt", s.approvedAt).put("approvedHash", s.approvedHash)
@@ -187,6 +209,6 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
                 e.getString("from"), e.getString("to"), e.optString("detail")) } }, o.optString("report"), o.optString("approvedPlan"),
             o.optString("goalId"), o.optInt("priority", TaskOrder.NORMAL),
             (o.optJSONArray("dependsOn") ?: JSONArray()).let { d -> (0 until d.length()).map { d.getString(it) } }, o.long("deadline"),
-            o.optBoolean("confirmed"), o.optInt("planVersion", 1), o.optString("goalMetadata"))
+            o.optBoolean("confirmed"), o.optInt("planVersion", 1), o.optString("goalMetadata"), o.optBoolean("cancelAfterReconciliation"))
     }
 }

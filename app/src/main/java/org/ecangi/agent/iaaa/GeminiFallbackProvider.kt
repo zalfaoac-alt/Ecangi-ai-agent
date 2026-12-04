@@ -56,6 +56,17 @@ class GeminiFallbackProvider(
                 .put("contents", contents).toString()
         }
 
+        /** A successful HTTP response is not the same as a completed candidate. */
+        internal fun finishedCandidate(raw: String): ModelTurn? {
+            val first = JSONObject(raw).optJSONArray("candidates")?.optJSONObject(0) ?: return null
+            return when (first.optString("finishReason")) {
+                "STOP" -> FilePickerHelper.visionTextFromResponse(raw).takeIf { it.isNotBlank() }
+                    ?.let { ModelTurn(it, finishReason = "stop") }
+                "MAX_TOKENS", "CONTINUATION" -> ModelTurn(null, finishReason = "length")
+                else -> null // blocked, malformed, unknown, or still generating: never emit its text
+            }
+        }
+
         private fun turn(role: String, text: String) =
             JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", text)))
 
@@ -80,12 +91,14 @@ class GeminiFallbackProvider(
     } catch (e: Throwable) {
         if (e is IOException) transient++
         if (!fallsBack(e, transient) || !geminiReady()) throw e
-        val text = try { FilePickerHelper.visionTextFromResponse(gemini(request(messages))) }
-            catch (c: CancellationException) { throw c } catch (_: Throwable) { throw e }
-        if (text.isBlank()) throw e
-        // The owner's own words (not a format-retry prompt) decide the notice's language.
-        val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
-            ?: (messages.length() - 1 downTo 0).mapNotNull { messages.optJSONObject(it) }.firstOrNull { it.optString("role") == "user" }?.optString("content")
-        ModelTurn(withBanner(text, ToolLimitEnding.languageOf(owner.orEmpty())), finishReason = "stop")
+        val candidate = try { finishedCandidate(gemini(request(messages))) }
+            catch (c: CancellationException) { throw c } catch (_: Exception) { throw e }
+        if (candidate == null) throw e
+        if (candidate.finishReason == "length") candidate else {
+            // The owner's own words (not a format-retry prompt) decide the notice's language.
+            val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
+                ?: (messages.length() - 1 downTo 0).mapNotNull { messages.optJSONObject(it) }.firstOrNull { it.optString("role") == "user" }?.optString("content")
+            candidate.copy(content = withBanner(requireNotNull(candidate.content), ToolLimitEnding.languageOf(owner.orEmpty())))
+        }
     }
 }

@@ -74,6 +74,51 @@ class DeepResearchEngineTest {
         assertNull(DeepResearchEngine(Script(), empty, readTool()).run("Analyze X", JSONArray()))
     }
 
+    private fun interruptedStage(marker: String, reason: String) = object : LLMProvider {
+        val script = Script()
+        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+            val issued = script.complete(messages, tools, toolChoice)
+            val prompt = messages.getJSONObject(messages.length() - 1).getString("content")
+            return if (marker in prompt) issued.copy(finishReason = reason) else issued
+        }
+    }
+
+    @Test fun aTruncatedQueryPlanCannotLaunchSearchEvenWhenItsJsonLooksComplete() = runBlocking {
+        val search = searchTool()
+        val read = readTool()
+        assertNull(DeepResearchEngine(interruptedStage("Write up to", "length"), search, read)
+            .run("Analyze solar in Lebanon", JSONArray()))
+        assertTrue(search.calls.isEmpty())
+        assertTrue(read.calls.isEmpty())
+    }
+
+    @Test fun anIncompleteExtractionCannotBecomeASourcedReport() = runBlocking {
+        val search = searchTool()
+        val read = readTool()
+        assertNull(DeepResearchEngine(interruptedStage("Extract up to", "content_filter"), search, read, depth = 1)
+            .run("Analyze solar in Lebanon", JSONArray()))
+        assertTrue(read.calls.isNotEmpty())
+    }
+
+    @Test fun aTruncatedReportIsNotPublishedEvenWithAValidEnvelope() = runBlocking {
+        val search = searchTool()
+        val read = readTool()
+        assertNull(DeepResearchEngine(interruptedStage("Verified learnings", "length"), search, read, depth = 1)
+            .run("Analyze solar in Lebanon", JSONArray()))
+        assertTrue(read.calls.isNotEmpty())
+    }
+
+    @Test fun researchCancellationIsNeverAnOrdinaryEmptyResponse() = runBlocking {
+        val stop = kotlinx.coroutines.CancellationException("fixture")
+        val model = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn = throw stop
+        }
+        val search = searchTool()
+        assertSame(stop, runCatching { DeepResearchEngine(model, search, readTool())
+            .run("Analyze solar in Lebanon", JSONArray()) }.exceptionOrNull())
+        assertTrue(search.calls.isEmpty())
+    }
+
     @Test fun lenientParsers() {
         val q = DeepResearchPrompts.parseQueries("Sure! {\"queries\":[{\"query\":\"a b\",\"goal\":\"g\"},{\"query\":\"A B\"},{\"query\":\"c\"}]} done", 3)
         assertEquals(listOf("a b" to "g"), q)

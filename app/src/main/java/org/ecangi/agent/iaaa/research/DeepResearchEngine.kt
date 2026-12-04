@@ -11,6 +11,8 @@ import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.SourceSupportChecker
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.cite.DeepAnalysis
+import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
+import org.ecangi.agent.iaaa.completePlainTextOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicInteger
@@ -46,7 +48,7 @@ class DeepResearchEngine(
     private val modelCalls = AtomicInteger(0)
     private val ids = AtomicInteger(0)
 
-    /** null when nothing verifiable was found, so the caller can fall back to the normal agent loop. */
+    /** null when there is no verified evidence or no complete report; the caller can choose a fallback. */
     suspend fun run(question: String, system: JSONArray): AgentAnswer? {
         research(question, question, breadth, depth)
         val found = synchronized(learnings) { learnings.toList() }
@@ -55,6 +57,7 @@ class DeepResearchEngine(
             .put(JSONObject().put("role", "user").put("content", DeepResearchPrompts.report(question, found)))
         val draft = complete(messages) ?: return null
         val kept = EnvelopeReplyGuard.finalize(provider, messages, question, draft)
+        if (AnswerEnvelopeParser.parse(kept.text) !is AnswerEnvelopeParser.Parsed.Ok) return null
         val all = synchronized(records) { records.toList() }
         val result = (if (critic) criticRound(messages, question, kept.text, all) else null) ?: kept.text
         return AgentAnswer(result, all, modelCalls.get() + kept.extraRounds)
@@ -73,7 +76,7 @@ class DeepResearchEngine(
                 "\nUse only the verified learnings above as evidence; drop any claim they do not support."))
         val revised = complete(revisedMessages) ?: return null
         val repaired = EnvelopeReplyGuard.finalize(provider, revisedMessages, question, revised).text
-        if (runCatching { JSONObject(repaired).optString("answer") }.getOrDefault("").isBlank()) return null
+        if (AnswerEnvelopeParser.parse(repaired) !is AnswerEnvelopeParser.Parsed.Ok) return null
         return if (preferOriginal?.invoke(report, repaired, all) == true) null else repaired
     }
 
@@ -158,7 +161,7 @@ class DeepResearchEngine(
     /** A failed planning or extraction call only loses that branch; the report call decides the answer. */
     private suspend fun complete(messages: JSONArray): String? = try {
         modelCalls.incrementAndGet()
-        provider.complete(messages, JSONArray(), "none").content?.trim()?.takeIf { it.isNotEmpty() }
+        provider.complete(messages, JSONArray(), "none").completePlainTextOrNull()
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {

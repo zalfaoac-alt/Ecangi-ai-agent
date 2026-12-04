@@ -15,7 +15,7 @@ class OoxmlDocumentsTest {
         val request = parseBlocks("docx")
         val file = tmp.newFile("report.docx")
         OoxmlDocuments.write(request, file)
-        assertEquals(2, DocumentChecks.verify(request, file, null) { 0 }.size)
+        assertTrue(DocumentChecks.verify(request, file, null) { 0 }.contentVerified)
         ZipFile(file).use { zip ->
             assertEquals(OoxmlDocuments.wordParts.keys, zip.entries().asSequence().map { it.name }.toSet())
             val doc = zip.getInputStream(zip.getEntry("word/document.xml")).bufferedReader().readText()
@@ -31,7 +31,7 @@ class OoxmlDocumentsTest {
         val request = parseTable("xlsx")
         val file = tmp.newFile("stock.xlsx")
         OoxmlDocuments.write(request, file)
-        assertEquals(2, DocumentChecks.verify(request, file, null) { 0 }.size)
+        assertTrue(DocumentChecks.verify(request, file, null) { 0 }.contentVerified)
         ZipFile(file).use { zip ->
             assertEquals(OoxmlDocuments.sheetParts.keys, zip.entries().asSequence().map { it.name }.toSet())
             val xml = zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml")).bufferedReader().readText()

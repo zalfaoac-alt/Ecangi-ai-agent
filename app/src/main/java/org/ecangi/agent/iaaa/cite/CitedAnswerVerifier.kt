@@ -113,10 +113,13 @@ object CitedAnswerVerifier {
         var pagesCache: Set<String>? = null
         fun allPages(): Set<String> = pagesCache ?: valid.values.mapNotNull { it.sourceId }.distinct()
             .flatMap { quoteCheck.pageNumbers(it) }.toSet().also { pagesCache = it }
-        val allQuoted = valid.values.flatMap { NumberTokens.extract(it.quote.orEmpty()) }.toSet()
+        val allQuoteTexts = valid.values.mapNotNull { it.quote }
+        val allQuoted = allQuoteTexts.flatMap(NumberTokens::extract).toSet()
+        val sourceChecker = org.ecangi.agent.iaaa.SourceSupportChecker()
         val segments = SentenceSplitter.split(answer).map { sentence ->
             val markers = MARKER.findAll(sentence).map { it.groupValues[1].toInt() }.distinct().toList()
-            val numbers = NumberTokens.extract(NumberTokens.stripListPrefix(MARKER.replace(sentence, " ")))
+            val claim = NumberTokens.stripListPrefix(MARKER.replace(sentence, " "))
+            val numbers = NumberTokens.extract(claim)
             when {
                 markers.isNotEmpty() -> {
                     val failed = markers.firstOrNull { it in failures }
@@ -125,27 +128,36 @@ object CitedAnswerVerifier {
                         failed != null -> Segment(sentence, Status.UNVERIFIED, markers, failures.getValue(failed))
                         unknown != null -> Segment(sentence, Status.UNVERIFIED, markers, "unknown_citation")
                         else -> {
-                            val quoted = markers.flatMap { NumberTokens.extract(valid.getValue(it).quote.orEmpty()) }.toSet()
+                            val quoteTexts = markers.mapNotNull { valid.getValue(it).quote }
+                            val quoted = quoteTexts.flatMap(NumberTokens::extract).toSet()
+                            val conflict = if (numbers.isEmpty() && sourceChecker.explicitlyOpposes(claim, quoteTexts))
+                                "quote_negates_claim" else NumberMatch.explicitConflict(claim, quoteTexts)
                             val pages = markers.mapNotNull { valid.getValue(it).sourceId }.distinct()
                                 .flatMap { quoteCheck.pageNumbers(it) }.toSet()
                             val days = NumberMatch.dateDays(sentence)
-                            if (numbers.all { it in computed || NumberMatch.match(it, sentence, quoted, 2) != null ||
+                            if (conflict != null) Segment(sentence, Status.UNVERIFIED, markers, conflict)
+                            else if (numbers.all { it in computed || NumberMatch.match(it, sentence, quoted, 2) != null ||
                                     (it in pages && (NumberMatch.isContextFigure(it) || it in days)) })
                                 Segment(sentence, Status.SUPPORTED, markers, null)
                             // The figure is verbatim in another verified quote of this answer: wrongly numbered,
                             // still backed by evidence, so it counts as derived, not as supported.
                             else if (numbers.all { it in computed || it in quoted || it in allQuoted ||
-                                    (it in pages && (NumberMatch.isContextFigure(it) || it in days)) })
-                                Segment(sentence, Status.DERIVED, markers, "number_in_other_citation")
-                            else Segment(sentence, Status.UNVERIFIED, markers, "number_not_in_quote")
+                                    (it in pages && (NumberMatch.isContextFigure(it) || it in days)) }) {
+                                val sharedConflict = NumberMatch.explicitConflict(claim, allQuoteTexts)
+                                if (sharedConflict != null) Segment(sentence, Status.UNVERIFIED, markers, sharedConflict)
+                                else Segment(sentence, Status.DERIVED, markers, "number_in_other_citation")
+                            } else Segment(sentence, Status.UNVERIFIED, markers, "number_not_in_quote")
                         }
                     }
                 }
-                mode == Mode.RESEARCH && numbers.isNotEmpty() ->
-                    if (numbers.all { it in computed || NumberMatch.match(it, sentence, allQuoted, 3) != null ||
+                mode == Mode.RESEARCH && numbers.isNotEmpty() -> {
+                    val conflict = NumberMatch.explicitConflict(claim, allQuoteTexts)
+                    if (conflict != null) Segment(sentence, Status.UNVERIFIED, markers, conflict)
+                    else if (numbers.all { it in computed || NumberMatch.match(it, sentence, allQuoted, 3) != null ||
                             (it in allPages() && (NumberMatch.isYearToken(it) || it in NumberMatch.dateDays(sentence))) })
                         Segment(sentence, Status.DERIVED, markers, "derived_from_cited")
                     else Segment(sentence, Status.UNVERIFIED, markers, "uncited_number")
+                }
                 else -> Segment(sentence, Status.PLAIN, markers, null)
             }
         }

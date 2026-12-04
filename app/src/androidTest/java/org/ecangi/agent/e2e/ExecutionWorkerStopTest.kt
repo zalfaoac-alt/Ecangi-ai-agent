@@ -8,8 +8,7 @@ import org.ecangi.agent.iaaa.execution.ExecutionTasks
 import org.ecangi.agent.iaaa.execution.ExecutionWorker
 import org.ecangi.agent.iaaa.execution.TaskMachine
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -19,17 +18,26 @@ class ExecutionWorkerStopTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test fun aStoppedPhoneLeavesABackgroundTaskUntouched() {
-        ScreenPolicy.stopped.set(true)
+        ScreenPolicy.attach(context)
+        val wasStopped = ScreenPolicy.stopped.get()
+        ScreenPolicy.stopAll(byOwner = true)
+        val store = ExecutionTasks.store(context)
+        val task = store.create("synthetic stop fixture", "offline test", listOf(
+            ExecutionStore.Step("s", "compute", "arithmetic", """{"operation":"add","a":1,"b":2}""", "works")))
         try {
-            val store = ExecutionTasks.store(context)
-            val task = store.create("goal", "owner words", listOf(ExecutionStore.Step("s", "read", "web_search", "{}", "works")))
-            store.apply(task.id, TaskMachine.Event.QUEUE)
-            TestListenableWorkerBuilder<ExecutionWorker>(context).build().startWork().get()
-            val state = requireNotNull(store.get(task.id)).state
-            assertTrue(state == TaskMachine.State.PAUSED || state == TaskMachine.State.QUEUED)
-            assertFalse(state == TaskMachine.State.COMPLETED || state == TaskMachine.State.RUNNING)
+            assertTrue(context.getSharedPreferences("eagle_stop", 0).getBoolean("stopped", false))
+            assertNotNull(store.apply(task.id, TaskMachine.Event.QUEUE))
+            TestListenableWorkerBuilder<ExecutionWorker>(context).build().startWork().get(30, java.util.concurrent.TimeUnit.SECONDS)
+            val saved = requireNotNull(store.get(task.id))
+            assertEquals(TaskMachine.State.PAUSED, saved.state)
+            assertEquals(0, saved.steps.single().attempts)
+            assertNull(saved.lease)
         } finally {
-            ScreenPolicy.stopped.set(false)
+            org.ecangi.agent.iaaa.execution.TaskRunner.cancel(store, task.id)
+            store.delete(task.id)
+            context.getSystemService(android.app.NotificationManager::class.java)
+                ?.cancel(("exec:" + task.id).hashCode() and Int.MAX_VALUE)
+            if (!wasStopped) ScreenPolicy.resume(byOwner = true)
         }
     }
 }

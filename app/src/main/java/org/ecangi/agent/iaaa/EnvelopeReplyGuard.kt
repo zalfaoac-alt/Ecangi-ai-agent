@@ -27,8 +27,7 @@ object EnvelopeReplyGuard {
         }
         val revised = when {
             revision.finishReason == "length" -> AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER
-            revision.toolCalls.isNotEmpty() -> text
-            else -> revision.content?.trim().orEmpty().ifEmpty { text }
+            else -> revision.completePlainTextOrNull() ?: text
         }
         return Kept(revised, 1)
     }
@@ -46,9 +45,8 @@ object EnvelopeReplyGuard {
         val reply = try { provider.complete(corrected, JSONArray(), "none") }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (failClosed) throw e else null }
-        if (reply == null || reply.finishReason == "length" || reply.toolCalls.isNotEmpty())
-            return Kept(kept.text, kept.extraRounds + 1)
-        val repaired = ensure(provider, corrected, reply.content?.trim().orEmpty(), failClosed)
+        val revisedText = reply?.completePlainTextOrNull() ?: return Kept(kept.text, kept.extraRounds + 1)
+        val repaired = ensure(provider, corrected, revisedText, failClosed)
         val candidate = AnswerEnvelopeParser.parse(repaired.text) as? AnswerEnvelopeParser.Parsed.Ok
         val accepted = candidate != null && candidate.envelope.mode == parsed.envelope.mode &&
             candidate.envelope.citations == parsed.envelope.citations &&

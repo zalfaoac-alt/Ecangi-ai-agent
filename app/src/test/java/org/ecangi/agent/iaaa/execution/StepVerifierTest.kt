@@ -5,6 +5,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StepVerifierTest {
+    @Test fun structuralPdfReceiptCannotBeReportedAsVerifiedText() {
+        val receipt = """{"saved":true,"filename":"synthetic.pdf","bytes":120,"readBack":true,"verification":"structural","content_verified":false}"""
+        val verdict = StepVerifier.verify("save_to_file", true, receipt)
+        assertEquals(StepVerifier.Status.EXECUTED, verdict.status)
+        assertFalse(StepVerifier.succeeded(verdict))
+        assertEquals(StepVerifier.PDF_STRUCTURE_ONLY, verdict.reason)
+        val textReceipt = receipt.replace("structural", "content").replace("verified\":false", "verified\":true")
+        assertTrue(StepVerifier.succeeded(StepVerifier.verify("save_to_file", true, textReceipt)))
+    }
+
     @Test fun failuresRefusalsAndEmptyOutputAreNeverDone() {
         assertFalse(StepVerifier.verify("web_search", false, "boom").ok)
         assertFalse(StepVerifier.verify("web_search", true, "TOOL_FAILED:IOException").ok)

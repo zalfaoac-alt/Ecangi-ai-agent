@@ -239,4 +239,67 @@ class CitedAnswerVerifierTest {
         assertEquals("unknown_citation", r.segments[1].reason)
         assertEquals(setOf(1), r.validCitations.keys)
     }
+
+    private fun literalProof(answer: String, vararg quotes: String, computed: Set<String> = emptySet()): List<SegmentResult> {
+        val checker = org.ecangi.agent.iaaa.SourceSupportChecker()
+        val ids = quotes.indices.map { "source-$it" }
+        val localSources = ids.zip(quotes.toList()).toMap()
+        val quoteCheck = object : CitedAnswerVerifier.QuoteCheck {
+            override fun reasonOrNull(sourceId: String, quote: String) = checker.checkLiteralQuote(sourceId, quote, localSources).reason
+            override fun pageNumbers(sourceId: String) = NumberTokens.extract(localSources[sourceId].orEmpty())
+        }
+        return CitedAnswerVerifier.verify(Mode.RESEARCH, true, answer,
+            ids.mapIndexed { index, id -> Citation(index + 1, id, quotes[index]) }, quoteCheck, computed)
+            .segments.map { SegmentResult(it.status, it.reason) }
+    }
+
+    private data class SegmentResult(val status: Status, val reason: String?)
+
+    @Test fun sameFigureInDifferentKnownUnitsIsNotVerifiedOrDerived() {
+        val proof = "The survey measured the road as 10 kilometres."
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "unit_mismatch"), SegmentResult(Status.UNVERIFIED, "unit_mismatch")),
+            literalProof("The road measures 10 metres [1]. Its length is 10 metres.", proof, computed = setOf("10")))
+        assertEquals(listOf(SegmentResult(Status.SUPPORTED, null)), literalProof("طول الطريق ١٠ كيلومتر [1].", proof))
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "unit_mismatch")),
+            literalProof("Le résultat change de 5 points de pourcentage [1].", "The result changed by 5 percent in the survey."))
+    }
+
+    @Test fun aSameValueInAnotherVerifiedCitationCannotLendAnIncompatibleUnit() {
+        val result = literalProof("The count took 250 hours [1].", "The survey began on a winter morning.",
+            "The count took 250 minutes in the automated run.")
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "unit_mismatch")), result)
+    }
+
+    @Test fun anEndpointOrADifferentBoundCannotBePresentedAsAnExactReading() {
+        val proof = "The sensor reported a range of 10–20 millimetres of rain."
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "range_mismatch")), literalProof("It rained 20 mm [1].", proof))
+        assertEquals(listOf(SegmentResult(Status.SUPPORTED, null)), literalProof("La pluie mesurait entre 10 et 20 mm [1].", proof))
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "range_mismatch")),
+            literalProof("The panel consumed more than 250 kW [1].", "The panel consumed up to 250 kilowatts."))
+    }
+
+    @Test fun aQuotedNegationDoesNotSupportAnAffirmativeFigureOrItsUncitedRestatement() {
+        val proof = "The test zone did not receive 10 millimetres of rain."
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "quote_negates_claim"), SegmentResult(Status.UNVERIFIED, "quote_negates_claim")),
+            literalProof("The test zone received 10 mm [1]. It recorded 10 mm.", proof))
+        assertEquals(listOf(SegmentResult(Status.SUPPORTED, null)),
+            literalProof("لم تسجل المنطقة ١٠ ملم من المطر [1].", proof))
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "quote_negates_claim")),
+            literalProof("The test zone received 10 mm [1].", "La zone n’a pas reçu 10 millimètres de pluie."))
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "quote_negates_claim")),
+            literalProof("The test zone received 10 mm [1].", "The test zone didn’t receive 10 millimetres of rain."))
+        assertEquals(listOf(SegmentResult(Status.SUPPORTED, null)),
+            literalProof("The test zone recorded 10 mm of rain [1].", "Not only did the test zone record 10 millimetres of rain; the measurement was repeated."))
+    }
+
+    @Test fun anExplicitlyOppositeNonNumericStatementCannotSupportTheClaim() {
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "quote_negates_claim")),
+            literalProof("The station is open to visitors [1].", "The station is not open to visitors."))
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "quote_negates_claim")),
+            literalProof("Le centre est ouvert aux visiteurs [1].", "Le centre n’est pas ouvert aux visiteurs."))
+        assertEquals(listOf(SegmentResult(Status.UNVERIFIED, "quote_negates_claim")),
+            literalProof("المكتبة مفتوحة أمام جميع الزوار [1].", "المكتبة ليست مفتوحة أمام جميع الزوار."))
+        assertEquals(listOf(SegmentResult(Status.SUPPORTED, null)),
+            literalProof("The station is not open to visitors [1].", "The station is not open to visitors."))
+    }
 }

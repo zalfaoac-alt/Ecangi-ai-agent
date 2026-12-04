@@ -21,7 +21,7 @@ import java.io.File
 /** Creates a document only through the registry's owner gate and existing approval flow. */
 class DocumentsModule internal constructor(private val files: DocumentFiles) : AgentModule {
     constructor(context: Context) : this(DocumentFiles(File(context.filesDir, "documents"),
-        DocumentPdfWriter::write, DocumentPdfWriter::pageCount))
+        DocumentPdfWriter::write, DocumentPdfWriter::pageCount, { DocumentPdfWriter.readText(context, it) }))
 
     override val id = ID
     override val name = "المستندات / Documents"
@@ -51,15 +51,17 @@ class DocumentsModule internal constructor(private val files: DocumentFiles) : A
                     if (ScreenPolicy.stopped.get()) throw CancellationException("Stopped by the owner")
                 }
                 JSONObject().put("saved", true).put("file", result.file)
-                    .put("bytes", result.bytes).put("verified", true)
-                    .put("checks", JSONArray(result.checks)).toString()
+                    .put("bytes", result.bytes).put("sha256", result.sha256).put("verified", result.checks.contentVerified)
+                    .put("structural_verified", true).put("content_verified", result.checks.contentVerified)
+                    .put("structural_checks", JSONArray(result.checks.structural)).put("content_checks", JSONArray(result.checks.content))
+                    .put("checks", JSONArray(result.checks.all)).toString()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 val reason = if (e is IllegalArgumentException || e is IllegalStateException) {
                     e.message?.takeIf { it.any { ch -> ch in '\u0600'..'\u06ff' } }
                 } else null
-                JSONObject().put("saved", false).put("verified", false)
+                JSONObject().put("saved", false).put("verified", false).put("structural_verified", false).put("content_verified", false)
                     .put("checks", JSONArray().put(reason ?: "تعذّر إنشاء المستند والتحقّق منه (${e.javaClass.simpleName})")).toString()
             }
         }

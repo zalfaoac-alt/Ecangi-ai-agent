@@ -21,6 +21,16 @@ object ToolLimitEnding {
         else -> "Partial research only (%s). The following are unverified source extracts, not a final answer."
     }
 
+    internal fun forModel(tool: String, output: String, limit: Int, question: String): String = when {
+        output == "APPROVAL_REQUIRED_OR_DENIED" -> when (languageOf(question)) {
+            "ar" -> "لم يُنفّذ الإجراء لأن الموافقة لم تُمنح."
+            "fr" -> "L’action n’a pas été effectuée, faute d’autorisation."
+            else -> "The action was not performed because approval was not given."
+        }
+        tool == "read_document" -> output // already bounded before the call; keep the typed coverage receipt
+        else -> output.take(limit)
+    }
+
     /** Preserve evidence without presenting raw tool output as a verified research conclusion. */
     fun partialAnswer(
         observations: List<ToolExecutionRecord>,

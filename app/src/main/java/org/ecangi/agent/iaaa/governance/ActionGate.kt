@@ -26,7 +26,7 @@ object ActionGate {
         DEVICE_CONTROL
     }
 
-    data class Request(val tool: String, val ownerText: String?, val ownerEarlier: String, val attended: Boolean, val stopped: Boolean)
+    data class Request(val tool: String, val ownerText: String?, val ownerEarlier: String, val attended: Boolean, val stopped: Boolean, val allowedByPlan: Boolean = true)
     data class Decision(val allowed: Boolean, val code: String = "", val reason: String = "")
 
     private val CATEGORY = mapOf(
@@ -66,7 +66,7 @@ object ActionGate {
             (c == Category.DEVICE_REVERSIBLE || c == Category.EXTERNAL_COMM) &&
                 !PhoneIntents.ownerAsked(r.tool, PhoneIntents.Owner(r.ownerText.orEmpty(), r.ownerEarlier)) ->
                 Decision(false, "PERMISSION_DENIED", "The owner's own words did not ask for this. Tell him what you would do and let him ask for it.")
-            c == Category.EXTERNAL_COMM && !org.ecangi.agent.iaaa.understanding.RequestUnderstanding.planAllows(r.ownerText.orEmpty(), r.tool) ->
+            c == Category.EXTERNAL_COMM && !r.allowedByPlan ->
                 Decision(false, "PERMISSION_DENIED", "Sending, calling or sharing is not among the goals understood from his " +
                     "message (or he limited it to a draft). Tell him what you would do and let him ask for it.")
             c == Category.DEVICE_CONTROL && r.tool != "screen_read" &&
@@ -87,7 +87,10 @@ object ActionGate {
         val ctx = kotlin.coroutines.coroutineContext
         val owner = ctx[PhoneIntents.Owner]
         return decide(Request(tool, owner?.text, owner?.earlier.orEmpty(),
-            attended = ctx[PhoneIntents.UnattendedKey] == null, stopped = ScreenPolicy.stopped.get()))
+            attended = ctx[PhoneIntents.UnattendedKey] == null, stopped = ScreenPolicy.stopped.get(),
+            allowedByPlan = org.ecangi.agent.iaaa.understanding.RequestUnderstanding.let { understanding ->
+                understanding.planAllows(understanding.cached(owner?.text.orEmpty()), tool)
+            }))
     }
 
     /** Wraps a module tool so it cannot run without passing [decide] (the orchestrator logs the denial). */

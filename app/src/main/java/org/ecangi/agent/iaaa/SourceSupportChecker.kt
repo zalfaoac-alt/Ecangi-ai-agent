@@ -29,10 +29,19 @@ class SourceSupportChecker {
         val source = sourceTextsById[sourceId]
             ?: return Result("UNSUPPORTED", "unknown_source", null, null)
         val normalized = normalize(source)
-        val at = normalized.text.indexOf(target)
-        if (at < 0) return Result("UNSUPPORTED", "no_matching_quote", null, null)
-        val original = source.substring(normalized.starts[at], normalized.ends[at + target.length - 1])
-        return Result("SUPPORTED", null, sourceId, original)
+        var at = normalized.text.indexOf(target)
+        var omittedNegation = false
+        while (at >= 0) {
+            val end = at + target.length
+            if (wholeWords(normalized.text, target, at, end)) {
+                val before = normalized.text.substring(maxOf(0, at - 28), at)
+                if (NEGATION_BEFORE_QUOTE.containsMatchIn(before)) omittedNegation = true
+                else return Result("SUPPORTED", null, sourceId,
+                    source.substring(normalized.starts[at], normalized.ends[end - 1]))
+            }
+            at = normalized.text.indexOf(target, at + 1)
+        }
+        return Result("UNSUPPORTED", if (omittedNegation) "quote_omits_negation" else "no_matching_quote", null, null)
     }
 
     /** The same existing normalization applies to claim text and citation. */
@@ -40,6 +49,37 @@ class SourceSupportChecker {
         val needle = normalize(quote).text
         return needle.isNotEmpty() && normalize(text).text.contains(needle)
     }
+
+    /**
+     * Minimal nonnumeric contradiction check: the same wording after removing an explicit negation.
+     * This does not equate paraphrases, infer causes, or decide what a different entity did.
+     */
+    internal fun explicitlyOpposes(claim: String, quotes: List<String>): Boolean {
+        val expected = polarity(claim)
+        if (expected.first.isBlank()) return false
+        val sameWording = quotes.asSequence().flatMap { org.ecangi.agent.iaaa.cite.SentenceSplitter.split(it).asSequence() }
+            .map(::polarity).filter { it.first == expected.first }.toList()
+        return sameWording.isNotEmpty() && sameWording.none { it.second == expected.second }
+    }
+
+    private fun polarity(text: String): Pair<String, Boolean> {
+        val normalized = normalize(text.replace('’', '\'')).text
+        val negative = POLARITY_WORD.containsMatchIn(normalized)
+        val neutral = if (negative) FRENCH_NEGATION.replace(POLARITY_WORD.replace(normalized, " "), "") else normalized
+        return WORD_SEPARATOR.replace(neutral, " ").trim() to negative
+    }
+
+    private val POLARITY_WORD = Regex(
+        "n['’]t(?!\\p{L})|(?<!\\p{L})(?:not(?!\\s+only\\b)|never|no longer|pas(?!\\s+seulement\\b)|jamais|لم|لن|ليس|ليست)(?!\\p{L})"
+    )
+    private val FRENCH_NEGATION = Regex("(?<!\\p{L})(?:ne\\s+|n')")
+    private val WORD_SEPARATOR = Regex("[^\\p{L}\\p{N}]+")
+    private val NEGATION_BEFORE_QUOTE =
+        Regex("(?:(?<!\\p{L})(?:not|never|pas|jamais|لم|لن|ليس|ليست)|n['’]t)\\s+$")
+
+    private fun wholeWords(source: String, quote: String, at: Int, end: Int): Boolean =
+        (!quote.first().isLetterOrDigit() || at == 0 || !source[at - 1].isLetterOrDigit()) &&
+            (!quote.last().isLetterOrDigit() || end == source.length || !source[end].isLetterOrDigit())
 
     private data class Normalized(
         val text: String,
@@ -69,12 +109,7 @@ class SourceSupportChecker {
             while (position >= 0) {
                 val after = position + target.length
                 // A quote must not be merely a substring inside a longer word.
-                val leftOk = !target.first().isLetterOrDigit() ||
-                    position == 0 || !normalized.text[position - 1].isLetterOrDigit()
-                val rightOk = !target.last().isLetterOrDigit() ||
-                    after == normalized.text.length ||
-                    !normalized.text[after].isLetterOrDigit()
-                if (leftOk && rightOk) {
+                if (wholeWords(normalized.text, target, position, after)) {
                     val originalStart = normalized.starts[position]
                     val originalEnd = normalized.ends[after - 1]
                     return Result(

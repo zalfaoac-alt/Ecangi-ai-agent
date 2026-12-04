@@ -187,4 +187,20 @@ class SourceSupportCheckerTest {
         val result = checker.checkLiteralQuote(first, quote, mapOf(first to quote))
         assertEquals("SUPPORTED", result.status)
     }
+
+    @Test fun literalExcerptCannotTrimAnImmediateExplicitNegation() {
+        val selected = "receive 10 millimetres of rain."
+        val omitted = checker.checkLiteralQuote(first, selected,
+            mapOf(first to "The area did not $selected"))
+        assertEquals("UNSUPPORTED", omitted.status)
+        assertEquals("quote_omits_negation", omitted.reason)
+        val full = "The area did not $selected"
+        assertEquals("SUPPORTED", checker.checkLiteralQuote(first, full, mapOf(first to full)).status)
+    }
+
+    @Test fun anAffirmativeOccurrenceMaySupplyTheSameVerbatimExcerpt() {
+        val selected = "receive 10 millimetres of rain."
+        val mixed = "Area A did not $selected Area B did $selected"
+        assertEquals("SUPPORTED", checker.checkLiteralQuote(first, selected, mapOf(first to mixed)).status)
+    }
 }

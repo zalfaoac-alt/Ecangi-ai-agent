@@ -13,7 +13,8 @@ class GeminiFallbackProviderTest {
     private fun failing(e: Throwable) = object : LLMProvider {
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn = throw e
     }
-    private val geminiOk: suspend (String) -> String = { """{"candidates":[{"content":{"parts":[{"text":"⚠️ رد احتياطي"}]}}]}""" }
+    private fun geminiCandidate(reason: String) = """{"candidates":[{"finishReason":"$reason","content":{"parts":[{"text":"⚠️ رد احتياطي"}]}}]}"""
+    private val geminiOk: suspend (String) -> String = { geminiCandidate("STOP") }
 
     @Test fun anEmptyBalanceFallsBackToGemini() = runBlocking {
         val p = GeminiFallbackProvider(failing(IOException("DeepSeek HTTP 402: Insufficient Balance")), geminiOk) { true }
@@ -26,6 +27,23 @@ class GeminiFallbackProviderTest {
         val p = GeminiFallbackProvider(failing(IOException("DeepSeek HTTP 402")), geminiOk) { false }
         val e = runCatching { p.complete(msgs, JSONArray(), "auto") }.exceptionOrNull()
         assertEquals("DeepSeek HTTP 402", e?.message)
+    }
+
+    @Test fun geminiTokenLimitIsNotReportedAsCompletedAndExposesNoPartialContent() = runBlocking {
+        for (reason in listOf("MAX_TOKENS", "CONTINUATION")) {
+            val p = GeminiFallbackProvider(failing(IOException("DeepSeek HTTP 402")), { geminiCandidate(reason) }) { true }
+            val result = p.complete(msgs, JSONArray(), "auto")
+            assertEquals("length", result.finishReason)
+            assertNull(result.content)
+        }
+    }
+
+    @Test fun blockedOrUnfinishedGeminiCandidatesKeepTheOriginalFailure() = runBlocking {
+        for (reason in listOf("SAFETY", "", "MALFORMED_RESPONSE")) {
+            val original = IOException("DeepSeek HTTP 402")
+            val p = GeminiFallbackProvider(failing(original), { geminiCandidate(reason) }) { true }
+            assertSame(original, runCatching { p.complete(msgs, JSONArray(), "auto") }.exceptionOrNull())
+        }
     }
 
     @Test fun eaglesOwnBadRequestsDoNotFallBack() {

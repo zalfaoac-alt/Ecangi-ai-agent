@@ -52,7 +52,12 @@ object ScreenPolicy {
         val work = async(start = CoroutineStart.LAZY) { block() }
         val listener: (Boolean) -> Unit = { stop -> if (stop) work.cancel(CancellationException("Stopped by the owner")) }
         listeners += listener
-        try { work.start(); work.await() } finally { listeners -= listener }
+        try {
+            // Stop already in force must not start a fresh provider or tool call.
+            // The listener covers any later Stop, even while the async body is waiting to start.
+            if (stopped.get()) listener(true)
+            work.await()
+        } finally { listeners -= listener }
     }
 
     /** A task Stop is latched for this operation even if the owner re-enables the app before it unwinds. */

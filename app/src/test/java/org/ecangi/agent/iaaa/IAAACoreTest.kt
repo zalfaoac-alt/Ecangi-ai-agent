@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.iaaa.understanding.RequestUnderstanding
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -34,38 +36,57 @@ class IAAACoreTest {
     }
 
     /** The plan for a turn is made by the planner model (scripted here) before the answer, then reused by the core. */
-    private fun planned(prompt: String, plan: String, context: List<Pair<String, String>> = emptyList()) = runBlocking {
+    private suspend fun <T> planned(prompt: String, plan: String, context: List<Pair<String, String>> = emptyList(),
+                                    block: suspend () -> T): T = withContext(RequestUnderstanding.TurnScope(prompt)) {
         val planner = ScriptedProvider(listOf(ModelTurn(null, listOf(NativeToolCall("p", "submit_plan", plan)))))
-        org.ecangi.agent.iaaa.understanding.RequestUnderstanding.prepare(planner, prompt, context)
+        RequestUnderstanding.prepare(planner, prompt, context)
+        block()
     }
 
     @Test fun ambiguousReferenceRequestsClarificationWithoutTheResearchRound() = runBlocking {
         val prompt = "What do you think of that? " + System.nanoTime()
         planned(prompt, """{"decision":"CLARIFY","scope":"LOCAL","steps":[{"intent":"CLARIFY","target":"that"}],"order":[],
-            "constraints":[],"context":"EARLIER","contradiction":false,"clarify_question":"Which one do you mean?"}""")
-        val clarification = """{"mode":"chat","answer":"Which proposal are you asking about?","citations":[]}"""
-        val provider = ScriptedProvider(listOf(ModelTurn(clarification)))
-        val result = core(provider).run(prompt, envelopeMode = true)
-        val first = provider.observed.single()
-        assertTrue(first.toString().contains("ask the owner one short question"))
-        assertTrue(result.toolResults.isEmpty())
-        assertEquals(1, result.modelRounds)
-        assertEquals(clarification, result.text)
+            "constraints":[],"context":"EARLIER","contradiction":false,"clarify_question":"Which one do you mean?"}""") {
+            val clarification = """{"mode":"chat","answer":"Which proposal are you asking about?","citations":[]}"""
+            val provider = ScriptedProvider(listOf(ModelTurn(clarification)))
+            val result = core(provider).run(prompt, envelopeMode = true)
+            assertTrue(provider.observed.single().toString().contains("ask the owner one short question"))
+            assertTrue(result.toolResults.isEmpty())
+            assertEquals(1, result.modelRounds)
+            assertEquals(clarification, result.text)
+        }
     }
 
     @Test fun aShortContextualFollowUpUsesTheEarlierSubjectOnTheFirstCall() = runBlocking {
         val prompt = "And the next option? " + System.nanoTime()
         val context = listOf("user" to "Compare these insulation options.", "assistant" to "The first option is cellulose.")
         planned(prompt, """{"decision":"ANSWER","scope":"LOCAL","steps":[{"intent":"FOLLOW_UP","target":"next insulation option"}],
-            "order":[],"constraints":["USE_EARLIER_TURN"],"context":"EARLIER","contradiction":false}""", context)
-        val answer = """{"mode":"chat","answer":"The next option is wool insulation.","citations":[]}"""
-        val provider = ScriptedProvider(listOf(ModelTurn(answer)))
-        val result = core(provider).run(prompt, context = context, envelopeMode = true)
-        val first = provider.observed.single()
-        assertTrue(first.toString().contains("Resolve the reference from the earlier turns"))
-        assertTrue(first.toString().contains("Compare these insulation options"))
-        assertEquals(1, result.modelRounds)
-        assertEquals(answer, result.text)
+            "order":[],"constraints":["USE_EARLIER_TURN"],"context":"EARLIER","contradiction":false}""", context) {
+            val answer = """{"mode":"chat","answer":"The next option is wool insulation.","citations":[]}"""
+            val provider = ScriptedProvider(listOf(ModelTurn(answer)))
+            val result = core(provider).run(prompt, context = context, envelopeMode = true)
+            val first = provider.observed.single()
+            assertTrue(first.toString().contains("Resolve the reference from the earlier turns"))
+            assertTrue(first.toString().contains("Compare these insulation options"))
+            assertEquals(1, result.modelRounds)
+            assertEquals(answer, result.text)
+        }
+    }
+
+    @Test fun aToolOutsideDirectPlanLimitsIsNotExecutedEvenIfReturned() = runBlocking {
+        val prompt = "Use these words only; do not look online."
+        planned(prompt, """{"decision":"ANSWER","scope":"LOCAL","steps":[{"intent":"EXPLAIN","target":"words"}],
+            "order":[],"constraints":["NO_WEB"],"context":"NONE","contradiction":false}""") {
+            val calls = mutableListOf<String>()
+            val search = recordingTool("web_search", "synthetic", calls)
+            val answer = """{"mode":"chat","answer":"I used only your words.","citations":[]}"""
+            val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(NativeToolCall("s", "web_search", "{}"))), ModelTurn(answer)))
+            val result = core(provider, listOf(search), mapOf("web_search" to ToolPermission.READ_ONLY))
+                .run(prompt, envelopeMode = true)
+            assertTrue(calls.isEmpty())
+            assertFalse(result.toolResults.single().success)
+            assertEquals("OUTSIDE_EVIDENCE_SCOPE", result.toolResults.single().output)
+        }
     }
 
     @Test fun factualResearchEnvelopeWithoutToolsGetsOneCorrection() = runBlocking {

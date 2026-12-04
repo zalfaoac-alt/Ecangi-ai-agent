@@ -50,6 +50,16 @@ object NumberTokens {
         NUMBER.findAll(SPACE_GROUPED.replace(cjk(normalizeDigits(text))) { it.value.filter(Char::isDigit) })
             .mapNotNull { canonical(it.value) }.toSet()
 
+    internal data class Positioned(val value: String, val start: Int, val end: Int)
+    private val POSITIONED = Regex("(?<![\\p{L}\\d])(?:\\d{1,3}(?:[ \u00A0\u202F]\\d{3})+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)*)")
+
+    /** Spans relative to digit-normalized text (digit normalization preserves UTF-16 offsets). */
+    internal fun positioned(text: String): List<Positioned> =
+        POSITIONED.findAll(normalizeDigits(text)).mapNotNull { m ->
+            canonical(m.value.filterNot { it == ' ' || it == '\u00A0' || it == '\u202F' })
+                ?.let { Positioned(it, m.range.first, m.range.last + 1) }
+        }.toList()
+
     fun canonical(raw: String): String? {
         val t = normalizeDigits(raw.trim())
         val plain = when {

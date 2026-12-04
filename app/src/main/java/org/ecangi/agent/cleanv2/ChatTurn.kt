@@ -68,8 +68,8 @@ object ChatTurn {
 
     /** One request; the owner's floating Stop cancels it wherever it is. */
     suspend fun run(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String,
-        previous: List<ChatMessage>): AgentAnswer = ScreenPolicy.stoppable { kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty())) { runTurn(context, memory, approvals, prompt, previous) } }
-        .also { if (kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null) org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prompt, previous, it) }
+        previous: List<ChatMessage>): AgentAnswer = ScreenPolicy.stoppable { kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty()) + org.ecangi.agent.iaaa.understanding.RequestUnderstanding.TurnScope(prompt)) {
+            runTurn(context, memory, approvals, prompt, previous).also { answer -> org.ecangi.agent.iaaa.understanding.RequestUnderstanding.let { u -> if (kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null && u.allowsMemoryLearning(u.cached(prompt), ActionPolicy.userQuestion(prompt))) org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prompt, previous, answer) } } } }
 
     private suspend fun runTurn(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String, previous: List<ChatMessage>): AgentAnswer {
         val arithmetic = ArithmeticNativeTool()

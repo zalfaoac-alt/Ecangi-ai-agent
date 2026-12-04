@@ -83,11 +83,22 @@ internal object DocumentPdfWriter {
                     var next = line + 1
                     while (next < layout.lineCount && y + layout.getLineBottom(next) - top <= HEIGHT - MARGIN) next++
                     val height = layout.getLineBottom(next - 1) - top
+                    val section = if (line == 0 && next == layout.lineCount) layout else {
+                        // Draw only the lines placed on this page. Drawing a clipped full paragraph leaks
+                        // off-page text into the PDF stream and makes an independent read-back see repeats.
+                        val direction = if (layout.getParagraphDirection(line) < 0)
+                            TextDirectionHeuristics.RTL else TextDirectionHeuristics.LTR
+                        val visible = paragraph.text.substring(layout.getLineStart(line), layout.getLineEnd(next - 1))
+                            .trimEnd('\r', '\n')
+                        StaticLayout.Builder.obtain(visible, 0, visible.length, paint, WIDTH - 2 * MARGIN)
+                            .setAlignment(Layout.Alignment.ALIGN_NORMAL).setTextDirection(direction)
+                            .setIncludePad(false).build()
+                    }
                     target.canvas.apply {
                         val marker = save()
                         clipRect(MARGIN, y, WIDTH - MARGIN, y + height)
-                        translate(MARGIN.toFloat(), (y - top).toFloat())
-                        layout.draw(this)
+                        translate(MARGIN.toFloat(), y.toFloat())
+                        section.draw(this)
                         restoreToCount(marker)
                     }
                     y += height
@@ -101,6 +112,15 @@ internal object DocumentPdfWriter {
         checkActive()
         file.outputStream().buffered().use(pdf::writeTo)
         return count
+    }
+
+    fun readText(context: android.content.Context, file: File): List<String> {
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context.applicationContext)
+        return com.tom_roush.pdfbox.pdmodel.PDDocument.load(file).use { document ->
+            listOf(true, false).map { spatial ->
+                com.tom_roush.pdfbox.text.PDFTextStripper().apply { sortByPosition = spatial }.getText(document)
+            }.distinct()
+        }
     }
 
     fun pageCount(file: File): Int {

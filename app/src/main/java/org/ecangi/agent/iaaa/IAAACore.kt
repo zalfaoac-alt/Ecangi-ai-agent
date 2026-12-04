@@ -74,11 +74,11 @@ class NativeToolOrchestrator(
         require(requireTool == null || (requireTool in activeTools() && permissionFor(requireTool) == ToolPermission.READ_ONLY))
         val question = ActionPolicy.userQuestion(prompt)
         val scope = if (envelopeMode && requireTool == null) EvidenceScope.resolve(question) else EvidenceScope.DEFAULT
-        fun offered(name: String) = scope.permits(name) && !(name in org.ecangi.agent.iaaa.cognitive.MemoryTurn.WRITE_TOOLS && org.ecangi.agent.iaaa.cognitive.MemoryTurn.readOnly(question))   // T4/CH17: no memory writes offered on a recall turn
         val messages = JSONArray(systemMessages.toString())
         val understanding = if (envelopeMode && requireTool == null) org.ecangi.agent.iaaa.understanding.RequestUnderstanding
             .cached(prompt) else null   // planned once per turn in ChatTurn, before the answer
-        org.ecangi.agent.iaaa.understanding.RequestUnderstanding.addHint(understanding, messages, activeTools().keys.filter { offered(it) && permissionFor(it) != ToolPermission.FORBIDDEN }.toSet(), org.ecangi.agent.iaaa.understanding.RequestUnderstanding.quotedEarlierText(context))
+        fun offered(name: String) = !(ActionPolicy.ownerForbidsPersistence(question) && name in setOf("remember", "forget", "save_to_file", "create_document")) && org.ecangi.agent.iaaa.understanding.RequestUnderstanding.toolOffered(understanding, name) && scope.permits(name) && !(name in org.ecangi.agent.iaaa.cognitive.MemoryTurn.WRITE_TOOLS && org.ecangi.agent.iaaa.cognitive.MemoryTurn.readOnly(question))   // T4/CH17: no memory writes offered on a recall turn
+        org.ecangi.agent.iaaa.understanding.RequestUnderstanding.addHint(understanding, messages, activeTools().keys.filter { offered(it) && permissionFor(it) != ToolPermission.FORBIDDEN }.toSet())
         if (scope == EvidenceScope.SUPPLIED) messages.put(JSONObject().put("role", "system")
             .put("content", EvidenceScope.SUPPLIED_INSTRUCTION))
         context.takeLast(10).forEach { (role, content) ->
@@ -87,7 +87,7 @@ class NativeToolOrchestrator(
         }
         messages.put(JSONObject().put("role", "user").put("content", prompt))
         val observations = mutableListOf<ToolExecutionRecord>()
-        val policy = RunPolicy(prompt)
+        val policy = RunPolicy(prompt) { org.ecangi.agent.iaaa.understanding.RequestUnderstanding.planAllows(understanding, it) }
         val route = org.ecangi.agent.iaaa.understanding.RequestUnderstanding.route(understanding, question, prompt, org.ecangi.agent.iaaa.understanding.RequestUnderstanding.previousWasResearch(context), scope)
         val seenCallIds = mutableSetOf<String>()
         val seenReadCalls = mutableSetOf<String>()
@@ -223,7 +223,7 @@ class NativeToolOrchestrator(
                 val outputLimit = if (call.name == "read_web_page") 64_000 else 8_000
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.id)
                     .put("content", JSONObject().put("success", record.success)
-                        .put("output", record.output.take(outputLimit)).toString()))
+                        .put("output", ToolLimitEnding.forModel(call.name, record.output, outputLimit, question)).toString()))
             }
         }
         return finishAtLimit(messages, observations, maxRounds, "Research reached its tool-round limit", prompt, requireTool == null || requiredSucceeded)
@@ -272,7 +272,6 @@ class NativeToolOrchestrator(
                 "APPROVAL_REQUIRED_OR_DENIED", ActionPolicy.URL_NOT_ALLOWED) || org.ecangi.agent.iaaa.governance.ActionGate.isRefusal(record.output))
         return record
     }
-
     private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy): ToolExecutionRecord {
         val tool = activeTools()[call.name]
             ?: return ToolExecutionRecord(call.id, call.name, false, "UNKNOWN_TOOL")
@@ -290,6 +289,7 @@ class NativeToolOrchestrator(
         return try {
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
+            if (call.name == "read_document") org.ecangi.agent.iaaa.tools.capDocumentWindow(args)
             ToolExecutionRecord(call.id, call.name, true, tool.execute(args))
         } catch (e: CancellationException) {
             throw e

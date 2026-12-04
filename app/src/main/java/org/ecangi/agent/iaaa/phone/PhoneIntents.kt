@@ -38,7 +38,7 @@ object PhoneIntents {
 
     /**
      * The owner's own words for the request being answered, carried by the request's coroutine (so a voice command
-     * and a chat answer running at once never mix them up). [earlier] = his previous message, for short follow-ups.
+     * and a chat answer running at once never mix them up). [earlier] is conversational context, not authorization.
      */
     class Owner(val text: String, val earlier: String = "") : kotlin.coroutines.AbstractCoroutineContextElement(Owner) {
         companion object Key : kotlin.coroutines.CoroutineContext.Key<Owner>
@@ -154,7 +154,7 @@ object PhoneIntents {
 
     /**
      * A phone action runs only when the owner's own words asked for that kind of action (never a web page or file).
-     * A short follow-up ("yes", "إيه", "make it 7:30") counts with the message before it.
+     * The current turn must itself request the action; prior instructions may supply context, not permission.
      */
     private val NEGATION = Regex("(?i)(?:^|[\\s،,.])(?:لا|ما|مش|مو|بلا|لم|لن|ماتـ?|ما\\s+بدي|don'?t|do not|never|not|no|ne|n'|pas|jamais)\\s*$")
     private val NO_NOW = Regex("(?i)^\\s*(?:لا|لأ|كلا|لاء|بلاش|no|non|nope|cancel|annule)(?![\\p{L}])")
@@ -182,7 +182,7 @@ object PhoneIntents {
     /** Pure: does the message refuse an outward action? Then no outward action is taken from it. */
     fun refusesOutward(text: String): Boolean = OUTWARD_REFUSAL.containsMatchIn(text)
 
-    /** Pure (F-S04): may a short message be read as a follow-up to the request before it? */
+    /** A possible conversational follow-up, used to ask for clarification, never to authorize an action. */
     internal fun followUpAllowed(text: String): Boolean {
         val t = text.trim()
         if (t.isEmpty() || t.split(Regex("\\s+")).size > 6 || NO_NOW.containsMatchIn(t)) return false
@@ -200,11 +200,8 @@ object PhoneIntents {
         }
         // Audit Fahm-90 G15: "send it… don't send it" is a contradiction, so nothing outward happens.
         if (tool in OUTWARD && refusesOutward(owner.text)) return false
-        if (asks(rule, owner.text)) return true
-        // Corrective register F-S04: only a confirmation or a concrete change ("yes", "make it 7:30") counts with the
-        // request before it. A greeting or a new question never authorises an earlier action; neither does a "no".
-        // Outward actions (a call, a message, a share) never follow from an earlier request: they need his own words in
-        // this message, or his approval button (audit F-S04; his rule: personal and outward actions are confirmed by him).
-        return tool !in OUTWARD && followUpAllowed(owner.text) && asks(rule, owner.earlier)
+        // F-S04: only the current message can request this action. A short yes or a new time is
+        // not an authorization to repeat a reversible, scheduled, screen, or outward action.
+        return asks(rule, owner.text)
     }
 }

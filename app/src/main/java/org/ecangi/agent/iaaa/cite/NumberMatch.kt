@@ -3,6 +3,8 @@ package org.ecangi.agent.iaaa.cite
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
+import java.text.Normalizer
+import java.util.Locale
 
 /**
  * W2: deterministic links between a number shown in an answer and the numbers of its verified quotes.
@@ -51,6 +53,101 @@ object NumberMatch {
 
     private fun isYear(v: BigDecimal): Boolean =
         v.stripTrailingZeros().scale() <= 0 && v >= BigDecimal(1800) && v <= BigDecimal(2100)
+
+    // Known units only. Aliases denote the same unit, not a conversion.
+    private val UNITS = listOf(
+        "percent-point" to "(?:percentage points?|points? de pourcentage|نقط[ةه] مئوي[ةه])",
+        "percent" to "(?:%|٪|percent|per cent|pour cent|بالمئ[ةه]|بالمائ[ةه]|في المئ[ةه])",
+        "km2" to "(?:km[²2]|km\\^2|square (?:kilometers?|kilometres?)|kilometres? carres?|كيلومتر(?:ات)? مربع[ةه]?)",
+        "m2" to "(?:m[²2]|m\\^2|square (?:meters?|metres?)|metres? carres?|متر(?:ات)? مربع[ةه]?)",
+        "km" to "(?:km|kilometers?|kilometres?|كيلومتر(?:ات)?|كلم)",
+        "cm" to "(?:cm|centimeters?|centimetres?|سنتيمتر(?:ات)?|سم)",
+        "mm" to "(?:mm|millimeters?|millimetres?|مليمتر(?:ات)?|ملم)",
+        "m" to "(?:m|meters?|metres?|امتار|متر(?:ات)?)",
+        "kg" to "(?:kg|kilograms?|kilogrammes?|كيلوغرام(?:ات)?|كغ)",
+        "mg" to "(?:mg|milligrams?|milligrammes?|مليغرام(?:ات)?)",
+        "g" to "(?:g|grams?|grammes?|غرام(?:ات)?)",
+        "kw" to "(?:kw|kilowatts?|كيلوواط)",
+        "mw" to "(?:mw|megawatts?|ميغاواط)",
+        "w" to "(?:w|watts?|واط)",
+        "h" to "(?:h|hours?|heures?|ساعات|ساع[ةه])",
+        "min" to "(?:min|minutes?|دقيق[ةه]|دقائق)",
+        "s" to "(?:s|seconds?|secondes?|ثاني[ةه]|ثوان)",
+        "usd" to "(?:usd|dollars? americains?|dollars?|دولار(?:ات)?)",
+        "eur" to "(?:eur|€|euros?|يورو)"
+    ).map { (unit, pattern) -> unit to Regex("^\\s*$pattern(?![\\p{L}\\p{N}])") }
+    private val PREFIX_UNITS = listOf("usd" to Regex("(?:\\$|USD)\\s*$", RegexOption.IGNORE_CASE),
+        "eur" to Regex("(?:€|EUR)\\s*$", RegexOption.IGNORE_CASE))
+    private val MARKS = Regex("\\p{M}+")
+    private val CLAUSE_END = Regex("[.;!؟،؛?\\n…]|(?<![\\p{L}])(?:but|however|mais|لكن|بل)(?![\\p{L}])")
+    private val RANGE_JOIN = Regex("^\\s*(?:[-–—]|to|a|الى)\\s*$")
+    private val BOTH_JOIN = Regex("^\\s*(?:and|et|و)\\s*$")
+    private val BETWEEN = Regex("(?:\\bbetween|\\bentre|(?<!\\p{L})بين)\\s*$")
+    private val NEGATIVE = Regex(
+        "(?<![\\p{L}])(?:not(?!\\s+only\\b)|never|pas(?!\\s+seulement\\b)|jamais|لم|لن|ليس|ليست|" +
+            "لا(?!\\s+(?:يقل|يتجاوز|يزيد|اكثر|اقل)\\b))(?![\\p{L}])|n['’]t(?![\\p{L}])"
+    )
+    private val BOUNDS = listOf(
+        "at-least" to "(?:at least|no less than|au moins|على الاقل|لا يقل عن|≥|>=)",
+        "at-most" to "(?:at most|no more than|up to|au plus|jusqu['’]a|على الاكثر|لا يزيد عن|لا يتجاوز|≤|<=)",
+        "below" to "(?:less than|under|below|moins de|اقل من|<)",
+        "above" to "(?:more than|over|above|plus de|اكثر من|>)"
+    ).map { (form, words) -> form to Regex("(?<![\\p{L}])$words\\s*$") }
+
+    private data class Quantity(val value: String, val unit: String?, val form: String, val negative: Boolean)
+    private fun quantities(raw: String): List<Quantity> {
+        val text = NumberTokens.normalizeDigits(MARKS.replace(Normalizer.normalize(raw, Normalizer.Form.NFD), ""))
+            .lowercase(Locale.ROOT)
+        val spans = NumberTokens.positioned(text)
+        fun left(index: Int): String {
+            val prefix = text.substring(maxOf(0, index - 72), index)
+            return prefix.substring(CLAUSE_END.findAll(prefix).lastOrNull()?.range?.last?.plus(1) ?: 0)
+        }
+        fun unit(span: NumberTokens.Positioned): String? {
+            val tail = text.substring(span.end, minOf(span.end + 55, text.length))
+            return UNITS.firstOrNull { it.second.containsMatchIn(tail) }?.first
+                ?: PREFIX_UNITS.firstOrNull { it.second.containsMatchIn(left(span.start)) }?.first
+        }
+        val result = mutableListOf<Quantity>()
+        var index = 0
+        while (index < spans.size) {
+            val current = spans[index++]
+            val before = left(current.start)
+            val next = spans.getOrNull(index)
+            val between = next?.let { text.substring(current.end, it.start) }.orEmpty()
+            if (next != null && (RANGE_JOIN.matches(between) ||
+                    (BETWEEN.containsMatchIn(before) && BOTH_JOIN.matches(between)))) {
+                val form = "range:${current.value}:${next.value}"
+                val negative = NEGATIVE.containsMatchIn(before)
+                val known = unit(next) ?: unit(current)
+                result += Quantity(current.value, known, form, negative)
+                result += Quantity(next.value, known, form, negative)
+                index++
+            } else {
+                val bound = BOUNDS.firstOrNull { it.second.containsMatchIn(before) }?.first
+                result += Quantity(current.value, unit(current), bound ?: "exact", bound == null && NEGATIVE.containsMatchIn(before))
+            }
+        }
+        return result
+    }
+
+    /** Veto explicit contradictions tied to the very same figure, before legacy numeric-only fallbacks. */
+    internal fun explicitConflict(claim: String, quotes: List<String>): String? {
+        if (quotes.isEmpty()) return null
+        val claims = quantities(claim)
+        if (claims.isEmpty()) return null
+        val cited = quotes.flatMap(::quantities).groupBy { it.value }
+        for (quantity in claims) {
+            val sameValue = cited[quantity.value] ?: continue
+            val units = if (quantity.unit == null || sameValue.none { it.unit != null }) sameValue
+                else sameValue.filter { it.unit == quantity.unit }
+            if (units.isEmpty()) return "unit_mismatch"
+            val forms = units.filter { it.form == quantity.form }
+            if (forms.isEmpty()) return "range_mismatch"
+            if (forms.none { it.negative == quantity.negative }) return "quote_negates_claim"
+        }
+        return null
+    }
 
     private fun precision(v: BigDecimal): Int = v.stripTrailingZeros().precision()
 

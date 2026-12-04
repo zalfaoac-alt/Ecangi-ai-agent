@@ -118,12 +118,51 @@ class TaskRunnerTest {
         try {
             assertTrue(TaskRunner.cancel(store, id))
             kotlinx.coroutines.withTimeout(1000) { cleanup.await() }
-            assertEquals(Outcome.NOTHING, operation.await())
-            assertEquals(State.CANCELLED, store.get(id)!!.state)
-            // Audit: the write may already have acted, so the step is recorded as uncertain, never as a plain cancel.
-            assertEquals(ExecutionStore.StepState.OUTCOME_UNKNOWN, store.get(id)!!.steps.first().state)
-            assertEquals(0, store.get(id)!!.next)
+            assertEquals(Outcome.UNKNOWN, operation.await())
+            val reopened = ExecutionStore(File(tmp.root, "tasks.json"))
+            val saved = reopened.get(id)!!
+            assertEquals(State.OUTCOME_UNKNOWN, saved.state)
+            assertTrue(saved.cancelAfterReconciliation)
+            assertEquals(ExecutionStore.StepState.OUTCOME_UNKNOWN, saved.current!!.state)
+            assertEquals(0, saved.next)
+            assertTrue(TaskRunner.resolveUnknown(reopened, id, happened = false, shown = saved.current!!))
+            assertEquals(State.CANCELLED, reopened.get(id)!!.state)
+            assertEquals(Outcome.NOTHING, TaskRunner.advance(reopened, id, "another", present, exec()))
         } finally { operation.cancel() }
+    }
+
+    @Test fun pausingAWriteKeepsTheEffectUnknownUntilTheExactAttemptIsReconciled() = runBlocking {
+        val id = queued("save_to_file", "arithmetic")
+        val checkpoint = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val written = File(tmp.root, "applied-only-once.txt")
+        val operation = async {
+            TaskRunner.advance(store, id, "writer", present) { _, _ ->
+                written.writeText("synthetic side effect")
+                checkpoint.complete(Unit)
+                kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        try {
+            kotlinx.coroutines.withTimeout(2_000) { checkpoint.await() }
+            assertTrue(TaskRunner.pause(store, id))
+            val reopened = ExecutionStore(File(tmp.root, "tasks.json"))
+            val paused = reopened.get(id)!!
+            assertEquals(State.OUTCOME_UNKNOWN, paused.state)
+            assertFalse(paused.cancelAfterReconciliation)
+            assertNull(reopened.apply(id, TaskMachine.Event.RESUME))
+            val shown = paused.current!!
+            assertEquals(Outcome.UNKNOWN, kotlinx.coroutines.withTimeout(2_000) { operation.await() })
+            assertFalse(TaskRunner.resolveUnknown(reopened, id, true, shown.copy(attempts = shown.attempts - 1)))
+            assertFalse(TaskRunner.resolveUnknown(reopened, id, true, shown.copy(args = """{"changed":true}""")))
+            assertTrue(TaskRunner.resolveUnknown(reopened, id, true, shown))
+            assertEquals(1, reopened.get(id)!!.next)
+            assertEquals("synthetic side effect", written.readText())
+            assertEquals(Outcome.AWAITING_CONFIRMATION, TaskRunner.advance(reopened, id, "reader", present,
+                exec(true to """{"result":42}""")))
+            assertEquals(listOf("arithmetic"), calls)
+        } finally {
+            operation.cancel()
+        }
     }
 
     @Test fun globalStopInterruptsAnActiveWriteAndForbidsBlindReplay() = runBlocking {
@@ -237,7 +276,7 @@ class TaskRunnerTest {
         val killed: StepExecutor = { _, _ -> calls += "dial"; throw kotlinx.coroutines.CancellationException("app closed") }
         assertTrue(runCatching { TaskRunner.advance(store, id, "w", present, killed) }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
         assertEquals(State.OUTCOME_UNKNOWN, store.get(id)!!.state)
-        assertTrue(TaskRunner.resolveUnknown(store, id, happened = true))                 // he checked: the call happened
+        assertTrue(TaskRunner.resolveUnknown(store, id, happened = true, shown = store.get(id)!!.current!!))                 // he checked: the call happened
         assertEquals(1, store.get(id)!!.next)
         assertEquals(ExecutionStore.StepState.EXECUTED, store.get(id)!!.steps[0].state)
     }
@@ -246,7 +285,7 @@ class TaskRunnerTest {
         val id = queued("dial")
         TaskRunner.advance(store, id, "w", present, exec()); approveShown(id, 1_000)
         assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "w", present, exec(false to "SocketTimeoutException: timeout")))
-        assertTrue(TaskRunner.resolveUnknown(store, id, happened = false))
+        assertTrue(TaskRunner.resolveUnknown(store, id, happened = false, shown = store.get(id)!!.current!!))
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))   // approval was cleared
         assertEquals(1, calls.size)
     }

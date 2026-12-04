@@ -13,7 +13,7 @@ import java.net.URI
  *   nothing untrusted (web pages, search results, documents, saved files, recalled memory) was read before;
  *   otherwise the owner sees the exact text and approves or denies.
  */
-class RunPolicy(prompt: String) {
+class RunPolicy(prompt: String, private val allowedByPlan: (String) -> Boolean = { true }) {
     private val question = ActionPolicy.userQuestion(prompt)
     private val allowed = ActionPolicy.urlsIn(question).map(ActionPolicy::normalize).toMutableSet()
     private val askedToRemember = ActionPolicy.asksToRemember(question)
@@ -33,8 +33,8 @@ class RunPolicy(prompt: String) {
     /** A write runs without a dialog only when the owner's own words asked for exactly that and nothing untrusted was read. */
     fun autoApproves(name: String): Boolean = when (name) {
         // Plan binding (GPT audit point 3): when a plan exists for his message, the write must be one of its goals.
-        "remember" -> askedToRemember && !untrusted && org.ecangi.agent.iaaa.understanding.RequestUnderstanding.planAllows(question, name)
-        "save_to_file" -> askedToSave && !untrusted && org.ecangi.agent.iaaa.understanding.RequestUnderstanding.planAllows(question, name)
+        "remember" -> askedToRemember && !ActionPolicy.ownerForbidsPersistence(question) && !untrusted && allowedByPlan(name)
+        "save_to_file" -> askedToSave && !ActionPolicy.ownerForbidsPersistence(question) && !untrusted && allowedByPlan(name)
         else -> false
     }
 
@@ -50,6 +50,13 @@ object ActionPolicy {
     val PRIVATE_TOOLS = setOf("recall", "read_document", "read_saved_file", "screen_read",
         "read_calendar", "find_contact", "read_notifications")
     const val URL_NOT_ALLOWED = "URL_NOT_FROM_SEARCH_OR_USER_DENIED"
+
+    private val NO_PERSISTENCE = Regex(
+        """(?iu)(?<!\p{L})(?:do not|don['’]t|never)\s+(?:save|store|remember)\b|""" +
+            """(?<!\p{L})(?:لا\s+(?:تحفظ|تخزّن|تخزن|تسجّل|تسجل)|ما\s+تحفظ)(?!\p{L})|""" +
+            """(?<!\p{L})(?:ne\s+(?:sauvegarde|enregistre|mémorise)\s+pas|ma\s+(?:te7faz|ta7faz))(?!\p{L})"""
+    )
+    fun ownerForbidsPersistence(question: String): Boolean = NO_PERSISTENCE.containsMatchIn(question)
 
     private val SAVE = Regex(
         "(?iu)\\b(save|write (it |this )?to (a )?file|export|enregistre[rz]?|sauvegarde[rz]?)\\b|" +

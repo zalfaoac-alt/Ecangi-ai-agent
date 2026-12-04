@@ -1,7 +1,9 @@
 package org.ecangi.agent.iaaa.governance
 
+import org.ecangi.agent.iaaa.ActionPolicy
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.SecretFilter
+import org.ecangi.agent.iaaa.understanding.RequestUnderstanding
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -15,13 +17,32 @@ import org.json.JSONObject
 object OutboundPolicy {
     const val FALLBACK_TURNS = 4
     const val HIDDEN_TOOL = "(A tool result is hidden in this backup answer.)"
+    private const val ATTACHMENT_WITHHELD =
+        "No attachment was provided to this fallback. Say you could not inspect it here. Do not infer or reconstruct its contents."
+    private val LEGACY_ATTACHMENT_HEADER = Regex("^(?:Document|Image file|Audio file): ", RegexOption.MULTILINE)
+
+    private fun isFramedAttachment(text: String): Boolean =
+        text.startsWith(ActionPolicy.QUESTION_PREFIX) && (ActionPolicy.OWNER_END in text || LEGACY_ATTACHMENT_HEADER.containsMatchIn(text))
 
     fun clean(text: String): String = SecretFilter.mask(text)
 
     /** Pure: the conversation as the Gemini backup may see it. */
     fun forFallback(messages: JSONArray): JSONArray {
         val all = (0 until messages.length()).mapNotNull { messages.optJSONObject(it) }
-        val system = all.filter { it.optString("role") == "system" && !it.optString("content").contains(DeepMemory.MARKER) }
+        val frame = all.lastOrNull { it.optString("role") == "user" && isFramedAttachment(it.optString("content")) }
+        if (frame != null) {
+            // Remove the evidence itself and the surrounding system/assistant/derived user turns: a retry prompt
+            // or prior answer could repeat evidence even when its original frame is outside the recent window.
+            val owner = clean(ActionPolicy.userQuestion(frame.optString("content")))
+            return JSONArray()
+                .put(JSONObject().put("role", "system").put("content", ATTACHMENT_WITHHELD))
+                .put(JSONObject().put("role", "user").put("content", owner))
+        }
+        val system = all.filter {
+            val content = it.optString("content")
+            it.optString("role") == "system" && !content.contains(DeepMemory.MARKER) &&
+                !content.startsWith(RequestUnderstanding.PRIVATE_HINT_HEADER)
+        }
         var turns = all.filter { it.optString("role") != "system" }.takeLast(FALLBACK_TURNS)
         turns = turns.dropWhile { it.optString("role") != "user" }.ifEmpty { all.filter { it.optString("role") == "user" }.takeLast(1) }
         return JSONArray().apply {

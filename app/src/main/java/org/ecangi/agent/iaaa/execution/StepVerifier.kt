@@ -76,8 +76,12 @@ object StepVerifier {
             "arithmetic" -> if (json != null && !json.has("error") && json.opt("result").let { it is Number || it?.toString()?.toDoubleOrNull() != null })
                 ok("computed") else Verdict(false, "no computed result")
             // Audit T5-004: the tool reads the file back after writing it.
-            "save_to_file" -> if (json?.optBoolean("saved") == true && json.optBoolean("readBack") && json.optLong("bytes") > 0) ok("file saved and read back")
-                else Verdict(false, "no confirmation that the file was saved and read back")
+            "save_to_file" -> when {
+                !saveReadBack(json) -> Verdict(false, "no confirmation that the file was saved and read back")
+                pdfStructureOnly(json) -> Verdict(Status.EXECUTED, PDF_STRUCTURE_ONLY)
+                json?.opt("content_verified") == false -> Verdict(Status.EXECUTED, "file saved; content not verified")
+                else -> ok("file saved and read back")
+            }
             // A research step is proven only by the quotes it kept from pages it read in that step (ResearchStep).
             // The task is stored before its id is returned: an id is proof it was recorded (not that it has finished).
             "task_start" -> if (json?.optString("taskId").orEmpty().isNotBlank()) ok("task recorded (saved, not yet finished)")
@@ -97,6 +101,16 @@ object StepVerifier {
             }
         }
     }
+
+    internal const val PDF_STRUCTURE_ONLY = "PDF saved; only its structure was verified, not its text"
+
+    private fun saveReadBack(j: JSONObject?): Boolean = j?.opt("saved") == true &&
+        j.opt("readBack") == true && j.optLong("bytes") > 0 && !j.has("error")
+
+    private fun pdfStructureOnly(j: JSONObject?): Boolean = j != null &&
+        (j.optString("verification") == "structural" ||
+            (j.optString("filename").endsWith(".pdf", ignoreCase = true) &&
+                (j.opt("content_verified") != true || j.optString("verification") != "content")))
 
     private fun ok(why: String) = Verdict(true, why)
 

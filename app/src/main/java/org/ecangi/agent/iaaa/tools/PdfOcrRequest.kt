@@ -54,22 +54,46 @@ internal object PdfOcrRequest {
     private fun boundary(rest: String) = rest.isEmpty() || rest.first() in " \t\r\n?!؟،,:;\"'»”" ||
         rest.startsWith('.') && (rest.length == 1 || rest[1].isWhitespace())
 
+    internal data class Observation(val text: String, val truncated: Boolean)
+
+    private val startPage = Regex(
+        """(?iu)(?:\b(?:from|starting at|starting from)\s+page\s+|من\s+(?:الصفحة|صفحة)\s+|(?:[àa] partir de|depuis)\s+la page\s+)([0-9٠-٩]{1,7})(?![0-9٠-٩])"""
+    )
+
+    fun requestedStartPage(words: String?, filename: String, selectedAttachment: String?): Int? {
+        if (!allows(words, filename, selectedAttachment)) return null
+        val pages = startPage.findAll(words.orEmpty()).mapNotNull {
+            it.groupValues[1].map { ch -> Character.digit(ch, 10) }.joinToString("").toIntOrNull()?.takeIf { n -> n > 0 }
+        }.distinct().take(2).toList()
+        return pages.singleOrNull()
+    }
+
     /** The attachment and any later tool calls in a turn share a cap and cached observations. */
     class Budget : AbstractCoroutineContextElement(Key) {
         companion object Key : CoroutineContext.Key<Budget> {
             const val MAX_PAGES = 10
+            const val MAX_CHARS = 16_000
         }
 
         private val lock = Mutex()
-        private val observations = mutableMapOf<Pair<String, Int>, String>()
+        private val observations = mutableMapOf<Pair<String, Int>, Observation>()
         private var attempts = 0
 
-        suspend fun read(path: String, page: Int, fetch: suspend () -> String): String? = lock.withLock {
+        suspend fun read(path: String, page: Int, fetch: suspend () -> String): Observation? = lock.withLock {
             val ref = path to page
             observations[ref]?.let { return@withLock it }
             if (attempts >= MAX_PAGES) return@withLock null
             attempts++
-            fetch().take(16_000).also { observations[ref] = it }
+            val raw = fetch()
+            Observation(takeCompleteUtf16(raw, MAX_CHARS), raw.length > MAX_CHARS).also { observations[ref] = it }
         }
     }
+}
+
+/** Never end a clipped document/OCR sample in the middle of a Unicode surrogate pair. */
+internal fun takeCompleteUtf16(value: String, limit: Int): String {
+    var end = minOf(value.length, limit)
+    if (end in 1 until value.length && Character.isHighSurrogate(value[end - 1]) &&
+        Character.isLowSurrogate(value[end])) end--
+    return value.substring(0, end)
 }
