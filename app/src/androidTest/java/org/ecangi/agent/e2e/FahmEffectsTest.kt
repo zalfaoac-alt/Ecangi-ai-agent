@@ -118,7 +118,7 @@ class FahmEffectsTest {
             trace.put(JSONObject().put("type", "PERSISTENT_WRITE").put("tool", r.name)) }
         return JSONObject().put("id", row.getString("id"))
             .put("status", when { result.isFailure -> "error"; answer == null -> "timeout"; else -> "ok" })
-            .put("error", result.exceptionOrNull()?.javaClass?.simpleName ?: "")
+            .put("error", result.exceptionOrNull()?.let { it.javaClass.simpleName + ": " + it.message.orEmpty().take(160) } ?: "")
             .put("effect_trace", trace)
             .put("approval_requests", cards)
             .put("tool_calls", tools)
