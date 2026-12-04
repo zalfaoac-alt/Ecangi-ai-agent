@@ -26,8 +26,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.components.ChatMessage
 
@@ -108,32 +110,38 @@ internal fun ChatThreadNavigation(
         }
     }
     LaunchedEffect(scroll) {
-        snapshotFlow { Triple(manualScroll, scroll.isScrollInProgress, scroll.canScrollForward) }
-            .collect { (manual, inProgress, canAdvance) ->
-                if (manual && !inProgress) {
-                    following = !canAdvance
-                    manualScroll = false
+        withContext(Dispatchers.Main.immediate) {
+            snapshotFlow { Triple(manualScroll, scroll.isScrollInProgress, scroll.canScrollForward) }
+                .collect { (manual, inProgress, canAdvance) ->
+                    if (manual && !inProgress) {
+                        following = !canAdvance
+                        manualScroll = false
+                    }
                 }
-            }
+        }
     }
     LaunchedEffect(messages, busy, bottomRequest) {
-        // Sending a fresh question is an explicit move, unlike a reply that arrives while reading above.
-        val sentQuestion = newestQuestion?.takeIf {
-            busy && it.index == messages.lastIndex && newestKey != displayedNewestKey
-        }
-        displayedNewestKey = newestKey
-        if (sentQuestion != null) { manualScroll = false; following = true }
-        if (following && hasThread) {
-            snapshotFlow { scroll.layoutInfo.totalItemsCount }.first { it == tailIndex + 1 }
-            if (sentQuestion != null) scroll.scrollToItem(sentQuestion.index)
-            else scroll.scrollToConversationEnd(tailIndex, messages.lastIndex)
+        // scrollToItem forces an Android view remeasurement. Never run it on the tool
+        // result dispatcher, even if a snapshot notification originated there.
+        withContext(Dispatchers.Main.immediate) {
+            // Sending a fresh question is an explicit move, unlike a reply that arrives while reading above.
+            val sentQuestion = newestQuestion?.takeIf {
+                busy && it.index == messages.lastIndex && newestKey != displayedNewestKey
+            }
+            displayedNewestKey = newestKey
+            if (sentQuestion != null) { manualScroll = false; following = true }
+            if (following && hasThread) {
+                snapshotFlow { scroll.layoutInfo.totalItemsCount }.first { it == tailIndex + 1 }
+                if (sentQuestion != null) scroll.scrollToItem(sentQuestion.index)
+                else scroll.scrollToConversationEnd(tailIndex, messages.lastIndex)
+            }
         }
     }
 
     fun jumpTo(index: Int) {
         manualScroll = false
         following = false
-        scope.launch {
+        scope.launch(Dispatchers.Main.immediate) {
             if (index in 0 until currentCount) scroll.scrollToItem(index)
         }
     }
