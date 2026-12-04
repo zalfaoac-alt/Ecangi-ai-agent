@@ -258,13 +258,25 @@ class Phase2AcceptanceTest {
         val notificationId = ("exec:" + id).hashCode() and Int.MAX_VALUE
         val step = ExecutionStore.Step("step", "read", "web_search", "{}", "works")
         val waiting = ExecutionStore.Task(id, "goal", "", TaskMachine.State.WAITING_FOR_APPROVAL, listOf(step))
+        fun awaitText(expected: String) {
+            val deadline = android.os.SystemClock.elapsedRealtime() + 7_000
+            var last: String? = null
+            do {
+                val active = manager.activeNotifications.filter { it.id == notificationId }
+                org.junit.Assert.assertTrue("the same task must not acquire multiple notifications", active.size <= 1)
+                last = active.singleOrNull()?.notification?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+                if (last == expected) return
+                android.os.SystemClock.sleep(50)
+            } while (android.os.SystemClock.elapsedRealtime() < deadline)
+            assertEquals("Android did not publish the required notification text", expected, last)
+        }
         try {
             ExecutionTasks.notify(context, waiting)
-            ExecutionTasks.notify(context, waiting.copy(state = TaskMachine.State.COMPLETED))
-            val active = manager.activeNotifications.filter { it.id == notificationId }
-            assertEquals(1, active.size)
-            assertEquals(ExecutionTasks.message(waiting.copy(state = TaskMachine.State.COMPLETED)),
-                active.single().notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+            awaitText("مهمة «goal» تنتظر موافقتك أو وجودك على الهاتف: read")
+            val complete = waiting.copy(state = TaskMachine.State.COMPLETED, next = 1,
+                steps = listOf(step.copy(state = ExecutionStore.StepState.DONE, verified = true)))
+            ExecutionTasks.notify(context, complete)
+            awaitText("انتهت مهمة «goal» وتم التحقق من كل خطواتها.")
         } finally {
             manager.cancel(notificationId)
         }
