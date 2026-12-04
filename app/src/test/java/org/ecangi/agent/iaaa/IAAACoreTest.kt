@@ -329,7 +329,7 @@ class IAAACoreTest {
         assertEquals("Verified synthesis with citations", result.text)
     }
 
-    @Test fun networkFailureKeepsAReceiptButDoesNotDisplayUnverifiedExtracts() = runBlocking {
+    @Test fun networkFailureKeepsAReceiptButDoesNotDisplayUnverifiedExtracts() = kotlinx.coroutines.test.runTest {
         val research = object : NativeTool {
             override val definition = ToolDefinition("web_search", "Search", JSONObject("""{"type":"object"}"""))
             override suspend fun execute(arguments: JSONObject): String =
@@ -345,7 +345,7 @@ class IAAACoreTest {
         }
         val result = NativeToolOrchestrator(provider, listOf(research),
             mapOf("web_search" to ToolPermission.READ_ONLY)).run("research")
-        assertEquals(4, provider.calls)
+        assertEquals(5, provider.calls) // the successful round, then one failed attempt and exactly three retries
         assertEquals(ProviderErrors.Kind.TIMEOUT, result.providerFailure?.kind)
         assertTrue(result.text.contains("took too long"))
         assertFalse(result.text.contains("https://example.org/source-a"))
