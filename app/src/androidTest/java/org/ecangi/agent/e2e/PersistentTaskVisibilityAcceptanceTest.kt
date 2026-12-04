@@ -32,7 +32,7 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
         }
     }
 
-    @Test fun durableTaskCompletionAndActualToolResultAppearWithoutNotification() = runBlocking {
+    @Test fun durableTaskCompletionAndActualToolResultAppearWithoutNotification() = runBlocking<Unit> {
         val store = ExecutionTasks.store(context)
         val goal = "Stored arithmetic " + UUID.randomUUID().toString().take(8)
         val args = """{"operation":"multiply","a":17,"b":21}"""
