@@ -2,6 +2,7 @@ package org.ecangi.agent.cleanv2
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -55,6 +56,18 @@ internal fun chatTimelineKeys(messages: List<ChatMessage>): List<String> {
     }
 }
 
+/** Do not bury a short last answer above optional follow-up buttons on a small viewport. */
+private suspend fun LazyListState.scrollToConversationEnd(tailIndex: Int, lastMessage: Int) {
+    scrollToItem(tailIndex)
+    if (lastMessage < 0) return
+    val layout = layoutInfo
+    val last = layout.visibleItemsInfo.firstOrNull { it.index == lastMessage }
+    val viewport = layout.viewportEndOffset - layout.viewportStartOffset
+    if (last == null || (last.size <= viewport && last.offset < layout.viewportStartOffset)) {
+        scrollToItem(lastMessage)
+    }
+}
+
 @Composable
 internal fun ChatThreadNavigation(
     sessionId: String,
@@ -76,9 +89,9 @@ internal fun ChatThreadNavigation(
     var displayedNewestKey by remember { mutableStateOf(newestKey) }
     val hasThread = messages.isNotEmpty() || busy
     val tailIndex = messages.size + 1 // Footer then an explicit last item, even after a screen-tall answer.
-    val currentTail by rememberUpdatedState(tailIndex)
     val currentCount by rememberUpdatedState(messages.size)
     var following by remember { mutableStateOf(true) }
+    var bottomRequest by remember { mutableIntStateOf(0) }
     var manualScroll by remember { mutableStateOf(false) }
     var ladderOpen by remember { mutableStateOf(false) }
 
@@ -102,7 +115,7 @@ internal fun ChatThreadNavigation(
                 }
             }
     }
-    LaunchedEffect(messages, busy) {
+    LaunchedEffect(messages, busy, bottomRequest) {
         // Sending a fresh question is an explicit move, unlike a reply that arrives while reading above.
         val sentQuestion = newestQuestion?.takeIf {
             busy && it.index == messages.lastIndex && newestKey != displayedNewestKey
@@ -111,7 +124,8 @@ internal fun ChatThreadNavigation(
         if (sentQuestion != null) { manualScroll = false; following = true }
         if (following && hasThread) {
             snapshotFlow { scroll.layoutInfo.totalItemsCount }.first { it == tailIndex + 1 }
-            scroll.scrollToItem(sentQuestion?.index ?: tailIndex)
+            if (sentQuestion != null) scroll.scrollToItem(sentQuestion.index)
+            else scroll.scrollToConversationEnd(tailIndex, messages.lastIndex)
         }
     }
 
@@ -164,10 +178,7 @@ internal fun ChatThreadNavigation(
                     IconButton(onClick = {
                         manualScroll = false
                         following = true
-                        scope.launch {
-                            val target = currentTail
-                            if (scroll.layoutInfo.totalItemsCount > target) scroll.scrollToItem(target)
-                        }
+                        bottomRequest++
                     }, enabled = hasThread, modifier = Modifier.testTag("eagle-chat-bottom")) {
                         Icon(Icons.Default.ArrowDownward, stringResource(R.string.chat_nav_bottom))
                     }

@@ -59,6 +59,7 @@ jobs:
                   "cleanLaunchShowsTheNewBuildAndTheQuestionRailBeforeTheFirstQuestion",
                   "rightRailJumpsToTopBottomAndExactQuestionsInRtl",
                   "aNewAnswerKeepsTheOldQuestionAnchorUntilReturningToBottom",
+                  "bottomArrowShowsLastAnswerAboveLongActions",
                   "questionLadderSwitchesWithTheConversation",
               },
               "org.ecangi.agent.e2e.VoiceCharacterAcceptanceTest": {

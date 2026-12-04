@@ -1,10 +1,15 @@
 package org.ecangi.agent.e2e
 
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -15,6 +20,7 @@ import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.CleanChatActivity
 import org.ecangi.agent.cleanv2.CleanChatScreen
+import org.ecangi.agent.cleanv2.ChatThreadNavigation
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
@@ -125,6 +131,26 @@ class ChatNavigationAcceptanceTest : InstrumentationBase() {
         } finally {
             result.cancel()
         }
+    }
+
+    @Test fun bottomArrowShowsLastAnswerAboveLongActions() {
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                MaterialTheme {
+                    val sample = (1..10).map { number ->
+                        ChatMessage(if (number % 2 == 0) "assistant" else "user", "Local message $number", number.toLong())
+                    }
+                    ChatThreadNavigation("small-viewport", sample, false, Modifier.height(320.dp),
+                        emptyContent = {}, footer = { Spacer(Modifier.height(480.dp)) }) {
+                        Text(it.content, Modifier.height(42.dp))
+                    }
+                }
+            }
+        }
+        press("eagle-chat-top")
+        visible(0)
+        press("eagle-chat-bottom")
+        compose.onNodeWithText("Local message 10").assertIsDisplayed()
     }
 
     @Test fun questionLadderSwitchesWithTheConversation() {
