@@ -53,9 +53,12 @@ object VaultRouting {
 /** The vault on the phone: one SQLite database in the app's private storage, holding only sealed records. */
 class SqliteVault private constructor(override val root: File, private val db: android.database.sqlite.SQLiteDatabase) : EagleVault {
     companion object {
-        fun open(context: android.content.Context): SqliteVault {
+        fun open(context: android.content.Context): SqliteVault = open(context, VaultRouting.DATABASE, context.applicationContext.filesDir)
+
+        /** Tests only: a separate database serving a separate directory. */
+        fun open(context: android.content.Context, database: String, root: File): SqliteVault {
             val app = context.applicationContext
-            val helper = object : android.database.sqlite.SQLiteOpenHelper(app, VaultRouting.DATABASE, null, 1) {
+            val helper = object : android.database.sqlite.SQLiteOpenHelper(app, database, null, 1) {
                 override fun onCreate(db: android.database.sqlite.SQLiteDatabase) {
                     db.execSQL("CREATE TABLE docs (name TEXT PRIMARY KEY NOT NULL, body BLOB NOT NULL, prev BLOB, updated INTEGER NOT NULL)")
                     db.execSQL("CREATE TABLE aside (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, body BLOB, prev BLOB, " +
@@ -63,7 +66,7 @@ class SqliteVault private constructor(override val root: File, private val db: a
                 }
                 override fun onUpgrade(db: android.database.sqlite.SQLiteDatabase, old: Int, new: Int) = Unit
             }
-            return SqliteVault(app.filesDir, helper.writableDatabase)
+            return SqliteVault(root, helper.writableDatabase)
         }
     }
 
