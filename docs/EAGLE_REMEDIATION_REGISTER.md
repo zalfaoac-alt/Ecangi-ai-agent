@@ -264,3 +264,9 @@ For each change, record original and implementation SHA through this file's immu
 - Parent `690451e8ef16ed62b7db1f9b453f90a27d1757b7`. The coroutine gate subscribed to a future Stop but did not reject an already-stopped request. Attachment preparation ran before entering that gate.
 - Read saved Stop before deciding chat resume; register cancellation before starting work, refuse initial stopped state, and move attachment pre-processing inside the same gate as the chat turn. Automatic suggestions also respect Stop. Explicit resume still uses the existing owner-only path; stopped chat displays how to resume instead of starting a provider call.
 - Targeted JVM: 18 passed / 1 failure with the new regression on parent, 19/19 on fix, no skips. Existing in-flight cancellation test remains. This does not prove cancellation of all blocking work, Android effects, voice, scheduling, worker leases, or all network providers. No external effects executed.
+
+## Batch 26: focused Android acceptance for the remediation candidate
+
+- Adds Android 14/15 runs on standard hosted runners, for this remediation workflow's push and deliberate manual runs. Existing full-suite workflows and acceptance assertions are unchanged.
+- The selected tests cover the rendered production chat input, already-stopped attachment preparation, intercepted alarm intents and unchanged file/approval acceptance. Guest airplane mode and disabled Wi-Fi are checked; the test suite receives no provider credentials. Test APKs are built at the same source commit by the instrumentation job, not asserted to be identical to the standalone artifact.
+- Results must be read from the exact Android workflow and XML. No live phone or production release acceptance follows from this workflow.
