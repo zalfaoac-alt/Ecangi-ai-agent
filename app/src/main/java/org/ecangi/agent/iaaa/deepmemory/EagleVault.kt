@@ -57,20 +57,40 @@ class SqliteVault private constructor(override val root: File, private val db: a
     companion object {
         fun open(context: android.content.Context): SqliteVault = open(context, VaultRouting.DATABASE, context.applicationContext.filesDir)
 
-        /** Tests only: a separate database serving a separate directory. */
+        /** A separate database serving a separate directory (tests). */
         fun open(context: android.content.Context, database: String, root: File): SqliteVault {
             val app = context.applicationContext
-            // Android's default handler DELETES a corrupt database. Memory is never deleted: the file is renamed aside
-            // (".corrupt-…"), the owner is told, and a fresh vault starts (the passphrase backup restores it).
-            val keepCorrupt = android.database.DatabaseErrorHandler { db ->
-                val path = db.path
-                runCatching { db.close() }
-                val now = System.currentTimeMillis()
-                listOf("", "-journal", "-wal", "-shm").map { File(path + it) }.filter { it.exists() }
-                    .forEach { it.renameTo(File(it.path + ".corrupt-$now")) }
-                SecureJson.setAside = VaultRouting.DATABASE
+            val path = app.getDatabasePath(database)
+            // A file that is not an SQLite database at all is moved aside before the library touches it.
+            if (path.isFile && path.length() > 0 && !isSqlite(path)) setAside(path)
+            return runCatching { SqliteVault(root, helper(app, database).writableDatabase) }.getOrElse { first ->
+                // Corruption found while opening: the handler has moved the file aside; open once more on a fresh file.
+                if (path.exists()) throw first
+                SqliteVault(root, helper(app, database).writableDatabase)
             }
-            val helper = object : android.database.sqlite.SQLiteOpenHelper(app, database, null, 1, keepCorrupt) {
+        }
+
+        private val HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+
+        private fun isSqlite(path: File): Boolean = runCatching {
+            java.io.FileInputStream(path).use { input -> val head = ByteArray(HEADER.size); input.read(head) == HEADER.size && head.contentEquals(HEADER) }
+        }.getOrDefault(false)
+
+        /** Never deleted: the database and its journal files are renamed beside themselves and the owner is told. */
+        private fun setAside(path: File) {
+            val now = System.currentTimeMillis()
+            listOf("", "-journal", "-wal", "-shm").map { File(path.path + it) }.filter { it.exists() }
+                .forEach { check(it.renameTo(File(it.path + ".corrupt-$now"))) { "cannot set aside ${it.name}" } }
+            SecureJson.setAside = VaultRouting.DATABASE
+        }
+
+        private fun helper(app: android.content.Context, database: String): android.database.sqlite.SQLiteOpenHelper {
+            // Android's default handler DELETES a corrupt database; this one closes it and moves it aside instead.
+            val keepCorrupt = android.database.DatabaseErrorHandler { db ->
+                if (db.isOpen) runCatching { db.close() }
+                setAside(File(db.path))
+            }
+            return object : android.database.sqlite.SQLiteOpenHelper(app, database, null, 1, keepCorrupt) {
                 override fun onCreate(db: android.database.sqlite.SQLiteDatabase) {
                     db.execSQL("CREATE TABLE docs (name TEXT PRIMARY KEY NOT NULL, body BLOB NOT NULL, prev BLOB, updated INTEGER NOT NULL)")
                     db.execSQL("CREATE TABLE aside (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, body BLOB, prev BLOB, " +
@@ -78,7 +98,6 @@ class SqliteVault private constructor(override val root: File, private val db: a
                 }
                 override fun onUpgrade(db: android.database.sqlite.SQLiteDatabase, old: Int, new: Int) = Unit
             }
-            return SqliteVault(root, helper.writableDatabase)
         }
     }
 

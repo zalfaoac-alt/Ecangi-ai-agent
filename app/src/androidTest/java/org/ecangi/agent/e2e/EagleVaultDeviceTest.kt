@@ -54,16 +54,15 @@ class EagleVaultDeviceTest {
         }
     }
 
-    @Test fun aCorruptDatabaseIsMovedAsideWithItsBytesNeverDeleted() {
-        val db = "eagle_vault_corrupt_test.db"
+    private fun corruptCase(db: String, bytes: ByteArray) {
         val path = ctx.getDatabasePath(db).apply { parentFile?.mkdirs() }
-        val garbage = ("not a database " + UUID.randomUUID()).toByteArray().copyOf(4096)
-        path.writeBytes(garbage)
+        path.writeBytes(bytes)
         try {
             val vault = SqliteVault.open(ctx, db, File(ctx.cacheDir, "corrupt-root"))
             vault.store("usage.json", byteArrayOf(1, 2, 3))   // a fresh vault works
+            assertTrue(vault.load("usage.json")!!.body.contentEquals(byteArrayOf(1, 2, 3)))
             val aside = path.parentFile!!.listFiles()!!.single { it.name.startsWith("$db.corrupt-") }
-            assertTrue("the corrupt bytes are kept", aside.readBytes().contentEquals(garbage))
+            assertTrue("the corrupt bytes are kept", aside.readBytes().contentEquals(bytes))
             assertEquals(VaultRouting.DATABASE, SecureJson.setAside)
         } finally {
             SecureJson.setAside = null
@@ -71,6 +70,12 @@ class EagleVaultDeviceTest {
             path.parentFile!!.listFiles()!!.filter { it.name.startsWith("$db.corrupt-") }.forEach { it.delete() }
         }
     }
+
+    @Test fun aFileThatIsNotADatabaseIsMovedAsideNeverDeleted() =
+        corruptCase("eagle_vault_corrupt_a.db", ("not a database " + UUID.randomUUID()).toByteArray().copyOf(4096))
+
+    @Test fun aDatabaseCorruptInsideIsMovedAsideNeverDeleted() =
+        corruptCase("eagle_vault_corrupt_b.db", "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII) + ByteArray(8176) { (it * 31 + 7).toByte() })
 
     @Test fun chatHistoryIsSavedInTheVault() {
         val id = "vault-test-" + UUID.randomUUID()
