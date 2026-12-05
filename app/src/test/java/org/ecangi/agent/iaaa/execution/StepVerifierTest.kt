@@ -24,6 +24,12 @@ class StepVerifierTest {
         assertFalse(StepVerifier.verify("set_alarm", true, """{"error":"no clock app"}""").ok)
     }
 
+    @Test fun anEmptyLoadedTaskIsNeitherVerifiedNorCompleted() {
+        val empty = ExecutionStore.Task("fixture", "goal", "owner", State.VERIFYING, emptyList())
+        assertFalse(StepVerifier.allVerified(empty))
+        assertFalse(StepVerifier.allDone(empty))
+    }
+
     @Test fun theReportMarksWhatWasCheckedAndWhatWasNot() {
         val s = listOf(ExecutionStore.Step("1", "ابحث", "web_search", "{}", "c", ExecutionStore.StepState.DONE, verified = true),
             ExecutionStore.Step("2", "احفظ", "save_to_file", "{}", "c", ExecutionStore.StepState.FAILED, verified = false))

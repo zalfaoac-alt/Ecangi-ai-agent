@@ -78,6 +78,21 @@ class TaskRunnerTest {
         assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
     }
 
+    @Test fun anOpenedDialerDoesNotLabelTheCompletedTaskVerifiedOrUnlockItsDependency() = runBlocking {
+        val id = queued("dial")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, now = 5))
+        val opened = true to """{"opened":"dialer"}"""
+        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(opened)))
+        val completed = store.get(id)!!
+        val dependent = store.create("dependent", "owner words", listOf(step("web_search")), dependsOn = listOf(id))
+        assertEquals("FINISHED_UNVERIFIED", completed.audit.last().event)
+        assertFalse(completed.audit.any { it.event == "VERIFIED" })
+        assertFalse(StepVerifier.allVerified(completed))
+        assertTrue(completed.report.contains("? 1."))
+        assertFalse(TaskOrder.ready(dependent, store.all()))
+    }
+
     @Test fun stopPausesAndOnlyHisResumeContinues() = runBlocking {
         val id = queued("web_search")
         assertEquals(Outcome.PAUSED, TaskRunner.advance(store, id, "w", present.copy(stopped = true), exec()))

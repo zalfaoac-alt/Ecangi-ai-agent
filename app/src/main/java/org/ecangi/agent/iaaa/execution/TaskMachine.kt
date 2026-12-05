@@ -23,7 +23,8 @@ object TaskMachine {
         /** A worker took the next step. */ START,
         /** A step finished and more remain. */ STEP_DONE,
         /** The last step finished: check the whole result. */ ALL_DONE,
-        /** The final check passed. */ VERIFIED,
+        /** Every required step has proof. */ VERIFIED,
+        /** Execution ended, but at least one effect remains unverified. */ FINISHED_UNVERIFIED,
         /** The final check failed. */ VERIFY_FAILED,
         /** A passing failure (network blip, rate limit): try again later. */ TRANSIENT_ERROR,
         /** A retry is due. */ RETRY_DUE,
@@ -51,6 +52,7 @@ object TaskMachine {
         put(State.RUNNING to Event.ALL_DONE, State.VERIFYING)
         put(State.QUEUED to Event.ALL_DONE, State.VERIFYING)   // resumed after a pause during the final check
         put(State.VERIFYING to Event.VERIFIED, State.COMPLETED)
+        put(State.VERIFYING to Event.FINISHED_UNVERIFIED, State.COMPLETED)
         put(State.VERIFYING to Event.VERIFY_FAILED, State.FAILED)
         put(State.RUNNING to Event.TRANSIENT_ERROR, State.RETRYING)
         put(State.RETRYING to Event.RETRY_DUE, State.QUEUED)

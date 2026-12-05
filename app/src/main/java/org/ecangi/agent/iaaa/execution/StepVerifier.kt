@@ -115,10 +115,10 @@ object StepVerifier {
     }
 
     /** The whole task: every step done and verified. */
-    fun allVerified(task: ExecutionStore.Task) = task.steps.all { it.state == ExecutionStore.StepState.DONE && it.verified == true }
+    fun allVerified(task: ExecutionStore.Task) = task.steps.isNotEmpty() && task.steps.all { it.state == ExecutionStore.StepState.DONE && it.verified == true }
 
     /** Every step done, some without independent proof (the report says which). */
-    fun allDone(task: ExecutionStore.Task) = task.steps.all { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }
+    fun allDone(task: ExecutionStore.Task) = task.steps.isNotEmpty() && task.steps.all { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }
 
     /** A short, honest report: what was done and checked, and what was not. */
     fun report(task: ExecutionStore.Task): String = buildString {

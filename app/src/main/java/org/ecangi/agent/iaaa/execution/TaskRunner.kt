@@ -104,17 +104,24 @@ object TaskRunner {
         }
     }
 
-    /** The whole task is checked: complete only when every step is done and verified. */
+    /** Record completed execution separately from a verified result; never imply proof for an opened app. */
     private fun finish(store: ExecutionStore, id: String, first: Event? = null): Outcome {
         if (first != null) store.apply(id, first) ?: return Outcome.NOTHING
         val t = store.get(id) ?: return Outcome.NOTHING
-        // Complete when every step is done; steps without independent proof are said so in the report (never "verified").
-        val ok = StepVerifier.allDone(t)
-        store.apply(id, if (ok) Event.VERIFIED else Event.VERIFY_FAILED,
-            when { StepVerifier.allVerified(t) -> "all steps verified"; ok -> "done; some steps without independent proof"; else -> "some steps not done" }) {
+        val event = when {
+            StepVerifier.allVerified(t) -> Event.VERIFIED
+            StepVerifier.allDone(t) -> Event.FINISHED_UNVERIFIED
+            else -> Event.VERIFY_FAILED
+        }
+        val note = when (event) {
+            Event.VERIFIED -> "all steps verified"
+            Event.FINISHED_UNVERIFIED -> "execution ended; some steps without independent proof"
+            else -> "some steps not done"
+        }
+        store.apply(id, event, note, guard = { it == t }) {
             it.copy(report = StepVerifier.report(it))
         } ?: return Outcome.NOTHING
-        return if (ok) Outcome.COMPLETED else Outcome.FAILED
+        return if (event == Event.VERIFY_FAILED) Outcome.FAILED else Outcome.COMPLETED
     }
 
     /** A step held longer than this by anyone is taken to be cut short (the app or worker died). */
