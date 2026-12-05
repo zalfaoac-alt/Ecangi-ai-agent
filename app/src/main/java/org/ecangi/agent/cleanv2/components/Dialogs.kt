@@ -28,6 +28,7 @@ internal fun approvalTitle(tool: String): String = when (tool) {
     "forget" -> "Approve deleting memory?"
     "remember" -> "Approve saving to memory?"
     "read_web_page" -> "Approve opening this page?"
+    org.ecangi.agent.iaaa.photos.PhotoVisionApproval.TOOL -> "الموافقة على إرسال الصور إلى Gemini؟ / Approve sharing photos with Gemini?"
     "create_document" -> "الموافقة على إنشاء المستند؟"
     else -> "Approve saving a file?"
 }
@@ -39,6 +40,7 @@ internal fun approvalExplanation(tool: String): String = when (tool) {
     "read_web_page" -> "This address was not written by you and did not come from a search result. " +
         "Opening it could send information to that site. Address:"
     "create_document" -> "رح ينحفظ هذا المحتوى كمستند على تلفونك:"
+    org.ecangi.agent.iaaa.photos.PhotoVisionApproval.TOOL -> "ستُرسَل الصور المذكورة والسؤال إلى Google للتحليل. اختر الرفض إذا لم توافق. / The listed photos and question will be sent to Google for analysis."
     else -> "This text will be saved as a file:"
 }
 

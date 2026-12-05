@@ -76,7 +76,8 @@ object ChatTurn {
         return ScreenPolicy.stoppable {
             val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(
                 ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty())
-            kotlinx.coroutines.withContext(owner) {
+            val ownerScope = if (approvals is SessionToolApproval) owner + org.ecangi.agent.iaaa.photos.PhotoVisionApproval(approvals) else owner
+            kotlinx.coroutines.withContext(ownerScope) {
                 val prepared = prepare()
                 runTurn(context, memory, approvals, prepared, previous).also {
                     if (!ScreenPolicy.stopped.get() && kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null)

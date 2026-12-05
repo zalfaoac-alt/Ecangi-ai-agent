@@ -24,7 +24,7 @@ interface NativeTool {
     /** A tool implementation must validate its own argument schema and inputs. */
     suspend fun execute(arguments: JSONObject): String
 }
-enum class ToolPermission { READ_ONLY, APPROVAL_REQUIRED, FORBIDDEN }
+enum class ToolPermission { READ_ONLY, APPROVAL_REQUIRED, FORBIDDEN, NATIVE_PAYLOAD_APPROVAL } // the native tool must approve prepared private bytes
 interface ToolAuthorization {
     suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean
     suspend fun refusalCode(call: NativeToolCall, arguments: JSONObject): String? = if (approved(call, arguments)) null else "APPROVAL_REQUIRED_OR_DENIED"

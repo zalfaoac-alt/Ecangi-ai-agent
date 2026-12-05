@@ -67,6 +67,29 @@ class PhotoLibrary(private val context: Context) {
 
     fun bytes(id: Long): ByteArray? = runCatching { resolver.openInputStream(uri(id))?.use { it.readBytes() } }.getOrNull()
 
+    /** Do not buffer unbounded private media before showing the owner an upload prompt. */
+    internal suspend fun bytesForVision(id: Long): ByteArray? = try {
+        resolver.openInputStream(uri(id))?.use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(32 * 1024)
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                if (ScreenPolicy.stopped.get()) throw CancellationException("Stopped by the owner")
+                val n = input.read(buf)
+                if (n < 0) break
+                if (out.size() + n > 16 * 1024 * 1024) return null
+                out.write(buf, 0, n)
+            }
+            out.toByteArray()
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: java.io.IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
+
     /** A small grey 9×8 version for the look-alike hash (decoded at low resolution: fast, little memory). */
     fun grey9x8(id: Long): IntArray? = runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

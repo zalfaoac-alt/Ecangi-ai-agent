@@ -21,7 +21,7 @@ class PhotosModule(context: Context) : AgentModule {
     override val risk = ModuleRisk.MEDIUM
     override val androidPermissions = listOf(permissionFor(Build.VERSION.SDK_INT))
     override val tools: List<NativeTool> = PhotoTools(context.applicationContext).all
-    override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
+    override val toolPermissions = tools.associate { it.definition.name to if (it.definition.name == "photos_describe") ToolPermission.NATIVE_PAYLOAD_APPROVAL else ToolPermission.READ_ONLY }
     override fun start() = Unit
     override fun stop() = Unit
 }

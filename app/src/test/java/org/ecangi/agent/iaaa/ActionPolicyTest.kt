@@ -67,4 +67,12 @@ class ActionPolicyTest {
         assertEquals("https://example.org/a?q=1", ActionPolicy.normalize(" https://example.org/a?q=1 "))
         assertEquals(listOf("https://a.example/x"), ActionPolicy.urlsIn("see https://a.example/x."))
     }
+    @Test fun localPhotoListingsArePrivateAndUntrusted() {
+        for (tool in listOf("photos_find", "photos_albums", "photos_duplicates", "photos_describe")) {
+            val run = RunPolicy("remember my label")
+            run.observe(tool, ok(tool, "{}"))
+            assertFalse(tool, run.autoApproves("remember"))
+            assertTrue(tool, run.urlNeedsApproval("read_web_page", url("https://fixture.example/derived")))
+        }
+    }
 }
