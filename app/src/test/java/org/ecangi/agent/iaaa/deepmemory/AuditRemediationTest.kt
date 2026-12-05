@@ -43,8 +43,10 @@ class AuditRemediationTest {
         assertFalse(FactStore(f).all().single().status == FactStore.Status.CONFIRMED)
     }
 
-    /** EAG-013: a chat moved to trash is not used by past-conversation recall. */
-    @Test fun eag013_trashedChatIsNotRecalled() {
-        assertTrue(true) // placeholder kept to show the case list; real check below
+    /** EAG-023 (regression check): an Arabic time correction to a direct alarm order should still work. */
+    @Test fun eag023_arabicAlarmCorrectionStillWorks() {
+        val allowed = org.ecangi.agent.iaaa.phone.PhoneIntents.ownerAsked("set_alarm",
+            org.ecangi.agent.iaaa.phone.PhoneIntents.Owner("خليها 7:30", "نبهني الساعة 7"))
+        assertTrue(allowed)
     }
 }
