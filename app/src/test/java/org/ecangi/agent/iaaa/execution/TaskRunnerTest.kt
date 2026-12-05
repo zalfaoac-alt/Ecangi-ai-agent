@@ -131,6 +131,51 @@ class TaskRunnerTest {
 
     // ---- EAGLE-AUD-002: a step that changes something is never repeated on its own when its outcome is uncertain ----
 
+    @Test fun pausingAnInFlightEffectSurvivesReloadWithoutReplay() = runBlocking {
+        val id = queued("dial")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, 1_000))
+        val inFlight: StepExecutor = { tool, _ ->
+            calls += tool
+            val paused = store.apply(id, TaskMachine.Event.PAUSE, "owner paused live step")
+            assertEquals(State.OUTCOME_UNKNOWN, paused?.state)
+            true to """{"ok":true}""" // A late return cannot overwrite the owner's durable pause.
+        }
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "w", present, inFlight))
+        val reopened = ExecutionStore(File(tmp.root, "tasks.json")) { clock }
+        val held = reopened.get(id)!!
+        assertEquals(State.OUTCOME_UNKNOWN, held.state)
+        assertEquals(ExecutionStore.StepState.OUTCOME_UNKNOWN, held.current!!.state)
+        assertNull(held.lease)
+        assertNull(held.current!!.approvedAt)
+        assertTrue(held.report.contains("⚠"))
+        assertNull(reopened.apply(id, TaskMachine.Event.RESUME))
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(reopened, id, "w2", present, exec()))
+        assertEquals(listOf("dial"), calls)
+        assertTrue(TaskRunner.resolveUnknown(reopened, id, happened = false))
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(reopened, id, "w2", present, exec()))
+        assertEquals(listOf("dial"), calls)
+    }
+
+    @Test fun aLegacyPauseWithAnUnsettledOperationCannotResumeDirectly() = runBlocking {
+        val id = queued("save_to_file")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, 1_000))
+        store.apply(id, TaskMachine.Event.START) { t ->
+            t.copy(lease = "old-worker", steps = t.steps.map { it.copy(state = ExecutionStore.StepState.RUNNING) })
+        }
+        val file = File(tmp.root, "tasks.json")
+        val rows = org.json.JSONArray(SecureJson.text(file)!!)
+        rows.getJSONObject(0).put("state", State.PAUSED.name)
+        SecureJson.write(file, rows.toString()) // persisted by an older UI, after its unguarded Pause
+        val reopened = ExecutionStore(file) { clock }
+        assertEquals(State.OUTCOME_UNKNOWN, reopened.apply(id, TaskMachine.Event.RESUME)?.state)
+        val t = reopened.get(id)!!
+        assertNull(t.approvedAt); assertTrue(t.approvedPlan.isEmpty())
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(reopened, id, "new-worker", present, exec()))
+        assertTrue(calls.isEmpty())
+    }
+
     @Test fun theAppKilledRightAfterAnOperationStartedNeverRepeatsIt() = runBlocking {
         val id = queued("dial")
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec())); TaskRunner.approve(store, id, 1_000)

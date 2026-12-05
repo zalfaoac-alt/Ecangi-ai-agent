@@ -63,6 +63,7 @@ object TaskMachine {
         S.filter { it != State.PAUSED && it != State.CREATED && it != State.WAITING_FOR_APPROVAL && it != State.OUTCOME_UNKNOWN }.forEach { put(it to Event.PAUSE, State.PAUSED) }
         put(State.PAUSED to Event.RESUME, State.QUEUED)
         put(State.RUNNING to Event.UNCERTAIN, State.OUTCOME_UNKNOWN)
+        put(State.PAUSED to Event.UNCERTAIN, State.OUTCOME_UNKNOWN) // legacy pause while an effect was in flight
         put(State.OUTCOME_UNKNOWN to Event.OWNER_CONFIRMED_DONE, State.QUEUED)
         put(State.OUTCOME_UNKNOWN to Event.OWNER_RETRY, State.QUEUED)
         S.forEach { put(it to Event.CANCEL, State.CANCELLED) }

@@ -23,7 +23,11 @@ object TaskRunner {
         var task = store.get(id) ?: return Outcome.NOTHING
         if (!TaskOrder.ready(task, store.all())) return Outcome.NOTHING
         if (task.state.terminal) return Outcome.NOTHING
-        if (env.stopped) return if (store.apply(id, Event.PAUSE, "STOPPED_BY_OWNER") { it.copy(lease = null) } != null) Outcome.PAUSED else Outcome.NOTHING
+        if (env.stopped) return when (store.apply(id, Event.PAUSE, "STOPPED_BY_OWNER") { it.copy(lease = null) }?.state) {
+            State.OUTCOME_UNKNOWN -> Outcome.UNKNOWN
+            State.PAUSED -> Outcome.PAUSED
+            else -> Outcome.NOTHING
+        }
         if (task.state == State.RETRYING) {
             if ((task.retryAt ?: 0) > env.now) return Outcome.RETRY_LATER
             task = store.apply(id, Event.RETRY_DUE) { it.copy(retryAt = null) } ?: return Outcome.NOTHING
@@ -81,13 +85,14 @@ object TaskRunner {
         }
         val event = RetryPolicy.eventFor(kind, attempts)
         val failed = event == Event.GIVE_UP
-        store.apply(id, event, verdict.reason, guard = { it.lease == workerId }) { t ->
+        val settled = store.apply(id, event, verdict.reason, guard = { it.lease == workerId }) { t ->
             t.copy(lease = null, retryAt = if (event == Event.TRANSIENT_ERROR) env.now + RetryPolicy.delayMillis(attempts, env.jitter) else null,
                 steps = t.steps.mapIndexed { i, s -> if (i != t.next) s else if (failed)
                     s.copy(state = StepState.FAILED, verified = false, output = ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT))
                     else s.copy(state = StepState.PENDING, output = if (kind == RetryPolicy.Kind.RESOURCE)
                         ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT) else s.output) })   // what it waits for
         } ?: return Outcome.NOTHING
+        if (settled.state == State.OUTCOME_UNKNOWN) return Outcome.UNKNOWN
         if (failed) store.note(id, "report") { it.copy(report = StepVerifier.report(it)) }
         return when (event) {
             Event.TRANSIENT_ERROR -> Outcome.RETRY_LATER

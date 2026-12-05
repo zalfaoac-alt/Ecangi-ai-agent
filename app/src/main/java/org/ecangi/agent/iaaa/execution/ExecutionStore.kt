@@ -123,9 +123,33 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         val list = read().toMutableList()
         val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@synchronized null
         if (event == Event.START && !TaskOrder.ready(list[i], list)) return@synchronized null
-        if (!guard(list[i])) return@synchronized null   // e.g. the step is no longer this worker's (lease)
-        val moved = move(edit(list[i]), event, detail, from = list[i].state) ?: return@synchronized null
+        val current = list[i]
+        if (!guard(current)) return@synchronized null   // e.g. the step is no longer this worker's (lease)
+        // Once the lease is saved the operation might already have acted. Pause is not proof that it stopped.
+        val pauseDuringPossibleEffect = event == Event.PAUSE && current.state == State.RUNNING &&
+            current.current?.let { ExecutionPolicy.consequential(it.tool) } == true
+        val resumeLegacyPause = event == Event.RESUME && current.state == State.PAUSED &&
+            current.current?.let { ExecutionPolicy.consequential(it.tool) &&
+                (it.state == StepState.RUNNING || current.lease != null) } == true
+        val uncertain = pauseDuringPossibleEffect || resumeLegacyPause
+        val changed = if (uncertain) retainUnknownEffect(current) else edit(current)
+        val effective = if (uncertain) Event.UNCERTAIN else event
+        val moved = move(changed, effective, detail, from = current.state) ?: return@synchronized null
         list[i] = moved; write(list); moved
+    }
+
+    private fun retainUnknownEffect(task: Task): Task {
+        val revokePlan = task.current?.let { ExecutionPolicy.levelOf(it.tool) } == ExecutionPolicy.Level.REVERSIBLE
+        val held = task.copy(
+            lease = null, leaseAt = null, retryAt = null,
+            approvedAt = if (revokePlan) null else task.approvedAt,
+            approvedPlan = if (revokePlan) "" else task.approvedPlan,
+            steps = task.steps.mapIndexed { index, step ->
+                if (index != task.next) step else step.copy(state = StepState.OUTCOME_UNKNOWN,
+                    verified = null, approvedAt = null, approvedHash = "", ownerConfirmed = false)
+            }
+        )
+        return held.copy(report = StepVerifier.report(held))
     }
 
     /** Changes a task without a state change (a step's output, approval of one step), with an audit line. */
