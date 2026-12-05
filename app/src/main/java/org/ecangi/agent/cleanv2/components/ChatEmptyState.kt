@@ -35,7 +35,7 @@ internal fun homeTileColumnCount(contentWidthDp: Float, fontScale: Float): Int =
 @Composable
 internal fun ChatEmptyState(
     onTalk: () -> Unit, onDraft: (String) -> Unit, listening: Boolean, talking: Boolean,
-    approvalOpen: Boolean, photo: @Composable (Modifier) -> Unit
+    approvalOpen: Boolean, showSavedTasks: Boolean, photo: @Composable (Modifier) -> Unit
 ) {
     var tasksOpen by androidx.compose.runtime.remember(approvalOpen) { androidx.compose.runtime.mutableStateOf(false) }
     if (tasksOpen && !approvalOpen) LongTasksDialog { tasksOpen = false }
@@ -81,7 +81,8 @@ internal fun ChatEmptyState(
         }
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = EaglePalette.Panel,
             border = androidx.compose.foundation.BorderStroke(1.dp, EaglePalette.Outline)) {
-            LongTaskStatusButton(enabled = !approvalOpen, onClick = { tasksOpen = true })
+            LongTaskStatusButton(enabled = !approvalOpen, showRows = showSavedTasks && !approvalOpen && !tasksOpen,
+                onClick = { tasksOpen = true })
         }
     }
 }

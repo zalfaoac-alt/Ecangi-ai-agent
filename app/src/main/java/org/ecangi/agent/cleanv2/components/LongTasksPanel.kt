@@ -1,6 +1,10 @@
 package org.ecangi.agent.cleanv2.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import org.ecangi.agent.R
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -113,30 +117,30 @@ private fun rememberTaskSurfaceStarted(lifecycle: Lifecycle?): Boolean {
 }
 
 @Composable
-internal fun LongTaskStatusButton(enabled: Boolean, onClick: () -> Unit) {
+internal fun LongTaskStatusButton(enabled: Boolean, showRows: Boolean = false, onClick: () -> Unit) {
     val local = LocalContext.current
     val app = local.applicationContext
     val lifecycle = local.componentActivity()?.lifecycle
     val started = rememberTaskSurfaceStarted(lifecycle)
-    var status by remember(app) { mutableStateOf<LongTaskStatus?>(null) }
+    var tasks by remember(app) { mutableStateOf<List<ExecutionStore.Task>?>(null) }
     var unavailable by remember(app) { mutableStateOf(false) }
     LaunchedEffect(app, started) {
         // Do not keep opening the task file while chat is off-screen.
         if (started) {
             ExecutionStore.revision.collectLatest {
                 try {
-                    status = withContext(Dispatchers.IO) { longTaskStatus(ExecutionTasks.store(app).all()) }
+                    tasks = withContext(Dispatchers.IO) { ExecutionTasks.store(app).all() }
                     unavailable = false
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    status = null
+                    tasks = null
                     unavailable = true
                 }
             }
         }
     }
-    val summary = status?.let {
+    val summary = tasks?.let(::longTaskStatus)?.let {
         when {
             it.approvals > 0 -> "${it.approvals} تنتظر الإذن"
             it.uncertain > 0 -> "${it.uncertain} تحتاج تحققًا"
@@ -147,8 +151,58 @@ internal fun LongTaskStatusButton(enabled: Boolean, onClick: () -> Unit) {
     }
     val label = if (unavailable) "المهام الطويلة · غير متاحة"
         else if (summary != null) "المهام الطويلة · $summary" else "المهام الطويلة"
-    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.testTag("eagle-long-task-status")) {
-        Text(label)
+    val entry: @Composable () -> Unit = {
+        TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.testTag("eagle-long-task-status")) {
+            Text(label)
+        }
+    }
+    val snapshots = tasks.orEmpty()
+    if (showRows && snapshots.isNotEmpty()) Column(Modifier.fillMaxWidth()) {
+        entry()
+        HomeTaskRows(snapshots, onClick)
+    } else entry()
+}
+
+/** The home screen projects the saved state; it does not launch jobs or infer their success. */
+@Composable
+private fun HomeTaskRows(tasks: List<ExecutionStore.Task>, openTasks: () -> Unit) {
+    val rows = remember(tasks) {
+        tasks.asReversed().distinctBy { it.id }
+            .sortedWith(compareBy<ExecutionStore.Task> {
+                when (it.state) {
+                    State.WAITING_FOR_APPROVAL, State.OUTCOME_UNKNOWN -> 0
+                    State.RUNNING, State.VERIFYING -> 1
+                    else -> if (it.state.terminal) 3 else 2
+                }
+            }.thenByDescending { it.updated }).take(3)
+    }
+    Column(Modifier.fillMaxWidth().testTag("eagle-home-task-list").padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (task in rows) key(task.id) {
+            val total = task.steps.size
+            val verified = task.steps.count { it.state == ExecutionStore.StepState.DONE && it.verified == true }
+            val status = when {
+                task.state == State.COMPLETED && (total == 0 || verified != total) ->
+                    stringResource(R.string.eagle_home_task_unverified)
+                task.state == State.COMPLETED -> stringResource(R.string.eagle_home_task_verified)
+                else -> longTaskStateLabel(task.state)
+            }
+            Surface(onClick = openTasks, shape = RoundedCornerShape(12.dp), color = EaglePalette.Raised,
+                modifier = Modifier.fillMaxWidth().testTag("eagle-home-task-row")) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(task.goal, color = EaglePalette.Ink, style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(status, color = EaglePalette.Subtle, style = MaterialTheme.typography.labelMedium)
+                    if (total > 0) {
+                        Text(stringResource(R.string.eagle_home_task_progress, verified, total),
+                            color = EaglePalette.Subtle, style = MaterialTheme.typography.labelSmall)
+                        LinearProgressIndicator(progress = { verified.toFloat() / total },
+                            modifier = Modifier.fillMaxWidth(), color = EaglePalette.Cyan, trackColor = EaglePalette.Panel)
+                    }
+                }
+            }
+        }
     }
 }
 

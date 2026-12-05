@@ -240,7 +240,8 @@ fun CleanChatScreen() {
             liveJournal?.let { journal -> LiveWorkspacePanel(journal.events.collectAsState().value, approvalDialogOpen = pending != null) }
             ChatThreadNavigation(currentSessionId, messages, busy, modifier = Modifier.weight(1f), approvalDialogOpen = pending != null,
                 accessory = { if (!showHome) ApprovedAvatarPortrait(listening = voiceActive, portraitSize = 42.dp, canSwitch = false) },
-                emptyContent = { ChatEmptyState(toggleTalk, { input = it }, voiceActive, talk.active, pending != null) { tile ->
+                emptyContent = { ChatEmptyState(toggleTalk, { input = it }, voiceActive, talk.active, pending != null,
+                    showSavedTasks = TemporaryChat.saved(currentSessionId, temporaryId)) { tile ->
                     PhotoWorkspacePanel(tile, approvalDialogOpen = pending != null, asTile = true)
                 } }, footer = {
                     if (busy) Text("Thinking...", color = MaterialTheme.colorScheme.primary)

@@ -4,6 +4,9 @@ on:
     branches: ["phase8/remediation-dot"]
     paths:
       - ".github/workflows/eagle-remediation-emulator.yml"
+      - "app/src/main/java/org/ecangi/agent/cleanv2/components/ChatEmptyState.kt"
+      - "app/src/main/java/org/ecangi/agent/cleanv2/components/LongTasksPanel.kt"
+      - "app/src/androidTest/java/org/ecangi/agent/e2e/PersistentTaskVisibilityAcceptanceTest.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/ChatTurn.kt"
       - "app/src/main/java/org/ecangi/agent/iaaa/execution/TaskRunner.kt"
       - "app/src/androidTest/java/org/ecangi/agent/iaaa/execution/TaskDispatchAndroidTest.kt"
@@ -54,7 +57,15 @@ jobs:
             adb shell cmd connectivity airplane-mode enable
             adb shell svc wifi disable
             test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-            gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.RemediationStartupStopTest,org.ecangi.agent.e2e.AlarmAuthorizationAcceptanceTest,org.ecangi.agent.e2e.LiveWorkspaceAcceptanceTest,org.ecangi.agent.iaaa.photos.PhotoDestinationAndroidTest,org.ecangi.agent.e2e.DeepMemoryFailedWriteTest,org.ecangi.agent.iaaa.execution.TaskDispatchAndroidTest --stacktrace
+            result=0; gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.RemediationStartupStopTest,org.ecangi.agent.e2e.AlarmAuthorizationAcceptanceTest,org.ecangi.agent.e2e.LiveWorkspaceAcceptanceTest,org.ecangi.agent.iaaa.photos.PhotoDestinationAndroidTest,org.ecangi.agent.e2e.DeepMemoryFailedWriteTest,org.ecangi.agent.iaaa.execution.TaskDispatchAndroidTest,org.ecangi.agent.e2e.EagleVisualHomeAcceptanceTest,org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest --stacktrace || result=$?; mkdir -p ui-evidence; adb pull /sdcard/Android/data/org.ignacio.aiagent/files/ignacio-ui-screenshots ui-evidence/ || true; exit "$result"
+      - name: Save visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: remediation-ui-api-${{ matrix.api }}
+          path: ui-evidence/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Require all named Android results and zero skipped tests
         run: python3 .github/scripts/check_junit_evidence.py android app/build/outputs/androidTest-results/connected
       - name: Upload selected test evidence

@@ -13,4 +13,7 @@
     <string name="eagle_draft_quiz">Crée un quiz sur\u0020</string>
     <string name="eagle_visual_start_voice">Démarrer la conversation vocale</string>
     <string name="eagle_visual_end_voice">Terminer la conversation vocale</string>
+    <string name="eagle_home_task_progress">Étapes vérifiées : %1$d sur %2$d</string>
+    <string name="eagle_home_task_unverified">Terminée · vérification incomplète</string>
+    <string name="eagle_home_task_verified">Terminée · vérifiée</string>
 </resources>

@@ -41,6 +41,12 @@ ANDROID_REQUIRED.update({
 ANDROID_REQUIRED.add(("org.ecangi.agent.iaaa.execution.TaskDispatchAndroidTest",
                       "sealedDispatchFenceSurvivesReplacingOnlyTheTaskSnapshot"))
 
+ANDROID_REQUIRED.update({
+    ("org.ecangi.agent.e2e.EagleVisualHomeAcceptanceTest", "opensOnNavyWorkspaceWithRealVoiceAndPhotoEntryPoints"),
+    ("org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest", "durableTaskCompletionAndActualToolResultAppearWithoutNotification"),
+    ("org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest", "completedButUnverifiedWorkNeverFillsTheHomeProgressBar"),
+})
+
 def read_result(root):
     cases, issues = {}, []
     for path in sorted(root.rglob("TEST-*.xml")):

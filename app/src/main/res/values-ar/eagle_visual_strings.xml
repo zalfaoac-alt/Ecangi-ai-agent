@@ -13,4 +13,7 @@
     <string name="eagle_draft_quiz">أنشئ اختبارًا عن\u0020</string>
     <string name="eagle_visual_start_voice">ابدأ المحادثة الصوتية</string>
     <string name="eagle_visual_end_voice">أنه المحادثة الصوتية</string>
+    <string name="eagle_home_task_progress">الخطوات المتحقق منها: %1$d من %2$d</string>
+    <string name="eagle_home_task_unverified">انتهت · التحقق غير مكتمل</string>
+    <string name="eagle_home_task_verified">انتهت · تم التحقق</string>
 </resources>

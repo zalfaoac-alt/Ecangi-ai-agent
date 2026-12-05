@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.CleanChatActivity
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
 import org.ecangi.agent.iaaa.execution.ExecutionStore
@@ -43,7 +44,11 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
             requireNotNull(store.apply(task.id, TaskMachine.Event.QUEUE))
             awaitContains("جارية أو بالدور")
             compose.onNodeWithTag("eagle-long-task-status").assertIsDisplayed()
-            compose.onNodeWithText(goal).assertDoesNotExist()
+            awaitContains(goal)
+            compose.onNodeWithTag("eagle-home-task-list").assertIsDisplayed()
+            compose.onNodeWithText(goal).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.eagle_home_task_progress, 0, 1)).assertIsDisplayed()
+            compose.onNodeWithTag("eagle-long-task-receipt").assertDoesNotExist()
             val tool = ArithmeticNativeTool()
             val outcome = TaskRunner.advance(store, task.id, "ui-acceptance",
                 TaskRunner.Env(attended = true, stopped = false, now = System.currentTimeMillis())) { _, input ->
@@ -51,6 +56,9 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
             }
             assertEquals(TaskRunner.Outcome.COMPLETED, outcome)
             awaitContains("منتهية")
+            awaitContains(context.getString(R.string.eagle_home_task_progress, 1, 1))
+            compose.onNodeWithText(context.getString(R.string.eagle_home_task_verified)).assertIsDisplayed()
+            EmulatorEvidence.capture("home_task_verified_progress")
             compose.onNodeWithTag("eagle-long-task-status").performClick()
             awaitContains(goal)
             compose.onNodeWithText(goal).assertIsDisplayed()
@@ -74,4 +82,31 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
             store.delete(task.id)
         }
     }
+    @Test fun completedButUnverifiedWorkNeverFillsTheHomeProgressBar() = runBlocking<Unit> {
+        val store = ExecutionTasks.store(context)
+        val goal = "Unverified fixture " + UUID.randomUUID().toString().take(8)
+        // Synthetic executor only: no network or Android Intent.
+        val task = store.create(goal, "fixture", listOf(
+            ExecutionStore.Step("sample", "fixture step", "youtube_video", "{}", "independent evidence")
+        ))
+        try {
+            requireNotNull(store.apply(task.id, TaskMachine.Event.QUEUE))
+            val outcome = TaskRunner.advance(store, task.id, "ui-unverified",
+                TaskRunner.Env(attended = true, stopped = false, now = System.currentTimeMillis())) { _, _ ->
+                true to """{"synthetic":true}"""
+            }
+            assertEquals(TaskRunner.Outcome.COMPLETED, outcome)
+            val label = context.getString(R.string.eagle_home_task_unverified)
+            awaitContains(label)
+            compose.onNodeWithText(goal).assertIsDisplayed()
+            compose.onNodeWithText(label).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.eagle_home_task_progress, 0, 1)).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.eagle_home_task_progress, 1, 1)).assertDoesNotExist()
+        } finally {
+            val current = store.get(task.id)
+            if (current?.state?.terminal == false) store.apply(task.id, TaskMachine.Event.CANCEL)
+            store.delete(task.id)
+        }
+    }
+
 }
