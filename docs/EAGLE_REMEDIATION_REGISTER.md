@@ -29,7 +29,7 @@ Open means either not revalidated or not yet remediated. No row has independent 
 | EAG-009 | P1 | OPEN | Fault injection must retain usable prior backup. |
 | EAG-010 | P1 | OPEN | Fault injection across stores, rollback/reconcile, no partial-success claims. |
 | EAG-011 | P1 | TESTED locally; not independently verified | `SovereignMemory.kt:40–47` mutates the in-memory list first; `FactStore.kt:93–99` discards a failed write when confirming a disputed value. See regression evidence for the implementation commit. |
-| EAG-012 | P1 | OPEN | Validate unknown/missing fact provenance and migration. |
+| EAG-012 | P1 | TESTED locally (decode/import only) | See Batch 03. Review historical records already promoted and local v1 provenance separately. |
 | EAG-013 | P1 | OPEN | Prove trash isolation with restart, search/index rebuild and explicit restore. |
 | EAG-014 | P1 | OPEN | Inventory actual stores and owner-approved backup scope; do not export task replay state. |
 | EAG-015 | P1 | OPEN | Audit secret handling on ingestion, history, restoration, output and outbound paths. |
@@ -66,3 +66,16 @@ For each change, record original and implementation SHA through this file's immu
 - The real foreground approval gate refuses oversized previews/targets rather than letting the approval cover text it cannot show. The document module returns its full preview to that gate. Existing cancellation, exact argument binding, and per-card randomness remain; no other authorization is granted. Very long writes now require a smaller request or a future full-preview mechanism.
 - `SessionToolApprovalTest`: present baseline **10 pass / 3 fail**, patched **13/13** in identical isolated JVM harness against production session-gate source (outside full Gradle). The new cases deny clipped writes, deny incomplete affected-memory listings, deny oversized custom-module preview, and preserve approval at the exact visible boundary. `DocumentsModuleTest.documentModuleDoesNotAuthorizeContentBeyondWhatTheDialogCanShow` is added for full Gradle CI and remains NOT_TESTED here.
 - Remaining risk: voice and persisted tasks have separate authorization paths; no claim of unification, safeguarded live mutation of affected entries, exact capture on Android, or independent approval by Claude. EAG-024 remains open to further verification and remediation.
+
+## Verified CI receipts for Batches 01 and 02
+
+- Batch 01 `8eaff2ee4810c8f91c4e53bc64d0860c46b4adda`: quality run 47457523703, unit/build 47457523681 (attempt 2). JUnit ZIP artifact 15906806031: 1,216 passed, no failures, one skipped live provider exam. Both named EAG-011 tests passed.
+- Batch 02 `59c5263d7aff599c667d216350d5a4c5016d3675`: quality run 47459849135, unit/build 47459849169. JUnit ZIP artifact 15905553959: 1,221 passed, no failures, one skipped live provider exam. The named `DocumentsModuleTest` case and foreground-gate regressions passed.
+- Both JUnit ZIP archive hashes matched GitHub's recorded digests. Neither run proves Android behavior or independent acceptance. Compilation is not a release clearance, and EAG-001 remains a signing blocker.
+
+## Batch 03: fail-closed fact status decoding, EAG-012 (partial)
+
+- Original `59c5263d7aff599c667d216350d5a4c5016d3675`, `FactStore.kt:182–190`: the decoder converted unrecognized and missing status to CONFIRMED regardless of provenance. A versioned row or a backup with no valid status could be promoted just by reading it.
+- Decode unknown or malformed values, explicit null, and missing status in a versioned store or a backup as PROVISIONAL. Honor explicit valid states. The tested compatibility exception is a genuinely absent field in an existing local v1 array only; it is not applied to backup/import or to an invalid explicit field. Relevant code: `FactStore.kt:145–152,185–201`.
+- Same production Kotlin/JUnit harness, identical added tests from `FactStoreTest.kt:135–166`: `unknownExplicitStatusesNeverBecomeConfirmedWhenLoading`, `versionedFactWithoutStatusIsNotConfirmed`, `restoringFactsDoesNotInferConfirmationFromAnUnknownStatus`. Before: 26 passed, 3 failed. After: 29/29 passed, including the unchanged legacy compatibility test and a reopen after import.
+- Not tested here: exact-head full CI, Android end-to-end use, independent cases. Does not retroactively reclassify rows already written explicitly CONFIRMED, authenticate status values in backups, resolve merge conflicts for an existing confirmed ID, or establish legacy v1 provenance beyond the existing compatibility contract. Do not close EAG-012 or change per-user data from this batch.

@@ -145,8 +145,11 @@ class FactStore(private val file: File) {
             SecureJson.read(file) { text ->
                 val t = text.trim()
                 // v2 file: {"version":2,"facts":[…]}; v1: a plain array (migrated on the next write).
-                val array = if (t.startsWith("{")) JSONObject(t).getJSONArray("facts") else JSONArray(t)
-                read = (0 until array.length()).mapNotNull { runCatching { decode(array.getJSONObject(it)) }.getOrNull() }
+                val legacyLocalFile = !t.startsWith("{")
+                val array = if (legacyLocalFile) JSONArray(t) else JSONObject(t).getJSONArray("facts")
+                read = (0 until array.length()).mapNotNull {
+                    runCatching { decode(array.getJSONObject(it), legacyLocalFile) }.getOrNull()
+                }
             }
         } catch (e: SecureJson.Damaged) {
             // Nothing is overwritten (SecureJson refuses), nothing is cached: the next read tries again.
@@ -179,14 +182,22 @@ class FactStore(private val file: File) {
             .put("status", f.status.name).put("sensitive", f.sensitive).put("project", f.project).put("contradicts", f.contradicts).put("slot", f.slot)
             .put("history", JSONArray().apply { f.history.forEach { put(JSONObject().put("text", it.text).put("at", it.at)) } })
 
-        fun decode(o: JSONObject): Fact {
+        fun decode(o: JSONObject): Fact = decode(o, legacyLocalFile = false)
+
+        private fun decode(o: JSONObject, legacyLocalFile: Boolean): Fact {
+            // Only the original local array format predates the status field.
+            // A written but unknown state, or a statusless import, is never evidence of confirmation.
+            val status = if (legacyLocalFile && !o.has("status")) Status.CONFIRMED else {
+                val stored = o.opt("status") as? String
+                Status.values().firstOrNull { it.name == stored } ?: Status.PROVISIONAL
+            }
             val h = o.optJSONArray("history") ?: JSONArray()
             return Fact(o.getString("id"), o.getString("text"),
                 runCatching { Kind.valueOf(o.optString("kind")) }.getOrDefault(Kind.FACT),
                 o.optLong("created"), o.optLong("updated"),
                 (0 until h.length()).map { Version(h.getJSONObject(it).getString("text"), h.getJSONObject(it).optLong("at")) },
                 o.optBoolean("trashed"), o.optString("source", "chat"),
-                runCatching { Status.valueOf(o.optString("status")) }.getOrDefault(Status.CONFIRMED),
+                status,
                 o.optBoolean("sensitive"), o.optString("project"), o.optString("contradicts"), o.optString("slot"))
         }
     }

@@ -132,6 +132,40 @@ class FactStoreTest {
         assertEquals("قديم", s.all().single().text); assertEquals(FactStore.Status.CONFIRMED, s.all().single().status)
     }
 
+    @Test fun unknownExplicitStatusesNeverBecomeConfirmedWhenLoading() {
+        val file = java.io.File(tmp.root, "unknown-local.json").apply {
+            writeText("""[{"id":"future","text":"Future state","status":"FUTURE"}, {"id":"null","text":"Null state","status":null}]""")
+        }
+        val rows = FactStore(file).all()
+        assertEquals(2, rows.size)
+        assertTrue(rows.all { it.status == FactStore.Status.PROVISIONAL })
+    }
+
+    @Test fun versionedFactWithoutStatusIsNotConfirmed() {
+        val file = java.io.File(tmp.root, "versioned-unknown.json").apply {
+            writeText("""{"version":2,"facts":[{"id":"a","text":"Unproven source","source":"owner"}]}""")
+        }
+        assertEquals(FactStore.Status.PROVISIONAL, FactStore(file).all().single().status)
+    }
+
+    @Test fun restoringFactsDoesNotInferConfirmationFromAnUnknownStatus() {
+        val s = store()
+        val rows = org.json.JSONArray("""[
+            {"id":"a","text":"Missing status","source":"owner"},
+            {"id":"b","text":"Invalid type","status":42},
+            {"id":"c","text":"Empty status","status":""},
+            {"id":"d","text":"Confirmed value","status":"CONFIRMED"},
+            {"id":"e","text":"Resolved value","status":"SUPERSEDED"}
+        ]""")
+        assertEquals(5, s.mergeFrom(rows))
+        assertEquals(
+            mapOf("a" to FactStore.Status.PROVISIONAL, "b" to FactStore.Status.PROVISIONAL,
+                "c" to FactStore.Status.PROVISIONAL, "d" to FactStore.Status.CONFIRMED,
+                "e" to FactStore.Status.SUPERSEDED),
+            store().all().associate { it.id to it.status }
+        )
+    }
+
     @Test fun repeatingTheSameDifferentValueKeepsOneDoubt() {
         val s = store()
         s.upsertSlot("residence", "يسكن في بيروت", FactStore.Kind.PROFILE, now = 1)
