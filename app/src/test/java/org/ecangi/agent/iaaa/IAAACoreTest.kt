@@ -135,6 +135,21 @@ class IAAACoreTest {
         }
     }
 
+    @Test fun aStructuredFailureCannotSatisfyTheRequiredToolOrReportSuccessToTheModel() = runBlocking {
+        val tool = object : NativeTool {
+            override val definition = ToolDefinition("arithmetic", "arithmetic", JSONObject())
+            override suspend fun execute(arguments: JSONObject): String = """{"ok":false,"error":{"code":"UNAVAILABLE"}}"""
+        }
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("required", "arithmetic", "{}"))), ModelTurn("Done")
+        ))
+        val failure = runCatching { core(provider, tools = listOf(tool)).run("Calculate", requireTool = "arithmetic") }
+        assertTrue(failure.exceptionOrNull()?.message.orEmpty().contains("Required tool"))
+        val followup = provider.observed[1]
+        val payload = JSONObject(followup.getJSONObject(followup.length() - 1).getString("content"))
+        assertFalse(payload.getBoolean("success"))
+    }
+
     @Test fun malformedArgumentsFailClosedAndAreReportedToModel() = runBlocking {
         val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(
             NativeToolCall("bad", "arithmetic", "{bad"))), ModelTurn("Tool failed")))

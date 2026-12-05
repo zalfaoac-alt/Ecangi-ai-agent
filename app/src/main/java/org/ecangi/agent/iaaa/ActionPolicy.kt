@@ -23,10 +23,11 @@ class RunPolicy(prompt: String) {
     private var privateData = attachment
 
     fun observe(name: String, record: ToolExecutionRecord) {
-        if (!record.success) return
+        // A tool may expose private/untrusted data even if it reports a failed or partial operation.
+        if (!record.transportSuccess) return
         if (name in ActionPolicy.UNTRUSTED_TOOLS) untrusted = true
         if (name in ActionPolicy.PRIVATE_TOOLS) privateData = true
-        allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)
+        if (record.success) allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)
     }
 
     fun autoApproves(name: String): Boolean = name == "remember" && askedToRemember && !untrusted

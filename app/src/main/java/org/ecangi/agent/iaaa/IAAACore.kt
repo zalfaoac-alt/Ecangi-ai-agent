@@ -16,7 +16,10 @@ data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> =
                      val reasoningContent: String? = null, val finishReason: String? = null)
 data class ToolDefinition(val name: String, val description: String, val parameters: JSONObject)
 data class AgentAnswer(val text: String, val toolResults: List<ToolExecutionRecord>, val modelRounds: Int)
-data class ToolExecutionRecord(val id: String, val name: String, val success: Boolean, val output: String)
+data class ToolExecutionRecord(
+    val id: String, val name: String, val success: Boolean, val output: String,
+    val transportSuccess: Boolean = success
+)
 interface LLMProvider {
     suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn
 }
@@ -213,7 +216,7 @@ class NativeToolOrchestrator(
                     else -> executeOne(call, policy)
                 }
                 totalToolCalls++
-                observations.add(record); journal?.finished(call.id, call.name, record.success, record.output)
+                observations.add(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output)
                 policy.observe(call.name, record)
                 if (call.name == "screen_tap" && ScreenTap.isUnverified(record.output)) tapOutcomeUnknown = true
                 if (call.name == requireTool && record.success) requiredSucceeded = true
@@ -290,7 +293,7 @@ class NativeToolOrchestrator(
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
             journal?.started(call.id, call.name, args); val output = tool.execute(args)
-            ToolExecutionRecord(call.id, call.name, call.name != "screen_tap" || ScreenTap.completed(output), output)
+            ReturnedToolResult.record(call, output)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
