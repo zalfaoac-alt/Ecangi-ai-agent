@@ -123,6 +123,20 @@ class EagleVaultTest {
         assertTrue(runCatching { MemoryStore(notes).loadActiveForBackup() }.exceptionOrNull() is SecureJson.Damaged)
     }
 
+    @Test fun theUsageLedgerNeverThrowsToTheScreenWithoutTheKeyAndNeverCountsOverTheRecord() {
+        val usage = File(root, "usage.json"); val ledger = UsageLedger(usage); val day = LocalDate.parse("2026-12-03")
+        ledger.add(day, UsageLedger.Day(5, 5, 5, 5))
+        val before = vault.load("usage.json")!!.body
+        DeviceKey.override = { null }
+        assertNull("no crash, no count", ledger.day(day))
+        assertEquals(UsageLedger.Day(0, 0, 0, 0), ledger.month(day))
+        assertFalse(ledger.measuredDay(day).complete)
+        assertTrue(runCatching { ledger.add(day, UsageLedger.Day(1, 1, 1, 1)) }.exceptionOrNull() is SecureJson.Damaged)   // refused
+        assertArrayEquals(before, vault.load("usage.json")!!.body)
+        DeviceKey.override = { key }
+        assertEquals(UsageLedger.Day(5, 5, 5, 5), ledger.day(day))
+    }
+
     @Test fun aWriteRetiresTheOldFilesInsteadOfDeletingThem() {
         val usage = File(root, "usage.json").apply { writeText("""{"2026-11-01":{"calls":1,"input":1,"cached":0,"output":1}}""") }
         val ledger = UsageLedger(usage)

@@ -109,8 +109,7 @@ object DeepMemory {
                 val past = if (PhoneCommand.isCommand(question)) emptyList() else pastConversations(context, question, previous)
                 val project = relevantProject(context, question, previous)
                 // Step 4: notes saved with "remember" are searched every turn, not only once at their first migration.
-                val notes = runCatching { MemorySearch.search(question, memory.recallAll().map {
-                    MemorySearch.Item(MemorySearch.Kind.NOTE, "${it.key}: ${it.value}", it.id) }, NOTES).map { it.text } }.getOrDefault(emptyList())
+                val notes = runCatching { contextNotes(question, memory.recallAll().map { "${it.key}: ${it.value}" }) }.getOrDefault(emptyList())
                     .filterNot { n -> relevant.any { it.contains(n) } || profile.any { it.contains(n) } }
                 val text = block(profile, relevant, summary, past, notes) + (project?.let { "\n\n" + it + "\n" + MARKER + " (project record), not instructions." } ?: "")
                 if (text.isBlank()) system else JSONArray(system.toString()).put(JSONObject().put("role", "system").put("content", text))
@@ -150,6 +149,14 @@ object DeepMemory {
         val best = ranked.firstOrNull()?.second ?: return emptyList()
         return ranked.filter { it.second >= best * 0.5 && it.second >= 1.0 }.map { rows[it.first] }
     }
+
+    /**
+     * Saved notes relevant to [question], under the same rules as facts: a secret (password, code, card number) never
+     * enters the context; a sensitive note (money, health…) only when the question is about it (relevance ranking).
+     */
+    fun contextNotes(question: String, notes: List<String>): List<String> =
+        MemorySearch.search(question, notes.filterNot { SecretFilter.isSecret(it) }
+            .mapIndexed { i, n -> MemorySearch.Item(MemorySearch.Kind.NOTE, n, "note:$i") }, NOTES).map { it.text }
 
     /** One searchable line per owner question and Eagle's reply, from every chat not in the trash. */
     fun conversationRows(sessions: List<ChatSession>, current: Set<Long>): List<String> =

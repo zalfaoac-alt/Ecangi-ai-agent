@@ -42,6 +42,15 @@ class MemorySearchTest {
         assertEquals(listOf("n"), hits.map { it.ref })
     }
 
+    @Test fun notesEnteringTheAutomaticContextPassTheSameGatesAsFacts() {
+        val notes = listOf("bank: password is Zx9pq-77", "bank: card 4111 1111 1111 1111", "bank: branch in Hamra opens at 8",
+            "loan: the car loan payment is due on the 5th")
+        assertEquals("secrets never enter", listOf("bank: branch in Hamra opens at 8"), DeepMemory.contextNotes("when does the bank branch open", notes))
+        assertTrue(Sensitivity.isSensitive(notes[3]))
+        assertEquals("a sensitive note only when asked about", listOf(notes[3]), DeepMemory.contextNotes("when is my loan payment due", notes))
+        assertEquals(emptyList<String>(), DeepMemory.contextNotes("what's the weather", notes))
+    }
+
     @Test fun limitAndEmptyInputsAreRespected() {
         assertEquals(3, MemorySearch.search("car", chats(50), limit = 3).size)
         assertEquals(emptyList<MemorySearch.Hit>(), MemorySearch.search("  ", chats(5)))

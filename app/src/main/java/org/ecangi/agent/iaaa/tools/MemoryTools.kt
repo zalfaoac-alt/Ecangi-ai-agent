@@ -78,6 +78,7 @@ class RecallNativeTool(
             put("status", "ok")
             put("count", entries.size)
             put("entries", arr)
+            put("related_count", related.size)
             if (related.isNotEmpty()) put("related", JSONArray().apply { related.forEach { h ->
                 put(JSONObject().put("kind", h.kind.name.lowercase()).put("text", h.text).put("ref", h.ref)) } })
         }.toString()

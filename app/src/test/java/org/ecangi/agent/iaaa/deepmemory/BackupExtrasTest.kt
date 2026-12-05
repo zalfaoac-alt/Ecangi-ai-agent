@@ -111,6 +111,16 @@ class BackupExtrasTest {
         assertEquals("nothing was written by validation", emptyList<String>(), b.list()!!.toList())
     }
 
+    @Test fun aDamagedSourceLedgerDoesNotStopTheRestOfTheBackup() {
+        val s = seededSource(MapSettings())
+        File(a, "source_ledger.json").writeText("not a ledger")
+        val exported = BackupExtras.export(s)
+        assertTrue(exported.getBoolean("sources_unreadable"))
+        assertEquals(0, exported.getJSONArray("sources").length())
+        assertEquals(2, exported.getJSONArray("events").length())
+        assertNotNull(BackupExtras.parse(JSONObject(exported.toString())))
+    }
+
     @Test fun aSettingFromANewerVersionIsSkippedNotFatal() {
         val json = BackupExtras.export(seededSource(MapSettings())).put("settings",
             JSONArray().put(JSONObject().put("store", "future_store").put("key", "x").put("value", 1)))

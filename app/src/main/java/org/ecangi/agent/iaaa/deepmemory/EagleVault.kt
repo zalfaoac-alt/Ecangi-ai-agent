@@ -60,7 +60,17 @@ class SqliteVault private constructor(override val root: File, private val db: a
         /** Tests only: a separate database serving a separate directory. */
         fun open(context: android.content.Context, database: String, root: File): SqliteVault {
             val app = context.applicationContext
-            val helper = object : android.database.sqlite.SQLiteOpenHelper(app, database, null, 1) {
+            // Android's default handler DELETES a corrupt database. Memory is never deleted: the file is renamed aside
+            // (".corrupt-…"), the owner is told, and a fresh vault starts (the passphrase backup restores it).
+            val keepCorrupt = android.database.DatabaseErrorHandler { db ->
+                val path = db.path
+                runCatching { db.close() }
+                val now = System.currentTimeMillis()
+                listOf("", "-journal", "-wal", "-shm").map { File(path + it) }.filter { it.exists() }
+                    .forEach { it.renameTo(File(it.path + ".corrupt-$now")) }
+                SecureJson.setAside = VaultRouting.DATABASE
+            }
+            val helper = object : android.database.sqlite.SQLiteOpenHelper(app, database, null, 1, keepCorrupt) {
                 override fun onCreate(db: android.database.sqlite.SQLiteDatabase) {
                     db.execSQL("CREATE TABLE docs (name TEXT PRIMARY KEY NOT NULL, body BLOB NOT NULL, prev BLOB, updated INTEGER NOT NULL)")
                     db.execSQL("CREATE TABLE aside (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, body BLOB, prev BLOB, " +

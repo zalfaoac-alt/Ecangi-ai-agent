@@ -78,6 +78,8 @@ class UsageLedger(private val file: File) : Interceptor {
 
     @Synchronized fun measuredDay(day: LocalDate, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Measured {
         val stored = org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) != null
+        if (stored && runCatching { org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) }.exceptionOrNull() is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged)
+            return Measured(null, false, "usage ledger cannot be opened right now (phone key unavailable)")
         if (stored && runCatching { JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file)!!) }.isFailure ||
             !stored && file.exists() && runCatching { JSONObject(file.readText()) }.isFailure) {
             runCatching { read() }   // existing recovery: the damaged record is set aside, counting restarts
@@ -102,7 +104,8 @@ class UsageLedger(private val file: File) : Interceptor {
     /** A damaged file is set aside (never overwritten) and counting starts again. */
     private fun read(): JSONObject {
         if (org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) != null) return runCatching { JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: "{}") }.getOrElse {
-            if (it is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) throw it   // key unavailable right now: never counted over
+            // Key unavailable right now: shown as no count (never a crash); a write over it is refused by the vault.
+            if (it is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) return JSONObject()
             org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file); JSONObject()
         }
         return legacyRead()

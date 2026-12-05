@@ -76,8 +76,10 @@ object BackupExtras {
     data class Counts(val days: Int, val sources: Int, val events: Int, val decisions: Int, val settings: Int)
 
     fun export(s: Stores): JSONObject {
-        // A source address that carries a secret (token, code) is left out rather than altered.
-        val sources = JSONArray().apply { s.sources.list().filter { BackupSecretValues.text(it.url) == it.url }.forEach { e ->
+        // A source address that carries a secret (token, code) is left out rather than altered. A damaged source
+        // ledger must not stop every later backup: its section is left out and marked, the rest is still backed up.
+        val sourceList = runCatching { s.sources.list() }
+        val sources = JSONArray().apply { sourceList.getOrDefault(emptyList()).filter { BackupSecretValues.text(it.url) == it.url }.forEach { e ->
             put(JSONObject().put("sourceId", e.sourceId).put("url", e.url).put("fetchedAt", e.fetchedAt)
                 .put("httpCode", e.httpCode).put("contentHash", e.contentHash).put("contentLength", e.contentLength)) } }
         val events = JSONArray().apply { s.events.strict().forEach { e ->
@@ -88,7 +90,7 @@ object BackupExtras {
             val v = s.settings.read(set.store, set.key)
             if (v != null && valid(set, v)) put(JSONObject().put("store", set.store).put("key", set.key).put("value", v)) } }
         return JSONObject().put("v", 1).put("usage", s.usage.exportDays()).put("sources", sources).put("events", events)
-            .put("decisions", decisions).put("settings", settings)
+            .put("decisions", decisions).put("settings", settings).apply { if (sourceList.isFailure) put("sources_unreadable", true) }
     }
 
     private fun valid(set: Setting, v: Any): Boolean = when (set.type) {

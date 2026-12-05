@@ -54,6 +54,24 @@ class EagleVaultDeviceTest {
         }
     }
 
+    @Test fun aCorruptDatabaseIsMovedAsideWithItsBytesNeverDeleted() {
+        val db = "eagle_vault_corrupt_test.db"
+        val path = ctx.getDatabasePath(db).apply { parentFile?.mkdirs() }
+        val garbage = ("not a database " + UUID.randomUUID()).toByteArray().copyOf(4096)
+        path.writeBytes(garbage)
+        try {
+            val vault = SqliteVault.open(ctx, db, File(ctx.cacheDir, "corrupt-root"))
+            vault.store("usage.json", byteArrayOf(1, 2, 3))   // a fresh vault works
+            val aside = path.parentFile!!.listFiles()!!.single { it.name.startsWith("$db.corrupt-") }
+            assertTrue("the corrupt bytes are kept", aside.readBytes().contentEquals(garbage))
+            assertEquals(VaultRouting.DATABASE, SecureJson.setAside)
+        } finally {
+            SecureJson.setAside = null
+            ctx.deleteDatabase(db)
+            path.parentFile!!.listFiles()!!.filter { it.name.startsWith("$db.corrupt-") }.forEach { it.delete() }
+        }
+    }
+
     @Test fun chatHistoryIsSavedInTheVault() {
         val id = "vault-test-" + UUID.randomUUID()
         ChatHistoryManager.saveSessions(ctx, listOf(ChatSession(id, "vault test", listOf(ChatMessage("user", "hello vault", 1L)), System.currentTimeMillis())))
