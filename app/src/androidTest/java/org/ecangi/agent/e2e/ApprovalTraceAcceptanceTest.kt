@@ -1,0 +1,86 @@
+package org.ecangi.agent.e2e
+
+import android.util.Log
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.ecangi.agent.R
+import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ModelProviderFactory
+import org.ecangi.agent.iaaa.ModelTurn
+import org.ecangi.agent.iaaa.NativeToolCall
+import org.ecangi.agent.iaaa.live.LiveExecutionJournal
+import org.ecangi.agent.iaaa.live.LivePhase
+import org.ecangi.agent.iaaa.live.LiveTool
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.coroutineContext
+
+/** A synthetic provider drives the existing app; navigation, journal and file guard are unmodified. */
+@RunWith(AndroidJUnit4::class)
+class ApprovalTraceAcceptanceTest : InstrumentationBase() {
+    @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+
+    @Test fun nativeApprovalWaitIsVisibleAndDenialHasNoWrite() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val filename = "approval-${UUID.randomUUID().toString().take(12)}.txt"
+        val output = File(context.filesDir, "agent_outputs/$filename")
+        val modelCalls = AtomicInteger()
+        val journal = AtomicReference<LiveExecutionJournal?>()
+        var dialogSeen = false
+        fun phases() = journal.get()?.recentTransitions().orEmpty().filter { it.tool == LiveTool.SAVE_FILE }
+        useFake(FakeModelProvider.Mode.ENVELOPE_CHAT)
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                if (modelCalls.getAndIncrement() == 0) {
+                    journal.set(coroutineContext[LiveExecutionJournal])
+                    val args = JSONObject().put("filename", filename).put("content", "Local diagnostic sample.")
+                    return ModelTurn(null, listOf(NativeToolCall("approval-trace-save", "save_to_file", args.toString())))
+                }
+                return ModelTurn("""{"mode":"chat","answer":"The local operation was declined.","citations":[]}""")
+            }
+        }
+        ModelProviderFactory.modelOverride = { provider }
+        try {
+            compose.onNodeWithText("Message Eagle...").performTextInput("Save the draft inside Eagle.")
+            compose.onNodeWithContentDescription("Send").performClick()
+            val preview = hasText(filename) and hasAnyAncestor(isDialog())
+            compose.waitUntil(45_000) { compose.onAllNodes(preview).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(preview).assertIsDisplayed()
+            dialogSeen = true
+            assertTrue("native journal must record waiting before the decision",
+                phases().any { it.phase == LivePhase.WAITING_APPROVAL })
+            assertFalse("must not write while waiting", output.exists())
+            compose.onNodeWithText("Deny").performClick()
+            val blocked = context.getString(R.string.live_workspace_blocked)
+            compose.waitUntil(45_000) { compose.onAllNodesWithText(blocked).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(blocked).assertIsDisplayed()
+            assertTrue("native journal must record refusal", phases().any { it.phase == LivePhase.BLOCKED })
+            assertFalse("denial must not enter execution", phases().any { it.phase == LivePhase.RUNNING })
+            assertFalse("denial must not create a file", output.exists())
+        } finally {
+            Log.i("EagleApprovalProbe", "modelCalls=${modelCalls.get()} dialogSeen=$dialogSeen " +
+                "phases=${phases().map { it.phase.name }}")
+            output.delete()
+        }
+    }
+}

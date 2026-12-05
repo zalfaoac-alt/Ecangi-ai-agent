@@ -53,6 +53,9 @@ ANDROID_REQUIRED.update({
     ("org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest", "completedButUnverifiedWorkNeverFillsTheHomeProgressBar"),
 })
 
+ANDROID_REQUIRED.add(("org.ecangi.agent.e2e.ApprovalTraceAcceptanceTest",
+                      "nativeApprovalWaitIsVisibleAndDenialHasNoWrite"))
+
 def read_result(root):
     cases, issues = {}, []
     for path in sorted(root.rglob("TEST-*.xml")):
