@@ -121,6 +121,8 @@ object CitedAnswerVerifier {
                         unknown != null -> Segment(sentence, Status.UNVERIFIED, markers, "unknown_citation")
                         QuotePolarity.conflicts(sentence, markers.map { valid.getValue(it).quote.orEmpty() }) ->
                             Segment(sentence, Status.UNVERIFIED, markers, "quote_polarity_conflict")
+                        QuoteFinancialMetric.conflicts(sentence, numbers, markers.map { valid.getValue(it).quote.orEmpty() }) ->
+                            Segment(sentence, Status.UNVERIFIED, markers, "quote_financial_metric_conflict")
                         else -> {
                             val quoted = markers.flatMap { NumberTokens.extract(valid.getValue(it).quote.orEmpty()) }.toSet()
                             val pages = markers.mapNotNull { valid.getValue(it).sourceId }.distinct()
