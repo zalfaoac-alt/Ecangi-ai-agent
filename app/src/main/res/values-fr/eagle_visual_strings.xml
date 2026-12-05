@@ -11,4 +11,6 @@
     <string name="eagle_draft_search">Recherche :\u0020</string>
     <string name="eagle_draft_jobs">Recherche des offres d’emploi à\u0020</string>
     <string name="eagle_draft_quiz">Crée un quiz sur\u0020</string>
+    <string name="eagle_visual_start_voice">Démarrer la conversation vocale</string>
+    <string name="eagle_visual_end_voice">Terminer la conversation vocale</string>
 </resources>

@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -25,6 +26,12 @@ import org.ecangi.agent.R
 
 internal const val EMPTY_STATE_PROMPT = "What can I help with?"
 
+// At 344dp of content, four equal tiles with 8dp gaps still have 80dp each.
+internal fun homeTileColumnCount(contentWidthDp: Float, fontScale: Float): Int =
+    if (contentWidthDp >= 344f && fontScale <= 1.15f) 4
+    else if (contentWidthDp >= 184f && fontScale <= 1.55f) 2 else 1
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChatEmptyState(
     onTalk: () -> Unit, onDraft: (String) -> Unit, listening: Boolean, talking: Boolean,
@@ -47,7 +54,8 @@ internal fun ChatEmptyState(
                 modifier = Modifier.size(83.dp).testTag("eagle-primary-voice").border(3.dp,
                     Brush.linearGradient(listOf(EaglePalette.Cyan, ColorBlue, EaglePalette.Violet)), CircleShape)
                     .background(EaglePalette.Navy, CircleShape)) {
-                Icon(Icons.Default.Mic, contentDescription = if (talking) "End voice conversation" else "Start voice conversation",
+                Icon(Icons.Default.Mic, contentDescription = stringResource(
+                    if (talking) R.string.eagle_visual_end_voice else R.string.eagle_visual_start_voice),
                     tint = EaglePalette.Ink, modifier = Modifier.size(41.dp))
             }
         }
@@ -57,16 +65,19 @@ internal fun ChatEmptyState(
             else if (talking) R.string.eagle_visual_voice_active else R.string.eagle_visual_idle),
             color = if (listening) EaglePalette.Cyan else EaglePalette.Subtle,
             style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            photo(Modifier.weight(1f))
-            EagleActionTile(R.string.eagle_action_search, Icons.Default.Search, EaglePalette.Violet,
-                Modifier.weight(1f), enabled = !approvalOpen) { onDraft(search) }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EagleActionTile(R.string.eagle_action_jobs, Icons.Default.WorkOutline, EaglePalette.Amber,
-                Modifier.weight(1f), enabled = !approvalOpen) { onDraft(jobs) }
-            EagleActionTile(R.string.eagle_action_quiz, Icons.Default.Checklist, EaglePalette.Cyan,
-                Modifier.weight(1f), enabled = !approvalOpen) { onDraft(quiz) }
+        val fontScale = LocalDensity.current.fontScale
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            FlowRow(Modifier.fillMaxWidth().testTag("eagle-quick-actions"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                maxItemsInEachRow = homeTileColumnCount(maxWidth.value, fontScale)) {
+                photo(Modifier.weight(1f))
+                EagleActionTile(R.string.eagle_action_search, Icons.Default.Search, EaglePalette.Violet,
+                    Modifier.weight(1f), enabled = !approvalOpen) { onDraft(search) }
+                EagleActionTile(R.string.eagle_action_jobs, Icons.Default.WorkOutline, EaglePalette.Amber,
+                    Modifier.weight(1f), enabled = !approvalOpen) { onDraft(jobs) }
+                EagleActionTile(R.string.eagle_action_quiz, Icons.Default.Checklist, EaglePalette.Cyan,
+                    Modifier.weight(1f), enabled = !approvalOpen) { onDraft(quiz) }
+            }
         }
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = EaglePalette.Panel,
             border = androidx.compose.foundation.BorderStroke(1.dp, EaglePalette.Outline)) {
