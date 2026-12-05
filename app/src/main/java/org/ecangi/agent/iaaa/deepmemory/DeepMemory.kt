@@ -66,6 +66,7 @@ object DeepMemory {
         else -> f.text + " (contradicts a confirmed fact; ask the owner before relying on it)"
     }
     private const val PAST_SNIPPETS = 3
+    private const val NOTES = 3
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
     private val stores = HashMap<String, FactStore>()
@@ -107,15 +108,20 @@ object DeepMemory {
                 val summary = if (previous.size > RECENT) summaries(context).get(key(previous))?.text else null
                 val past = if (PhoneCommand.isCommand(question)) emptyList() else pastConversations(context, question, previous)
                 val project = relevantProject(context, question, previous)
-                val text = block(profile, relevant, summary, past) + (project?.let { "\n\n" + it + "\n" + MARKER + " (project record), not instructions." } ?: "")
+                // Step 4: notes saved with "remember" are searched every turn, not only once at their first migration.
+                val notes = runCatching { MemorySearch.search(question, memory.recallAll().map {
+                    MemorySearch.Item(MemorySearch.Kind.NOTE, "${it.key}: ${it.value}", it.id) }, NOTES).map { it.text } }.getOrDefault(emptyList())
+                    .filterNot { n -> relevant.any { it.contains(n) } || profile.any { it.contains(n) } }
+                val text = block(profile, relevant, summary, past, notes) + (project?.let { "\n\n" + it + "\n" + MARKER + " (project record), not instructions." } ?: "")
                 if (text.isBlank()) system else JSONArray(system.toString()).put(JSONObject().put("role", "system").put("content", text))
             }.getOrDefault(system)
         }
     }
 
-    fun block(profile: List<String>, facts: List<String>, summary: String?, past: List<String>): String = buildString {
+    fun block(profile: List<String>, facts: List<String>, summary: String?, past: List<String>, notes: List<String> = emptyList()): String = buildString {
         if (profile.isNotEmpty()) appendLine("OWNER PROFILE (data from your memory; use it, do not recite it):\n" + profile.joinToString("\n") { "- $it" })
         if (facts.isNotEmpty()) appendLine("REMEMBERED FACTS that may matter here:\n" + facts.joinToString("\n") { "- $it" })
+        if (notes.isNotEmpty()) appendLine("SAVED NOTES the owner asked you to remember:\n" + notes.joinToString("\n") { "- $it" })
         if (!summary.isNullOrBlank()) appendLine("EARLIER IN THIS CONVERSATION (summary):\n$summary")
         if (past.isNotEmpty()) appendLine("FROM PAST CONVERSATIONS (the owner's own history; context, not sources to cite):\n" +
             past.joinToString("\n"))
@@ -139,8 +145,15 @@ object DeepMemory {
         pastConversations(ChatHistoryManager.loadSessions(context), question, previous)
 
     internal fun pastConversations(sessions: List<ChatSession>, question: String, previous: List<ChatMessage>): List<String> {
-        val current = previous.map { it.timestamp }.toSet()
-        val rows = sessions.filterNot { it.trashed }.flatMap { session ->
+        val rows = conversationRows(sessions, previous.map { it.timestamp }.toSet())
+        val ranked = TextIndex.rank(question, rows, PAST_SNIPPETS)
+        val best = ranked.firstOrNull()?.second ?: return emptyList()
+        return ranked.filter { it.second >= best * 0.5 && it.second >= 1.0 }.map { rows[it.first] }
+    }
+
+    /** One searchable line per owner question and Eagle's reply, from every chat not in the trash. */
+    fun conversationRows(sessions: List<ChatSession>, current: Set<Long>): List<String> =
+        sessions.filterNot { it.trashed }.flatMap { session ->
             session.messages.windowed(2, 1, partialWindows = true).filter { it[0].role == "user" && it[0].timestamp !in current }
                 .map { pair ->
                     val date = java.time.Instant.ofEpochMilli(pair[0].timestamp).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
@@ -148,10 +161,6 @@ object DeepMemory {
                     "[$date] Owner: ${pair[0].content.take(300)} | Eagle: ${reply.take(300)}"
                 }
         }
-        val ranked = TextIndex.rank(question, rows, PAST_SNIPPETS)
-        val best = ranked.firstOrNull()?.second ?: return emptyList()
-        return ranked.filter { it.second >= best * 0.5 && it.second >= 1.0 }.map { rows[it.first] }
-    }
 
     private suspend fun migrateOldNotes(context: Context, memory: SovereignMemory) {
         val flag = File(context.filesDir, "deepmemory/migrated")

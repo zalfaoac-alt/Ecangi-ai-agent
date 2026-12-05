@@ -27,6 +27,23 @@ class MemoryToolsTest {
     }
     @After fun teardown() { tempFile.delete() }
 
+    @Test fun recallWithAQuerySearchesEveryKindOfMemory() = runBlocking {
+        memory.remember("insurance", "car insurance renews in March")
+        val unified = RecallNativeTool(memory) { q ->
+            org.ecangi.agent.iaaa.deepmemory.MemorySearch.search(q, memory.recallAll().map {
+                org.ecangi.agent.iaaa.deepmemory.MemorySearch.Item(org.ecangi.agent.iaaa.deepmemory.MemorySearch.Kind.NOTE, "${it.key}: ${it.value}", it.id) } +
+                org.ecangi.agent.iaaa.deepmemory.MemorySearch.Item(org.ecangi.agent.iaaa.deepmemory.MemorySearch.Kind.PROJECT, "Project garage: sell the old car", "p1"))
+        }
+        val out = JSONObject(unified.execute(JSONObject().put("query", "car")))
+        assertEquals("ok", out.getString("status"))
+        assertEquals(0, out.getInt("count"))
+        val kinds = (0 until out.getJSONArray("related").length()).map { out.getJSONArray("related").getJSONObject(it).getString("kind") }.toSet()
+        assertEquals(setOf("note", "project"), kinds)
+        val byKey = JSONObject(unified.execute(JSONObject().put("key", "insurance")))
+        assertEquals(1, byKey.getInt("count"))
+        assertFalse("without a search the old answer is unchanged", JSONObject(recall.execute(JSONObject().put("key", "insurance"))).has("related"))
+    }
+
     @Test fun toolsHaveCorrectDefinitions() {
         assertEquals("remember", remember.definition.name)
         assertEquals("recall", recall.definition.name)

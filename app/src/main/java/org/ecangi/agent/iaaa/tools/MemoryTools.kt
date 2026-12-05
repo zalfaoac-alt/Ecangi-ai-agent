@@ -44,21 +44,29 @@ class RememberNativeTool(private val memory: SovereignMemory) : NativeTool {
         JSONObject().put("status", "error").put("reason", reason).toString()
 }
 
-class RecallNativeTool(private val memory: SovereignMemory) : NativeTool {
+class RecallNativeTool(
+    private val memory: SovereignMemory,
+    /** Step 4: one search over notes, facts, projects, summaries, past chats and read sources (null = notes only). */
+    private val search: (suspend (String) -> List<org.ecangi.agent.iaaa.deepmemory.MemorySearch.Hit>)? = null
+) : NativeTool {
     override val definition = ToolDefinition(
         name = "recall",
-        description = "Retrieve entries from memory by key, or all entries if key is empty.",
+        description = "Retrieve saved notes by key (all notes if key and query are empty). With query, search ALL of the " +
+            "owner's memory at once: notes, facts, projects, conversation summaries, past conversations and sources read.",
         parameters = JSONObject().apply {
             put("type", "object")
             put("properties", JSONObject().apply {
                 put("key", JSONObject().put("type", "string").put("description", "Optional label to filter by"))
+                put("query", JSONObject().put("type", "string").put("description", "Optional words to search every kind of memory"))
             })
         }
     )
 
     override suspend fun execute(arguments: JSONObject): String {
         val key = arguments.optString("key", "").trim()
-        val entries = if (key.isBlank()) memory.recallAll() else memory.recall(key)
+        val query = arguments.optString("query", "").trim().ifBlank { key }
+        val entries = if (key.isBlank()) (if (arguments.optString("query").isBlank()) memory.recallAll() else emptyList()) else memory.recall(key)
+        val related = if (query.isBlank() || search == null) emptyList() else search.invoke(query)
         val arr = JSONArray()
         entries.forEach { e ->
             arr.put(JSONObject().apply {
@@ -70,6 +78,8 @@ class RecallNativeTool(private val memory: SovereignMemory) : NativeTool {
             put("status", "ok")
             put("count", entries.size)
             put("entries", arr)
+            if (related.isNotEmpty()) put("related", JSONArray().apply { related.forEach { h ->
+                put(JSONObject().put("kind", h.kind.name.lowercase()).put("text", h.text).put("ref", h.ref)) } })
         }.toString()
     }
 }
