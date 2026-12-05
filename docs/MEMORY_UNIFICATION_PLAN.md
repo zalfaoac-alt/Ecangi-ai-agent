@@ -1,6 +1,6 @@
 # Memory unification plan (EAG-014 / EAG-013 / EAG-020)
 
-Status: PLAN ONLY. No data format or migration performed yet. Owner sign-off required before step 3.
+Status (2026-12-05): steps 1-4 implemented and emulator-verified on Android 14/15 (owner sign-off for step 3 given 2026-12-05). See register batches C-01 and C-02 and the independent review fixes (commit 4911d0a3).
 
 ## Why
 Inventory (docs/EAG014_STORE_INVENTORY.md): ~14 persisted stores; backup covers 5. Each store has its own read/write/encryption code, so new stores are easily left out of backup and cross-store writes are not atomic.

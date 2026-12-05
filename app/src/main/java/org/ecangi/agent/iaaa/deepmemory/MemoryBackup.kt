@@ -187,6 +187,8 @@ object MemoryBackup {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (step == "ledgers and settings") throw SecureJson.Damaged("Memory was restored; ledgers and settings were not " +
+                    "all added. Select the same backup file again: nothing already here is replaced or duplicated.", e)
                 throw SecureJson.Damaged("Restore did not complete ($step). Select the same backup file to resume. Automatic backup is held while any checkpoint remains.", e)
             }
         }
