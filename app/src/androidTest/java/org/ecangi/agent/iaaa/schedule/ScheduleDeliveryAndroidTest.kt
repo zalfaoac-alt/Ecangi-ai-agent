@@ -1,0 +1,122 @@
+package org.ecangi.agent.iaaa.schedule
+
+import android.app.AlarmManager
+import android.content.Context
+import android.content.Intent
+import android.os.ParcelFileDescriptor
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.ListenableWorker
+import androidx.work.WorkManager
+import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.workDataOf
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.TimeZone
+
+/**
+ * EAG-022 on a real emulator, read from Android itself (dumpsys alarm), not from Eagle's own records:
+ * the alarm is registered at the right instant, re-planned when the time zone changes, actually delivered while
+ * the phone is in Doze, and a cancelled entry's late alarm or late job does nothing. Synthetic reminders only;
+ * no message is sent anywhere (a one-time reminder only shows a local notification).
+ */
+@RunWith(AndroidJUnit4::class)
+class ScheduleDeliveryAndroidTest {
+    private val ctx: Context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+    private val created = mutableListOf<String>()
+    private val zone: TimeZone = TimeZone.getDefault()
+
+    private fun shell(cmd: String): String {
+        val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(cmd)
+        return ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
+    }
+
+    /** Our alarm blocks from Android's own alarm table. */
+    private fun ourAlarms(): String = shell("dumpsys alarm").split(Regex("\\n(?=\\s*(?:RTC|ELAPSED)\\w*\\s+#\\d+:)"))
+        .filter { ctx.packageName in it }.joinToString("\n").also { android.util.Log.i("EAGLE_ALARM_DUMP", it.take(3000)) }
+
+    /** Android prints the planned instant either as epoch ms or as a local date-time, depending on the version. */
+    private fun planned(dump: String, at: LocalDateTime, zone: ZoneId): Boolean {
+        val millis = at.atZone(zone).toInstant().toEpochMilli()
+        val local = at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+        return millis.toString() in dump || local in dump
+    }
+
+    private fun entry(at: LocalDateTime, daily: Boolean = false): ScheduleStore.Entry {
+        val time = if (daily) at.toLocalTime().toString().take(5) else at.toString().take(16)
+        return ScheduledWorker.store(ctx).add(daily, time, "EAG-022 synthetic reminder ${at.second}").also { created += it.id }
+    }
+
+    @After fun cleanUp() {
+        TimeZone.setDefault(zone)
+        runCatching { shell("dumpsys deviceidle unforce"); shell("dumpsys battery reset") }
+        val store = ScheduledWorker.store(ctx)
+        created.forEach { id -> store.update(id) { it.copy(enabled = false) }?.let { ScheduledWorker.plan(ctx, it) } }
+    }
+
+    @Test fun exactAlarmsAreGrantedOnTheseAndroidVersionsAndTheEntryIsPlannedAtItsInstant() {
+        assertTrue("USE_EXACT_ALARM grants exact alarms on Android 13+", ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms())
+        val at = LocalDateTime.now().plusHours(3).withSecond(0).withNano(0)
+        val e = entry(at)
+        ScheduledWorker.plan(ctx, e)
+        assertTrue("registered in Android at the exact instant", planned(ourAlarms(), at, ZoneId.systemDefault()))
+    }
+
+    @Test fun aTimeZoneChangeReplansTheAlarmAtTheSameLocalTime() {
+        val at = LocalDateTime.now().plusHours(5).withSecond(0).withNano(0)
+        ScheduledWorker.plan(ctx, entry(at))
+        assertTrue(planned(ourAlarms(), at, ZoneId.systemDefault()))
+        val other = if (zone.id == "Asia/Tokyo") "America/New_York" else "Asia/Tokyo"
+        TimeZone.setDefault(TimeZone.getTimeZone(other))   // what Android does in the app process on a zone change
+        ScheduledWorker.Alarm().onReceive(ctx, Intent(Intent.ACTION_TIMEZONE_CHANGED))
+        val dump = ourAlarms()
+        assertTrue("re-planned for the new zone", planned(dump, at, ZoneId.of(other)))
+    }
+
+    @Test fun aReminderIsDeliveredByAndroidWhileThePhoneIsInDoze() {
+        shell("pm grant ${ctx.packageName} android.permission.POST_NOTIFICATIONS")
+        val at = LocalDateTime.now().plusMinutes(1).withSecond(0).withNano(0).let { if (it.isBefore(LocalDateTime.now().plusSeconds(20))) it.plusMinutes(1) else it }
+        val e = entry(at)
+        ScheduledWorker.plan(ctx, e)
+        shell("dumpsys deviceidle enable")
+        shell("dumpsys battery unplug")
+        val idle = shell("dumpsys deviceidle force-idle")
+        android.util.Log.i("EAGLE_ALARM_DUMP", "force-idle: $idle")
+        assertEquals("the phone is really in deep Doze", "IDLE", shell("dumpsys deviceidle get deep").trim())
+        val deadline = System.currentTimeMillis() + 150_000
+        var fired: ScheduleStore.Entry? = null
+        while (System.currentTimeMillis() < deadline) {
+            fired = ScheduledWorker.store(ctx).get(e.id)?.takeIf { !it.enabled && it.lastRun.isNotEmpty() }
+            if (fired != null) break
+            Thread.sleep(2_000)
+        }
+        assertTrue("Android delivered the alarm in Doze and the reminder ran (state: ${ScheduledWorker.store(ctx).get(e.id)})", fired != null)
+        assertTrue("it ran at or after its minute", LocalDateTime.parse(fired!!.lastRun) >= at.withSecond(0))
+    }
+
+    @Test fun aCancelledEntrysLateAlarmOrLateJobDoesNothing() = runBlocking<Unit> {
+        val at = LocalDateTime.now().plusHours(2).withSecond(0).withNano(0)
+        val daily = entry(at, daily = true)
+        ScheduledWorker.plan(ctx, daily)
+        val off = ScheduledWorker.store(ctx).update(daily.id) { it.copy(enabled = false) }!!
+        ScheduledWorker.plan(ctx, off)
+        assertFalse("cancelled in Android", planned(ourAlarms(), ScheduleStore.nextDaily(LocalDateTime.now(), at.toLocalTime()), ZoneId.systemDefault()))
+        // A late alarm (delivered after the cancellation) enqueues nothing.
+        ScheduledWorker.Alarm().onReceive(ctx, Intent(ctx, ScheduledWorker.Alarm::class.java).putExtra("schedule_id", daily.id))
+        val queued = WorkManager.getInstance(ctx).getWorkInfosForUniqueWork("eagle-schedule-run-${daily.id}").get()
+        assertTrue("no job for a cancelled entry: $queued", queued.isEmpty())
+        // A late job (queued before the cancellation) runs nothing and records nothing.
+        val worker = TestListenableWorkerBuilder<ScheduledWorker>(ctx).setInputData(workDataOf("schedule_id" to daily.id)).build()
+        assertEquals(ListenableWorker.Result.success(), worker.doWork())
+        val after = ScheduledWorker.store(ctx).get(daily.id)!!
+        assertEquals("", after.lastRun); assertEquals("", after.lastResult)
+    }
+}
