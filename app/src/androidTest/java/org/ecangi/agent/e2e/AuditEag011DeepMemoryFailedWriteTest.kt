@@ -1,17 +1,15 @@
 package org.ecangi.agent.e2e
 
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.waitForIdle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -58,8 +56,8 @@ class AuditEag011DeepMemoryFailedWriteTest : InstrumentationBase() {
         compose.waitForIdle()
 
         // 1) the editor stays open with the owner's draft (not discarded, not shown as saved)
-        compose.onNode(hasSetTextAction() and hasText(edited)).assertExists()
-        compose.onNodeWithText("حفظ / Save").assertExists()
+        compose.onNode(hasSetTextAction() and hasText(edited)).assertIsDisplayed()
+        compose.onNodeWithText("حفظ / Save").assertIsDisplayed()
         // 2) the owner is told it was not saved
         assertTrue("toast must say the change was not saved",
             UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
@@ -72,7 +70,7 @@ class AuditEag011DeepMemoryFailedWriteTest : InstrumentationBase() {
         compose.onNodeWithText("إلغاء / Cancel").performClick()
         compose.waitForIdle()
         compose.onAllNodesWithText(edited, substring = true).assertCountEquals(0)
-        compose.onAllNodesWithText(original, substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText(original, substring = true).onFirst().assertIsDisplayed()
     }
 
     @Test fun sameEditSucceedsOnceKeyIsBack() {
@@ -88,6 +86,6 @@ class AuditEag011DeepMemoryFailedWriteTest : InstrumentationBase() {
         compose.onNodeWithText("حفظ / Save").performClick()
         compose.waitForIdle()
         assertEquals(edited, DeepMemory.facts(app).all(includeTrashed = true).first { it.id == seed!!.id }.text)
-        compose.onAllNodesWithText(edited, substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText(edited, substring = true).onFirst().assertIsDisplayed()
     }
 }
