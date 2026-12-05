@@ -28,7 +28,7 @@ Open means either not revalidated or not yet remediated. No row has independent 
 | EAG-008 | P2 | OPEN | Measure real coverage and assert failure semantics; test count alone is not evidence. |
 | EAG-009 | P1 | OPEN | Fault injection must retain usable prior backup. |
 | EAG-010 | P1 | OPEN | Fault injection across stores, rollback/reconcile, no partial-success claims. |
-| EAG-011 | P1 | TESTED locally; not independently verified | `SovereignMemory.kt:40–47` mutates the in-memory list first; `FactStore.kt:93–99` discards a failed write when confirming a disputed value. See regression evidence for the implementation commit. |
+| EAG-011 | P1 | TESTED locally after audit rejection; independent acceptance pending | See Batch 07: retain the committed in-session view on a failed save and show an explicit failure. |
 | EAG-012 | P1 | TESTED locally (decode/import only) | See Batch 03. Review historical records already promoted and local v1 provenance separately. |
 | EAG-013 | P1 | TESTED locally (raw session retrieval, voice history and stale UI saves) | See Batch 06; derived memory is separate. |
 | EAG-014 | P1 | OPEN | Inventory actual stores and owner-approved backup scope; do not export task replay state. |
@@ -115,3 +115,16 @@ For each change, record original and implementation SHA through this file's immu
 - Filter trashed conversations before indexing; reloading persisted data retains the decision. New voice sessions use a separate ID when all previous voice sessions are trashed, without changing the discarded records. Ordinary foreground saves keep the on-disk trash flag; the newer message snapshot is still retained. Explicit trash/restore still uses the locked history update.
 - Same new tests, older code vs corrected code: 10 passed/3 failed then 13/13 passed in targeted JVM runs. `ConversationTrashTest.rebuildAfterReloadDoesNotRecallTrashedMessagesUntilExplicitRestore`, `VoiceCommandLogTest.newVoiceCommandsNeverResumeAnArchivedConversation`, and `ChatHistoryManagerTest.screenSnapshotsCannotChangeTheStoredTrashDecision`. This compiles the actual selection/serialization/merge/voice logic, not an Android UI or encrypted restart test.
 - Remaining: prove live Android workflow with storage and an independent review; trace summaries, facts derived before deletion, backups, and concurrent requests that already copied context. No retroactive purge or restoration of user data performed. Do not close EAG-013.
+
+
+## Exact CI receipt for Batch 06
+
+- `033b4a1f21d3fc34cef847b0a1bd082c9db2dea4`: build/test 47471983928; quality 47471983985. Verified GitHub archive digests for JUnit 15912222048 (1,230 passed, zero failures/errors, one live provider exam excluded) and Lint 15912436354 (zero errors, 27 warnings, two information findings). All three EAG-013 regression cases passed. No phone/independent acceptance.
+
+## Batch 07: EAG-011 follow-up after independent audit
+
+- Owner forwarded the rejection of `8eaff2e`; the auditor's unchanged `AuditEag011Test.kt` is sourced from branch `audit/eag-011-claude`, commit `0d8761724c58e2ef9d3fad9e6fbfea174908b5f6`, test blob `221c058857112a74e11eddca5477ffbe93ec37d0`.
+- Reproduced on the exact prior correction branch source `033b4a1f21d3fc34cef847b0a1bd082c9db2dea4`: `confirm` returned false as intended, but the auditor assertion showed `session=[]`, expected the committed value, got null. `FactStore.kt:167–170` invalidated the cache on failure and the next read still lacked the key. Separately, an actual blocked staging path produced an uncaught IOException; that path did not clear the mutated facts.
+- In `FactStore.kt` each mutation stages changes separately from the committed snapshot; save success is the only publication point. A new slot is now published as one write. A failed first read still prevents writes. A missing key, expected I/O failure or access failure aborts the change without evicting the last valid in-session snapshot. In `DeepMemoryScreen.kt` fact actions check the result, preserve drafts on failure, and display an explicit not-saved message. UI behavior is not dynamically tested here.
+- Tests: unchanged `AuditEag011Test.aFailedConfirmationLeavesTheSessionViewUnchanged`, `FactStoreTest.confirmingCorrectionCannotSucceedWhenDeviceKeyIsUnavailable`, `SovereignMemoryTest.failedRememberIsNotReadOrPersistedOnTheNextWrite`, plus `FactStoreTest.aWriteFailurePreservesTheCommittedViewAndCannotLeakIntoTheNextSave`. Same isolated JUnit harness before and after: 29 passed/2 failed before; 31/31 passed after. The latter new test also checks byte-for-byte primary-file preservation and reopen after a later successful save.
+- Exact full CI, Android screen behavior and the auditor's new verdict remain necessary. EAG-011 is not closed by the implementer. No merge, release, or signing changes.

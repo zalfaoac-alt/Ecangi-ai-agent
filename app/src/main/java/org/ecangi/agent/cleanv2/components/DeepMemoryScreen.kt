@@ -59,6 +59,11 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     var cloud by remember { mutableStateOf(DeepMemory.cloudExtraction(context)) }
     fun toast(t: String) = Toast.makeText(context, t, Toast.LENGTH_LONG).show()
     fun refresh() { version++ }
+    fun factWriteApplied(saved: Boolean): Boolean {
+        if (saved) refresh()
+        else toast("لم يُحفظ التغيير / Change not saved")
+        return saved
+    }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) runCatching { MemoryBackup.setFolder(context, uri); folder = uri.toString() }
             .onSuccess { scope.launch { val ok = withContext(Dispatchers.IO) { runCatching { MemoryBackup.autoBackup(context) }.getOrDefault(false) }
@@ -79,7 +84,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
         if (editing == f.id) {
             OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth())
             Row {
-                TextButton(onClick = { store.update(f.id, draft, source = "owner"); editing = null; refresh() }) { Text("حفظ / Save") }
+                TextButton(onClick = { if (factWriteApplied(store.update(f.id, draft, source = "owner") != null)) editing = null }) { Text("حفظ / Save") }
                 TextButton(onClick = { editing = null }) { Text("إلغاء / Cancel") }
             }
             return
@@ -87,11 +92,11 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
         Text(factLine(f))
         Row {
             if (f.status == FactStore.Status.PROVISIONAL || f.status == FactStore.Status.CONTRADICTED)
-                TextButton(onClick = { store.confirm(f.id); refresh() }) { Text("تأكيد / Confirm") }
+                TextButton(onClick = { factWriteApplied(store.confirm(f.id)) }) { Text("تأكيد / Confirm") }
             TextButton(onClick = { editing = f.id; draft = f.text }) { Text("تعديل") }
-            if (f.kind == FactStore.Kind.FACT) TextButton(onClick = { store.setKind(f.id, FactStore.Kind.PROFILE); refresh() }) { Text("↑ للبطاقة") }
-            else TextButton(onClick = { store.setKind(f.id, FactStore.Kind.FACT); refresh() }) { Text("↓ من البطاقة") }
-            TextButton(onClick = { store.trash(f.id); refresh() }) { Text("سلة") }
+            if (f.kind == FactStore.Kind.FACT) TextButton(onClick = { factWriteApplied(store.setKind(f.id, FactStore.Kind.PROFILE)) }) { Text("↑ للبطاقة") }
+            else TextButton(onClick = { factWriteApplied(store.setKind(f.id, FactStore.Kind.FACT)) }) { Text("↓ من البطاقة") }
+            TextButton(onClick = { factWriteApplied(store.trash(f.id)) }) { Text("سلة") }
         }
     }
 
@@ -104,8 +109,9 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 facts.filter { !it.trashed && it.kind == FactStore.Kind.PROFILE }.forEach { FactRow(it) }
                 OutlinedTextField(newLine, { newLine = it }, Modifier.fillMaxWidth(), label = { Text("أضف سطراً / Add a line") })
                 TextButton(onClick = {
-                    if (store.add(newLine, FactStore.Kind.PROFILE, source = "owner", status = FactStore.Status.CONFIRMED) == null && newLine.isNotBlank()) toast("لا تُحفظ الأسرار / Secrets are not stored")
-                    newLine = ""; refresh()
+                    if (newLine.isNotBlank() && factWriteApplied(
+                        store.add(newLine, FactStore.Kind.PROFILE, source = "owner", status = FactStore.Status.CONFIRMED) != null
+                    )) newLine = ""
                 }) { Text("إضافة / Add") }
                 Spacer(Modifier.height(12.dp))
                 val remembered = facts.filter { !it.trashed && it.kind == FactStore.Kind.FACT }.sortedByDescending { it.updated }
@@ -116,7 +122,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 TextButton(onClick = { showTrash = !showTrash }) { Text("سلة المحذوفات (${trashed.size})") }
                 if (showTrash) trashed.forEach { f ->
                     Text(f.text)
-                    TextButton(onClick = { store.restore(f.id); refresh() }) { Text("استرجاع / Restore") }
+                    TextButton(onClick = { factWriteApplied(store.restore(f.id)) }) { Text("استرجاع / Restore") }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("النسخة على هاتفك / Backup", style = MaterialTheme.typography.titleSmall)

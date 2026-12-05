@@ -126,6 +126,28 @@ class FactStoreTest {
         }
     }
 
+    @Test fun aWriteFailurePreservesTheCommittedViewAndCannotLeakIntoTheNextSave() {
+        val file = File(tmp.root, "write-failure.json")
+        val store = FactStore(file)
+        val old = store.upsertSlot("residence", "Fixture Alpha", FactStore.Kind.PROFILE, now = 1)!!
+        val committed = file.readBytes()
+        val blockedStagingPath = File(file.path + ".tmp")
+        assertTrue(blockedStagingPath.mkdir())
+        try {
+            assertNull(store.add("Uncommitted new fact", FactStore.Kind.FACT))
+            assertNull(store.update(old.id, "Uncommitted correction"))
+            assertFalse(store.trash(old.id))
+            assertEquals(listOf(old), store.all(includeTrashed = true))
+            assertArrayEquals(committed, file.readBytes())
+        } finally {
+            assertTrue(blockedStagingPath.delete())
+        }
+        assertNotNull(store.add("Later successful fact", FactStore.Kind.FACT))
+        val persisted = FactStore(file).all(includeTrashed = true)
+        assertEquals(listOf("Fixture Alpha", "Later successful fact"), persisted.map { it.text })
+        assertEquals(old, persisted.first())
+    }
+
     @Test fun olderFilesStillOpen() {
         val f = java.io.File(tmp.root, "old.json").apply { writeText("""[{"id":"a","text":"قديم","kind":"FACT","created":1,"updated":1}]""") }
         val s = FactStore(f)
