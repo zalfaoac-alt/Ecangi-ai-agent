@@ -42,6 +42,25 @@ class MemoryBackupTest {
         assertFalse(out.contains("4111")); assertTrue(MemoryBackup.masked(s).single().messages.single().content.contains("•••"))
     }
 
+    @Test fun knownSecretsDoNotLeakThroughBackupMetadataOrOtherMemoryStores() {
+        val facts = JSONArray().put(JSONObject().put("id", "shared-fact-id").put("history",
+            JSONArray().put(JSONObject().put("text", "password: FactHistorySecret"))))
+        val summaries = JSONObject().put("s", JSONObject().put("covered", 2).put("text", "API key: SummarySecret"))
+        val verification = JSONObject().put("answer", "password: VerificationSecret")
+            .put("source", "https://example.test/page?token=QuerySecret&public=1").toString()
+        val message = ChatMessage("user", "Some ordinary content", 1, verification = verification,
+            unverifiedLabel = "OTP: LabelSecret", attachment = "content://private/UndeliverableLocation")
+        val sessions = listOf(ChatSession("s", "password: TitleSecret", listOf(message), 1))
+        val out = MemoryBackup.build(facts, summaries, sessions).toString()
+        listOf("TitleSecret", "VerificationSecret", "LabelSecret", "QuerySecret",
+            "FactHistorySecret", "SummarySecret", "UndeliverableLocation").forEach { assertFalse(it, out.contains(it)) }
+        assertTrue(out.contains("shared-fact-id"))
+        assertTrue(out.contains("ordinary content"))
+        assertTrue(out.contains("public=1"))
+        assertTrue(MemoryBackup.markdown(emptyList(), sessions).contains("ordinary content"))
+        assertFalse(MemoryBackup.markdown(emptyList(), sessions).contains("TitleSecret"))
+    }
+
     @Test fun theBackupFileIsEncryptedAndOpensWithThePassphrase() {
         val salt = MemoryCrypto.newSalt()
         val key = MemoryCrypto.passphraseKey("my backup pass".toCharArray(), salt)

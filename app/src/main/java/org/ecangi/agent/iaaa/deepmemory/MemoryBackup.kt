@@ -70,23 +70,29 @@ object MemoryBackup {
 
     fun build(facts: JSONArray, summaries: JSONObject, sessions: List<ChatSession>, now: Long = System.currentTimeMillis()): JSONObject =
         JSONObject().put("format", "eagle-memory").put("version", 1).put("exported", now)
-            .put("facts", facts).put("summaries", summaries).put("sessions", JSONArray(ChatHistoryManager.serialize(masked(sessions))))
+            .put("facts", BackupSecretValues.array(facts)).put("summaries", BackupSecretValues.objectCopy(summaries))
+            .put("sessions", JSONArray(ChatHistoryManager.serialize(masked(sessions))))
 
     /** Passwords, codes and card numbers typed in a chat never leave the app in the backup. */
     fun masked(sessions: List<ChatSession>): List<ChatSession> = sessions.map { s ->
-        s.copy(messages = s.messages.map { m -> m.copy(content = SecretFilter.mask(m.content), rawReply = m.rawReply?.let(SecretFilter::mask)) })
+        s.copy(title = BackupSecretValues.text(s.title), messages = s.messages.map { m ->
+            m.copy(content = BackupSecretValues.text(m.content), rawReply = m.rawReply?.let(BackupSecretValues::text),
+                verification = m.verification?.let(BackupSecretValues::verification),
+                unverifiedLabel = m.unverifiedLabel?.let(BackupSecretValues::text),
+                attachment = null) // a phone-local URI or file path cannot be restored on another installation
+        })
     }
 
     fun markdown(facts: List<FactStore.Fact>, sessions: List<ChatSession>): String = buildString {
         appendLine("# Eagle — الذاكرة / Memory\n")
         appendLine("## بطاقة التعريف / Profile")
-        facts.filter { it.kind == FactStore.Kind.PROFILE && !it.trashed }.forEach { appendLine("- ${it.text}") }
+        facts.filter { it.kind == FactStore.Kind.PROFILE && !it.trashed }.forEach { appendLine("- ${BackupSecretValues.text(it.text)}") }
         appendLine("\n## ما يتذكره / Facts")
         facts.filter { it.kind == FactStore.Kind.FACT && !it.trashed }.forEach { f ->
-            appendLine("- ${f.text}" + if (f.history.isEmpty()) "" else "  (سابقاً: " + f.history.joinToString(" ← ") { it.text } + ")")
+            appendLine("- ${BackupSecretValues.text(f.text)}" + if (f.history.isEmpty()) "" else "  (سابقاً: " + f.history.joinToString(" ← ") { BackupSecretValues.text(it.text) } + ")")
         }
         appendLine("\n## المحادثات / Conversations (${sessions.size})")
-        sessions.forEach { s ->
+        masked(sessions).forEach { s ->
             appendLine("\n### ${s.title}")
             s.messages.forEach { m -> appendLine((if (m.role == "user") "**أنت:** " else "**Eagle:** ") + m.content.replace("\n", " ")) }
         }
@@ -116,7 +122,7 @@ object MemoryBackup {
         if (DeviceKey.lost || !facts.healthy() || ChatHistoryManager.unreadable || DeepMemory.summaries(context).damaged) return false
         val json = build(facts.toJson(), summaries, sessions)
             .put("projects", JSONArray().apply { org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
-                .forEach { put(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it)) } }).toString()
+                .forEach { put(BackupSecretValues.objectCopy(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it))) } }).toString()
         return writeVerified(context, tree, key, salt, json)
     }
 
