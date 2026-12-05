@@ -65,4 +65,13 @@ class ChatHistoryManagerTest {
         val merged = ChatHistoryManager.merge(mine, listOf(voiceNew, ChatSession("b", "B", emptyList(), 2)))
         assertEquals(listOf("a", "v", "b"), merged.map { it.id }); assertEquals(5L, merged[1].updatedAt)
     }
+
+    @Test fun screenSnapshotsCannotChangeTheStoredTrashDecision() {
+        val active = ChatSession("a", "Active", listOf(ChatMessage("user", "old", 1L)), 1)
+        val archived = active.copy(trashed = true)
+        val staleNewer = active.copy(messages = listOf(ChatMessage("user", "late", 8L)), updatedAt = 8)
+        assertEquals(staleNewer.copy(trashed = true),
+            ChatHistoryManager.merge(listOf(staleNewer), listOf(archived)).single())
+        assertFalse(ChatHistoryManager.merge(listOf(archived.copy(updatedAt = 8)), listOf(active)).single().trashed)
+    }
 }

@@ -24,13 +24,13 @@ Open means either not revalidated or not yet remediated. No row has independent 
 | EAG-004 | P1 | OPEN | Assess each screen-action freshness check at real dispatch time. |
 | EAG-005 | P1 | OPEN | Trace private-data boundaries in model context, web calls, attachments and fallback. |
 | EAG-006 | P2 | OPEN | Compare tool effects, operation receipts and independent read-back in UI and worker. |
-| EAG-007 | P2 | IMPLEMENTED (requires CI Lint proof) | API boundary and Compose state repaired; Lint is mandatory before APK build. See Batch 05. |
+| EAG-007 | P2 | TESTED on exact CI head | Required Lint succeeded with zero errors; 27 warnings remain. Requires independent review. |
 | EAG-008 | P2 | OPEN | Measure real coverage and assert failure semantics; test count alone is not evidence. |
 | EAG-009 | P1 | OPEN | Fault injection must retain usable prior backup. |
 | EAG-010 | P1 | OPEN | Fault injection across stores, rollback/reconcile, no partial-success claims. |
 | EAG-011 | P1 | TESTED locally; not independently verified | `SovereignMemory.kt:40–47` mutates the in-memory list first; `FactStore.kt:93–99` discards a failed write when confirming a disputed value. See regression evidence for the implementation commit. |
 | EAG-012 | P1 | TESTED locally (decode/import only) | See Batch 03. Review historical records already promoted and local v1 provenance separately. |
-| EAG-013 | P1 | OPEN | Prove trash isolation with restart, search/index rebuild and explicit restore. |
+| EAG-013 | P1 | TESTED locally (raw session retrieval, voice history and stale UI saves) | See Batch 06; derived memory is separate. |
 | EAG-014 | P1 | OPEN | Inventory actual stores and owner-approved backup scope; do not export task replay state. |
 | EAG-015 | P1 | OPEN | Audit secret handling on ingestion, history, restoration, output and outbound paths. |
 | EAG-016 | P1 | OPEN | Trace temporary chat artifacts across reset/stop and disk reload. |
@@ -102,3 +102,16 @@ For each change, record original and implementation SHA through this file's immu
 - `PhotoPreviewLoader.kt` declares API 29 on the private helper that directly calls the API 29 method. The only caller checks the runtime SDK before entering it; existing URI, timeout, cancellation, and failure behavior remain unchanged.
 - `ApprovedAvatarPortrait.kt` now uses remembered bitmap state with a coroutine keyed to the same context, with loading still off the UI thread and state published on return. Only the original approved asset identifiers are used; no asset or permissions changed.
 - `.github/workflows/minimal-core-apk.yml` runs Lint without the continue-on-error override, before assemble/upload; Lint and JUnit evidence are still uploaded with always(). Static workflow checks verified both old bypasses and the new gate order; this alone is not dynamic success. The local offline lint attempt was blocked before configuration by the missing AGP 8.7.3 marker. Require exact-head lint XML and job status before closing EAG-007. No test deleted or weakened; there is no Android phone or independent acceptance from this batch.
+
+
+## Exact CI receipt for Batch 05
+
+- At `c8a3cd54bdc24f0bfcca4d72fabce593e60acf72`, quality 47468977018 and build/unit 47468977100 passed. The job records Android Lint (required) succeeding before APK assembly/upload.
+- Lint archive 15910781983 matches GitHub's digest: **0 errors**, 27 warnings and 2 informational findings (two previous error IDs gone, no suppressions added). JUnit archive 15911325453 also matches: **1,227 pass**, zero failures/errors, one excluded live provider exam. This is not an authorization to distribute the debug APK.
+
+## Batch 06: keep trash out of conversation recall, EAG-013 (partial)
+
+- Original `c8a3cd54bdc24f0bfcca4d72fabce593e60acf72`: `DeepMemory.kt:133–145` ranked all sessions regardless of their trash flag; `VoiceCommandLog.kt:17–27` fed a recent trashed voice exchange back into context and automatically untrashed it on a new command; `ChatHistoryManager.kt:131–136` allowed a stale screen snapshot with a newer message timestamp to overwrite the stored trash/restore decision.
+- Filter trashed conversations before indexing; reloading persisted data retains the decision. New voice sessions use a separate ID when all previous voice sessions are trashed, without changing the discarded records. Ordinary foreground saves keep the on-disk trash flag; the newer message snapshot is still retained. Explicit trash/restore still uses the locked history update.
+- Same new tests, older code vs corrected code: 10 passed/3 failed then 13/13 passed in targeted JVM runs. `ConversationTrashTest.rebuildAfterReloadDoesNotRecallTrashedMessagesUntilExplicitRestore`, `VoiceCommandLogTest.newVoiceCommandsNeverResumeAnArchivedConversation`, and `ChatHistoryManagerTest.screenSnapshotsCannotChangeTheStoredTrashDecision`. This compiles the actual selection/serialization/merge/voice logic, not an Android UI or encrypted restart test.
+- Remaining: prove live Android workflow with storage and an independent review; trace summaries, facts derived before deletion, backups, and concurrent requests that already copied context. No retroactive purge or restoration of user data performed. Do not close EAG-013.

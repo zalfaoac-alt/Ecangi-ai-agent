@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.ecangi.agent.cleanv2.ChatHistoryManager
+import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.ActionPolicy
 import org.ecangi.agent.iaaa.AgentAnswer
@@ -130,9 +131,12 @@ object DeepMemory {
 
     private fun key(previous: List<ChatMessage>) = previous.first().timestamp.toString()
 
-    private fun pastConversations(context: Context, question: String, previous: List<ChatMessage>): List<String> {
+    private fun pastConversations(context: Context, question: String, previous: List<ChatMessage>): List<String> =
+        pastConversations(ChatHistoryManager.loadSessions(context), question, previous)
+
+    internal fun pastConversations(sessions: List<ChatSession>, question: String, previous: List<ChatMessage>): List<String> {
         val current = previous.map { it.timestamp }.toSet()
-        val rows = ChatHistoryManager.loadSessions(context).flatMap { session ->
+        val rows = sessions.filterNot { it.trashed }.flatMap { session ->
             session.messages.windowed(2, 1, partialWindows = true).filter { it[0].role == "user" && it[0].timestamp !in current }
                 .map { pair ->
                     val date = java.time.Instant.ofEpochMilli(pair[0].timestamp).atZone(java.time.ZoneId.systemDefault()).toLocalDate()

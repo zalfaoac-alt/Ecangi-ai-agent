@@ -128,10 +128,18 @@ object ChatHistoryManager {
         saveLocked(context, merge(sessions, loadLocked(context)))
     }
 
-    /** Pure: for the same id the newer copy wins (the screen's stale copy never undoes a newer save); disk-only ones are kept. */
+    /** Ordinary screen saves may update messages, never change an existing stored trash decision. */
     fun merge(mine: List<ChatSession>, onDisk: List<ChatSession>): List<ChatSession> {
         val disk = onDisk.associateBy { it.id }
-        val kept = mine.map { m -> disk[m.id]?.takeIf { it.updatedAt > m.updatedAt } ?: m }
+        val kept = mine.map { m ->
+            val stored = disk[m.id]
+            when {
+                stored == null -> m
+                stored.updatedAt > m.updatedAt -> stored
+                stored.trashed != m.trashed -> m.copy(trashed = stored.trashed)
+                else -> m
+            }
+        }
         return kept + onDisk.filter { d -> mine.none { it.id == d.id } }
     }
 

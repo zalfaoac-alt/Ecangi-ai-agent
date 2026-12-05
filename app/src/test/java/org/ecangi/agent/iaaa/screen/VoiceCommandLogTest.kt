@@ -24,4 +24,16 @@ class VoiceCommandLogTest {
         assertEquals(2, VoiceCommandLog.recent(s, now = 60_000).size)
         assertTrue(VoiceCommandLog.recent(s, now = 11 * 60_000L).isEmpty())
     }
+
+    @Test fun newVoiceCommandsNeverResumeAnArchivedConversation() {
+        val recorded = VoiceCommandLog.add(emptyList(), "old command", "old reply", 10)
+        val archived = recorded.single().copy(trashed = true)
+        assertTrue(VoiceCommandLog.recent(listOf(archived), now = 20).isEmpty())
+        val next = VoiceCommandLog.add(listOf(archived), "new command", "new reply", 20)
+        assertEquals(archived, next.single { it.id == archived.id })
+        assertEquals(listOf("new command", "new reply"), VoiceCommandLog.recent(next, now = 21).map { it.content })
+        val finalLog = VoiceCommandLog.add(next, "next command", "next reply", 30)
+        assertEquals(2, finalLog.size)
+        assertEquals(4, finalLog.single { !it.trashed }.messages.size)
+    }
 }
