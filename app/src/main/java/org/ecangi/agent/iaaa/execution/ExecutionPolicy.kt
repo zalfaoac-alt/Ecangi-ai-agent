@@ -24,9 +24,14 @@ object ExecutionPolicy {
         null -> null
     }
 
-    /** May run with nobody watching (WorkManager): reading public data only — anything that changes something waits for him. */
-    fun backgroundAllowed(tool: String): Boolean = levelOf(tool) == Level.READ &&
-        (CORE.containsKey(tool) || ActionGate.categoryOf(tool) == ActionGate.Category.READ)
+    // A read can be private, even when it causes no mutation. Enabling a new read tool never
+    // grants it background access automatically; its data sensitivity must be considered here.
+    private val BACKGROUND_PUBLIC_READS = setOf(
+        "web_search", "read_web_page", "arithmetic", "get_time", "youtube_video"
+    )
+
+    /** In WorkManager only explicitly allowlisted public-data and local utility reads may run. */
+    fun backgroundAllowed(tool: String): Boolean = tool in BACKGROUND_PUBLIC_READS && levelOf(tool) == Level.READ
 
     /** An approval of one outward/irreversible operation is good for this long, then he is asked again. */
     const val PER_OPERATION_VALID_MS = 30 * 60_000L

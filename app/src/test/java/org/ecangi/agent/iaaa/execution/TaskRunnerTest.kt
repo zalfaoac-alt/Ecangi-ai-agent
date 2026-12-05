@@ -65,6 +65,23 @@ class TaskRunnerTest {
         assertEquals(listOf("PLAN_READY", "QUEUE", "START", "STEP_DONE", "START", "ALL_DONE", "VERIFIED"), t.audit.map { it.event })
     }
 
+    @Test fun privateReadStepsCannotReachTheExecutorWhenUnattended() = runBlocking {
+        val privateTools = listOf("recall", "read_saved_file", "read_document", "project_list", "list_schedules")
+        for (tool in privateTools) {
+            val id = queued(tool)
+            val never: StepExecutor = { _, _ -> throw AssertionError("$tool reached the unattended executor") }
+            assertEquals(tool, Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "background", away, never))
+            assertEquals(tool, State.WAITING_FOR_APPROVAL, store.get(id)!!.state)
+            assertEquals(tool, 0, store.get(id)!!.current!!.attempts)
+            assertTrue(tool, TaskRunner.approve(store, id, now = 5))
+            assertEquals(tool, Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "background", away, never))
+            assertTrue(tool, TaskRunner.approve(store, id, now = 6))
+            TaskRunner.advance(store, id, "foreground", present, exec(false to "synthetic read, no data"))
+            assertEquals(tool, listOf(tool), calls.toList())
+            calls.clear()
+        }
+    }
+
     @Test fun aReversibleStepWaitsForOneApprovalPerTask() = runBlocking {
         val id = queued("save_to_file", "save_to_file")
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
