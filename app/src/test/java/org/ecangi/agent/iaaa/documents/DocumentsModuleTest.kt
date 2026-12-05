@@ -1,6 +1,10 @@
 package org.ecangi.agent.iaaa.documents
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.cleanv2.SessionToolApproval
+import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.governance.ActionGate
 import org.ecangi.agent.iaaa.modules.ModuleRisk
@@ -26,6 +30,20 @@ class DocumentsModuleTest {
         val preview = DocumentsModule.approvalPreview("create_document")!!.preview(args)
         assertEquals("ملاحظات (md)", preview.target)
         assertTrue(preview.text.contains("\"blocks\""))
+    }
+
+    @Test fun documentModuleDoesNotAuthorizeContentBeyondWhatTheDialogCanShow() = runBlocking {
+        val paragraph = org.json.JSONArray().put(JSONObject().put("type", "paragraph")
+            .put("text", "a".repeat(SessionToolApproval.PREVIEW_LIMIT) + " unique final words"))
+        val args = JSONObject().put("format", "md").put("title", "Fixture")
+            .put("content", JSONObject().put("blocks", paragraph))
+        val gate = SessionToolApproval(toolLookup = { DocumentsModule.approvalPreview(it) })
+        val result = async(start = CoroutineStart.UNDISPATCHED) {
+            gate.approved(NativeToolCall("fixture", "create_document", args.toString()), args)
+        }
+        gate.pending.value?.let { gate.decide(it.id, true) }
+        assertFalse(result.await())
+        assertNull(gate.pending.value)
     }
 
     @Test fun toolReportsProofOnlyAfterTheFileWasReopenedSuccessfully() = runBlocking {

@@ -41,7 +41,7 @@ Open means either not revalidated or not yet remediated. No row has independent 
 | EAG-021 | P1 | OPEN | Prove stop propagates to actual active effects across all engines. |
 | EAG-022 | P2 | OPEN | End-to-end scheduling receipt, denial and persisted result formats. |
 | EAG-023 | P1 | OPEN | Explicitly bind an action to the current applicable owner request. |
-| EAG-024 | P1 | OPEN | Show all affected targets and bind exactly previewed and permitted parameters before effect. |
+| EAG-024 | P1 | TESTED locally (foreground truncation only) | See Batch 02; consent is still open outside this gateway and for mutable targets. |
 
 ## EAG-001: signing migration acceptance conditions, not authorization to perform it
 
@@ -58,3 +58,11 @@ For each change, record original and implementation SHA through this file's immu
 - Added `SovereignMemoryTest.failedRememberIsNotReadOrPersistedOnTheNextWrite` and `FactStoreTest.confirmingCorrectionCannotSucceedWhenDeviceKeyIsUnavailable`. Injected a temporarily unavailable device key after seeding actual encrypted fixture data; assert original file bytes stay intact, live reads exclude a failed entry, and a later successful write does not resurrect it. For confirmation, check refusal and reopen the encrypted store.
 - Same test source and isolated compiler inputs: baseline **24 pass / 2 fail** on those exact new regressions; changed code **26/26 pass**. This is a targeted JVM run, not the full Gradle matrix and not an Android device or independent acceptance. Fixture logs use no user data.
 - Re-run the two suites on the batch commit using `gradle :app:testDebugUnitTest --tests '*SovereignMemoryTest' --tests '*FactStoreTest'`. CLI all-tests, Android key lifecycle, UI feedback on failure, and independent holdout are still NOT_TESTED for this commit. Do not close the finding until independently reviewed.
+
+
+## Batch 02: foreground approval preview completeness, EAG-024 (partial)
+
+- Original: Batch 01 at `8eaff2ee4810c8f91c4e53bc64d0860c46b4adda`. The preceding `SessionToolApproval.kt:35–44,58–76` clipped content but granted approval for the original arguments. `DocumentsModule.kt:75–81` also clipped before returning its own preview.
+- The real foreground approval gate refuses oversized previews/targets rather than letting the approval cover text it cannot show. The document module returns its full preview to that gate. Existing cancellation, exact argument binding, and per-card randomness remain; no other authorization is granted. Very long writes now require a smaller request or a future full-preview mechanism.
+- `SessionToolApprovalTest`: present baseline **10 pass / 3 fail**, patched **13/13** in identical isolated JVM harness against production session-gate source (outside full Gradle). The new cases deny clipped writes, deny incomplete affected-memory listings, deny oversized custom-module preview, and preserve approval at the exact visible boundary. `DocumentsModuleTest.documentModuleDoesNotAuthorizeContentBeyondWhatTheDialogCanShow` is added for full Gradle CI and remains NOT_TESTED here.
+- Remaining risk: voice and persisted tasks have separate authorization paths; no claim of unification, safeguarded live mutation of affected entries, exact capture on Android, or independent approval by Claude. EAG-024 remains open to further verification and remediation.

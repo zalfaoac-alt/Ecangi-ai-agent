@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -56,6 +57,53 @@ class SessionToolApprovalTest {
         val d = SessionToolApproval.describe(call("save_to_file"), JSONObject().put("filename", "x.txt").put("content", text))
         assertTrue(d.preview.endsWith("(7 more characters)"))
         assertEquals("x.txt", d.target)
+    }
+
+    @Test fun oversizedWriteCannotBeApprovedFromATruncatedPreview() = runBlocking {
+        val gate = SessionToolApproval()
+        for ((tool, field) in listOf("save_to_file" to "content", "remember" to "value")) {
+            val arguments = JSONObject().put(field, "a".repeat(SessionToolApproval.PREVIEW_LIMIT) + " unseen suffix")
+            val result = async(start = CoroutineStart.UNDISPATCHED) { gate.approved(call(tool), arguments) }
+            gate.pending.value?.let { gate.decide(it.id, true) }
+            assertFalse("Must refuse previews that omit part of the write", result.await())
+            assertNull(gate.pending.value)
+        }
+    }
+
+    @Test fun oversizedForgetPreviewCannotAuthorizeHidingTheAffectedEntries() = runBlocking {
+        val gate = SessionToolApproval(describeForget = { "a".repeat(SessionToolApproval.PREVIEW_LIMIT + 1) })
+        val result = async(start = CoroutineStart.UNDISPATCHED) {
+            gate.approved(call("forget"), JSONObject().put("key", "fixture"))
+        }
+        gate.pending.value?.let { gate.decide(it.id, true) }
+        assertFalse(result.await())
+        assertNull(gate.pending.value)
+    }
+
+    @Test fun oversizedModulePreviewDoesNotOpenAPartialApprovalCard() = runBlocking {
+        val module = object : org.ecangi.agent.iaaa.apps.ApprovalPreview {
+            override fun preview(arguments: JSONObject) =
+                org.ecangi.agent.iaaa.apps.PendingPreview("Fixture", arguments.getString("value"))
+        }
+        val gate = SessionToolApproval(toolLookup = { module })
+        val result = async(start = CoroutineStart.UNDISPATCHED) {
+            gate.approved(call("fixture_module"), JSONObject().put("value", "a".repeat(SessionToolApproval.PREVIEW_LIMIT + 1)))
+        }
+        gate.pending.value?.let { gate.decide(it.id, true) }
+        assertFalse(result.await())
+        assertNull(gate.pending.value)
+    }
+
+    @Test fun exactLimitIsFullyDisplayedAndRemainsApprovable() = runBlocking {
+        val gate = SessionToolApproval()
+        val text = "a".repeat(SessionToolApproval.PREVIEW_LIMIT - 1) + "Z"
+        val result = async(start = CoroutineStart.UNDISPATCHED) {
+            gate.approved(call("save_to_file"), JSONObject().put("filename", "fixture.txt").put("content", text))
+        }
+        val shown = checkNotNull(gate.pending.value)
+        assertEquals(text, shown.preview)
+        gate.decide(shown.id, true)
+        assertTrue(result.await())
     }
 
     @Test fun customPreviewReachesPendingApproval() = runBlocking {

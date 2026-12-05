@@ -74,11 +74,10 @@ class DocumentsModule internal constructor(private val files: DocumentFiles) : A
 
         fun approvalPreview(tool: String): ApprovalPreview? = if (tool == TOOL) object : ApprovalPreview {
             override fun preview(arguments: JSONObject): PendingPreview {
-                val title = arguments.optString("title").take(120)
-                val format = arguments.optString("format").take(12)
+                val title = arguments.optString("title")
+                val format = arguments.optString("format")
                 val content = arguments.optJSONObject("content")?.toString(2).orEmpty()
-                val suffix = if (content.length > 20_000) "\n… (${content.length - 20_000} حرفًا إضافيًا)" else ""
-                return PendingPreview("$title ($format)", content.take(20_000) + suffix)
+                return PendingPreview("$title ($format)", content)
             }
         } else null
     }

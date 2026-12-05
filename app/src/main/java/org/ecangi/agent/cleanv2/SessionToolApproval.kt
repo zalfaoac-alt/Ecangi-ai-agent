@@ -62,7 +62,17 @@ class SessionToolApproval(
         if (call.name !in APPROVABLE && preview == null) return false
         val before = arguments.toString()
         val forgetText = if (call.name == "forget") describeForget(arguments) else ""
-        val description = describe(call, arguments, forgetText, preview).copy(id = UUID.randomUUID().toString())
+        // The bounded preview helper can be used for display, but never for consenting to unseen content.
+        val fullBuiltIn = when (call.name) {
+            "save_to_file" -> arguments.optString("content")
+            "remember" -> arguments.optString("value")
+            "forget" -> forgetText
+            else -> ""
+        }
+        if (fullBuiltIn.length > PREVIEW_LIMIT) return false
+        val full = describe(call, arguments, forgetText, preview)
+        if (full.target.length > PREVIEW_LIMIT || full.preview.length > PREVIEW_LIMIT) return false
+        val description = full.copy(id = UUID.randomUUID().toString())
         val request = Waiting(description.id, CompletableDeferred())
         mutex.withLock {
             if (waiting.get() != null || before != arguments.toString()) return false
