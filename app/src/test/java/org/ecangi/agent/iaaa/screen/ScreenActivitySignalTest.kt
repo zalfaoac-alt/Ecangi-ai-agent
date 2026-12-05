@@ -37,4 +37,19 @@ class ScreenActivitySignalTest {
         assertEquals(Phase.ACTIVE, signal.state(3099)?.phase)
         assertNull(signal.state(3100))
     }
+    @Test fun abandonedSwipeCannotLeaveARecentCueOrClearNewerWork() {
+        val signal = ScreenActivitySignal()
+        val refused = signal.begin("fixture.app", ScreenActivitySignal.Operation.SWIPE, 0)
+        signal.abandon(refused)
+        assertNull(signal.state(5))
+        signal.finish(refused, 6)
+        assertNull(signal.state(7))
+
+        val old = signal.begin("fixture.app", ScreenActivitySignal.Operation.SWIPE, 10)
+        val latest = signal.begin("fixture.app", ScreenActivitySignal.Operation.READ, 15)
+        signal.abandon(old)
+        assertEquals(ScreenActivitySignal.Operation.READ, signal.state(20)?.operation)
+        signal.finish(latest, 21)
+        assertEquals(ScreenActivitySignal.Phase.RECENT, signal.state(22)?.phase)
+    }
 }

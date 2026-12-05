@@ -1,5 +1,13 @@
 package org.ecangi.agent.e2e
 
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import org.ecangi.agent.cleanv2.components.HomeVoiceClusterLayout
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -29,6 +37,22 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
         compose.onNodeWithTag("eagle-photo-workspace").performClick()
         compose.onNodeWithTag("eagle-photo-preview-pick").assertIsDisplayed()
     }
+    @Test fun narrowWorkspaceKeepsTheAvatarClearOfTheMicrophone() {
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                Box(Modifier.width(260.dp)) {
+                    HomeVoiceClusterLayout(
+                        portrait = { modifier -> Box(modifier.size(98.dp).testTag("fixture-portrait")) },
+                        microphone = { Box(Modifier.size(100.dp).testTag("fixture-microphone")) }
+                    )
+                }
+            }
+        }
+        val mic = compose.onNodeWithTag("fixture-microphone").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val portrait = compose.onNodeWithTag("fixture-portrait").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue("portrait must not cover the primary microphone", portrait.top >= mic.bottom)
+    }
+
     private fun assertMinimumTarget(target: SemanticsNodeInteraction) {
         val size = target.assertIsDisplayed().assertHasClickAction().fetchSemanticsNode().size
         val minPx = (48 * compose.activity.resources.displayMetrics.density).toInt()

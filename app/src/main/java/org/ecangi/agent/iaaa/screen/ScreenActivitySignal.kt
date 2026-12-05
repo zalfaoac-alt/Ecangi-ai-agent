@@ -2,7 +2,7 @@ package org.ecangi.agent.iaaa.screen
 
 /** Ephemeral, presentation-only: an activity marker is never evidence of a successful action. */
 internal class ScreenActivitySignal {
-    enum class Operation { READ, TAP, TYPE }
+    enum class Operation { READ, TAP, TYPE, SWIPE }
     enum class Phase { ACTIVE, RECENT }
     data class State(val operation: Operation, val phase: Phase, val expiresAt: Long)
     data class Lease internal constructor(val id: Long)
@@ -22,6 +22,10 @@ internal class ScreenActivitySignal {
         current = mark.takeIf { now < it.state.expiresAt }?.copy(
             state = mark.state.copy(phase = Phase.RECENT, expiresAt = now + 700)
         )
+    }
+
+    @Synchronized fun abandon(lease: Lease) {
+        if (current?.lease == lease) current = null
     }
 
     @Synchronized fun onWindow(app: String) {

@@ -49,7 +49,9 @@ internal fun ChatEmptyState(
         .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.eagle_visual_title), style = MaterialTheme.typography.headlineSmall, color = EaglePalette.Ink)
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        HomeVoiceClusterLayout(portrait = { modifier ->
+            ApprovedAvatarPortrait(modifier, listening = listening, playing = playing)
+        }) {
         Box(Modifier.size(100.dp).background(
             Brush.radialGradient(listOf(EaglePalette.Navy, EaglePalette.Panel, EaglePalette.Cyan.copy(alpha = .25f), EaglePalette.Navy)),
             CircleShape), contentAlignment = Alignment.Center) {
@@ -62,7 +64,6 @@ internal fun ChatEmptyState(
                     tint = EaglePalette.Ink, modifier = Modifier.size(41.dp))
             }
         }
-        ApprovedAvatarPortrait(Modifier.align(Alignment.CenterEnd), listening = listening, playing = playing)
         }
         Text(stringResource(if (playing) R.string.eagle_visual_speaking
             else if (listening) R.string.eagle_visual_listening
@@ -87,6 +88,25 @@ internal fun ChatEmptyState(
             border = androidx.compose.foundation.BorderStroke(1.dp, EaglePalette.Outline)) {
             LongTaskStatusButton(enabled = !approvalOpen, showRows = showSavedTasks && !approvalOpen && !tasksOpen,
                 onClick = { tasksOpen = true })
+        }
+    }
+}
+
+/** Keep the centered ring clear of the portrait even in narrow or large-text layouts. */
+@Composable
+internal fun HomeVoiceClusterLayout(portrait: @Composable (Modifier) -> Unit, microphone: @Composable () -> Unit) {
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        if (maxWidth >= 320.dp && fontScale <= 1.25f) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                microphone()
+                portrait(Modifier.align(Alignment.CenterEnd))
+            }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                microphone()
+                portrait(Modifier)
+            }
         }
     }
 }

@@ -19,6 +19,7 @@ UNIT_REQUIRED.update({
     ("org.ecangi.agent.iaaa.screen.ScreenActivitySignalTest", "switchingAppAndStoppingHideTheMarkerAndIgnoreLateFinish"),
     ("org.ecangi.agent.iaaa.screen.ScreenActivitySignalTest", "lateCompletionCannotEndNewWorkAndLostCallbackCannotKeepTheLightOn"),
     ("org.ecangi.agent.iaaa.screen.ScreenActivityLightTest", "aLightIsNeverInteractive"),
+    ("org.ecangi.agent.iaaa.screen.ScreenActivitySignalTest", "abandonedSwipeCannotLeaveARecentCueOrClearNewerWork"),
 })
 UNIT_REQUIRED.update({
     ("org.ecangi.agent.cleanv2.ApprovalVoiceNoticeTest", "pendingIsSpokenOnceAndClearStopsOnlyTheNotice"),
@@ -55,6 +56,7 @@ ANDROID_REQUIRED.add(("org.ecangi.agent.iaaa.execution.TaskDispatchAndroidTest",
 
 ANDROID_REQUIRED.update({
     ("org.ecangi.agent.e2e.EagleVisualHomeAcceptanceTest", "opensOnNavyWorkspaceWithRealVoiceAndPhotoEntryPoints"),
+    ("org.ecangi.agent.e2e.EagleVisualHomeAcceptanceTest", "narrowWorkspaceKeepsTheAvatarClearOfTheMicrophone"),
     ("org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest", "durableTaskCompletionAndActualToolResultAppearWithoutNotification"),
     ("org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest", "completedButUnverifiedWorkNeverFillsTheHomeProgressBar"),
 })

@@ -154,10 +154,19 @@ class EagleAccessibilityService : AccessibilityService() {
     fun swipe(x1: Int, y1: Int, x2: Int, y2: Int): Boolean =
         gesture(Path().apply { moveTo(x1.toFloat(), y1.toFloat()); lineTo(x2.toFloat(), y2.toFloat()) }, 300)
 
-    private fun gesture(path: Path, durationMs: Long): Boolean = runCatching {
-        dispatchGesture(GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, durationMs)).build(), null, null)
-    }.getOrDefault(false)
+    private fun gesture(path: Path, durationMs: Long): Boolean {
+        val light = activityLight
+        val app = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull().orEmpty()
+        val lease = light?.begin(app, ScreenActivitySignal.Operation.SWIPE)
+        val callback = if (lease == null) null else object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) { light?.finish(lease) }
+            override fun onCancelled(gestureDescription: GestureDescription?) { light?.abandon(lease) }
+        }
+        return runCatching {
+            dispatchGesture(GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0, durationMs)).build(), callback, null)
+        }.getOrDefault(false).also { accepted -> if (!accepted) light?.abandon(lease) }
+    }
 
     /** Caller holds the snapshot monitor and Android's main thread up to dispatch. */
     private fun validatedCurrentNode(target: ScreenElement, typing: Boolean): AccessibilityNodeInfo? {

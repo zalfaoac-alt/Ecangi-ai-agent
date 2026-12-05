@@ -43,6 +43,12 @@ internal class ScreenActivityLight(private val context: Context) {
         }
     }
 
+    fun abandon(lease: ScreenActivitySignal.Lease?) {
+        lease ?: return
+        signal.abandon(lease)
+        refresh()
+    }
+
     fun windowChanged(app: String) { signal.onWindow(app); refresh() }
 
     /** The actual foreground package is checked by the service on window transitions. */
@@ -87,6 +93,7 @@ internal class ScreenActivityLight(private val context: Context) {
             ScreenActivitySignal.Operation.READ -> R.string.eagle_screen_activity_read
             ScreenActivitySignal.Operation.TAP -> R.string.eagle_screen_activity_tap
             ScreenActivitySignal.Operation.TYPE -> R.string.eagle_screen_activity_type
+            ScreenActivitySignal.Operation.SWIPE -> R.string.eagle_screen_activity_swipe
         })
         main.postDelayed(draw, (state.expiresAt - now).coerceAtLeast(1))
     }
