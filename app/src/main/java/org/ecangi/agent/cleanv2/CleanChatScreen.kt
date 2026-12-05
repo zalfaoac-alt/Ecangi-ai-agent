@@ -56,9 +56,9 @@ fun CleanChatScreen() {
     val initialSessions = remember(context) { ChatHistoryManager.loadSessions(context) }
     var sessions by remember(context) { mutableStateOf(initialSessions) }
     var currentSessionId by remember(context) { mutableStateOf(
-        initialSessions.firstOrNull()?.id ?: UUID.randomUUID().toString()) }
+        ChatHistoryManager.startupSession(initialSessions)?.id ?: UUID.randomUUID().toString()) }
     var messages by remember(context) { mutableStateOf(
-        initialSessions.firstOrNull()?.messages ?: emptyList<ChatMessage>()) }
+        ChatHistoryManager.startupSession(initialSessions)?.messages ?: emptyList<ChatMessage>()) }
     var input by remember { mutableStateOf("") }
     var selectedAttachment by remember { mutableStateOf<String?>(null) }
     var failedSend by remember { mutableStateOf<SendPlan.Failed?>(null) }
@@ -267,7 +267,7 @@ fun CleanChatScreen() {
         }
     }
     if (showHistory) HistoryDialog(
-        sessions = sessions, onChanged = { sessions = it },
+        sessions = sessions, activeRequest = currentSessionId.takeIf { busy }, onChanged = { sessions = it; if (it.any { chat -> chat.id == currentSessionId && chat.trashed }) openChat(UUID.randomUUID().toString(), emptyList()) },
         onSelect = { chosen ->
             if (!busy) { openChat(chosen.id, chosen.messages); showHistory = false }
         },

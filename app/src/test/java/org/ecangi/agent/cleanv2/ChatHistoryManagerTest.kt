@@ -74,4 +74,47 @@ class ChatHistoryManagerTest {
             ChatHistoryManager.merge(listOf(staleNewer), listOf(archived)).single())
         assertFalse(ChatHistoryManager.merge(listOf(archived.copy(updatedAt = 8)), listOf(active)).single().trashed)
     }
+
+    @Test fun explicitTrashAndRestoreSurviveEncryptedReloadAndStaleMessageSaves() {
+        val file = java.io.File.createTempFile("eagle-trash", ".json")
+        val previous = java.io.File(file.path + ".prev")
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val deviceKey = org.ecangi.agent.iaaa.deepmemory.DeviceKey
+        val secure = org.ecangi.agent.iaaa.deepmemory.SecureJson
+        try {
+            deviceKey.override = { key }
+            fun read() = ChatHistoryManager.deserialize(secure.text(file)!!)
+            fun save(rows: List<ChatSession>): Boolean {
+                secure.write(file, ChatHistoryManager.serialize(rows)); return true
+            }
+            val active = ChatSession("s", "Title", listOf(ChatMessage("user", "Original", 100)), 100)
+            assertTrue(save(listOf(active)))
+            val trashed = ChatHistoryManager.commitTrashDecision(active, true, ::read, ::save)!!
+            assertTrue(trashed.trashed); assertEquals(1L, trashed.trashRevision)
+            assertTrue(read().single().trashed)
+            assertNull(ChatHistoryManager.startupSession(read()))
+            val stale = active.copy(messages = active.messages + ChatMessage("assistant", "Later", 200), updatedAt = 200)
+            save(ChatHistoryManager.merge(listOf(stale), read()))
+            assertTrue(read().single().trashed); assertEquals("Later", read().single().messages.last().content)
+            val restored = ChatHistoryManager.commitTrashDecision(trashed, false, ::read, ::save)!!
+            assertFalse(restored.trashed); assertEquals(2L, restored.trashRevision)
+            val oldTrashedScreen = trashed.copy(updatedAt = 300, messages = restored.messages)
+            save(ChatHistoryManager.merge(listOf(oldTrashedScreen), read()))
+            assertEquals(2L, read().single().trashRevision); assertFalse(read().single().trashed)
+            assertEquals("s", ChatHistoryManager.startupSession(read())?.id)
+            assertNull(ChatHistoryManager.commitTrashDecision(active, true, ::read, ::save)) // same flag, obsolete UI decision
+            assertTrue(org.ecangi.agent.iaaa.deepmemory.MemoryCrypto.isSealed(file.readBytes()))
+        } finally {
+            deviceKey.override = null
+            file.delete(); previous.delete(); java.io.File(file.path + ".tmp").delete()
+        }
+    }
+
+    @Test fun anUnwrittenOrUnreadableTrashDecisionDoesNotGetReportedAsSaved() {
+        val active = ChatSession("s", "Title", emptyList(), 5)
+        assertNull(ChatHistoryManager.commitTrashDecision(active, true, { listOf(active) }, { false }))
+        // A writer that reports success but can't verify the new generation must not update the screen.
+        assertNull(ChatHistoryManager.commitTrashDecision(active, true, { listOf(active) }, { true }))
+        assertNull(ChatHistoryManager.commitTrashDecision(active, true, { emptyList() }, { error("must not write") }))
+    }
 }

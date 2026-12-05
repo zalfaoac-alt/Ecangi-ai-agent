@@ -15,7 +15,9 @@ data class ChatSession(
     val messages: List<ChatMessage>,
     val updatedAt: Long,
     /** In the owner's chat trash: hidden from the list, never deleted, restorable. */
-    val trashed: Boolean = false
+    val trashed: Boolean = false,
+    /** Monotonic revision of the last committed owner decision, independent of message time. */
+    val trashRevision: Long = 0
 )
 
 object ChatHistoryManager {
@@ -23,6 +25,8 @@ object ChatHistoryManager {
     /** AtomicFile.openRead deletes an unfinished ".new" file, so a background read (memory search, backup)
      *  must never run while the chat screen is writing: both go through this lock. */
     private val fileLock = Any()
+
+    internal fun startupSession(sessions: List<ChatSession>): ChatSession? = sessions.firstOrNull { !it.trashed }
 
     internal fun titleFor(messages: List<ChatMessage>): String {
         val first = messages.firstOrNull { it.role == "user" }?.content?.trim().orEmpty()
@@ -48,7 +52,8 @@ object ChatHistoryManager {
                 }
             }
             put(JSONObject().put("id", session.id).put("title", session.title)
-                .put("messages", messages).put("updatedAt", session.updatedAt).put("trashed", session.trashed))
+                .put("messages", messages).put("updatedAt", session.updatedAt).put("trashed", session.trashed)
+                .put("trashRevision", session.trashRevision))
         }
     }.toString()
 
@@ -67,7 +72,8 @@ object ChatHistoryManager {
                     if (msg.isNull("attachment")) null else msg.getString("attachment"))
             }.filter { it.role == "user" || it.role == "assistant" }
             ChatSession(row.getString("id"), row.getString("title"),
-                messages, row.optLong("updatedAt", System.currentTimeMillis()), row.optBoolean("trashed"))
+                messages, row.optLong("updatedAt", System.currentTimeMillis()), row.optBoolean("trashed"),
+                row.optLong("trashRevision", 0).coerceAtLeast(0))
         }.sortedByDescending { it.updatedAt }
     }
 
@@ -136,11 +142,28 @@ object ChatHistoryManager {
             when {
                 stored == null -> m
                 stored.updatedAt > m.updatedAt -> stored
-                stored.trashed != m.trashed -> m.copy(trashed = stored.trashed)
-                else -> m
+                else -> m.copy(trashed = stored.trashed, trashRevision = stored.trashRevision)
             }
         }
         return kept + onDisk.filter { d -> mine.none { it.id == d.id } }
+    }
+
+    /** An explicit owner decision, serialized against all normal/chat/voice saves. */
+    fun setTrashed(context: Context, shown: ChatSession, trashed: Boolean): ChatSession? = synchronized(fileLock) {
+        commitTrashDecision(shown, trashed, { loadLocked(context) }, { saveLocked(context, it) })
+    }
+
+    internal fun commitTrashDecision(shown: ChatSession, trashed: Boolean, read: () -> List<ChatSession>,
+        write: (List<ChatSession>) -> Boolean): ChatSession? {
+        val before = read()
+        val old = before.firstOrNull { it.id == shown.id } ?: return null
+        // A stale dialog (including trash → restore → trash) cannot silently reverse a newer decision.
+        if (old.trashed != shown.trashed || old.trashRevision != shown.trashRevision) return null
+        if (old.trashed == trashed) return old
+        if (old.trashRevision == Long.MAX_VALUE) return null
+        val decided = old.copy(trashed = trashed, trashRevision = old.trashRevision + 1)
+        if (!write(before.map { if (it.id == old.id) decided else it })) return null
+        return read().singleOrNull { it.id == decided.id && it.trashed == trashed && it.trashRevision == decided.trashRevision }
     }
 
     /** Read, change and write as one step (used by restore), so no save from the screen slips in between. */

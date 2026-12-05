@@ -31,13 +31,22 @@ fun HistoryDialog(
     sessions: List<ChatSession>,
     onSelect: (ChatSession) -> Unit,
     onDismiss: () -> Unit,
-    onChanged: (List<ChatSession>) -> Unit = {}
+    onChanged: (List<ChatSession>) -> Unit = {},
+    activeRequest: String? = null
 ) {
     val context = LocalContext.current.applicationContext
     var query by remember { mutableStateOf("") }
     var trash by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<String?>(null) }
     var newTitle by remember { mutableStateOf("") }
+    var saveError by remember { mutableStateOf(false) }
+    fun moveToTrash(shown: ChatSession, toTrash: Boolean) {
+        val saved = runCatching { ChatHistoryManager.setTrashed(context, shown, toTrash) }.getOrNull()
+        saveError = saved == null
+        if (saved != null) onChanged(sessions.map {
+            if (it.id == saved.id) it.copy(trashed = saved.trashed, trashRevision = saved.trashRevision) else it
+        })
+    }
     fun change(id: String, edit: (ChatSession) -> ChatSession) {
         // Only the chat that was edited is written: newer messages of other chats on disk are never overwritten.
         runCatching { ChatHistoryManager.update(context) { saved -> saved.map { if (it.id == id) edit(it) else it } } }
@@ -49,6 +58,7 @@ fun HistoryDialog(
         title = { Text(if (trash) "سلة المحادثات" else "المحادثات السابقة") },
         text = {
             Column {
+                if (saveError) Text("تعذّر تأكيد حفظ قرار السلة. افتح السجل مجددًا وحاول مرة أخرى.", color = MaterialTheme.colorScheme.error)
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("ابحث في المحادثات / Search") })
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
@@ -70,7 +80,7 @@ fun HistoryDialog(
                                     Text(historySubtitle(session), style = MaterialTheme.typography.bodySmall)
                                     Row {
                                         if (!trash) TextButton(onClick = { renaming = session.id; newTitle = session.title }) { Text("إعادة تسمية") }
-                                        TextButton(onClick = { change(session.id) { it.copy(trashed = !trash) } }) {
+                                        TextButton(enabled = session.id != activeRequest, onClick = { moveToTrash(session, !trash) }) {
                                             Text(if (trash) "استرجاع" else "إلى السلة")
                                         }
                                     }
