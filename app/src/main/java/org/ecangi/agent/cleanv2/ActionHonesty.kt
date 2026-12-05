@@ -114,11 +114,7 @@ object ActionHonesty {
         Status.FAILED -> when (lang) {
             "ar" -> "✗ لم يتمّ «${i.tool}» — ${i.reason}"; "fr" -> "✗ « ${i.tool} » n'a pas abouti — ${i.reason}"
             else -> "✗ «${i.tool}» did not succeed — ${i.reason}" }
-        Status.UNCONFIRMED -> when (lang) {
-            "ar" -> "? لم أتمكن من التحقق من نتيجة «${i.tool}». تحقّق من مكان الصور قبل إعادة المحاولة."
-            "fr" -> "? Résultat de « ${i.tool} » non confirmé. Vérifiez l’emplacement avant de réessayer."
-            else -> "? «${i.tool}» outcome unconfirmed: ${i.reason}. Check the destination before retrying."
-        }
+        Status.UNCONFIRMED -> unconfirmedAction(i, lang)
         Status.PARTIAL -> when (lang) {
             "ar" -> "◐ «${i.tool}» تمّ جزئياً فقط — ${i.reason}"; "fr" -> "◐ « ${i.tool} » partiellement — ${i.reason}"
             else -> "◐ «${i.tool}» only partly done — ${i.reason}" }
@@ -126,6 +122,19 @@ object ActionHonesty {
             "ar" -> "? «${i.tool}» نُفّذ بلا خطأ، لكن لا دليل مستقلاً على النتيجة — تحقّق بنفسك."
             "fr" -> "? « ${i.tool} » exécuté sans erreur, mais sans preuve du résultat — vérifiez."
             else -> "? «${i.tool}» ran without an error, but there is no independent proof of the result — please check." }
+    }
+
+    private fun unconfirmedAction(i: Item, lang: String): String {
+        val context = when (i.tool) {
+            "photos_move" -> listOf("مكان الصور", "l’emplacement", "the destination")
+            "remind_at", "schedule_daily", "cancel_schedule" -> listOf("الجدول", "la planification", "the schedule")
+            else -> listOf("النتيجة", "le résultat", "the result")
+        }
+        return when (lang) {
+            "ar" -> "? لم أتمكن من التحقق من نتيجة «${i.tool}». تحقّق من ${context[0]} قبل إعادة المحاولة."
+            "fr" -> "? Résultat de « ${i.tool} » non confirmé. Vérifiez ${context[1]} avant de réessayer."
+            else -> "? «${i.tool}» outcome unconfirmed: ${i.reason}. Check ${context[2]} before retrying."
+        }
     }
 
     /** Re-audit R-T5-02: the model's wording stays visible (nothing is silently rewritten) but is marked as unchecked. */

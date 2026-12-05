@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.execution
 
 import org.ecangi.agent.iaaa.governance.ActionGate
 import org.json.JSONObject
+import org.ecangi.agent.iaaa.schedule.ScheduleReceipt
 import org.ecangi.agent.iaaa.photos.PhotoMoveReceipt
 
 /**
@@ -21,7 +22,7 @@ object StepVerifier {
 
     private val FAILURE_CODES = Regex("^(?:UNKNOWN_TOOL|FORBIDDEN|INVALID_ARGUMENT_JSON|APPROVAL_REQUIRED_OR_DENIED|MODULE_DISABLED|TOOL_FAILED|DUPLICATE_READ_CALL)")
 
-    fun verify(tool: String, success: Boolean, output: String): Verdict {
+    fun verify(tool: String, success: Boolean, output: String, arguments: JSONObject? = null): Verdict {
         val out = output.trim()
         if (!success || FAILURE_CODES.containsMatchIn(out)) return Verdict(false, "the tool reported a failure: ${out.take(80)}")
         if (out.isEmpty()) return Verdict(false, "the tool returned nothing")
@@ -36,6 +37,13 @@ object StepVerifier {
             // Audit T5-004: the tool reads the file back after writing it.
             "save_to_file" -> if (json?.optBoolean("saved") == true && json.optBoolean("readBack") && json.optLong("bytes") > 0) ok("file saved and read back")
                 else Verdict(false, "no confirmation that the file was saved and read back")
+            "remind_at", "schedule_daily", "cancel_schedule" -> when {
+                json?.has("error") == true || json?.opt("ok") == false -> Verdict(false, "the schedule tool reported a failure")
+                ScheduleReceipt.matches(tool, json, arguments) -> ok("matching local schedule state confirmed; device delivery not verified")
+                arguments == null && ScheduleReceipt.hasLocalState(tool, json) ->
+                    Verdict(Status.EXECUTED, "local schedule recorded; requested arguments and delivery not independently verified")
+                else -> Verdict(Status.UNCONFIRMED, "the requested schedule change was not confirmed on disk")
+            }
             "photos_move" -> photoMove(json)
             "create_document" -> if (proves(tool, json)) ok("document saved and checked")
                 else Verdict(false, "no confirmation of a saved and verified document")
@@ -73,8 +81,6 @@ object StepVerifier {
 
     /** Tools whose own output carries the record they created or changed (the proof). */
     private fun proves(tool: String, j: JSONObject?): Boolean = j != null && when (tool) {
-        "remind_at", "schedule_daily" -> j.optString("id").isNotBlank()
-        "cancel_schedule" -> j.optBoolean("cancelled") || j.optString("id").isNotBlank() && j.optBoolean("ok")
         "project_update" -> j.optBoolean("saved") || j.optString("project").isNotBlank() && j.optBoolean("ok")
         "create_document" -> !j.has("error") && j.optBoolean("ok", true) &&
             j.opt("saved") == true && j.opt("verified") == true

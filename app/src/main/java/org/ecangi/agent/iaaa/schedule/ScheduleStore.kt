@@ -64,8 +64,10 @@ class ScheduleStore(private val file: File) {
     fun all(): List<Entry> = synchronized(LOCK) { read() }
     fun get(id: String): Entry? = synchronized(LOCK) { read().firstOrNull { it.id == id } }
 
-    fun add(daily: Boolean, time: String, text: String): Entry = synchronized(LOCK) {
-        Entry(UUID.randomUUID().toString().take(8), daily, time, text.trim()).also { write(read() + it) }
+    fun add(daily: Boolean, time: String, text: String, days: String = ""): Entry = synchronized(LOCK) {
+        val entries = read()
+        val id = generateSequence { UUID.randomUUID().toString().take(8) }.first { id -> entries.none { it.id == id } }
+        Entry(id, daily, time, text.trim(), days = days).also { write(entries + it) }
     }
 
     fun update(id: String, change: (Entry) -> Entry): Entry? = synchronized(LOCK) {
@@ -74,6 +76,14 @@ class ScheduleStore(private val file: File) {
         val n = change(e)
         write(list.map { if (it.id == id) n else it })
         n
+    }
+
+    /** Check the current file itself, not recovery from an earlier version. Keep concurrent edits out while registering. */
+    internal fun confirmAndRegister(expected: Entry, register: (Entry) -> Unit) = synchronized(LOCK) {
+        val array = JSONArray(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes()))
+        val stored = (0 until array.length()).map { decode(array.getJSONObject(it)) }.singleOrNull { it.id == expected.id }
+        check(stored == expected) { "Schedule write could not be read back" }
+        register(expected)
     }
 
     /** Sealed with the phone's key (reminder texts are private); a missing key keeps the file untouched. */

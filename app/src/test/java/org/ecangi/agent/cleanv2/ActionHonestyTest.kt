@@ -26,7 +26,15 @@ class ActionHonestyTest {
     }
 
     @Test fun provenActionsAddNothing() {
-        assertNull(ActionHonesty.footer(listOf(savedOk, reminder), "تمّ الحفظ وضبط التذكير", "ar"))
+        assertNull(ActionHonesty.footer(listOf(savedOk), "تمّ الحفظ", "ar"))
+    }
+
+    @Test fun aLegacyReminderIdDoesNotProveTheScheduleOrItsDelivery() {
+        val check = ActionHonesty.check(listOf(savedOk, reminder), "Saved and scheduled.", "en", asked = true)!!
+        assertTrue(check.outcomeUnconfirmed)
+        assertTrue(check.text.contains("remind_at"))
+        assertTrue(check.text.contains("Check the schedule before retrying"))
+        assertFalse(check.text.contains("Check the destination"))
     }
 
     @Test fun verifiedDocumentsBackSaveClaimsButDoNotBackSharingClaims() {

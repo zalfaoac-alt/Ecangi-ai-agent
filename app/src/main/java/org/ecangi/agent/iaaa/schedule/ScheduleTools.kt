@@ -32,23 +32,24 @@ class ScheduleTools(private val context: Context) {
             """{"type":"object","properties":{"when":{"type":"string"},"text":{"type":"string"}},"required":["when","text"]}""") { a ->
             val at = runCatching { LocalDateTime.parse(a.optString("when").trim()) }.getOrNull()
                 ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "when must look like 2026-12-03T09:30")
+            if (at.second != 0 || at.nano != 0) return@tool ScreenPolicy.error("INVALID_ARGUMENT", "use a minute-aligned reminder time")
+            val text = (a.opt("text") as? String)?.trim().orEmpty()
+            if (text.isEmpty()) return@tool ScreenPolicy.error("INVALID_ARGUMENT", "reminder text is missing")
             if (!at.isAfter(LocalDateTime.now())) return@tool ScreenPolicy.error("INVALID_ARGUMENT", "that time has passed")
-            val e = store.add(false, at.toString().take(16), a.optString("text"))
-            ScheduledWorker.plan(context, e)
-            JSONObject().put("reminder", e.id).put("at", e.time).toString()
+            val s = store
+            val e = s.add(false, at.toString(), text)
+            ScheduleReceipt.persisted("remind_at", s, e) { ScheduledWorker.plan(context, it) }.toString()
         },
         tool("schedule_daily", true, "Every day (or only on some week days, e.g. days \"mon,thu\") at HH:MM, run the owner's " +
             "instruction (weather and dollar rate, job alerts) and notify him the answer.",
             """{"type":"object","properties":{"time":{"type":"string"},"instruction":{"type":"string"},"days":{"type":"string"}},"required":["time","instruction"]}""") { a ->
-            ScheduleStore.timeOfDay(a.optString("time")) ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "time must be HH:MM")
-            val instruction = a.optString("instruction").trim()
+            val time = ScheduleStore.timeOfDay(a.optString("time"))?.takeIf { it.second == 0 && it.nano == 0 } ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "time must be HH:MM")
+            val instruction = (a.opt("instruction") as? String)?.trim().orEmpty()
             if (instruction.isEmpty()) return@tool ScreenPolicy.error("INVALID_ARGUMENT", "instruction is missing")
-            val days = ScheduleStore.parseDays(a.optString("days"))
-            if (a.optString("days").isNotBlank() && days.isEmpty())  // never silently turn "some days" into "every day"
-                return@tool ScreenPolicy.error("INVALID_ARGUMENT", "days not understood; use e.g. mon,thu")
-            val e = store.add(true, a.optString("time").trim(), instruction).let { n -> if (days.isEmpty()) n else store.update(n.id) { it.copy(days = days) } ?: n }
-            ScheduledWorker.plan(context, e)
-            JSONObject().put("daily_task", e.id).put("time", e.time).put("days", e.days.ifEmpty { "every day" }).toString()
+            val days = ScheduleReceipt.requestedDays(a) ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "days not understood; use e.g. mon,thu")
+            val s = store
+            val e = s.add(true, time.toString(), instruction, days)
+            ScheduleReceipt.persisted("schedule_daily", s, e) { ScheduledWorker.plan(context, it) }.toString()
         },
         tool("list_schedules", false, "List the owner's reminders and daily tasks (with the last result of each daily task).",
             """{"type":"object","properties":{}}""") { _ ->
@@ -56,9 +57,9 @@ class ScheduleTools(private val context: Context) {
         },
         tool("cancel_schedule", true, "Switch off one reminder or daily task by its id (it is kept, not deleted).",
             """{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}""") { a ->
-            val e = store.update(a.optString("id")) { it.copy(enabled = false) } ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "unknown id")
-            ScheduledWorker.plan(context, e)
-            JSONObject().put("switched_off", e.id).toString()
+            val s = store
+            val e = s.update(a.optString("id")) { it.copy(enabled = false) } ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "unknown id")
+            ScheduleReceipt.persisted("cancel_schedule", s, e) { ScheduledWorker.plan(context, it) }.toString()
         }
     )
 }

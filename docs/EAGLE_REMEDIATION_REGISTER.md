@@ -14,12 +14,12 @@ Compared baseline against [91383b2](https://github.com/zalfaoac-alt/Ecangi-ai-ag
 
 ## Findings
 
-Open means either not revalidated or not yet remediated. No row has independent acceptance.
+Open means either not revalidated or not yet remediated. No row is fully closed. Scoped independent reports are cited separately; see the latest batch for scope and SHA.
 
 | ID | Priority | Status | Baseline evidence or proof required |
 |---|---|---|---|
 | EAG-001 | P0 | CONFIRMED; NO-GO | `app/build.gradle.kts:29`: actual verified v2 APK certificate matched a PrivateKeyEntry present in the public source. Owner approval required before migration. |
-| EAG-002 | P1 | CONFIRMED | `IAAACore.kt:292–293`: completion inferred from no exception except for one special-case tool; classify explicit typed results before success. |
+| EAG-002 | P1 | PARTIAL; CI-tested explicit failures | `IAAACore.kt:292–293`: completion inferred from no exception except for one special-case tool; classify explicit typed results before success. |
 | EAG-003 | P1 | OPEN | Classify and trace all actual call paths; include screen, local mutations, sensitive reads, outbound data. |
 | EAG-004 | P1 | OPEN | Assess each screen-action freshness check at real dispatch time. |
 | EAG-005 | P1 | OPEN | Trace private-data boundaries in model context, web calls, attachments and fallback. |
@@ -28,19 +28,19 @@ Open means either not revalidated or not yet remediated. No row has independent 
 | EAG-008 | P2 | OPEN | Measure real coverage and assert failure semantics; test count alone is not evidence. |
 | EAG-009 | P1 | OPEN | Fault injection must retain usable prior backup. |
 | EAG-010 | P1 | OPEN | Fault injection across stores, rollback/reconcile, no partial-success claims. |
-| EAG-011 | P1 | TESTED locally after audit rejection; independent acceptance pending | See Batch 07: retain the committed in-session view on a failed save and show an explicit failure. |
+| EAG-011 | P1 | INDEPENDENT SCOPED PASS; UI NOT_TESTED | See Batch 07: retain the committed in-session view on a failed save and show an explicit failure. |
 | EAG-012 | P1 | TESTED locally (decode/import only) | See Batch 03. Review historical records already promoted and local v1 provenance separately. |
-| EAG-013 | P1 | TESTED locally (raw session retrieval, voice history and stale UI saves) | See Batch 06; derived memory is separate. |
+| EAG-013 | P1 | PARTIAL; old independent tests still fail; new explicit path needs review | See Batch 06; derived memory is separate. |
 | EAG-014 | P1 | OPEN | Inventory actual stores and owner-approved backup scope; do not export task replay state. |
 | EAG-015 | P1 | OPEN | Audit secret handling on ingestion, history, restoration, output and outbound paths. |
 | EAG-016 | P1 | OPEN | Trace temporary chat artifacts across reset/stop and disk reload. |
 | EAG-017 | P1 | OPEN | Entailment/contradiction benchmark with independent held-out evidence. |
 | EAG-018 | P1 | OPEN | Non-numeric, temporal and source-authority evidence tests. |
 | EAG-019 | P1 | OPEN | Goal acceptance must be derived from the original requested effect, not a valid-looking tool response. |
-| EAG-020 | P1 | OPEN | Crash-window and resume fault tests; no repeat on uncertain external effects. |
+| EAG-020 | P1 | PARTIAL; CI-tested persistent pause/uncertain effect | Crash-window and resume fault tests; no repeat on uncertain external effects. |
 | EAG-021 | P1 | OPEN | Prove stop propagates to actual active effects across all engines. |
-| EAG-022 | P2 | OPEN | End-to-end scheduling receipt, denial and persisted result formats. |
-| EAG-023 | P1 | TESTED locally (cross-turn phone-tool gate only) | See Batch 04; the legacy alarm follow-up is not a linked approval. |
+| EAG-022 | P2 | PARTIAL; local record verification tests | End-to-end scheduling receipt, denial and persisted result formats. |
+| EAG-023 | P1 | PARTIAL; exact alarm arguments tested; one-shot approval open | See Batch 04; the legacy alarm follow-up is not a linked approval. |
 | EAG-024 | P1 | TESTED locally (foreground truncation only) | See Batch 02; consent is still open outside this gateway and for mutable targets. |
 
 ## EAG-001: signing migration acceptance conditions, not authorization to perform it
@@ -173,3 +173,13 @@ For each change, record original and implementation SHA through this file's immu
 - The native tool checks the exact numeric time and explicitly quoted label for direct commands and an eligible follow-up. A bare affirmative inherits only the immediately preceding owner order's parsed arguments, and a time-only correction preserves its explicitly authorized label. Unrecognized/compound orders, unrequested labels, extra conditions, and non-matching times are denied before sending an Android intent. The tool no longer suggests that the clock always asks for confirmation; it may save immediately.
 - Focused JVM suite, same test sources: 22 passed and 4 failed on parent, 26/26 on the patch, 0 skipped. The added cases exercise direct and affirmative paths, Arabic/English/French numeric times, quoted labels, and rejection of unsupported scope. The Android instrumentation case `AlarmAuthorizationAcceptanceTest.onlyTheAuthorizedClockIntentLeavesTheNativeTool` uses the actual native tool and records intents without launching Clock; not run here.
 - This is a strict grammar, not general language understanding. Unrecognized forms must be restated; no dates or recurring behavior are inferred. This patch does not introduce pending one-shot approval for the legacy affirmative, confirm an alarm record in a Clock app, or change timers and other intents. Independent audit, Android execution evidence and release remain open.
+
+## Batch 13: prove local schedule changes without claiming delivery (EAG-022)
+
+- Parent `d4d392390f9df344534cdfaa1e10c37c234a8da6`. `ScheduleTools.kt` previously emitted three incompatible identifier-only formats, while `StepVerifier.kt` trusted some non-read-back identifier/status combinations. A recurring entry could be written before its selected days in a separate update.
+- `ScheduleStore.add` now saves time, text and weekdays in one sealed replacement. `ScheduleStore.confirmAndRegister` checks the entire exact row from the current file under its lock (never the recovery copy) before calling the existing Android scheduler. The tool refuses invalid weekday selectors, including mixes of known and unknown codes, rather than broadening the schedule.
+- `ScheduleReceipt` returns a versioned receipt for the same operation, with read-back time, weekdays and instruction digest for creation, and a read-back disabled target ID for cancellation. `TaskRunner` supplies the immutable original arguments to the verifier. No configuration, displayed output, callback return or local read-back proves Android execution or notification delivery. [Android AlarmManager documentation](https://developer.android.com/develop/background-work/services/alarms).
+- Scope: this does not close EAG-022. Independent Android testing must cover permission/exact-alarm fallback, midnight/timezone changes, reboot/Doze, and late periodic work after cancellation. Registration errors after the write are not safe evidence that nothing happened. No real alarms/notifications were issued for these tests.
+- Prior EAG-023 head: quality run 47503813218 passed; unit/build run 47503813212 attempt 1 stopped before tests when Maven returned HTTP 429, not a confirmed code failure. Locally the 6 unmodified tests from auditor tree `743a05f` (blob `bedf161b51b01a58b4183891e2a39dfdd2d09f5f`) and 26 focused phone/gate tests passed on `d4d3923` (32/32 versus 25 pass, 7 fail on parent). No approval or installation of APK.
+- Latest audit reconciliation: EAG-011 code and memory-store failure cases independently pass in reported scope on `4e9602ce`, real UI not tested (audit 47502736960). EAG-013 old merge-only tests remain failing; use the explicit trash/restore entry point on `b6955c3` and independently verify encrypted reload and real UI. EAG-002 code is not merely CONFIRMED (see Batch 08); EAG-020 is not untouched (see Batch 10). Neither is closed. EAG-020 quality 47502212612 and build/units 47502212597 passed; EAG-013 quality 47502534038 and build/units 47502534026 passed. These workflows did not prove Android UI.
+- Local evidence: 63/63 JVM tests incl. scheduling, task runner and answer reconciliation; zero skipped. The same legacy-ID regression failed on the unchanged parent (57 pass, 1 fail across the shared tests). Five new receipt-specific tests also passed (exact time/text/days, wrong or disabled target, partial weekday selector, stale and corrupted primary file). Tests exercised actual Kotlin store/read-back and verifier; the Android worker was not used. Local full Gradle stopped at offline project setup (AGP 8.7.3 unavailable), before any tests.

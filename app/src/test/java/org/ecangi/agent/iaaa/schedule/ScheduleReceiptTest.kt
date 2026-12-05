@@ -1,0 +1,84 @@
+package org.ecangi.agent.iaaa.schedule
+
+import org.ecangi.agent.iaaa.execution.StepVerifier
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class ScheduleReceiptTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    @Test fun repeatingScheduleAndInstructionAreReadBackBeforeRegistration() {
+        val file = File(tmp.root, "schedules.json")
+        val store = ScheduleStore(file)
+        val entry = store.add(true, "07:30", "Private test text", "1,4")
+        var registered = 0
+        val out = ScheduleReceipt.persisted("schedule_daily", store, entry) {
+            assertEquals(entry, ScheduleStore(file).get(it.id))
+            registered++
+        }
+        val args = JSONObject("""{"time":"7:30","instruction":"Private test text","days":"mon,jeu"}""")
+        fun verify(a: JSONObject?) = StepVerifier.verify("schedule_daily", true, out.toString(), a).status
+        assertEquals(1, registered)
+        assertFalse(out.has("instruction"))
+        assertFalse(out.getBoolean("delivery_verified"))
+        assertEquals(StepVerifier.Status.VERIFIED, verify(args))
+        assertEquals(StepVerifier.Status.EXECUTED, verify(null))
+        listOf("time" to "07:31", "days" to "mon,fri", "instruction" to "Wrong text").forEach { (key, value) ->
+            assertEquals(StepVerifier.Status.UNCONFIRMED, verify(JSONObject(args.toString()).put(key, value)))
+        }
+    }
+
+    @Test fun onlyTheRequestedDisabledIdVerifiesAndALegacyIdAloneCannotVerify() {
+        val store = ScheduleStore(File(tmp.root, "schedules.json"))
+        val entry = store.add(false, "2050-05-24T12:00", "Test entry")
+        val disabled = store.update(entry.id) { it.copy(enabled = false) }!!
+        val out = ScheduleReceipt.persisted("cancel_schedule", store, disabled) { assertFalse(it.enabled) }.toString()
+        assertTrue(StepVerifier.verify("cancel_schedule", true, out, JSONObject().put("id", entry.id)).verified)
+        assertFalse(StepVerifier.verify("cancel_schedule", true, out, JSONObject().put("id", "different")).verified)
+        assertFalse(StepVerifier.verify("schedule_daily", true, """{"id":"legacy"}""").verified)
+        assertFalse(StepVerifier.verify("cancel_schedule", true, """{"cancelled":true}""").verified)
+    }
+
+    @Test fun failedOrReplacedReadbackDoesNotRegisterAStaleSchedule() {
+        val store = ScheduleStore(File(tmp.root, "schedules.json"))
+        val entry = store.add(false, "2050-05-24T12:00", "Test entry")
+        store.update(entry.id) { it.copy(enabled = false) }
+        var registered = false
+        assertThrows(IllegalStateException::class.java) {
+            ScheduleReceipt.persisted("remind_at", store, entry) { registered = true }
+        }
+        assertFalse(registered)
+    }
+
+    @Test fun previousGoodDataCannotValidateACorruptedPrimaryFile() {
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(128) }.generateKey()
+        org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = { key }
+        try {
+            val file = File(tmp.root, "schedules.json")
+            val store = ScheduleStore(file)
+            val entry = store.add(false, "2050-05-24T12:00", "Test entry")
+            store.add(false, "2050-05-24T13:00", "Another entry") // backs up the first entry
+            file.writeBytes(file.readBytes().also { it[it.lastIndex] = (it.last().toInt() xor 1).toByte() })
+            assertEquals(entry, store.get(entry.id)) // normal reads can recover the previous data
+            var registered = false
+            assertThrows(org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged::class.java) {
+                ScheduleReceipt.persisted("remind_at", store, entry) { registered = true }
+            }
+            assertFalse(registered)
+        } finally { org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = null }
+    }
+
+    @Test fun unknownDaysAreNotDroppedFromPartlyUnderstoodSchedules() {
+        fun days(text: String) = ScheduleReceipt.requestedDays(JSONObject().put("days", text))
+        assertEquals("1,4", days("الاثنين، jeudi"))
+        assertEquals("1,2,3,4,5", days("jours de semaine"))
+        assertEquals("", days(""))
+        assertNull(days("mon,error"))
+        assertNull(days("monopoly"))
+        assertNull(days("mon,"))
+    }
+}

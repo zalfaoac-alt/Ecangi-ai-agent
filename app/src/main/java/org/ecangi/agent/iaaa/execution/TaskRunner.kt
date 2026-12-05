@@ -46,8 +46,9 @@ object TaskRunner {
         } ?: return Outcome.NOTHING
         val attempts = started.current!!.attempts
 
+        val arguments = runCatching { JSONObject(step.args) }.getOrDefault(JSONObject())
         val (success, output) = try {
-            executor(step.tool, runCatching { JSONObject(step.args) }.getOrDefault(JSONObject()))
+            executor(step.tool, arguments)
         } catch (e: kotlinx.coroutines.CancellationException) {
             // Stopped mid-step: a reading step is simply taken again; a step that changes something may already have
             // acted, so it is marked "outcome unknown" and never repeated on its own (he checks and decides).
@@ -55,7 +56,7 @@ object TaskRunner {
             throw e
         } catch (e: Exception) { false to "TOOL_FAILED:${e.javaClass.simpleName}: ${e.message.orEmpty()}" }
 
-        val verdict = StepVerifier.verify(step.tool, success, output)
+        val verdict = StepVerifier.verify(step.tool, success, output, runCatching { JSONObject(step.args) }.getOrNull())
         if (verdict.status == StepVerifier.Status.UNCONFIRMED) {
             interrupted(store, id, step, workerId, verdict.reason)
             return Outcome.UNKNOWN
