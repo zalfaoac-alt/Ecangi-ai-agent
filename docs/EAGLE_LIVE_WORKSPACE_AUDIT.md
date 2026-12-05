@@ -67,3 +67,7 @@ The scheduler no longer silently opens a previous generation if the current task
 ### Foreground approval identity
 
 The pending card is identified by a random local request token, separate from the model tool-call identifier. A callback from a previous card cannot approve a new decision even if the model identifier is identical. The UI resets its card on the local token; the gate also checks that the tool arguments have not changed and clears cancelled requests. Tests drive the real gate with synthetic local arguments. This does not change the other approval channels, the amount of content a preview can render, or the audio controller; do not infer universal or spoken approval from this change.
+
+### Microphone ownership before spoken cues
+
+The overlay's existing microphone pause is now protected separately by dictation and active Talk mode. Stopping dictation cannot resume overlay capture while Talk still holds it, including when a tool is waiting for consent. A delayed callback from an obsolete recognizer is ignored, and reconnecting the existing overlay applies any outstanding hold. This adds no permission, no speech output, no release authorization or live-provider change. The policy tests check ownership and the established 500 ms settling delay with a deterministic clock. Real microphone and speaker behavior on the owner's device remains an acceptance check.

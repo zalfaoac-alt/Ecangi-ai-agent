@@ -3,7 +3,6 @@ package org.ecangi.agent.cleanv2
 import android.content.Context
 import android.speech.SpeechRecognizer
 import android.widget.Toast
-import org.ecangi.agent.iaaa.screen.EagleAccessibilityService
 import org.ecangi.agent.R
 
 /** Main-thread only. Each recognition attempt owns its recognizer and callback token. */
@@ -15,6 +14,7 @@ class VoiceInputSession(private val context: Context, private val stop: StopCont
     private var recognizer: ContinuousRecognizer? = null
 
     /** Dictation without a time limit: every piece of speech goes to [onResult]; it ends only on stop(). */
+    private val micHold = Any()
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     fun start(onActive: (Boolean) -> Unit, onResult: (String) -> Unit, onError: (Int) -> Unit, onSpeaking: (Boolean) -> Unit = {}) {
@@ -27,19 +27,25 @@ class VoiceInputSession(private val context: Context, private val stop: StopCont
             Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show()
             return
         }
-        val session = ContinuousRecognizer(context, onResult, { code ->
-            stop.remove("voice")
-            recognizer = null
-            EagleAccessibilityService.instance?.pauseFloatingMic(false)
-            onActive(false)
-            onError(code)
-        }, onSpeaking = onSpeaking)
+        lateinit var session: ContinuousRecognizer
+        session = ContinuousRecognizer(context, { text ->
+            if (recognizer === session) onResult(text)
+        }, { code ->
+            // An old recognizer's callback cannot release the current session's protection.
+            if (recognizer === session) {
+                stop.remove("voice")
+                recognizer = null
+                FloatingMicOwnership.release(micHold)
+                onActive(false)
+                onError(code)
+            }
+        }, onSpeaking = { speaking -> if (recognizer === session) onSpeaking(speaking) })
         recognizer = session
         stop.register("voice") { stop(); onActive(false) }
         onActive(true)
         // The floating microphone gives the recognizer back first; starting at once would find it busy.
-        if (EagleAccessibilityService.instance?.pauseFloatingMic(true) == true)
-            main.postDelayed({ if (recognizer === session) session.start() }, 500)
+        val wait = FloatingMicOwnership.hold(micHold)
+        if (wait > 0L) main.postDelayed({ if (recognizer === session) session.start() }, wait)
         else session.start()
     }
 
@@ -47,7 +53,6 @@ class VoiceInputSession(private val context: Context, private val stop: StopCont
         stop.remove("voice")
         val old = recognizer
         recognizer = null
-        old?.stop()
-        if (old != null) EagleAccessibilityService.instance?.pauseFloatingMic(false)
+        try { old?.stop() } finally { FloatingMicOwnership.release(micHold) }
     }
 }

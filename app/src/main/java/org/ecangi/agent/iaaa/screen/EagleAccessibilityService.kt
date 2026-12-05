@@ -42,6 +42,7 @@ class EagleAccessibilityService : AccessibilityService() {
         // for screen control, so the Screen module is switched on with it; the owner can still turn it off.
         runCatching { ModuleRegistry.forApp(applicationContext).setEnabled(ScreenModule.ID, true, confirmed = true) }
         overlay = EagleOverlay(this).also { it.show() }
+        org.ecangi.agent.cleanv2.FloatingMicOwnership.overlayConnected()
     }
 
     /** Called on the main thread by the chat's dictation. */

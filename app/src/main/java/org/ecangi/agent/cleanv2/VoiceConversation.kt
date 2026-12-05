@@ -23,8 +23,11 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
     /** Talking over Eagle stops it at once; stopping the voice hands the turn back to him (listen again). */
     private val barge = BargeIn { context?.let { CallPath.end(it, tts) }; tts.stop() }
 
-    /** One microphone user at a time: the floating microphone steps aside for the whole talk. */
-    private fun floating(paused: Boolean) { org.ecangi.agent.iaaa.screen.EagleAccessibilityService.instance?.pauseFloatingMic(paused) }
+    // The conversation keeps its own hold between capture and speech, including while approval waits.
+    private val micHold = Any()
+    private fun floating(paused: Boolean) {
+        if (paused) FloatingMicOwnership.hold(micHold) else FloatingMicOwnership.release(micHold)
+    }
 
     fun start(listen: () -> Unit) { active = true; floating(true); stop.register("talk") { end() }; listen() }
 
@@ -50,7 +53,7 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
     /** After each answer: read it aloud, then listen again (a failed voice ends the conversation). */
     fun answered(text: String, listen: () -> Unit, onFail: () -> Unit) {
         if (!active) return
-        floating(true)   // dictation just ended and gave it back; keep it aside while Eagle talks
+        floating(true)   // Idempotent; a dictation end does not release the conversation's hold.
         if (tts.outputMuted.value) { listen(); return }
         context?.let { CallPath.begin(it, tts) }
         tts.speak(speakable(text), onStart = {
