@@ -13,8 +13,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import org.ecangi.agent.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -119,7 +121,7 @@ fun BackgroundTaskInputs(
     }
     Column {
         FlowRow {
-            TextButton(onClick = { panelOpen = true }) { Text("المهام الخلفية (${incompleteTasks(tasks).size})") }
+            TextButton(onClick = { panelOpen = true }) { Text(stringResource(R.string.eagle_chat_background_count, incompleteTasks(tasks).size)) }
             if (showLongTaskEntry) LongTaskStatusButton(enabled = !approvalDialogOpen, onClick = { longTasksOpen = true })
             taskAccessory()
         }
@@ -157,7 +159,7 @@ fun BackgroundTasksPanel(
     var stopMessage by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("المهام الخلفية") },
+        title = { Text(stringResource(R.string.eagle_chat_background_title)) },
         text = {
             Column {
                 if (stopMessage != null) Text(stopMessage!!, color = MaterialTheme.colorScheme.primary)

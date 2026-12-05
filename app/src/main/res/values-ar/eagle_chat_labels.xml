@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eagle_chat_attach">إرفاق صورة أو ملف PDF</string>
+    <string name="eagle_chat_hint">اكتب إلى إيجل…</string>
+    <string name="eagle_chat_stop">إيقاف الرد</string>
+    <string name="eagle_chat_dictate">إدخال صوتي</string>
+    <string name="eagle_chat_stop_listening">إيقاف الاستماع</string>
+    <string name="eagle_chat_send">إرسال</string>
+    <string name="eagle_chat_background_create">تشغيل في الخلفية</string>
+    <string name="eagle_chat_verify_notice">قد يخطئ إيجل. تحقّق من المعلومات المهمة.</string>
+    <string name="eagle_chat_background_count">المهام الخلفية (%1$d)</string>
+    <string name="eagle_chat_background_title">المهام الخلفية</string>
+    <string name="eagle_chat_long_title">المهام الطويلة</string>
+    <string name="eagle_chat_long_unavailable">المهام الطويلة · غير متاحة</string>
+    <string name="eagle_chat_long_summary">المهام الطويلة · %1$s</string>
+    <string name="eagle_chat_long_approval">بانتظار الموافقة: %1$d</string>
+    <string name="eagle_chat_long_verify">تحتاج إلى تحقق: %1$d</string>
+    <string name="eagle_chat_long_active">جارية أو في قائمة الانتظار: %1$d</string>
+    <string name="eagle_chat_long_finished">انتهت: %1$d</string>
+</resources>

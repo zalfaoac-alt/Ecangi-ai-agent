@@ -42,7 +42,7 @@ class BackgroundTaskEndToEndTest : InstrumentationBase() {
         }
         awaitText(lines)
         editor.assertTextEquals(lines)
-        val create = compose.onNodeWithText("مهمة خلفية")
+        val create = compose.onNodeWithText(compose.activity.getString(org.ecangi.agent.R.string.eagle_chat_background_create))
         create.assertIsDisplayed().assertIsEnabled()
         EmulatorEvidence.capture("01_three_line_plan_entered")
         create.performClick()

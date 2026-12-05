@@ -6,11 +6,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.unit.dp
+import org.ecangi.agent.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
@@ -138,15 +140,15 @@ internal fun LongTaskStatusButton(enabled: Boolean, showRows: Boolean = false, o
     }
     val summary = tasks?.let(::longTaskStatus)?.let {
         when {
-            it.approvals > 0 -> "${it.approvals} تنتظر الإذن"
-            it.uncertain > 0 -> "${it.uncertain} تحتاج تحققًا"
-            it.active > 0 -> "${it.active} جارية أو بالدور"
-            it.results > 0 -> "${it.results} منتهية"
+            it.approvals > 0 -> stringResource(R.string.eagle_chat_long_approval, it.approvals)
+            it.uncertain > 0 -> stringResource(R.string.eagle_chat_long_verify, it.uncertain)
+            it.active > 0 -> stringResource(R.string.eagle_chat_long_active, it.active)
+            it.results > 0 -> stringResource(R.string.eagle_chat_long_finished, it.results)
             else -> null
         }
     }
-    val label = if (unavailable) "المهام الطويلة · غير متاحة"
-        else if (summary != null) "المهام الطويلة · $summary" else "المهام الطويلة"
+    val label = if (unavailable) stringResource(R.string.eagle_chat_long_unavailable)
+        else if (summary != null) stringResource(R.string.eagle_chat_long_summary, summary) else stringResource(R.string.eagle_chat_long_title)
     val entry: @Composable () -> Unit = {
         TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.testTag("eagle-long-task-status")) {
             Text(label)
@@ -226,7 +228,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
         refresh(); busy = false
     }
 
-    AlertDialog(onDismissRequest = onClose, modifier = Modifier.testTag("eagle-long-task-dialog"), title = { Text("المهام الطويلة") },
+    AlertDialog(onDismissRequest = onClose, modifier = Modifier.testTag("eagle-long-task-dialog"), title = { Text(stringResource(R.string.eagle_chat_long_title)) },
         text = {
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
                 problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }

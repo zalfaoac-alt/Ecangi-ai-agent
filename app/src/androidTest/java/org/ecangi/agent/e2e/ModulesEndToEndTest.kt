@@ -114,7 +114,7 @@ class ModulesEndToEndTest : InstrumentationBase() {
         EmulatorEvidence.capture("05_module_state_after_recreate")
         compose.onNodeWithText("إغلاق").performClick()
         compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("المهام الخلفية", substring = true).performClick()
+        compose.onNodeWithText(compose.activity.getString(org.ecangi.agent.R.string.eagle_chat_background_title), substring = true).performClick()
         awaitText(unique)
         awaitText("المهام المكتملة")
         EmulatorEvidence.capture("06_completed_task_after_recreate")

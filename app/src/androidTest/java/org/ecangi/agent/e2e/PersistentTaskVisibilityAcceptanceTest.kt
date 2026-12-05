@@ -52,7 +52,7 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
         ))
         try {
             requireNotNull(store.apply(task.id, TaskMachine.Event.QUEUE))
-            awaitContains("جارية أو بالدور")
+            awaitContains(context.getString(R.string.eagle_chat_long_active, 1))
             compose.onNodeWithTag("eagle-long-task-status").assertIsDisplayed()
             awaitContains(goal)
             compose.onNodeWithTag("eagle-home-task-list").assertIsDisplayed()
@@ -65,7 +65,7 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
                 true to tool.execute(input)
             }
             assertEquals(TaskRunner.Outcome.COMPLETED, outcome)
-            awaitContains("منتهية")
+            awaitContains(context.getString(R.string.eagle_chat_long_finished, 1))
             awaitContains(context.getString(R.string.eagle_home_task_progress, 1, 1))
             compose.onNodeWithText(context.getString(R.string.eagle_home_task_verified)).assertIsDisplayed()
             EmulatorEvidence.capture("home_task_verified_progress")
@@ -79,7 +79,7 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
             EmulatorEvidence.capture("persistent_task_real_receipt")
             // A destroyed screen must unregister cleanly; the rebuilt screen reads the same stored result.
             compose.activityRule.scenario.recreate()
-            awaitContains("منتهية")
+            awaitContains(context.getString(R.string.eagle_chat_long_finished, 1))
             compose.onNodeWithTag("eagle-long-task-status").performClick()
             awaitContains(goal)
             compose.onNodeWithTag("eagle-long-task-receipt").assertDoesNotExist()

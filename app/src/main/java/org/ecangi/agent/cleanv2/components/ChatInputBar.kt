@@ -11,9 +11,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import org.ecangi.agent.R
 
 internal fun showVoiceInput(input: String): Boolean = input.isBlank()
 internal fun showBackgroundTaskButton(input: String, busy: Boolean) = !busy && input.isNotBlank()
@@ -47,13 +49,13 @@ fun ChatInputBar(
                 colors = IconButtonDefaults.iconButtonColors(
                     contentColor = EaglePalette.Subtle, disabledContentColor = EaglePalette.Subtle.copy(alpha = .38f)
                 )
-            ) { Icon(Icons.Default.AttachFile, contentDescription = "Attach image or PDF") }
+            ) { Icon(Icons.Default.AttachFile, contentDescription = stringResource(R.string.eagle_chat_attach)) }
 
             OutlinedTextField(
                 value = input,
                 onValueChange = onInputChange,
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Message Eagle...") },
+                placeholder = { Text(stringResource(R.string.eagle_chat_hint)) },
                 // What you type follows its own language: Arabic from the right, other languages from the left.
                 textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
                 maxLines = 5,
@@ -68,7 +70,7 @@ fun ChatInputBar(
             Spacer(Modifier.width(8.dp))
             if (busy) {
                 IconButton(onClick = onStop, modifier = Modifier.padding(bottom = 4.dp)) {
-                    Icon(Icons.Default.Stop, contentDescription = "Stop response")
+                    Icon(Icons.Default.Stop, contentDescription = stringResource(R.string.eagle_chat_stop))
                 }
             } else if (showVoiceInput(input) && !listening && attachment == null) {
                 // 🗣 voice conversation: speak, Eagle answers aloud and listens again (tap again to end).
@@ -80,13 +82,13 @@ fun ChatInputBar(
                     enabled = !busy,
                     modifier = Modifier.padding(bottom = 4.dp)
                 ) {
-                    Icon(Icons.Default.Mic, contentDescription = "Voice input",
+                    Icon(Icons.Default.Mic, contentDescription = stringResource(R.string.eagle_chat_dictate),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 // While dictating: the red microphone stops listening; nothing is sent until the owner presses Send.
                 if (listening) IconButton(onClick = onVoice, modifier = Modifier.padding(bottom = 4.dp)) {
-                    Icon(Icons.Default.Mic, contentDescription = "Stop listening", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Default.Mic, contentDescription = stringResource(R.string.eagle_chat_stop_listening), tint = MaterialTheme.colorScheme.error)
                 }
                 if (input.isNotBlank() || attachment != null) IconButton(
                     onClick = onSend,
@@ -102,15 +104,15 @@ fun ChatInputBar(
                         color = MaterialTheme.colorScheme.surface,
                         strokeWidth = 2.dp
                     )
-                    else Icon(Icons.Default.ArrowUpward, contentDescription = "Send")
+                    else Icon(Icons.Default.ArrowUpward, contentDescription = stringResource(R.string.eagle_chat_send))
                 }
             }
         }
         if (showBackgroundTaskButton(input, busy)) TextButton(onClick = onBackgroundTask) {
-            Text("مهمة خلفية")
+            Text(stringResource(R.string.eagle_chat_background_create))
         }
         Text(
-            "Eagle can make mistakes. Check important info.",
+            stringResource(R.string.eagle_chat_verify_notice),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),

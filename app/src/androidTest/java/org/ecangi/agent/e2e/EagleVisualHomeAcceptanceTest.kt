@@ -1,6 +1,12 @@
 package org.ecangi.agent.e2e
 
+import android.content.res.Configuration
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import java.util.Locale
+import org.ecangi.agent.cleanv2.components.ChatInputBar
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,6 +43,36 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
         compose.onNodeWithTag("eagle-photo-workspace").performClick()
         compose.onNodeWithTag("eagle-photo-preview-pick").assertIsDisplayed()
     }
+    @Test fun composerActionsAndSafetyNoticeFollowTheScreenLocale() {
+        data class Example(val tag: String, val action: String, val hint: String, val notice: String)
+        val examples = listOf(
+            Example("en", "Run in background", "Message Eagle...", "Eagle can make mistakes. Check important info."),
+            Example("ar", "تشغيل في الخلفية", "اكتب إلى إيجل…", "قد يخطئ إيجل. تحقّق من المعلومات المهمة."),
+            Example("fr", "Exécuter en arrière-plan", "Écrire à Eagle…", "Eagle peut se tromper. Vérifiez les informations importantes.")
+        )
+        var draft by mutableStateOf("")
+        var selected by mutableStateOf(examples.first())
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                val context = compose.activity
+                val config = Configuration(context.resources.configuration).apply {
+                    setLocale(Locale.forLanguageTag(selected.tag))
+                }
+                val localized = context.createConfigurationContext(config)
+                CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides config) {
+                    ChatInputBar(draft, { draft = it }, false, {}, {}, {}, {})
+                }
+            }
+        }
+        examples.forEach { example ->
+            compose.runOnIdle { selected = example; draft = "" }
+            compose.onNodeWithText(example.hint).assertIsDisplayed()
+            compose.onNodeWithText(example.notice).assertIsDisplayed()
+            compose.runOnIdle { draft = "seed" }
+            compose.onNode(hasText(example.action) and hasClickAction()).assertIsDisplayed()
+        }
+    }
+
     @Test fun narrowWorkspaceKeepsTheAvatarClearOfTheMicrophone() {
         compose.runOnUiThread {
             compose.activity.setContent {

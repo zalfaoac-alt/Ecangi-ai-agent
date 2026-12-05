@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eagle_chat_attach">Joindre une image ou un PDF</string>
+    <string name="eagle_chat_hint">Écrire à Eagle…</string>
+    <string name="eagle_chat_stop">Arrêter la réponse</string>
+    <string name="eagle_chat_dictate">Saisie vocale</string>
+    <string name="eagle_chat_stop_listening">Arrêter l’écoute</string>
+    <string name="eagle_chat_send">Envoyer</string>
+    <string name="eagle_chat_background_create">Exécuter en arrière-plan</string>
+    <string name="eagle_chat_verify_notice">Eagle peut se tromper. Vérifiez les informations importantes.</string>
+    <string name="eagle_chat_background_count">Tâches en arrière-plan (%1$d)</string>
+    <string name="eagle_chat_background_title">Tâches en arrière-plan</string>
+    <string name="eagle_chat_long_title">Tâches longues</string>
+    <string name="eagle_chat_long_unavailable">Tâches longues · indisponibles</string>
+    <string name="eagle_chat_long_summary">Tâches longues · %1$s</string>
+    <string name="eagle_chat_long_approval">En attente de validation : %1$d</string>
+    <string name="eagle_chat_long_verify">À vérifier : %1$d</string>
+    <string name="eagle_chat_long_active">En cours ou en attente : %1$d</string>
+    <string name="eagle_chat_long_finished">Terminées : %1$d</string>
+</resources>

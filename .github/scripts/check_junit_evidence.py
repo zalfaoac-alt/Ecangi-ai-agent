@@ -57,6 +57,7 @@ ANDROID_REQUIRED.add(("org.ecangi.agent.iaaa.execution.TaskDispatchAndroidTest",
 ANDROID_REQUIRED.update({
     ("org.ecangi.agent.e2e.EagleVisualHomeAcceptanceTest", "opensOnNavyWorkspaceWithRealVoiceAndPhotoEntryPoints"),
     ("org.ecangi.agent.e2e.EagleVisualHomeAcceptanceTest", "narrowWorkspaceKeepsTheAvatarClearOfTheMicrophone"),
+    ("org.ecangi.agent.e2e.EagleVisualHomeAcceptanceTest", "composerActionsAndSafetyNoticeFollowTheScreenLocale"),
     ("org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest", "durableTaskCompletionAndActualToolResultAppearWithoutNotification"),
     ("org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest", "completedButUnverifiedWorkNeverFillsTheHomeProgressBar"),
 })
