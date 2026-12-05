@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.phone.PhoneActionTools
 import org.ecangi.agent.iaaa.phone.PhoneIntents
+import org.ecangi.agent.iaaa.phone.PendingAlarm
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -17,6 +18,42 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class AlarmAuthorizationAcceptanceTest {
+    @org.junit.Before fun noOffer() = PendingAlarm.clear()
+
+    /** EAG-023: an alarm without an exact time becomes ONE offer; one plain yes sends it once; a second yes sends nothing. */
+    @Test fun aPendingOfferIsBoundToItsTimeAndLabelAndSpentOnce() = runBlocking {
+        val sent = mutableListOf<Intent>()
+        val context = object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
+            override fun startActivity(intent: Intent) { sent.add(Intent(intent)) }
+        }
+        val alarm = PhoneActionTools(context).all.single { it.definition.name == "set_alarm" }
+        val vague = "نبهني بكرا الصبح عشان الدوا"
+        val offered = JSONObject().put("time", "07:00").put("label", "الدوا")
+        fun code(out: String) = JSONObject(out).getJSONObject("error").getString("code")
+        withContext(PhoneIntents.Owner(vague)) { assertEquals("CONFIRMATION_REQUIRED", code(alarm.execute(offered))) }
+        assertTrue("an offer sends nothing", sent.isEmpty())
+        withContext(PhoneIntents.Owner("نعم", vague)) {
+            assertEquals("PERMISSION_DENIED", code(alarm.execute(JSONObject().put("time", "08:00").put("label", "الدوا"))))
+            assertEquals("PERMISSION_DENIED", code(alarm.execute(JSONObject().put("time", "07:00"))))
+        }
+        assertTrue(sent.isEmpty())
+        withContext(PhoneIntents.Owner("نعم", vague)) { assertEquals("alarm 7:00", JSONObject(alarm.execute(offered)).getString("opened")) }
+        assertEquals(1, sent.size)
+        assertEquals("الدوا", sent.single().getStringExtra(AlarmClock.EXTRA_MESSAGE))
+        for (again in listOf("نعم", "yes", "تمام")) withContext(PhoneIntents.Owner(again, vague)) {
+            assertEquals("PERMISSION_DENIED", code(alarm.execute(offered)))
+        }
+        assertEquals("a repeated yes sends nothing", 1, sent.size)
+        withContext(PhoneIntents.Owner(vague)) { assertEquals("CONFIRMATION_REQUIRED", code(alarm.execute(offered))) }
+        withContext(PhoneIntents.Owner("نعم", "شو الطقس بكرا؟")) { assertEquals("PERMISSION_DENIED", code(alarm.execute(offered))) }
+        withContext(PhoneIntents.Owner("نعم بس خليه الساعة 8", vague)) { assertEquals("PERMISSION_DENIED", code(alarm.execute(offered))) }
+        assertEquals(1, sent.size)
+        withContext(PhoneIntents.Owner("نبهني الساعة 7")) {
+            assertEquals("a new explicit order for the same time is not blocked", "alarm 7:00", JSONObject(alarm.execute(JSONObject().put("time", "07:00"))).getString("opened"))
+        }
+        assertEquals(2, sent.size)
+    }
+
     @Test fun onlyTheAuthorizedClockIntentLeavesTheNativeTool() = runBlocking {
         val sent = mutableListOf<Intent>()
         val context = object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {

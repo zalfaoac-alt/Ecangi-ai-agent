@@ -215,6 +215,8 @@ object PhoneIntents {
     /** The clock app can save immediately. Bind every argument before sending its intent. */
     internal fun alarmArgumentsAllowed(owner: Owner?, time: String?, label: Any?): Boolean {
         if (owner == null || !ownerAsked("set_alarm", owner)) return false
+        // EAG-023: a bare yes approves only the exact alarm Eagle offered (consumed at dispatch, see alarmOnlyByOffer).
+        if (alarmOnlyByOffer(owner)) return PendingAlarm.matches(owner, time?.let(::timeOfDay), label)
         val direct = explicitAlarmOrder(owner.text)
         val earlier = if (direct == null) explicitAlarmOrder(owner.earlier) ?: return false else null
         val expectedTime = direct?.time ?: revisedAlarmTime(owner)
@@ -222,6 +224,15 @@ object PhoneIntents {
         val expectedLabel = (direct ?: earlier)?.label
         return if (expectedLabel == null) label == null || label is String && label.isBlank() else label == expectedLabel
     }
+    /** This owner message can authorize an alarm only through Eagle's pending offer (a bare yes, not an order). */
+    internal fun alarmOnlyByOffer(owner: Owner?): Boolean =
+        owner != null && explicitAlarmOrder(owner.text) == null && revisedAlarmTime(owner) == null && PendingAlarm.answers(owner)
+
+    /** The owner asked for an alarm but gave no exact time Eagle could bind: what to offer instead of guessing. */
+    internal fun alarmNeedsOffer(owner: Owner?): Boolean =
+        owner != null && explicitAlarmOrder(owner.text) == null && revisedAlarmTime(owner) == null &&
+            asks(ASKED.getValue("set_alarm"), owner.text) && !PendingAlarm.isBareYes(owner.text)
+
     private val FRENCH_NOT = Regex("(?i)\\bne\\s+(?:\\p{L}+'|\\p{L}+\\s+)?\\p{L}+\\s+(?:pas|jamais)\\b|\\bdon'?t you\\b")
 
     /** Pure: does [text] ask for it, not just mention it ("لا تتصل بأحمد" / "don't call him" is not a request)? */
@@ -238,6 +249,7 @@ object PhoneIntents {
             return !documentExclusion.containsMatchIn(request.value)
         }
         if (asks(rule, owner.text)) return true
+        if (tool == "set_alarm" && PendingAlarm.answers(owner)) return true   // EAG-023: yes to Eagle's own offer
         // Earlier words can disambiguate an explicit correction but cannot authorize a bare yes.
         // Chat history does not certify that a previously requested alarm is still pending.
         if (tool != "set_alarm" || !ordersPhone(owner.earlier) || !asks(rule, owner.earlier)) return false

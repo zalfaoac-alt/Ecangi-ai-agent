@@ -27,6 +27,15 @@ class PhoneActionTools(private val context: Context) {
                 // Text read from a page or file can never trigger a phone action: only the owner's own words can.
                 !PhoneIntents.allowed(name) -> ScreenPolicy.error("PERMISSION_DENIED",
                     "The owner's message did not ask for this. Tell him what you would do and let him ask for it.")
+                name == "set_alarm" && PhoneIntents.alarmNeedsOffer(owner) &&
+                    PhoneIntents.timeOfDay(arguments.optString("time")) != null -> {
+                    // EAG-023: no guessing. Record ONE offer for exactly these arguments; only a plain yes next approves it.
+                    val t = PhoneIntents.timeOfDay(arguments.optString("time"))!!
+                    PendingAlarm.offer(t, arguments.opt("label"), owner!!.text)
+                    val shown = "%02d:%02d".format(t.first, t.second) + ((arguments.opt("label") as? String)?.takeIf { it.isNotBlank() }?.let { " «$it»" } ?: "")
+                    ScreenPolicy.error("CONFIRMATION_REQUIRED", "No alarm was sent. Ask the owner exactly: set an alarm at $shown? " +
+                        "Only a plain yes in his next message sets this one alarm, once.")
+                }
                 name == "set_alarm" && !PhoneIntents.alarmArgumentsAllowed(
                     owner,
                     arguments.opt("time") as? String, arguments.opt("label")
@@ -35,6 +44,10 @@ class PhoneActionTools(private val context: Context) {
                 // Claim before calling Android. An uncertain handoff must not be retried in this request.
                 name == "set_alarm" && owner?.claimAlarmDispatch() != true -> ScreenPolicy.error("PERMISSION_DENIED",
                     "This request already attempted to open the clock. Check the clock before asking for another alarm.")
+                // An approval by offer is spent here, once, before Android is called: a second yes finds nothing.
+                name == "set_alarm" && PhoneIntents.alarmOnlyByOffer(owner) &&
+                    !PendingAlarm.consume(owner, PhoneIntents.timeOfDay(arguments.optString("time")), arguments.opt("label")) ->
+                    ScreenPolicy.error("PERMISSION_DENIED", "This approval was already used or has expired. No alarm was sent.")
                 else -> run(arguments)
             }
         }
