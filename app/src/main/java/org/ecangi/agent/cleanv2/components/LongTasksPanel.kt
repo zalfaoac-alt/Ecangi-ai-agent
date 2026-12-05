@@ -202,13 +202,16 @@ fun LongTasksDialog(onClose: () -> Unit) {
                 LongTaskAction.DENY -> if (!TaskRunner.denyShown(store, task)) {
                     problem = "تغيّرت المهمة. راجع التفاصيل الجديدة قبل الرفض."
                 }
-                LongTaskAction.HAPPENED -> TaskRunner.resolveUnknown(store, task.id, happened = true)
-                LongTaskAction.NOT_HAPPENED -> TaskRunner.resolveUnknown(store, task.id, happened = false)   // asks his approval again before running
+                LongTaskAction.HAPPENED, LongTaskAction.NOT_HAPPENED -> if (!TaskRunner.resolveUnknown(store, task, happened = a == LongTaskAction.HAPPENED)) {
+                    problem = "تغيّرت نتيجة الخطوة. راجع التفاصيل الجديدة قبل تأكيدها."
+                }
                 LongTaskAction.PAUSE -> store.apply(task.id, Event.PAUSE, "paused by the owner")
                 LongTaskAction.RESUME -> store.apply(task.id, Event.RESUME, "resumed by the owner")
                 LongTaskAction.CANCEL -> store.apply(task.id, Event.CANCEL, "cancelled by the owner")
                 LongTaskAction.DELETE -> if (!store.delete(task.id)) problem = "لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها، أو هي دليل الخطة الحالية لهدف."
-                LongTaskAction.CONFIRM -> store.note(task.id, "result confirmed by the owner") { it.copy(resultConfirmed = true) }
+                LongTaskAction.CONFIRM -> if (!TaskRunner.confirmShownResult(store, task)) {
+                    problem = "تغيّرت نتيجة المهمة. راجع التقرير الجديد قبل تأكيده."
+                }
             }
             ExecutionTasks.schedule(context)
         } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; problem = "تعذّر تنفيذ الطلب: ${it.message ?: it.javaClass.simpleName}" }

@@ -153,9 +153,10 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
     }
 
     /** Changes a task without a state change (a step's output, approval of one step), with an audit line. */
-    fun note(id: String, what: String, edit: (Task) -> Task): Task? = synchronized(LOCK) {
+    fun note(id: String, what: String, guard: (Task) -> Boolean = { true }, edit: (Task) -> Task): Task? = synchronized(LOCK) {
         val list = read().toMutableList()
         val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@synchronized null
+        if (!guard(list[i])) return@synchronized null
         val t = edit(list[i]); val e = AuditEvent(now(), what, t.state.name, t.state.name, "")
         list[i] = t.copy(updated = now(), audit = (t.audit + e).takeLast(MAX_AUDIT)); write(list); list[i]
     }

@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.execution
 
 import org.ecangi.agent.iaaa.photos.PhotoMoveReceipt
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
@@ -192,7 +195,7 @@ class TaskRunnerTest {
         assertNull(reopened.apply(id, TaskMachine.Event.RESUME))
         assertEquals(Outcome.NOTHING, TaskRunner.advance(reopened, id, "w2", present, exec()))
         assertEquals(listOf("dial"), calls)
-        assertTrue(TaskRunner.resolveUnknown(reopened, id, happened = false))
+        assertTrue(TaskRunner.resolveUnknown(reopened, reopened.get(id)!!, happened = false))
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(reopened, id, "w2", present, exec()))
         assertEquals(listOf("dial"), calls)
     }
@@ -233,7 +236,7 @@ class TaskRunnerTest {
         val killed: StepExecutor = { _, _ -> calls += "dial"; throw kotlinx.coroutines.CancellationException("app closed") }
         assertTrue(runCatching { TaskRunner.advance(store, id, "w", present, killed) }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
         assertEquals(State.OUTCOME_UNKNOWN, store.get(id)!!.state)
-        assertTrue(TaskRunner.resolveUnknown(store, id, happened = true))                 // he checked: the call happened
+        assertTrue(TaskRunner.resolveUnknown(store, store.get(id)!!, happened = true))                 // he checked: the call happened
         assertEquals(1, store.get(id)!!.next)
         assertEquals(ExecutionStore.StepState.EXECUTED, store.get(id)!!.steps[0].state)
     }
@@ -242,7 +245,7 @@ class TaskRunnerTest {
         val id = queued("dial")
         TaskRunner.advance(store, id, "w", present, exec()); TaskRunner.approve(store, id, 1_000)
         assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "w", present, exec(false to "SocketTimeoutException: timeout")))
-        assertTrue(TaskRunner.resolveUnknown(store, id, happened = false))
+        assertTrue(TaskRunner.resolveUnknown(store, store.get(id)!!, happened = false))
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))   // approval was cleared
         assertEquals(1, calls.size)
     }
@@ -303,7 +306,7 @@ class TaskRunnerTest {
         assertEquals(ExecutionStore.StepState.PENDING, task.steps[1].state)
         assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "w", present, exec(searchOk)))
         assertEquals(1, store.get(id)!!.steps[0].attempts)
-        assertTrue(TaskRunner.resolveUnknown(store, id, happened = false))
+        assertTrue(TaskRunner.resolveUnknown(store, store.get(id)!!, happened = false))
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
         assertEquals(listOf("photos_move"), calls)
     }
@@ -346,5 +349,74 @@ class TaskRunnerTest {
         assertTrue(current.delete())
         assertNoReplay()
         assertFalse(current.exists())
+    }
+    @Test fun aStaleUncertainCardCanNeitherAdvanceNorRetryAnUpdatedEffect() = runBlocking {
+        val id = queued("dial")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, now = 5))
+        assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "w", present, exec(false to "TOOL_FAILED:IO: interrupted")))
+        val shown = store.get(id)!!
+        store.note(id, "different outcome evidence") { it.copy(report = "New evidence to review") }
+        val current = store.get(id)!!
+        assertFalse(TaskRunner.resolveUnknown(store, shown, happened = true))
+        assertFalse(TaskRunner.resolveUnknown(store, shown, happened = false))
+        assertEquals(current, store.get(id))
+        assertTrue(TaskRunner.resolveUnknown(store, current, happened = false))
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        assertEquals(listOf("dial"), calls)
+    }
+
+    @Test fun anOldCompletionReportCannotAuthorizeDependentWork() = runBlocking {
+        val id = queued("dial")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, now = 5))
+        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(true to """{"opened":"dial"}""")))
+        val shown = store.get(id)!!
+        store.note(id, "updated report") { it.copy(report = "New report") }
+        val current = store.get(id)!!
+        assertFalse(TaskRunner.confirmShownResult(store, shown))
+        assertFalse(store.get(id)!!.resultConfirmed)
+        assertTrue(TaskRunner.confirmShownResult(store, current))
+        assertTrue(store.get(id)!!.resultConfirmed)
+        assertFalse(TaskRunner.confirmShownResult(store, current))
+    }
+    @Test fun aLegacyRunningTaskWithoutALeaseIsHeldInsteadOfIgnored() {
+        val id = queued("dial")
+        assertNotNull(store.apply(id, TaskMachine.Event.START) { t ->
+            t.copy(steps = t.steps.map { it.copy(state = ExecutionStore.StepState.RUNNING) })
+        })
+        assertEquals(1, TaskRunner.recover(store, TaskRunner.STALE_LEASE + 1))
+        assertEquals(State.OUTCOME_UNKNOWN, store.get(id)!!.state)
+        assertEquals(ExecutionStore.StepState.OUTCOME_UNKNOWN, store.get(id)!!.current!!.state)
+        assertTrue(calls.isEmpty())
+    }
+    @Test fun aLateReplyCannotSettleANewerAttemptUsingTheSameWorkerName() = runBlocking {
+        val id = queued("dial")
+        val oldReply = CompletableDeferred<Unit>()
+        val newReply = CompletableDeferred<Unit>()
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "panel", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, now = 5))
+        val old = async(start = CoroutineStart.UNDISPATCHED) {
+            TaskRunner.advance(store, id, "panel", present) { _, _ -> kotlinx.coroutines.withTimeout(5_000) { oldReply.await() }; true to """{"opened":"old"}""" }
+        }
+        assertEquals(State.OUTCOME_UNKNOWN, store.apply(id, TaskMachine.Event.PAUSE)?.state)
+        assertTrue(TaskRunner.resolveUnknown(store, store.get(id)!!, happened = false))
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "panel", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, now = 5))
+        val fresh = async(start = CoroutineStart.UNDISPATCHED) {
+            TaskRunner.advance(store, id, "panel", present) { _, _ -> kotlinx.coroutines.withTimeout(5_000) { newReply.await() }; true to """{"opened":"new"}""" }
+        }
+        try {
+            assertEquals(2, store.get(id)!!.current!!.attempts)
+            oldReply.complete(Unit)
+            assertEquals(Outcome.NOTHING, old.await())
+            assertEquals(State.RUNNING, store.get(id)!!.state)
+            newReply.complete(Unit)
+            assertEquals(Outcome.COMPLETED, fresh.await())
+            assertTrue(store.get(id)!!.steps.single().output.contains("new"))
+        } finally {
+            oldReply.complete(Unit)
+            newReply.complete(Unit)
+        }
     }
 }
