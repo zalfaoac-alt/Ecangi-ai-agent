@@ -63,9 +63,7 @@ class EagleAccessibilityService : AccessibilityService() {
 
     /** Visible elements of the active window, numbered from 1 (DroidRun Portal traversal, simplified). */
     @Synchronized fun readScreen(): List<ScreenElement> {
-        snapshot.clear()
-        snapshotWindowId = null
-        snapshotPackage = ""
+        clearSnapshot()
         val root = runCatching { rootInActiveWindow }.getOrNull() ?: return emptyList()
         val packageName = root.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return emptyList()
         currentPackage = packageName
@@ -122,31 +120,9 @@ class EagleAccessibilityService : AccessibilityService() {
 
     @Synchronized
     private fun submitTap(target: ScreenElement, callback: GestureResultCallback): TapDispatch? {
-        if (instance !== this || ScreenPolicy.stopped.get()) return TapDispatch.STALE_SCREEN
-        val (element, node) = snapshot.getOrNull(target.index - 1) ?: return TapDispatch.STALE_SCREEN
-        if (element !== target) return TapDispatch.STALE_SCREEN  // Another request replaced the snapshot.
-        try {
-            val root = rootInActiveWindow ?: return TapDispatch.STALE_SCREEN
-            val packageName = root.packageName?.toString().orEmpty()
-            if (packageName.isBlank() || packageName != snapshotPackage ||
-                ScreenPolicy.isBlockedPackage(packageName) || root.windowId != snapshotWindowId ||
-                !node.refresh() || !node.isVisibleToUser || !node.isEnabled) return TapDispatch.STALE_SCREEN
-            val label = node.text?.toString().orEmpty().ifBlank { node.contentDescription?.toString().orEmpty() }
-                .ifBlank { node.viewIdResourceName?.substringAfterLast('/').orEmpty() }
-            val bounds = Rect().also { node.getBoundsInScreen(it) }
-            val display = resources.displayMetrics
-            if (target.centerX !in 0 until display.widthPixels || target.centerY !in 0 until display.heightPixels ||
-                label != target.text || ScreenPolicy.isSensitive(label) ||
-                bounds.left != target.left || bounds.top != target.top ||
-                bounds.right != target.right || bounds.bottom != target.bottom ||
-                ScreenPolicy.stopped.get()) return TapDispatch.STALE_SCREEN
-        } catch (_: RuntimeException) {
-            return TapDispatch.STALE_SCREEN  // Could not validate the current target; never dispatch.
-        }
+        if (validatedCurrentNode(target, typing = false) == null) return TapDispatch.STALE_SCREEN
         // Consume these indices even when dispatch fails; no stale indexed retry.
-        snapshot.clear()
-        snapshotWindowId = null
-        snapshotPackage = ""
+        clearSnapshot()
         val path = Path().apply { moveTo(target.centerX.toFloat(), target.centerY.toFloat()) }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 50)).build()
@@ -165,10 +141,56 @@ class EagleAccessibilityService : AccessibilityService() {
             .addStroke(GestureDescription.StrokeDescription(path, 0, durationMs)).build(), null, null)
     }.getOrDefault(false)
 
-    @Synchronized fun type(index: Int, value: String): Boolean {
-        val node = snapshot.getOrNull(index - 1)?.second ?: return false
+    /** Caller holds the snapshot monitor and Android's main thread up to dispatch. */
+    private fun validatedCurrentNode(target: ScreenElement, typing: Boolean): AccessibilityNodeInfo? {
+        if (instance !== this || ScreenPolicy.stopped.get()) return null
+        val (element, node) = snapshot.getOrNull(target.index - 1) ?: return null
+        if (element !== target) return null
+        return try {
+            val root = rootInActiveWindow ?: return null
+            if (!node.refresh()) return null
+            val active = ScreenTargetFreshness.Window(root.windowId, root.packageName?.toString().orEmpty())
+            val liveWindow = ScreenTargetFreshness.Window(node.windowId, node.packageName?.toString().orEmpty())
+            val label = node.text?.toString().orEmpty().ifBlank { node.contentDescription?.toString().orEmpty() }
+                .ifBlank { node.viewIdResourceName?.substringAfterLast('/').orEmpty() }
+            val bounds = Rect().also { node.getBoundsInScreen(it) }
+            val current = ScreenElement(target.index, label, node.className?.toString()?.substringAfterLast('.').orEmpty(),
+                bounds.left, bounds.top, bounds.right, bounds.bottom, node.isClickable, node.isEditable, node.isScrollable)
+            val display = resources.displayMetrics
+            node.takeIf {
+                ScreenTargetFreshness.matches(
+                    ScreenTargetFreshness.Window(snapshotWindowId, snapshotPackage), active, target,
+                    ScreenTargetFreshness.Node(liveWindow, current, node.isVisibleToUser, node.isEnabled, node.isPassword),
+                    display.widthPixels, display.heightPixels, typing
+                ) && rootInActiveWindow?.let { again ->
+                    again.windowId == active.id && again.packageName?.toString() == active.packageName
+                } == true && !ScreenPolicy.stopped.get()
+            }
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
+
+    private fun clearSnapshot() {
+        snapshot.clear()
+        snapshotWindowId = null
+        snapshotPackage = ""
+    }
+
+    internal suspend fun type(target: ScreenElement, value: String): TapDispatch = withContext(Dispatchers.Main.immediate) {
+        submitText(target, value)
+    }
+
+    @Synchronized private fun submitText(target: ScreenElement, value: String): TapDispatch {
+        val node = validatedCurrentNode(target, typing = true) ?: return TapDispatch.STALE_SCREEN
+        clearSnapshot()
         val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
-        return runCatching { node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) }.getOrDefault(false)
+        return try {
+            if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) TapDispatch.COMPLETED
+            else TapDispatch.UNCONFIRMED
+        } catch (_: RuntimeException) {
+            TapDispatch.UNCONFIRMED
+        }
     }
 
     fun global(action: Int): Boolean = runCatching { performGlobalAction(action) }.getOrDefault(false)

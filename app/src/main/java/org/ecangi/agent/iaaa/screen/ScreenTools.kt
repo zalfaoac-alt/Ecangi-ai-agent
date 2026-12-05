@@ -74,7 +74,32 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
         },
         tool("screen_type", "Type text into the editable element with this index.",
             """{"type":"object","properties":{"index":{"type":"integer","minimum":1},"text":{"type":"string","maxLength":2000}},"required":["index","text"],"additionalProperties":false}""") { a ->
-            afterAction(service()!!.type(a.getInt("index"), a.getString("text")), "Typing")
+            val s = service() ?: return@tool guardFor(false, false, "")!!
+            val index = when (val raw = a.opt("index")) {
+                is Int -> raw
+                is Long -> raw.takeIf { it in 1L..ScreenPolicy.PUBLISHED_ELEMENTS.toLong() }?.toInt()
+                else -> null
+            }
+            val value = a.opt("text") as? String
+            if (index == null || index !in 1..ScreenPolicy.PUBLISHED_ELEMENTS || value == null || value.length > 2_000) {
+                return@tool ScreenPolicy.error("INVALID_ARGUMENT", "Typing needs a published integer index and text up to 2000 characters.")
+            }
+            val target = s.element(index) ?: return@tool ScreenPolicy.error("TYPE_SCREEN_CHANGED", "Read the intended screen again before typing.")
+            when (s.type(target, value)) {
+                TapDispatch.COMPLETED -> {
+                    delay(settleMs)
+                    val next = JSONObject(readNow(s))
+                    if (next.optBoolean("ok") && (next.optJSONArray("elements")?.length() ?: 0) > 0) {
+                        next.put("set_text_accepted", true)
+                            .put("note", "Android accepted the text action; verify the intended field before continuing.").toString()
+                    } else ScreenPolicy.error("TYPE_OUTCOME_UNVERIFIED",
+                        "Android accepted typing but the result could not be observed. Do not repeat automatically.")
+                }
+                TapDispatch.STALE_SCREEN -> ScreenPolicy.error("TYPE_SCREEN_CHANGED",
+                    "The active field changed or cannot accept text safely. Nothing was dispatched.")
+                TapDispatch.REJECTED, TapDispatch.UNCONFIRMED -> ScreenPolicy.error("TYPE_OUTCOME_UNVERIFIED",
+                    "Android did not confirm that the text was entered. Do not repeat automatically; ask the owner to check.")
+            }
         },
         tool("screen_scroll", "Scroll the screen up or down.",
             """{"type":"object","properties":{"direction":{"type":"string","enum":["up","down"]}},"required":["direction"],"additionalProperties":false}""") { a ->
