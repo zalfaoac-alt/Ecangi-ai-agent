@@ -46,8 +46,9 @@ internal fun ApprovedAvatarPortrait(modifier: Modifier = Modifier, listening: Bo
     var selected by remember(context) {
         mutableStateOf(ApprovedPortrait.entries.firstOrNull { it.name == prefs.getString("selected", null) } ?: ApprovedPortrait.MISHKA)
     }
-    val avatars by produceState(emptyMap<ApprovedPortrait, Bitmap>(), context) {
-        value = withContext(Dispatchers.IO) {
+    var avatars by remember(context) { mutableStateOf(emptyMap<ApprovedPortrait, Bitmap>()) }
+    LaunchedEffect(context) {
+        avatars = withContext(Dispatchers.IO) {
             ApprovedPortrait.entries.mapNotNull { choice -> loadPortrait(context, choice)?.let { choice to it } }.toMap()
         }
     }

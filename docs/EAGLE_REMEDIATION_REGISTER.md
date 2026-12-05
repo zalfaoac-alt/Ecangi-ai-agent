@@ -24,7 +24,7 @@ Open means either not revalidated or not yet remediated. No row has independent 
 | EAG-004 | P1 | OPEN | Assess each screen-action freshness check at real dispatch time. |
 | EAG-005 | P1 | OPEN | Trace private-data boundaries in model context, web calls, attachments and fallback. |
 | EAG-006 | P2 | OPEN | Compare tool effects, operation receipts and independent read-back in UI and worker. |
-| EAG-007 | P2 | CONFIRMED | Exact baseline Lint errors and CI behavior above. |
+| EAG-007 | P2 | IMPLEMENTED (requires CI Lint proof) | API boundary and Compose state repaired; Lint is mandatory before APK build. See Batch 05. |
 | EAG-008 | P2 | OPEN | Measure real coverage and assert failure semantics; test count alone is not evidence. |
 | EAG-009 | P1 | OPEN | Fault injection must retain usable prior backup. |
 | EAG-010 | P1 | OPEN | Fault injection across stores, rollback/reconcile, no partial-success claims. |
@@ -88,3 +88,17 @@ For each change, record original and implementation SHA through this file's immu
 - Same added tests `PhoneIntentsTest.priorTurnDoesNotAuthorizeCurrentPrivateOrExternalActions`, `PhoneIntentsTest.unrelatedShortTextIsNotAnAlarmFollowUp`, and `ActionGateTest.aNewTurnCannotReuseAnEarlierSensitiveRequest`: baseline 18 passed/3 failed, fixed 21/21 in an isolated JVM run. Compiles actual production authorization, command and screen policy logic with Android SDK types; only the unrelated EnableService cancel hook is stubbed and is not used. No phone actions were performed.
 - Full CI, Android, and independent cases remain outstanding. The legacy alarm path still lacks evidence that the acknowledgment refers to the matching earlier alarm; it is not consent bound to exact arguments. This batch does not solve all ambiguity in same-turn natural-language recognition or cover authorizers outside PhoneIntents/ActionGate. Do not close EAG-023.
 - EAG-012 CI note: the first attempt of 47463120941 ended in project configuration with Maven HTTP 429 before running tests; only its failed job was retried. Do not count the first attempt as a pass or test failure.
+
+
+## Verified CI receipts for Batches 03 and 04
+
+- Batch 03 `efafd53e7e9303f00ef150c49e0fbb5f8ce7cd34`: build/unit 47463120941 attempt 2, quality 47463120953. JUnit artifact 15909308734: 1,224 passed, zero failures/errors, one skipped live provider exam. All three EAG-012 cases passed.
+- Batch 04 `a9617528c11701b723f163c99600e3b46445e2fb`: build/unit 47466050043, quality 47466050334. JUnit artifact 15909633531: 1,227 passed, zero failures/errors, one skipped live provider exam. All three EAG-023 cases passed; the EAG-012 cases still passed.
+- Both JUnit archive digests compared to GitHub and matched. Neither proof includes Android instrumentation or independent audit.
+
+## Batch 05: make Android Lint an actual artifact gate, EAG-007
+
+- Exact parent `a9617528c11701b723f163c99600e3b46445e2fb`, Lint report 15909663381 (GitHub digest matched): 2 errors, 27 warnings, 2 informational findings despite a successful build. The errors are `NewApi` at `PhotoPreviewLoader.kt:54` and `ProduceStateDoesNotAssignValue` at `ApprovedAvatarPortrait.kt:49`. No findings suppressed.
+- `PhotoPreviewLoader.kt` declares API 29 on the private helper that directly calls the API 29 method. The only caller checks the runtime SDK before entering it; existing URI, timeout, cancellation, and failure behavior remain unchanged.
+- `ApprovedAvatarPortrait.kt` now uses remembered bitmap state with a coroutine keyed to the same context, with loading still off the UI thread and state published on return. Only the original approved asset identifiers are used; no asset or permissions changed.
+- `.github/workflows/minimal-core-apk.yml` runs Lint without the continue-on-error override, before assemble/upload; Lint and JUnit evidence are still uploaded with always(). Static workflow checks verified both old bypasses and the new gate order; this alone is not dynamic success. The local offline lint attempt was blocked before configuration by the missing AGP 8.7.3 marker. Require exact-head lint XML and job status before closing EAG-007. No test deleted or weakened; there is no Android phone or independent acceptance from this batch.

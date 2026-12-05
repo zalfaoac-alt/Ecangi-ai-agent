@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
 import android.util.Size
+import androidx.annotation.RequiresApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -44,6 +45,7 @@ internal object PhotoPreviewLoader {
             ?: PhotoPreview.Unavailable.TIMEOUT
     }
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     private suspend fun requestThumbnail(resolver: ContentResolver, uri: Uri): PhotoPreview =
         suspendCancellableCoroutine { continuation ->
             val signal = CancellationSignal()
