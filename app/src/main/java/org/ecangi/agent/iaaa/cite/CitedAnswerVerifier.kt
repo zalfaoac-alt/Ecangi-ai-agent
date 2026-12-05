@@ -119,6 +119,8 @@ object CitedAnswerVerifier {
                     when {
                         failed != null -> Segment(sentence, Status.UNVERIFIED, markers, failures.getValue(failed))
                         unknown != null -> Segment(sentence, Status.UNVERIFIED, markers, "unknown_citation")
+                        QuotePolarity.conflicts(sentence, markers.map { valid.getValue(it).quote.orEmpty() }) ->
+                            Segment(sentence, Status.UNVERIFIED, markers, "quote_polarity_conflict")
                         else -> {
                             val quoted = markers.flatMap { NumberTokens.extract(valid.getValue(it).quote.orEmpty()) }.toSet()
                             val pages = markers.mapNotNull { valid.getValue(it).sourceId }.distinct()

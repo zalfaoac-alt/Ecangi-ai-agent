@@ -228,4 +228,29 @@ class CitedAnswerVerifierTest {
         assertEquals("لا أعرف من.", CitedAnswerVerifier.stripMarkers("لا أعرف من."))
         assertEquals("call f() now", CitedAnswerVerifier.stripMarkers("call f() now"))
     }
+    @Test fun verbatimQuoteWithOppositePolarityDoesNotSupportTheClaim() {
+        val cases = listOf(
+            "The coastal trail is open" to "The coastal trail is not open.",
+            "The coastal trail isn't open" to "The coastal trail is open.",
+            "Le sentier est ouvert" to "Le sentier n’est pas ouvert.",
+            "المدخل الشرقي يدعم الكراسي المتحركة" to "المدخل الشرقي لا يدعم الكراسي المتحركة."
+        )
+        for ((claim, quote) in cases) {
+            val check = CitedAnswerVerifier.QuoteCheck { id, q ->
+                if (id == sourceA && q == quote) null else "no_matching_quote"
+            }
+            val result = CitedAnswerVerifier.verify(Mode.RESEARCH, true, "$claim [1].",
+                listOf(Citation(1, sourceA, quote)), check)
+            assertEquals(claim, Status.UNVERIFIED, result.segments.single().status)
+            assertEquals("quote_polarity_conflict", result.segments.single().reason)
+        }
+    }
+
+    @Test fun matchingNumbersDoNotOverrideAnExplicitlyOppositeQuote() {
+        val quote = "The station does not serve 9 routes."
+        val source = CitedAnswerVerifier.QuoteCheck { _, q -> if (q == quote) null else "no_matching_quote" }
+        val result = CitedAnswerVerifier.verify(Mode.RESEARCH, true, "The station does serve 9 routes [1].",
+            listOf(Citation(1, sourceA, quote)), source)
+        assertEquals("quote_polarity_conflict", result.segments.single().reason)
+    }
 }
