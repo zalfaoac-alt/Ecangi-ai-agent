@@ -15,7 +15,9 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 10000
-        versionName = if (eagleTrial) "minimal-recovery-1-trial" else "minimal-recovery-1"
+        val trialBuildId = System.getenv("GITHUB_SHA")
+            ?.takeIf { it.matches(Regex("[0-9a-f]{40}")) }?.take(8) ?: "local"
+        versionName = if (eagleTrial) "minimal-recovery-1-trial-$trialBuildId" else "minimal-recovery-1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Phase 5A (owner-approved 2026-11-28): every incident names the exact build it happened on.
         buildConfigField("String", "GIT_SHA", "\"${(System.getenv("GITHUB_SHA") ?: "local").take(12)}\"")
