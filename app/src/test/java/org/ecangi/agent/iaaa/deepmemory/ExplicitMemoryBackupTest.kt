@@ -40,6 +40,27 @@ class ExplicitMemoryBackupTest {
         assertTrue(reopened.recall("old").isEmpty())
     }
 
+
+    @Test fun generatedUuidWithAccountLikeDigitsSurvivesRoundTripUnchanged() {
+        val id = "12345678-1234-4234-8234-123456789012"
+        assertNotEquals(id, BackupSecretValues.text(id)) // deterministic coverage of the earlier false positive
+        val active = SovereignMemory.Entry(id, "label", "ordinary note", 1L)
+        val snapshot = SovereignMemory.Snapshot(listOf(active), emptyList())
+        assertEquals(snapshot, ExplicitMemoryBackup.decode(ExplicitMemoryBackup.encode(snapshot)))
+    }
+
+    @Test fun nonUuidSecretLikeIdentifiersAreStillRefused() {
+        for (id in listOf("1234567812341234", "12345678-1234-1234-8234-123456789012", "legacy id with spaces")) {
+            val row = SovereignMemory.Entry(id, "label", "ordinary note", 1L)
+            val snapshot = SovereignMemory.Snapshot(listOf(row), emptyList())
+            assertThrows(IllegalArgumentException::class.java) { ExplicitMemoryBackup.encode(snapshot) }
+            val malformed = JSONObject().put("active", org.json.JSONArray().put(
+                JSONObject().put("id", id).put("key", row.key).put("value", row.value).put("timestamp", row.timestamp)
+            )).put("trash", org.json.JSONArray())
+            assertThrows(IllegalArgumentException::class.java) { ExplicitMemoryBackup.decode(malformed) }
+        }
+    }
+
     @Test fun olderPortableCopyCannotReviveLocalTrashOrReplaceCurrentNotes() = runBlocking {
         val local = memory("local")
         val deleted = local.remember("older", "fixture")

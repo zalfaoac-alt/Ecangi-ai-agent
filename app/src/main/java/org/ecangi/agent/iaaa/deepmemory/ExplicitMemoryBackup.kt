@@ -7,6 +7,12 @@ import org.json.JSONObject
 /** Portable explicit notes. No task state, device keys, or paths. */
 internal object ExplicitMemoryBackup {
     const val FIELD = "explicit_notes"
+    private val generatedId = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+    private val legacyId = Regex("[A-Za-z0-9._-]{1,80}")
+
+    /** IDs are opaque; UUID digits can resemble an account number to the free-text masker. */
+    private fun safeId(id: String): Boolean = generatedId.matches(id) ||
+        legacyId.matches(id) && BackupSecretValues.text(id) == id
 
     private fun sanitize(entry: SovereignMemory.Entry): SovereignMemory.Entry {
         val key = BackupSecretValues.text(entry.key)
@@ -21,6 +27,7 @@ internal object ExplicitMemoryBackup {
 
     private fun encodeRows(items: List<SovereignMemory.Entry>): JSONArray = JSONArray().apply {
         items.map(::sanitize).forEach { e ->
+            require(safeId(e.id)) { "unsafe explicit note identifier" }
             put(JSONObject().put("id", e.id).put("key", e.key).put("value", e.value).put("timestamp", e.timestamp))
         }
     }
@@ -33,7 +40,7 @@ internal object ExplicitMemoryBackup {
                 val o = arr.getJSONObject(i)
                 val id = o.get("id") as? String ?: error("invalid explicit note identifier")
                 require(id.isNotBlank() && id.length <= 80 && seen.add(id)) { "invalid or conflicting explicit note identifier" }
-                require(BackupSecretValues.text(id) == id) { "unsafe explicit note identifier" }
+                require(safeId(id)) { "unsafe explicit note identifier" }
                 val label = o.get("key") as? String ?: error("invalid explicit note label")
                 val value = o.get("value") as? String ?: error("invalid explicit note value")
                 val timestamp = when (val t = o.get("timestamp")) {
