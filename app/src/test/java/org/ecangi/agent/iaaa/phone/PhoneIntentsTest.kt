@@ -52,10 +52,33 @@ class PhoneIntentsTest {
         assertFalse(PhoneIntents.ownerAsked("dial", owner("which phone should I buy?")))
     }
 
-    @Test fun aShortFollowUpCountsWithTheMessageBefore() {
-        assertTrue(PhoneIntents.ownerAsked("set_alarm", owner("إيه", "نبهني الساعة 7")))
+    @Test fun onlyAnExplicitTimeCorrectionCountsWithTheMessageBefore() {
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("إيه", "نبهني الساعة 7")))
         assertTrue(PhoneIntents.ownerAsked("set_alarm", owner("make it 7:30", "set an alarm for 7")))
         assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("اشرح لي بالتفصيل كيف تعمل الساعات الذرية في المختبرات", "نبهني الساعة 7")))
+    }
+
+    @Test fun historicalAlarmTextNeverAuthorizesAnUnboundAcknowledgment() {
+        val earlier = "ضع منبهاً الساعة ٧:٣٠ صباحاً"
+        for (acknowledgment in listOf("نعم", "إيه", "ايه!", "yes", "oui.")) {
+            val request = owner(acknowledgment, earlier)
+            assertFalse(acknowledgment, PhoneIntents.ownerAsked("set_alarm", request))
+            assertFalse(acknowledgment, PhoneIntents.alarmArgumentsAllowed(request, "07:30", null))
+        }
+        assertTrue(PhoneIntents.alarmArgumentsAllowed(owner(earlier), "07:30", null))
+    }
+
+    @Test fun aSingleRequestCanOnlyClaimOneAlarmHandoffEvenConcurrently() {
+        val text = "set an alarm for 7:30"
+        val request = owner(text)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+        try {
+            val claims = (1..16).map { pool.submit<Boolean> { request.claimAlarmDispatch() } }
+            assertEquals(1, claims.count { it.get(5, java.util.concurrent.TimeUnit.SECONDS) })
+        } finally {
+            pool.shutdownNow()
+        }
+        assertTrue(owner(text).claimAlarmDispatch())
     }
 
     @Test fun priorTurnDoesNotAuthorizeCurrentPrivateOrExternalActions() {
@@ -99,10 +122,11 @@ class PhoneIntentsTest {
         assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("خليها 7:30؟", "نبهني الساعة 7")))
     }
 
-    @Test fun directAndAcknowledgedAlarmOrdersAuthorizeOnlyTheRequestedClockArguments() {
+    @Test fun onlyADirectOrderAuthorizesTheRequestedClockArguments() {
         val order = "حط منبه الساعة ٧ الصبح"
+        assertTrue(PhoneIntents.alarmArgumentsAllowed(owner(order), "07:00", null))
+        assertFalse(PhoneIntents.alarmArgumentsAllowed(owner("نعم", order), "07:00", null))
         listOf(owner(order), owner("نعم", order)).forEach { request ->
-            assertTrue(PhoneIntents.alarmArgumentsAllowed(request, "07:00", null))
             assertFalse(PhoneIntents.alarmArgumentsAllowed(request, "09:00", null))
             assertFalse(PhoneIntents.alarmArgumentsAllowed(request, "07:00", "اجتماع"))
             assertFalse(PhoneIntents.alarmArgumentsAllowed(request, null, null))
@@ -160,7 +184,7 @@ class PhoneIntentsTest {
         assertFalse(PhoneIntents.ownerAsked("dial", owner("ne l'appelle pas")))
         assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("لا، خلص", "نبهني الساعة 7")))
         assertTrue(PhoneIntents.ownerAsked("dial", owner("اتصل بأحمد")))
-        assertTrue(PhoneIntents.ownerAsked("set_alarm", owner("إيه", "نبهني الساعة 7")))
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("إيه", "نبهني الساعة 7")))
     }
 
     @Test fun weeklyWordsAndPhoneOrders() {

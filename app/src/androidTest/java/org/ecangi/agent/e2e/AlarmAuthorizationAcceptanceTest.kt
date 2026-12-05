@@ -47,4 +47,29 @@ class AlarmAuthorizationAcceptanceTest {
         assertEquals(30, intent.getIntExtra(AlarmClock.EXTRA_MINUTES, -1))
         assertEquals("", intent.getStringExtra(AlarmClock.EXTRA_MESSAGE))
     }
+    @Test fun aBareYesOrSameRequestCannotDispatchASecondAlarm() = runBlocking {
+        val sent = mutableListOf<Intent>()
+        val context = object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
+            override fun startActivity(intent: Intent) { sent.add(Intent(intent)) }
+        }
+        val alarm = PhoneActionTools(context).all.single { it.definition.name == "set_alarm" }
+        val order = "حط منبه الساعة 7:30"
+        val args = JSONObject().put("time", "07:30")
+        withContext(PhoneIntents.Owner(order)) {
+            val wrong = JSONObject().put("time", "08:30")
+            assertEquals("PERMISSION_DENIED", JSONObject(alarm.execute(wrong)).getJSONObject("error").getString("code"))
+            assertEquals("alarm 7:30", JSONObject(alarm.execute(args)).getString("opened"))
+            assertEquals("PERMISSION_DENIED", JSONObject(alarm.execute(args)).getJSONObject("error").getString("code"))
+        }
+        for (answer in listOf("نعم", "yes", "oui")) {
+            withContext(PhoneIntents.Owner(answer, order)) {
+                assertEquals("PERMISSION_DENIED", JSONObject(alarm.execute(args)).getJSONObject("error").getString("code"))
+            }
+        }
+        assertEquals(1, sent.size)
+        withContext(PhoneIntents.Owner(order)) {
+            assertEquals("alarm 7:30", JSONObject(alarm.execute(args)).getString("opened"))
+        }
+        assertEquals(2, sent.size)
+    }
 }

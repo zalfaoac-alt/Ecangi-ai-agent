@@ -38,10 +38,13 @@ object PhoneIntents {
 
     /**
      * The owner's own words for the request being answered, carried by the request's coroutine (so a voice command
-     * and a chat answer running at once never mix them up). [earlier] is only a hint for the legacy alarm follow-up.
+     * and a chat answer running at once never mix them up). [earlier] supplies context for an explicit
+     * time correction, never authority for an acknowledgment.
      */
     class Owner(val text: String, val earlier: String = "") : kotlin.coroutines.AbstractCoroutineContextElement(Owner) {
         companion object Key : kotlin.coroutines.CoroutineContext.Key<Owner>
+        private val alarmDispatched = java.util.concurrent.atomic.AtomicBoolean()
+        internal fun claimAlarmDispatch(): Boolean = alarmDispatched.compareAndSet(false, true)
     }
 
     /** Marks a run nobody is watching (a daily task): it may answer, never act on the phone or change schedules. */
@@ -152,10 +155,9 @@ object PhoneIntents {
 
     /**
      * A phone action runs only when the owner's own words asked for that kind of action (never a web page or file).
-     * Previous turns do not grant phone authority, except the bounded legacy alarm follow-up below.
+     * Previous turns do not grant phone authority, except to interpret an explicit time correction.
      */
     private val NEGATION = Regex("(?i)(?:^|[\\s،,.])(?:لا|ما|مش|مو|بلا|لم|لن|ماتـ?|ما\\s+بدي|don'?t|do not|never|not|no|ne|n'|pas|jamais)\\s*$")
-    private val ALARM_ACK = Regex("(?i)^(?:yes|إيه|ايه|نعم|oui)[.!]?$")
     private val ALARM_TIME_CORRECTION = Regex(
         "(?i)^(?:make it|(?:خليها|خليه|اجعلها|اجعله|عدلها|عدله)(?:\\s+(?:الساعة|على))?)\\s+" +
             "([0-9٠-٩۰-۹]{1,2}[:.][0-9٠-٩۰-۹]{2})[.!]?$"
@@ -215,7 +217,7 @@ object PhoneIntents {
         if (owner == null || !ownerAsked("set_alarm", owner)) return false
         val direct = explicitAlarmOrder(owner.text)
         val earlier = if (direct == null) explicitAlarmOrder(owner.earlier) ?: return false else null
-        val expectedTime = direct?.time ?: if (ALARM_ACK.matches(owner.text.trim())) earlier?.time else revisedAlarmTime(owner)
+        val expectedTime = direct?.time ?: revisedAlarmTime(owner)
         if (expectedTime == null || time?.let(::timeOfDay) != expectedTime) return false
         val expectedLabel = (direct ?: earlier)?.label
         return if (expectedLabel == null) label == null || label is String && label.isBlank() else label == expectedLabel
@@ -236,10 +238,9 @@ object PhoneIntents {
             return !documentExclusion.containsMatchIn(request.value)
         }
         if (asks(rule, owner.text)) return true
-        // Preserve the narrow existing alarm follow-up. A bare acknowledgment never unlocks a
-        // different tool. The prior turn itself has to be a direct alarm order, not an alarm mention.
+        // Earlier words can disambiguate an explicit correction but cannot authorize a bare yes.
+        // Chat history does not certify that a previously requested alarm is still pending.
         if (tool != "set_alarm" || !ordersPhone(owner.earlier) || !asks(rule, owner.earlier)) return false
-        if (ALARM_ACK.matches(owner.text.trim())) return true
         return revisedAlarmTime(owner) != null
     }
 }

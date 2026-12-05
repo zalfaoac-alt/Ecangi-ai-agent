@@ -20,17 +20,23 @@ import org.json.JSONObject
 class PhoneActionTools(private val context: Context) {
     private fun tool(name: String, description: String, schema: String, run: (JSONObject) -> String) = object : NativeTool {
         override val definition = ToolDefinition(name, description, JSONObject(schema))
-        override suspend fun execute(arguments: JSONObject): String = when {
-            ScreenPolicy.stopped.get() -> ScreenPolicy.error("STOPPED_BY_OWNER", org.ecangi.agent.iaaa.screen.EnableService.STOPPED_NOTE)
-            // Text read from a page or file can never trigger a phone action: only the owner's own words can.
-            !PhoneIntents.allowed(name) -> ScreenPolicy.error("PERMISSION_DENIED",
-                "The owner's message did not ask for this. Tell him what you would do and let him ask for it.")
-            name == "set_alarm" && !PhoneIntents.alarmArgumentsAllowed(
-                kotlin.coroutines.coroutineContext[PhoneIntents.Owner],
-                arguments.opt("time") as? String, arguments.opt("label")
-            ) -> ScreenPolicy.error("PERMISSION_DENIED",
-                "Ask the owner to state the exact alarm time and, if wanted, give the label in quotes. No alarm was sent to the clock.")
-            else -> run(arguments)
+        override suspend fun execute(arguments: JSONObject): String {
+            val owner = kotlin.coroutines.coroutineContext[PhoneIntents.Owner]
+            return when {
+                ScreenPolicy.stopped.get() -> ScreenPolicy.error("STOPPED_BY_OWNER", org.ecangi.agent.iaaa.screen.EnableService.STOPPED_NOTE)
+                // Text read from a page or file can never trigger a phone action: only the owner's own words can.
+                !PhoneIntents.allowed(name) -> ScreenPolicy.error("PERMISSION_DENIED",
+                    "The owner's message did not ask for this. Tell him what you would do and let him ask for it.")
+                name == "set_alarm" && !PhoneIntents.alarmArgumentsAllowed(
+                    owner,
+                    arguments.opt("time") as? String, arguments.opt("label")
+                ) -> ScreenPolicy.error("PERMISSION_DENIED",
+                    "Ask the owner to state the exact alarm time and, if wanted, give the label in quotes. No alarm was sent to the clock.")
+                // Claim before calling Android. An uncertain handoff must not be retried in this request.
+                name == "set_alarm" && owner?.claimAlarmDispatch() != true -> ScreenPolicy.error("PERMISSION_DENIED",
+                    "This request already attempted to open the clock. Check the clock before asking for another alarm.")
+                else -> run(arguments)
+            }
         }
     }
 

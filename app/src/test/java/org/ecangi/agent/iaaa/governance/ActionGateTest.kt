@@ -25,7 +25,7 @@ class ActionGateTest {
         assertFalse(ask("dial", "لا تتصل بأحمد").allowed)                       // negation
         assertFalse(ask("compose_message", "شو أخبار الطقس؟").allowed)          // not asked
         assertFalse(ask("set_alarm", null).allowed)                              // no owner message at all
-        assertTrue(ask("set_alarm", "إيه", earlier = "نبهني الساعة 7").allowed)  // short yes continues his request
+        assertFalse(ask("set_alarm", "إيه", earlier = "نبهني الساعة 7").allowed) // no pending consent is bound to history
     }
 
     @Test fun aNewTurnCannotReuseAnEarlierSensitiveRequest() {
