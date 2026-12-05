@@ -7,13 +7,23 @@ import org.junit.Test
 class TaskOrderTest {
     private fun t(id: String, state: State = State.QUEUED, priority: Int = TaskOrder.NORMAL, deps: List<String> = emptyList(),
                   deadline: Long? = null, created: Long = 0) =
-        ExecutionStore.Task(id, "g", "o", state, emptyList(), created = created, priority = priority, dependsOn = deps, deadline = deadline)
+        ExecutionStore.Task(id, "g", "o", state, listOf(step(state)), created = created, priority = priority, dependsOn = deps, deadline = deadline)
+
+    private fun step(state: State) = ExecutionStore.Step("s", "compute", "arithmetic", "{}", "result",
+        if (state == State.COMPLETED) ExecutionStore.StepState.DONE else ExecutionStore.StepState.PENDING,
+        verified = if (state == State.COMPLETED) true else null)
 
     @Test fun aTaskWaitsUntilEveryTaskBeforeItIsDone() {
         val a = t("a", State.RUNNING); val b = t("b", deps = listOf("a"))
         assertFalse(TaskOrder.ready(b, listOf(a, b)))
-        assertTrue(TaskOrder.ready(b, listOf(a.copy(state = State.COMPLETED), b)))
+        assertTrue(TaskOrder.ready(b, listOf(t("a", State.COMPLETED), b)))
         assertEquals(emptyList<String>(), TaskOrder.order(listOf(b), listOf(a, b)).map { it.id })
+    }
+
+    @Test fun aCompletedMarkerWithoutAnyStepEvidenceDoesNotUnlockADependency() {
+        val b = t("b", deps = listOf("a"))
+        val missing = t("a", State.COMPLETED).copy(steps = emptyList())
+        assertFalse(TaskOrder.ready(b, listOf(missing, b)))
     }
 
     @Test fun aFailedOrMissingDependencyBlocks() {

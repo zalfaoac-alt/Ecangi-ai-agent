@@ -12,7 +12,10 @@ import java.io.File
 class GoalStoreTest {
     @get:Rule val tmp = TemporaryFolder()
     private fun task(id: String, state: State, version: Int = 1) =
-        ExecutionStore.Task(id, "g", "o", state, emptyList(), goalId = "G", planVersion = version)
+        ExecutionStore.Task(id, "g", "o", state, listOf(
+            ExecutionStore.Step("s", "compute", "arithmetic", "{}", "result",
+                if (state == State.COMPLETED) ExecutionStore.StepState.DONE else ExecutionStore.StepState.PENDING,
+                verified = if (state == State.COMPLETED) true else null)), goalId = "G", planVersion = version)
     private val goal = GoalStore.Goal("G", "Finance file", "offer signed", deadline = 1_000, version = 2)
 
     @Test fun aGoalSurvivesAReopen() {
@@ -35,11 +38,16 @@ class GoalStoreTest {
         assertEquals(Status.ACTIVE, GoalStore.status(goal, emptyList(), 2_000))   // no task of this plan yet: unchanged
     }
 
+    @Test fun aCompletedMarkerWithoutAnyStepCannotMoveTheGoalIntoReview() {
+        val missing = task("a", State.COMPLETED, 2).copy(steps = emptyList())
+        assertEquals(Status.ACTIVE, GoalStore.status(goal, listOf(missing), 10))
+    }
+
     /** Re-audit R-T7-02: a goal record lost or behind its tasks is rebuilt from them. */
     @Test fun aLostGoalRecordIsRebuilt() {
         val store = GoalStore(File(tmp.root, "g2.json"))
         store.save(goal.copy(version = 1))
-        val fixed = store.repair(listOf(task("a", State.QUEUED, 2), ExecutionStore.Task("x", "Other goal", "o", State.QUEUED, emptyList(), goalId = "H")))
+        val fixed = store.repair(listOf(task("a", State.QUEUED, 2), task("x", State.QUEUED).copy(goal = "Other goal", goalId = "H")))
         assertEquals(setOf("G", "H"), fixed.map { it.id }.toSet())
         assertEquals(2, store.get("G")!!.version); assertEquals("Finance file", store.get("G")!!.text)
         assertEquals("Other goal", store.get("H")!!.text)
