@@ -29,6 +29,7 @@
     <string name="live_workspace_characters">%1$d caractères de texte</string>
     <string name="live_workspace_http">HTTP %1$d</string>
     <string name="live_workspace_reason_approval">Utilisez la fenêtre de confirmation de cette action.</string>
+    <string name="live_workspace_reason_preview_too_large">L’action n’a pas été exécutée : l’aperçu complet est trop volumineux. Demandez un contenu plus court ou un périmètre plus restreint.</string>
     <string name="live_workspace_reason_no_approval">L’action n’a pas été exécutée faute d’accord.</string>
     <string name="live_workspace_reason_scope">Cette action sort du périmètre autorisé pour cette demande.</string>
     <string name="live_workspace_reason_unavailable">Cet outil n’est pas disponible dans cette session.</string>

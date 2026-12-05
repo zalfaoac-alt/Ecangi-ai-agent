@@ -57,9 +57,11 @@ class SessionToolApproval(
     private val mutablePending = MutableStateFlow<PendingToolApproval?>(null)
     val pending: StateFlow<PendingToolApproval?> = mutablePending
 
-    override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
+    override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean = refusalCode(call, arguments) == null
+
+    override suspend fun refusalCode(call: NativeToolCall, arguments: JSONObject): String? {
         val preview = toolLookup(call.name)
-        if (call.name !in APPROVABLE && preview == null) return false
+        if (call.name !in APPROVABLE && preview == null) return "APPROVAL_REQUIRED_OR_DENIED"
         val before = arguments.toString()
         val forgetText = if (call.name == "forget") describeForget(arguments) else ""
         // The bounded preview helper can be used for display, but never for consenting to unseen content.
@@ -69,20 +71,20 @@ class SessionToolApproval(
             "forget" -> forgetText
             else -> ""
         }
-        if (fullBuiltIn.length > PREVIEW_LIMIT) return false
+        if (fullBuiltIn.length > PREVIEW_LIMIT) return "APPROVAL_PREVIEW_TOO_LARGE"
         val full = describe(call, arguments, forgetText, preview)
-        if (full.target.length > PREVIEW_LIMIT || full.preview.length > PREVIEW_LIMIT) return false
+        if (full.target.length > PREVIEW_LIMIT || full.preview.length > PREVIEW_LIMIT) return "APPROVAL_PREVIEW_TOO_LARGE"
         val description = full.copy(id = UUID.randomUUID().toString())
         val request = Waiting(description.id, CompletableDeferred())
         mutex.withLock {
-            if (waiting.get() != null || before != arguments.toString()) return false
+            if (waiting.get() != null || before != arguments.toString()) return "APPROVAL_REQUIRED_OR_DENIED"
             waiting.set(request)
             mutablePending.value = description
         }
         return try {
             val decision = request.decision.await()
             coroutineContext.ensureActive()
-            decision && before == arguments.toString()
+            if (decision && before == arguments.toString()) null else "APPROVAL_REQUIRED_OR_DENIED"
         } finally {
             // Cleanup remains mandatory even if the caller was cancelled during a decision.
             request.decision.cancel()

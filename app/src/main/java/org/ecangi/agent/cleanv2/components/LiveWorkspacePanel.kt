@@ -86,6 +86,7 @@ private fun LiveEvidenceKind.label(): Int = when (this) {
 
 private fun LiveReason.label(): Int = when (this) {
     LiveReason.APPROVAL_REQUIRED -> R.string.live_workspace_reason_approval
+    LiveReason.APPROVAL_PREVIEW_TOO_LARGE -> R.string.live_workspace_reason_preview_too_large
     LiveReason.APPROVAL_NOT_GRANTED -> R.string.live_workspace_reason_no_approval
     LiveReason.OUTSIDE_SCOPE -> R.string.live_workspace_reason_scope
     LiveReason.TOOL_UNAVAILABLE -> R.string.live_workspace_reason_unavailable

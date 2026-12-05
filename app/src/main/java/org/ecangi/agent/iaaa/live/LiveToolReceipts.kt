@@ -36,6 +36,7 @@ internal object LiveToolReceipts {
         if (!transportSuccess) return when (raw) {
             "APPROVAL_REQUIRED_OR_DENIED", "URL_NOT_FROM_SEARCH_OR_USER_DENIED" ->
                 Decision(LivePhase.BLOCKED, reason = LiveReason.APPROVAL_NOT_GRANTED)
+            "APPROVAL_PREVIEW_TOO_LARGE" -> Decision(LivePhase.BLOCKED, reason = LiveReason.APPROVAL_PREVIEW_TOO_LARGE)
             "OUTSIDE_EVIDENCE_SCOPE" -> Decision(LivePhase.BLOCKED, reason = LiveReason.OUTSIDE_SCOPE)
             "FORBIDDEN", "MODULE_DISABLED", "UNKNOWN_TOOL" -> Decision(LivePhase.BLOCKED, reason = LiveReason.TOOL_UNAVAILABLE)
             "INVALID_ARGUMENT_JSON" -> Decision(LivePhase.FAILED, reason = LiveReason.INVALID_INPUT)

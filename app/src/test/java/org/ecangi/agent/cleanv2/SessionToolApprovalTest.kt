@@ -16,6 +16,15 @@ class SessionToolApprovalTest {
 
     private fun call(name: String) = NativeToolCall("id-$name", name, "{}")
 
+    @Test fun anOversizedPreviewReturnsAnExplicitReasonWithoutOfferingApproval() = runBlocking {
+        val gate = SessionToolApproval()
+        val args = JSONObject().put("filename", "test.txt")
+            .put("content", "a".repeat(SessionToolApproval.PREVIEW_LIMIT + 1))
+        assertEquals("APPROVAL_PREVIEW_TOO_LARGE", gate.refusalCode(call("save_to_file"), args))
+        assertNull(gate.pending.value)
+        assertEquals("APPROVAL_REQUIRED_OR_DENIED", gate.refusalCode(call("unknown"), args))
+    }
+
     @Test fun rejectsUnknownTool() = runBlocking {
         val approval = SessionToolApproval()
         val result = approval.approved(call("mystery_tool"), JSONObject())

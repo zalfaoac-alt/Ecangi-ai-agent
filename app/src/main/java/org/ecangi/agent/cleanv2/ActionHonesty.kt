@@ -111,7 +111,11 @@ object ActionHonesty {
     }
 
     private fun line(i: Item, lang: String): String = when (i.status) {
-        Status.FAILED -> when (lang) {
+        Status.FAILED -> if (i.reason == "APPROVAL_PREVIEW_TOO_LARGE") when (lang) {
+            "ar" -> "✗ لم يُنفَّذ الإجراء: المعاينة الكاملة تتجاوز حدّ العرض الآمن. اطلب محتوى أقصر أو نطاقاً أضيق."
+            "fr" -> "✗ Action non exécutée : l’aperçu complet dépasse la limite. Demandez un contenu plus court ou un périmètre plus restreint."
+            else -> "✗ Action not executed: the full preview is too large. Request shorter content or a narrower scope."
+        } else when (lang) {
             "ar" -> "✗ لم يتمّ «${i.tool}» — ${i.reason}"; "fr" -> "✗ « ${i.tool} » n'a pas abouti — ${i.reason}"
             else -> "✗ «${i.tool}» did not succeed — ${i.reason}" }
         Status.UNCONFIRMED -> unconfirmedAction(i, lang)

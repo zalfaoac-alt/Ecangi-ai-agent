@@ -29,6 +29,7 @@
     <string name="live_workspace_characters">%1$d حرفًا نصيًا</string>
     <string name="live_workspace_http">HTTP %1$d</string>
     <string name="live_workspace_reason_approval">استخدم نافذة الموافقة المخصّصة لهذا الإجراء.</string>
+    <string name="live_workspace_reason_preview_too_large">لم يُنفَّذ الإجراء لأن المعاينة الكاملة للموافقة تتجاوز حدّ العرض. اطلب محتوى أقصر أو نطاقًا أضيق.</string>
     <string name="live_workspace_reason_no_approval">لم يُنفّذ الإجراء لأن الموافقة لم تُمنح.</string>
     <string name="live_workspace_reason_scope">الإجراء خارج النطاق المسموح به لهذا الطلب.</string>
     <string name="live_workspace_reason_unavailable">هذه الأداة غير متاحة في هذه الجلسة.</string>

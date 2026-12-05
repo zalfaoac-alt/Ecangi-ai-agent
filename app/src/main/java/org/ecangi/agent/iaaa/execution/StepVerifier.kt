@@ -24,6 +24,7 @@ object StepVerifier {
 
     fun verify(tool: String, success: Boolean, output: String, arguments: JSONObject? = null): Verdict {
         val out = output.trim()
+        if (out == "APPROVAL_PREVIEW_TOO_LARGE") return Verdict(false, out)
         if (!success || FAILURE_CODES.containsMatchIn(out)) return Verdict(false, "the tool reported a failure: ${out.take(80)}")
         if (out.isEmpty()) return Verdict(false, "the tool returned nothing")
         if (ActionGate.isRefusal(out)) return Verdict(false, "refused by the safety gate")

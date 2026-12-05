@@ -29,6 +29,15 @@ class ActionHonestyTest {
         assertNull(ActionHonesty.footer(listOf(savedOk), "تمّ الحفظ", "ar"))
     }
 
+    @Test fun aBlockedOversizedApprovalShowsAnActionableReasonInTheOwnersLanguage() {
+        val record = rec("save_to_file", false, "APPROVAL_PREVIEW_TOO_LARGE")
+        val ar = ActionHonesty.footer(listOf(record), "تمّ الحفظ", "ar")!!
+        val en = ActionHonesty.footer(listOf(record), "Saved", "en")!!
+        assertTrue(ar.contains("اطلب محتوى أقصر"))
+        assertTrue(en.contains("Action not executed"))
+        assertFalse(ar.contains("APPROVAL_PREVIEW_TOO_LARGE"))
+    }
+
     @Test fun aLegacyReminderIdDoesNotProveTheScheduleOrItsDelivery() {
         val check = ActionHonesty.check(listOf(savedOk, reminder), "Saved and scheduled.", "en", asked = true)!!
         assertTrue(check.outcomeUnconfirmed)

@@ -516,6 +516,19 @@ class IAAACoreTest {
         override suspend fun execute(arguments: JSONObject): String { calls += name; return output }
     }
 
+    @Test fun anOversizedDocumentApprovalIsRefusedBeforeNativeDispatchWithAnExplicitReason() = runBlocking {
+        val calls = mutableListOf<String>()
+        val args = JSONObject().put("filename", "test.txt").put("content", "a".repeat(20_001))
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("file", "save_to_file", args.toString()))), ModelTurn("done")))
+        val auth = org.ecangi.agent.cleanv2.SessionToolApproval()
+        val result = NativeToolOrchestrator(provider, listOf(recordingTool("save_to_file", "saved", calls)),
+            mapOf("save_to_file" to ToolPermission.APPROVAL_REQUIRED), authorization = auth).run("Save a file")
+        assertTrue(calls.isEmpty())
+        assertFalse(result.toolResults.single().success)
+        assertEquals("APPROVAL_PREVIEW_TOO_LARGE", result.toolResults.single().output)
+    }
+
     @Test fun afterRecallAnAddressTheModelBuiltIsNotOpenedWithoutApproval() = runBlocking {
         val calls = mutableListOf<String>()
         val tools = listOf(recordingTool("recall", """{"status":"ok","entries":[]}""", calls),

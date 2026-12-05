@@ -28,6 +28,7 @@ enum class ToolPermission { READ_ONLY, APPROVAL_REQUIRED, FORBIDDEN }
 /** The adapter must be backed by the existing SovereignApprovalGate before enabling writes. */
 interface ToolAuthorization {
     suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean
+    suspend fun refusalCode(call: NativeToolCall, arguments: JSONObject): String? = if (approved(call, arguments)) null else "APPROVAL_REQUIRED_OR_DENIED"
 }
 /** Fail-closed core: no approval integration means no external actions. */
 class DenyAllAuthorizations : ToolAuthorization {
@@ -266,11 +267,11 @@ class NativeToolOrchestrator(
         }
         if (owner != null) registry.recordToolAction(owner, record.success,
             denied = record.output in setOf("FORBIDDEN", "UNKNOWN_TOOL", "MODULE_DISABLED",
-                "APPROVAL_REQUIRED_OR_DENIED", ActionPolicy.URL_NOT_ALLOWED) || org.ecangi.agent.iaaa.governance.ActionGate.isRefusal(record.output))
+                "APPROVAL_REQUIRED_OR_DENIED", "APPROVAL_PREVIEW_TOO_LARGE", ActionPolicy.URL_NOT_ALLOWED) || org.ecangi.agent.iaaa.governance.ActionGate.isRefusal(record.output))
         return record
     }
-    private suspend fun observedApproval(call: NativeToolCall, args: JSONObject, journal: LiveExecutionJournal?): Boolean {
-        journal?.waitingApproval(call.id, call.name); return authorization.approved(call, args)
+    private suspend fun observedApproval(call: NativeToolCall, args: JSONObject, journal: LiveExecutionJournal?): String? {
+        journal?.waitingApproval(call.id, call.name); return authorization.refusalCode(call, args)
     }
     private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy, journal: LiveExecutionJournal?): ToolExecutionRecord {
         val tool = activeTools()[call.name]
@@ -280,11 +281,11 @@ class NativeToolOrchestrator(
             return ToolExecutionRecord(call.id, call.name, false, "FORBIDDEN")
         val args = try { JSONObject(call.arguments) }
                    catch (_: Exception) { return ToolExecutionRecord(call.id, call.name, false, "INVALID_ARGUMENT_JSON") }
-        if (permission == ToolPermission.APPROVAL_REQUIRED && !policy.autoApproves(call.name) &&
-            !observedApproval(call, args, journal)) return ToolExecutionRecord(call.id, call.name, false, "APPROVAL_REQUIRED_OR_DENIED")
+        if (permission == ToolPermission.APPROVAL_REQUIRED && !policy.autoApproves(call.name))
+            observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name, false, it) }
         // A page URL the owner did not write and search did not return could carry private data out.
-        if (policy.urlNeedsApproval(call.name, args) && !observedApproval(call, args, journal))
-            return ToolExecutionRecord(call.id, call.name, false, ActionPolicy.URL_NOT_ALLOWED)
+        if (policy.urlNeedsApproval(call.name, args)) observedApproval(call, args, journal)?.let {
+            return ToolExecutionRecord(call.id, call.name, false, if (it == "APPROVAL_REQUIRED_OR_DENIED") ActionPolicy.URL_NOT_ALLOWED else it) }
         return try {
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")

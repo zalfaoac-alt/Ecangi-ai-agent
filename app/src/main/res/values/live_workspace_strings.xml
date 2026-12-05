@@ -29,6 +29,7 @@
     <string name="live_workspace_characters">%1$d text characters</string>
     <string name="live_workspace_http">HTTP %1$d</string>
     <string name="live_workspace_reason_approval">Use the separate approval prompt for this action.</string>
+    <string name="live_workspace_reason_preview_too_large">No action was taken: the complete approval preview is too large. Request shorter content or a narrower scope.</string>
     <string name="live_workspace_reason_no_approval">The action did not run because approval was not granted.</string>
     <string name="live_workspace_reason_scope">This action was outside the allowed scope of this request.</string>
     <string name="live_workspace_reason_unavailable">This tool is not available in this session.</string>
