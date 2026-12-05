@@ -164,6 +164,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
             awaitText(context.getString(R.string.live_workspace_verified))
             compose.onNodeWithTag("eagle-live-workspace-details").performClick()
             compose.onNodeWithTag("eagle-live-workspace-log").assertIsDisplayed()
+            compose.onNode(hasTestTag("eagle-live-workspace-log") and hasAnyAncestor(isDialog())).assertDoesNotExist()
 
             val second = nextOutput(first)
             nextCall.complete(Unit)

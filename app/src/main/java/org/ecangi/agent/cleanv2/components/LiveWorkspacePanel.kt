@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -150,15 +149,10 @@ internal fun LiveWorkspacePanel(
                 }
             }
             WorkspaceEventRow(latest, announce = true)
-        }
-    }
-    if (showDetails && !approvalPending) {
-        AlertDialog(
-            onDismissRequest = { showDetails = false },
-            title = { Text(stringResource(R.string.live_workspace_title), color = workTitle) },
-            text = {
+            // Read-only details are inline, so an approval never replaces a second Android dialog.
+            if (showDetails && !approvalPending) {
                 LazyColumn(
-                    modifier = Modifier.heightIn(max = 300.dp).testTag("eagle-live-workspace-log"),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp).testTag("eagle-live-workspace-log"),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(events.asReversed(), key = { "${it.turnId}:${it.callId}" }) { event ->
@@ -170,14 +164,11 @@ internal fun LiveWorkspacePanel(
                         }
                     }
                 }
-            },
-            confirmButton = {
                 TextButton(onClick = { showDetails = false }) {
                     Text(stringResource(R.string.live_workspace_close), color = workAction)
                 }
-            },
-            containerColor = Color(0xFF061426)
-        )
+            }
+        }
     }
 }
 
