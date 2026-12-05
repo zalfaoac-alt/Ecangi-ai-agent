@@ -367,3 +367,10 @@ For each change, record original and implementation SHA through this file's immu
 - The task is held for review, not reported as stopped or successful. Explicitly marking that it did not happen still requires a fresh approval for a later attempt.
 - Scope: records attempts through TaskRunner after this upgrade, not native direct calls or historical effects, not rollback of both files, not proof of a real downstream effect or universal stop. Synthetic executor only.
 - Isolated JVM suite: 46 passed and both runner regressions failed on the prior dispatch path; 48/48 passed with this change. Tests use a synthetic software key only and no external tool calls.
+
+## Batch 43: make restore-destination preflight read-only (EAG-010, partial)
+
+- The previous preflight used regular store openers that can fall back to older data, rename damaged files, or migrate legacy history before the restore journal starts. The legacy restore path could also rotate a lost device key on this profile.
+- Inspect the four main destination primaries directly, before acquiring any store for mutation. Hold on bad/unreadable records, unresolved AtomicFile history recovery, or a missing primary with recovery evidence. Never rely on a previous file to approve a restore. Refuse in-place restore on known key loss rather than setting local stores aside and rotating the key. A clean destination remains supported.
+- Synthetic checks cover a clean/readable destination, a malformed late store with a good older copy, unresolved recovery artifacts, and a sealed destination that cannot currently be opened. No rollback claim, owner data or signing changes. A direct concurrent writer and legacy history preferences outside these primaries are separate paths.
+- 9/9 isolated JVM destination and journal checks passed, including four new destination fixtures. Android installation and storage-provider integration remain separate.

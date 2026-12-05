@@ -154,23 +154,15 @@ object MemoryBackup {
             val journal = restoreJournal(context, if (input.explicit == null) 4 else 5)
             journal.nextStage(bytes) // reject a different file before accessing or rotating a store
             if (input.empty) return@exclusive "No memory records to restore."
-            if (input.explicit != null && DeviceKey.lost)
-                throw SecureJson.Damaged("The device key was lost. Use a clean destination profile for this backup; no stores were changed.")
+            DeviceKey.init(context)
+            if (DeviceKey.get() == null) throw SecureJson.Damaged(
+                if (DeviceKey.lost) "The device key was lost. Use a clean destination profile; no existing stores were replaced."
+                else "The device key is unavailable. Unlock the current profile and try again; no existing stores were replaced."
+            )
+            MemoryRestoreDestination.verify(context.filesDir)
             val explicit = input.explicit?.let { explicitMemory(context).also { memory -> memory.snapshotForBackup() } }
-            if (journal.pending() && DeviceKey.lost)
-                throw SecureJson.Damaged("The restore is unfinished and the device key was lost. Nothing was changed by this attempt.")
-            if (DeviceKey.lost) DeviceKey.startOverAfterLoss(listOf(File(context.filesDir, "deepmemory/facts.json"),   // old key gone:
-                File(context.filesDir, "deepmemory/summaries.json"), File(context.filesDir, "chat_sessions.json"),     // set unreadable files aside,
-                File(context.filesDir, "projects.json"))).also { DeepMemory.reopen() }                                  // restore into new ones
-            // Preflight health is not an atomic restore; an IO failure after the first commit can still leave partial state.
-            if (!DeepMemory.facts(context).healthy()) throw SecureJson.Damaged("memory cannot be opened on this phone right now")
             val summaryStore = DeepMemory.summaries(context)
-            summaryStore.toJson()
-            if (summaryStore.damaged) throw SecureJson.Damaged("summaries cannot be opened on this phone")
-            ChatHistoryManager.loadSessions(context)
-            if (ChatHistoryManager.unreadable) throw SecureJson.Damaged("chat history cannot be opened on this phone")
             val projectStore = org.ecangi.agent.iaaa.projects.ProjectTools.store(context)
-            projectStore.all()
             var step = "checkpoint"
             var facts = 0
             var conversations = 0
