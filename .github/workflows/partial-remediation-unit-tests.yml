@@ -16,6 +16,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: CI only - prefer Google's Maven Central mirror (owner-approved; build files unchanged)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          printf '%s\n' \
+            "def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
+            "beforeSettings { s -> s.pluginManagement.repositories { maven { url mirror } } }" \
+            "settingsEvaluated { s -> s.dependencyResolutionManagement.repositories.add(0, s.dependencyResolutionManagement.repositories.maven { url mirror }) }" \
+            "allprojects { buildscript { repositories { maven { url mirror } } } }" \
+            > ~/.gradle/init.d/central-mirror.gradle
+          cat ~/.gradle/init.d/central-mirror.gradle
       - name: JVM unit tests only
         run: gradle --no-daemon :app:testDebugUnitTest --continue --stacktrace
       - name: Upload JUnit XML (no APK)
