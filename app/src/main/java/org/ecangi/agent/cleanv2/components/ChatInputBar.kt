@@ -43,7 +43,10 @@ fun ChatInputBar(
             IconButton(
                 onClick = onAttach,
                 enabled = !busy,
-                modifier = Modifier.padding(bottom = 4.dp)
+                modifier = Modifier.padding(bottom = 4.dp),
+                colors = IconButtonDefaults.iconButtonColors(
+                    contentColor = EaglePalette.Subtle, disabledContentColor = EaglePalette.Subtle.copy(alpha = .38f)
+                )
             ) { Icon(Icons.Default.AttachFile, contentDescription = "Attach image or PDF") }
 
             OutlinedTextField(

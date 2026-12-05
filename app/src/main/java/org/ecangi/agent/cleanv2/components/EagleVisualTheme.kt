@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.testTag
 internal object EaglePalette {
     val Abyss = Color(0xFF03101F)
     val Navy = Color(0xFF081B32)
+    val WorkspaceGlow = Color(0xFF082743)
     val Panel = Color(0xFF122840)
     val Raised = Color(0xFF203650)
     val Ink = Color(0xFFF4F8FF)
@@ -40,7 +41,7 @@ private val eagleThemeColors = darkColorScheme(
 internal fun EagleVisualTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = eagleThemeColors) {
         Box(Modifier.fillMaxSize().testTag("eagle-navy-gradient")
-            .background(Brush.verticalGradient(listOf(EaglePalette.Navy, Color(0xFF082743),
+            .background(Brush.verticalGradient(listOf(EaglePalette.Navy, EaglePalette.WorkspaceGlow,
                 Color(0xFF101A36), EaglePalette.Abyss)))) {
             content()
         }

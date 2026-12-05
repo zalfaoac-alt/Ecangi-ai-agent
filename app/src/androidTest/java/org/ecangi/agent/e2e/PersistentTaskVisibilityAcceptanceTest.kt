@@ -1,5 +1,8 @@
 package org.ecangi.agent.e2e
 
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.onAllNodes
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -28,8 +31,16 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     private fun awaitContains(text: String) {
-        compose.waitUntil(12_000) {
-            compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        try {
+            compose.waitUntil(12_000) {
+                compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (timeout: ComposeTimeoutException) {
+            for (tag in listOf("eagle-long-task-dialog", "eagle-home-task-list", "eagle-long-task-status")) {
+                val count = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().size
+                android.util.Log.e("EagleTaskUi", "$tag nodes=$count")
+            }
+            throw timeout
         }
     }
 

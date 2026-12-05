@@ -19,6 +19,9 @@ class EagleVisualThemeTest {
         assertTrue(contrast(EaglePalette.Ink.luminance(), EaglePalette.Raised.luminance()) >= 4.5f)
         assertTrue(contrast(EaglePalette.Amber.luminance(), EaglePalette.Panel.luminance()) >= 4.5f)
         assertTrue(contrast(EaglePalette.Cyan.luminance(), EaglePalette.Navy.luminance()) >= 4.5f)
+        for (surface in listOf(EaglePalette.Navy, EaglePalette.WorkspaceGlow, EaglePalette.Panel)) {
+            assertTrue(contrast(EaglePalette.Subtle.luminance(), surface.luminance()) >= 4.5f)
+        }
         assertTrue(EaglePalette.Navy.luminance() > EaglePalette.Abyss.luminance())
     }
 }

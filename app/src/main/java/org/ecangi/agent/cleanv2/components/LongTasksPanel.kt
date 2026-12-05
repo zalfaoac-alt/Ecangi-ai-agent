@@ -226,7 +226,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
         refresh(); busy = false
     }
 
-    AlertDialog(onDismissRequest = onClose, title = { Text("المهام الطويلة") },
+    AlertDialog(onDismissRequest = onClose, modifier = Modifier.testTag("eagle-long-task-dialog"), title = { Text("المهام الطويلة") },
         text = {
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
                 problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }

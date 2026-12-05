@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.components.ChatMessage
+import org.ecangi.agent.cleanv2.components.EaglePalette
 
 internal data class ChatQuestionAnchor(val index: Int, val number: Int, val preview: String)
 private val whiteSpace = Regex("\\s+")
@@ -170,22 +171,25 @@ internal fun ChatThreadNavigation(
                     horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
                 ) {
                     accessory()
+                    val navColors = IconButtonDefaults.iconButtonColors(
+                        contentColor = EaglePalette.Subtle, disabledContentColor = EaglePalette.Subtle.copy(alpha = .38f)
+                    )
                     IconButton(onClick = { jumpTo(0) }, enabled = messages.isNotEmpty(),
-                        modifier = Modifier.testTag("eagle-chat-top")) {
+                        modifier = Modifier.testTag("eagle-chat-top"), colors = navColors) {
                         Icon(Icons.Default.ArrowUpward, stringResource(R.string.chat_nav_top))
                     }
-                    IconButton(onClick = { ladderOpen = true }, enabled = !approvalDialogOpen, modifier = Modifier.testTag("eagle-chat-questions")) {
+                    IconButton(onClick = { ladderOpen = true }, enabled = !approvalDialogOpen, modifier = Modifier.testTag("eagle-chat-questions"), colors = navColors) {
                         Icon(Icons.Default.FormatListNumbered, stringResource(R.string.chat_nav_questions))
                     }
                     IconButton(onClick = { anchors.lastOrNull()?.let { jumpTo(it.index) } },
-                        enabled = anchors.isNotEmpty(), modifier = Modifier.testTag("eagle-chat-latest-question")) {
+                        enabled = anchors.isNotEmpty(), modifier = Modifier.testTag("eagle-chat-latest-question"), colors = navColors) {
                         Icon(Icons.Default.QuestionAnswer, stringResource(R.string.chat_nav_latest_question))
                     }
                     IconButton(onClick = {
                         manualScroll = false
                         following = true
                         bottomRequest++
-                    }, enabled = hasThread, modifier = Modifier.testTag("eagle-chat-bottom")) {
+                    }, enabled = hasThread, modifier = Modifier.testTag("eagle-chat-bottom"), colors = navColors) {
                         Icon(Icons.Default.ArrowDownward, stringResource(R.string.chat_nav_bottom))
                     }
                 }
