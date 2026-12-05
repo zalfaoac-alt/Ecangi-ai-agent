@@ -29,7 +29,7 @@ class PhoneActionTools(private val context: Context) {
                 kotlin.coroutines.coroutineContext[PhoneIntents.Owner],
                 arguments.opt("time") as? String, arguments.opt("label")
             ) -> ScreenPolicy.error("PERMISSION_DENIED",
-                "Use only the alarm time the owner just requested. Ask before adding a label.")
+                "Ask the owner to state the exact alarm time and, if wanted, give the label in quotes. No alarm was sent to the clock.")
             else -> run(arguments)
         }
     }
@@ -45,7 +45,7 @@ class PhoneActionTools(private val context: Context) {
     private fun bad(msg: String) = ScreenPolicy.error("INVALID_ARGUMENT", msg)
 
     val all: List<NativeTool> = listOf(
-        tool("set_alarm", "Open the clock app with an alarm filled in (24-hour time HH:MM, optional label). The owner confirms.",
+        tool("set_alarm", "Set the exact alarm requested by the owner (24-hour time HH:MM). Use only an explicitly quoted label. The clock may save it immediately.",
             """{"type":"object","properties":{"time":{"type":"string"},"label":{"type":"string"}},"required":["time"]}""") { a ->
             val (h, m) = PhoneIntents.timeOfDay(a.optString("time")) ?: return@tool bad("time must be HH:MM")
             open(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, h).putExtra(AlarmClock.EXTRA_MINUTES, m)

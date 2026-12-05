@@ -99,6 +99,44 @@ class PhoneIntentsTest {
         assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("خليها 7:30؟", "نبهني الساعة 7")))
     }
 
+    @Test fun directAndAcknowledgedAlarmOrdersAuthorizeOnlyTheRequestedClockArguments() {
+        val order = "حط منبه الساعة ٧ الصبح"
+        listOf(owner(order), owner("نعم", order)).forEach { request ->
+            assertTrue(PhoneIntents.alarmArgumentsAllowed(request, "07:00", null))
+            assertFalse(PhoneIntents.alarmArgumentsAllowed(request, "09:00", null))
+            assertFalse(PhoneIntents.alarmArgumentsAllowed(request, "07:00", "اجتماع"))
+            assertFalse(PhoneIntents.alarmArgumentsAllowed(request, null, null))
+        }
+    }
+
+    @Test fun formalArabicAndEveningOrdersKeepTheirExactMeaning() {
+        val request = owner("ضَع منبّهًا الساعة ۷:۳۰ مساءً")
+        assertTrue(PhoneIntents.ordersPhone(request.text))
+        assertTrue(PhoneIntents.alarmArgumentsAllowed(request, "19:30", null))
+        assertFalse(PhoneIntents.alarmArgumentsAllowed(request, "07:30", null))
+        assertTrue(PhoneIntents.alarmArgumentsAllowed(owner("set an alarm for 12 AM"), "00:00", null))
+        assertTrue(PhoneIntents.alarmArgumentsAllowed(owner("mets un réveil à 12:45"), "12:45", null))
+    }
+
+    @Test fun quotedOwnerAlarmLabelCannotBeAddedDroppedOrReplaced() {
+        val order = "set an alarm for 07:30 labeled \"Gym\""
+        assertTrue(PhoneIntents.alarmArgumentsAllowed(owner(order), "07:30", "Gym"))
+        assertFalse(PhoneIntents.alarmArgumentsAllowed(owner(order), "07:30", "Meeting"))
+        assertFalse(PhoneIntents.alarmArgumentsAllowed(owner("yes", order), "07:30", "Meeting"))
+        assertFalse(PhoneIntents.alarmArgumentsAllowed(owner(order), "07:30", null))
+        assertTrue(PhoneIntents.alarmArgumentsAllowed(owner("make it 8:45", order), "08:45", "Gym"))
+    }
+
+    @Test fun alarmMentionsAndUnsupportedExtraConditionsCannotDispatch() {
+        listOf("Explain how to set an alarm for 7", "set an alarm for 7 or 8",
+            "set an alarm for 7 every Friday", "set an alarm for 7 tomorrow",
+            "set an alarm for 7 not 8", "حط منبه الساعة 7 مش بكرا",
+            "حط منبه الساعة 7؟", "حط منبه", "set a timer and show me the alarm").forEach { text ->
+            assertFalse(text, PhoneIntents.alarmArgumentsAllowed(owner(text), "07:00", null))
+            assertFalse(text, PhoneIntents.alarmArgumentsAllowed(owner("yes", text), "07:00", null))
+        }
+    }
+
     @Test fun nearbyPlacesNeedTheOwnersWords() {
         assertTrue(PhoneIntents.ownerAsked("find_nearby", owner("وين أقرب صيدلية؟")))
         assertTrue(PhoneIntents.ownerAsked("find_nearby", owner("restaurants near me")))

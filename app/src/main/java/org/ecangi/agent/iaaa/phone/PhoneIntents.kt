@@ -144,7 +144,8 @@ object PhoneIntents {
     /** "نبهني الساعة 7", "set an alarm for 6", "remind me at 9": an order to the phone opening the message, not a question. */
     private val ORDER_START = Regex("(?i)^\\s*(?:(?:يا\\s+)?(?:إيجل|ايجل|نسر|eagle)[\\s،,]*)?(?:نب[ّ]?هني|فيقني|فيّقني|صحيني|صحّيني|ذك[ّ]?رني\\s+(?:الساعة|بكرا|بكرة|غدا|غداً|بعد|ب)|" +
         "حط(?:لي)?\\s+منب[ّ]?ه|اضبط(?:لي)?\\s+(?:ال)?منب[ّ]?ه|set (?:an |the )?(?:alarm|timer)|wake me|remind me (?:at|in|tomorrow|to)|réveille-moi|mets (?:un )?réveil|rappelle-moi (?:à|dans|demain))")
-    fun ordersPhone(text: String): Boolean = ORDER_START.containsMatchIn(text)
+    fun ordersPhone(text: String): Boolean =
+        ORDER_START.containsMatchIn(text) || EXPLICIT_ALARM_ORDER.containsMatchIn(ARABIC_MARKS.replace(text, ""))
 
     /** Mentions count here (stricter): used to keep follow-up chips from ever proposing an action. */
     fun anyAction(text: String): Boolean = ASKED.values.any { it.containsMatchIn(text) }  // mentions count here (stricter)
@@ -161,30 +162,63 @@ object PhoneIntents {
     )
     private val ARABIC_MARKS = Regex("[\\u064B-\\u065F\\u0670]")
     private val EXPLICIT_ALARM_ORDER = Regex(
-        "(?i)^\\s*(?:(?:يا\\s+)?(?:إيجل|ايجل|نسر|eagle)[\\s،,]+)?" +
-            "(?:نبهني|فيقني|صحيني|(?:حط(?:لي)?|اضبط(?:لي)?|أضبط(?:لي)?)\\s+(?:ال)?منبه|" +
-            "set (?:an |the )?alarm|wake me|réveille-moi|mets (?:un )?réveil)(?=\\s|$)"
+        """(?i)^\s*(?:(?:يا\s+)?(?:إيجل|ايجل|نسر|eagle)[\s،,]+)?(?:نبهني|فيقني|صحيني|قيمني|(?:حط(?:لي)?|[اأ]ضبط(?:لي)?|ضع)\s+(?:المنبه|منبها?)|set (?:an |the )?alarm|wake me|réveille-moi|mets (?:un )?réveil)(?=\s|$)"""
     )
+    private val ALARM_DETAILS = Regex(
+        """(?i)(?:(?:الساعة|عالساعة|على الساعة|ع الساعة|ع|at|for|à)\s+)?([0-9]{1,2})(?:[:.]([0-9]{2})|[ ]*h([0-9]{2})?)?(?:\s*(am|pm|الصبح|صباحا?|المسا|المساء|مساء))?(?:\s+(?:labeled|labelled|named|باسم|بعنوان|intitulé)\s+["“]([^"“”\r\n]{1,100})["”])?[.!]?"""
+    )
+    private data class AlarmOrder(val time: Pair<Int, Int>, val label: String?)
 
-    private fun revisedAlarmTime(owner: Owner): Pair<Int, Int>? {
-        if (!EXPLICIT_ALARM_ORDER.containsMatchIn(ARABIC_MARKS.replace(owner.earlier, ""))) return null
-        val time = ALARM_TIME_CORRECTION.matchEntire(ARABIC_MARKS.replace(owner.text.trim(), ""))
-            ?.groupValues?.get(1) ?: return null
-        val ascii = time.map { digit ->
-            when (digit) {
-                in '٠'..'٩' -> '0' + (digit - '٠')
-                in '۰'..'۹' -> '0' + (digit - '۰')
-                else -> digit
-            }
-        }.joinToString("")
-        return timeOfDay(ascii)
+    private fun asciiDigits(text: String): String = text.map { digit ->
+        when (digit) {
+            in '٠'..'٩' -> '0' + (digit - '٠')
+            in '۰'..'۹' -> '0' + (digit - '۰')
+            else -> digit
+        }
+    }.joinToString("")
+
+    private fun explicitAlarmOrder(text: String): AlarmOrder? {
+        val prefix = EXPLICIT_ALARM_ORDER.find(ARABIC_MARKS.replace(text, "")) ?: return null
+        // Preserve the exact label from the owner's message, including diacritics and digit shapes.
+        var normalizedPrefixLength = 0
+        val end = text.indexOfFirst { c ->
+            if (!ARABIC_MARKS.matches(c.toString())) normalizedPrefixLength++
+            normalizedPrefixLength == prefix.value.length
+        }
+        if (end < 0) return null
+        val details = text.substring(end + 1).trimStart { it.isWhitespace() || ARABIC_MARKS.matches(it.toString()) }
+        val quotedAt = details.indexOfFirst { it == '"' || it == '“' }
+        val raw = if (quotedAt < 0) details else details.substring(0, quotedAt)
+        val normalized = asciiDigits(ARABIC_MARKS.replace(raw, "")) + if (quotedAt < 0) "" else details.substring(quotedAt)
+        val match = ALARM_DETAILS.matchEntire(normalized.trim()) ?: return null
+        val (hour, minute, frenchMinute, period, label) = match.destructured
+        val h = hour.toInt()
+        val m = minute.ifEmpty { frenchMinute }.ifEmpty { "0" }.toInt()
+        val clockHour = when (period.lowercase(java.util.Locale.ROOT)) {
+            "" -> h
+            "am", "الصبح", "صباح", "صباحا" -> if (h in 1..12) h % 12 else return null
+            else -> if (h in 1..12) h % 12 + 12 else return null
+        }
+        if (clockHour !in 0..23 || m !in 0..59 || label.isNotEmpty() && label.isBlank()) return null
+        return AlarmOrder(clockHour to m, label.ifEmpty { null })
     }
 
-    /** A time-only correction cannot change another alarm argument at dispatch. */
+    private fun revisedAlarmTime(owner: Owner): Pair<Int, Int>? {
+        if (explicitAlarmOrder(owner.earlier) == null) return null
+        val time = ALARM_TIME_CORRECTION.matchEntire(ARABIC_MARKS.replace(owner.text.trim(), ""))
+            ?.groupValues?.get(1) ?: return null
+        return timeOfDay(asciiDigits(time))
+    }
+
+    /** The clock app can save immediately. Bind every argument before sending its intent. */
     internal fun alarmArgumentsAllowed(owner: Owner?, time: String?, label: Any?): Boolean {
         if (owner == null || !ownerAsked("set_alarm", owner)) return false
-        val expected = revisedAlarmTime(owner) ?: return true
-        return time?.let(::timeOfDay) == expected && (label == null || label is String && label.isBlank())
+        val direct = explicitAlarmOrder(owner.text)
+        val earlier = if (direct == null) explicitAlarmOrder(owner.earlier) ?: return false else null
+        val expectedTime = direct?.time ?: if (ALARM_ACK.matches(owner.text.trim())) earlier?.time else revisedAlarmTime(owner)
+        if (expectedTime == null || time?.let(::timeOfDay) != expectedTime) return false
+        val expectedLabel = (direct ?: earlier)?.label
+        return if (expectedLabel == null) label == null || label is String && label.isBlank() else label == expectedLabel
     }
     private val FRENCH_NOT = Regex("(?i)\\bne\\s+(?:\\p{L}+'|\\p{L}+\\s+)?\\p{L}+\\s+(?:pas|jamais)\\b|\\bdon'?t you\\b")
 
