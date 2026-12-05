@@ -209,7 +209,7 @@ fun CleanChatScreen() {
                         }
                     showSettings = true
                 },
-                busy = busy, extraAction = { VoiceOutputMuteButton(outputMuted, ttsManager::toggleOutputMuted) }
+                busy = busy
             )
         },
         bottomBar = {
@@ -232,7 +232,7 @@ fun CleanChatScreen() {
                     },
                     taskAccessory = { if (!showHome) key(currentSessionId) { PhotoWorkspacePanel(approvalDialogOpen = pending != null) } },
                     onError = { error = it }, talking = talk.active, approvalDialogOpen = pending != null,
-                    onTalk = toggleTalk, showLongTaskEntry = !showHome)
+                    onTalk = toggleTalk, showLongTaskEntry = !showHome, outputMuted = outputMuted, onMute = ttsManager::toggleOutputMuted)
             }
         }
     ) { padding ->

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -114,7 +115,7 @@ class ModulesEndToEndTest : InstrumentationBase() {
         EmulatorEvidence.capture("05_module_state_after_recreate")
         compose.onNodeWithText("إغلاق").performClick()
         compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText(compose.activity.getString(org.ecangi.agent.R.string.eagle_chat_background_title), substring = true).performClick()
+        compose.onNodeWithTag("eagle-dock-tasks").performClick()
         awaitText(unique)
         awaitText("المهام المكتملة")
         EmulatorEvidence.capture("06_completed_task_after_recreate")

@@ -1,0 +1,85 @@
+package org.ecangi.agent.cleanv2.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.ListAlt
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import org.ecangi.agent.R
+
+internal data class ComposerDockActions(
+    val outputMuted: Boolean, val mute: () -> Unit, val approvalOpen: Boolean,
+    val taskCount: Int, val tasks: () -> Unit
+)
+
+/** Projects existing composer callbacks; it does not own approvals, the microphone, or task execution. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ComposerActionDock(
+    actions: ComposerDockActions, busy: Boolean, talking: Boolean,
+    onTalk: () -> Unit, onAttach: () -> Unit, onWrite: () -> Unit
+) {
+    val canStart = !busy && !actions.approvalOpen
+    val shape = RoundedCornerShape(20.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("eagle-composer-dock")
+        .background(Brush.verticalGradient(listOf(EaglePalette.Raised, EaglePalette.Panel)), shape)
+        .border(1.dp, EaglePalette.Outline, shape).padding(4.dp)) {
+        val width = (maxWidth / 5).coerceAtLeast(56.dp)
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.Center) {
+            DockAction(width, "mute", if (actions.outputMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                stringResource(if (actions.outputMuted) R.string.eagle_dock_unmute else R.string.eagle_dock_mute),
+                stringResource(voiceOutputMuteActionLabel(actions.outputMuted)), onClick = actions.mute)
+            DockAction(width, "write", Icons.Default.Keyboard, stringResource(R.string.eagle_dock_write),
+                enabled = canStart, onClick = onWrite)
+            DockAction(width, "mic", if (talking) Icons.Default.Stop else Icons.Default.Mic,
+                stringResource(R.string.eagle_dock_voice),
+                stringResource(if (talking) R.string.eagle_visual_end_voice else R.string.eagle_visual_start_voice),
+                enabled = talking || canStart, glow = true, onClick = onTalk)
+            DockAction(width, "files", Icons.Default.AttachFile, stringResource(R.string.eagle_dock_files),
+                stringResource(R.string.eagle_chat_attach), enabled = canStart, onClick = onAttach)
+            DockAction(width, "tasks", Icons.Default.ListAlt, stringResource(R.string.eagle_dock_tasks),
+                stringResource(R.string.eagle_chat_background_count, actions.taskCount),
+                enabled = !actions.approvalOpen, onClick = actions.tasks)
+        }
+    }
+}
+
+@Composable
+private fun DockAction(
+    width: androidx.compose.ui.unit.Dp, tag: String, icon: ImageVector, label: String,
+    description: String? = null, enabled: Boolean = true, glow: Boolean = false, onClick: () -> Unit
+) {
+    TextButton(onClick = onClick, enabled = enabled,
+        modifier = Modifier.width(width).heightIn(min = 48.dp).testTag("eagle-dock-$tag"),
+        contentPadding = PaddingValues(horizontal = 1.dp, vertical = 5.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val rim = if (glow) Modifier.border(1.5.dp,
+                Brush.linearGradient(listOf(EaglePalette.Cyan, EaglePalette.Violet)), CircleShape) else Modifier
+            Box(rim.size(30.dp), contentAlignment = Alignment.Center) {
+                Icon(icon, description, Modifier.size(18.dp),
+                    tint = (if (glow) EaglePalette.Cyan else EaglePalette.Ink).copy(alpha = if (enabled) 1f else .38f))
+            }
+            Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
+                color = EaglePalette.Subtle.copy(alpha = if (enabled) 1f else .38f))
+        }
+    }
+}

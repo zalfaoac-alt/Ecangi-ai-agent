@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eagle_dock_mute">كتم</string>
+    <string name="eagle_dock_unmute">إلغاء الكتم</string>
+    <string name="eagle_dock_write">كتابة</string>
+    <string name="eagle_dock_voice">الصوت</string>
+    <string name="eagle_dock_files">مرفقات</string>
+    <string name="eagle_dock_tasks">المهام</string>
+</resources>

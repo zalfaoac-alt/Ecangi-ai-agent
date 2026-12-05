@@ -76,7 +76,8 @@ fun BackgroundTaskInputs(
     onTalk: (() -> Unit)? = null,
     talking: Boolean = false,
     taskAccessory: @Composable () -> Unit = {},
-    approvalDialogOpen: Boolean = false, showLongTaskEntry: Boolean = true
+    approvalDialogOpen: Boolean = false, showLongTaskEntry: Boolean = true,
+    outputMuted: Boolean = false, onMute: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val app = context.applicationContext
@@ -121,7 +122,9 @@ fun BackgroundTaskInputs(
     }
     Column {
         FlowRow {
-            TextButton(onClick = { panelOpen = true }) { Text(stringResource(R.string.eagle_chat_background_count, incompleteTasks(tasks).size)) }
+            if (onMute == null || onTalk == null) TextButton(onClick = { panelOpen = true }) {
+                Text(stringResource(R.string.eagle_chat_background_count, incompleteTasks(tasks).size))
+            }
             if (showLongTaskEntry) LongTaskStatusButton(enabled = !approvalDialogOpen, onClick = { longTasksOpen = true })
             taskAccessory()
         }
@@ -129,7 +132,8 @@ fun BackgroundTaskInputs(
             onSend = onSend, onStop = { stopNormalConversation(onNormalStop) },
             onAttach = onAttach, onVoice = onVoice,
             onBackgroundTask = { create() }, listening = listening, attachment = attachment, onRemoveAttachment = onRemoveAttachment,
-            onTalk = onTalk, talking = talking)
+            onTalk = onTalk, talking = talking,
+            dock = onMute?.let { ComposerDockActions(outputMuted, it, approvalDialogOpen, incompleteTasks(tasks).size) { panelOpen = true } })
     }
     if (longTasksOpen) LongTasksDialog(onClose = { longTasksOpen = false })
     if (panelOpen) BackgroundTasksPanel(tasks,

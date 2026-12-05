@@ -9,6 +9,11 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -20,8 +25,9 @@ import org.ecangi.agent.R
 internal fun showVoiceInput(input: String): Boolean = input.isBlank()
 internal fun showBackgroundTaskButton(input: String, busy: Boolean) = !busy && input.isNotBlank()
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ChatInputBar(
+internal fun ChatInputBar(
     input: String,
     onInputChange: (String) -> Unit,
     busy: Boolean,
@@ -34,15 +40,18 @@ fun ChatInputBar(
     attachment: String? = null,
     onRemoveAttachment: () -> Unit = {},
     onTalk: (() -> Unit)? = null,
-    talking: Boolean = false
+    talking: Boolean = false,
+    dock: ComposerDockActions? = null
 ) {
+    val editorFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     Column(
         modifier = Modifier.fillMaxWidth().padding(8.dp).navigationBarsPadding().imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         attachment?.let { Box(Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 6.dp)) { AttachmentThumb(it, 64, onRemoveAttachment) } }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            IconButton(
+            if (dock == null) IconButton(
                 onClick = onAttach,
                 enabled = !busy,
                 modifier = Modifier.padding(bottom = 4.dp),
@@ -54,7 +63,7 @@ fun ChatInputBar(
             OutlinedTextField(
                 value = input,
                 onValueChange = onInputChange,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).focusRequester(editorFocus),
                 placeholder = { Text(stringResource(R.string.eagle_chat_hint)) },
                 // What you type follows its own language: Arabic from the right, other languages from the left.
                 textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
@@ -74,7 +83,7 @@ fun ChatInputBar(
                 }
             } else if (showVoiceInput(input) && !listening && attachment == null) {
                 // 🗣 voice conversation: speak, Eagle answers aloud and listens again (tap again to end).
-                if (onTalk != null) IconButton(onClick = onTalk, modifier = Modifier.padding(bottom = 4.dp)) {
+                if (dock == null && onTalk != null) IconButton(onClick = onTalk, modifier = Modifier.padding(bottom = 4.dp)) {
                     Text("🗣", color = if (talking) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(
@@ -111,6 +120,10 @@ fun ChatInputBar(
         if (showBackgroundTaskButton(input, busy)) TextButton(onClick = onBackgroundTask) {
             Text(stringResource(R.string.eagle_chat_background_create))
         }
+        if (dock != null && onTalk != null) ComposerActionDock(
+            dock, busy = busy, talking = talking, onTalk = onTalk, onAttach = onAttach,
+            onWrite = { editorFocus.requestFocus(); keyboard?.show() }
+        )
         Text(
             stringResource(R.string.eagle_chat_verify_notice),
             style = MaterialTheme.typography.labelSmall,

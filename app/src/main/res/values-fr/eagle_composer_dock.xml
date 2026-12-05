@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eagle_dock_mute">Muet</string>
+    <string name="eagle_dock_unmute">Rétablir</string>
+    <string name="eagle_dock_write">Écrire</string>
+    <string name="eagle_dock_voice">Voix</string>
+    <string name="eagle_dock_files">Fichiers</string>
+    <string name="eagle_dock_tasks">Tâches</string>
+</resources>
