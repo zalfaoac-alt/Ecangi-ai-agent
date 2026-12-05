@@ -133,6 +133,7 @@ fun CleanChatScreen() {
         permissionSession = null; talkAfterPermission = false
     }
     fun sendMessage(retry: SendPlan.Failed? = null) {
+        android.util.Log.i("LIVE_SEND", "sendMessage busy=$busy inputLen=${input.length}")
         if (busy) return
         val plan = if (retry != null) SendPlan.retry(messages, retry)
             else SendPlan.fresh(messages, input, selectedAttachment) ?: return
@@ -221,7 +222,7 @@ fun CleanChatScreen() {
                 OutputFilesRow(context, export) { error = it }
                 BackgroundTaskInputs(
                     input = input, onInputChange = { input = it }, busy = busy,
-                    onSend = { keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
+                    onSend = { android.util.Log.i("LIVE_SEND", "onSend invoked busy=$busy inputLen=${input.length} t=${android.os.SystemClock.elapsedRealtime()}"); keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
                     auxiliaryBusy = speaking, listening = voiceActive,
                     onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
                     onVoice = {
