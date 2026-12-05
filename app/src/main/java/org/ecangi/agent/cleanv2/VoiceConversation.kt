@@ -20,6 +20,11 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
 
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val speechEcho = SpeechEchoDelay(main)
+    private val approvalNotice = ApprovalVoiceNotice({ words, done -> tts.speak(words) { done() } }, tts::stop)
+
+    internal fun observeApproval(id: String?, microphoneActive: Boolean, language: String) {
+        approvalNotice.observe(id, active && !microphoneActive && !tts.outputMuted.value, language)
+    }
     /** Talking over Eagle stops it at once; stopping the voice hands the turn back to him (listen again). */
     private val barge = BargeIn { context?.let { CallPath.end(it, tts) }; tts.stop() }
 
@@ -31,7 +36,7 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
 
     fun start(listen: () -> Unit) { active = true; floating(true); stop.register("talk") { end() }; listen() }
 
-    fun end() { if (!active) return; active = false; org.ecangi.agent.iaaa.screen.EnableService.cancelPending(); stop.remove("talk"); main.removeCallbacksAndMessages(null); speechEcho.cancel(); barge.stop(); tts.stop(); context?.let { CallPath.end(it, tts) }; floating(false) }
+    fun end() { if (!active) return; active = false; approvalNotice.stopNotice(); org.ecangi.agent.iaaa.screen.EnableService.cancelPending(); stop.remove("talk"); main.removeCallbacksAndMessages(null); speechEcho.cancel(); barge.stop(); tts.stop(); context?.let { CallPath.end(it, tts) }; floating(false) }
 
     private var pending: Runnable? = null
     private var said = ""
@@ -53,6 +58,7 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
     /** After each answer: read it aloud, then listen again (a failed voice ends the conversation). */
     fun answered(text: String, listen: () -> Unit, onFail: () -> Unit) {
         if (!active) return
+        approvalNotice.stopNotice()
         floating(true)   // Idempotent; a dictation end does not release the conversation's hold.
         if (tts.outputMuted.value) { listen(); return }
         context?.let { CallPath.begin(it, tts) }

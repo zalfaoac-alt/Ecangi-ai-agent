@@ -14,6 +14,8 @@ on:
       - "app/src/androidTest/java/org/ecangi/agent/e2e/InstrumentationBase.kt"
       - "app/src/androidTest/java/org/ecangi/agent/e2e/EmulatorEvidence.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/ChatTurn.kt"
+      - "app/src/main/java/org/ecangi/agent/cleanv2/VoiceConversation.kt"
+      - "app/src/main/java/org/ecangi/agent/cleanv2/ApprovalVoiceNotice.kt"
       - "app/src/main/java/org/ecangi/agent/iaaa/execution/TaskRunner.kt"
       - "app/src/androidTest/java/org/ecangi/agent/iaaa/execution/TaskDispatchAndroidTest.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/components/DeepMemoryScreen.kt"

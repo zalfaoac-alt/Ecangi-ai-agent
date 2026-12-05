@@ -20,6 +20,12 @@ UNIT_REQUIRED.update({
     ("org.ecangi.agent.iaaa.screen.ScreenActivitySignalTest", "lateCompletionCannotEndNewWorkAndLostCallbackCannotKeepTheLightOn"),
     ("org.ecangi.agent.iaaa.screen.ScreenActivityLightTest", "aLightIsNeverInteractive"),
 })
+UNIT_REQUIRED.update({
+    ("org.ecangi.agent.cleanv2.ApprovalVoiceNoticeTest", "pendingIsSpokenOnceAndClearStopsOnlyTheNotice"),
+    ("org.ecangi.agent.cleanv2.ApprovalVoiceNoticeTest", "mutedOrInactiveRequestsNeverReplayWhenEnabled"),
+    ("org.ecangi.agent.cleanv2.ApprovalVoiceNoticeTest", "staleCompletionCannotClearTheNewNotice"),
+    ("org.ecangi.agent.cleanv2.ApprovalVoiceNoticeTest", "finishingTheCueCannotStopTheFollowingAnswer"),
+})
 ANDROID_REQUIRED = {
     ("org.ecangi.agent.e2e." + cls, method)
     for cls, methods in {

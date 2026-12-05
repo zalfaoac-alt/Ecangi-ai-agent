@@ -120,12 +120,12 @@ fun CleanChatScreen() {
     }
     val voiceSession = remember(context) { VoiceInputSession(context, stopController) }
     val talk = remember(ttsManager) { VoiceConversation(ttsManager, stopController, context) }
+    LaunchedEffect(pending?.id, talk.active, voiceActive, outputMuted) { talk.observeApproval(pending?.id, voiceActive, ToolLimitEnding.languageOf(messages.lastOrNull { it.role == "user" }?.content.orEmpty())) }
     lateinit var sendFromVoice: () -> Unit
     fun startVoice() { if (voiceActive) { voiceSession.stop(); voiceActive = false } else voiceSession.start({ voiceActive = it },
         { input = ContinuousRecognizer.append(input, it); if (talk.active && !busy) talk.heard(input) { if (!busy) { voiceSession.stop(); voiceActive = false; sendFromVoice() } } },
         { talk.end(); error = VoiceSettings.problem(it) ?: "تعذّر الإدخال الصوتي (رمز $it)" }, onSpeaking = talk::speaking) }
-    var permissionSession by remember { mutableStateOf<String?>(null) }
-    var talkAfterPermission by remember { mutableStateOf(false) }
+    var permissionSession by remember { mutableStateOf<String?>(null) }; var talkAfterPermission by remember { mutableStateOf(false) }
     val voicePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (permissionSession == currentSessionId) {
             if (!it) error = "إذن الميكروفون مطلوب" else if (talkAfterPermission) talk.start { if (!voiceActive) startVoice() } else startVoice()
