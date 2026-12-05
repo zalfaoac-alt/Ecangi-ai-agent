@@ -30,7 +30,7 @@ object ActionGate {
     data class Decision(val allowed: Boolean, val code: String = "", val reason: String = "")
 
     private val CATEGORY = mapOf(
-        "youtube_video" to Category.READ, "list_schedules" to Category.READ,
+        "youtube_video" to Category.READ, "list_schedules" to Category.READ, "creative_insight" to Category.READ,
         "read_calendar" to Category.PRIVATE_READ, "find_contact" to Category.PRIVATE_READ, "read_notifications" to Category.PRIVATE_READ,
         "set_alarm" to Category.DEVICE_REVERSIBLE, "set_timer" to Category.DEVICE_REVERSIBLE, "navigate" to Category.DEVICE_REVERSIBLE,
         "find_nearby" to Category.DEVICE_REVERSIBLE, "add_calendar_event" to Category.DEVICE_REVERSIBLE,

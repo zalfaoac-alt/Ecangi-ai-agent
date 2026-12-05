@@ -82,7 +82,9 @@ object ChatTurn {
         val readDoc = FilePickerHelper.documentTool(context)
         val clock = ClockNativeTool()
         val readWeb = ModelProviderFactory.createReadWebTool(SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext)))
-        val tools = listOf(arithmetic, web, readWeb, read, save, remember, recall, forget, readDoc, clock)
+        val provider0 = ModelProviderFactory.create(context)
+        val insight = org.ecangi.agent.iaaa.creative.CreativeInsightNativeTool(provider0, web)
+        val tools = listOf(arithmetic, web, readWeb, read, save, remember, recall, forget, readDoc, clock, insight)
         val registry = ModuleRegistry.forApp(context)
         val system = org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(ActionPolicy.userQuestion(prompt), org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context), org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, org.ecangi.agent.iaaa.understanding.RequestUnderstanding.deepSystem(ActionPolicy.userQuestion(prompt), systemMessages(
             (tools + registry.enabledTools().map { it.tool }).map { it.definition.name to it.definition.description },
