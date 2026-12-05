@@ -16,6 +16,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          # Write the dependency cache from this branch too, so later runs reuse it instead of downloading again.
+          cache-read-only: false
       - name: CI only - prefer Google's Maven Central mirror (owner-approved; build files unchanged)
         run: |
           mkdir -p ~/.gradle/init.d
