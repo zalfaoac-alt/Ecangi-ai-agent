@@ -89,6 +89,7 @@ Goals (steps)
   CURRENT_TURN_ONLY and DO_NOT_PERSIST: it must not replace his saved fact.
 - If a later line changes an earlier one, plan only the corrected goal and add LATEST_CORRECTION.
 - A calculation done in the reply is CALCULATE; searching for a figure first is RESEARCH then CALCULATE, ordered.
+- A request for new ideas, an unconventional angle, or a fresh view on a goal is BRAINSTORM (it searches the web).
 - A request to draft, write or prepare a message is DRAFT. Add SEND_MESSAGE only when he wants it sent, now or
   after he approves ("prepare it and ask me before sending" = DRAFT then SEND_MESSAGE, ordered).
 

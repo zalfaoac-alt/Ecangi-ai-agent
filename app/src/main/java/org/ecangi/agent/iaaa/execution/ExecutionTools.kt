@@ -36,7 +36,9 @@ object ExecutionTools {
         ModelProviderFactory.createReadWebTool(SourceLedger(context.filesDir)),
         ReadFileNativeTool(context), SaveToFileNativeTool(context),
         ReadDocumentNativeTool(File(context.filesDir, "documents").also { it.mkdirs() }),
-        ClockNativeTool()
+        ClockNativeTool(),
+        org.ecangi.agent.iaaa.creative.CreativeInsightNativeTool(ModelProviderFactory.create(context),
+            WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() }))
     ) + ModuleRegistry.forApp(context).enabledTools().map { it.tool }
 
     /** Names and descriptions, for the planner. */

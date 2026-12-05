@@ -60,7 +60,7 @@ internal object RequestUnderstanding {
         if (plan?.fromModel != true) return true
         val limits = plan.constraints
         if (plan.decision == Decision.CLARIFY) return false
-        if (RequestPlan.Constraint.NO_WEB in limits && tool in setOf("web_search", "read_web_page", "find_nearby", "youtube_video")) return false
+        if (RequestPlan.Constraint.NO_WEB in limits && tool in setOf("web_search", "read_web_page", "find_nearby", "youtube_video", "creative_insight")) return false
         if (RequestPlan.Constraint.IGNORE_ATTACHMENT in limits && tool == "read_document") return false
         val gate = org.ecangi.agent.iaaa.governance.ActionGate
         val cat = gate.categoryOf(tool)

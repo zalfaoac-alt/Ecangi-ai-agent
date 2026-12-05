@@ -26,7 +26,7 @@ internal object PlanGuard {
         var decision = plan.decision
         var clarify = plan.clarifyQuestion
         // He said not to search: no web goal survives.
-        if (Constraint.NO_WEB in plan.constraints) steps = steps.filter { it.intent != Intent.RESEARCH }
+        if (Constraint.NO_WEB in plan.constraints) steps = steps.filter { it.intent != Intent.RESEARCH && it.intent != Intent.BRAINSTORM }
         if (Constraint.NO_DEVICE_ACTION in plan.constraints) steps = steps.filter { it.intent !in deviceChanges }
         val outward = steps.filter { it.intent.outward }
         var confirm = false
