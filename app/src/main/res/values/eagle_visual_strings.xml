@@ -16,4 +16,8 @@
     <string name="eagle_home_task_progress">Verified steps: %1$d of %2$d</string>
     <string name="eagle_home_task_unverified">Finished · verification incomplete</string>
     <string name="eagle_home_task_verified">Finished · verified</string>
+    <string name="eagle_screen_activity_read">Eagle is reading the open app</string>
+    <string name="eagle_screen_activity_tap">Eagle is tapping in the open app</string>
+    <string name="eagle_screen_activity_type">Eagle is typing in the open app</string>
+    <string name="eagle_screen_activity_recent">Recent Eagle activity, not a success confirmation</string>
 </resources>

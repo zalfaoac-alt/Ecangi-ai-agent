@@ -1,7 +1,6 @@
 package org.ecangi.agent.e2e
 
 import androidx.compose.ui.test.ComposeTimeoutException
-import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule

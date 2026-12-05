@@ -14,6 +14,12 @@ UNIT_REQUIRED = {
     ("org.ecangi.agent.iaaa.deepmemory.MemoryRestoreJournalTest", "restoreCarriesFactsSummariesAndProjectsThroughARealFileRetry"),
     ("org.ecangi.agent.iaaa.photos.PhotoVisionApprovalTest", "actualApprovalNamesDestinationAndDenialSendsNothing"),
 }
+UNIT_REQUIRED.update({
+    ("org.ecangi.agent.iaaa.screen.ScreenActivitySignalTest", "activeAndRecentAreDistinctAndExpireWithoutClaimingSuccess"),
+    ("org.ecangi.agent.iaaa.screen.ScreenActivitySignalTest", "switchingAppAndStoppingHideTheMarkerAndIgnoreLateFinish"),
+    ("org.ecangi.agent.iaaa.screen.ScreenActivitySignalTest", "lateCompletionCannotEndNewWorkAndLostCallbackCannotKeepTheLightOn"),
+    ("org.ecangi.agent.iaaa.screen.ScreenActivityLightTest", "aLightIsNeverInteractive"),
+})
 ANDROID_REQUIRED = {
     ("org.ecangi.agent.e2e." + cls, method)
     for cls, methods in {

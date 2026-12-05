@@ -35,6 +35,7 @@ class EagleAccessibilityService : AccessibilityService() {
     private var snapshotWindowId: Int? = null
     private var snapshotPackage = ""
     private var overlay: EagleOverlay? = null
+    @Volatile private var activityLight: ScreenActivityLight? = null
 
     override fun onServiceConnected() {
         instance = this; org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(this); org.ecangi.agent.iaaa.diag.Diagnostics.install(this)   // storage fails closed; crashes recorded
@@ -42,6 +43,7 @@ class EagleAccessibilityService : AccessibilityService() {
         // for screen control, so the Screen module is switched on with it; the owner can still turn it off.
         runCatching { ModuleRegistry.forApp(applicationContext).setEnabled(ScreenModule.ID, true, confirmed = true) }
         overlay = EagleOverlay(this).also { it.show() }
+        activityLight = runCatching { ScreenActivityLight(this) }.getOrNull()
         org.ecangi.agent.cleanv2.FloatingMicOwnership.overlayConnected()
     }
 
@@ -50,6 +52,9 @@ class EagleAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event?.packageName?.toString()?.let { if (it.isNotBlank()) currentPackage = it }
+        val light = activityLight
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && light?.observing() == true)
+            light.windowChanged(runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull().orEmpty())
     }
 
     override fun onInterrupt() = Unit
@@ -58,6 +63,8 @@ class EagleAccessibilityService : AccessibilityService() {
         instance = null
         overlay?.remove()
         overlay = null
+        activityLight?.remove()
+        activityLight = null
         super.onDestroy()
     }
 
@@ -71,8 +78,12 @@ class EagleAccessibilityService : AccessibilityService() {
         snapshotWindowId = root.windowId
         snapshotPackage = packageName
         val screen = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
-        collect(root, screen, 0, mutableSetOf())
-        return snapshot.map { it.first }
+        val light = activityLight
+        val lease = light?.begin(packageName, ScreenActivitySignal.Operation.READ)
+        return try {
+            collect(root, screen, 0, mutableSetOf())
+            snapshot.map { it.first }
+        } finally { light?.finish(lease) }
     }
 
     private fun collect(node: AccessibilityNodeInfo, screen: Rect, depth: Int, path: MutableSet<Int>) {
@@ -100,27 +111,34 @@ class EagleAccessibilityService : AccessibilityService() {
     @Synchronized fun element(index: Int): ScreenElement? = snapshot.getOrNull(index - 1)?.first
 
     internal suspend fun tap(target: ScreenElement): TapDispatch = withContext(Dispatchers.Main.immediate) {
-        withTimeoutOrNull(TAP_CALLBACK_TIMEOUT_MS) {
-            suspendCancellableCoroutine { continuation ->
-                val callback = object : GestureResultCallback() {
-                    override fun onCompleted(gestureDescription: GestureDescription?) {
-                        if (continuation.isActive) continuation.resume(TapDispatch.COMPLETED)
+        val light = activityLight
+        var lease: ScreenActivitySignal.Lease? = null
+        try {
+            withTimeoutOrNull(TAP_CALLBACK_TIMEOUT_MS) {
+                suspendCancellableCoroutine { continuation ->
+                    val callback = object : GestureResultCallback() {
+                        override fun onCompleted(gestureDescription: GestureDescription?) {
+                            if (continuation.isActive) continuation.resume(TapDispatch.COMPLETED)
+                        }
+                        override fun onCancelled(gestureDescription: GestureDescription?) {
+                            if (continuation.isActive) continuation.resume(TapDispatch.UNCONFIRMED)
+                        }
                     }
-                    override fun onCancelled(gestureDescription: GestureDescription?) {
-                        if (continuation.isActive) continuation.resume(TapDispatch.UNCONFIRMED)
+                    if (continuation.isActive) {
+                        val failure = submitTap(target, callback) { app ->
+                            lease = light?.begin(app, ScreenActivitySignal.Operation.TAP)
+                        }
+                        if (failure != null && continuation.isActive) continuation.resume(failure)
                     }
                 }
-                if (continuation.isActive) {
-                    val failure = submitTap(target, callback)
-                    if (failure != null && continuation.isActive) continuation.resume(failure)
-                }
-            }
-        } ?: TapDispatch.UNCONFIRMED
+            } ?: TapDispatch.UNCONFIRMED
+        } finally { light?.finish(lease) }
     }
 
     @Synchronized
-    private fun submitTap(target: ScreenElement, callback: GestureResultCallback): TapDispatch? {
+    private fun submitTap(target: ScreenElement, callback: GestureResultCallback, onValidated: (String) -> Unit): TapDispatch? {
         if (validatedCurrentNode(target, typing = false) == null) return TapDispatch.STALE_SCREEN
+        onValidated(snapshotPackage)
         // Consume these indices even when dispatch fails; no stale indexed retry.
         clearSnapshot()
         val path = Path().apply { moveTo(target.centerX.toFloat(), target.centerY.toFloat()) }
@@ -183,6 +201,8 @@ class EagleAccessibilityService : AccessibilityService() {
 
     @Synchronized private fun submitText(target: ScreenElement, value: String): TapDispatch {
         val node = validatedCurrentNode(target, typing = true) ?: return TapDispatch.STALE_SCREEN
+        val light = activityLight
+        val lease = light?.begin(snapshotPackage, ScreenActivitySignal.Operation.TYPE)
         clearSnapshot()
         val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
         return try {
@@ -190,7 +210,7 @@ class EagleAccessibilityService : AccessibilityService() {
             else TapDispatch.UNCONFIRMED
         } catch (_: RuntimeException) {
             TapDispatch.UNCONFIRMED
-        }
+        } finally { light?.finish(lease) }
     }
 
     fun global(action: Int): Boolean = runCatching { performGlobalAction(action) }.getOrDefault(false)
