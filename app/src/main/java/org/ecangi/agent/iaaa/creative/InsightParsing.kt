@@ -14,6 +14,15 @@ internal object InsightParsing {
         return try { JSONArray(reply.substring(start, end + 1)) } catch (_: Exception) { null }
     }
 
+    /** The boolean field of a JSON object in the reply. Anything unreadable is false: no support is claimed. */
+    fun bool(reply: String?, field: String): Boolean {
+        if (reply == null) return false
+        val start = reply.indexOf('{')
+        val end = reply.lastIndexOf('}')
+        if (start < 0 || end <= start) return false
+        return try { JSONObject(reply.substring(start, end + 1)).optBoolean(field, false) } catch (_: Exception) { false }
+    }
+
     fun stringList(reply: String?): List<String> {
         if (reply == null) return emptyList()
         val arr = arrayIn(reply) ?: return emptyList()

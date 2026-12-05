@@ -17,6 +17,7 @@ class CreativeInsightNativeToolTest {
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
             val user = messages.getJSONObject(1).getString("content")
             val text = when {
+                user.contains("هل تدعم") -> "{\"supported\": true}"
                 user.contains("المصادر") -> synthesis
                 user.contains("الافتراضات") && !user.contains("اقلب") -> "[\"يجب أن يدفع الزبون\"]"
                 user.contains("اقلب") -> "[\"لا يجب أن يدفع الزبون\"]"
