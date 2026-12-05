@@ -11,7 +11,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.CleanChatActivity
@@ -40,19 +45,29 @@ import kotlin.coroutines.coroutineContext
 class ApprovalTraceAcceptanceTest : InstrumentationBase() {
     @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
 
-    @Test fun nativeApprovalWaitIsVisibleAndDenialHasNoWrite() {
+    @Test fun nativeApprovalWaitIsVisibleAndDenialHasNoWrite() = exercise(background = false)
+
+    @Test fun saveApprovalRemainsPendingWhileStoppedAndIsVisibleOnReturn() = exercise(background = true)
+
+    private fun exercise(background: Boolean) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val filename = "approval-${UUID.randomUUID().toString().take(12)}.txt"
         val output = File(context.filesDir, "agent_outputs/$filename")
         val modelCalls = AtomicInteger()
         val journal = AtomicReference<LiveExecutionJournal?>()
         var dialogSeen = false
+        var stopped = false
+        var waitingWhileStopped = false
+        val providerEntered = CompletableDeferred<Unit>()
+        val allowToolProposal = CompletableDeferred<Unit>()
         fun phases() = journal.get()?.recentTransitions().orEmpty().filter { it.tool == LiveTool.SAVE_FILE }
         useFake(FakeModelProvider.Mode.ENVELOPE_CHAT)
         val provider = object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 if (modelCalls.getAndIncrement() == 0) {
                     journal.set(coroutineContext[LiveExecutionJournal])
+                    providerEntered.complete(Unit)
+                    if (background) allowToolProposal.await()
                     val args = JSONObject().put("filename", filename).put("content", "Local diagnostic sample.")
                     return ModelTurn(null, listOf(NativeToolCall("approval-trace-save", "save_to_file", args.toString())))
                 }
@@ -63,6 +78,26 @@ class ApprovalTraceAcceptanceTest : InstrumentationBase() {
         try {
             compose.onNodeWithText("Message Eagle...").performTextInput("Save the draft inside Eagle.")
             compose.onNodeWithContentDescription("Send").performClick()
+            if (background) {
+                runBlocking { withTimeout(45_000) { providerEntered.await() } }
+                val scenario = compose.activityRule.scenario
+                scenario.moveToState(Lifecycle.State.CREATED)
+                stopped = true
+                allowToolProposal.complete(Unit)
+                val report = checkNotNull(journal.get()) { "missing native approval journal" }
+                runBlocking {
+                    withTimeout(45_000) {
+                        report.events.first { rows ->
+                            rows.any { it.tool == LiveTool.SAVE_FILE && it.phase == LivePhase.WAITING_APPROVAL }
+                        }
+                    }
+                }
+                waitingWhileStopped = scenario.state == Lifecycle.State.CREATED
+                assertTrue("approval must be pending before foreground return", waitingWhileStopped)
+                assertFalse("no file may be created while the activity is stopped", output.exists())
+                scenario.moveToState(Lifecycle.State.RESUMED)
+                stopped = false
+            }
             val preview = hasText(filename) and hasAnyAncestor(isDialog())
             compose.waitUntil(45_000) { compose.onAllNodes(preview).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(preview).assertIsDisplayed()
@@ -78,8 +113,11 @@ class ApprovalTraceAcceptanceTest : InstrumentationBase() {
             assertFalse("denial must not enter execution", phases().any { it.phase == LivePhase.RUNNING })
             assertFalse("denial must not create a file", output.exists())
         } finally {
-            Log.i("EagleApprovalProbe", "modelCalls=${modelCalls.get()} dialogSeen=$dialogSeen " +
+            allowToolProposal.cancel()
+            Log.i("EagleApprovalProbe", "background=$background waitingWhileStopped=$waitingWhileStopped " +
+                "modelCalls=${modelCalls.get()} dialogSeen=$dialogSeen " +
                 "phases=${phases().map { it.phase.name }}")
+            if (stopped) runCatching { compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED) }
             output.delete()
         }
     }

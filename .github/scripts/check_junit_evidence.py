@@ -55,6 +55,8 @@ ANDROID_REQUIRED.update({
 
 ANDROID_REQUIRED.add(("org.ecangi.agent.e2e.ApprovalTraceAcceptanceTest",
                       "nativeApprovalWaitIsVisibleAndDenialHasNoWrite"))
+ANDROID_REQUIRED.add(("org.ecangi.agent.e2e.ApprovalTraceAcceptanceTest",
+                      "saveApprovalRemainsPendingWhileStoppedAndIsVisibleOnReturn"))
 
 def read_result(root):
     cases, issues = {}, []
