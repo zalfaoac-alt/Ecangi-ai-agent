@@ -1,17 +1,94 @@
 package org.ecangi.agent.cleanv2.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.WorkOutline
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import org.ecangi.agent.R
 
 internal const val EMPTY_STATE_PROMPT = "What can I help with?"
 
 @Composable
-fun ChatEmptyState() {
-    Box(modifier = Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
-        Text(text = EMPTY_STATE_PROMPT, style = MaterialTheme.typography.headlineSmall)
+internal fun ChatEmptyState(
+    onTalk: () -> Unit, onDraft: (String) -> Unit, listening: Boolean, talking: Boolean,
+    approvalOpen: Boolean, photo: @Composable (Modifier) -> Unit
+) {
+    var tasksOpen by androidx.compose.runtime.remember(approvalOpen) { androidx.compose.runtime.mutableStateOf(false) }
+    if (tasksOpen && !approvalOpen) LongTasksDialog { tasksOpen = false }
+    val search = stringResource(R.string.eagle_draft_search)
+    val jobs = stringResource(R.string.eagle_draft_jobs)
+    val quiz = stringResource(R.string.eagle_draft_quiz)
+    Column(Modifier.fillMaxSize().testTag("eagle-command-home").verticalScroll(rememberScrollState())
+        .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.eagle_visual_title), style = MaterialTheme.typography.headlineSmall, color = EaglePalette.Ink)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(100.dp).background(
+            Brush.radialGradient(listOf(EaglePalette.Navy, EaglePalette.Panel, EaglePalette.Cyan.copy(alpha = .25f), EaglePalette.Navy)),
+            CircleShape), contentAlignment = Alignment.Center) {
+            IconButton(onClick = onTalk, enabled = !approvalOpen,
+                modifier = Modifier.size(83.dp).testTag("eagle-primary-voice").border(3.dp,
+                    Brush.linearGradient(listOf(EaglePalette.Cyan, ColorBlue, EaglePalette.Violet)), CircleShape)
+                    .background(EaglePalette.Navy, CircleShape)) {
+                Icon(Icons.Default.Mic, contentDescription = if (talking) "End voice conversation" else "Start voice conversation",
+                    tint = EaglePalette.Ink, modifier = Modifier.size(41.dp))
+            }
+        }
+        ApprovedAvatarPortrait(Modifier.align(Alignment.CenterEnd), listening = listening)
+        }
+        Text(stringResource(if (listening) R.string.eagle_visual_listening
+            else if (talking) R.string.eagle_visual_voice_active else R.string.eagle_visual_idle),
+            color = if (listening) EaglePalette.Cyan else EaglePalette.Subtle,
+            style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            photo(Modifier.weight(1f))
+            EagleActionTile(R.string.eagle_action_search, Icons.Default.Search, EaglePalette.Violet,
+                Modifier.weight(1f), enabled = !approvalOpen) { onDraft(search) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            EagleActionTile(R.string.eagle_action_jobs, Icons.Default.WorkOutline, EaglePalette.Amber,
+                Modifier.weight(1f), enabled = !approvalOpen) { onDraft(jobs) }
+            EagleActionTile(R.string.eagle_action_quiz, Icons.Default.Checklist, EaglePalette.Cyan,
+                Modifier.weight(1f), enabled = !approvalOpen) { onDraft(quiz) }
+        }
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = EaglePalette.Panel,
+            border = androidx.compose.foundation.BorderStroke(1.dp, EaglePalette.Outline)) {
+            LongTaskStatusButton(enabled = !approvalOpen, onClick = { tasksOpen = true })
+        }
+    }
+}
+
+private val ColorBlue = androidx.compose.ui.graphics.Color(0xFF498FFF)
+
+@Composable
+internal fun EagleActionTile(label: Int, icon: ImageVector, tint: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    OutlinedButton(onClick = onClick, enabled = enabled,
+        modifier = modifier.heightIn(min = 67.dp).background(
+            Brush.linearGradient(listOf(EaglePalette.Raised, EaglePalette.Panel)), shape),
+        shape = shape, border = androidx.compose.foundation.BorderStroke(1.dp, EaglePalette.Outline),
+        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 7.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+            Text(stringResource(label), color = EaglePalette.Ink, style = MaterialTheme.typography.labelMedium, maxLines = 2)
+        }
     }
 }

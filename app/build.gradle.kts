@@ -30,6 +30,11 @@ android {
             keyPassword = "android"
         }
     }
+    // Local-only approved artwork, never read by public CI and never bundled into the standard app.
+    providers.gradleProperty("eaglePrivateArtDir").orNull?.let { privateArt ->
+        require(eagleTrial) { "Private artwork can only be bundled in Eagle Trial" }
+        sourceSets.getByName("main").assets.srcDir(privateArt)
+    }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

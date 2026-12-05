@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -66,7 +68,7 @@ private val photoOutline = Color(0xFF416681)
 
 /** A separate, read-only workspace for exactly the photos the owner chooses from the platform picker. */
 @Composable
-internal fun PhotoWorkspacePanel(modifier: Modifier = Modifier, approvalDialogOpen: Boolean = false) {
+internal fun PhotoWorkspacePanel(modifier: Modifier = Modifier, approvalDialogOpen: Boolean = false, asTile: Boolean = false) {
     val context = LocalContext.current
     val activity = remember(context) { context.componentActivity() }
     var open by remember { mutableStateOf(false) }
@@ -109,11 +111,12 @@ internal fun PhotoWorkspacePanel(modifier: Modifier = Modifier, approvalDialogOp
         onDispose { activity?.lifecycle?.removeObserver(watcher) }
     }
 
-    TextButton(
-        onClick = { open = true },
-        enabled = photoWorkspaceCanOpen(approvalDialogOpen, pickerPending),
-        modifier = modifier.testTag("eagle-photo-workspace")
-    ) { Text(stringResource(R.string.photo_workspace_title)) }
+    val tag = modifier.testTag("eagle-photo-workspace")
+    val enabled = photoWorkspaceCanOpen(approvalDialogOpen, pickerPending)
+    if (asTile) EagleActionTile(R.string.eagle_action_photos, Icons.Default.Image, EaglePalette.Cyan, tag, enabled) { open = true }
+    else TextButton(onClick = { open = true }, enabled = enabled, modifier = tag) {
+        Text(stringResource(R.string.photo_workspace_title))
+    }
     if (!open || approvalDialogOpen) return
 
     AlertDialog(

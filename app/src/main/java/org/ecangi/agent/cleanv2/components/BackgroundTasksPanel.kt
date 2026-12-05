@@ -74,7 +74,7 @@ fun BackgroundTaskInputs(
     onTalk: (() -> Unit)? = null,
     talking: Boolean = false,
     taskAccessory: @Composable () -> Unit = {},
-    approvalDialogOpen: Boolean = false
+    approvalDialogOpen: Boolean = false, showLongTaskEntry: Boolean = true
 ) {
     val context = LocalContext.current
     val app = context.applicationContext
@@ -120,7 +120,7 @@ fun BackgroundTaskInputs(
     Column {
         FlowRow {
             TextButton(onClick = { panelOpen = true }) { Text("المهام الخلفية (${incompleteTasks(tasks).size})") }
-            LongTaskStatusButton(enabled = !approvalDialogOpen, onClick = { longTasksOpen = true })
+            if (showLongTaskEntry) LongTaskStatusButton(enabled = !approvalDialogOpen, onClick = { longTasksOpen = true })
             taskAccessory()
         }
         ChatInputBar(input, onInputChange, conversationBusy(busy, tasks) || auxiliaryBusy,

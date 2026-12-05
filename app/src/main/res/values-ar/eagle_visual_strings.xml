@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eagle_visual_title">مساحة عملك</string>
+    <string name="eagle_visual_listening">أستمع إليك…</string>
+    <string name="eagle_visual_voice_active">المحادثة الصوتية مفعّلة</string>
+    <string name="eagle_visual_idle">اضغط الميكروفون للتحدّث</string>
+    <string name="eagle_action_photos">الصور</string>
+    <string name="eagle_action_search">بحث</string>
+    <string name="eagle_action_jobs">فرص عمل</string>
+    <string name="eagle_action_quiz">إنشاء اختبار</string>
+    <string name="eagle_draft_search">ابحث عن\u0020</string>
+    <string name="eagle_draft_jobs">ابحث عن فرص عمل في\u0020</string>
+    <string name="eagle_draft_quiz">أنشئ اختبارًا عن\u0020</string>
+</resources>

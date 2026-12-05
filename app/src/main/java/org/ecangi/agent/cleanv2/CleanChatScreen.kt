@@ -40,7 +40,12 @@ class CleanChatActivity : ComponentActivity() {
         org.ecangi.agent.iaaa.diag.Diagnostics.install(this); org.ecangi.agent.iaaa.diag.DiagnosticsWorker.schedule(this)   // Phase 5A
         Thread { org.ecangi.agent.iaaa.schedule.ScheduledWorker.planAll(applicationContext) }.start()  // reminders re-planned on every open
         if (savedInstanceState == null) IncomingShare.accept(intent)
-        setContent { MaterialTheme { CleanChatScreen() } }
+        window.statusBarColor = android.graphics.Color.rgb(8, 27, 50)
+        window.navigationBarColor = android.graphics.Color.rgb(3, 16, 31)
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false
+        }
+        setContent { EagleVisualTheme { CleanChatScreen() } }
     }
     override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); IncomingShare.accept(intent) }
 }
@@ -181,7 +186,13 @@ fun CleanChatScreen() {
         stopController.register("chat") { runningJob?.cancel() }
     }
     sendFromVoice = { sendMessage() }
-    Scaffold(
+    val toggleTalk: () -> Unit = { when {
+        talk.active -> { talk.end(); if (voiceActive) startVoice() }
+        context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> talk.start { if (!voiceActive) startVoice() }
+        else -> { permissionSession = currentSessionId; talkAfterPermission = true; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
+    } }
+    val showHome = messages.isEmpty() && !busy
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             ChatTopBar(
                 onShowHistory = { if (!busy) showHistory = true },
@@ -219,20 +230,19 @@ fun CleanChatScreen() {
                             startVoice()
                         else { permissionSession = currentSessionId; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
                     },
-                    taskAccessory = { key(currentSessionId) { PhotoWorkspacePanel(approvalDialogOpen = pending != null) } },
+                    taskAccessory = { if (!showHome) key(currentSessionId) { PhotoWorkspacePanel(approvalDialogOpen = pending != null) } },
                     onError = { error = it }, talking = talk.active, approvalDialogOpen = pending != null,
-                    onTalk = { when {
-                        talk.active -> { talk.end(); if (voiceActive) startVoice() }
-                        context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> talk.start { if (!voiceActive) startVoice() }
-                        else -> { permissionSession = currentSessionId; talkAfterPermission = true; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
-                    } })
+                    onTalk = toggleTalk, showLongTaskEntry = !showHome)
             }
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             liveJournal?.let { journal -> LiveWorkspacePanel(journal.events.collectAsState().value, approvalDialogOpen = pending != null) }
             ChatThreadNavigation(currentSessionId, messages, busy, modifier = Modifier.weight(1f), approvalDialogOpen = pending != null,
-                emptyContent = { ChatEmptyState() }, footer = {
+                accessory = { if (!showHome) ApprovedAvatarPortrait(listening = voiceActive, portraitSize = 42.dp, canSwitch = false) },
+                emptyContent = { ChatEmptyState(toggleTalk, { input = it }, voiceActive, talk.active, pending != null) { tile ->
+                    PhotoWorkspacePanel(tile, approvalDialogOpen = pending != null, asTile = true)
+                } }, footer = {
                     if (busy) Text("Thinking...", color = MaterialTheme.colorScheme.primary)
                     else FollowUpChips(followUps) { input = it; followUps = emptyList() }
                 }

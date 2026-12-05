@@ -7,6 +7,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.platform.LocalContext
 import org.ecangi.agent.GroqKeyStore
@@ -44,7 +47,10 @@ internal fun approvalExplanation(tool: String): String = when (tool) {
 fun ToolApprovalDialog(request: PendingToolApproval, onDecision: (String, Boolean) -> Unit, onStop: () -> Unit) {
     AlertDialog(
         onDismissRequest = { onDecision(request.id, false) },
-        title = { Text(approvalTitle(request.tool)) },
+        modifier = Modifier.testTag("eagle-amber-approval").border(2.dp, EaglePalette.Amber, RoundedCornerShape(27.dp)),
+        shape = RoundedCornerShape(27.dp),
+        containerColor = EaglePalette.Panel,
+        title = { Text(approvalTitle(request.tool), color = EaglePalette.Amber) },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 Text(approvalExplanation(request.tool))
@@ -53,7 +59,11 @@ fun ToolApprovalDialog(request: PendingToolApproval, onDecision: (String, Boolea
                 if (request.preview.isNotBlank()) Text(request.preview, style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { TextButton(onClick = { onDecision(request.id, true) }) { Text("Approve") } },
+        confirmButton = {
+            Button(onClick = { onDecision(request.id, true) },
+                colors = ButtonDefaults.buttonColors(containerColor = EaglePalette.Green,
+                    contentColor = EaglePalette.Abyss)) { Text("Approve") }
+        },
         dismissButton = {
             Row {
                 TextButton(onClick = { onDecision(request.id, false); onStop() }) { Text("Deny and stop") }

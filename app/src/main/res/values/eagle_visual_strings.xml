@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eagle_visual_title">Your workspace</string>
+    <string name="eagle_visual_listening">I’m listening…</string>
+    <string name="eagle_visual_voice_active">Voice conversation is on</string>
+    <string name="eagle_visual_idle">Tap the microphone to speak</string>
+    <string name="eagle_action_photos">Photos</string>
+    <string name="eagle_action_search">Search</string>
+    <string name="eagle_action_jobs">Jobs</string>
+    <string name="eagle_action_quiz">Make a quiz</string>
+    <string name="eagle_draft_search">Search for\u0020</string>
+    <string name="eagle_draft_jobs">Find job openings in\u0020</string>
+    <string name="eagle_draft_quiz">Create a quiz about\u0020</string>
+</resources>
