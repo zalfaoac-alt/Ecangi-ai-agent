@@ -5,6 +5,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.nio.channels.FileChannel
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
@@ -19,18 +20,22 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
     private val header = if (stageCount == 4) "EAGLE-RESTORE-1" else "EAGLE-RESTORE-2"
     private val syntax = Regex("""$header ([0-9a-f]{64}) ([0-$stageCount])""")
 
-    fun pending(): Boolean = file.exists()
+    private val staged = File(file.absoluteFile.parentFile, "${file.name}.new")
+
+    private fun absent(candidate: File) = Files.notExists(candidate.toPath(), LinkOption.NOFOLLOW_LINKS)
+
+    // A lone staging file cannot prove that no previous restore modified a store.
+    fun pending(): Boolean = !absent(file) || !absent(staged)
 
     private fun fingerprint(backup: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(backup).joinToString("") { "%02x".format(it) }
 
     private fun checkpoint(id: String, next: Int) {
-        val tmp = File(file.parentFile, "${file.name}.new")
-        FileOutputStream(tmp).use { out ->
+        FileOutputStream(staged).use { out ->
             out.write("$header $id $next".toByteArray(Charsets.US_ASCII))
             out.fd.sync()
         }
-        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        Files.move(staged.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         syncDirectory()
     }
 
@@ -41,7 +46,10 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
     /** Validates an in-progress restore before the caller touches any live store or key. */
     fun nextStage(backup: ByteArray): Int {
         if (!pending()) return 0
-        val record = if (file.isFile && file.length() < 128) syntax.matchEntire(file.readText(Charsets.US_ASCII)) else null
+        if (absent(file)) throw SecureJson.Damaged(
+            "Only an uncommitted restore checkpoint was found. No stores were changed by this attempt."
+        )
+        val record = if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() < 128) syntax.matchEntire(file.readText(Charsets.US_ASCII)) else null
         if (record == null) throw SecureJson.Damaged("The restore checkpoint cannot be read. No stores were changed by this attempt.")
         if (record.groupValues[1] != fingerprint(backup))
             throw SecureJson.Damaged("An earlier restore is unfinished. Select the same backup file to continue.")
