@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToLog
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.cleanv2.components.DeepMemoryScreen
@@ -81,7 +83,9 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
         compose.onNode(hasSetTextAction() and hasText(original)).performTextReplacement(edited)
         DeviceKey.override = { null }
         compose.onNodeWithText("حفظ / Save").performClick()
-        compose.onNodeWithText(writeError).assertIsDisplayed()
+        // Diagnosis only (same assertion): if it fails, the whole UI tree is logged so the cause is evidence, not a guess.
+        try { compose.onNodeWithText(writeError).assertIsDisplayed() }
+        catch (e: AssertionError) { compose.onRoot(useUnmergedTree = true).printToLog("MEMORY_DIAG"); throw e }
         DeviceKey.override = null
         compose.onNodeWithText("حفظ / Save").performClick()
         compose.waitForIdle()
