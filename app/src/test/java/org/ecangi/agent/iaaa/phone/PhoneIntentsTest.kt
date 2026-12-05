@@ -84,6 +84,21 @@ class PhoneIntentsTest {
         assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("yes", "how does an alarm work?")))
     }
 
+    @Test fun aLebaneseAlarmCorrectionIsBoundToTheExactTimeAndNoAddedLabel() {
+        val correction = owner("خلّيها الساعة ٧:٣٠", "نبهني الساعة 7")
+        assertTrue(PhoneIntents.ownerAsked("set_alarm", correction))
+        assertTrue(PhoneIntents.alarmArgumentsAllowed(correction, "07:30", null))
+        assertFalse(PhoneIntents.alarmArgumentsAllowed(correction, "07:31", null))
+        assertFalse(PhoneIntents.alarmArgumentsAllowed(correction, "19:30", null))
+        assertFalse(PhoneIntents.alarmArgumentsAllowed(correction, "07:30", "Unrequested label"))
+        assertFalse(PhoneIntents.alarmArgumentsAllowed(correction, "07:30", 1))
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("خليها 7:30", "اتصل بأحمد")))
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("خليها 7:30", "set a timer and show me the alarm")))
+        assertFalse(PhoneIntents.ownerAsked("dial", owner("خليها 7:30", "اتصل بأحمد")))
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("خليها 27:30", "نبهني الساعة 7")))
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("خليها 7:30؟", "نبهني الساعة 7")))
+    }
+
     @Test fun nearbyPlacesNeedTheOwnersWords() {
         assertTrue(PhoneIntents.ownerAsked("find_nearby", owner("وين أقرب صيدلية؟")))
         assertTrue(PhoneIntents.ownerAsked("find_nearby", owner("restaurants near me")))

@@ -155,7 +155,37 @@ object PhoneIntents {
      */
     private val NEGATION = Regex("(?i)(?:^|[\\s،,.])(?:لا|ما|مش|مو|بلا|لم|لن|ماتـ?|ما\\s+بدي|don'?t|do not|never|not|no|ne|n'|pas|jamais)\\s*$")
     private val ALARM_ACK = Regex("(?i)^(?:yes|إيه|ايه|نعم|oui)[.!]?$")
-    private val ALARM_TIME_CORRECTION = Regex("(?i)^make it ([0-9]{1,2}[:.][0-9]{2})[.!]?$")
+    private val ALARM_TIME_CORRECTION = Regex(
+        "(?i)^(?:make it|(?:خليها|خليه|اجعلها|اجعله|عدلها|عدله)(?:\\s+(?:الساعة|على))?)\\s+" +
+            "([0-9٠-٩۰-۹]{1,2}[:.][0-9٠-٩۰-۹]{2})[.!]?$"
+    )
+    private val ARABIC_MARKS = Regex("[\\u064B-\\u065F\\u0670]")
+    private val EXPLICIT_ALARM_ORDER = Regex(
+        "(?i)^\\s*(?:(?:يا\\s+)?(?:إيجل|ايجل|نسر|eagle)[\\s،,]+)?" +
+            "(?:نبهني|فيقني|صحيني|(?:حط(?:لي)?|اضبط(?:لي)?|أضبط(?:لي)?)\\s+(?:ال)?منبه|" +
+            "set (?:an |the )?alarm|wake me|réveille-moi|mets (?:un )?réveil)(?=\\s|$)"
+    )
+
+    private fun revisedAlarmTime(owner: Owner): Pair<Int, Int>? {
+        if (!EXPLICIT_ALARM_ORDER.containsMatchIn(ARABIC_MARKS.replace(owner.earlier, ""))) return null
+        val time = ALARM_TIME_CORRECTION.matchEntire(ARABIC_MARKS.replace(owner.text.trim(), ""))
+            ?.groupValues?.get(1) ?: return null
+        val ascii = time.map { digit ->
+            when (digit) {
+                in '٠'..'٩' -> '0' + (digit - '٠')
+                in '۰'..'۹' -> '0' + (digit - '۰')
+                else -> digit
+            }
+        }.joinToString("")
+        return timeOfDay(ascii)
+    }
+
+    /** A time-only correction cannot change another alarm argument at dispatch. */
+    internal fun alarmArgumentsAllowed(owner: Owner?, time: String?, label: Any?): Boolean {
+        if (owner == null || !ownerAsked("set_alarm", owner)) return false
+        val expected = revisedAlarmTime(owner) ?: return true
+        return time?.let(::timeOfDay) == expected && (label == null || label is String && label.isBlank())
+    }
     private val FRENCH_NOT = Regex("(?i)\\bne\\s+(?:\\p{L}+'|\\p{L}+\\s+)?\\p{L}+\\s+(?:pas|jamais)\\b|\\bdon'?t you\\b")
 
     /** Pure: does [text] ask for it, not just mention it ("لا تتصل بأحمد" / "don't call him" is not a request)? */
@@ -175,9 +205,7 @@ object PhoneIntents {
         // Preserve the narrow existing alarm follow-up. A bare acknowledgment never unlocks a
         // different tool. The prior turn itself has to be a direct alarm order, not an alarm mention.
         if (tool != "set_alarm" || !ordersPhone(owner.earlier) || !asks(rule, owner.earlier)) return false
-        val current = owner.text.trim()
-        if (ALARM_ACK.matches(current)) return true
-        val time = ALARM_TIME_CORRECTION.matchEntire(current)?.groupValues?.get(1) ?: return false
-        return timeOfDay(time) != null
+        if (ALARM_ACK.matches(owner.text.trim())) return true
+        return revisedAlarmTime(owner) != null
     }
 }

@@ -25,6 +25,11 @@ class PhoneActionTools(private val context: Context) {
             // Text read from a page or file can never trigger a phone action: only the owner's own words can.
             !PhoneIntents.allowed(name) -> ScreenPolicy.error("PERMISSION_DENIED",
                 "The owner's message did not ask for this. Tell him what you would do and let him ask for it.")
+            name == "set_alarm" && !PhoneIntents.alarmArgumentsAllowed(
+                kotlin.coroutines.coroutineContext[PhoneIntents.Owner],
+                arguments.opt("time") as? String, arguments.opt("label")
+            ) -> ScreenPolicy.error("PERMISSION_DENIED",
+                "Use only the alarm time the owner just requested. Ask before adding a label.")
             else -> run(arguments)
         }
     }

@@ -16,10 +16,6 @@ data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> =
                      val reasoningContent: String? = null, val finishReason: String? = null)
 data class ToolDefinition(val name: String, val description: String, val parameters: JSONObject)
 data class AgentAnswer(val text: String, val toolResults: List<ToolExecutionRecord>, val modelRounds: Int)
-data class ToolExecutionRecord(
-    val id: String, val name: String, val success: Boolean, val output: String,
-    val transportSuccess: Boolean = success
-)
 interface LLMProvider {
     suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn
 }

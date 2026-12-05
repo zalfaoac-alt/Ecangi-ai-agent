@@ -4,6 +4,11 @@ import org.ecangi.agent.iaaa.screen.ScreenTap
 import org.json.JSONObject
 import org.json.JSONTokener
 
+data class ToolExecutionRecord(
+    val id: String, val name: String, val success: Boolean, val output: String,
+    val transportSuccess: Boolean = success
+)
+
 /** Interpret native receipt fields only. A returned success flag alone is not proof of a user goal. */
 internal object ReturnedToolResult {
     fun record(call: NativeToolCall, output: String): ToolExecutionRecord {
