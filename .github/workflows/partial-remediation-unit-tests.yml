@@ -21,9 +21,9 @@ jobs:
           mkdir -p ~/.gradle/init.d
           printf '%s\n' \
             "def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
-            "beforeSettings { s -> s.pluginManagement.repositories { maven { url mirror } } }" \
-            "settingsEvaluated { s -> s.dependencyResolutionManagement.repositories.add(0, s.dependencyResolutionManagement.repositories.maven { url mirror }) }" \
-            "allprojects { buildscript { repositories { maven { url mirror } } } }" \
+            "def first = { repos -> def r = repos.maven { name = 'GoogleCentralMirror'; url = mirror }; repos.remove(r); repos.add(0, r) }" \
+            "beforeSettings { s -> first(s.pluginManagement.repositories) }" \
+            "settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }" \
             > ~/.gradle/init.d/central-mirror.gradle
           cat ~/.gradle/init.d/central-mirror.gradle
       - name: JVM unit tests only
