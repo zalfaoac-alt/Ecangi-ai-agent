@@ -61,7 +61,7 @@ class AuditEag011DeepMemoryFailedWriteTest : InstrumentationBase() {
         // 2) the owner is told it was not saved
         assertTrue("toast must say the change was not saved",
             UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-                .wait(Until.hasObject(By.textContains("لم يُحفظ")), 8_000))
+                .wait(Until.hasObject(By.textContains("Change not saved")), 8_000))
         // 3) stored truth is unchanged (memory and cache)
         val truth = DeepMemory.facts(app).all(includeTrashed = true).first { it.id == seed!!.id }
         assertEquals(original, truth.text)
