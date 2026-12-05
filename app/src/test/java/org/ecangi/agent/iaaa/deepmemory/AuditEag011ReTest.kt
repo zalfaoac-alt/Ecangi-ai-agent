@@ -38,7 +38,9 @@ class AuditEag011ReTest {
 
     @Test fun aDiskWriteFailureIsReportedAndNotSeenInSession() = runBlocking {
         val k = key()
-        val blocked = File(tmp.root, "blocked.json").apply { mkdirs() }   // a directory cannot be written as a file
+        // Parent path is a regular file, so the write cannot create the file (an empty directory would be replaced).
+        val blocker = File(tmp.root, "afile").apply { writeText("x") }
+        val blocked = File(blocker, "mem.json")
         try {
             DeviceKey.override = { k }
             val mem = SovereignMemory(MemoryStore(blocked), MemoryStore(File(tmp.root, "t.json")))
