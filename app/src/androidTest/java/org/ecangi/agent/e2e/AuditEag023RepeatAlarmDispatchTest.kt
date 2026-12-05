@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 class AuditEag023RepeatAlarmDispatchTest {
     private val tag = "AUDIT_EAG023"
 
-    @Test fun repeatedYesAfterExecutedAlarmIsGated() = runBlocking {
+    @Test fun repeatedYesAfterExecutedAlarmIsGated() = runBlocking<Unit> {
         Log.i(tag, "SDK_INT=${Build.VERSION.SDK_INT} release=${Build.VERSION.RELEASE}")
         val sent = mutableListOf<Intent>()
         val context = object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
