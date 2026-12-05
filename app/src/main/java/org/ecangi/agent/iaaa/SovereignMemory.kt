@@ -41,8 +41,9 @@ class SovereignMemory(
         ensureLoaded()
         return mutex.withLock {
             val entry = Entry(UUID.randomUUID().toString(), key, value)
-            entries.add(entry)
-            store.save(entries)
+            val next = (entries + entry).toMutableList()
+            store.save(next)
+            entries = next
             entry
         }
     }

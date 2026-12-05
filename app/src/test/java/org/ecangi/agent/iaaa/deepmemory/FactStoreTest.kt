@@ -105,6 +105,27 @@ class FactStoreTest {
         assertEquals(FactStore.Status.SUPERSEDED, s.all().first { it.id == doubt.id }.status)
     }
 
+    @Test fun confirmingCorrectionCannotSucceedWhenDeviceKeyIsUnavailable() {
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val file = File(tmp.root, "facts.json")
+        try {
+            DeviceKey.override = { key }
+            val s = FactStore(file)
+            val before = s.upsertSlot("residence", "Fixture city A", FactStore.Kind.PROFILE, now = 1)!!
+            val candidate = s.upsertSlot("residence", "Fixture city B", FactStore.Kind.PROFILE, now = 2)!!
+            val bytes = file.readBytes()
+            DeviceKey.override = { null }
+            assertFalse(s.confirm(candidate.id, now = 3))
+            assertArrayEquals(bytes, file.readBytes())
+            DeviceKey.override = { key }
+            val kept = FactStore(file).all()
+            assertEquals(FactStore.Status.CONTRADICTED, kept.first { it.id == candidate.id }.status)
+            assertEquals(before.text, kept.first { it.id == before.id }.text)
+        } finally {
+            DeviceKey.override = null
+        }
+    }
+
     @Test fun olderFilesStillOpen() {
         val f = java.io.File(tmp.root, "old.json").apply { writeText("""[{"id":"a","text":"قديم","kind":"FACT","created":1,"updated":1}]""") }
         val s = FactStore(f)

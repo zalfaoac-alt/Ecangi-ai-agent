@@ -93,8 +93,8 @@ class FactStore(private val file: File) {
     @Synchronized fun confirm(id: String, now: Long = System.currentTimeMillis()): Boolean {
         val f = load().firstOrNull { it.id == id } ?: return false
         if (f.status == Status.CONTRADICTED && f.contradicts.isNotEmpty() && load().any { it.id == f.contradicts }) {
-            update(f.contradicts, f.text, source = "owner", now = now, byOwner = true)   // settles this doubt as superseded
-            return true
+            // The correction settles this doubt only if the write succeeds.
+            return update(f.contradicts, f.text, source = "owner", now = now, byOwner = true) != null
         }
         return change(id) { it.copy(status = Status.CONFIRMED, updated = now) }
     }

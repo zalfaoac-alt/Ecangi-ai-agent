@@ -122,6 +122,25 @@ class SovereignMemoryTest {
         assertEquals("yes", results[0].value)
     }
 
+    @Test fun failedRememberIsNotReadOrPersistedOnTheNextWrite() = runBlocking {
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val device = org.ecangi.agent.iaaa.deepmemory.DeviceKey
+        try {
+            device.override = { key }
+            val before = memory.remember("baseline", "fixture")
+            val bytes = tempFile.readBytes()
+            device.override = { null }
+            assertTrue(runCatching { memory.remember("failed", "unsaved fixture") }.isFailure)
+            assertArrayEquals(bytes, tempFile.readBytes())
+            assertEquals(listOf(before), memory.recallAll())
+            device.override = { key }
+            val after = memory.remember("later", "persisted fixture")
+            assertEquals(listOf(before, after), SovereignMemory(store, MemoryStore(trashFile)).recallAll())
+        } finally {
+            device.override = null
+        }
+    }
+
     @Test fun aKeyProblemAtLoadIsNeverTreatedAsNoMemories() = kotlinx.coroutines.runBlocking {
         val dir = java.nio.file.Files.createTempDirectory("sm").toFile()
         val k = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()

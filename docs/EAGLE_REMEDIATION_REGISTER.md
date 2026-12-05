@@ -1,0 +1,60 @@
+# EAGLE controlled remediation register • 2026-12-05
+
+**Release decision: NO-GO.** Source baseline and recovery commit: `1cdca765d34f2f217ab7e097714136e1dc144b73` on `phase8/work`; remediation branch `phase8/remediation-dot`. No changes to `phase8/work`, stable, or installed signature in this batch. Implementation: GPT Dot. Independent review requested from the owner's Claude session; not yet performed.
+
+Compared baseline against [91383b2](https://github.com/zalfaoac-alt/Ecangi-ai-agent/compare/91383b2...1cdca76) (three commits), [d8eb8c8](https://github.com/zalfaoac-alt/Ecangi-ai-agent/compare/d8eb8c8...1cdca76) (one), and the then-current `phase8/work` (identical). The changes after 91383b2 touch visual layout, tests, CI triggers and trial version identification; no approval, signing-key replacement or memory store fix is in that delta.
+
+## Baseline evidence (do not count as candidate evidence)
+
+- [Unit/APK workflow 47454610772](https://github.com/zalfaoac-alt/Ecangi-ai-agent/actions/runs/47454610772), second attempt: XML artifact 15904508282, **1,214 pass / 0 failure / 1 excluded live DeepSeek test**. The required live behavior remains NOT_TESTED in this baseline.
+- [Standard Android workflow 47454610918](https://github.com/zalfaoac-alt/Ecangi-ai-agent/actions/runs/47454610918): Android 15 **37/37** verified from XML artifact 15904223252; initial Android 14 job failed at Maven HTTP 429 before tests; failed job retried separately.
+- [Separate Trial workflow 47454610452](https://github.com/zalfaoac-alt/Ecangi-ai-agent/actions/runs/47454610452): **36 pass / 1 fail** in XML artifact 15902879527. `ChatEndToEndTest.twoTruncatedResponsesShowResponseTruncated` failed at `ChatEndToEndTest.kt:38` finding a displayed Send button; line 171 checking the response was never reached. Cause open.
+- Earlier `91383b2` standard Android 15 job **36/37**. The separate authorization test `LiveWorkspaceAcceptanceTest.refusingTheApprovalDoesNotCreateAFileOrShowVerified` timed out at `startSave:89` while waiting for the approval prompt, **before** clicking Deny. This does not establish an unauthorized write or a proven test-environment issue. It passed in the latest standard Android 15 XML; root cause remains open.
+- Lint artifact 15904642150: two errors (API 29 boundary, state producer), 31 total issues. The APK workflow marks Lint continue-on-error at `.github/workflows/minimal-core-apk.yml:44`; a green overall run is not a Lint pass.
+
+## Findings
+
+Open means either not revalidated or not yet remediated. No row has independent acceptance.
+
+| ID | Priority | Status | Baseline evidence or proof required |
+|---|---|---|---|
+| EAG-001 | P0 | CONFIRMED; NO-GO | `app/build.gradle.kts:29`: actual verified v2 APK certificate matched a PrivateKeyEntry present in the public source. Owner approval required before migration. |
+| EAG-002 | P1 | CONFIRMED | `IAAACore.kt:292–293`: completion inferred from no exception except for one special-case tool; classify explicit typed results before success. |
+| EAG-003 | P1 | OPEN | Classify and trace all actual call paths; include screen, local mutations, sensitive reads, outbound data. |
+| EAG-004 | P1 | OPEN | Assess each screen-action freshness check at real dispatch time. |
+| EAG-005 | P1 | OPEN | Trace private-data boundaries in model context, web calls, attachments and fallback. |
+| EAG-006 | P2 | OPEN | Compare tool effects, operation receipts and independent read-back in UI and worker. |
+| EAG-007 | P2 | CONFIRMED | Exact baseline Lint errors and CI behavior above. |
+| EAG-008 | P2 | OPEN | Measure real coverage and assert failure semantics; test count alone is not evidence. |
+| EAG-009 | P1 | OPEN | Fault injection must retain usable prior backup. |
+| EAG-010 | P1 | OPEN | Fault injection across stores, rollback/reconcile, no partial-success claims. |
+| EAG-011 | P1 | TESTED locally; not independently verified | `SovereignMemory.kt:40–47` mutates the in-memory list first; `FactStore.kt:93–99` discards a failed write when confirming a disputed value. See regression evidence for the implementation commit. |
+| EAG-012 | P1 | OPEN | Validate unknown/missing fact provenance and migration. |
+| EAG-013 | P1 | OPEN | Prove trash isolation with restart, search/index rebuild and explicit restore. |
+| EAG-014 | P1 | OPEN | Inventory actual stores and owner-approved backup scope; do not export task replay state. |
+| EAG-015 | P1 | OPEN | Audit secret handling on ingestion, history, restoration, output and outbound paths. |
+| EAG-016 | P1 | OPEN | Trace temporary chat artifacts across reset/stop and disk reload. |
+| EAG-017 | P1 | OPEN | Entailment/contradiction benchmark with independent held-out evidence. |
+| EAG-018 | P1 | OPEN | Non-numeric, temporal and source-authority evidence tests. |
+| EAG-019 | P1 | OPEN | Goal acceptance must be derived from the original requested effect, not a valid-looking tool response. |
+| EAG-020 | P1 | OPEN | Crash-window and resume fault tests; no repeat on uncertain external effects. |
+| EAG-021 | P1 | OPEN | Prove stop propagates to actual active effects across all engines. |
+| EAG-022 | P2 | OPEN | End-to-end scheduling receipt, denial and persisted result formats. |
+| EAG-023 | P1 | OPEN | Explicitly bind an action to the current applicable owner request. |
+| EAG-024 | P1 | OPEN | Show all affected targets and bind exactly previewed and permitted parameters before effect. |
+
+## EAG-001: signing migration acceptance conditions, not authorization to perform it
+
+APK artifact 15904178492 from the baseline workflow, raw APK SHA-256 `7565d62c71501c24728fedcf9cd3cf843518645b1070ae0c946b11bfdd06b764`. Verified via `apksigner verify --verbose --print-certs`; APK signer certificate SHA-256 matches the certificate in the checked-in signing entry. Do not treat deletion of that entry as making previously distributed signatures trustworthy. No private key material copied to this register.
+
+Recommended default: new package identity with an offline private signer **only after** a validated encrypted export and import on a clean Android profile; leave the existing installation and its data intact during rehearsal. Inventory storage and Keystore-bound secrets; do not assume they transfer across identities, and do not export live task or approval state for automatic replay. Verify data totals and identity locally, document which settings must be reentered, and obtain owner approval before signing migration, install-over-existing, or promotion. Only consider an in-place lineage-based alternative after reviewing its trust implications and device compatibility separately. [Android app signing guidance](https://developer.android.com/studio/publish/app-signing).
+
+For each change, record original and implementation SHA through this file's immutable commit link, files and lines, fault scenario, observed results, remaining risk and separately sourced auditor verdict. Done requires independent verification plus the owner's device test where applicable.
+
+
+## Batch 01: persistence receipts, EAG-011
+
+- Scope: hold a tentative explicit-memory entry out of the read cache until the encrypted store accepts the write; propagate a failed store write when the owner confirms a disputed fact. Does not replace the backup protocol or complete EAG-009/010/013.
+- Added `SovereignMemoryTest.failedRememberIsNotReadOrPersistedOnTheNextWrite` and `FactStoreTest.confirmingCorrectionCannotSucceedWhenDeviceKeyIsUnavailable`. Injected a temporarily unavailable device key after seeding actual encrypted fixture data; assert original file bytes stay intact, live reads exclude a failed entry, and a later successful write does not resurrect it. For confirmation, check refusal and reopen the encrypted store.
+- Same test source and isolated compiler inputs: baseline **24 pass / 2 fail** on those exact new regressions; changed code **26/26 pass**. This is a targeted JVM run, not the full Gradle matrix and not an Android device or independent acceptance. Fixture logs use no user data.
+- Re-run the two suites on the batch commit using `gradle :app:testDebugUnitTest --tests '*SovereignMemoryTest' --tests '*FactStoreTest'`. CLI all-tests, Android key lifecycle, UI feedback on failure, and independent holdout are still NOT_TESTED for this commit. Do not close the finding until independently reviewed.
