@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/eagle-remediation-emulator.yml"
       - ".github/scripts/run-remediation-emulator.sh"
+      - ".github/scripts/check_junit_evidence.py"
+      - "app/src/androidTest/java/org/ecangi/agent/e2e/ApprovalTraceAcceptanceTest.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/components/ChatEmptyState.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/components/ChatMessageItem.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/components/LongTasksPanel.kt"
