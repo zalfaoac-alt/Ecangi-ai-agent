@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa
 
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.File
 
 /**
@@ -35,15 +36,24 @@ class MemoryStore(private val file: File) {
 
     private fun loadAuthoritative(label: String): List<SovereignMemory.Entry> {
         return try {
-            if (java.nio.file.Files.notExists(file.toPath()) &&
-                java.nio.file.Files.notExists(File(file.path + ".prev").toPath())) {
+            fun absent(candidate: File) = java.nio.file.Files.notExists(candidate.toPath())
+            if (absent(file)) {
+                // A missing primary alongside interrupted writes is not an empty destination.
+                check(listOf(".prev", ".tmp", ".prev.tmp").all { absent(File(file.path + it)) }) {
+                    "explicit-memory primary is missing and recovery files exist"
+                }
                 val parent = file.absoluteFile.parentFile!!
                 val siblings = if (java.nio.file.Files.notExists(parent.toPath())) emptyArray()
                     else checkNotNull(parent.list()) { "explicit-memory directory unavailable" }
                 if (siblings.none { it.startsWith("${file.name}.damaged-") || it.startsWith("${file.name}.lost-key-") })
                     return emptyList()
             }
-            val rows = decode(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes())).distinct()
+            val text = org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes())
+            check(!text.contains('\u0000')) { "unexpected NUL in explicit memory" }
+            val reader = JSONTokener(text)
+            val array = reader.nextValue() as? JSONArray ?: error("explicit-memory file is not an array")
+            check(reader.nextClean() == '\u0000' && !reader.more()) { "extra data after explicit-memory records" }
+            val rows = decode(array).distinct()
             check(rows.map { it.id }.toSet().size == rows.size) { "conflicting explicit-memory records" }
             rows
         } catch (e: Exception) {
@@ -51,8 +61,9 @@ class MemoryStore(private val file: File) {
         }
     }
 
-    private fun decode(text: String): List<SovereignMemory.Entry> {
-        val arr = JSONArray(text)
+    private fun decode(text: String): List<SovereignMemory.Entry> = decode(JSONArray(text))
+
+    private fun decode(arr: JSONArray): List<SovereignMemory.Entry> {
         return (0 until arr.length()).map { i ->
             val obj = arr.getJSONObject(i)
             SovereignMemory.Entry(obj.getString("id"), obj.getString("key"), obj.getString("value"), obj.optLong("timestamp", 0L))
