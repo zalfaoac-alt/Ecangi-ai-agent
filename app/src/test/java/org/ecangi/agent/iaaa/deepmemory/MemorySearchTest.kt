@@ -51,6 +51,23 @@ class MemorySearchTest {
         assertEquals(emptyList<String>(), DeepMemory.contextNotes("what's the weather", notes))
     }
 
+    @Test fun aConversationInTheTrashLeavesNoSummaryOrRowInSearch() {
+        fun session(id: String, first: Long, trashed: Boolean) = org.ecangi.agent.cleanv2.ChatSession(id, id,
+            listOf(org.ecangi.agent.cleanv2.components.ChatMessage("user", "the dentist moved to Hamra $id", first),
+                org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "noted", first + 1)), first + 1, trashed)
+        val kept = session("kept", 100, false); val gone = session("gone", 200, true)
+        val summaries = org.json.JSONObject()
+            .put("100", org.json.JSONObject().put("covered", 2).put("text", "dentist moved (kept)"))
+            .put("200", org.json.JSONObject().put("covered", 2).put("text", "dentist moved (gone)"))
+        val items = MemorySearch.summaryItems(summaries, listOf(kept, gone)) +
+            DeepMemory.conversationRows(listOf(kept, gone), emptySet()).map { MemorySearch.Item(Kind.CONVERSATION, it, "c") }
+        val found = MemorySearch.search("dentist Hamra", items).map { it.text }
+        assertTrue(found.isNotEmpty())
+        assertTrue("nothing from the trashed chat", found.none { "gone" in it })
+        val restored = MemorySearch.summaryItems(summaries, listOf(kept, gone.copy(trashed = false)))
+        assertEquals(2, restored.size)
+    }
+
     @Test fun limitAndEmptyInputsAreRespected() {
         assertEquals(3, MemorySearch.search("car", chats(50), limit = 3).size)
         assertEquals(emptyList<MemorySearch.Hit>(), MemorySearch.search("  ", chats(5)))

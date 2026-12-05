@@ -32,6 +32,17 @@ object MemorySearch {
         return out
     }
 
+    /**
+     * EAG-013: a summary is a condensed copy of one conversation, keyed by its first message's time. A conversation in
+     * the trash leaves no summary in search; restoring the conversation brings its summary back.
+     */
+    fun summaryItems(all: org.json.JSONObject, sessions: List<org.ecangi.agent.cleanv2.ChatSession>): List<Item> {
+        val trashed = sessions.filter { it.trashed }.mapNotNull { it.messages.firstOrNull()?.timestamp?.toString() }.toSet()
+        return all.keys().asSequence().filter { it !in trashed }.mapNotNull { k ->
+            all.optJSONObject(k)?.optString("text")?.takeIf { it.isNotBlank() }?.let { Item(Kind.SUMMARY, it, "summary:$k") }
+        }.toList()
+    }
+
     /** Everything Eagle may search, from every store, read during a stable (not restoring) moment. */
     suspend fun corpus(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory): List<Item> {
         val items = ArrayList<Item>()
@@ -48,12 +59,9 @@ object MemorySearch {
                     .forEach { items += Item(Kind.FACT, it.text + if (it.status == FactStore.Status.CONFIRMED) "" else " (${it.status.name.lowercase()})", "fact:${it.id}") }
             }
             runCatching {
-                val all = DeepMemory.summaries(context).toJson()
-                all.keys().forEach { k -> all.optJSONObject(k)?.optString("text")?.takeIf { it.isNotBlank() }?.let { items += Item(Kind.SUMMARY, it, "summary:$k") } }
-            }
-            runCatching {
-                DeepMemory.conversationRows(org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(context), emptySet())
-                    .forEachIndexed { i, row -> items += Item(Kind.CONVERSATION, row, "chat:$i") }
+                val sessions = org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(context)
+                items += summaryItems(DeepMemory.summaries(context).toJson(), sessions)
+                DeepMemory.conversationRows(sessions, emptySet()).forEachIndexed { i, row -> items += Item(Kind.CONVERSATION, row, "chat:$i") }
             }
         }
         runCatching {
