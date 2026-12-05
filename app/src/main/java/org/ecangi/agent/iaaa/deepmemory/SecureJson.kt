@@ -37,6 +37,7 @@ object SecureJson {
 
     /** null = no file yet. Falls back to the previous good version; throws [Damaged] when neither opens. */
     fun read(file: File, parse: (String) -> Unit) {
+        route(file)?.let { name -> vault?.load(name)?.let { row -> readRow(name, row, parse); return } }
         val prev = File(file.path + ".prev")
         if (!file.exists() && !prev.exists()) return
         val first = runCatching { parse(decode(file.readBytes())) }
@@ -64,6 +65,7 @@ object SecureJson {
     @Volatile var recovered: String? = null
 
     fun write(file: File, text: String) {
+        route(file)?.let { name -> storeRow(name, file) { encode(text) }; return }
         file.parentFile?.mkdirs()
         // Never overwrite something that cannot be read right now (key unavailable or lost, damaged bytes).
         if (DeviceKey.lost) throw Damaged("the phone's memory key is gone: restore from the passphrase backup")
@@ -81,6 +83,68 @@ object SecureJson {
             atomicWrite(File(file.path + ".prev"), sealed)
         }
         atomicWrite(file, encode(text))
+    }
+
+    // ---- Memory unification: routed files live in the vault (EagleVault); everything else stays a file. ----
+
+    /** Set once on the phone (VaultInstaller); tests may set an in-memory vault. */
+    @Volatile var vault: EagleVault? = null
+
+    private fun route(file: File): String? = vault?.let { VaultRouting.nameOf(it.root, file) }
+
+    fun isRouted(file: File): Boolean = route(file) != null
+
+    /** The stored sealed bytes of a routed file (null = not routed or nothing in the vault yet). */
+    fun storedBytes(file: File): ByteArray? = route(file)?.let { vault?.load(it)?.body }
+
+    /** True when the store has anything: a vault record, or a legacy file or companion not yet migrated. */
+    fun exists(file: File): Boolean = storedBytes(file) != null || VaultRouting.companions(file).any { it.exists() }
+
+    /** A routed record that cannot be used is moved to the side table (never deleted). */
+    fun setAsideStored(file: File): Boolean {
+        val name = route(file) ?: return false
+        if (vault?.load(name) == null) return false
+        vault?.setAside(name, "unreadable"); setAside = name
+        return true
+    }
+
+    /** When the routed record was last set aside, or null. */
+    fun lastAsideAt(file: File): Long? = route(file)?.let { vault?.lastAsideAt(it) }
+
+    /** Stores already-sealed bytes for a routed file. false = not routed (caller writes its own file). */
+    fun storeSealed(file: File, sealed: ByteArray): Boolean {
+        val name = route(file) ?: return false
+        storeRow(name, file) { sealed }
+        return true
+    }
+
+    private fun readRow(name: String, row: EagleVault.Row, parse: (String) -> Unit) {
+        val first = runCatching { parse(decode(row.body)) }
+        if (first.isSuccess) return
+        val second = row.prev?.let { p -> runCatching { parse(decode(p)) } } ?: Result.failure(first.exceptionOrNull()!!)
+        if (second.isSuccess) { recovered = name; return }
+        if (DeviceKey.lost || DeviceKey.get() == null) throw Damaged("memory record $name cannot be read", first.exceptionOrNull())
+        vault?.setAside(name, "damaged"); setAside = name
+    }
+
+    /** Same rules as a file write: never over something unreadable right now, never plain text on the phone. */
+    private fun storeRow(name: String, file: File, sealed: () -> ByteArray) {
+        val v = checkNotNull(vault)
+        if (DeviceKey.lost) throw Damaged("the phone's memory key is gone: restore from the passphrase backup")
+        v.load(name)?.let { row ->
+            if (MemoryCrypto.isSealed(row.body) && runCatching { decode(row.body) }.isFailure) {
+                if (DeviceKey.get() == null) throw Damaged("refusing to overwrite unreadable $name")
+                v.setAside(name, "damaged")
+            }
+        }
+        v.store(name, sealed())
+        retireLegacy(file)
+    }
+
+    /** After the vault holds the record, the old files are renamed beside themselves (".migrated-…"), never deleted. */
+    internal fun retireLegacy(file: File) {
+        val now = System.currentTimeMillis()
+        VaultRouting.companions(file).filter { it.exists() }.forEach { runCatching { it.renameTo(File(it.path + ".migrated-$now")) } }
     }
 
     private fun atomicWrite(file: File, bytes: ByteArray) {

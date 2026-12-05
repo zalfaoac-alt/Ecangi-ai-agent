@@ -31,6 +31,9 @@ internal object MemoryRestoreDestination {
     }
 
     private fun primary(file: File, legacyAtomicFile: Boolean): Any? {
+        // Unified vault: verify the stored record itself; a record set aside needs separate review, like a ".damaged-" file.
+        SecureJson.storedBytes(file)?.let { return parsed(SecureJson.decode(it)) }
+        check(SecureJson.lastAsideAt(file) == null) { "local recovery copy needs separate review" }
         fun absent(suffix: String) = Files.notExists(File(file.path + suffix).toPath())
         // AtomicFile.openRead can replace the primary with .bak, so verify neither as safe here.
         check(!legacyAtomicFile || absent(".bak")) { "unresolved history backup" }
@@ -46,7 +49,11 @@ internal object MemoryRestoreDestination {
             return null
         }
         check(file.isFile) { "local primary is not a regular file" }
-        val reader = JSONTokener(SecureJson.decode(file.inputStream().use(MemoryBackupSlots::boundedRead)))
+        return parsed(SecureJson.decode(file.inputStream().use(MemoryBackupSlots::boundedRead)))
+    }
+
+    private fun parsed(text: String): Any {
+        val reader = JSONTokener(text)
         val value = reader.nextValue()
         check((value is JSONObject || value is JSONArray) && reader.nextClean() == '\u0000') { "invalid local primary" }
         return value

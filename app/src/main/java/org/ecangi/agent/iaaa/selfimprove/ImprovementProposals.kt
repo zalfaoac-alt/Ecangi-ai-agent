@@ -78,12 +78,16 @@ object ImprovementProposals {
     class Decisions(private val file: File) {
         @Synchronized
         fun all(): Map<String, Status> {
-            if (!file.exists()) return emptyMap()
+            val vault = org.ecangi.agent.iaaa.deepmemory.SecureJson
+            if (!vault.exists(file)) return emptyMap()
             return try {
-                val o = JSONObject(file.readText()).getJSONObject("decisions")
+                val text = if (vault.isRouted(file)) vault.text(file) ?: return emptyMap() else file.readText()
+                val o = JSONObject(text).getJSONObject("decisions")
                 o.keys().asSequence().associateWith { Status.valueOf(o.getString(it)) }
+            } catch (_: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
+                emptyMap()   // key unavailable right now: shown as none, and a write is refused rather than overwriting
             } catch (_: Exception) {
-                StorageRecovery.moveAside(file, "improvement decisions")
+                if (!vault.setAsideStored(file)) StorageRecovery.moveAside(file, "improvement decisions")
                 emptyMap()
             }
         }
@@ -92,7 +96,12 @@ object ImprovementProposals {
         fun set(id: String, status: Status) {
             val o = JSONObject()
             (all() + (id to status)).forEach { (k, v) -> o.put(k, v.name) }
-            StorageRecovery.writeAtomically(file, JSONObject().put("v", 1).put("decisions", o).toString())
+            save(JSONObject().put("v", 1).put("decisions", o).toString())
+        }
+
+        private fun save(text: String) {
+            if (org.ecangi.agent.iaaa.deepmemory.SecureJson.isRouted(file)) org.ecangi.agent.iaaa.deepmemory.SecureJson.write(file, text)
+            else StorageRecovery.writeAtomically(file, text)
         }
 
         /** EAG-014 restore: adds decisions this phone has not made; a decision already here always wins. */
@@ -103,7 +112,7 @@ object ImprovementProposals {
             if (add.isEmpty()) return 0
             val o = JSONObject()
             (mine + add).forEach { (k, v) -> o.put(k, v.name) }
-            StorageRecovery.writeAtomically(file, JSONObject().put("v", 1).put("decisions", o).toString())
+            save(JSONObject().put("v", 1).put("decisions", o).toString())
             return add.size
         }
 

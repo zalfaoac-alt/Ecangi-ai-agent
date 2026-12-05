@@ -1,0 +1,12 @@
+package org.ecangi.agent
+
+import android.app.Application
+import org.ecangi.agent.iaaa.deepmemory.VaultInstaller
+
+/** Process start: the unified memory vault is ready before any screen, worker or receiver touches memory. */
+class IgnacioApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        VaultInstaller.install(this)
+    }
+}

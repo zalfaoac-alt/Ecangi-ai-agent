@@ -8,19 +8,22 @@ package org.ecangi.agent.iaaa.deepmemory
  * EXPORT = output file of the backup feature itself.
  */
 object StoreCatalog {
-    enum class Class { BACKED_UP, EXCLUDED, SECRET, EXPORT }
+    enum class Class { BACKED_UP, EXCLUDED, SECRET, EXPORT, VAULT }
 
     data class Entry(val name: String, val cls: Class, val note: String)
 
     /** The five stores the backup carried before EAG-014 step 2 (facts, summaries, chats, notes, projects). */
-    val CORE: Set<String> = setOf("deepmemory/facts.json", "deepmemory/summaries.json", "chat_sessions.json", "sovereign_memory.json", "projects.json")
+    val CORE: Set<String> = setOf("deepmemory/facts.json", "deepmemory/summaries.json", "chat_sessions.json", "sovereign_memory.json",
+        "sovereign_memory_trash.json", "projects.json")
 
     val entries: List<Entry> = listOf(
         Entry("deepmemory/facts.json", Class.BACKED_UP, "facts, derived and confirmed"),
         Entry("deepmemory/summaries.json", Class.BACKED_UP, "session summaries"),
         Entry("chat_sessions.json", Class.BACKED_UP, "chat sessions"),
         Entry("sovereign_memory.json", Class.BACKED_UP, "explicit memory notes"),
+        Entry("sovereign_memory_trash.json", Class.BACKED_UP, "explicit notes in trash (part of the notes snapshot)"),
         Entry("projects.json", Class.BACKED_UP, "projects"),
+        Entry("eagle_vault.db", Class.VAULT, "unified memory database: holds the sealed records of every routed store"),
         Entry("usage.json", Class.BACKED_UP, "usage ledger (BackupExtras)"),
         Entry("source_ledger.json", Class.BACKED_UP, "sources looked up (BackupExtras; secret-bearing URLs left out)"),
         Entry("improvement_log.json", Class.BACKED_UP, "failure log (BackupExtras, masked)"),

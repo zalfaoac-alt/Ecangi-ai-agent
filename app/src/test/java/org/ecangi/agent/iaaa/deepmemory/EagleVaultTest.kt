@@ -1,0 +1,134 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+import org.ecangi.agent.iaaa.MemoryStore
+import org.ecangi.agent.iaaa.SourceLedger
+import org.ecangi.agent.iaaa.SovereignMemory
+import org.ecangi.agent.iaaa.UsageLedger
+import org.ecangi.agent.iaaa.selfimprove.FailureLog
+import org.ecangi.agent.iaaa.selfimprove.ImprovementProposals
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import java.time.LocalDate
+
+/** In-memory stand-in with the same contract as SqliteVault (the real database is tested on the emulator). */
+class InMemoryVault(override val root: File) : EagleVault {
+    val docs = linkedMapOf<String, EagleVault.Row>()
+    val aside = mutableListOf<Pair<String, Long>>()
+    var failNextStoreAll = false
+    override fun load(name: String) = docs[name]
+    override fun store(name: String, body: ByteArray) = storeAll(mapOf(name to body))
+    override fun storeAll(rows: Map<String, ByteArray>) {
+        if (failNextStoreAll) { failNextStoreAll = false; error("simulated database failure") }
+        rows.forEach { (n, b) -> docs[n] = EagleVault.Row(b, docs[n]?.body) }
+    }
+    override fun setAside(name: String, reason: String) { if (docs.remove(name) != null) aside += name to System.currentTimeMillis() }
+    override fun lastAsideAt(name: String) = aside.filter { it.first == name }.maxOfOrNull { it.second }
+    override fun names() = docs.keys.toSet()
+}
+
+/** Memory unification step 3: routed stores live in the vault, sealed; other files are untouched. Synthetic data, test key. */
+class EagleVaultTest {
+    private val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+    private lateinit var root: File
+    private lateinit var vault: InMemoryVault
+
+    @Before fun setUp() {
+        DeviceKey.override = { key }
+        root = Files.createTempDirectory("vault").toFile()
+        vault = InMemoryVault(root); SecureJson.vault = vault
+    }
+
+    @After fun tearDown() { SecureJson.vault = null; DeviceKey.override = null; root.deleteRecursively() }
+
+    @Test fun routingCoversOnlyTheListedMemoryFilesUnderTheAppDirectory() {
+        assertEquals("deepmemory/facts.json", VaultRouting.nameOf(root, File(root, "deepmemory/facts.json")))
+        assertEquals("usage.json", VaultRouting.nameOf(root, File(root, "./usage.json")))
+        assertNull(VaultRouting.nameOf(root, File(root, "execution/tasks.json")))
+        assertNull(VaultRouting.nameOf(root, File(root, "schedules.json")))
+        assertNull(VaultRouting.nameOf(root, File(root.parentFile, "usage.json")))
+        assertNull(VaultRouting.nameOf(root, File(root, "../" + root.name + "x/usage.json")))
+    }
+
+    @Test fun everyRoutedStoreWritesSealedRecordsToTheVaultAndNoFile() {
+        val facts = File(root, "deepmemory/facts.json")
+        SecureJson.write(facts, """{"facts":[1]}""")
+        MemoryStore(File(root, "sovereign_memory.json")).save(listOf(SovereignMemory.Entry("1", "name", "Rita", 5)))
+        UsageLedger(File(root, "usage.json")).add(LocalDate.parse("2026-12-01"), UsageLedger.Day(1, 2, 3, 4))
+        ImprovementProposals.Decisions(File(root, "improvement_decisions.json")).set("p", ImprovementProposals.Status.APPROVED)
+        FailureLog(File(root, "improvement_log.json")).record(FailureLog.Kind.TOOL_FAILURE, "k", "example")
+        SourceLedger(root).mergeFrom(listOf(SourceLedger.Entry("s", "https://x.example", 1, 200, "d".repeat(64), 3)))
+
+        assertEquals(setOf("deepmemory/facts.json", "sovereign_memory.json", "usage.json", "improvement_decisions.json",
+            "improvement_log.json", "source_ledger.json"), vault.names())
+        vault.docs.values.forEach { assertTrue("vault rows are sealed", MemoryCrypto.isSealed(it.body)) }
+        val files = root.walkTopDown().filter { it.isFile }.map { it.name }.toList()
+        assertEquals("nothing written beside the vault", emptyList<String>(), files)
+
+        assertEquals("Rita", MemoryStore(File(root, "sovereign_memory.json")).load().single().value)
+        assertEquals(UsageLedger.Day(1, 2, 3, 4), UsageLedger(File(root, "usage.json")).day(LocalDate.parse("2026-12-01")))
+        assertEquals(ImprovementProposals.Status.APPROVED, ImprovementProposals.Decisions(File(root, "improvement_decisions.json")).all()["p"])
+        assertEquals("example", FailureLog(File(root, "improvement_log.json")).all().single().example)
+        assertEquals("https://x.example", SourceLedger(root).list().single().url)
+        assertEquals("""{"facts":[1]}""", SecureJson.text(facts))
+    }
+
+    @Test fun anUnroutedFileStaysAFile() {
+        val tasks = File(root, "execution/tasks.json")
+        SecureJson.write(tasks, "[]")
+        assertTrue(tasks.isFile); assertTrue(vault.names().isEmpty())
+    }
+
+    @Test fun withoutTheKeyARecordIsNeitherReadAsEmptyNorOverwritten() {
+        val notes = File(root, "sovereign_memory.json")
+        MemoryStore(notes).save(listOf(SovereignMemory.Entry("1", "k", "kept", 1)))
+        val before = vault.load("sovereign_memory.json")!!.body
+        DeviceKey.override = { null }
+        assertTrue(runCatching { MemoryStore(notes).load() }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue(runCatching { SecureJson.write(notes, "[]") }.exceptionOrNull() is SecureJson.Damaged)
+        assertArrayEquals(before, vault.load("sovereign_memory.json")!!.body)
+        DeviceKey.override = { key }
+        assertEquals("kept", MemoryStore(notes).load().single().value)
+    }
+
+    @Test fun aDamagedRecordFallsBackToThePreviousVersionThenIsSetAsideNeverDeleted() {
+        val facts = File(root, "deepmemory/facts.json")
+        SecureJson.write(facts, """{"v":1}"""); SecureJson.write(facts, """{"v":2}""")
+        val good = vault.docs["deepmemory/facts.json"]!!
+        vault.docs["deepmemory/facts.json"] = EagleVault.Row(MemoryCrypto.seal(key, "{broken".toByteArray()), good.prev)
+        var seen: String? = null
+        SecureJson.read(facts) { seen = JSONObject(it).toString() }
+        assertEquals("""{"v":1}""", seen)
+
+        vault.docs["deepmemory/facts.json"] = EagleVault.Row(byteArrayOf(9, 9, 9, 9, 9, 9), null)
+        SecureJson.read(facts) { JSONObject(it) }
+        assertNull(vault.load("deepmemory/facts.json")); assertNotNull(vault.lastAsideAt("deepmemory/facts.json"))
+        assertTrue(runCatching { MemoryStore(File(root, "sovereign_memory.json")).loadTrash() }.isSuccess)
+    }
+
+    @Test fun anExplicitNoteRecordSetAsideIsNeverAnEmptyAuthority() {
+        val notes = File(root, "sovereign_memory.json")
+        MemoryStore(notes).save(listOf(SovereignMemory.Entry("1", "k", "v", 1)))
+        vault.setAside("sovereign_memory.json", "test")
+        assertTrue(runCatching { MemoryStore(notes).loadActiveForBackup() }.exceptionOrNull() is SecureJson.Damaged)
+    }
+
+    @Test fun aWriteRetiresTheOldFilesInsteadOfDeletingThem() {
+        val usage = File(root, "usage.json").apply { writeText("""{"2026-11-01":{"calls":1,"input":1,"cached":0,"output":1}}""") }
+        val ledger = UsageLedger(usage)
+        assertEquals(1L, ledger.day(LocalDate.parse("2026-11-01"))!!.calls)   // read from the old file until migrated
+        ledger.add(LocalDate.parse("2026-11-02"), UsageLedger.Day(1, 1, 0, 1))
+        assertFalse(usage.exists())
+        assertEquals(1, root.listFiles()!!.count { it.name.startsWith("usage.json.migrated-") })
+        assertEquals(1L, UsageLedger(usage).day(LocalDate.parse("2026-11-01"))!!.calls)
+    }
+}

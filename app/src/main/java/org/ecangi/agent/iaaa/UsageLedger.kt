@@ -49,6 +49,7 @@ class UsageLedger(private val file: File) : Interceptor {
     }
 
     private fun writeAll(all: JSONObject) {
+        if (org.ecangi.agent.iaaa.deepmemory.SecureJson.isRouted(file)) { org.ecangi.agent.iaaa.deepmemory.SecureJson.write(file, all.toString()); return }
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp")
         tmp.writeText(all.toString())
@@ -76,12 +77,14 @@ class UsageLedger(private val file: File) : Interceptor {
     data class Measured(val day: Day?, val complete: Boolean, val reason: String = "")
 
     @Synchronized fun measuredDay(day: LocalDate, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Measured {
-        if (file.exists() && runCatching { JSONObject(file.readText()) }.isFailure) {
-            read()   // existing recovery: the damaged file is set aside, counting restarts
+        val stored = org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) != null
+        if (stored && runCatching { JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file)!!) }.isFailure ||
+            !stored && file.exists() && runCatching { JSONObject(file.readText()) }.isFailure) {
+            runCatching { read() }   // existing recovery: the damaged record is set aside, counting restarts
             return Measured(null, false, "usage ledger unreadable; set aside")
         }
         val since = day.atStartOfDay(zone).toInstant().toEpochMilli()
-        val resetToday = file.parentFile?.listFiles()?.any { f -> f.name.startsWith(file.name + ".damaged-") &&
+        val resetToday = (org.ecangi.agent.iaaa.deepmemory.SecureJson.lastAsideAt(file) ?: 0L) >= since || file.parentFile?.listFiles()?.any { f -> f.name.startsWith(file.name + ".damaged-") &&
             (f.name.substringAfterLast('-').toLongOrNull() ?: 0) >= since } == true
         return if (resetToday) Measured(day(day), false, "usage ledger was reset today; today's count is partial")
         else Measured(day(day), true)
@@ -97,7 +100,15 @@ class UsageLedger(private val file: File) : Interceptor {
     }
 
     /** A damaged file is set aside (never overwritten) and counting starts again. */
-    private fun read(): JSONObject = if (!file.exists()) JSONObject() else runCatching { JSONObject(file.readText()) }.getOrElse {
+    private fun read(): JSONObject {
+        if (org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) != null) return runCatching { JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: "{}") }.getOrElse {
+            if (it is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) throw it   // key unavailable right now: never counted over
+            org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file); JSONObject()
+        }
+        return legacyRead()
+    }
+
+    private fun legacyRead(): JSONObject = if (!file.exists()) JSONObject() else runCatching { JSONObject(file.readText()) }.getOrElse {
         runCatching { file.renameTo(File(file.path + ".damaged-" + System.currentTimeMillis())) }
         JSONObject()
     }

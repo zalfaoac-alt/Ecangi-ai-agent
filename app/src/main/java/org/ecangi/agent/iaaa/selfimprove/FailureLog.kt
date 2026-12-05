@@ -22,7 +22,7 @@ class FailureLog(private val file: File) {
 
     @Synchronized
     fun all(): List<Event> {
-        if (!file.exists()) return emptyList()
+        if (!org.ecangi.agent.iaaa.deepmemory.SecureJson.exists(file)) return emptyList()
         return try {
             val rows = JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: return emptyList()).getJSONArray("events")
             (0 until rows.length()).map { i ->
@@ -32,7 +32,7 @@ class FailureLog(private val file: File) {
         } catch (_: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
             emptyList()   // key unavailable right now: kept as it is
         } catch (_: Exception) {
-            StorageRecovery.moveAside(file, "improvement log")
+            if (!org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file)) StorageRecovery.moveAside(file, "improvement log")
             emptyList()
         }
     }

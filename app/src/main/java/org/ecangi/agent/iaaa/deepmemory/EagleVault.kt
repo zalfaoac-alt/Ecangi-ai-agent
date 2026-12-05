@@ -1,0 +1,131 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+import java.io.File
+
+/**
+ * Memory unification (plan step 3): one store for every memory record on the phone. Each record is one named
+ * document, sealed with the phone's key before it reaches the vault, so the vault itself never holds plain text.
+ * A write keeps the previous sealed version beside the new one (replaces the ".prev" file), and an unreadable record
+ * is moved to a side table, never deleted. The Android implementation is one SQLite database ([SqliteVault]).
+ */
+interface EagleVault {
+    class Row(val body: ByteArray, val prev: ByteArray?)
+
+    /** The app directory whose memory files are served by this vault. */
+    val root: File
+
+    fun load(name: String): Row?
+    /** One atomic step: the current body becomes the previous version. */
+    fun store(name: String, body: ByteArray)
+    /** Several records in one transaction: all are written or none (used by migration). */
+    fun storeAll(rows: Map<String, ByteArray>)
+    /** Moves the record to the side table (kept for review) and removes it from use. */
+    fun setAside(name: String, reason: String)
+    /** When the record was last set aside (epoch ms), or null. */
+    fun lastAsideAt(name: String): Long?
+    fun names(): Set<String>
+}
+
+/** Which memory files the vault serves. Task, schedule, stop and replay-fence state stay in their own files (EAG-020). */
+object VaultRouting {
+    const val DATABASE = "eagle_vault.db"
+
+    val ROUTED: Set<String> = setOf(
+        "deepmemory/facts.json", "deepmemory/summaries.json", "chat_sessions.json", "sovereign_memory.json",
+        "sovereign_memory_trash.json", "projects.json", "usage.json", "source_ledger.json", "improvement_log.json",
+        "improvement_decisions.json"
+    )
+
+    /** The vault name of [file], or null when the file is not a routed memory file under [root]. */
+    fun nameOf(root: File, file: File): String? {
+        val base = root.canonicalFile
+        val target = file.canonicalFile
+        if (!target.path.startsWith(base.path + File.separator)) return null
+        val relative = target.path.substring(base.path.length + 1).replace(File.separatorChar, '/')
+        return relative.takeIf { it in ROUTED }
+    }
+
+    /** Files that belong to a legacy store (the primary and its write companions). */
+    fun companions(file: File): List<File> =
+        listOf("", ".prev", ".tmp", ".prev.tmp", ".bak", ".new").map { File(file.path + it) }
+}
+
+/** The vault on the phone: one SQLite database in the app's private storage, holding only sealed records. */
+class SqliteVault private constructor(override val root: File, private val db: android.database.sqlite.SQLiteDatabase) : EagleVault {
+    companion object {
+        fun open(context: android.content.Context): SqliteVault {
+            val app = context.applicationContext
+            val helper = object : android.database.sqlite.SQLiteOpenHelper(app, VaultRouting.DATABASE, null, 1) {
+                override fun onCreate(db: android.database.sqlite.SQLiteDatabase) {
+                    db.execSQL("CREATE TABLE docs (name TEXT PRIMARY KEY NOT NULL, body BLOB NOT NULL, prev BLOB, updated INTEGER NOT NULL)")
+                    db.execSQL("CREATE TABLE aside (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, body BLOB, prev BLOB, " +
+                        "at INTEGER NOT NULL, reason TEXT NOT NULL)")
+                }
+                override fun onUpgrade(db: android.database.sqlite.SQLiteDatabase, old: Int, new: Int) = Unit
+            }
+            return SqliteVault(app.filesDir, helper.writableDatabase)
+        }
+    }
+
+    override fun load(name: String): EagleVault.Row? =
+        db.rawQuery("SELECT body, prev FROM docs WHERE name = ?", arrayOf(name)).use { c ->
+            if (c.moveToFirst()) EagleVault.Row(c.getBlob(0), if (c.isNull(1)) null else c.getBlob(1)) else null
+        }
+
+    override fun store(name: String, body: ByteArray) = storeAll(mapOf(name to body))
+
+    override fun storeAll(rows: Map<String, ByteArray>) = inTransaction {
+        val now = System.currentTimeMillis()
+        rows.forEach { (name, body) ->
+            val values = android.content.ContentValues().apply {
+                put("name", name); put("body", body); put("updated", now)
+                load(name)?.body?.let { put("prev", it) } ?: putNull("prev")
+            }
+            check(db.insertWithOnConflict("docs", null, values, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE) != -1L) {
+                "vault write failed for $name"
+            }
+        }
+    }
+
+    override fun setAside(name: String, reason: String) = inTransaction {
+        val row = load(name) ?: return@inTransaction
+        val values = android.content.ContentValues().apply {
+            put("name", name); put("body", row.body); row.prev?.let { put("prev", it) } ?: putNull("prev")
+            put("at", System.currentTimeMillis()); put("reason", reason)
+        }
+        check(db.insert("aside", null, values) != -1L) { "vault could not set $name aside" }
+        db.delete("docs", "name = ?", arrayOf(name))
+    }
+
+    override fun lastAsideAt(name: String): Long? =
+        db.rawQuery("SELECT MAX(at) FROM aside WHERE name = ?", arrayOf(name)).use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
+        }
+
+    override fun names(): Set<String> =
+        db.rawQuery("SELECT name FROM docs", null).use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }
+
+    private fun inTransaction(block: () -> Unit) {
+        db.beginTransaction()
+        try { block(); db.setTransactionSuccessful() } finally { db.endTransaction() }
+    }
+}
+
+/** Opens the vault and migrates the memory files once per process, before any screen, worker or receiver runs. */
+object VaultInstaller {
+    @Volatile var lastMigrated: Set<String> = emptySet()
+        private set
+
+    @Synchronized fun install(context: android.content.Context) {
+        if (SecureJson.vault != null) return
+        DeviceKey.init(context)
+        // If the database cannot be opened, memory keeps working from its files exactly as before.
+        val vault = runCatching { SqliteVault.open(context) }.getOrElse {
+            android.util.Log.e("EagleVault", "vault unavailable; files stay in use", it); return
+        }
+        SecureJson.vault = vault
+        lastMigrated = runCatching { VaultMigration.run(vault) }.getOrElse {
+            android.util.Log.e("EagleVault", "migration deferred; files stay in use", it); emptySet()
+        }
+    }
+}

@@ -94,8 +94,8 @@ class SourceLedger(
 
     private fun readEntries(): List<Entry> {
         if (memoryOnly) return memoryEntries
-        if (!file.exists()) return emptyList()
-        val json = JSONArray(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes()))   // sealed (the pages he looked up)
+        val bytes = org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) ?: if (file.exists()) file.readBytes() else return emptyList()
+        val json = JSONArray(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(bytes))   // sealed (the pages he looked up)
         return List(json.length()) { index ->
             val row = json.getJSONObject(index)
             Entry(
@@ -118,6 +118,7 @@ class SourceLedger(
                 .put("contentHash", entry.contentHash)
                 .put("contentLength", entry.contentLength))
         }
+        if (org.ecangi.agent.iaaa.deepmemory.SecureJson.storeSealed(file, org.ecangi.agent.iaaa.deepmemory.SecureJson.encode(json.toString()))) return   // unified vault
         check(directory.isDirectory) { "App private directory unavailable" }
         val temporary = File.createTempFile("source-ledger-", ".tmp", directory)
         try {

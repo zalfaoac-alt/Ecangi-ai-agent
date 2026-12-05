@@ -105,6 +105,20 @@ object ChatHistoryManager {
         org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(context)
         unreadable = false
         val file = File(context.filesDir, FILE_NAME)
+        // Unified vault: the stored record wins; old files are only read until they are migrated.
+        org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file)?.let { sealed ->
+            return try {
+                deserialize(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(sealed))
+            } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
+                val key = org.ecangi.agent.iaaa.deepmemory.DeviceKey
+                if (key.lost || key.get() == null) unreadable = true   // key missing right now: keep the record, retry later
+                else org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file)
+                emptyList()
+            } catch (e: Exception) {
+                org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file)   // never crash on every launch and never overwrite: kept aside, start fresh
+                emptyList()
+            }
+        }
         val store = AtomicFile(file)
         if (file.exists() || File(file.path + ".bak").exists()) {
             return try {
@@ -183,6 +197,9 @@ object ChatHistoryManager {
         val payload = try { org.ecangi.agent.iaaa.deepmemory.SecureJson.encode(serialize(sessions)) }
             catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { unwritable = true; return false }
         unwritable = false
+        try {
+            if (org.ecangi.agent.iaaa.deepmemory.SecureJson.storeSealed(File(context.filesDir, FILE_NAME), payload)) return true   // unified vault
+        } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { unwritable = true; return false }
         var output: java.io.FileOutputStream? = null
         try {
             output = store.startWrite()

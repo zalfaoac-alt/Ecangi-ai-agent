@@ -46,6 +46,13 @@ class StoreCatalogTest {
         assertEquals(StoreCatalog.backedUp().toSet(), StoreCatalog.CORE + BackupExtras.covered)
     }
 
+    @Test fun everyVaultStoreIsCatalogedAndNoReplayStateIsInTheVault() {
+        val byName = StoreCatalog.entries.associateBy { it.name }
+        VaultRouting.ROUTED.forEach { name ->
+            assertEquals("$name must be an owner memory store", StoreCatalog.Class.BACKED_UP, byName[name]?.cls)
+        }
+    }
+
     @Test fun nothingSecretOrReplayableIsCarriedByTheBackup() {
         val carried = StoreCatalog.CORE + BackupExtras.covered
         StoreCatalog.entries.filter { it.cls != StoreCatalog.Class.BACKED_UP }.forEach {

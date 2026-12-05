@@ -12,7 +12,7 @@ import java.io.File
 class MemoryStore(private val file: File) {
 
     fun load(): List<SovereignMemory.Entry> {
-        if (!file.exists()) return emptyList()
+        if (!org.ecangi.agent.iaaa.deepmemory.SecureJson.exists(file)) return emptyList()
         return try {
             // Sealed like the rest of memory (an older plain file is read once and sealed on the next save).
             val text = org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: return emptyList()
@@ -23,7 +23,7 @@ class MemoryStore(private val file: File) {
             // nothing is marked loaded, and the file is kept exactly as it is.
             throw e
         } catch (e: Exception) {
-            StorageRecovery.moveAside(file, "The memory file")
+            if (!org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file)) StorageRecovery.moveAside(file, "The memory file")
             emptyList()
         }
     }
@@ -36,6 +36,9 @@ class MemoryStore(private val file: File) {
 
     private fun loadAuthoritative(label: String): List<SovereignMemory.Entry> {
         return try {
+            // Unified vault: the stored record is the authority; a set-aside record is never read as "empty".
+            org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file)?.let { return rows(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(it)) }
+            check(org.ecangi.agent.iaaa.deepmemory.SecureJson.lastAsideAt(file) == null) { "explicit-memory record was set aside and needs review" }
             fun absent(candidate: File) = java.nio.file.Files.notExists(candidate.toPath())
             if (absent(file)) {
                 // A missing primary alongside interrupted writes is not an empty destination.
@@ -48,17 +51,20 @@ class MemoryStore(private val file: File) {
                 if (siblings.none { it.startsWith("${file.name}.damaged-") || it.startsWith("${file.name}.lost-key-") })
                     return emptyList()
             }
-            val text = org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes())
-            check(!text.contains('\u0000')) { "unexpected NUL in explicit memory" }
-            val reader = JSONTokener(text)
-            val array = reader.nextValue() as? JSONArray ?: error("explicit-memory file is not an array")
-            check(reader.nextClean() == '\u0000' && !reader.more()) { "extra data after explicit-memory records" }
-            val rows = decode(array).distinct()
-            check(rows.map { it.id }.toSet().size == rows.size) { "conflicting explicit-memory records" }
-            rows
+            rows(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes()))
         } catch (e: Exception) {
             throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("The current explicit-memory $label could not be read.", e)
         }
+    }
+
+    private fun rows(text: String): List<SovereignMemory.Entry> {
+        check(!text.contains('\u0000')) { "unexpected NUL in explicit memory" }
+        val reader = JSONTokener(text)
+        val array = reader.nextValue() as? JSONArray ?: error("explicit-memory file is not an array")
+        check(reader.nextClean() == '\u0000' && !reader.more()) { "extra data after explicit-memory records" }
+        val rows = decode(array).distinct()
+        check(rows.map { it.id }.toSet().size == rows.size) { "conflicting explicit-memory records" }
+        return rows
     }
 
     private fun decode(text: String): List<SovereignMemory.Entry> = decode(JSONArray(text))
