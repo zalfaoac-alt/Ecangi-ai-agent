@@ -30,6 +30,7 @@ object MemoryBackup {
     private const val SALT = "backup_salt"
     private const val KEY = "backup_key"
     private val storageLock = Mutex()
+    private val restoreAccess = MemoryRestoreAccess()
 
     private fun explicitMemory(context: Context) = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
 
@@ -141,51 +142,56 @@ object MemoryBackup {
 
     fun restorePending(context: Context): Boolean = restoreJournal(context).pending()
 
+    internal inline fun <T> stableLocalMemory(context: Context, fallback: T, block: () -> T): T =
+        restoreAccess.localOr({ restorePending(context) }, fallback, block)
+
     /** Restores a backup file into this phone, keeping everything already here. */
     suspend fun restore(context: Context, file: Uri, pass: CharArray? = null): String = storageLock.withLock {
-        val bytes = context.contentResolver.openInputStream(file)?.use(MemoryBackupSlots::boundedRead) ?: error("cannot read")
-        val input = MemoryRestoreInput.parse(openBytes(bytes, pass))
-        require(input.explicit == null || MemoryCrypto.isBackup(bytes)) { "Explicit notes require an encrypted Eagle backup" }
-        val journal = restoreJournal(context, if (input.explicit == null) 4 else 5)
-        journal.nextStage(bytes) // reject a different file before accessing or rotating a store
-        if (input.empty) return@withLock "No memory records to restore."
-        if (input.explicit != null && DeviceKey.lost)
-            throw SecureJson.Damaged("The device key was lost. Use a clean destination profile for this backup; no stores were changed.")
-        val explicit = input.explicit?.let { explicitMemory(context).also { memory -> memory.snapshotForBackup() } }
-        if (journal.pending() && DeviceKey.lost)
-            throw SecureJson.Damaged("The restore is unfinished and the device key was lost. Nothing was changed by this attempt.")
-        if (DeviceKey.lost) DeviceKey.startOverAfterLoss(listOf(File(context.filesDir, "deepmemory/facts.json"),   // old key gone:
-            File(context.filesDir, "deepmemory/summaries.json"), File(context.filesDir, "chat_sessions.json"),     // set unreadable files aside,
-            File(context.filesDir, "projects.json"))).also { DeepMemory.reopen() }                                  // restore into new ones
-        // Preflight health is not an atomic restore; an IO failure after the first commit can still leave partial state.
-        if (!DeepMemory.facts(context).healthy()) throw SecureJson.Damaged("memory cannot be opened on this phone right now")
-        val summaryStore = DeepMemory.summaries(context)
-        summaryStore.toJson()
-        if (summaryStore.damaged) throw SecureJson.Damaged("summaries cannot be opened on this phone")
-        ChatHistoryManager.loadSessions(context)
-        if (ChatHistoryManager.unreadable) throw SecureJson.Damaged("chat history cannot be opened on this phone")
-        val projectStore = org.ecangi.agent.iaaa.projects.ProjectTools.store(context)
-        projectStore.all()
-        var step = "checkpoint"
-        var facts = 0
-        var conversations = 0
-        var projects = 0
-        try {
-            val stages = mutableListOf<suspend () -> Unit>(
-                { step = "facts"; facts = DeepMemory.facts(context).mergeFrom(input.facts) },
-                { step = "summaries"; summaryStore.mergeFrom(input.summaries); Unit },
-                { step = "conversations"; val (before, after) = ChatHistoryManager.update(context) { mine -> mergeSessions(mine, input.sessions) }
-                    conversations = after - before },
-                { step = "projects"; projects = projectStore.mergeFrom(input.projects) }
-            )
-            input.explicit?.let { notes -> stages += { step = "explicit notes"; checkNotNull(explicit).mergeBackup(notes) } }
-            val resumed = journal.applySuspending(bytes, stages)
-            if (resumed) "Restore completed. Counts are not reported for a resumed restore."
-            else "facts: $facts, conversations: $conversations, projects: $projects"
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            throw SecureJson.Damaged("Restore did not complete ($step). Select the same backup file to resume. Automatic backup is held while any checkpoint remains.", e)
+        restoreAccess.exclusive {
+            val bytes = context.contentResolver.openInputStream(file)?.use(MemoryBackupSlots::boundedRead) ?: error("cannot read")
+            val input = MemoryRestoreInput.parse(openBytes(bytes, pass))
+            require(input.explicit == null || MemoryCrypto.isBackup(bytes)) { "Explicit notes require an encrypted Eagle backup" }
+            val journal = restoreJournal(context, if (input.explicit == null) 4 else 5)
+            journal.nextStage(bytes) // reject a different file before accessing or rotating a store
+            if (input.empty) return@exclusive "No memory records to restore."
+            if (input.explicit != null && DeviceKey.lost)
+                throw SecureJson.Damaged("The device key was lost. Use a clean destination profile for this backup; no stores were changed.")
+            val explicit = input.explicit?.let { explicitMemory(context).also { memory -> memory.snapshotForBackup() } }
+            if (journal.pending() && DeviceKey.lost)
+                throw SecureJson.Damaged("The restore is unfinished and the device key was lost. Nothing was changed by this attempt.")
+            if (DeviceKey.lost) DeviceKey.startOverAfterLoss(listOf(File(context.filesDir, "deepmemory/facts.json"),   // old key gone:
+                File(context.filesDir, "deepmemory/summaries.json"), File(context.filesDir, "chat_sessions.json"),     // set unreadable files aside,
+                File(context.filesDir, "projects.json"))).also { DeepMemory.reopen() }                                  // restore into new ones
+            // Preflight health is not an atomic restore; an IO failure after the first commit can still leave partial state.
+            if (!DeepMemory.facts(context).healthy()) throw SecureJson.Damaged("memory cannot be opened on this phone right now")
+            val summaryStore = DeepMemory.summaries(context)
+            summaryStore.toJson()
+            if (summaryStore.damaged) throw SecureJson.Damaged("summaries cannot be opened on this phone")
+            ChatHistoryManager.loadSessions(context)
+            if (ChatHistoryManager.unreadable) throw SecureJson.Damaged("chat history cannot be opened on this phone")
+            val projectStore = org.ecangi.agent.iaaa.projects.ProjectTools.store(context)
+            projectStore.all()
+            var step = "checkpoint"
+            var facts = 0
+            var conversations = 0
+            var projects = 0
+            try {
+                val stages = mutableListOf<suspend () -> Unit>(
+                    { step = "facts"; facts = DeepMemory.facts(context).mergeFrom(input.facts) },
+                    { step = "summaries"; summaryStore.mergeFrom(input.summaries); Unit },
+                    { step = "conversations"; val (before, after) = ChatHistoryManager.update(context) { mine -> mergeSessions(mine, input.sessions) }
+                        conversations = after - before },
+                    { step = "projects"; projects = projectStore.mergeFrom(input.projects) }
+                )
+                input.explicit?.let { notes -> stages += { step = "explicit notes"; checkNotNull(explicit).mergeBackup(notes) } }
+                val resumed = journal.applySuspending(bytes, stages)
+                if (resumed) "Restore completed. Counts are not reported for a resumed restore."
+                else "facts: $facts, conversations: $conversations, projects: $projects"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                throw SecureJson.Damaged("Restore did not complete ($step). Select the same backup file to resume. Automatic backup is held while any checkpoint remains.", e)
+            }
         }
     }
 
