@@ -30,6 +30,19 @@ internal data class ComposerDockActions(
     val taskCount: Int, val tasks: () -> Unit
 )
 
+internal data class ComposerDockAvailability(
+    val mayEdit: Boolean, val mayToggleVoice: Boolean, val mayOpenTasks: Boolean
+)
+
+internal fun composerDockAvailability(
+    busy: Boolean, approvalOpen: Boolean, talking: Boolean
+): ComposerDockAvailability {
+    val mayStart = !busy && !approvalOpen
+    return ComposerDockAvailability(
+        mayEdit = mayStart, mayToggleVoice = talking || mayStart, mayOpenTasks = !approvalOpen
+    )
+}
+
 /** Projects existing composer callbacks; it does not own approvals, the microphone, or task execution. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -37,7 +50,7 @@ internal fun ComposerActionDock(
     actions: ComposerDockActions, busy: Boolean, talking: Boolean,
     onTalk: () -> Unit, onAttach: () -> Unit, onWrite: () -> Unit
 ) {
-    val canStart = !busy && !actions.approvalOpen
+    val availability = composerDockAvailability(busy, actions.approvalOpen, talking)
     val shape = RoundedCornerShape(20.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("eagle-composer-dock")
         .background(Brush.verticalGradient(listOf(EaglePalette.Raised, EaglePalette.Panel)), shape)
@@ -49,16 +62,16 @@ internal fun ComposerActionDock(
                 stringResource(if (actions.outputMuted) R.string.eagle_dock_unmute else R.string.eagle_dock_mute),
                 stringResource(voiceOutputMuteActionLabel(actions.outputMuted)), onClick = actions.mute)
             DockAction(width, "write", Icons.Default.Keyboard, stringResource(R.string.eagle_dock_write),
-                enabled = canStart, onClick = onWrite)
+                enabled = availability.mayEdit, onClick = onWrite)
             DockAction(width, "mic", if (talking) Icons.Default.Stop else Icons.Default.Mic,
                 stringResource(R.string.eagle_dock_voice),
                 stringResource(if (talking) R.string.eagle_visual_end_voice else R.string.eagle_visual_start_voice),
-                enabled = talking || canStart, glow = true, onClick = onTalk)
+                enabled = availability.mayToggleVoice, glow = true, onClick = onTalk)
             DockAction(width, "files", Icons.Default.AttachFile, stringResource(R.string.eagle_dock_files),
-                stringResource(R.string.eagle_chat_attach), enabled = canStart, onClick = onAttach)
+                stringResource(R.string.eagle_chat_attach), enabled = availability.mayEdit, onClick = onAttach)
             DockAction(width, "tasks", Icons.Default.ListAlt, stringResource(R.string.eagle_dock_tasks),
                 stringResource(R.string.eagle_chat_background_count, actions.taskCount),
-                enabled = !actions.approvalOpen, onClick = actions.tasks)
+                enabled = availability.mayOpenTasks, onClick = actions.tasks)
         }
     }
 }

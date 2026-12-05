@@ -27,6 +27,11 @@ UNIT_REQUIRED.update({
     ("org.ecangi.agent.cleanv2.ApprovalVoiceNoticeTest", "staleCompletionCannotClearTheNewNotice"),
     ("org.ecangi.agent.cleanv2.ApprovalVoiceNoticeTest", "finishingTheCueCannotStopTheFollowingAnswer"),
 })
+UNIT_REQUIRED.update({
+    ("org.ecangi.agent.cleanv2.components.ComposerActionDockTest", "approvalAllowsEndingVoiceButBlocksNewDockWork"),
+    ("org.ecangi.agent.cleanv2.components.ComposerActionDockTest", "busyConversationDoesNotBlockOpeningTasksOrStoppingVoice"),
+    ("org.ecangi.agent.cleanv2.components.ComposerActionDockTest", "idleDockAllowsEachEntryPoint"),
+})
 ANDROID_REQUIRED = {
     ("org.ecangi.agent.e2e." + cls, method)
     for cls, methods in {
