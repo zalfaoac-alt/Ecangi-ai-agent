@@ -62,4 +62,19 @@ class MemoryBackupSlotsTest {
             files[n] = bytes.clone().apply { this[lastIndex] = (last().toInt() xor 1).toByte() }
         })
     }
+    @Test fun versionTwoDoesNotReplaceThePriorGoodSlotOnBadExplicitNotes() {
+        val files = mutableMapOf<String, ByteArray>()
+        val (a, b) = MemoryBackupSlots.names(salt)
+        assertTrue(MemoryBackupSlots.save(key, salt, json(1), files::get) { n, bytes -> files[n] = bytes })
+        val original = files.getValue(a).clone()
+        val v2 = JSONObject(json(2)).put("version", 2)
+        assertThrows(IllegalArgumentException::class.java) {
+            MemoryBackupSlots.save(key, salt, v2.toString(), { error("must reject before provider access") }) { _, _ -> }
+        }
+        v2.put(ExplicitMemoryBackup.FIELD, JSONObject().put("active", JSONArray()).put("trash", JSONArray()))
+        assertTrue(MemoryBackupSlots.save(key, salt, v2.toString(), files::get) { n, bytes -> files[n] = bytes })
+        assertArrayEquals(original, files.getValue(a))
+        val checked = MemoryRestoreInput.parse(String(MemoryCrypto.openBackupWithKey(key, files.getValue(b)), Charsets.UTF_8))
+        assertNotNull(checked.explicit)
+    }
 }

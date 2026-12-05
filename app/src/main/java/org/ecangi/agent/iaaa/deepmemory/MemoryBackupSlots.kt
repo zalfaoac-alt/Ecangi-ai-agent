@@ -31,7 +31,10 @@ internal object MemoryBackupSlots {
         require(header.iterations == MemoryCrypto.ITERATIONS && header.salt.contentEquals(salt))
         val plain = MemoryCrypto.openBackupWithKey(key, bytes)
         val root = JSONObject(String(plain, Charsets.UTF_8))
-        require(root.opt("format") == "eagle-memory" && root.optInt("version") == 1)
+        val version = root.opt("version")
+        require(root.opt("format") == "eagle-memory" && (version == 1 || version == 2))
+        require((version == 2) == root.has(ExplicitMemoryBackup.FIELD))
+        if (version == 2) ExplicitMemoryBackup.decode(root.getJSONObject(ExplicitMemoryBackup.FIELD))
         require(root.optJSONArray("facts") != null && root.optJSONObject("summaries") != null &&
             root.optJSONArray("sessions") != null)
         return root.getLong("exported") to plain

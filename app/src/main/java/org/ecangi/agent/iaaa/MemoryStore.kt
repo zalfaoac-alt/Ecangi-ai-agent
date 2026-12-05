@@ -28,12 +28,26 @@ class MemoryStore(private val file: File) {
     }
 
     /** Trash is authority, not a cache. An old snapshot could omit a later trash decision. */
-    internal fun loadTrash(): List<SovereignMemory.Entry> {
-        if (!file.exists() && !File(file.path + ".prev").exists()) return emptyList()
+    internal fun loadTrash(): List<SovereignMemory.Entry> = loadAuthoritative("trash")
+
+    /** A portable backup cannot replace a last-known-good copy with recovered or guessed explicit notes. */
+    internal fun loadActiveForBackup(): List<SovereignMemory.Entry> = loadAuthoritative("active notes")
+
+    private fun loadAuthoritative(label: String): List<SovereignMemory.Entry> {
         return try {
-            decode(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes()))
+            if (java.nio.file.Files.notExists(file.toPath()) &&
+                java.nio.file.Files.notExists(File(file.path + ".prev").toPath())) {
+                val parent = file.absoluteFile.parentFile!!
+                val siblings = if (java.nio.file.Files.notExists(parent.toPath())) emptyArray()
+                    else checkNotNull(parent.list()) { "explicit-memory directory unavailable" }
+                if (siblings.none { it.startsWith("${file.name}.damaged-") || it.startsWith("${file.name}.lost-key-") })
+                    return emptyList()
+            }
+            val rows = decode(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes())).distinct()
+            check(rows.map { it.id }.toSet().size == rows.size) { "conflicting explicit-memory records" }
+            rows
         } catch (e: Exception) {
-            throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("The current explicit-memory trash could not be read; memory access is held.", e)
+            throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("The current explicit-memory $label could not be read.", e)
         }
     }
 

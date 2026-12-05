@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.channels.FileChannel
@@ -13,9 +14,10 @@ import java.security.MessageDigest
  * If interrupted, only an explicit re-selection of the same backup can resume. A stage may be
  * repeated if interruption happened before its checkpoint, so store merge operations must be idempotent.
  */
-internal class MemoryRestoreJournal(private val file: File) {
-    private val stageCount = 4
-    private val syntax = Regex("""EAGLE-RESTORE-1 ([0-9a-f]{64}) ([0-4])""")
+internal class MemoryRestoreJournal(private val file: File, private val stageCount: Int = 4) {
+    init { require(stageCount == 4 || stageCount == 5) }
+    private val header = if (stageCount == 4) "EAGLE-RESTORE-1" else "EAGLE-RESTORE-2"
+    private val syntax = Regex("""$header ([0-9a-f]{64}) ([0-$stageCount])""")
 
     fun pending(): Boolean = file.exists()
 
@@ -25,7 +27,7 @@ internal class MemoryRestoreJournal(private val file: File) {
     private fun checkpoint(id: String, next: Int) {
         val tmp = File(file.parentFile, "${file.name}.new")
         FileOutputStream(tmp).use { out ->
-            out.write("EAGLE-RESTORE-1 $id $next".toByteArray(Charsets.US_ASCII))
+            out.write("$header $id $next".toByteArray(Charsets.US_ASCII))
             out.fd.sync()
         }
         Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
@@ -47,7 +49,11 @@ internal class MemoryRestoreJournal(private val file: File) {
     }
 
     /** Must be called under the same lock used to exclude automatic backups. */
-    fun apply(backup: ByteArray, stages: List<() -> Unit>): Boolean {
+    fun apply(backup: ByteArray, stages: List<() -> Unit>): Boolean = runBlocking {
+        applySuspending(backup, stages.map { stage -> suspend { stage() } })
+    }
+
+    suspend fun applySuspending(backup: ByteArray, stages: List<suspend () -> Unit>): Boolean {
         require(stages.size == stageCount)
         val resuming = pending()
         val next = nextStage(backup)

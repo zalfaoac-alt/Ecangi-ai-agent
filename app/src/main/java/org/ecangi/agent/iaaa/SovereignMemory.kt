@@ -21,6 +21,26 @@ class SovereignMemory(
         val timestamp: Long = System.currentTimeMillis()
     )
 
+    internal data class Snapshot(val active: List<Entry>, val trash: List<Entry>)
+
+    internal suspend fun snapshotForBackup(): Snapshot = mutex.withLock {
+        val archived = trashStore.loadTrash().distinctBy { it.id }
+        val archivedIds = archived.mapTo(HashSet()) { it.id }
+        Snapshot(store.loadActiveForBackup().filterNot { it.id in archivedIds }.distinctBy { it.id }, archived)
+    }
+
+    /** Retains local decisions for known IDs, and never imports a trashed item as active. */
+    internal suspend fun mergeBackup(snapshot: Snapshot) {
+        ensureLoaded()
+        mutex.withLock {
+            val existing = (entries.asSequence() + trash.asSequence()).map { it.id }.toHashSet()
+            val newTrash = trash + snapshot.trash.filter { existing.add(it.id) }
+            val newActive = entries + snapshot.active.filter { existing.add(it.id) }
+            if (newTrash != trash) { trashStore.save(newTrash); trash = newTrash }
+            if (newActive != entries) { store.save(newActive); entries = newActive }
+        }
+    }
+
     private val mutex = Mutex()
     private var entries: List<Entry> = emptyList()
     private var trash: List<Entry> = emptyList()

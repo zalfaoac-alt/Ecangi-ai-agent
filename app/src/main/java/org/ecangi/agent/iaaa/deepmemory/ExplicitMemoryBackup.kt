@@ -1,0 +1,49 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+import org.ecangi.agent.iaaa.SovereignMemory
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Portable explicit notes. No task state, device keys, or paths. */
+internal object ExplicitMemoryBackup {
+    const val FIELD = "explicit_notes"
+
+    private fun sanitize(entry: SovereignMemory.Entry): SovereignMemory.Entry {
+        val key = BackupSecretValues.text(entry.key)
+        val value = BackupSecretValues.text(entry.value)
+        // A credential label and its value can be separated into distinct fields.
+        val joined = BackupSecretValues.text("${entry.key}: ${entry.value}")
+        return entry.copy(key = key, value = if (joined != "$key: $value") "•••" else value)
+    }
+
+    fun encode(snapshot: SovereignMemory.Snapshot): JSONObject =
+        JSONObject().put("active", encodeRows(snapshot.active)).put("trash", encodeRows(snapshot.trash))
+
+    private fun encodeRows(items: List<SovereignMemory.Entry>): JSONArray = JSONArray().apply {
+        items.map(::sanitize).forEach { e ->
+            put(JSONObject().put("id", e.id).put("key", e.key).put("value", e.value).put("timestamp", e.timestamp))
+        }
+    }
+
+    fun decode(json: JSONObject): SovereignMemory.Snapshot {
+        val seen = HashSet<String>()
+        fun rows(key: String): List<SovereignMemory.Entry> {
+            val arr = json.getJSONArray(key)
+            return (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                val id = o.get("id") as? String ?: error("invalid explicit note identifier")
+                require(id.isNotBlank() && id.length <= 80 && seen.add(id)) { "invalid or conflicting explicit note identifier" }
+                require(BackupSecretValues.text(id) == id) { "unsafe explicit note identifier" }
+                val label = o.get("key") as? String ?: error("invalid explicit note label")
+                val value = o.get("value") as? String ?: error("invalid explicit note value")
+                val timestamp = when (val t = o.get("timestamp")) {
+                    is Int -> t.toLong()
+                    is Long -> t
+                    else -> error("invalid explicit note timestamp")
+                }
+                sanitize(SovereignMemory.Entry(id, label, value, timestamp))
+            }
+        }
+        return SovereignMemory.Snapshot(rows("active"), rows("trash"))
+    }
+}

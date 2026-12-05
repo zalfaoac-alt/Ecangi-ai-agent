@@ -3,21 +3,26 @@ package org.ecangi.agent.iaaa.deepmemory
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.iaaa.projects.ProjectStore
+import org.ecangi.agent.iaaa.SovereignMemory
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** Validate all included stores before any restore writes or recovery of a lost device key. */
 internal data class MemoryRestoreInput(
-    val facts: JSONArray, val summaries: JSONObject, val sessions: List<ChatSession>, val projects: JSONArray
+    val facts: JSONArray, val summaries: JSONObject, val sessions: List<ChatSession>, val projects: JSONArray,
+    val explicit: SovereignMemory.Snapshot? = null
 ) {
-    val empty: Boolean get() = facts.length() == 0 && summaries.length() == 0 && sessions.isEmpty() && projects.length() == 0
+    val empty: Boolean get() = facts.length() == 0 && summaries.length() == 0 && sessions.isEmpty() && projects.length() == 0 &&
+        (explicit == null || explicit.active.isEmpty() && explicit.trash.isEmpty())
 
     companion object {
         fun parse(json: String): MemoryRestoreInput {
             val root = JSONObject(json)
             require(root.opt("format") == "eagle-memory") { "not an Eagle memory file" }
-            require(!root.has("version") || root.opt("version") == 1) { "unsupported Eagle backup version" }
-            require(listOf("facts", "summaries", "sessions", "projects").any(root::has)) { "no memory stores in backup" }
+            val version = if (root.has("version")) root.get("version") else 1
+            require(version == 1 || version == 2) { "unsupported Eagle backup version" }
+            require((version == 2) == root.has(ExplicitMemoryBackup.FIELD)) { "explicit note section does not match the backup version" }
+            require(listOf("facts", "summaries", "sessions", "projects", ExplicitMemoryBackup.FIELD).any(root::has)) { "no memory stores in backup" }
             val facts = array(root, "facts")
             ids(facts) { row ->
                 if (row.has("history")) require(row.optJSONArray("history") != null) { "invalid fact history" }
@@ -46,7 +51,8 @@ internal data class MemoryRestoreInput(
                 }
                 ProjectStore.decode(row).id
             }
-            return MemoryRestoreInput(facts, summaries, sessions, projects)
+            val explicit = if (version == 2) ExplicitMemoryBackup.decode(root.getJSONObject(ExplicitMemoryBackup.FIELD)) else null
+            return MemoryRestoreInput(facts, summaries, sessions, projects, explicit)
         }
 
         private fun array(root: JSONObject, key: String): JSONArray =

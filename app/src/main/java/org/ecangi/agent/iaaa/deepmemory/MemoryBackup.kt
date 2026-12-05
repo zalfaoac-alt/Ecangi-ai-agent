@@ -3,6 +3,10 @@ package org.ecangi.agent.iaaa.deepmemory
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.components.ChatMessage
@@ -25,6 +29,9 @@ object MemoryBackup {
     private const val TREE = "backup_tree"
     private const val SALT = "backup_salt"
     private const val KEY = "backup_key"
+    private val storageLock = Mutex()
+
+    private fun explicitMemory(context: Context) = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
 
     /** Sets (or changes) the backup passphrase: the derived key is kept on the phone sealed by Android Keystore. */
     fun setPassphrase(context: Context, pass: CharArray): Boolean {
@@ -112,33 +119,39 @@ object MemoryBackup {
     }
 
     /** false = no folder or no passphrase yet (nothing private is ever written unencrypted). */
-    @Synchronized fun autoBackup(context: Context): Boolean {
-        if (restoreJournal(context).pending()) return false // never export a partly restored state
-        val tree = folder(context) ?: return false
-        val (key, salt) = backupKey(context) ?: return false
+    suspend fun autoBackup(context: Context): Boolean = storageLock.withLock {
+        if (restoreJournal(context).pending()) return@withLock false // never export a partly restored state
+        val tree = folder(context) ?: return@withLock false
+        val (key, salt) = backupKey(context) ?: return@withLock false
         val facts = DeepMemory.facts(context)
         val sessions = ChatHistoryManager.loadSessions(context)
         val summaries = DeepMemory.summaries(context).toJson()
         // Never write a backup from memory that could not be read: it would replace the one good copy.
-        if (DeviceKey.lost || !facts.healthy() || ChatHistoryManager.unreadable || DeepMemory.summaries(context).damaged) return false
+        if (DeviceKey.lost || !facts.healthy() || ChatHistoryManager.unreadable || DeepMemory.summaries(context).damaged) return@withLock false
+        val explicit = explicitMemory(context).snapshotForBackup()
         val json = build(facts.toJson(), summaries, sessions)
+            .put("version", 2).put(ExplicitMemoryBackup.FIELD, ExplicitMemoryBackup.encode(explicit))
             .put("projects", JSONArray().apply { org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
                 .forEach { put(BackupSecretValues.objectCopy(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it))) } }).toString()
-        return writeVerified(context, tree, key, salt, json)
+        writeVerified(context, tree, key, salt, json)
     }
 
-    private fun restoreJournal(context: Context) =
-        MemoryRestoreJournal(File(context.filesDir, "memory-restore-progress"))
+    private fun restoreJournal(context: Context, stages: Int = 4) =
+        MemoryRestoreJournal(File(context.filesDir, "memory-restore-progress"), stages)
 
     fun restorePending(context: Context): Boolean = restoreJournal(context).pending()
 
     /** Restores a backup file into this phone, keeping everything already here. */
-    @Synchronized fun restore(context: Context, file: Uri, pass: CharArray? = null): String {
-        val journal = restoreJournal(context)
+    suspend fun restore(context: Context, file: Uri, pass: CharArray? = null): String = storageLock.withLock {
         val bytes = context.contentResolver.openInputStream(file)?.use(MemoryBackupSlots::boundedRead) ?: error("cannot read")
-        journal.nextStage(bytes) // reject a different file before accessing or rotating a store
         val input = MemoryRestoreInput.parse(openBytes(bytes, pass))
-        if (input.empty) return "No memory records to restore."
+        require(input.explicit == null || MemoryCrypto.isBackup(bytes)) { "Explicit notes require an encrypted Eagle backup" }
+        val journal = restoreJournal(context, if (input.explicit == null) 4 else 5)
+        journal.nextStage(bytes) // reject a different file before accessing or rotating a store
+        if (input.empty) return@withLock "No memory records to restore."
+        if (input.explicit != null && DeviceKey.lost)
+            throw SecureJson.Damaged("The device key was lost. Use a clean destination profile for this backup; no stores were changed.")
+        val explicit = input.explicit?.let { explicitMemory(context).also { memory -> memory.snapshotForBackup() } }
         if (journal.pending() && DeviceKey.lost)
             throw SecureJson.Damaged("The restore is unfinished and the device key was lost. Nothing was changed by this attempt.")
         if (DeviceKey.lost) DeviceKey.startOverAfterLoss(listOf(File(context.filesDir, "deepmemory/facts.json"),   // old key gone:
@@ -158,15 +171,19 @@ object MemoryBackup {
         var conversations = 0
         var projects = 0
         try {
-            val resumed = journal.apply(bytes, listOf(
+            val stages = mutableListOf<suspend () -> Unit>(
                 { step = "facts"; facts = DeepMemory.facts(context).mergeFrom(input.facts) },
                 { step = "summaries"; summaryStore.mergeFrom(input.summaries); Unit },
                 { step = "conversations"; val (before, after) = ChatHistoryManager.update(context) { mine -> mergeSessions(mine, input.sessions) }
                     conversations = after - before },
                 { step = "projects"; projects = projectStore.mergeFrom(input.projects) }
-            ))
-            return if (resumed) "Restore completed. Counts are not reported for a resumed restore."
+            )
+            input.explicit?.let { notes -> stages += { step = "explicit notes"; checkNotNull(explicit).mergeBackup(notes) } }
+            val resumed = journal.applySuspending(bytes, stages)
+            if (resumed) "Restore completed. Counts are not reported for a resumed restore."
             else "facts: $facts, conversations: $conversations, projects: $projects"
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw SecureJson.Damaged("Restore did not complete ($step). Select the same backup file to resume. Automatic backup is held while any checkpoint remains.", e)
         }
