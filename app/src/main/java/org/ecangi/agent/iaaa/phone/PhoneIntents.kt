@@ -38,7 +38,7 @@ object PhoneIntents {
 
     /**
      * The owner's own words for the request being answered, carried by the request's coroutine (so a voice command
-     * and a chat answer running at once never mix them up). [earlier] = his previous message, for short follow-ups.
+     * and a chat answer running at once never mix them up). [earlier] is only a hint for the legacy alarm follow-up.
      */
     class Owner(val text: String, val earlier: String = "") : kotlin.coroutines.AbstractCoroutineContextElement(Owner) {
         companion object Key : kotlin.coroutines.CoroutineContext.Key<Owner>
@@ -151,10 +151,11 @@ object PhoneIntents {
 
     /**
      * A phone action runs only when the owner's own words asked for that kind of action (never a web page or file).
-     * A short follow-up ("yes", "إيه", "make it 7:30") counts with the message before it.
+     * Previous turns do not grant phone authority, except the bounded legacy alarm follow-up below.
      */
     private val NEGATION = Regex("(?i)(?:^|[\\s،,.])(?:لا|ما|مش|مو|بلا|لم|لن|ماتـ?|ما\\s+بدي|don'?t|do not|never|not|no|ne|n'|pas|jamais)\\s*$")
-    private val NO_NOW = Regex("(?i)^\\s*(?:لا|لأ|كلا|لاء|بلاش|no|non|nope|cancel|annule)(?![\\p{L}])")
+    private val ALARM_ACK = Regex("(?i)^(?:yes|إيه|ايه|نعم|oui)[.!]?$")
+    private val ALARM_TIME_CORRECTION = Regex("(?i)^make it ([0-9]{1,2}[:.][0-9]{2})[.!]?$")
     private val FRENCH_NOT = Regex("(?i)\\bne\\s+(?:\\p{L}+'|\\p{L}+\\s+)?\\p{L}+\\s+(?:pas|jamais)\\b|\\bdon'?t you\\b")
 
     /** Pure: does [text] ask for it, not just mention it ("لا تتصل بأحمد" / "don't call him" is not a request)? */
@@ -171,7 +172,12 @@ object PhoneIntents {
             return !documentExclusion.containsMatchIn(request.value)
         }
         if (asks(rule, owner.text)) return true
-        // A short follow-up ("yes", "make it 7:30") counts with the request before it — but never a "no".
-        return owner.text.trim().split(Regex("\\s+")).size <= 6 && !NO_NOW.containsMatchIn(owner.text) && asks(rule, owner.earlier)
+        // Preserve the narrow existing alarm follow-up. A bare acknowledgment never unlocks a
+        // different tool. The prior turn itself has to be a direct alarm order, not an alarm mention.
+        if (tool != "set_alarm" || !ordersPhone(owner.earlier) || !asks(rule, owner.earlier)) return false
+        val current = owner.text.trim()
+        if (ALARM_ACK.matches(current)) return true
+        val time = ALARM_TIME_CORRECTION.matchEntire(current)?.groupValues?.get(1) ?: return false
+        return timeOfDay(time) != null
     }
 }

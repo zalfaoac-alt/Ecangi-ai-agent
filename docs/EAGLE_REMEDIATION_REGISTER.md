@@ -40,7 +40,7 @@ Open means either not revalidated or not yet remediated. No row has independent 
 | EAG-020 | P1 | OPEN | Crash-window and resume fault tests; no repeat on uncertain external effects. |
 | EAG-021 | P1 | OPEN | Prove stop propagates to actual active effects across all engines. |
 | EAG-022 | P2 | OPEN | End-to-end scheduling receipt, denial and persisted result formats. |
-| EAG-023 | P1 | OPEN | Explicitly bind an action to the current applicable owner request. |
+| EAG-023 | P1 | TESTED locally (cross-turn phone-tool gate only) | See Batch 04; the legacy alarm follow-up is not a linked approval. |
 | EAG-024 | P1 | TESTED locally (foreground truncation only) | See Batch 02; consent is still open outside this gateway and for mutable targets. |
 
 ## EAG-001: signing migration acceptance conditions, not authorization to perform it
@@ -79,3 +79,12 @@ For each change, record original and implementation SHA through this file's immu
 - Decode unknown or malformed values, explicit null, and missing status in a versioned store or a backup as PROVISIONAL. Honor explicit valid states. The tested compatibility exception is a genuinely absent field in an existing local v1 array only; it is not applied to backup/import or to an invalid explicit field. Relevant code: `FactStore.kt:145–152,185–201`.
 - Same production Kotlin/JUnit harness, identical added tests from `FactStoreTest.kt:135–166`: `unknownExplicitStatusesNeverBecomeConfirmedWhenLoading`, `versionedFactWithoutStatusIsNotConfirmed`, `restoringFactsDoesNotInferConfirmationFromAnUnknownStatus`. Before: 26 passed, 3 failed. After: 29/29 passed, including the unchanged legacy compatibility test and a reopen after import.
 - Not tested here: exact-head full CI, Android end-to-end use, independent cases. Does not retroactively reclassify rows already written explicitly CONFIRMED, authenticate status values in backups, resolve merge conflicts for an existing confirmed ID, or establish legacy v1 provenance beyond the existing compatibility contract. Do not close EAG-012 or change per-user data from this batch.
+
+
+## Batch 04: reject authority inherited from unrelated conversation turns, EAG-023 (partial)
+
+- Original `efafd53e7e9303f00ef150c49e0fbb5f8ce7cd34`: `PhoneIntents.kt:165–176` counted almost any utterance of at most six words as a follow-up for every mapped phone tool. `ActionGate.kt:66–72` uses that decision for reversible actions, opening external communication, and non-read-only screen control.
+- `PhoneIntents.kt:152–181` now requires a matching request in the current turn for every tool in this gate, except the pre-existing alarm follow-up under its narrower grammar. That exception requires an earlier direct matching order and an exact acknowledgment or valid isolated time correction. Existing tests for an explicit current action and the existing alarm follow-up are unchanged. Earlier turns may still provide context, but are not authority for the other tools here.
+- Same added tests `PhoneIntentsTest.priorTurnDoesNotAuthorizeCurrentPrivateOrExternalActions`, `PhoneIntentsTest.unrelatedShortTextIsNotAnAlarmFollowUp`, and `ActionGateTest.aNewTurnCannotReuseAnEarlierSensitiveRequest`: baseline 18 passed/3 failed, fixed 21/21 in an isolated JVM run. Compiles actual production authorization, command and screen policy logic with Android SDK types; only the unrelated EnableService cancel hook is stubbed and is not used. No phone actions were performed.
+- Full CI, Android, and independent cases remain outstanding. The legacy alarm path still lacks evidence that the acknowledgment refers to the matching earlier alarm; it is not consent bound to exact arguments. This batch does not solve all ambiguity in same-turn natural-language recognition or cover authorizers outside PhoneIntents/ActionGate. Do not close EAG-023.
+- EAG-012 CI note: the first attempt of 47463120941 ended in project configuration with Maven HTTP 429 before running tests; only its failed job was retried. Do not count the first attempt as a pass or test failure.

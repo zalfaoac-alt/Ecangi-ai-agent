@@ -58,6 +58,32 @@ class PhoneIntentsTest {
         assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("اشرح لي بالتفصيل كيف تعمل الساعات الذرية في المختبرات", "نبهني الساعة 7")))
     }
 
+    @Test fun priorTurnDoesNotAuthorizeCurrentPrivateOrExternalActions() {
+        val earlierRequests = mapOf(
+            "dial" to "اتصل بأحمد",
+            "compose_message" to "send to Alex",
+            "screen_control" to "open settings",
+            "photos_move" to "انقل الصور إلى المجلد",
+            "photos_share" to "partage ces photos",
+            "remind_at" to "ذكّرني الساعة 7",
+            "task_start" to "keep working on it"
+        )
+        earlierRequests.forEach { (tool, earlier) ->
+            assertTrue(tool, PhoneIntents.ownerAsked(tool, owner(earlier)))
+            listOf("thanks", "نعم", "oui", "eh", "ما هي النتيجة؟").forEach { current ->
+                assertFalse("$tool / $current", PhoneIntents.ownerAsked(tool, owner(current, earlier)))
+            }
+        }
+    }
+
+    @Test fun unrelatedShortTextIsNotAnAlarmFollowUp() {
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("شكرا", "نبهني الساعة 7")))
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("What time is it?", "set an alarm for 7")))
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("yes?", "set an alarm for 7")))
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("make it 25:30", "set an alarm for 7")))
+        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("yes", "how does an alarm work?")))
+    }
+
     @Test fun nearbyPlacesNeedTheOwnersWords() {
         assertTrue(PhoneIntents.ownerAsked("find_nearby", owner("وين أقرب صيدلية؟")))
         assertTrue(PhoneIntents.ownerAsked("find_nearby", owner("restaurants near me")))

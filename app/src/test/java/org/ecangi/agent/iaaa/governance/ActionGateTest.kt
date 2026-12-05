@@ -28,6 +28,20 @@ class ActionGateTest {
         assertTrue(ask("set_alarm", "إيه", earlier = "نبهني الساعة 7").allowed)  // short yes continues his request
     }
 
+    @Test fun aNewTurnCannotReuseAnEarlierSensitiveRequest() {
+        val requests = listOf(
+            Triple("screen_tap", "شو الأخبار؟", "افتح الإعدادات"),
+            Triple("screen_type", "oui", "open messages"),
+            Triple("compose_message", "إيه", "send to Alex"),
+            Triple("photos_share", "thanks", "share these photos"),
+            Triple("photos_describe", "نعم", "describe these photos"),
+        )
+        for ((tool, current, earlier) in requests) {
+            assertTrue(tool, ask(tool, earlier).allowed)
+            assertEquals(tool, "PERMISSION_DENIED", ask(tool, current, earlier = earlier).code)
+        }
+    }
+
     @Test fun unknownToolsAreTreatedAsStrictly() {
         assertNull(ActionGate.categoryOf("delete_photos"))
         assertFalse(ask("delete_photos", "احذف الصور").allowed)   // refused until classified
