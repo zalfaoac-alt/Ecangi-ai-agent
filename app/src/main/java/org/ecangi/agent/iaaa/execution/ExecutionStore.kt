@@ -152,6 +152,18 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         return held.copy(report = StepVerifier.report(held))
     }
 
+    internal enum class DispatchClaim { ALLOW, STALE, HELD }
+
+    /** Re-read the lease and spend consequential attempts under the same lock as task edits. */
+    internal fun claimDispatch(started: Task, matches: (Task) -> Boolean): DispatchClaim = synchronized(LOCK) {
+        val task = read().firstOrNull { it.id == started.id } ?: return@synchronized DispatchClaim.STALE
+        val step = task.current ?: return@synchronized DispatchClaim.STALE
+        if (!matches(task)) return@synchronized DispatchClaim.STALE
+        if (!ExecutionPolicy.consequential(step.tool)) return@synchronized DispatchClaim.ALLOW
+        val ledger = TaskDispatchFence(File(file.path + ".dispatch"))
+        if (runCatching { ledger.spend(task, step) }.getOrDefault(false)) DispatchClaim.ALLOW else DispatchClaim.HELD
+    }
+
     /** Changes a task without a state change (a step's output, approval of one step), with an audit line. */
     fun note(id: String, what: String, guard: (Task) -> Boolean = { true }, edit: (Task) -> Task): Task? = synchronized(LOCK) {
         val list = read().toMutableList()

@@ -9,12 +9,22 @@ import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.ecangi.agent.iaaa.execution.TaskRunner.Outcome
 import org.junit.Assert.*
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
 class TaskRunnerTest {
+    @Before fun useFixtureKey() {
+        org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = {
+            javax.crypto.spec.SecretKeySpec(ByteArray(32) { 42 }, "AES")
+        }
+    }
+
+    @After fun clearFixtureKey() { org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = null }
+
     @get:Rule val tmp = TemporaryFolder()
     private var clock = 1_000L
     private val store by lazy { ExecutionStore(File(tmp.root, "tasks.json")) { clock } }
@@ -418,5 +428,36 @@ class TaskRunnerTest {
             oldReply.complete(Unit)
             newReply.complete(Unit)
         }
+    }
+
+    @Test fun restoringAnOlderApprovedTaskSnapshotDoesNotReplayTheEffect() = runBlocking {
+        val id = queued("save_to_file")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "panel", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, clock))
+        val file = File(tmp.root, "tasks.json")
+        val older = file.readBytes()
+        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "panel", present, exec(saved("a.txt"))))
+        file.writeBytes(older) // synthetic rollback of the task file only
+        val reopened = ExecutionStore(file) { clock }
+        assertEquals(Outcome.UNKNOWN, TaskRunner.advance(reopened, id, "panel", present, exec(saved("a.txt"))))
+        assertEquals(listOf("save_to_file"), calls)
+        val held = reopened.get(id)!!
+        assertEquals(State.OUTCOME_UNKNOWN, held.state)
+        assertTrue(TaskRunner.resolveUnknown(reopened, held, happened = false))
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(reopened, id, "panel", present, exec()))
+        assertTrue(TaskRunner.approve(reopened, id, clock))
+        assertEquals(Outcome.COMPLETED, TaskRunner.advance(reopened, id, "panel", present, exec(saved("a.txt"))))
+        assertEquals(listOf("save_to_file", "save_to_file"), calls)
+    }
+
+    @Test fun aCorruptDispatchRecordCannotPermitAConsequentialStep() = runBlocking {
+        val id = queued("save_to_file")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "panel", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, clock))
+        val ledger = File(tmp.root, "tasks.json.dispatch")
+        ledger.writeText("invalid dispatch record")
+        assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "panel", present, exec(saved("a.txt"))))
+        assertTrue(calls.isEmpty())
+        assertEquals("invalid dispatch record", ledger.readText())
     }
 }

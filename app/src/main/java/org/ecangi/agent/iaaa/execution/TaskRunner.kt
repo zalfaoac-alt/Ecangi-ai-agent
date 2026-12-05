@@ -47,6 +47,12 @@ object TaskRunner {
         val attempts = started.current!!.attempts
 
         val arguments = runCatching { JSONObject(step.args) }.getOrDefault(JSONObject())
+        when (store.claimDispatch(started) { sameAttempt(it, started) }) {
+            ExecutionStore.DispatchClaim.STALE -> return Outcome.NOTHING
+            ExecutionStore.DispatchClaim.HELD -> return if (interrupted(store, started,
+                "dispatch could not be certified as new; check whether it already happened")) Outcome.UNKNOWN else Outcome.NOTHING
+            ExecutionStore.DispatchClaim.ALLOW -> Unit
+        }
         val (success, output) = try {
             executor(step.tool, arguments)
         } catch (e: kotlinx.coroutines.CancellationException) {
