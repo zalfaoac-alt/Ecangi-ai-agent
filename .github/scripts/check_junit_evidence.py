@@ -38,6 +38,9 @@ ANDROID_REQUIRED.update({
     ("org.ecangi.agent.e2e.DeepMemoryFailedWriteTest", "sameEditSucceedsOnceKeyIsBack"),
 })
 
+ANDROID_REQUIRED.add(("org.ecangi.agent.iaaa.execution.TaskDispatchAndroidTest",
+                      "sealedDispatchFenceSurvivesReplacingOnlyTheTaskSnapshot"))
+
 def read_result(root):
     cases, issues = {}, []
     for path in sorted(root.rglob("TEST-*.xml")):

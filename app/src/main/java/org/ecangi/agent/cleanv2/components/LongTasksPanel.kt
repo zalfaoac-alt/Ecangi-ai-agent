@@ -195,7 +195,8 @@ fun LongTasksDialog(onClose: () -> Unit) {
                     var n = 0
                     while (n++ < 20) {
                         val t = store.get(task.id) ?: break
-                        val env = TaskRunner.Env(attended = true, stopped = ScreenPolicy.stopped.get(), now = System.currentTimeMillis())
+                        val env = TaskRunner.Env(attended = true, stopped = ScreenPolicy.stopped.get(),
+                            now = System.currentTimeMillis(), stopNow = ScreenPolicy.stopped::get)
                         if (TaskRunner.advance(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
                     }
                 } else { problem = "تغيّرت المهمة. راجع التفاصيل الجديدة قبل الموافقة." }

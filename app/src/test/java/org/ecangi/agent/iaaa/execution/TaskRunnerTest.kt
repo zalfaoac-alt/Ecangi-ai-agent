@@ -460,4 +460,16 @@ class TaskRunnerTest {
         assertTrue(calls.isEmpty())
         assertEquals("invalid dispatch record", ledger.readText())
     }
+
+    @Test fun aStopObservedAfterSavingTheDispatchRecordStillBlocksTheExecutor() = runBlocking {
+        val id = queued("save_to_file")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "panel", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, clock))
+        var reads = 0
+        val stopping = present.copy(stopNow = { ++reads >= 3 })
+        assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "panel", stopping, exec(saved("a.txt"))))
+        assertTrue("a late stop cannot enter the fixture executor", calls.isEmpty())
+        assertTrue("the stop was checked after the local dispatch record", File(tmp.root, "tasks.json.dispatch").exists())
+        assertEquals(State.OUTCOME_UNKNOWN, store.get(id)!!.state)
+    }
 }

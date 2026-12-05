@@ -4,6 +4,8 @@ import org.ecangi.agent.iaaa.execution.ExecutionStore.StepState
 import org.ecangi.agent.iaaa.execution.TaskMachine.Event
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.json.JSONObject
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /** Runs one tool: (succeeded, output). Exceptions are caught by TaskRunner. */
 typealias StepExecutor = suspend (tool: String, args: JSONObject) -> Pair<Boolean, String>
@@ -17,17 +19,16 @@ typealias StepExecutor = suspend (tool: String, args: JSONObject) -> Pair<Boolea
  */
 object TaskRunner {
     enum class Outcome { NOTHING, STEP_DONE, WAITING_APPROVAL, RETRY_LATER, WAITING_RESOURCE, PAUSED, COMPLETED, FAILED, UNKNOWN }
-    data class Env(val attended: Boolean, val stopped: Boolean, val now: Long, val jitter: Double = 0.0)
+    data class Env(val attended: Boolean, val stopped: Boolean, val now: Long, val jitter: Double = 0.0,
+                   val stopNow: () -> Boolean = { false }) {
+        fun isStopped(): Boolean = stopped || stopNow()
+    }
 
     suspend fun advance(store: ExecutionStore, id: String, workerId: String, env: Env, executor: StepExecutor): Outcome {
         var task = store.get(id) ?: return Outcome.NOTHING
         if (!TaskOrder.ready(task, store.all())) return Outcome.NOTHING
         if (task.state.terminal) return Outcome.NOTHING
-        if (env.stopped) return when (store.apply(id, Event.PAUSE, "STOPPED_BY_OWNER") { it.copy(lease = null) }?.state) {
-            State.OUTCOME_UNKNOWN -> Outcome.UNKNOWN
-            State.PAUSED -> Outcome.PAUSED
-            else -> Outcome.NOTHING
-        }
+        if (env.isStopped()) return pauseForStop(store, id)
         if (task.state == State.RETRYING) {
             if ((task.retryAt ?: 0) > env.now) return Outcome.RETRY_LATER
             task = store.apply(id, Event.RETRY_DUE) { it.copy(retryAt = null) } ?: return Outcome.NOTHING
@@ -47,6 +48,7 @@ object TaskRunner {
         val attempts = started.current!!.attempts
 
         val arguments = runCatching { JSONObject(step.args) }.getOrDefault(JSONObject())
+        if (env.isStopped()) return pauseForStop(store, id, started)
         when (store.claimDispatch(started) { sameAttempt(it, started) }) {
             ExecutionStore.DispatchClaim.STALE -> return Outcome.NOTHING
             ExecutionStore.DispatchClaim.HELD -> return if (interrupted(store, started,
@@ -54,6 +56,8 @@ object TaskRunner {
             ExecutionStore.DispatchClaim.ALLOW -> Unit
         }
         val (success, output) = try {
+            currentCoroutineContext().ensureActive()
+            if (env.isStopped()) return pauseForStop(store, id, started)
             executor(step.tool, arguments)
         } catch (e: kotlinx.coroutines.CancellationException) {
             // Stopped mid-step: a reading step is simply taken again; a step that changes something may already have
@@ -139,6 +143,17 @@ object TaskRunner {
         val step = t.current
         if (t.state != State.RUNNING || step == null || (alive != null && t.lease == alive) || now - (t.leaseAt ?: 0) < STALE_LEASE) false
         else interrupted(store, t, "the app was closed during this step")
+    }
+
+    private fun pauseForStop(store: ExecutionStore, id: String, started: ExecutionStore.Task? = null): Outcome {
+        val paused = store.apply(id, Event.PAUSE, "STOPPED_BY_OWNER", guard = {
+            started == null || sameAttempt(it, started)
+        }) { it.copy(lease = null) }
+        return when (paused?.state) {
+            State.OUTCOME_UNKNOWN -> Outcome.UNKNOWN
+            State.PAUSED -> Outcome.PAUSED
+            else -> Outcome.NOTHING
+        }
     }
 
     private fun sameAttempt(current: ExecutionStore.Task, started: ExecutionStore.Task): Boolean =
