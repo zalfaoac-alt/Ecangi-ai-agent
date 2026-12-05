@@ -42,6 +42,12 @@ object EmulatorEvidence {
 class ScreenshotOnFailure : TestWatcher() {
     override fun starting(description: Description) { EmulatorEvidence.begin(description.methodName) }
     override fun failed(e: Throwable, description: Description) {
-        runCatching { EmulatorEvidence.capture("99_failure") }
+        runCatching {
+            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            // Do not wait for a busy UI to become idle after a timeout.
+            EmulatorEvidence.capturePixels("99_failure", checkNotNull(automation.takeScreenshot()))
+        }.onFailure {
+            android.util.Log.w("EagleTestEvidence", "Failure frame unavailable: ${it.javaClass.simpleName}")
+        }
     }
 }

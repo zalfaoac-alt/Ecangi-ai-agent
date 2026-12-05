@@ -10,7 +10,8 @@ import org.junit.Rule
 
 /** Test-only hooks must be cleared even after a failing assertion or screenshot. */
 abstract class InstrumentationBase {
-    @get:Rule val failureScreenshots = ScreenshotOnFailure()
+    // Run inside the activity rule (order 2), while the app window is still present.
+    @get:Rule(order = 3) val failureScreenshots = ScreenshotOnFailure()
     @get:Rule(order = 0) val resetAppState = ResetAppStateRule()
     @get:Rule(order = 1) val grantNotifications: GrantPermissionRule =
         GrantPermissionRule.grant(android.Manifest.permission.POST_NOTIFICATIONS)

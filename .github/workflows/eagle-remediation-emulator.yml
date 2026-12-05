@@ -8,6 +8,8 @@ on:
       - "app/src/main/java/org/ecangi/agent/cleanv2/components/ChatMessageItem.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/components/LongTasksPanel.kt"
       - "app/src/androidTest/java/org/ecangi/agent/e2e/PersistentTaskVisibilityAcceptanceTest.kt"
+      - "app/src/androidTest/java/org/ecangi/agent/e2e/InstrumentationBase.kt"
+      - "app/src/androidTest/java/org/ecangi/agent/e2e/EmulatorEvidence.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/ChatTurn.kt"
       - "app/src/main/java/org/ecangi/agent/iaaa/execution/TaskRunner.kt"
       - "app/src/androidTest/java/org/ecangi/agent/iaaa/execution/TaskDispatchAndroidTest.kt"
@@ -66,7 +68,7 @@ jobs:
             adb logcat -d -v threadtime -s EagleTaskUi > ui-evidence/task-ui.log || true
             if [ "$result" -ne 0 ]; then
               # Synthetic acceptance only: retain Android lifecycle and test start/finish, not chat contents.
-              adb logcat -d -v threadtime -s ActivityTaskManager ActivityManager AndroidRuntime TestRunner > ui-evidence/android-lifecycle.log || true
+              adb logcat -d -v threadtime -s ActivityTaskManager ActivityManager AndroidRuntime TestRunner EagleTestEvidence > ui-evidence/android-lifecycle.log || true
             fi
             exit "$result"
       - name: Save visual evidence
