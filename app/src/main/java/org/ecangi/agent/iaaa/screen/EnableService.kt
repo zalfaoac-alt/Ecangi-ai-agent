@@ -3,7 +3,7 @@ package org.ecangi.agent.iaaa.screen
 /**
  * The owner's Stop is lifted only by his own direct order: the long press on ▶, or the words «فعّل الخدمة»
  * (by voice Eagle first asks «بدك فعّل الخدمة؟» and waits for his yes, so a TV or another person cannot do it).
- * A new question while stopped gets a normal answer; nothing on the phone runs until he enables it.
+ * A persisted Stop prevents new work until the owner enables the service.
  */
 object EnableService {
     private const val NAME = "(?:(?:يا\\s+)?(?:إيجل|ايجل|إيغل|ايغل|نسر|eagle)[\\s،,]*)?"
@@ -25,8 +25,8 @@ object EnableService {
 
     const val ASK = "بدك فعّل الخدمة وإرجع إشتغل عالتلفون؟ قول «إيه» للتأكيد."
     const val DONE = "✅ تفعّلت الخدمة، فيّ إشتغل عالتلفون هلّق."
-    const val STOPPED_NOTE = "Eagle is stopped by the owner (Stop): it must not act on the phone. Answer what you can " +
-        "without the phone, and tell him in his language that to let you act he can say «فعّل الخدمة» or long-press ▶."
+    const val STOPPED_NOTE = "Eagle is stopped by the owner (Stop). Do not start new work until the owner resumes. " +
+        "Tell him he can say «فعّل الخدمة» or long-press ▶."
 
     /** Pure: is this an order to enable? */
     fun isEnable(text: String) = ENABLE.find(text)?.let { END.matches(text.substring(it.range.last + 1)) } == true

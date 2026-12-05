@@ -150,12 +150,12 @@ fun CleanChatScreen() {
         runningJob = scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    if (!temporary) ChatHistoryManager.saveSessions(context, firstSnapshot)
+                    org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(context); if (!temporary) ChatHistoryManager.saveSessions(context, firstSnapshot)
                 }
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = talk.active, channel = "chat-talk"))?.let { ChatMessage("assistant", it) } ?: run {
                 val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
-                    ChatTurn.run(context, memory, approvals, if (temporary) prompt else FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
+                    ChatTurn.run(context, memory, approvals, prompt, previous) { if (temporary) prompt else FilePickerHelper.preparePrompt(context, prompt, attachment) }
                 }
                 val reply = withContext(Dispatchers.Default) {
                     ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() }
@@ -167,12 +167,12 @@ fun CleanChatScreen() {
                 talk.answered(assistant.content, { if (!voiceActive) startVoice() }) { error = readAloudError(ToolLimitEnding.languageOf(prompt)) }
                 val finalSnapshot = upsertMessages(messages + assistant)
                 if (!temporary) withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
-                if (!talk.active && !temporary) scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
+                if (!talk.active && !temporary) scope.launch { withContext(Dispatchers.IO) { org.ecangi.agent.iaaa.screen.ScreenPolicy.stoppable { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) } }
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {
                 if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
-                error = "تم إيقاف الطلب"
+                error = if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) "الخدمة متوقفة. قل فعّل الخدمة قبل إعادة المحاولة." else "تم إيقاف الطلب"
             } catch (e: Exception) {
                 talk.end()
                 if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)

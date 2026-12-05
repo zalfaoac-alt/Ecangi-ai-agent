@@ -258,3 +258,9 @@ For each change, record original and implementation SHA through this file's immu
 - Keep allowBackup=false, add complete legacy rules and explicitly exclude Android's nine documented domains for modern cloud and device transfer. This does not touch Eagle's user-initiated passphrase backup, does not migrate any data and does not affect signing.
 - Added a mandatory XML policy check to the existing quality workflow. It rejects the parent for missing legacy and modern domain exclusions and passes on this change. Android aapt2 compiles the two resources. Lint result for this precise commit and device-vendor transfer are not assumed. Private context sent by tools/model providers remains a different, open part of EAG-005.
 - Reference: https://developer.android.com/identity/data/autobackup#XMLSyntax
+
+## Batch 25: enforce the current Stop before chat preparation (EAG-021, partial)
+
+- Parent `690451e8ef16ed62b7db1f9b453f90a27d1757b7`. The coroutine gate subscribed to a future Stop but did not reject an already-stopped request. Attachment preparation ran before entering that gate.
+- Read saved Stop before deciding chat resume; register cancellation before starting work, refuse initial stopped state, and move attachment pre-processing inside the same gate as the chat turn. Automatic suggestions also respect Stop. Explicit resume still uses the existing owner-only path; stopped chat displays how to resume instead of starting a provider call.
+- Targeted JVM: 18 passed / 1 failure with the new regression on parent, 19/19 on fix, no skips. Existing in-flight cancellation test remains. This does not prove cancellation of all blocking work, Android effects, voice, scheduling, worker leases, or all network providers. No external effects executed.

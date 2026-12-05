@@ -49,10 +49,17 @@ object ScreenPolicy {
     /** Runs one request so that the owner's Stop cancels it wherever it is (model call, search, tool). */
     suspend fun <T> stoppable(block: suspend () -> T): T = coroutineScope {
         // The Stop listener is in place before the work starts, so no Stop can slip between the two.
-        val work = async(start = CoroutineStart.LAZY) { block() }
-        val listener: (Boolean) -> Unit = { stop -> if (stop) work.cancel(CancellationException("Stopped by the owner")) }
+        fun stoppedByOwner() = CancellationException("Stopped by the owner")
+        val work = async(start = CoroutineStart.LAZY) {
+            if (stopped.get()) throw stoppedByOwner()
+            block()
+        }
+        val listener: (Boolean) -> Unit = { stop -> if (stop) work.cancel(stoppedByOwner()) }
         listeners += listener
-        try { work.start(); work.await() } finally { listeners -= listener }
+        try {
+            if (stopped.get()) work.cancel(stoppedByOwner()) else work.start()
+            work.await()
+        } finally { listeners -= listener }
     }
 
     private val BLOCKED_PACKAGE = Regex("(?i)bank|wallet|\\bpay|paypal|wise|revolut|password|passwd|keepass|bitwarden|" +
