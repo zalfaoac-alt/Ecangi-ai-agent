@@ -83,3 +83,6 @@ jobs:
 
       - name: Check 4 — keep Android platform backups disabled
         run: python3 .github/scripts/check-private-backup-policy.py
+
+      - name: Check 5 — validate the JUnit evidence gate against synthetic failures
+        run: python3 .github/scripts/test_check_junit_evidence.py

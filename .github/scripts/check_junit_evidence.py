@@ -1,0 +1,91 @@
+"""Fail closed on missing or skipped required JUnit evidence for remediation builds."""
+import argparse
+from collections import Counter
+from pathlib import Path
+import sys
+from xml.etree import ElementTree as ET
+
+
+EXAM = ("org.ecangi.agent.exam.EagleExamTest", "realAgentAgainstTheSpecification")
+UNIT_REQUIRED = {
+    ("org.ecangi.agent.iaaa.screen.ScreenPolicyTest", "stoppedRequestCannotEnterItsBodyAndResumeAllowsNewWork"),
+    ("org.ecangi.agent.iaaa.screen.ScreenTargetFreshnessTest", "typingCannotReuseAnElementFromAnotherWindowOrPackage"),
+    ("org.ecangi.agent.iaaa.phone.PhoneIntentsTest", "historicalAlarmTextNeverAuthorizesAnUnboundAcknowledgment"),
+    ("org.ecangi.agent.iaaa.deepmemory.MemoryRestoreJournalTest", "restoreCarriesFactsSummariesAndProjectsThroughARealFileRetry"),
+    ("org.ecangi.agent.iaaa.photos.PhotoVisionApprovalTest", "actualApprovalNamesDestinationAndDenialSendsNothing"),
+}
+ANDROID_REQUIRED = {
+    ("org.ecangi.agent.e2e." + cls, method)
+    for cls, methods in {
+        "RemediationStartupStopTest": ("actualLauncherShowsAChatControl", "stoppedChatCannotPrepareAnAttachment"),
+        "AlarmAuthorizationAcceptanceTest": ("aBareYesOrSameRequestCannotDispatchASecondAlarm", "onlyTheAuthorizedClockIntentLeavesTheNativeTool"),
+        "LiveWorkspaceAcceptanceTest": (
+            "existingFileIsNotOverwrittenOrReportedAsSuccess", "refusingTheApprovalDoesNotCreateAFileOrShowVerified",
+            "pendingApprovalDismissesTheQuestionLadderBeforeAnySecondWrite", "newApprovalClosesReadOnlyDetailsBeforeAnySecondWrite",
+            "indexedSourceLabelNeverDisplaysItsSyntheticStatusOrPrivatePayload", "realSavedBytesAppearAsVerifiedOnlyAfterExplicitApproval",
+        ),
+    }.items()
+    for method in methods
+}
+STATES = {"failure": "failures", "error": "errors", "skipped": "skipped"}
+
+
+def read_result(root):
+    cases, issues = {}, []
+    for path in sorted(root.rglob("TEST-*.xml")):
+        xml = ET.parse(path).getroot()
+        suites = [xml] if xml.tag == "testsuite" else xml.findall("testsuite") if xml.tag == "testsuites" else []
+        if not suites:
+            issues.append(f"{path.name}: no JUnit suite")
+        for suite in suites:
+            counts = Counter()
+            for t in suite.findall("testcase"):
+                key = t.get("classname", ""), t.get("name", "")
+                if not all(key) or key in cases:
+                    issues.append(f"missing or duplicate test identity: {key!r}")
+                counts["tests"] += 1
+                marks = [STATES[e.tag] for e in t if e.tag in STATES]
+                if len(marks) > 1:
+                    issues.append(f"multiple outcomes: {key!r}")
+                outcome = marks[0] if marks else "passed"
+                cases[key] = outcome
+                counts[outcome] += 1
+            for field in ("tests", "failures", "errors", "skipped"):
+                if suite.get(field) is None or int(suite.get(field)) != counts[field]:
+                    issues.append(f"{path.name}: inconsistent or missing JUnit {field} count")
+    if not cases:
+        issues.append("no JUnit test cases found")
+    return cases, issues
+
+
+def assess(root, required, allowed_skips=()):
+    cases, issues = read_result(root)
+    for key in sorted(required):
+        if cases.get(key) != "passed":
+            issues.append(f"required test did not pass: {'.'.join(key)}")
+    for key, outcome in sorted(cases.items()):
+        if outcome != "passed" and not (outcome == "skipped" and key in allowed_skips):
+            issues.append(f"{outcome}: {'.'.join(key)}")
+    return Counter(cases.values()), issues
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=("unit", "android"))
+    parser.add_argument("reports", type=Path)
+    args = parser.parse_args()
+    if args.mode == "unit":
+        passed, issues = assess(args.reports, UNIT_REQUIRED, {EXAM})
+    else:
+        passed, issues = assess(args.reports, ANDROID_REQUIRED)
+    for issue in issues:
+        print(issue, file=sys.stderr)
+    print(f"JUnit {args.mode}: {passed['passed']} passed; {passed['skipped']} skipped; "
+          f"{passed['failures']} failed; {passed['errors']} errors.")
+    if args.mode == "unit" and passed["skipped"] and not issues:
+        print("The one permitted live-provider exam remains NOT TESTED, not passed.")
+    return int(bool(issues))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
