@@ -112,9 +112,21 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         }
     }
 
+    private fun probe(stage: String) {
+        val typed = compose.onAllNodesWithText("Save the draft inside Eagle.", useUnmergedTree = true).fetchSemanticsNodes().size
+        val send = compose.onAllNodesWithContentDescription("Send", useUnmergedTree = true).fetchSemanticsNodes().size
+        val stop = compose.onAllNodesWithContentDescription("Stop response", useUnmergedTree = true).fetchSemanticsNodes().size
+        val spinner = compose.onAllNodesWithText("Message Eagle...", useUnmergedTree = true).fetchSemanticsNodes().size
+        android.util.Log.i("LIVE_PROBE", "stage=$stage t=${android.os.SystemClock.elapsedRealtime()} typedNodes=$typed sendNodes=$send stopNodes=$stop placeholderNodes=$spinner rounds=${modelRounds.get()}")
+    }
+
     private fun startSave() {
         compose.onNodeWithText("Message Eagle...").performTextInput("Save the draft inside Eagle.")
+        probe("after-typing")
         compose.onNodeWithContentDescription("Send").performClick()
+        probe("after-click")
+        compose.waitForIdle()
+        probe("after-idle")
         awaitText("Approve saving a file?")
     }
 
