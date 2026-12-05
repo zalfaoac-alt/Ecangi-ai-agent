@@ -1,10 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
-import org.ecangi.agent.R
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -161,49 +157,6 @@ internal fun LongTaskStatusButton(enabled: Boolean, showRows: Boolean = false, o
         entry()
         HomeTaskRows(snapshots, onClick)
     } else entry()
-}
-
-/** The home screen projects the saved state; it does not launch jobs or infer their success. */
-@Composable
-private fun HomeTaskRows(tasks: List<ExecutionStore.Task>, openTasks: () -> Unit) {
-    val rows = remember(tasks) {
-        tasks.asReversed().distinctBy { it.id }
-            .sortedWith(compareBy<ExecutionStore.Task> {
-                when (it.state) {
-                    State.WAITING_FOR_APPROVAL, State.OUTCOME_UNKNOWN -> 0
-                    State.RUNNING, State.VERIFYING -> 1
-                    else -> if (it.state.terminal) 3 else 2
-                }
-            }.thenByDescending { it.updated }).take(3)
-    }
-    Column(Modifier.fillMaxWidth().testTag("eagle-home-task-list").padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (task in rows) key(task.id) {
-            val total = task.steps.size
-            val verified = task.steps.count { it.state == ExecutionStore.StepState.DONE && it.verified == true }
-            val status = when {
-                task.state == State.COMPLETED && (total == 0 || verified != total) ->
-                    stringResource(R.string.eagle_home_task_unverified)
-                task.state == State.COMPLETED -> stringResource(R.string.eagle_home_task_verified)
-                else -> longTaskStateLabel(task.state)
-            }
-            Surface(onClick = openTasks, shape = RoundedCornerShape(12.dp), color = EaglePalette.Raised,
-                modifier = Modifier.fillMaxWidth().testTag("eagle-home-task-row")) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(task.goal, color = EaglePalette.Ink, style = MaterialTheme.typography.titleSmall,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(status, color = EaglePalette.Subtle, style = MaterialTheme.typography.labelMedium)
-                    if (total > 0) {
-                        Text(stringResource(R.string.eagle_home_task_progress, verified, total),
-                            color = EaglePalette.Subtle, style = MaterialTheme.typography.labelSmall)
-                        LinearProgressIndicator(progress = { verified.toFloat() / total },
-                            modifier = Modifier.fillMaxWidth(), color = EaglePalette.Cyan, trackColor = EaglePalette.Panel)
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
