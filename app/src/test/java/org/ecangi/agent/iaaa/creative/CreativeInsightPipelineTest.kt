@@ -38,7 +38,8 @@ class CreativeInsightPipelineTest {
     }
 
     @Test fun aSlowSearchTimesOutAndTheRunContinues() = runBlocking {
-        val r = CreativeInsightPipeline(FakeReasoner(insights = listOf(Insight("c", listOf("s2"), "افعل")))), 50L)
+        val r = CreativeInsightPipeline(
+            FakeReasoner(insights = listOf(Insight("c", listOf("s2"), "افعل"))), 50L)
             .run("goal", "ctx") { q -> if (q == "goal") { delay(500); listOf(f1) } else listOf(f2) }
         assertTrue(r is PipelineResult.Insights)
     }
