@@ -45,10 +45,31 @@ class UsageLedger(private val file: File) : Interceptor {
         all.put(day.toString(), JSONObject().put("calls", (old?.optLong("calls") ?: 0) + d.calls)
             .put("input", (old?.optLong("input") ?: 0) + d.input).put("cached", (old?.optLong("cached") ?: 0) + d.cached)
             .put("output", (old?.optLong("output") ?: 0) + d.output))
+        writeAll(all)
+    }
+
+    private fun writeAll(all: JSONObject) {
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp")
         tmp.writeText(all.toString())
         if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
+    }
+
+    /** EAG-014: every recorded day, for the owner's encrypted backup. */
+    @Synchronized fun exportDays(): JSONObject = JSONObject(read().toString())
+
+    /** EAG-014 restore: adds only days this phone has no record of; a day already here is kept (no double counting). */
+    @Synchronized fun mergeDays(incoming: Map<LocalDate, Day>): Int {
+        val all = read()
+        var added = 0
+        incoming.forEach { (day, d) ->
+            if (!all.has(day.toString())) {
+                all.put(day.toString(), JSONObject().put("calls", d.calls).put("input", d.input).put("cached", d.cached).put("output", d.output))
+                added++
+            }
+        }
+        if (added > 0) writeAll(all)
+        return added
     }
 
     /** R7.1: [complete] = the ledger was read and nothing was lost for [day]; an unreadable or reset ledger is not a measured zero. */

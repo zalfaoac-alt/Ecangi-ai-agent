@@ -67,6 +67,21 @@ class SourceLedger(
 
     fun list(): List<Entry> = synchronized(lock) { readEntries() }
 
+    /** EAG-014 restore: adds sources this phone lacks (same URL and content hash = same source). Unreadable ledger throws. */
+    fun mergeFrom(incoming: List<Entry>): Int = synchronized(lock) {
+        val records = readEntries().toMutableList()
+        var added = 0
+        incoming.forEach { e ->
+            if (records.none { it.url == e.url && it.contentHash == e.contentHash }) {
+                var id = e.sourceId
+                while (records.any { it.sourceId == id }) id = UUID.randomUUID().toString()
+                records.add(e.copy(sourceId = id)); added++
+            }
+        }
+        if (added > 0) writeEntries(records)
+        added
+    }
+
     fun delete(sourceId: String): Boolean = synchronized(lock) {
         val records = readEntries()
         val remaining = records.filterNot { it.sourceId == sourceId }

@@ -6,20 +6,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StoreCatalogTest {
-    // Every persisted file or preference name written as a string literal in app/src/main.
-    private val fileLiteral = Regex("\"([A-Za-z0-9_./-]+\\.(?:json|enc|eagle|md))\"")
+    // Persisted file names written as string literals in app/src/main.
+    private val fileLiteral = Regex("\"([A-Za-z0-9_./-]+\\.(?:json|jsonl|enc|eagle|md|db|created))\"")
+    // Preference stores named directly, or through a constant declared in the same file.
     private val prefsLiteral = Regex("getSharedPreferences\\(\"([A-Za-z0-9_]+)\"")
-    // Generic suffixes and the backup-internal temp name are not store names.
+    private val prefsConstant = Regex("getSharedPreferences\\(([A-Z_][A-Z0-9_]*)\\s*[,)]")
+    private fun constant(text: String, id: String) = Regex("const val $id\\s*=\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)
+    // Generic suffixes and the trash companion are not store names.
     private val ignored = setOf(".json", "_trash.json")
 
     private fun sourceNames(): Set<String> {
         val root = File("src/main/java")
         assertTrue("run from app/ module dir", root.isDirectory)
         val found = mutableSetOf<String>()
-        root.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") }.forEach { f ->
+        root.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") && it.name != "StoreCatalog.kt" }.forEach { f ->
             val text = f.readText()
             fileLiteral.findAll(text).forEach { found += it.groupValues[1] }
             prefsLiteral.findAll(text).forEach { found += it.groupValues[1] }
+            prefsConstant.findAll(text).forEach { m ->
+                found += requireNotNull(constant(text, m.groupValues[1])) { "unresolved preferences constant ${m.groupValues[1]} in ${f.name}" }
+            }
         }
         return found - ignored
     }
@@ -30,14 +36,20 @@ class StoreCatalogTest {
     }
 
     @Test fun everyCatalogEntryIsStillUsedInTheSource() {
-        val stale = StoreCatalog.names - sourceNames()
-        // Stores built from dynamic names (e.g. project files) are allowed to be absent from literals.
-        val allowedDynamic = setOf("chat_sessions.json", "projects.json", "memory-restore-progress", "Eagle-memory.md", "eagle_diag", "eagle_stop")
-        assertEquals("catalog entries not found in source: $stale", emptySet<String>(), stale - allowedDynamic)
+        // Names built at run time (restore journal, preferences reached through helpers) are allowed to be absent.
+        val allowedDynamic = setOf("memory-restore-progress", "eagle_diag", "eagle_stop")
+        val stale = StoreCatalog.names - sourceNames() - allowedDynamic
+        assertEquals("catalog entries not found in source: $stale", emptySet<String>(), stale)
     }
 
-    @Test fun backupCoversAllBackedUpClassAndNothingElse() {
-        assertEquals(setOf("deepmemory/facts.json", "deepmemory/summaries.json", "chat_sessions.json", "sovereign_memory.json", "projects.json"),
-            StoreCatalog.backedUp().toSet())
+    @Test fun theBackupCarriesExactlyTheBackedUpClass() {
+        assertEquals(StoreCatalog.backedUp().toSet(), StoreCatalog.CORE + BackupExtras.covered)
+    }
+
+    @Test fun nothingSecretOrReplayableIsCarriedByTheBackup() {
+        val carried = StoreCatalog.CORE + BackupExtras.covered
+        StoreCatalog.entries.filter { it.cls != StoreCatalog.Class.BACKED_UP }.forEach {
+            assertTrue("${it.name} must not be in the backup", it.name !in carried)
+        }
     }
 }

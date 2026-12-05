@@ -1,0 +1,142 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+import org.ecangi.agent.iaaa.SourceLedger
+import org.ecangi.agent.iaaa.UsageLedger
+import org.ecangi.agent.iaaa.selfimprove.FailureLog
+import org.ecangi.agent.iaaa.selfimprove.ImprovementProposals.Status
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import java.time.LocalDate
+
+/** EAG-014 step 2: synthetic fixtures only, a test key, no Android, no network. */
+class BackupExtrasTest {
+    private class MapSettings(val map: MutableMap<String, Any> = mutableMapOf()) : BackupExtras.SettingsAccess {
+        override fun read(store: String, key: String) = map["$store/$key"]
+        override fun writeIfAbsent(store: String, key: String, value: Any): Boolean =
+            if (map.containsKey("$store/$key")) false else { map["$store/$key"] = value; true }
+    }
+
+    private val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+    private lateinit var a: File
+    private lateinit var b: File
+    private val hash1 = "a".repeat(64)
+    private val hash2 = "b".repeat(64)
+    private val day1 = LocalDate.parse("2026-12-01")
+    private val day2 = LocalDate.parse("2026-12-02")
+
+    @Before fun setUp() {
+        DeviceKey.override = { key }
+        a = Files.createTempDirectory("extras-a").toFile(); b = Files.createTempDirectory("extras-b").toFile()
+    }
+
+    @After fun tearDown() { DeviceKey.override = null; a.deleteRecursively(); b.deleteRecursively() }
+
+    private fun source(id: String, url: String, hash: String) = SourceLedger.Entry(id, url, 1_700_000_000, 200, hash, 1234)
+
+    private fun seededSource(settings: MapSettings): BackupExtras.Stores {
+        val s = BackupExtras.Stores.of(a, settings)
+        s.usage.mergeDays(mapOf(day1 to UsageLedger.Day(3, 100, 10, 50), day2 to UsageLedger.Day(2, 40, 0, 20)))
+        s.sources.mergeFrom(listOf(source("s1", "https://news.example/a", hash1),
+            source("s2", "https://api.example/x?k=sk-ABCDEFGHIJKLMNOPQRSTUV", hash2)))
+        s.events.record(FailureLog.Kind.TOOL_FAILURE, "web_search", "card 4111 1111 1111 1111 timed out", now = 10)
+        s.events.record(FailureLog.Kind.PROVIDER_ERROR, "deepseek", "HTTP 503", now = 20)
+        s.decisions.set("p1", Status.APPROVED); s.decisions.set("p2", Status.LATER)
+        return s
+    }
+
+    private fun roundTrip(s: BackupExtras.Stores): BackupExtras.Parsed =
+        requireNotNull(BackupExtras.parse(JSONObject(BackupExtras.export(s).toString())))
+
+    @Test fun everyStoreTravelsAndRestoreOnlyAddsWhatThisPhoneLacks() {
+        val source = MapSettings(mutableMapOf("eagle_voice/recognition" to "CLOUD", "eagle_voice_output/muted" to true,
+            "eagle_voice/answer" to "BOGUS", "eagle_beep/muted" to true))
+        val parsed = roundTrip(seededSource(source))
+
+        val destSettings = MapSettings(mutableMapOf("eagle_voice/recognition" to "LOCAL"))
+        val dest = BackupExtras.Stores.of(b, destSettings)
+        dest.usage.mergeDays(mapOf(day1 to UsageLedger.Day(1, 1, 1, 1)))
+        dest.decisions.set("p1", Status.REJECTED)
+
+        val counts = BackupExtras.restore(dest, parsed)
+        assertEquals(BackupExtras.Counts(days = 1, sources = 1, events = 2, decisions = 1, settings = 1), counts)
+        assertEquals("a day already here is kept", UsageLedger.Day(1, 1, 1, 1), dest.usage.day(day1))
+        assertEquals(UsageLedger.Day(2, 40, 0, 20), dest.usage.day(day2))
+        assertEquals(listOf("https://news.example/a"), dest.sources.list().map { it.url })
+        assertEquals(Status.REJECTED, dest.decisions.all()["p1"]); assertEquals(Status.LATER, dest.decisions.all()["p2"])
+        assertEquals("LOCAL", destSettings.map["eagle_voice/recognition"]); assertEquals(true, destSettings.map["eagle_voice_output/muted"])
+        assertNull("invalid or non-owner settings are not carried", destSettings.map["eagle_voice/answer"])
+        assertNull(destSettings.map["eagle_beep/muted"])
+        val examples = dest.events.strict().map { it.example }
+        assertFalse("a card number never leaves in the backup", examples.any { "4111" in it })
+        assertTrue(examples.contains("HTTP 503"))
+
+        assertEquals("running the same restore again changes nothing",
+            BackupExtras.Counts(0, 0, 0, 0, 0), BackupExtras.restore(dest, parsed))
+    }
+
+    @Test fun aSourceAddressCarryingASecretIsLeftOutOfTheBackup() {
+        val exported = BackupExtras.export(seededSource(MapSettings()))
+        val urls = (0 until exported.getJSONArray("sources").length()).map { exported.getJSONArray("sources").getJSONObject(it).getString("url") }
+        assertEquals(listOf("https://news.example/a"), urls)
+    }
+
+    @Test fun eachMalformedSectionIsRejectedBeforeAnyWrite() {
+        val good = BackupExtras.export(seededSource(MapSettings()))
+        fun broken(edit: (JSONObject) -> Unit) = JSONObject(good.toString()).also(edit)
+        val cases = mapOf(
+            "version" to broken { it.put("v", 2) },
+            "usage day" to broken { it.getJSONObject("usage").put("yesterday", JSONObject().put("calls", 1).put("input", 1).put("cached", 1).put("output", 1)) },
+            "usage count" to broken { it.getJSONObject("usage").getJSONObject(day1.toString()).put("calls", -5) },
+            "hash" to broken { it.getJSONArray("sources").getJSONObject(0).put("contentHash", "xyz") },
+            "scheme" to broken { it.getJSONArray("sources").getJSONObject(0).put("url", "file:///data/secret") },
+            "duplicate id" to broken { it.getJSONArray("sources").put(JSONObject(it.getJSONArray("sources").getJSONObject(0).toString())) },
+            "event kind" to broken { it.getJSONArray("events").getJSONObject(0).put("kind", "ANYTHING") },
+            "decision" to broken { it.getJSONObject("decisions").put("p9", "MAYBE") },
+            "setting type" to broken { it.put("settings", JSONArray().put(JSONObject().put("store", "eagle_voice").put("key", "cut_in").put("value", "yes"))) }
+        )
+        cases.forEach { (name, json) ->
+            assertTrue("$name must be rejected", runCatching { BackupExtras.parse(json) }.exceptionOrNull() is Exception)
+        }
+        assertEquals("nothing was written by validation", emptyList<String>(), b.list()!!.toList())
+    }
+
+    @Test fun aSettingFromANewerVersionIsSkippedNotFatal() {
+        val json = BackupExtras.export(seededSource(MapSettings())).put("settings",
+            JSONArray().put(JSONObject().put("store", "future_store").put("key", "x").put("value", 1)))
+        assertEquals(emptyList<Any>(), requireNotNull(BackupExtras.parse(json)).settings)
+    }
+
+    @Test fun aMissingKeyDuringRestoreThrowsAndLeavesTheSealedLogUntouched() {
+        val parsed = roundTrip(seededSource(MapSettings()))
+        val dest = BackupExtras.Stores.of(b, MapSettings())
+        dest.events.record(FailureLog.Kind.LOW_VERIFICATION, "answer", "local only", now = 5)
+        val log = File(b, "improvement_log.json"); val before = log.readBytes()
+        DeviceKey.override = { null }
+        assertTrue(runCatching { dest.events.mergeFrom(parsed.events) }.exceptionOrNull() is SecureJson.Damaged)
+        assertArrayEquals(before, log.readBytes())
+        DeviceKey.override = { key }
+        assertEquals(listOf("local only"), dest.events.strict().map { it.example })
+    }
+
+    @Test fun restoreInputValidatesTheExtrasSection() {
+        val extras = BackupExtras.export(seededSource(MapSettings()))
+        val root = JSONObject().put("format", "eagle-memory").put("version", 1).put(BackupExtras.FIELD, extras)
+        val input = MemoryRestoreInput.parse(root.toString())
+        assertNotNull(input.extras); assertFalse(input.empty)
+        extras.put("v", 7)
+        assertTrue(runCatching { MemoryRestoreInput.parse(root.put(BackupExtras.FIELD, extras).toString()) }.isFailure)
+        assertNull(MemoryRestoreInput.parse(JSONObject().put("format", "eagle-memory").put("version", 1)
+            .put("facts", JSONArray()).toString()).extras)
+    }
+}

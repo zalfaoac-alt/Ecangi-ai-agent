@@ -1,0 +1,153 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+import android.content.Context
+import org.ecangi.agent.iaaa.SourceLedger
+import org.ecangi.agent.iaaa.UsageLedger
+import org.ecangi.agent.iaaa.selfimprove.FailureLog
+import org.ecangi.agent.iaaa.selfimprove.ImprovementProposals
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.time.LocalDate
+
+/**
+ * EAG-014 step 2: the owner's data stores beyond facts, summaries, chats, notes and projects, in the same encrypted
+ * backup ("extras" section, backup format version unchanged; older readers ignore it). Every section is validated
+ * before any restore write. Restore only adds what this phone lacks: nothing already here is replaced, so running it
+ * again is harmless. Task, schedule, stop, module-permission, diagnostic and key state stay out (StoreCatalog).
+ */
+object BackupExtras {
+    const val FIELD = "extras"
+
+    enum class Type { BOOLEAN, STRING }
+    data class Setting(val store: String, val key: String, val type: Type, val allowed: Set<String>? = null)
+
+    /** Owner choices only. Device or transient state (beep mute, permission prompts, metrics) is not listed. */
+    val SETTINGS: List<Setting> = listOf(
+        Setting("eagle_voice_output", "muted", Type.BOOLEAN),
+        Setting("eagle_approved_avatar_ui", "selected", Type.STRING,
+            org.ecangi.agent.cleanv2.components.ApprovedPortrait.entries.map { it.name }.toSet()),
+        Setting("eagle_voice", "recognition", Type.STRING,
+            org.ecangi.agent.cleanv2.VoiceSettings.Recognition.entries.map { it.name }.toSet()),
+        Setting("eagle_voice", "answer", Type.STRING,
+            org.ecangi.agent.cleanv2.VoiceSettings.Answer.entries.map { it.name }.toSet()),
+        Setting("eagle_voice", "cut_in", Type.BOOLEAN)
+    )
+
+    /** Files and preference names this section carries (checked against StoreCatalog by a unit test). */
+    val covered: Set<String> = setOf("usage.json", "source_ledger.json", "improvement_log.json", "improvement_decisions.json") +
+        SETTINGS.map { it.store }
+
+    interface SettingsAccess {
+        fun read(store: String, key: String): Any?
+        /** Writes only when [key] is absent; returns true when written. Throws when the write is not committed. */
+        fun writeIfAbsent(store: String, key: String, value: Any): Boolean
+    }
+
+    class AndroidSettings(private val context: Context) : SettingsAccess {
+        private fun prefs(store: String) = context.applicationContext.getSharedPreferences(store, Context.MODE_PRIVATE)
+        override fun read(store: String, key: String): Any? = prefs(store).all[key]
+        override fun writeIfAbsent(store: String, key: String, value: Any): Boolean {
+            val p = prefs(store)
+            if (p.contains(key)) return false
+            val e = p.edit()
+            when (value) { is Boolean -> e.putBoolean(key, value); is String -> e.putString(key, value); else -> error("unsupported setting") }
+            check(e.commit()) { "setting $store/$key was not saved" }
+            return true
+        }
+    }
+
+    class Stores(val usage: UsageLedger, val sources: SourceLedger, val events: FailureLog,
+                 val decisions: ImprovementProposals.Decisions, val settings: SettingsAccess) {
+        companion object {
+            fun of(dir: File, settings: SettingsAccess) = Stores(UsageLedger(File(dir, "usage.json")), SourceLedger(dir),
+                FailureLog(File(dir, "improvement_log.json")), ImprovementProposals.Decisions(File(dir, "improvement_decisions.json")), settings)
+            fun forApp(context: Context) = of(context.filesDir, AndroidSettings(context))
+        }
+    }
+
+    data class Parsed(
+        val usage: Map<LocalDate, UsageLedger.Day>, val sources: List<SourceLedger.Entry>, val events: List<FailureLog.Event>,
+        val decisions: Map<String, ImprovementProposals.Status>, val settings: List<Pair<Setting, Any>>
+    ) {
+        val empty get() = usage.isEmpty() && sources.isEmpty() && events.isEmpty() && decisions.isEmpty() && settings.isEmpty()
+    }
+
+    data class Counts(val days: Int, val sources: Int, val events: Int, val decisions: Int, val settings: Int)
+
+    fun export(s: Stores): JSONObject {
+        // A source address that carries a secret (token, code) is left out rather than altered.
+        val sources = JSONArray().apply { s.sources.list().filter { BackupSecretValues.text(it.url) == it.url }.forEach { e ->
+            put(JSONObject().put("sourceId", e.sourceId).put("url", e.url).put("fetchedAt", e.fetchedAt)
+                .put("httpCode", e.httpCode).put("contentHash", e.contentHash).put("contentLength", e.contentLength)) } }
+        val events = JSONArray().apply { s.events.strict().forEach { e ->
+            put(JSONObject().put("time", e.time).put("kind", e.kind.name).put("key", BackupSecretValues.text(e.key))
+                .put("example", BackupSecretValues.text(e.example))) } }
+        val decisions = JSONObject().apply { s.decisions.all().forEach { (k, v) -> put(k, v.name) } }
+        val settings = JSONArray().apply { SETTINGS.forEach { set ->
+            val v = s.settings.read(set.store, set.key)
+            if (v != null && valid(set, v)) put(JSONObject().put("store", set.store).put("key", set.key).put("value", v)) } }
+        return JSONObject().put("v", 1).put("usage", s.usage.exportDays()).put("sources", sources).put("events", events)
+            .put("decisions", decisions).put("settings", settings)
+    }
+
+    private fun valid(set: Setting, v: Any): Boolean = when (set.type) {
+        Type.BOOLEAN -> v is Boolean
+        Type.STRING -> v is String && (set.allowed == null || v in set.allowed)
+    }
+
+    private val HEX = Regex("[0-9a-f]{64}")
+
+    /** Pure validation of the whole section; throws IllegalArgumentException on anything malformed. null = no section. */
+    fun parse(root: JSONObject?): Parsed? {
+        if (root == null) return null
+        require(root.optInt("v", -1) == 1) { "unsupported extras section" }
+        val usage = linkedMapOf<LocalDate, UsageLedger.Day>()
+        root.optJSONObject("usage")?.let { u -> u.keys().forEach { k ->
+            val day = runCatching { LocalDate.parse(k) }.getOrNull() ?: throw IllegalArgumentException("invalid usage day")
+            val o = u.getJSONObject(k)
+            val n = listOf("calls", "input", "cached", "output").map { f -> (o.opt(f) as? Number)?.toLong()?.takeIf { it >= 0 }
+                ?: throw IllegalArgumentException("invalid usage counts") }
+            usage[day] = UsageLedger.Day(n[0], n[1], n[2], n[3])
+        } }
+        val ids = HashSet<String>()
+        val sources = rows(root, "sources").map { o ->
+            val url = o.getString("url"); val hash = o.getString("contentHash"); val code = o.getInt("httpCode")
+            val e = SourceLedger.Entry(o.getString("sourceId"), url, o.getLong("fetchedAt"), code, hash, o.getInt("contentLength"))
+            require(e.sourceId.isNotBlank() && ids.add(e.sourceId)) { "duplicate or empty source identifier" }
+            require((url.startsWith("https://") || url.startsWith("http://")) && HEX.matches(hash) && code in 100..599 &&
+                e.contentLength >= 0 && e.fetchedAt >= 0) { "invalid source entry" }
+            e
+        }
+        val events = rows(root, "events").map { o ->
+            val kind = runCatching { FailureLog.Kind.valueOf(o.getString("kind")) }.getOrNull() ?: throw IllegalArgumentException("invalid event kind")
+            FailureLog.Event(o.getLong("time"), kind, o.getString("key"), o.optString("example"))
+        }
+        val decisions = linkedMapOf<String, ImprovementProposals.Status>()
+        root.optJSONObject("decisions")?.let { d -> d.keys().forEach { k ->
+            require(k.isNotBlank()) { "empty decision identifier" }
+            decisions[k] = runCatching { ImprovementProposals.Status.valueOf(d.getString(k)) }.getOrNull()
+                ?: throw IllegalArgumentException("invalid decision status")
+        } }
+        val settings = rows(root, "settings").mapNotNull { o ->
+            // A setting this version does not know is skipped (newer backup); a known setting with a bad value is rejected.
+            val set = SETTINGS.firstOrNull { it.store == o.optString("store") && it.key == o.optString("key") } ?: return@mapNotNull null
+            val v = o.get("value")
+            require(valid(set, v)) { "invalid value for setting ${set.store}/${set.key}" }
+            set to v
+        }
+        return Parsed(usage, sources, events, decisions, settings)
+    }
+
+    private fun rows(root: JSONObject, key: String): List<JSONObject> =
+        (root.optJSONArray(key) ?: JSONArray()).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+
+    /** Adds what this phone lacks. Any store failure throws; already-applied parts are not undone but are safe to apply again. */
+    fun restore(s: Stores, p: Parsed): Counts = Counts(
+        days = s.usage.mergeDays(p.usage),
+        sources = s.sources.mergeFrom(p.sources),
+        events = s.events.mergeFrom(p.events),
+        decisions = s.decisions.mergeFrom(p.decisions),
+        settings = p.settings.count { (set, v) -> s.settings.writeIfAbsent(set.store, set.key, v) }
+    )
+}

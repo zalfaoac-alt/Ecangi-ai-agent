@@ -95,6 +95,18 @@ object ImprovementProposals {
             StorageRecovery.writeAtomically(file, JSONObject().put("v", 1).put("decisions", o).toString())
         }
 
+        /** EAG-014 restore: adds decisions this phone has not made; a decision already here always wins. */
+        @Synchronized
+        fun mergeFrom(incoming: Map<String, Status>): Int {
+            val mine = all()
+            val add = incoming.filterKeys { it !in mine }
+            if (add.isEmpty()) return 0
+            val o = JSONObject()
+            (mine + add).forEach { (k, v) -> o.put(k, v.name) }
+            StorageRecovery.writeAtomically(file, JSONObject().put("v", 1).put("decisions", o).toString())
+            return add.size
+        }
+
         /** Proposals the owner has not rejected, with their current status. */
         fun visible(proposals: List<Proposal>): List<Pair<Proposal, Status>> {
             val decided = all()

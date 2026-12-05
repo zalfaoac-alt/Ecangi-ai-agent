@@ -10,10 +10,11 @@ import org.json.JSONObject
 /** Validate all included stores before any restore writes or recovery of a lost device key. */
 internal data class MemoryRestoreInput(
     val facts: JSONArray, val summaries: JSONObject, val sessions: List<ChatSession>, val projects: JSONArray,
-    val explicit: SovereignMemory.Snapshot? = null
+    val explicit: SovereignMemory.Snapshot? = null,
+    val extras: BackupExtras.Parsed? = null
 ) {
     val empty: Boolean get() = facts.length() == 0 && summaries.length() == 0 && sessions.isEmpty() && projects.length() == 0 &&
-        (explicit == null || explicit.active.isEmpty() && explicit.trash.isEmpty())
+        (explicit == null || explicit.active.isEmpty() && explicit.trash.isEmpty()) && (extras == null || extras.empty)
 
     companion object {
         fun parse(json: String): MemoryRestoreInput {
@@ -22,7 +23,7 @@ internal data class MemoryRestoreInput(
             val version = if (root.has("version")) root.get("version") else 1
             require(version == 1 || version == 2) { "unsupported Eagle backup version" }
             require((version == 2) == root.has(ExplicitMemoryBackup.FIELD)) { "explicit note section does not match the backup version" }
-            require(listOf("facts", "summaries", "sessions", "projects", ExplicitMemoryBackup.FIELD).any(root::has)) { "no memory stores in backup" }
+            require(listOf("facts", "summaries", "sessions", "projects", ExplicitMemoryBackup.FIELD, BackupExtras.FIELD).any(root::has)) { "no memory stores in backup" }
             val facts = array(root, "facts")
             ids(facts) { row ->
                 if (row.has("history")) require(row.optJSONArray("history") != null) { "invalid fact history" }
@@ -52,7 +53,8 @@ internal data class MemoryRestoreInput(
                 ProjectStore.decode(row).id
             }
             val explicit = if (version == 2) ExplicitMemoryBackup.decode(root.getJSONObject(ExplicitMemoryBackup.FIELD)) else null
-            return MemoryRestoreInput(facts, summaries, sessions, projects, explicit)
+            val extras = if (root.has(BackupExtras.FIELD)) BackupExtras.parse(root.getJSONObject(BackupExtras.FIELD)) else null
+            return MemoryRestoreInput(facts, summaries, sessions, projects, explicit, extras)
         }
 
         private fun array(root: JSONObject, key: String): JSONArray =

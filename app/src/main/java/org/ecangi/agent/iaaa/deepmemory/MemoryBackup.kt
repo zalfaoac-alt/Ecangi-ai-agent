@@ -133,7 +133,8 @@ object MemoryBackup {
         val json = build(facts.toJson(), summaries, sessions)
             .put("version", 2).put(ExplicitMemoryBackup.FIELD, ExplicitMemoryBackup.encode(explicit))
             .put("projects", JSONArray().apply { org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
-                .forEach { put(BackupSecretValues.objectCopy(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it))) } }).toString()
+                .forEach { put(BackupSecretValues.objectCopy(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it))) } })
+            .put(BackupExtras.FIELD, BackupExtras.export(BackupExtras.Stores.forApp(context))).toString()
         writeVerified(context, tree, key, salt, json)
     }
 
@@ -177,8 +178,12 @@ object MemoryBackup {
                 )
                 input.explicit?.let { notes -> stages += { step = "explicit notes"; checkNotNull(explicit).mergeBackup(notes) } }
                 val resumed = journal.applySuspending(bytes, stages)
+                // EAG-014: additive and idempotent, so it runs after the checkpointed stages; selecting the file again re-applies it safely.
+                step = "ledgers and settings"
+                val extra = input.extras?.let { BackupExtras.restore(BackupExtras.Stores.forApp(context), it) }
+                val extraText = extra?.let { ", usage days: ${it.days}, sources: ${it.sources}, improvement events: ${it.events}, decisions: ${it.decisions}, settings: ${it.settings}" } ?: ""
                 if (resumed) "Restore completed. Counts are not reported for a resumed restore."
-                else "facts: $facts, conversations: $conversations, projects: $projects"
+                else "facts: $facts, conversations: $conversations, projects: $projects$extraText"
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

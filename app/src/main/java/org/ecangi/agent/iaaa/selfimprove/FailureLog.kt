@@ -37,6 +37,29 @@ class FailureLog(private val file: File) {
         }
     }
 
+    /** EAG-014: every event for the backup. Unlike [all], a key problem throws instead of reading as an empty log. */
+    @Synchronized
+    fun strict(): List<Event> = org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file)?.let { text ->
+        val rows = JSONObject(text).getJSONArray("events")
+        (0 until rows.length()).map { i -> val o = rows.getJSONObject(i)
+            Event(o.getLong("time"), Kind.valueOf(o.getString("kind")), o.getString("key"), o.optString("example")) }
+    } ?: emptyList()
+
+    /** EAG-014 restore: union with the events here, newest MAX_EVENTS kept. Key or write trouble throws (never a silent loss). */
+    @Synchronized
+    fun mergeFrom(incoming: List<Event>): Int {
+        val current = strict()
+        val clean = incoming.map { it.copy(key = it.key.take(80), example = it.example.replace(Regex("\\s+"), " ").trim().take(MAX_EXAMPLE)) }
+        val merged = (current + clean).distinct().sortedBy { it.time }.takeLast(MAX_EVENTS)
+        val added = merged.count { it !in current }
+        if (added == 0) return 0
+        val rows = JSONArray()
+        merged.forEach { rows.put(JSONObject().put("time", it.time).put("kind", it.kind.name).put("key", it.key).put("example", it.example)) }
+        file.parentFile?.mkdirs()
+        org.ecangi.agent.iaaa.deepmemory.SecureJson.write(file, JSONObject().put("v", 1).put("events", rows).toString())
+        return added
+    }
+
     @Synchronized
     fun record(kind: Kind, key: String, example: String, now: Long = System.currentTimeMillis()) {
         val events = (all() + Event(now, kind, key.take(80), example.replace(Regex("\\s+"), " ").trim().take(MAX_EXAMPLE)))
