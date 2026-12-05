@@ -11,6 +11,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -106,6 +107,16 @@ class WebSearchNativeToolTest {
         assertEquals("none", output.getString("source"))
         assertEquals(0, output.getJSONArray("results").length())
         assertTrue(output.getString("note").contains("unavailable"))
+        // EAG-002: a search that did not run is an explicit failure the engines recognise, not an empty success.
+        assertEquals(false, output.get("ok"))
+        assertEquals("SEARCH_UNAVAILABLE", output.getJSONObject("error").getString("code"))
+        assertFalse(ReturnedToolResult.record("s", "web_search", output.toString()).success)
+    }
+
+    @Test fun anInvalidQueryIsAnExplicitFailure() = runBlocking {
+        val output = JSONObject(WebSearchNativeTool(client { 200 to "{}" }).execute(JSONObject().put("query", "x")))
+        assertEquals("INVALID_QUERY", output.getJSONObject("error").getString("code"))
+        assertFalse(ReturnedToolResult.record("s", "web_search", output.toString()).success)
     }
 
     private val tavilyJson = """{"results":[{"title":"INSEE Lyon","url":"https://www.insee.fr/fr/statistiques/1405599?geo=COM-69123","content":"Population municipale 519 127","score":0.9},{"title":"Ad","url":"http://insecure.example","content":"x"}]}"""

@@ -32,7 +32,7 @@ class WebSearchNativeTool(
     override suspend fun execute(arguments: JSONObject): String = withContext(Dispatchers.IO) {
         val query = org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query", "").trim())
         if (arguments.length() != 1 || query.length !in 2..200)
-            return@withContext result(query, "none", JSONArray(), "Invalid search query")
+            return@withContext failed(query, "INVALID_QUERY", "Invalid search query")
         tavily(query)?.let { return@withContext it }
         try {
             val htmlUrl = "https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(query, "UTF-8")
@@ -70,7 +70,7 @@ class WebSearchNativeTool(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            result(query, "none", JSONArray(), "Search unavailable; no results returned. Try again later")
+            failed(query, "SEARCH_UNAVAILABLE", "Search unavailable; no results returned. Try again later")
         }
     }
 
@@ -157,6 +157,11 @@ class WebSearchNativeTool(
         .replace("&amp;", "&").replace("&quot;", "\"")
         .replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">")
         .replace(Regex("\\s+"), " ").trim()
+
+    /** EAG-002: a search that did not run is an explicit failure, never an empty success. */
+    private fun failed(query: String, code: String, note: String): String =
+        JSONObject().put("query", query).put("source", "none").put("results", JSONArray()).put("ok", false)
+            .put("error", JSONObject().put("code", code).put("message", note)).put("note", note).toString()
 
     private fun result(query: String, source: String, hits: JSONArray, note: String): String =
         JSONObject().put("query", query).put("source", source)

@@ -10,6 +10,7 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.SourceSupportChecker
 import org.ecangi.agent.iaaa.ToolExecutionRecord
+import org.ecangi.agent.iaaa.ReturnedToolResult
 import org.ecangi.agent.iaaa.cite.DeepAnalysis
 import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import org.json.JSONArray
@@ -151,8 +152,10 @@ class DeepResearchEngine(
         journal?.started(key, name)
         return try {
             val out = t.execute(args)
-            synchronized(records) { records += ToolExecutionRecord(id, name, true, out) }
-            journal?.finished(key, name, true, out)
+            // EAG-002: the same receipt rules as the chat engine; a returned failure is recorded as a failure.
+            val record = ReturnedToolResult.record(id, name, out)
+            synchronized(records) { records += record }
+            journal?.finished(key, name, record.transportSuccess, out)   // transport flag; the journal classifies the receipt itself
             out
         } catch (e: CancellationException) {
             journal?.cancelled(key, name)

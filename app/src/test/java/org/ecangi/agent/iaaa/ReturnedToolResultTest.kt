@@ -24,6 +24,16 @@ class ReturnedToolResultTest {
         }
     }
 
+    @Test fun anythingThatIsNotAReceiptObjectNeverCountsAsSuccess() {
+        listOf("saved", "Done! The file was written.", "[1,2,3]", "{\"ok\":true}{\"ok\":true}", "", "{\"ok\":true", "null")
+            .forEach { out ->
+                val r = returned("save_to_file", out)
+                assertFalse("'$out' is not a receipt", r.success)
+                assertTrue(r.transportSuccess)
+                assertEquals(out, r.output)
+            }
+    }
+
     @Test fun normalResultsAndNestedUserTextAreNotMistakenForReceiptErrors() {
         assertTrue(returned("arithmetic", """{"result":4}""").success)
         assertTrue(returned("read_saved_file", """{"content":"status: error","metadata":{"error":"quoted data"}}""").success)

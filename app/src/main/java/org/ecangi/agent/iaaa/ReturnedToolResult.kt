@@ -22,9 +22,14 @@ internal object ReturnedToolResult {
                 it.optJSONObject("error") != null || (it.opt("error") as? String)?.isNotBlank() == true ||
                 (call.name in FILE_WRITES && it.opt("saved") == false)
         } == true
-        val success = !reportedFailure && (call.name != "screen_tap" || ScreenTap.completed(output))
+        // EAG-002: every native tool answers with a JSON receipt object. Anything else (plain text, a list, a truncated or
+        // concatenated payload) is not a receipt, so it can never count as success, whatever its words say.
+        val success = receipt != null && !reportedFailure && (call.name != "screen_tap" || ScreenTap.completed(output))
         return ToolExecutionRecord(call.id, call.name, success, output, transportSuccess = true)
     }
+
+    /** For engines that call a tool without a model call id (deep research). */
+    fun record(id: String, name: String, output: String): ToolExecutionRecord = record(NativeToolCall(id, name, "{}"), output)
 
     private val FILE_WRITES = setOf("save_to_file", "create_document")
 }

@@ -71,6 +71,8 @@ class DeepResearchEngineTest {
         val envelope = JSONObject(answer.text)
         assertEquals("research", envelope.getString("mode"))
         assertTrue(answer.toolResults.any { it.name == "read_web_page" && it.success })
+        // EAG-002: deep research applies the same receipt rules; no failed or unrecognised result is recorded as success.
+        assertTrue(answer.toolResults.all { it.success == org.ecangi.agent.iaaa.ReturnedToolResult.record(it.id, it.name, it.output).success })
         assertTrue(search.calls.size >= 3)
         assertTrue(read.calls.none { it.getString("url").startsWith("http://") })
         assertEquals(read.calls.size, read.calls.map { it.getString("url") }.toSet().size)
