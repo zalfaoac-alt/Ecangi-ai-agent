@@ -120,13 +120,21 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         android.util.Log.i("LIVE_PROBE", "stage=$stage t=${android.os.SystemClock.elapsedRealtime()} typedNodes=$typed sendNodes=$send stopNodes=$stop placeholderNodes=$spinner rounds=${modelRounds.get()}")
     }
 
-    private fun startSave() {
-        compose.onNodeWithText("Message Eagle...").performTextInput("Save the draft inside Eagle.")
-        probe("after-typing")
+    private fun typeAndSend(text: String) {
+        // Readiness gate (not a longer timeout): wait until the chat input exists and the frame tree is idle before typing,
+        // and until the Send control exists before clicking. Same 10 s bound for both; nothing else changes.
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Message Eagle...").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Message Eagle...").performTextInput(text)
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Send").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        probe("before-click")
         compose.onNodeWithContentDescription("Send").performClick()
         probe("after-click")
-        compose.waitForIdle()
-        probe("after-idle")
+    }
+
+    private fun startSave() {
+        typeAndSend("Save the draft inside Eagle.")
         awaitText("Approve saving a file?")
     }
 
@@ -246,8 +254,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
 
     /** Oversized content is refused by policy before any approval card: no card, no file, no success. */
     @Test fun oversizedWriteIsRefusedWithoutApprovalCard() = approvedFixture(content = "س".repeat(20_001)) { output ->
-        compose.onNodeWithText("Message Eagle...").performTextInput("Save the draft inside Eagle.")
-        compose.onNodeWithContentDescription("Send").performClick()
+        typeAndSend("Save the draft inside Eagle.")
         compose.waitUntil(20_000) { modelRounds.get() >= 2 }
         compose.waitForIdle()
         assertEquals("no approval card may open for oversized content", 0,
