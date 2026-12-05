@@ -1,0 +1,63 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+import org.ecangi.agent.cleanv2.ChatHistoryManager
+import org.ecangi.agent.cleanv2.ChatSession
+import org.ecangi.agent.iaaa.projects.ProjectStore
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Validate all included stores before any restore writes or recovery of a lost device key. */
+internal data class MemoryRestoreInput(
+    val facts: JSONArray, val summaries: JSONObject, val sessions: List<ChatSession>, val projects: JSONArray
+) {
+    val empty: Boolean get() = facts.length() == 0 && summaries.length() == 0 && sessions.isEmpty() && projects.length() == 0
+
+    companion object {
+        fun parse(json: String): MemoryRestoreInput {
+            val root = JSONObject(json)
+            require(root.opt("format") == "eagle-memory") { "not an Eagle memory file" }
+            require(!root.has("version") || root.opt("version") == 1) { "unsupported Eagle backup version" }
+            require(listOf("facts", "summaries", "sessions", "projects").any(root::has)) { "no memory stores in backup" }
+            val facts = array(root, "facts")
+            ids(facts) { row ->
+                if (row.has("history")) require(row.optJSONArray("history") != null) { "invalid fact history" }
+                FactStore.decode(row).id
+            }
+            val summaries = if (!root.has("summaries")) JSONObject() else root.getJSONObject("summaries")
+            summaries.keys().forEach { key ->
+                val row = summaries.getJSONObject(key)
+                require(key.isNotBlank() && (row.opt("covered") as? Number)?.toLong()?.let { it in 0L..Int.MAX_VALUE.toLong() } == true &&
+                    row.opt("text") is String) { "invalid session summary" }
+            }
+            val sessionRows = array(root, "sessions")
+            ids(sessionRows) { row ->
+                val messages = row.getJSONArray("messages")
+                for (i in 0 until messages.length()) {
+                    val msg = messages.getJSONObject(i)
+                    require(msg.opt("role") in listOf("user", "assistant") && msg.opt("content") is String) { "invalid chat message" }
+                }
+                row.getString("id")
+            }
+            val sessions = ChatHistoryManager.deserialize(sessionRows.toString())
+            val projects = array(root, "projects")
+            ids(projects) { row ->
+                listOf("entries", "history").forEach { key ->
+                    if (row.has(key)) require(row.optJSONArray(key) != null) { "invalid project data" }
+                }
+                ProjectStore.decode(row).id
+            }
+            return MemoryRestoreInput(facts, summaries, sessions, projects)
+        }
+
+        private fun array(root: JSONObject, key: String): JSONArray =
+            if (root.has(key)) root.getJSONArray(key) else JSONArray()
+
+        private fun ids(rows: JSONArray, decode: (JSONObject) -> String) {
+            val seen = HashSet<String>()
+            for (i in 0 until rows.length()) {
+                val id = decode(rows.getJSONObject(i))
+                require(id.isNotBlank() && seen.add(id)) { "duplicate or empty record identifier" }
+            }
+        }
+    }
+}

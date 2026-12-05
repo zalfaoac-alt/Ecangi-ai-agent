@@ -122,21 +122,34 @@ object MemoryBackup {
 
     /** Restores a backup file into this phone, keeping everything already here. Returns what was added. */
     fun restore(context: Context, file: Uri, pass: CharArray? = null): String {
-        val bytes = context.contentResolver.openInputStream(file)?.use { it.readBytes() } ?: error("cannot read")
-        val root = JSONObject(openBytes(bytes, pass))   // fully checked before anything here changes
-        require(root.optString("format") == "eagle-memory") { "not an Eagle memory file" }
+        val bytes = context.contentResolver.openInputStream(file)?.use(MemoryBackupSlots::boundedRead) ?: error("cannot read")
+        val input = MemoryRestoreInput.parse(openBytes(bytes, pass))
+        if (input.empty) return "No memory records to restore."
         if (DeviceKey.lost) DeviceKey.startOverAfterLoss(listOf(File(context.filesDir, "deepmemory/facts.json"),   // old key gone:
             File(context.filesDir, "deepmemory/summaries.json"), File(context.filesDir, "chat_sessions.json"),     // set unreadable files aside,
             File(context.filesDir, "projects.json"))).also { DeepMemory.reopen() }                                  // restore into new ones
-        // Every store must open before anything is merged (never a half restore).
+        // Preflight health is not an atomic restore; an IO failure after the first commit can still leave partial state.
         if (!DeepMemory.facts(context).healthy()) throw SecureJson.Damaged("memory cannot be opened on this phone right now")
-        org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
-        val facts = DeepMemory.facts(context).mergeFrom(root.optJSONArray("facts") ?: JSONArray())
-        DeepMemory.summaries(context).mergeFrom(root.optJSONObject("summaries") ?: JSONObject())
-        val incoming = ChatHistoryManager.deserialize(root.optJSONArray("sessions")?.toString() ?: "[]")
-        val (before, after) = ChatHistoryManager.update(context) { mine -> mergeSessions(mine, incoming) }
-        val projects = org.ecangi.agent.iaaa.projects.ProjectTools.store(context).mergeFrom(root.optJSONArray("projects") ?: JSONArray())
-        return "facts: $facts, conversations: ${after - before}, projects: $projects"
+        val summaryStore = DeepMemory.summaries(context)
+        summaryStore.toJson()
+        if (summaryStore.damaged) throw SecureJson.Damaged("summaries cannot be opened on this phone")
+        ChatHistoryManager.loadSessions(context)
+        if (ChatHistoryManager.unreadable) throw SecureJson.Damaged("chat history cannot be opened on this phone")
+        val projectStore = org.ecangi.agent.iaaa.projects.ProjectTools.store(context)
+        projectStore.all()
+        var step = "facts"
+        try {
+            val facts = DeepMemory.facts(context).mergeFrom(input.facts)
+            step = "summaries"
+            summaryStore.mergeFrom(input.summaries)
+            step = "conversations"
+            val (before, after) = ChatHistoryManager.update(context) { mine -> mergeSessions(mine, input.sessions) }
+            step = "projects"
+            val projects = projectStore.mergeFrom(input.projects)
+            return "facts: $facts, conversations: ${after - before}, projects: $projects"
+        } catch (e: Exception) {
+            throw SecureJson.Damaged("Restore was not completed ($step). Some earlier stores may already have changed.", e)
+        }
     }
 
     /** The owner's own request: remove the older readable copies (Eagle-memory.json/.md) from his folder. */

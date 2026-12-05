@@ -49,7 +49,7 @@ class SessionSummaries(private val file: File) {
             val mine = all.optJSONObject(key)
             if (mine == null || incoming.optInt("covered") > mine.optInt("covered")) { all.put(key, incoming); changed++ }
         }
-        if (changed > 0) write(all)
+        if (damaged || changed > 0 && !write(all)) throw SecureJson.Damaged("summary restore not saved")
         return changed
     }
 
@@ -63,8 +63,6 @@ class SessionSummaries(private val file: File) {
         return out
     }
 
-    private fun write(all: JSONObject) {
-        if (damaged) return   // never overwrite summaries that could not be read
-        runCatching { SecureJson.write(file, all.toString()) }
-    }
+    private fun write(all: JSONObject): Boolean =
+        !damaged && runCatching { SecureJson.write(file, all.toString()) }.isSuccess
 }
