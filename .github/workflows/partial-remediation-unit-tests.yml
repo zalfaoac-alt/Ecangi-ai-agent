@@ -1,0 +1,26 @@
+name: Partial remediation unit tests (JVM only, no APK)
+on:
+  push:
+    branches: ["fix/partial-remediation-002-022-023"]
+  workflow_dispatch:
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: JVM unit tests only
+        run: gradle --no-daemon :app:testDebugUnitTest --continue --stacktrace
+      - name: Upload JUnit XML (no APK)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: partial-remediation-junit
+          path: app/build/test-results/testDebugUnitTest/
