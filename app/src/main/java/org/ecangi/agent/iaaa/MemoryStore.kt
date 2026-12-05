@@ -16,20 +16,7 @@ class MemoryStore(private val file: File) {
             // Sealed like the rest of memory (an older plain file is read once and sealed on the next save).
             val text = org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: return emptyList()
             if (text.isBlank()) return emptyList()
-            val arr = JSONArray(text)
-            buildList {
-                for (i in 0 until arr.length()) {
-                    val obj = arr.getJSONObject(i)
-                    add(
-                        SovereignMemory.Entry(
-                            id = obj.getString("id"),
-                            key = obj.getString("key"),
-                            value = obj.getString("value"),
-                            timestamp = obj.optLong("timestamp", 0L)
-                        )
-                    )
-                }
-            }
+            decode(text)
         } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
             // The key is unavailable right now: NOT "no memories" (a later save would replace them). The caller fails,
             // nothing is marked loaded, and the file is kept exactly as it is.
@@ -37,6 +24,24 @@ class MemoryStore(private val file: File) {
         } catch (e: Exception) {
             StorageRecovery.moveAside(file, "The memory file")
             emptyList()
+        }
+    }
+
+    /** Trash is authority, not a cache. An old snapshot could omit a later trash decision. */
+    internal fun loadTrash(): List<SovereignMemory.Entry> {
+        if (!file.exists() && !File(file.path + ".prev").exists()) return emptyList()
+        return try {
+            decode(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes()))
+        } catch (e: Exception) {
+            throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("The current explicit-memory trash could not be read; memory access is held.", e)
+        }
+    }
+
+    private fun decode(text: String): List<SovereignMemory.Entry> {
+        val arr = JSONArray(text)
+        return (0 until arr.length()).map { i ->
+            val obj = arr.getJSONObject(i)
+            SovereignMemory.Entry(obj.getString("id"), obj.getString("key"), obj.getString("value"), obj.optLong("timestamp", 0L))
         }
     }
 

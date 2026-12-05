@@ -154,4 +154,60 @@ class SovereignMemoryTest {
             assertEquals("Rita", MemoryStore(f).load().single().value)                     // still there
         } finally { org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = null; dir.deleteRecursively() }
     }
+    @Test fun failedTrashWriteDoesNotChangeWhatTheCurrentSessionRecalls() = runBlocking {
+        val entry = memory.remember("test", "fixture")
+        val blocked = File(trashFile.path + ".tmp").apply { mkdir() }
+        try {
+            assertTrue(runCatching { memory.forget(entry.id) }.isFailure)
+            assertEquals(listOf(entry), memory.recallAll())
+            assertTrue(memory.trashed().isEmpty())
+        } finally { blocked.delete() }
+    }
+
+    @Test fun aWrittenTrashDecisionHidesAnOldActiveCopyEvenAfterRestart() = runBlocking {
+        val entry = memory.remember("test", "fixture")
+        val blocked = File(tempFile.path + ".tmp").apply { mkdir() }
+        try {
+            assertTrue(runCatching { memory.forget(entry.id) }.isFailure)
+            assertTrue(memory.recallAll().isEmpty())
+            val reopened = SovereignMemory(store, MemoryStore(trashFile))
+            assertTrue(reopened.recallAll().isEmpty())
+            assertEquals(listOf(entry), reopened.trashed())
+            assertTrue(runCatching { reopened.emptyTrash() }.isFailure)
+            assertEquals(listOf(entry), reopened.trashed())
+        } finally { blocked.delete() }
+        val retried = SovereignMemory(store, MemoryStore(trashFile))
+        assertEquals(1, retried.emptyTrash())
+        assertTrue(SovereignMemory(store, MemoryStore(trashFile)).recallAll().isEmpty())
+    }
+
+    @Test fun restoringARecordCannotExposeItWhileTrashRemovalFails() = runBlocking {
+        val entry = memory.remember("test", "fixture")
+        assertTrue(memory.forget(entry.id))
+        val blocked = File(trashFile.path + ".tmp").apply { mkdir() }
+        try {
+            assertTrue(runCatching { memory.restore(entry.id) }.isFailure)
+            assertTrue(memory.recallAll().isEmpty())
+            val reopened = SovereignMemory(store, MemoryStore(trashFile))
+            assertTrue(reopened.recallAll().isEmpty())
+            assertEquals(listOf(entry), reopened.trashed())
+        } finally { blocked.delete() }
+        val retried = SovereignMemory(store, MemoryStore(trashFile))
+        assertTrue(retried.restore(entry.id))
+        assertEquals(listOf(entry), retried.recallAll())
+    }
+    @Test fun unreadableTrashCannotRevealAnInterruptedActiveCopy() = runBlocking {
+        val entry = memory.remember("test", "fixture")
+        val blocked = File(tempFile.path + ".tmp").apply { mkdir() }
+        try {
+            assertTrue(runCatching { memory.forget(entry.id) }.isFailure)
+        } finally { blocked.delete() }
+        val activeBytes = tempFile.readBytes()
+        val broken = "not a trash record".toByteArray()
+        trashFile.writeBytes(broken)
+        val reopened = SovereignMemory(store, MemoryStore(trashFile))
+        assertTrue(runCatching { reopened.recallAll() }.exceptionOrNull() is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged)
+        assertArrayEquals(broken, trashFile.readBytes())
+        assertArrayEquals(activeBytes, tempFile.readBytes())
+    }
 }

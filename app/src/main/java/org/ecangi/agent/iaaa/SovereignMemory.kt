@@ -22,16 +22,20 @@ class SovereignMemory(
     )
 
     private val mutex = Mutex()
-    private var entries: MutableList<Entry> = mutableListOf()
-    private var trash: MutableList<Entry> = mutableListOf()
-    private var loaded = false
+    private var entries: List<Entry> = emptyList()
+    private var trash: List<Entry> = emptyList()
+    @Volatile private var loaded = false
 
     private suspend fun ensureLoaded() {
         if (loaded) return
         mutex.withLock {
             if (!loaded) {
-                entries = store.load().toMutableList()
-                trash = trashStore.load().toMutableList()
+                val removed = trashStore.loadTrash().distinctBy { it.id }
+                val active = store.load()
+                val removedIds = removed.mapTo(HashSet()) { it.id }
+                // A durable trash record is authoritative over any duplicate active copy left by interruption.
+                entries = active.filterNot { it.id in removedIds }
+                trash = removed
                 loaded = true
             }
         }
@@ -41,7 +45,7 @@ class SovereignMemory(
         ensureLoaded()
         return mutex.withLock {
             val entry = Entry(UUID.randomUUID().toString(), key, value)
-            val next = (entries + entry).toMutableList()
+            val next = entries + entry
             store.save(next)
             entries = next
             entry
@@ -62,10 +66,12 @@ class SovereignMemory(
     private fun moveToTrash(match: (Entry) -> Boolean): Int {
         val moving = entries.filter(match)
         if (moving.isEmpty()) return 0
-        // Trash first: a crash in between leaves a duplicate, never a loss.
-        trash.addAll(moving)
-        trashStore.save(trash)
-        entries.removeAll(moving.toSet())
+        // Once the trash record is durable, hide it even if active-file cleanup is interrupted.
+        val nextTrash = (trash + moving).distinctBy { it.id }
+        trashStore.save(nextTrash)
+        trash = nextTrash
+        val movedIds = moving.mapTo(HashSet()) { it.id }
+        entries = entries.filterNot { it.id in movedIds }
         store.save(entries)
         return moving.size
     }
@@ -94,10 +100,12 @@ class SovereignMemory(
         ensureLoaded()
         return mutex.withLock {
             val item = trash.firstOrNull { it.id == id } ?: return@withLock false
-            entries.add(item)
-            store.save(entries)
-            trash.remove(item)
-            trashStore.save(trash)
+            val active = entries.filterNot { it.id == item.id } + item
+            val remaining = trash.filterNot { it.id == item.id }
+            store.save(active)
+            trashStore.save(remaining)
+            entries = active
+            trash = remaining
             true
         }
     }
@@ -107,8 +115,11 @@ class SovereignMemory(
         ensureLoaded()
         return mutex.withLock {
             val count = trash.size
-            trash.clear()
-            trashStore.save(trash)
+            if (count == 0) return@withLock 0
+            // Clean any stale active duplicates before forgetting the trash decisions that hide them.
+            store.save(entries)
+            trashStore.save(emptyList())
+            trash = emptyList()
             count
         }
     }
