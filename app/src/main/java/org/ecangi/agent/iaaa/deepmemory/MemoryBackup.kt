@@ -12,8 +12,8 @@ import java.io.File
 
 /**
  * The owner's own copy of everything Eagle remembers: conversations, facts (with their history) and summaries.
- * Written after every answer into a folder he chooses (Documents/Eagle, or a Google Drive folder) as one
- * encrypted file, Eagle-memory.eagle (AES-256-GCM, key from his backup passphrase). It opens on a new phone with
+ * Written into alternating encrypted backup files in the folder he chooses (AES-256-GCM, key from his backup
+ * passphrase). The preceding good file is never touched by the current write. It opens on a new phone with
  * that passphrase and nowhere without it. No backup is written until he sets a passphrase. Older readable files
  * (Eagle-memory.json/.md) can still be restored. Keys are never included.
  */
@@ -40,10 +40,10 @@ object MemoryBackup {
     fun hasPassphrase(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(KEY)
 
     private fun backupKey(context: Context): Pair<javax.crypto.SecretKey, ByteArray>? {
-        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all
         val device = DeviceKey.get() ?: return null
-        val sealed = p.getString(KEY, null)?.let(::unb64) ?: return null
-        val salt = p.getString(SALT, null)?.let(::unb64) ?: return null
+        val sealed = (p[KEY] as? String)?.let(::unb64) ?: return null
+        val salt = (p[SALT] as? String)?.let(::unb64) ?: return null
         return javax.crypto.spec.SecretKeySpec(MemoryCrypto.open(device, sealed), "AES") to salt
     }
 
@@ -106,7 +106,7 @@ object MemoryBackup {
     }
 
     /** false = no folder or no passphrase yet (nothing private is ever written unencrypted). */
-    fun autoBackup(context: Context): Boolean {
+    @Synchronized fun autoBackup(context: Context): Boolean {
         val tree = folder(context) ?: return false
         val (key, salt) = backupKey(context) ?: return false
         val facts = DeepMemory.facts(context)
@@ -117,9 +117,7 @@ object MemoryBackup {
         val json = build(facts.toJson(), summaries, sessions)
             .put("projects", JSONArray().apply { org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
                 .forEach { put(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it)) } }).toString()
-        val sealed = seal(key, salt, json)
-        write(context, tree, SEALED_NAME, "application/octet-stream", sealed)
-        return true
+        return writeVerified(context, tree, key, salt, json)
     }
 
     /** Restores a backup file into this phone, keeping everything already here. Returns what was added. */
@@ -155,17 +153,35 @@ object MemoryBackup {
         return n
     }
 
-    private fun write(context: Context, tree: Uri, name: String, mime: String, body: ByteArray) {
+    private fun writeVerified(context: Context, tree: Uri, key: javax.crypto.SecretKey, salt: ByteArray, json: String): Boolean {
         val resolver = context.contentResolver
         val parentId = DocumentsContract.getTreeDocumentId(tree)
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
-        var target: Uri? = null
-        resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME),
-            null, null, null)?.use { c ->
-            while (c.moveToNext()) if (c.getString(1) == name) { target = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)); break }
+        val names = MemoryBackupSlots.names(salt)
+        val slots = mutableMapOf<String, Uri>()
+        val cursor = resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null) ?: return false
+        cursor.use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(1)
+                if (name in names) {
+                    val uri = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
+                    if (slots.put(name, uri) != null) return false
+                }
+            }
         }
-        val uri = target ?: DocumentsContract.createDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, parentId), mime, name)
-            ?: error("cannot create $name")
-        resolver.openOutputStream(uri, "wt")?.use { it.write(body) } ?: error("cannot write $name")
+        if (slots.values.toSet().size != slots.size) return false
+        fun read(name: String): ByteArray? = slots[name]?.let { uri ->
+            val input = resolver.openInputStream(uri) ?: error("backup slot cannot be opened")
+            input.use(MemoryBackupSlots::boundedRead)
+        }
+        return MemoryBackupSlots.save(key, salt, json, ::read) { name, body ->
+            val uri = slots[name] ?: DocumentsContract.createDocument(resolver,
+                DocumentsContract.buildDocumentUriUsingTree(tree, parentId), "application/octet-stream", name)
+                ?: error("cannot create a backup slot")
+            check(slots.none { (otherName, otherUri) -> otherName != name && otherUri == uri }) { "backup provider reused a slot" }
+            slots[name] = uri
+            resolver.openOutputStream(uri, "wt")?.use { it.write(body) } ?: error("cannot write backup slot")
+        }
     }
 }

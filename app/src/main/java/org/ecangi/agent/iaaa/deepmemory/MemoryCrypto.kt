@@ -65,8 +65,13 @@ object MemoryCrypto {
     fun openBackup(pass: CharArray, data: ByteArray): ByteArray {
         val h = backupHeader(data)
         require(h.iterations in 10_000..5_000_000) { "damaged backup header" }
-        val key = passphraseKey(pass, h.salt, h.iterations)
+        return openBackupWithKey(passphraseKey(pass, h.salt, h.iterations), data)
+    }
+
+    internal fun openBackupWithKey(key: SecretKey, data: ByteArray): ByteArray {
+        require(isBackup(data)) { "not an Eagle backup" }
         val n = data[24].toInt()
+        require(n in 12..16 && data.size >= 25 + n + TAG_BITS / 8) { "damaged backup nonce or ciphertext" }
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, data, 25, n))
         c.updateAAD(data, 0, 24)

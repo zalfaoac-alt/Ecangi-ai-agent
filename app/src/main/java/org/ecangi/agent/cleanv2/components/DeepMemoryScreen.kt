@@ -31,7 +31,7 @@ internal fun factLine(f: FactStore.Fact): String =
 internal fun backupStatus(folder: String?, hasPass: Boolean): String = when {
     folder == null -> backupStatus(null)
     !hasPass -> "⚠️ لا تُكتب أي نسخة قبل وضع كلمة سر للنسخة.\nNo backup is written until you set a backup passphrase."
-    else -> "تُحفظ نسخة مشفّرة (Eagle-memory.eagle) بعد كل رد في المجلد الذي اخترته.\nAn encrypted copy is written after every answer."
+    else -> "تُحفظ نسختان مشفّرتان بالتناوب (A وB) في المجلد الذي اخترته.\nEncrypted backup slots A and B alternate in your chosen folder."
 }
 
 internal fun backupStatus(folder: String?): String =
