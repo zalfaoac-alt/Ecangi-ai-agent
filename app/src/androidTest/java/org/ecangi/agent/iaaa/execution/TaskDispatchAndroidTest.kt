@@ -57,8 +57,10 @@ class TaskDispatchAndroidTest {
 
             val later = 1000 + TaskRunner.STALE_LEASE + 1
             val restarted = ExecutionStore(file) { later }
-            TaskRunner.recover(restarted, later)
-            assertEquals(Outcome.UNKNOWN, TaskRunner.advance(restarted, id, "worker-2", TaskRunner.Env(true, false, later), executor))
+            assertEquals("restart recovery holds the cut-short step", 1, TaskRunner.recover(restarted, later))
+            assertEquals(State.OUTCOME_UNKNOWN, restarted.get(id)!!.state)
+            assertEquals("nothing runs on its own after that", Outcome.NOTHING,
+                TaskRunner.advance(restarted, id, "worker-2", TaskRunner.Env(true, false, later), executor))
             assertEquals(State.OUTCOME_UNKNOWN, restarted.get(id)!!.state)
             assertEquals("the step was never entered again after the restart", 1, calls)
             assertEquals("x", effect.readText())
