@@ -48,6 +48,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     var version by remember { mutableStateOf(0) }
     val facts = remember(version) { store.all(includeTrashed = true) }
     var editing by remember { mutableStateOf<String?>(null) }
+    var factWriteFailed by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var newLine by remember { mutableStateOf("") }
     var showTrash by remember { mutableStateOf(false) }
@@ -61,8 +62,8 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     fun toast(t: String) = Toast.makeText(context, t, Toast.LENGTH_LONG).show()
     fun refresh() { version++ }
     fun factWriteApplied(saved: Boolean): Boolean {
+        factWriteFailed = !saved
         if (saved) refresh()
-        else toast("لم يُحفظ التغيير / Change not saved")
         return saved
     }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -109,7 +110,16 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("الذاكرة / Memory") },
+        title = {
+            Column {
+                Text("الذاكرة / Memory")
+                if (factWriteFailed) Text(
+                    "لم يُحفظ التغيير / Change not saved",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        },
         text = {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 Text("بطاقة التعريف — يقرؤها Eagle مع كل رسالة", style = MaterialTheme.typography.titleSmall)

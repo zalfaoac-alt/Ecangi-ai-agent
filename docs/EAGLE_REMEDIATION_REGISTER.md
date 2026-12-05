@@ -341,3 +341,9 @@ For each change, record original and implementation SHA through this file's immu
 - Guard reconciliation and manual result confirmation against the exact card snapshot under the store lock. An uncertain-effect retry clears both plan and step approval fingerprints and does not confirm anything. Guard step settlement and interrupted-step recovery by running state, position, lease, lease time, and step snapshot. Hold legacy running consequential steps without a live lease as unknown after timeout.
 - Scoped regression suite: 73/73 isolated JVM cases with four targeted regressions. Three cases also failed under the old behavior before correction. Synthetic store and controlled executor only; no real external effect was attempted.
 - This is not a durable anti-rollback fence across restoration of a valid older primary, universal cancellation of an already dispatched effect, independent confirmation of a real tool result, phone acceptance or release approval.
+
+## Batch 39: show fact-write failure in the memory dialog (EAG-011, UI evidence pending)
+
+- Parent `ef3b6d09c6c1f3c703a9334c8e70addb6666d3fe`. The memory editor kept drafts when a fact write failed, but the failure text was a transient Toast that the previous audit could not verify.
+- Show the exact bilingual failure message in the visible title area of the dialog instead. Keep the draft and persisted value unchanged on failure; only a successful fact write clears the notice. Separate backup/restore status is unchanged.
+- Two required Android checks, extended from Claude R4 `b58d7d4e`, inject a missing device key for synthetic facts. They assert the visible message, retained draft and unchanged committed record after failure, and no residual error after explicitly retrying successfully. Run on API 34/35, no skipped case accepted. No real data, transfer, or release approval.

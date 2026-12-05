@@ -33,6 +33,11 @@ ANDROID_REQUIRED.add(("org.ecangi.agent.iaaa.photos.PhotoDestinationAndroidTest"
 STATES = {"failure": "failures", "error": "errors", "skipped": "skipped"}
 
 
+ANDROID_REQUIRED.update({
+    ("org.ecangi.agent.e2e.DeepMemoryFailedWriteTest", "failedEditKeepsDraftOpenAndStoredTruthUnchanged"),
+    ("org.ecangi.agent.e2e.DeepMemoryFailedWriteTest", "sameEditSucceedsOnceKeyIsBack"),
+})
+
 def read_result(root):
     cases, issues = {}, []
     for path in sorted(root.rglob("TEST-*.xml")):
