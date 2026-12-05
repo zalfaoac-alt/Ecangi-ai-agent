@@ -85,7 +85,7 @@ fun CleanChatScreen() {
     val approvals = remember { SessionToolApproval({ org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) }) { args -> forgetPreview(memory, args) } }
     val pending by approvals.pending.collectAsState()
     val ttsManager = remember(context) { TtsManager(context) }
-    val outputMuted by ttsManager.outputMuted.collectAsState()
+    val outputMuted by ttsManager.outputMuted.collectAsState(); val voicePlaying by ttsManager.playing.collectAsState()
     DisposableEffect(ttsManager) { onDispose { stopController.stopAll(); TemporaryChat.clear(context); ttsManager.shutdown() } }
     var temporaryId by remember { mutableStateOf<String?>(null) }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
@@ -239,8 +239,8 @@ fun CleanChatScreen() {
         Column(Modifier.fillMaxSize().padding(padding)) {
             liveJournal?.let { journal -> LiveWorkspacePanel(journal.events.collectAsState().value, approvalDialogOpen = pending != null) }
             ChatThreadNavigation(currentSessionId, messages, busy, modifier = Modifier.weight(1f), approvalDialogOpen = pending != null,
-                accessory = { if (!showHome) ApprovedAvatarPortrait(listening = voiceActive, portraitSize = 42.dp, canSwitch = false) },
-                emptyContent = { ChatEmptyState(toggleTalk, { input = it }, voiceActive, talk.active, pending != null, showSavedTasks = TemporaryChat.saved(currentSessionId, temporaryId)) { tile ->
+                accessory = { if (!showHome) ApprovedAvatarPortrait(listening = voiceActive, playing = voicePlaying && !outputMuted, portraitSize = 42.dp, canSwitch = false) },
+                emptyContent = { ChatEmptyState(toggleTalk, { input = it }, voiceActive, talk.active, pending != null, playing = voicePlaying && !outputMuted, showSavedTasks = TemporaryChat.saved(currentSessionId, temporaryId)) { tile ->
                     PhotoWorkspacePanel(tile, approvalDialogOpen = pending != null, asTile = true)
                 } }, footer = {
                     if (busy) Text("Thinking...", color = MaterialTheme.colorScheme.primary)

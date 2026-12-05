@@ -20,4 +20,5 @@
     <string name="eagle_screen_activity_tap">Eagle is tapping in the open app</string>
     <string name="eagle_screen_activity_type">Eagle is typing in the open app</string>
     <string name="eagle_screen_activity_recent">Recent Eagle activity, not a success confirmation</string>
+    <string name="eagle_visual_speaking">Eagle is speaking…</string>
 </resources>

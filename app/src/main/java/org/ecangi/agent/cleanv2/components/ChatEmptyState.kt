@@ -38,7 +38,7 @@ internal fun homeTileColumnCount(contentWidthDp: Float, fontScale: Float): Int =
 @Composable
 internal fun ChatEmptyState(
     onTalk: () -> Unit, onDraft: (String) -> Unit, listening: Boolean, talking: Boolean,
-    approvalOpen: Boolean, showSavedTasks: Boolean, photo: @Composable (Modifier) -> Unit
+    approvalOpen: Boolean, playing: Boolean, showSavedTasks: Boolean, photo: @Composable (Modifier) -> Unit
 ) {
     var tasksOpen by androidx.compose.runtime.remember(approvalOpen) { androidx.compose.runtime.mutableStateOf(false) }
     if (tasksOpen && !approvalOpen) LongTasksDialog { tasksOpen = false }
@@ -62,11 +62,12 @@ internal fun ChatEmptyState(
                     tint = EaglePalette.Ink, modifier = Modifier.size(41.dp))
             }
         }
-        ApprovedAvatarPortrait(Modifier.align(Alignment.CenterEnd), listening = listening)
+        ApprovedAvatarPortrait(Modifier.align(Alignment.CenterEnd), listening = listening, playing = playing)
         }
-        Text(stringResource(if (listening) R.string.eagle_visual_listening
+        Text(stringResource(if (playing) R.string.eagle_visual_speaking
+            else if (listening) R.string.eagle_visual_listening
             else if (talking) R.string.eagle_visual_voice_active else R.string.eagle_visual_idle),
-            color = if (listening) EaglePalette.Cyan else EaglePalette.Subtle,
+            color = if (playing || listening) EaglePalette.Cyan else EaglePalette.Subtle,
             style = MaterialTheme.typography.titleMedium)
         val fontScale = LocalDensity.current.fontScale
         BoxWithConstraints(Modifier.fillMaxWidth()) {

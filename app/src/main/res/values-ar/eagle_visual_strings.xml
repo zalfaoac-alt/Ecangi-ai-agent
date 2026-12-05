@@ -20,4 +20,5 @@
     <string name="eagle_screen_activity_tap">إيجل يلمس عنصرًا في التطبيق المفتوح</string>
     <string name="eagle_screen_activity_type">إيجل يكتب في التطبيق المفتوح</string>
     <string name="eagle_screen_activity_recent">نشاط حديث لإيجل، وليس تأكيدًا للنجاح</string>
+    <string name="eagle_visual_speaking">إيجل يتكلم…</string>
 </resources>

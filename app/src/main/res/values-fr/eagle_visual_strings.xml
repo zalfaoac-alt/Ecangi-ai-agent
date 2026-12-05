@@ -20,4 +20,5 @@
     <string name="eagle_screen_activity_tap">Eagle touche un élément dans l’application ouverte</string>
     <string name="eagle_screen_activity_type">Eagle saisit du texte dans l’application ouverte</string>
     <string name="eagle_screen_activity_recent">Activité récente d’Eagle, sans confirmation de réussite</string>
+    <string name="eagle_visual_speaking">Eagle parle…</string>
 </resources>

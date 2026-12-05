@@ -27,6 +27,8 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
 
     private val main = Handler(Looper.getMainLooper())
     private val state = ReadAloudState()
+    val playing = state.playing
+    private var pieceId = ""
     private var completion: ((Boolean) -> Unit)? = null
     private var started: (() -> Unit)? = null
     @Volatile private var isReady = false
@@ -37,7 +39,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     private var failures = 0
     private var turn = ""
     var paused = false; private set
-    private val watchdog = Runnable { pieceEnded(current(), failed = true) }
+    private val watchdog = Runnable { pieceEnded(pieceId, failed = true) }
     private var closed = false
     private val unregisterOutput = output.registerStop(::stop)
 
@@ -49,14 +51,16 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         if (status != TextToSpeech.SUCCESS) { failedToStart(); return }
         val listener = tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String) { main.post {
-                if (!closed && !outputMuted.value && !paused && state.activeId == turn && utteranceId == current()) {
+                if (!closed && !outputMuted.value && !paused && state.activeId == turn && state.startedPlaying(utteranceId)) {
                     val callback = started; started = null; callback?.invoke()
                 }
             } }
             override fun onDone(utteranceId: String) { main.post { pieceEnded(utteranceId, failed = false) } }
             @Deprecated("old engines") override fun onError(utteranceId: String) { main.post { pieceEnded(utteranceId, failed = true) } }
             override fun onError(utteranceId: String, errorCode: Int) { main.post { pieceEnded(utteranceId, failed = true) } }
-            override fun onStop(utteranceId: String, interrupted: Boolean) = Unit
+            override fun onStop(utteranceId: String, interrupted: Boolean) { main.post {
+                if (utteranceId == pieceId) state.clearPlayback()
+            } }
         })
         if (listener == TextToSpeech.ERROR) { failedToStart(); return }
         val arabic = tts.setLanguage(Locale("ar"))
@@ -79,7 +83,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     fun speak(text: String, onStart: () -> Unit = {}, onFinished: (Boolean) -> Unit = {}) {
         if (closed) { onFinished(true); return }
         if (outputMuted.value) { onFinished(false); return }  // intentionally silent, not an engine error
-        main.removeCallbacks(watchdog); tts.stop()
+        state.clearPlayback(); main.removeCallbacks(watchdog); tts.stop()
         completion?.let { previous -> completion = null; previous(false) }   // the earlier turn is told it ended
         turn = state.begin(); completion = onFinished; started = onStart
         val max = runCatching { TextToSpeech.getMaxSpeechInputLength() }.getOrDefault(4000)
@@ -89,19 +93,18 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         if (initialised) play()   // otherwise initialize() starts it
     }
 
-    private fun current() = "$turn#$index"
-
     private fun play() {
         if (outputMuted.value || closed) { stop(); return }
         if (paused || index >= queue.size) { if (!paused) end(failures > 0 && failures == queue.size); return }
         val p = queue[index]
         voiceFor(p.lang)
+        pieceId = state.queuedPiece(turn)
         main.removeCallbacks(watchdog); main.postDelayed(watchdog, deadline(p.text))
-        if (tts.speak(p.text, TextToSpeech.QUEUE_FLUSH, null, current()) == TextToSpeech.ERROR) pieceEnded(current(), failed = true)
+        if (tts.speak(p.text, TextToSpeech.QUEUE_FLUSH, null, pieceId) == TextToSpeech.ERROR) pieceEnded(pieceId, failed = true)
     }
 
     private fun pieceEnded(id: String, failed: Boolean) {
-        if (id != current() || state.activeId != turn || paused || outputMuted.value || closed) return   // an old piece, a stopped turn, or paused
+        if (id != pieceId || state.activeId != turn || paused || outputMuted.value || closed) return   // an old piece, a stopped turn, or paused
         main.removeCallbacks(watchdog)
         if (failed && !retried) { retried = true; play(); return }          // one more try for this piece
         if (failed) { failures++; VoiceMetrics.add(app, VoiceMetrics.Kind.TTS_SEGMENT_FAILED) }
@@ -117,7 +120,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     }
 
     /** Pause keeps the place in the answer; resume continues from the piece that was playing. */
-    fun pause() { if (state.activeId == turn && !paused) { paused = true; main.removeCallbacks(watchdog); tts.stop() } }
+    fun pause() { if (state.activeId == turn && !paused) { paused = true; state.clearPlayback(); main.removeCallbacks(watchdog); tts.stop() } }
     fun resume() { if (paused && state.activeId == turn) { paused = false; retried = false; play() } }
 
     fun stop() {
