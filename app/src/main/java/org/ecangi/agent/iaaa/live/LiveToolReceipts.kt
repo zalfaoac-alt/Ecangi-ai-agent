@@ -2,14 +2,12 @@ package org.ecangi.agent.iaaa.live
 
 import org.json.JSONObject
 import org.ecangi.agent.iaaa.photos.PhotoMoveReceipt
-import org.ecangi.agent.iaaa.photos.PhotoLogic
-import org.ecangi.agent.iaaa.photos.PhotoTools
 import org.json.JSONTokener
 import java.net.URI
 import java.util.Locale
 
 /** Only bounded, local presentation data; not a second copy of arguments, content or tool output. */
-internal data class LiveReceiptTarget(val name: String? = null, val format: String? = null, val count: Int? = null)
+internal data class LiveReceiptTarget(val name: String? = null, val format: String? = null, val count: Int? = null, val identity: String? = null)
 
 internal object LiveToolReceipts {
     private val safeLeaf = Regex("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} ._-]{0,84}")
@@ -26,9 +24,8 @@ internal object LiveToolReceipts {
             ?.let { LiveReceiptTarget(name = it) }
         LiveTool.CREATE_DOCUMENT -> args?.string("format")?.takeIf(formats::contains)?.let { LiveReceiptTarget(format = it) }
         LiveTool.READ_WEB_PAGE -> null
-        LiveTool.MOVE_PHOTOS -> args?.let { input ->
-            val count = runCatching { PhotoTools.ids(input).size }.getOrNull() ?: return@let null
-            PhotoLogic.safeAlbum(input.optString("album"))?.let { LiveReceiptTarget(name = it, count = count) }
+        LiveTool.MOVE_PHOTOS -> PhotoMoveReceipt.request(args)?.let {
+            LiveReceiptTarget(name = it.album, count = it.ids.size, identity = it.identity)
         }
     }
 
@@ -166,7 +163,8 @@ internal object LiveToolReceipts {
     private fun photosMoved(receipt: JSONObject, target: LiveReceiptTarget?): Decision {
         val batch = PhotoMoveReceipt.parse(receipt) ?: return missing()
         val expected = target ?: return missing()
-        if (expected.count != batch.requested || expected.name != receipt.string("album")) return missing()
+        if (expected.count != batch.requested || expected.name != receipt.string("album") ||
+            expected.identity == null || expected.identity != receipt.string("requested_ids_sha256")) return missing()
         if (batch.moved + batch.alreadyThere == 0)
             return Decision(LivePhase.UNVERIFIED, reason = LiveReason.OUTCOME_UNKNOWN)
         val evidence = LiveEvidence(LiveEvidenceKind.PHOTO_DESTINATION, movedItems = batch.moved,

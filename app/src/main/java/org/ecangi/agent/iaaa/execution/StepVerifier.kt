@@ -43,7 +43,7 @@ object StepVerifier {
                     Verdict(Status.EXECUTED, "local schedule recorded; requested arguments and delivery not independently verified")
                 else -> Verdict(Status.UNCONFIRMED, "the requested schedule change was not confirmed on disk")
             }
-            "photos_move" -> photoMove(json)
+            "photos_move" -> photoMove(json, arguments)
             "create_document" -> if (proves(tool, json)) ok("document saved and checked")
                 else Verdict(false, "no confirmation of a saved and verified document")
             else -> when {
@@ -80,14 +80,22 @@ object StepVerifier {
         }
     }
 
-    private fun photoMove(json: JSONObject?): Verdict {
-        if (json?.has("error") == true || json?.opt("ok") == false)
+    private fun photoMove(json: JSONObject?, arguments: JSONObject?): Verdict {
+        val receipt = json ?: return Verdict(Status.UNCONFIRMED, "no per-item destination readback")
+        if (receipt.has("error") || receipt.opt("ok") == false)
             return Verdict(false, "the move tool reported an error")
-        val result = PhotoMoveReceipt.parse(json)
+        val result = PhotoMoveReceipt.parse(receipt)
             ?: return Verdict(Status.UNCONFIRMED, "no per-item destination readback")
+        if (arguments != null) {
+            val request = PhotoMoveReceipt.request(arguments)
+            if (request == null || request.ids.size != result.requested || request.album != receipt.opt("album") ||
+                request.identity != receipt.opt("requested_ids_sha256"))
+                return Verdict(Status.UNCONFIRMED, "read-back does not match the requested photos and destination")
+        }
         val checked = result.moved + result.alreadyThere
         return when {
-            checked == result.requested -> ok("all destination locations read back")
+            checked == result.requested && arguments != null -> ok("all requested photo locations read back in the named destination")
+            checked == result.requested -> Verdict(Status.EXECUTED, "destination read-back reported; the original photo request was not independently matched")
             checked > 0 -> Verdict(Status.PARTIAL, "only $checked of ${result.requested} confirmed in destination")
             else -> Verdict(Status.UNCONFIRMED, "destination is not confirmed")
         }

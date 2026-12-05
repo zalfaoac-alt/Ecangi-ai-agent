@@ -116,12 +116,14 @@ class LiveToolReceiptsTest {
     @Test fun photosNeedDestinationReadBackOfTheIntendedBatchBeforeVerified() {
         val target = LiveToolReceipts.target(LiveTool.MOVE_PHOTOS,
             JSONObject().put("album", "Selected").put("ids", JSONArray(listOf(1, 2, 3))))
-        val result = JSONObject().put("album", "Selected").put("moved", 1).put("already_at_destination", 1)
-            .put("unconfirmed", 1).put("requested", 3).put("destination_read_back", true)
+        val receipt = org.ecangi.agent.iaaa.photos.PhotoMoveReceipt.Batch(3, 1, 1, 1)
+        val result = JSONObject(receipt.json("Selected", listOf(1, 2, 3)))
         assertEquals(LivePhase.OBSERVED, parsed(LiveTool.MOVE_PHOTOS, result, target).phase)
         assertEquals(1, parsed(LiveTool.MOVE_PHOTOS, result, target).evidence?.movedItems)
         val complete = result.put("moved", 2).put("unconfirmed", 0)
         assertEquals(LivePhase.VERIFIED, parsed(LiveTool.MOVE_PHOTOS, complete, target).phase)
+        val different = JSONObject(org.ecangi.agent.iaaa.photos.PhotoMoveReceipt.Batch(3, 2, 1, 0).json("Selected", listOf(1, 2, 4)))
+        assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.MOVE_PHOTOS, different, target).phase)
         assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.MOVE_PHOTOS, complete.put("album", "Other"), target).phase)
     }
 }

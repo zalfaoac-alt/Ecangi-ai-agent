@@ -27,6 +27,9 @@ ANDROID_REQUIRED = {
     }.items()
     for method in methods
 }
+ANDROID_REQUIRED.add(("org.ecangi.agent.iaaa.photos.PhotoDestinationAndroidTest",
+                      "exactMediaUriReflectsARealMovedFileAndNoOpDoesNotCountAsMove"))
+
 STATES = {"failure": "failures", "error": "errors", "skipped": "skipped"}
 
 

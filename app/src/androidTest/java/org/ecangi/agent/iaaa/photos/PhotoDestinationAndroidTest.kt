@@ -8,6 +8,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.execution.StepVerifier
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,6 +56,12 @@ class PhotoDestinationAndroidTest {
             assertArrayEquals(original, requireNotNull(resolver.openInputStream(uri)).use { it.readBytes() })
             val already = requireNotNull(lib.move(listOf(ContentUris.parseId(uri)), "$root-verified"))
             assertEquals(PhotoMoveReceipt.Batch(1, 0, 1, 0), already)
+            val id = ContentUris.parseId(uri)
+            val receipt = already.json("$root-verified", listOf(id))
+            val request = JSONObject().put("album", "$root-verified").put("ids", JSONArray(listOf(id)))
+            assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_move", true, receipt, request).status)
+            request.put("ids", JSONArray(listOf(id + 1)))
+            assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("photos_move", true, receipt, request).status)
         } finally { resolver.delete(uri, null, null) }
     }
 }

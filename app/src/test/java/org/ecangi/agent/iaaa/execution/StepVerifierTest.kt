@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.execution
 
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.junit.Assert.*
+import org.json.JSONObject
 import org.junit.Test
 
 class StepVerifierTest {
@@ -63,13 +64,30 @@ class StepVerifierTest {
     @Test fun legacyPhotoMoveCountsAloneAreNotVerification() {
         assertFalse(StepVerifier.verify("photos_move", true, """{"moved":100,"requested":100}""").verified)
         assertFalse(StepVerifier.verify("photos_move", true, """{"moved":0,"already_at_destination":0,"unconfirmed":3,"requested":3,"destination_read_back":true}""").ok)
-        assertTrue(StepVerifier.verify("photos_move", true, """{"moved":0,"already_at_destination":3,"unconfirmed":0,"requested":3,"destination_read_back":true}""").verified)
+        assertEquals(StepVerifier.Status.EXECUTED, StepVerifier.verify("photos_move", true, """{"moved":0,"already_at_destination":3,"unconfirmed":0,"requested":3,"destination_read_back":true}""").status)
     }
 
     @Test fun oneOfAHundredIsPartialNotVerified() {
         val v = StepVerifier.verify("photos_move", true, """{"moved":1,"already_at_destination":0,"unconfirmed":99,"requested":100,"destination_read_back":true,"album":"Trip"}""")
         assertEquals(StepVerifier.Status.PARTIAL, v.status); assertFalse(v.verified); assertTrue(v.reason.contains("1 of 100"))
-        assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_move", true, """{"moved":100,"already_at_destination":0,"unconfirmed":0,"requested":100,"destination_read_back":true}""").status)
+        assertEquals(StepVerifier.Status.EXECUTED, StepVerifier.verify("photos_move", true, """{"moved":100,"already_at_destination":0,"unconfirmed":0,"requested":100,"destination_read_back":true}""").status)
         assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_copy", true, """{"copied":3}""").status)
+    }
+    @Test fun samePhotoCountCannotVerifyDifferentPhotosOrDestination() {
+        val args = JSONObject("""{"ids":[91,92],"album":"Fixture"}""")
+        val receipt = org.ecangi.agent.iaaa.photos.PhotoMoveReceipt.Batch(2, 2, 0, 0)
+        fun bound(album: String, idList: String): String {
+            val expected = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(idList.toByteArray()).joinToString("") { "%02x".format(it) }
+            return JSONObject(receipt.json(album)).put("requested_ids_sha256", expected).toString()
+        }
+        assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("photos_move", true,
+            receipt.json("Fixture"), args).status)
+        assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("photos_move", true,
+            bound("Fixture", "91,93"), args).status)
+        assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("photos_move", true,
+            bound("Another", "91,92"), args).status)
+        assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_move", true,
+            bound("Fixture", "91,92"), args).status)
     }
 }

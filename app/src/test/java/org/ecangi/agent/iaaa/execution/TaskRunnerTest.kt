@@ -28,6 +28,12 @@ class TaskRunnerTest {
         val t = store.create("goal", "owner words", tools.map(::step))
         store.apply(t.id, TaskMachine.Event.QUEUE); return t.id
     }
+    private fun photoQueued(count: Int, vararg following: String): String {
+        val args = """{"ids":[${(1..count).joinToString(",")}],"album":"Trip"}"""
+        val t = store.create("goal", "owner words", listOf(step("photos_move").copy(args = args)) + following.map(::step))
+        store.apply(t.id, TaskMachine.Event.QUEUE)
+        return t.id
+    }
     private val searchOk = true to """{"results":[{"url":"https://a.b"}]}"""
     private fun saved(name: String, content: String = "Test content"): Pair<Boolean, String> {
         val bytes = content.toByteArray(Charsets.UTF_8)
@@ -262,10 +268,10 @@ class TaskRunnerTest {
 
     /** Re-audit R-T5-04: a partial step stays PARTIAL in the store and report, and the task does not complete. */
     @Test fun aPartialStepIsKeptAsPartial() = runBlocking {
-        val id = queued("photos_move")
+        val id = photoQueued(3)
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
         assertTrue(TaskRunner.approve(store, id, now = 5))
-        val out = TaskRunner.advance(store, id, "w", present, exec(true to PhotoMoveReceipt.Batch(3, 1, 0, 2).json("Trip")))
+        val out = TaskRunner.advance(store, id, "w", present, exec(true to PhotoMoveReceipt.Batch(3, 1, 0, 2).json("Trip", (1L..3L).toList())))
         val t = store.get(id)!!
         assertEquals(ExecutionStore.StepState.PARTIAL, t.steps[0].state); assertEquals(false, t.steps[0].verified)
         assertEquals(Outcome.FAILED, out); assertTrue(StepVerifier.report(t).contains("◐ 1."))
@@ -273,10 +279,10 @@ class TaskRunnerTest {
 
     /** PR #8 A-05: after a partial step nothing further runs. */
     @Test fun nothingRunsAfterAPartialStep() = runBlocking {
-        val id = queued("photos_move", "web_search")
+        val id = photoQueued(5, "web_search")
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
         assertTrue(TaskRunner.approve(store, id, now = 5))
-        assertEquals(Outcome.FAILED, TaskRunner.advance(store, id, "w", present, exec(true to PhotoMoveReceipt.Batch(5, 2, 0, 3).json("Trip"))))
+        assertEquals(Outcome.FAILED, TaskRunner.advance(store, id, "w", present, exec(true to PhotoMoveReceipt.Batch(5, 2, 0, 3).json("Trip", (1L..5L).toList()))))
         assertEquals(ExecutionStore.StepState.PARTIAL, store.get(id)!!.steps[0].state)
         assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "w", present, exec(searchOk)))
         assertEquals(ExecutionStore.StepState.PENDING, store.get(id)!!.steps[1].state)
