@@ -399,3 +399,15 @@ For each change, record original and implementation SHA through this file's immu
 - Defect found by the emulator, fixed: the test reset rule cleared chat history by deleting files (run 47544636884: 37 failures per API). No production path resets memory that way.
 - Evidence: JVM [47545395852](https://github.com/zalfaoac-alt/Ecangi-ai-agent/actions/runs/47545395852) 0 failures; emulator [47545395968](https://github.com/zalfaoac-alt/Ecangi-ai-agent/actions/runs/47545395968) Android 14 52/52 and Android 15 52/52, including `EagleVaultDeviceTest` (real database holds no readable text in db/journal/wal/shm, chat saved in the vault, real migration with the Keystore key) and `BackupExtrasDeviceTest`.
 - Still separate: owner phone test of the first start after update (migration of real data), and of a backup made on one phone restored on another. The renamed `.migrated-…` files are kept until that phone check passes.
+
+## Batch C-03 (Claude): independent review of batches C-01 and C-02
+
+Re-read the full production diff (087b11a2..HEAD, 20 files) as a reviewer; each finding has a regression test.
+1. Corrupt vault database was deleted by Android's default handler (total silent memory loss). Fixed: non-SQLite file moved aside before opening; corruption found while opening moved aside by the handler and the open retried once; bytes always kept. The first fix closed the database inside the handler and broke the open; its own emulator test caught it (run 47547587721). Two emulator tests now cover both paths.
+2. Usage ledger, once sealed, could throw to the usage card when the key is unavailable (app crash). Fixed: shown as no count, reported incomplete, write over the record still refused.
+3. A damaged source ledger silently stopped every later backup. Fixed: that section is left out and marked; the rest is backed up.
+4. Saved notes entered the automatic context without the secret gate facts pass. Fixed: secrets never enter; sensitive notes only when relevant, as for facts.
+5. Restore message wrongly mentioned a held checkpoint when only ledgers and settings failed. Fixed.
+Checked and found sound: single-process app (no cross-process database use), backup callers catch failures, no production path resets memory by deleting files, task/schedule/stop/fence state untouched.
+
+Evidence on head `2b59451c`: emulator [47551011422](https://github.com/zalfaoac-alt/Ecangi-ai-agent/actions/runs/47551011422) Android 14 54/54, Android 15 54/54; JVM 1,379 / 0. Earlier runs on `e80dce1d` (4 runs, 8 jobs): 4 jobs clean, 1 dependency-download failure before tests (the emulator workflow now uses the approved CI mirror), 3 jobs with one different UI test failing each: LiveWorkspace (root cause found and fixed on fix/remediation-claude-approvals, not on this branch), PersistentTaskVisibility (task store, untouched here), DeepMemoryFailedWrite 1 of 7 (cause not proven; the test now logs the full UI tree if it fails again). The vault and backup device tests passed in every job that ran tests.
