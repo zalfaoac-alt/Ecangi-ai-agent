@@ -27,7 +27,46 @@ on:
 permissions:
   contents: read
 jobs:
+  dependency-preflight:
+    name: Prepare shared Android dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore shared Gradle modules
+        id: modules
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/eagle-remediation-deps
+          key: "eagle-remediation-modules-v1-${{ runner.os }}-${{ runner.arch }}-jdk17-gradle8.9-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', '**/gradle.properties', '**/libs.versions.toml', '**/gradle.lockfile', '**/verification-metadata.xml', '**/dependency-locks/*.lockfile') }}"
+      - uses: actions/setup-java@v4
+        if: steps.modules.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.modules.outputs.cache-hit != 'true'
+        with:
+          gradle-version: "8.9"
+          cache-read-only: true
+      - name: Compile instrumentation APK to populate Gradle modules
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: |
+          gradle --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+          shared="$RUNNER_TEMP/eagle-remediation-deps"
+          mkdir -p "$shared"
+          cp -a "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2" "$shared/"
+          find "$shared/modules-2" -type f \( -name '*.lock' -o -name gc.properties \) -delete
+          test -d "$shared/modules-2/files-2.1"
+      - name: Save resolved modules for both emulator jobs
+        if: steps.modules.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/eagle-remediation-deps
+          key: ${{ steps.modules.outputs.cache-primary-key }}
+
   native-acceptance:
+    needs: dependency-preflight
     name: Remediation acceptance API ${{ matrix.api }}
     strategy:
       fail-fast: false
@@ -44,6 +83,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Restore shared Gradle modules
+        id: modules
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/eagle-remediation-deps
+          key: "eagle-remediation-modules-v1-${{ runner.os }}-${{ runner.arch }}-jdk17-gradle8.9-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', '**/gradle.properties', '**/libs.versions.toml', '**/gradle.lockfile', '**/verification-metadata.xml', '**/dependency-locks/*.lockfile') }}"
+      - name: Require the shared dependency cache
+        run: |
+          shared="$RUNNER_TEMP/eagle-remediation-deps"
+          test -d "$shared/modules-2/files-2.1"
+          echo "GRADLE_RO_DEP_CACHE=$shared" >> "$GITHUB_ENV"
       - name: Grant KVM access
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
