@@ -80,3 +80,6 @@ jobs:
             exit 1
           fi
           echo "OK: test count = $COUNT (>= baseline 44)"
+
+      - name: Check 4 — keep Android platform backups disabled
+        run: python3 .github/scripts/check-private-backup-policy.py
