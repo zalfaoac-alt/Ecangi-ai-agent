@@ -76,10 +76,15 @@ object ChatTurn {
         return ScreenPolicy.stoppable {
             val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(
                 ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty())
-            kotlinx.coroutines.withContext(owner) { runTurn(context, memory, approvals, prepare(), previous) }
+            kotlinx.coroutines.withContext(owner) {
+                val prepared = prepare()
+                runTurn(context, memory, approvals, prepared, previous).also {
+                    if (!ScreenPolicy.stopped.get() && kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null)
+                        org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prepared, previous, it)
+                }
+            }
         }
     }
-        .also { if (kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null) org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prompt, previous, it) }
 
     private suspend fun runTurn(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String, previous: List<ChatMessage>): AgentAnswer {
         val question = ActionPolicy.userQuestion(prompt)

@@ -2,7 +2,7 @@ name: EAGLE Remediation Android Checks
 on:
   push:
     branches: ["phase8/remediation-dot"]
-    paths: [".github/workflows/eagle-remediation-emulator.yml"]
+    paths: [".github/workflows/eagle-remediation-emulator.yml", "app/src/main/java/org/ecangi/agent/cleanv2/ChatTurn.kt"]
   workflow_dispatch:
 permissions:
   contents: read

@@ -270,3 +270,8 @@ For each change, record original and implementation SHA through this file's immu
 - Adds Android 14/15 runs on standard hosted runners, for this remediation workflow's push and deliberate manual runs. Existing full-suite workflows and acceptance assertions are unchanged.
 - The selected tests cover the rendered production chat input, already-stopped attachment preparation, intercepted alarm intents and unchanged file/approval acceptance. Guest airplane mode and disabled Wi-Fi are checked; the test suite receives no provider credentials. Test APKs are built at the same source commit by the instrumentation job, not asserted to be identical to the standalone artifact.
 - Results must be read from the exact Android workflow and XML. No live phone or production release acceptance follows from this workflow.
+
+## Batch 27: preserve post-turn processing inside Stop scope
+
+- Full CI 47516249165 on Batch 25 caught a dangling Kotlin post-turn expression after refactoring; exact head did not compile. Move that existing hook inside the bounded request, keep the actual prepared prompt, skip it in temporary or stopped sessions. The hook still runs on ordinary successful turns.
+- This restarts the scoped Android checks through a relevant source-path trigger. Require the exact build and focused Android results; local policy tests alone are not sufficient.
