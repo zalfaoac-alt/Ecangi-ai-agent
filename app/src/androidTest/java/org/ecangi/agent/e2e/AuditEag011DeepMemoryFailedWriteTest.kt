@@ -12,9 +12,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.By
-import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withText
+import org.hamcrest.Matchers.containsString
 import org.ecangi.agent.cleanv2.components.DeepMemoryScreen
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
@@ -59,9 +62,17 @@ class AuditEag011DeepMemoryFailedWriteTest : InstrumentationBase() {
         compose.onNode(hasSetTextAction() and hasText(edited)).assertIsDisplayed()
         compose.onNodeWithText("حفظ / Save").assertIsDisplayed()
         // 2) the owner is told it was not saved
-        assertTrue("toast must say the change was not saved",
-            UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-                .wait(Until.hasObject(By.textContains("Change not saved")), 8_000))
+        // Toast lives in a platform popup window: find it there (poll up to 8 s).
+        val deadline = System.currentTimeMillis() + 8_000
+        var toastShown = false
+        while (!toastShown && System.currentTimeMillis() < deadline) {
+            toastShown = runCatching {
+                onView(withText(containsString("Change not saved"))).inRoot(isPlatformPopup())
+                    .check(matches(isDisplayed()))
+            }.isSuccess
+            if (!toastShown) Thread.sleep(200)
+        }
+        assertTrue("toast must say the change was not saved", toastShown)
         // 3) stored truth is unchanged (memory and cache)
         val truth = DeepMemory.facts(app).all(includeTrashed = true).first { it.id == seed!!.id }
         assertEquals(original, truth.text)
