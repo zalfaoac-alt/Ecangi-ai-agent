@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -45,7 +46,14 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
     private val sample = "Local execution acceptance sample.\nمحتوى اختبار محلي\n"
 
     private fun awaitText(text: String) {
-        compose.waitUntil(45_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        try {
+            compose.waitUntil(45_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: Throwable) {
+            // Diagnosis only: print what is on screen when the wait gives up. Timeout and pass criteria unchanged.
+            android.util.Log.e("LIVE_DIAG", "still waiting for: $text")
+            compose.onRoot().printToLog("LIVE_DIAG")
+            throw e
+        }
     }
 
     private fun nextOutput(output: File): File =
