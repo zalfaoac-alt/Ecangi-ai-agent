@@ -482,6 +482,29 @@ class IAAACoreTest {
         assertEquals("UNKNOWN_TOOL", output.toolResults.first().output)
     }
 
+    @Test fun anIsolatedRunDoesNotOfferOrRunAnEnabledPersistentModule() = runBlocking {
+        val folder = java.nio.file.Files.createTempDirectory("core-temporary").toFile()
+        try {
+            val registry = org.ecangi.agent.iaaa.modules.ModuleRegistry(
+                folder.resolve("state.json"), org.ecangi.agent.iaaa.modules.ModuleAuditLog(folder.resolve("audit.jsonl")))
+            val module = ModuleForCoreTest()
+            registry.register(module)
+            assertTrue(registry.setEnabled(module.id, true))
+            var rounds = 0
+            val provider = object : LLMProvider {
+                override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                    assertFalse(tools.toString().contains("module_example"))
+                    return if (rounds++ == 0) ModelTurn(null, listOf(NativeToolCall("isolated", "module_example", "{}")))
+                    else ModelTurn("done")
+                }
+            }
+            val output = NativeToolOrchestrator(provider, listOf(arithmetic),
+                mapOf("arithmetic" to ToolPermission.READ_ONLY), moduleRegistry = registry, allowModules = false).run("test")
+            assertEquals(0, module.executed)
+            assertEquals("UNKNOWN_TOOL", output.toolResults.first().output)
+        } finally { folder.deleteRecursively() }
+    }
+
     @Test fun moduleOwnedHighImpactToolsRemainApprovalGated() = runBlocking {
         val folder = java.nio.file.Files.createTempDirectory("core-approval").toFile()
         val registry = org.ecangi.agent.iaaa.modules.ModuleRegistry(

@@ -79,26 +79,28 @@ object ChatTurn {
             savedProvenance(question, previous)?.let { return it }
         val arithmetic = ArithmeticNativeTool()
         val web = WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() })
-        val read = ReadFileNativeTool(context)
-        val save = SaveToFileNativeTool(context)
-        val remember = RememberNativeTool(memory)
-        val recall = RecallNativeTool(memory)
-        val forget = ForgetNativeTool(memory)
-        val readDoc = FilePickerHelper.documentTool(context)
+        val temporary = kotlin.coroutines.coroutineContext[TemporaryChat.Key] != null
+        val ledger = if (temporary) TemporaryChat.ledger(context) else SourceLedger(context.filesDir)
+        val readWeb = ModelProviderFactory.createReadWebTool(ledger)
         val clock = ClockNativeTool()
-        val readWeb = ModelProviderFactory.createReadWebTool(SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext)))
-        val tools = listOf(arithmetic, web, readWeb, read, save, remember, recall, forget, readDoc, clock)
-        val registry = ModuleRegistry.forApp(context)
-        val system = org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(ActionPolicy.userQuestion(prompt), org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context), org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, DeepAnalysis.systemFor(ActionPolicy.userQuestion(prompt), systemMessages(
-            (tools + registry.enabledTools().map { it.tool }).map { it.definition.name to it.definition.description },
-            registry.rows.value.filter { it.enabled }.map { it.name },
-            java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id))))
+        val individual = listOf(arithmetic, web, readWeb)
+        val tools = if (temporary) (individual + clock).filter { TemporaryChat.permitsTool(it.definition.name) }
+            else individual + listOf(ReadFileNativeTool(context), SaveToFileNativeTool(context), RememberNativeTool(memory),
+                RecallNativeTool(memory), ForgetNativeTool(memory), FilePickerHelper.documentTool(context), clock)
+        val registry = if (temporary) null else ModuleRegistry.forApp(context)
+        val base = DeepAnalysis.systemFor(question, systemMessages(
+            (tools + registry?.enabledTools().orEmpty().map { it.tool }).map { it.definition.name to it.definition.description },
+            registry?.rows?.value.orEmpty().filter { it.enabled }.map { it.name },
+            java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id))
+        val system = if (temporary) org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, emptyList(), base)
+            else org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context),
+                org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base))
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
         // A new request never lifts the owner's Stop: only «فعّل الخدمة» or a long press on ▶ does (EnableService).
         if (DeepAnalysis.isDeep(question) && !prompt.startsWith("User question: ")) {
             val deep = try { DeepResearchEngine(provider, web, readWeb, preferOriginal = ::preferOriginal,
-                exa = ExaPages({ GroqKeyStore(context, "exa").read() }, SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext)))).run(question, system) }
+                exa = ExaPages({ GroqKeyStore(context, "exa").read() }, ledger)).run(question, system) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             if (deep != null) {
                 SelfObservation.observe(improvementLog, question, deep, observedResearchShare(deep, question), prompt)
@@ -111,20 +113,21 @@ object ChatTurn {
             mapOf(
                 arithmetic.definition.name to ToolPermission.READ_ONLY,
                 web.definition.name to ToolPermission.READ_ONLY,
-                read.definition.name to ToolPermission.READ_ONLY,
-                save.definition.name to ToolPermission.APPROVAL_REQUIRED,
+                "read_saved_file" to ToolPermission.READ_ONLY,
+                "save_to_file" to ToolPermission.APPROVAL_REQUIRED,
                 // Writes lasting memory: asks the owner unless his own question asked to remember (RunPolicy).
-                remember.definition.name to ToolPermission.APPROVAL_REQUIRED,
-                recall.definition.name to ToolPermission.READ_ONLY,
-                forget.definition.name to ToolPermission.APPROVAL_REQUIRED,
-                readDoc.definition.name to ToolPermission.READ_ONLY,
+                "remember" to ToolPermission.APPROVAL_REQUIRED,
+                "recall" to ToolPermission.READ_ONLY,
+                "forget" to ToolPermission.APPROVAL_REQUIRED,
+                "read_document" to ToolPermission.READ_ONLY,
                 clock.definition.name to ToolPermission.READ_ONLY,
                 readWeb.definition.name to ToolPermission.READ_ONLY
             ),
             approvals,
             reviewer = reviewerFor(provider, ActionPolicy.userQuestion(prompt)),
-            preferOriginal = ::preferOriginal
-        ).run(prompt, historyContext(if (PhoneCommand.isCommand(question)) emptyList() else previous, runCatching { SourceLedger(TemporaryChat.ledgerRoot(context, kotlin.coroutines.coroutineContext)).list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
+            preferOriginal = ::preferOriginal,
+            allowModules = !temporary
+        ).run(prompt, historyContext(if (PhoneCommand.isCommand(question)) emptyList() else previous, runCatching { ledger.list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
         } catch (e: Exception) {
             if (e !is kotlinx.coroutines.CancellationException) SelfObservation.observeError(improvementLog, question, e)
             throw e

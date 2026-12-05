@@ -87,7 +87,7 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                     showTimestamp: Boolean = true,
                     onRetry: (() -> Unit)? = null,
                     onRegenerate: (() -> Unit)? = null,
-                    onEdit: (() -> Unit)? = null) {
+                    onEdit: (() -> Unit)? = null, temporary: Boolean = false) {
     val isUser = isUserMessage(message)
     // Labels must survive a screen rebuild: fall back to the result saved with the message.
     val saved = remember(message) { if (cited == null) VerificationCodec.decode(message.verification) else null }
@@ -100,11 +100,11 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
     val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(message.timestamp))
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    val urls = remember(context, sourceLines, shown) {
+    val urls = remember(context, sourceLines, shown, temporary) {
         if (sourceLines == null && shown == null) emptyMap() else runCatching {
-            (SourceLedger(context.applicationContext.filesDir).list() + runCatching {   // + a temporary chat's scratch pages
-                SourceLedger(org.ecangi.agent.cleanv2.TemporaryChat.scratch(context.applicationContext)).list() }.getOrDefault(emptyList()))
-                .associate { it.sourceId to it.url }
+            val ledger = if (temporary) org.ecangi.agent.cleanv2.TemporaryChat.ledger(context.applicationContext)
+                else SourceLedger(context.applicationContext.filesDir)
+            ledger.list().associate { it.sourceId to it.url }
         }.getOrDefault(emptyMap())
     }
     val copy: () -> Unit = {

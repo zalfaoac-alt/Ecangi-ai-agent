@@ -86,7 +86,7 @@ fun CleanChatScreen() {
     val pending by approvals.pending.collectAsState()
     val ttsManager = remember(context) { TtsManager(context) }
     val outputMuted by ttsManager.outputMuted.collectAsState()
-    DisposableEffect(ttsManager) { onDispose { stopController.stopAll(); ttsManager.shutdown() } }
+    DisposableEffect(ttsManager) { onDispose { stopController.stopAll(); TemporaryChat.clear(context); ttsManager.shutdown() } }
     var temporaryId by remember { mutableStateOf<String?>(null) }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
     fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history
@@ -106,15 +106,15 @@ fun CleanChatScreen() {
     LaunchedEffect(Unit) { IncomingShare.shares.collect { share ->  // "Share → Eagle" from another app
         share ?: return@collect; IncomingShare.taken()
         share.text?.let { input = ContinuousRecognizer.append(input, it) }
-        share.file?.let { uri -> withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }.let { if (it != null) selectedAttachment = it else error = "تعذّر استلام الملف" } } } }
+        share.file?.let { uri -> val target = currentSessionId; if (!TemporaryChat.saved(target, temporaryId)) { error = TemporaryChat.ATTACHMENTS_UNAVAILABLE; return@collect }; withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }.let { if (target == currentSessionId) { if (it != null) selectedAttachment = it else error = "تعذّر استلام الملف" } } } } }
     val fileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri != null) scope.launch {
-            val name = withContext(Dispatchers.IO) {
+        if (uri != null && TemporaryChat.saved(currentSessionId, temporaryId)) scope.launch {
+            val target = currentSessionId; val name = withContext(Dispatchers.IO) {
                 FilePickerHelper.copyUriToDocuments(context, uri)
             }
-            if (name != null) selectedAttachment = name
+            if (target != currentSessionId) return@launch else if (name != null) selectedAttachment = name
             else error = "File import failed"
         }
     }
@@ -144,18 +144,18 @@ fun CleanChatScreen() {
         error = ""
         followUps = emptyList()
         busy = true
-        val sessionId = currentSessionId
+        val sessionId = currentSessionId; val temporary = !TemporaryChat.saved(sessionId, temporaryId)
         val journal = LiveExecutionJournal(UUID.randomUUID().toString()); liveJournal = journal
         val firstSnapshot = upsertMessages(plan.messages)
         runningJob = scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    ChatHistoryManager.saveSessions(context, firstSnapshot)
+                    if (!temporary) ChatHistoryManager.saveSessions(context, firstSnapshot)
                 }
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
-                val assistant = org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = talk.active, channel = "chat-talk")?.let { ChatMessage("assistant", it) } ?: run {
-                val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporaryId == sessionId) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
-                    ChatTurn.run(context, memory, approvals, FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
+                val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = talk.active, channel = "chat-talk"))?.let { ChatMessage("assistant", it) } ?: run {
+                val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                    ChatTurn.run(context, memory, approvals, if (temporary) prompt else FilePickerHelper.preparePrompt(context, prompt, attachment), previous)
                 }
                 val reply = withContext(Dispatchers.Default) {
                     ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() }
@@ -166,8 +166,8 @@ fun CleanChatScreen() {
                 reply.message }
                 talk.answered(assistant.content, { if (!voiceActive) startVoice() }) { error = readAloudError(ToolLimitEnding.languageOf(prompt)) }
                 val finalSnapshot = upsertMessages(messages + assistant)
-                withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
-                if (!talk.active) scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
+                if (!temporary) withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
+                if (!talk.active && !temporary) scope.launch { withContext(Dispatchers.IO) { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) }
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {
@@ -223,7 +223,7 @@ fun CleanChatScreen() {
                     input = input, onInputChange = { input = it }, busy = busy,
                     onSend = { keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
                     auxiliaryBusy = speaking, listening = voiceActive,
-                    onAttach = { fileLauncher.launch("*/*") }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
+                    onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
                     onVoice = {
                         if (talk.active) { talk.end(); if (voiceActive) startVoice() }
                         else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -262,7 +262,7 @@ fun CleanChatScreen() {
                     cited = if (msg.role == "assistant") citedAnswers[msg] else null,
                     onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } },
                     onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
-                    onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment } } else null)
+                    onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment } } else null, temporary = temporaryId == currentSessionId)
             }
         }
     }

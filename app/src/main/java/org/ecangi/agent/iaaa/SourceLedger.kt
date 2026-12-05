@@ -12,6 +12,7 @@ import java.util.UUID
 /** Metadata-only ledger. Production callers must pass Context.filesDir, never external storage. */
 class SourceLedger(
     privateFilesDir: File,
+    private val memoryOnly: Boolean = false,
     private val epochSeconds: () -> Long = { System.currentTimeMillis() / 1000L }
 ) {
     data class Entry(
@@ -25,6 +26,7 @@ class SourceLedger(
 
     private val directory = privateFilesDir.canonicalFile
     private val file = File(directory, "source_ledger.json")
+    private var memoryEntries = emptyList<Entry>()
 
     companion object {
         // Serialize all ledger operations, including separate readers sharing a directory.
@@ -76,6 +78,7 @@ class SourceLedger(
     }
 
     private fun readEntries(): List<Entry> {
+        if (memoryOnly) return memoryEntries
         if (!file.exists()) return emptyList()
         val json = JSONArray(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes()))   // sealed (the pages he looked up)
         return List(json.length()) { index ->
@@ -89,6 +92,7 @@ class SourceLedger(
 
     /** Commit only complete JSON. Corrupt or unreadable ledgers are not silently overwritten. */
     private fun writeEntries(entries: List<Entry>) {
+        if (memoryOnly) { memoryEntries = entries.toList(); return }
         val json = JSONArray()
         for (entry in entries) {
             json.put(JSONObject()

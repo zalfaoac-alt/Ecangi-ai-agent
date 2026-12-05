@@ -1,21 +1,28 @@
 package org.ecangi.agent.cleanv2
 
-/**
- * A temporary chat (like ChatGPT's): nothing is saved to the history and nothing goes into deep memory.
- * Carried by the request's coroutine so the memory step after an answer can see it.
- */
+import android.content.Context
+import org.ecangi.agent.iaaa.SourceLedger
+import java.io.File
+
+/** Temporary chat does not borrow the saved conversation's data, ledger or device permissions. */
 object TemporaryChat : kotlin.coroutines.AbstractCoroutineContextElement(TemporaryChat.Key) {
     object Key : kotlin.coroutines.CoroutineContext.Key<TemporaryChat>
 
-    /** Pure: does this chat go into the saved history? A temporary chat never does. */
     fun saved(sessionId: String, temporaryId: String?): Boolean = sessionId != temporaryId
 
-    /** Pages read in a temporary chat are kept only in a scratch folder, emptied when the chat is left. */
-    fun ledgerRoot(context: android.content.Context, ctx: kotlin.coroutines.CoroutineContext): java.io.File =
-        if (ctx[Key] != null) scratch(context).also { it.mkdirs() } else context.filesDir
+    private val allowed = setOf("arithmetic", "get_time", "web_search", "read_web_page")
+    internal fun permitsTool(name: String): Boolean = name in allowed
 
-    fun scratch(context: android.content.Context) = java.io.File(context.cacheDir, "temporary-chat")
-    fun clear(context: android.content.Context) { runCatching { scratch(context).deleteRecursively() } }
+    private var activeLedger: SourceLedger? = null
+    @Synchronized internal fun ledger(context: Context): SourceLedger =
+        activeLedger ?: SourceLedger(context.cacheDir, memoryOnly = true).also { activeLedger = it }
 
+    @Synchronized fun clear(context: Context) {
+        activeLedger = null
+        // Clean up legacy releases' scratch metadata. New temporary ledgers never write a file.
+        runCatching { File(context.cacheDir, "temporary-chat").deleteRecursively() }
+    }
+
+    const val ATTACHMENTS_UNAVAILABLE = "لا تُستورد الملفات في المحادثة المؤقتة. افتح محادثة عادية إذا أردت إرفاق ملف."
     const val BANNER = "🕶 محادثة مؤقتة: لا تُحفظ ولا تدخل الذاكرة / Temporary chat: not saved, not remembered"
 }

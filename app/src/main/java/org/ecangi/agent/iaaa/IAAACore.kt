@@ -25,7 +25,6 @@ interface NativeTool {
     suspend fun execute(arguments: JSONObject): String
 }
 enum class ToolPermission { READ_ONLY, APPROVAL_REQUIRED, FORBIDDEN }
-/** The adapter must be backed by the existing SovereignApprovalGate before enabling writes. */
 interface ToolAuthorization {
     suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean
     suspend fun refusalCode(call: NativeToolCall, arguments: JSONObject): String? = if (approved(call, arguments)) null else "APPROVAL_REQUIRED_OR_DENIED"
@@ -45,10 +44,11 @@ class NativeToolOrchestrator(
     private val moduleRegistry: ModuleRegistry? = null,
     private val reviewer: (suspend (String, List<ToolExecutionRecord>) -> String?)? = null,
     /** W2: true when the answer before the revision round is better backed than the revised one. */
-    private val preferOriginal: ((String, String, List<ToolExecutionRecord>) -> Boolean)? = null
+    private val preferOriginal: ((String, String, List<ToolExecutionRecord>) -> Boolean)? = null,
+    private val allowModules: Boolean = true
 ) {
     private val registered = tools.associateBy { it.definition.name }
-    private fun activeModules(): ModuleRegistry? = moduleRegistry ?: ModuleRegistry.activeOrNull()
+    private fun activeModules(): ModuleRegistry? = if (allowModules) moduleRegistry ?: ModuleRegistry.activeOrNull() else null
     private fun activeTools(): Map<String, NativeTool> {
         val modules = activeModules()?.enabledTools().orEmpty()
             .filter { it.tool.definition.name !in registered }
