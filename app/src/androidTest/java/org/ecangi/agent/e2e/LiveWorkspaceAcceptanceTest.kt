@@ -6,6 +6,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -44,9 +46,33 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val sample = "Local execution acceptance sample.\nمحتوى اختبار محلي\n"
 
-    private fun awaitText(text: String) {
-        compose.waitUntil(45_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    private var diagLastLog = 0L
+    private fun diagSnapshot(text: String) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - diagLastLog < 5_000) return
+        diagLastLog = now
+        val amber = compose.onAllNodes(hasTestTag("eagle-amber-approval"), useUnmergedTree = true).fetchSemanticsNodes().size
+        val approveTitle = compose.onAllNodesWithText("Approve saving a file?").fetchSemanticsNodes().size
+        val approveBtn = compose.onAllNodesWithText("Approve").fetchSemanticsNodes().size
+        val send = compose.onAllNodesWithContentDescription("Send").fetchSemanticsNodes().size
+        val rounds = modelRounds.get()
+        android.util.Log.i("LIVE_DIAG", "t=$now waiting='$text' rounds=$rounds amberTag=$amber titleText=$approveTitle approveBtn=$approveBtn sendDesc=$send")
     }
+
+    private fun awaitText(text: String) {
+        try {
+            compose.waitUntil(45_000) {
+                diagSnapshot(text)
+                compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (e: Throwable) {
+            android.util.Log.e("LIVE_DIAG", "TIMEOUT waiting for '$text' rounds=${modelRounds.get()}")
+            compose.onRoot().printToLog("LIVE_DIAG")
+            throw e
+        }
+    }
+
+    private val modelRounds = AtomicInteger()
 
     private fun nextOutput(output: File): File =
         output.resolveSibling(output.nameWithoutExtension + "-next.txt")
@@ -65,6 +91,8 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
 
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 val round = rounds.getAndIncrement()
+                modelRounds.set(round + 1)
+                android.util.Log.i("LIVE_DIAG", "model complete round=$round t=${android.os.SystemClock.elapsedRealtime()}")
                 if (round == 0) return save("ws-save", filename)
                 if (round == 1 && nextCall != null) {
                     nextCall.await()
