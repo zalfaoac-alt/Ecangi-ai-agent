@@ -22,13 +22,20 @@ class TaskRunnerTest {
         val queue = ArrayDeque(results.toList())
         return { tool, _ -> calls += tool; queue.removeFirst() }
     }
-    private fun step(tool: String) = ExecutionStore.Step("id-$tool", "do $tool", tool, "{}", "works")
+    private fun step(tool: String) = ExecutionStore.Step("id-$tool", "do $tool", tool,
+        if (tool == "save_to_file") """{"filename":"a.txt","content":"Test content"}""" else "{}", "works")
     private fun queued(vararg tools: String): String {
         val t = store.create("goal", "owner words", tools.map(::step))
         store.apply(t.id, TaskMachine.Event.QUEUE); return t.id
     }
     private val searchOk = true to """{"results":[{"url":"https://a.b"}]}"""
-    private val savedOk = true to """{"saved":true,"filename":"a.txt","bytes":12,"readBack":true}"""
+    private fun saved(name: String, content: String = "Test content"): Pair<Boolean, String> {
+        val bytes = content.toByteArray(Charsets.UTF_8)
+        return true to org.json.JSONObject().put("saved", true).put("filename", name)
+            .put("bytes", bytes.size).put("readBack", true)
+            .put("content_sha256", org.ecangi.agent.iaaa.FileWriteProof.digest(bytes)).toString()
+    }
+    private val savedOk = saved("a.txt")
 
     @Test fun readingStepsRunAloneAndTheTaskIsVerifiedAtTheEnd() = runBlocking {
         val id = queued("web_search", "arithmetic")
@@ -46,6 +53,18 @@ class TaskRunnerTest {
         assertTrue(TaskRunner.approve(store, id, now = 5))
         assertEquals(Outcome.STEP_DONE, TaskRunner.advance(store, id, "w", present, exec(savedOk)))
         assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(savedOk)))   // no second approval
+    }
+
+    @Test fun aReadBackForAnotherFileOrContentCannotCompleteTheTask() = runBlocking {
+        listOf(saved("wrong.txt"), saved("a.txt", "Wrong bytes!")).forEach { evidence ->
+            val id = queued("save_to_file")
+            assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+            assertTrue(TaskRunner.approve(store, id, now = 5))
+            assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "w", present, exec(evidence)))
+            assertEquals(State.OUTCOME_UNKNOWN, store.get(id)!!.state)
+            assertFalse(StepVerifier.allVerified(store.get(id)!!))
+            assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "w", present, exec()))
+        }
     }
 
     @Test fun anOutwardStepNeedsItsOwnApprovalAndHisPresence() = runBlocking {
@@ -272,7 +291,7 @@ class TaskRunnerTest {
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
         val displayed = store.get(id)!!
         store.note(id, "different arguments") { task ->
-            task.copy(steps = task.steps.map { it.copy(args = """{"filename":"changed.txt"}""") })
+            task.copy(steps = task.steps.map { it.copy(args = """{"filename":"changed.txt","content":"Test content"}""") })
         }
         assertFalse(TaskRunner.approve(store, id, 5, shown = displayed))
         assertFalse(TaskRunner.denyShown(store, displayed))
@@ -281,7 +300,7 @@ class TaskRunnerTest {
         assertNull(updated.approvedAt)
         assertTrue(calls.isEmpty())
         assertTrue(TaskRunner.approve(store, id, 6, shown = updated))
-        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(savedOk)))
+        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(saved("changed.txt"))))
     }
     @Test fun corruptOrMissingCurrentStoreNeverRestoresAnOlderApprovedOperation() = runBlocking {
         val id = queued("save_to_file")

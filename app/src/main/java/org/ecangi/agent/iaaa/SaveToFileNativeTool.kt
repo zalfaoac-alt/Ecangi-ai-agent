@@ -37,11 +37,15 @@ class SaveToFileNativeTool(context: Context) : NativeTool {
             target.delete()
             throw e
         }
-        // Audit T5-004: read back what was written (text compared exactly; a PDF must exist and not be empty).
-        val readBack = target.isFile && target.length() > 0 &&
-            (if (filename.endsWith(".pdf")) pdfPages(target) > 0 else target.readText(Charsets.UTF_8) == content)
+        val bytes = target.length()
+        val pdf = filename.endsWith(".pdf")
+        val textReadBack = if (!pdf && target.isFile && bytes in 1..256_000) target.readBytes() else null
+        val exact = textReadBack?.contentEquals(content.toByteArray(Charsets.UTF_8)) == true
+        val readBack = if (pdf) target.isFile && bytes > 0 && pdfPages(target) > 0 else exact
         JSONObject().put("saved", true).put("filename", filename)
-            .put("bytes", target.length()).put("readBack", readBack).toString()
+            .put("bytes", bytes).put("readBack", readBack).apply {
+                if (exact && textReadBack != null) put("content_sha256", FileWriteProof.digest(textReadBack))
+            }.toString()
     }
 
     /** Re-audit R-T5-03: the PDF is reopened by Android's own reader; a damaged file has no pages (0). */

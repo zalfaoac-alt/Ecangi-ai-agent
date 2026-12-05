@@ -47,6 +47,13 @@ class StepVerifierTest {
         assertFalse(StepVerifier.verify("save_to_file", true, """{"saved":true,"filename":"a.txt","bytes":0,"readBack":true}""").ok)
     }
 
+    @Test fun aPdfWithPagesIsNotProofOfTheRequestedText() {
+        val outcome = """{"saved":true,"filename":"a.pdf","readBack":true,"bytes":83}"""
+        assertEquals(StepVerifier.Status.EXECUTED, StepVerifier.verify("save_to_file", true, outcome).status)
+        val plan = org.json.JSONObject("""{"filename":"a.pdf","content":"Test content"}""")
+        assertFalse(StepVerifier.verify("save_to_file", true, outcome, plan).verified)
+    }
+
     @Test fun legacyPhotoMoveCountsAloneAreNotVerification() {
         assertFalse(StepVerifier.verify("photos_move", true, """{"moved":100,"requested":100}""").verified)
         assertFalse(StepVerifier.verify("photos_move", true, """{"moved":0,"already_at_destination":0,"unconfirmed":3,"requested":3,"destination_read_back":true}""").ok)

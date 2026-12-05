@@ -35,9 +35,7 @@ object StepVerifier {
             // Audit T5-003: the number must be the tool's own "result" field, not any digit in the text.
             "arithmetic" -> if (json != null && !json.has("error") && json.opt("result").let { it is Number || it?.toString()?.toDoubleOrNull() != null })
                 ok("computed") else Verdict(false, "no computed result")
-            // Audit T5-004: the tool reads the file back after writing it.
-            "save_to_file" -> if (json?.optBoolean("saved") == true && json.optBoolean("readBack") && json.optLong("bytes") > 0) ok("file saved and read back")
-                else Verdict(false, "no confirmation that the file was saved and read back")
+            "save_to_file" -> savedFile(json, arguments)
             "remind_at", "schedule_daily", "cancel_schedule" -> when {
                 json?.has("error") == true || json?.opt("ok") == false -> Verdict(false, "the schedule tool reported a failure")
                 ScheduleReceipt.matches(tool, json, arguments) -> ok("matching local schedule state confirmed; device delivery not verified")
@@ -55,6 +53,30 @@ object StepVerifier {
                 // Receiving an answer is not proof (an app opened for him, a tap done): reported as done, unverified.
                 else -> Verdict(Status.EXECUTED, "ran without an error; no independent proof of the result")
             }
+        }
+    }
+
+    private fun savedFile(receipt: JSONObject?, arguments: JSONObject?): Verdict {
+        if (receipt == null || receipt.has("error") || receipt.opt("ok") == false || receipt.opt("saved") != true ||
+            receipt.opt("readBack") != true || (receipt.opt("bytes") as? Number)?.toLong()?.let { it > 0 } != true)
+            return Verdict(false, "no confirmation that the file was saved and read back")
+        val name = receipt.opt("filename") as? String
+        if (arguments != null) {
+            val expected = arguments.opt("filename") as? String
+            if (expected == null || name != expected)
+                return Verdict(Status.UNCONFIRMED, "read-back does not match the requested filename")
+            if (name.endsWith(".txt")) {
+                val content = (arguments.opt("content") as? String)?.toByteArray(Charsets.UTF_8)
+                if (content == null || receipt.optLong("bytes") != content.size.toLong() ||
+                    receipt.opt("content_sha256") != org.ecangi.agent.iaaa.FileWriteProof.digest(content))
+                    return Verdict(Status.UNCONFIRMED, "read-back does not match the requested file contents")
+                return ok("requested file name and contents matched")
+            }
+        }
+        return when {
+            name?.endsWith(".pdf") == true -> Verdict(Status.EXECUTED, "PDF structure read back; contents not verified")
+            arguments == null && (name ?: receipt.optString("name")).endsWith(".txt") -> ok("text read-back reported; original goal not independently checked")
+            else -> Verdict(Status.EXECUTED, "file read-back reported; original goal not independently verified")
         }
     }
 
