@@ -40,10 +40,10 @@ class CreativeInsightNativeToolTest {
     }
 
     @Test fun groundedInsightsAreReturnedWithTheirSources() = runBlocking {
-        val tool = CreativeInsightNativeTool(ScriptedProvider("[{\"claim\":\"جديد\",\"sources\":[\"S1\"],\"action\":\"جرّب\"}]"), FakeSearch())
+        val tool = CreativeInsightNativeTool(ScriptedProvider("[{\"claim\":\"باقة اشتراك شهرية للزبائن الدائمين\",\"sources\":[\"S1\"],\"action\":\"جرّب\"}]"), FakeSearch())
         val out = JSONObject(tool.execute(JSONObject().put("goal", "زيادة المبيعات")))
         assertEquals("insights", out.getString("status"))
-        assertEquals("جديد", out.getJSONArray("insights").getJSONObject(0).getString("claim"))
+        assertEquals("باقة اشتراك شهرية للزبائن الدائمين", out.getJSONArray("insights").getJSONObject(0).getString("claim"))
         assertEquals("https://a.example", out.getJSONObject("sources").getString("S1"))
     }
 
