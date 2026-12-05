@@ -78,7 +78,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
     private fun nextOutput(output: File): File =
         output.resolveSibling(output.nameWithoutExtension + "-next.txt")
 
-    private fun approvedFixture(nextCall: CompletableDeferred<Unit>? = null, block: (File) -> Unit) {
+    private fun approvedFixture(nextCall: CompletableDeferred<Unit>? = null, content: String = sample, block: (File) -> Unit) {
         val filename = "workspace-${UUID.randomUUID().toString().take(12)}.txt"
         val output = File(context.filesDir, "agent_outputs/$filename")
         // Existing hook bypasses provider credentials; all local tools, policy and real approval remain unchanged.
@@ -86,7 +86,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         val rounds = AtomicInteger()
         val provider = object : LLMProvider {
             private fun save(id: String, name: String): ModelTurn {
-                val args = JSONObject().put("filename", name).put("content", sample).toString()
+                val args = JSONObject().put("filename", name).put("content", content).toString()
                 return ModelTurn(null, listOf(NativeToolCall(id, "save_to_file", args)))
             }
 
@@ -122,6 +122,10 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         startSave()
         assertFalse("must not write before approval", output.exists())
         compose.onNode(hasText(output.name) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        // Full action before approval: the whole content is displayed as one text inside the approval dialog.
+        compose.onNode(hasText(sample) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        compose.onNodeWithText("Approve").assertIsDisplayed()
+        compose.onNodeWithText("Deny").assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
 
         compose.onNodeWithText("Approve").performClick()
@@ -226,5 +230,17 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
             assertEquals(sample, first.readText())
             assertFalse(nextOutput(first).exists())
         }
+    }
+
+    /** Oversized content is refused by policy before any approval card: no card, no file, no success. */
+    @Test fun oversizedWriteIsRefusedWithoutApprovalCard() = approvedFixture(content = "س".repeat(20_001)) { output ->
+        compose.onNodeWithText("Message Eagle...").performTextInput("Save the draft inside Eagle.")
+        compose.onNodeWithContentDescription("Send").performClick()
+        compose.waitUntil(20_000) { modelRounds.get() >= 2 }
+        compose.waitForIdle()
+        assertEquals("no approval card may open for oversized content", 0,
+            compose.onAllNodesWithText("Approve saving a file?").fetchSemanticsNodes().size)
+        assertFalse("oversized content must not be written", output.exists())
+        compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
     }
 }
