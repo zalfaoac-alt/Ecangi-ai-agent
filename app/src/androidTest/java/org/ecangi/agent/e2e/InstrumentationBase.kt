@@ -42,6 +42,8 @@ class ResetAppStateRule : org.junit.rules.ExternalResource() {
         // Must match ChatHistoryManager.FILE_NAME; the check below fails loudly if it changes.
         listOf("chat_sessions.json", "chat_sessions.json.bak", "chat_sessions.json.new")
             .forEach { java.io.File(app.filesDir, it).delete() }
+        // Memory unification: chat history lives in the vault, so the reset must clear its record too.
+        org.ecangi.agent.iaaa.deepmemory.SecureJson.vault?.remove("chat_sessions.json")
         listOf("background_tasks.json", "background_tasks.json.bak")
             .forEach { java.io.File(app.filesDir, it).delete() }
         check(org.ecangi.agent.iaaa.BackgroundTaskStore(app.filesDir).list().isEmpty()) {

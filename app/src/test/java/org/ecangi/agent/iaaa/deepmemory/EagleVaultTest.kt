@@ -34,6 +34,7 @@ class InMemoryVault(override val root: File) : EagleVault {
     override fun setAside(name: String, reason: String) { if (docs.remove(name) != null) aside += name to System.currentTimeMillis() }
     override fun lastAsideAt(name: String) = aside.filter { it.first == name }.maxOfOrNull { it.second }
     override fun names() = docs.keys.toSet()
+    override fun remove(name: String) { docs.remove(name) }
 }
 
 /** Memory unification step 3: routed stores live in the vault, sealed; other files are untouched. Synthetic data, test key. */

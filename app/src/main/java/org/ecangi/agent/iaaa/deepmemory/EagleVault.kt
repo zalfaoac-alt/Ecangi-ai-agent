@@ -24,6 +24,8 @@ interface EagleVault {
     /** When the record was last set aside (epoch ms), or null. */
     fun lastAsideAt(name: String): Long?
     fun names(): Set<String>
+    /** Deletes a record outright. Only for an explicit reset (tests, owner's full erase); stores never call it. */
+    fun remove(name: String)
 }
 
 /** Which memory files the vault serves. Task, schedule, stop and replay-fence state stay in their own files (EAG-020). */
@@ -107,6 +109,8 @@ class SqliteVault private constructor(override val root: File, private val db: a
 
     override fun names(): Set<String> =
         db.rawQuery("SELECT name FROM docs", null).use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }
+
+    override fun remove(name: String) = inTransaction { db.delete("docs", "name = ?", arrayOf(name)) }
 
     private fun inTransaction(block: () -> Unit) {
         db.beginTransaction()

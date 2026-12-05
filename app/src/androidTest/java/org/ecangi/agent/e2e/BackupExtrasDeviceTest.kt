@@ -38,6 +38,7 @@ class BackupExtrasDeviceTest {
 
     private fun clean() {
         files.forEach { n -> ctx.filesDir.listFiles { f -> f.name.startsWith(n) }?.forEach { it.delete() } }
+        files.forEach { org.ecangi.agent.iaaa.deepmemory.SecureJson.vault?.remove(it) }   // unified vault records
         BackupExtras.SETTINGS.forEach { s -> ctx.getSharedPreferences(s.store, Context.MODE_PRIVATE).edit().remove(s.key).commit() }
         File(ctx.cacheDir, "extras-backup.json").delete()
     }
@@ -79,8 +80,9 @@ class BackupExtrasDeviceTest {
             ctx.getSharedPreferences("eagle_voice", Context.MODE_PRIVATE).getString("recognition", null))
         assertTrue(ctx.getSharedPreferences("eagle_voice_output", Context.MODE_PRIVATE).getBoolean("muted", false))
         assertEquals("LEO", ctx.getSharedPreferences("eagle_approved_avatar_ui", Context.MODE_PRIVATE).getString("selected", null))
-        assertTrue("sealed with the device key", MemoryCrypto.isSealed(File(ctx.filesDir, "improvement_log.json").readBytes()))
-        assertTrue("sealed with the device key", MemoryCrypto.isSealed(File(ctx.filesDir, "source_ledger.json").readBytes()))
+        val vault = requireNotNull(org.ecangi.agent.iaaa.deepmemory.SecureJson.vault)
+        assertTrue("sealed with the device key", MemoryCrypto.isSealed(vault.load("improvement_log.json")!!.body))
+        assertTrue("sealed with the device key", MemoryCrypto.isSealed(vault.load("source_ledger.json")!!.body))
 
         val again = MemoryBackup.restore(ctx, uri)
         assertTrue(again, again.contains("usage days: 0, sources: 0, improvement events: 0, decisions: 0, settings: 0"))
@@ -95,7 +97,8 @@ class BackupExtrasDeviceTest {
         val bad = extras().apply { getJSONArray("sources").getJSONObject(0).put("contentHash", "not-a-hash") }
         val error = runCatching { MemoryBackup.restore(ctx, backupFile(bad)) }.exceptionOrNull()
         assertTrue("restore must refuse: $error", error != null)
-        files.forEach { assertFalse("$it must not be written", File(ctx.filesDir, it).exists()) }
+        files.forEach { assertFalse("$it must not be written", File(ctx.filesDir, it).exists() ||
+            org.ecangi.agent.iaaa.deepmemory.SecureJson.vault?.load(it) != null) }
         assertFalse(ctx.getSharedPreferences("eagle_voice_output", Context.MODE_PRIVATE).contains("muted"))
     }
 }
