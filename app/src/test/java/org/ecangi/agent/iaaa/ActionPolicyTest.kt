@@ -75,4 +75,12 @@ class ActionPolicyTest {
             assertTrue(tool, run.urlNeedsApproval("read_web_page", url("https://fixture.example/derived")))
         }
     }
+    @Test fun searchApprovalIsNeededAfterPrivateReadOrWhenAnAttachmentIsPresent() {
+        val run = RunPolicy("Research the fixture.")
+        assertFalse(run.searchNeedsApproval("web_search"))
+        run.observe("read_document", ok("read_document", "{}"))
+        assertTrue(run.searchNeedsApproval("web_search"))
+        assertFalse(run.searchNeedsApproval("arithmetic"))
+        assertTrue(RunPolicy("User question: research this\nDocument: fixture").searchNeedsApproval("web_search"))
+    }
 }

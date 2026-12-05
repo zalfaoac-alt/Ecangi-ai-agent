@@ -32,6 +32,8 @@ class RunPolicy(prompt: String) {
 
     fun autoApproves(name: String): Boolean = name == "remember" && askedToRemember && !untrusted
 
+    fun searchNeedsApproval(name: String): Boolean = name == "web_search" && privateData
+
     fun urlNeedsApproval(name: String, arguments: JSONObject): Boolean =
         name == "read_web_page" && privateData && ActionPolicy.normalize(arguments.optString("url")) !in allowed
 }

@@ -30,7 +30,7 @@ class SessionToolApproval(
     private val describeForget: suspend (JSONObject) -> String = { "" }
 ) : ToolAuthorization {
     companion object {
-        val APPROVABLE = setOf("save_to_file", "forget", "remember", "read_web_page", PhotoVisionApproval.TOOL)
+        val APPROVABLE = setOf("save_to_file", "forget", "remember", "read_web_page", "web_search", PhotoVisionApproval.TOOL)
         const val PREVIEW_LIMIT = 20_000
 
         fun clip(text: String): String =
@@ -50,6 +50,8 @@ class SessionToolApproval(
                     "إرسال صور خاصة للتحليل / Upload private photos for analysis\n" +
                         arguments.getJSONArray("photos").toString(2) + "\n\n" + arguments.getString("prompt") +
                         "\n\nSHA-256: " + arguments.getString("payload_sha256"))
+                "web_search" -> PendingToolApproval(call.id, call.name, "Tavily / DuckDuckGo / Wikipedia",
+                    org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query").trim()))
                 "read_web_page" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), "")
                 else -> PendingToolApproval(call.id, call.name,
                     arguments.optString("id").ifBlank { arguments.optString("key") }, clip(forgetText))
@@ -67,6 +69,9 @@ class SessionToolApproval(
     override suspend fun refusalCode(call: NativeToolCall, arguments: JSONObject): String? {
         val preview = toolLookup(call.name)
         if (call.name !in APPROVABLE && preview == null) return "APPROVAL_REQUIRED_OR_DENIED"
+        if (call.name == "web_search" && (arguments.length() != 1 ||
+                org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query").trim()).length !in 2..200))
+            return "APPROVAL_REQUIRED_OR_DENIED"
         val before = arguments.toString()
         val forgetText = if (call.name == "forget") describeForget(arguments) else ""
         // The bounded preview helper can be used for display, but never for consenting to unseen content.

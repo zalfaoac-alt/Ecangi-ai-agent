@@ -27,6 +27,7 @@ import java.time.Instant
 internal fun approvalTitle(tool: String): String = when (tool) {
     "forget" -> "Approve deleting memory?"
     "remember" -> "Approve saving to memory?"
+    "web_search" -> "الموافقة على إرسال عبارة البحث؟ / Approve sending this search query?"
     "read_web_page" -> "Approve opening this page?"
     org.ecangi.agent.iaaa.photos.PhotoVisionApproval.TOOL -> "الموافقة على إرسال الصور إلى Gemini؟ / Approve sharing photos with Gemini?"
     "create_document" -> "الموافقة على إنشاء المستند؟"
@@ -37,6 +38,7 @@ internal fun approvalExplanation(tool: String): String = when (tool) {
     "forget" -> "These memory entries will be deleted:"
     "remember" -> "The agent wants to keep this in its long-term memory. It may come from a page or " +
         "document it read, so check that it is really yours:"
+    "web_search" -> "اطّلع Eagle على بيانات خاصة في هذا الطلب. راجع العبارة التي ستُرسَل إلى خدمة البحث. / Eagle read private material in this request. Review the query that would leave your phone."
     "read_web_page" -> "This address was not written by you and did not come from a search result. " +
         "Opening it could send information to that site. Address:"
     "create_document" -> "رح ينحفظ هذا المحتوى كمستند على تلفونك:"

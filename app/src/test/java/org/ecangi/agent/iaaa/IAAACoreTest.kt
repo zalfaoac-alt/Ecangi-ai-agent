@@ -552,6 +552,21 @@ class IAAACoreTest {
         assertEquals("APPROVAL_PREVIEW_TOO_LARGE", result.toolResults.single().output)
     }
 
+    @Test fun aSearchAfterPrivateReadIsRefusedBeforeNativeDispatch() = runBlocking {
+        val calls = mutableListOf<String>()
+        val tools = listOf(recordingTool("recall", """{"status":"ok","entries":[]}""", calls),
+            recordingTool("web_search", """{"results":[]}""", calls))
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("r1", "recall", "{}"))),
+            ModelTurn(null, listOf(NativeToolCall("s1", "web_search", """{"query":"fictional project"}"""))),
+            ModelTurn("done")))
+        val result = core(provider, tools, mapOf("recall" to ToolPermission.READ_ONLY,
+            "web_search" to ToolPermission.READ_ONLY)).run("Look at my notes.")
+        assertEquals(listOf("recall"), calls)
+        assertEquals("APPROVAL_REQUIRED_OR_DENIED", result.toolResults[1].output)
+        assertFalse(result.toolResults[1].success)
+    }
+
     @Test fun afterRecallAnAddressTheModelBuiltIsNotOpenedWithoutApproval() = runBlocking {
         val calls = mutableListOf<String>()
         val tools = listOf(recordingTool("recall", """{"status":"ok","entries":[]}""", calls),

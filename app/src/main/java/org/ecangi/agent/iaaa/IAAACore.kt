@@ -283,9 +283,9 @@ class NativeToolOrchestrator(
                    catch (_: Exception) { return ToolExecutionRecord(call.id, call.name, false, "INVALID_ARGUMENT_JSON") }
         if (permission == ToolPermission.APPROVAL_REQUIRED && !policy.autoApproves(call.name))
             observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name, false, it) }
-        // A page URL the owner did not write and search did not return could carry private data out.
-        if (policy.urlNeedsApproval(call.name, args)) observedApproval(call, args, journal)?.let {
-            return ToolExecutionRecord(call.id, call.name, false, if (it == "APPROVAL_REQUIRED_OR_DENIED") ActionPolicy.URL_NOT_ALLOWED else it) }
+        // After reading private material, a derived address or search query could carry that data out.
+        if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name)) observedApproval(call, args, journal)?.let {
+            return ToolExecutionRecord(call.id, call.name, false, if (call.name == "read_web_page" && it == "APPROVAL_REQUIRED_OR_DENIED") ActionPolicy.URL_NOT_ALLOWED else it) }
         return try {
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")

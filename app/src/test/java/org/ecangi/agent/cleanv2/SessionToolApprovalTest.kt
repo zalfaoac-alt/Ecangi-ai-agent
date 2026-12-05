@@ -182,4 +182,17 @@ class SessionToolApprovalTest {
         assertFalse(running.await())
         assertNull(gate.pending.value)
     }
+    @Test fun searchApprovalShowsOnlyTheExactRedactedQueryAndRejectsExtraArguments() = runBlocking {
+        val gate = SessionToolApproval()
+        val args = JSONObject().put("query", "garden layout password:fixture-secret")
+        assertEquals("APPROVAL_REQUIRED_OR_DENIED",
+            gate.refusalCode(call("web_search"), JSONObject(args.toString()).put("other", "not shown")))
+        assertNull(gate.pending.value)
+        val approval = async { gate.approved(call("web_search"), args) }
+        val shown = withTimeout(5000) { gate.pending.first { it != null } }!!
+        assertEquals("Tavily / DuckDuckGo / Wikipedia", shown.target)
+        assertEquals("garden layout", shown.preview)
+        gate.decide(shown.id, false)
+        assertFalse(approval.await())
+    }
 }
