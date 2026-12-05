@@ -24,7 +24,10 @@ class AuditEag011Test {
             DeviceKey.override = { null }
             assertFalse(s.confirm(candidate.id, now = 3))
             // Same session, no restart: the owner's fact must still read as before.
-            assertEquals("Fixture city A", s.all().first { it.id == before.id }.text)
+            val view = s.all(includeTrashed = true).joinToString(" | ") { "${it.id.take(6)}:${it.text}:${it.status}" }
+            val mine = s.all(includeTrashed = true).firstOrNull { it.id == before.id }
+            assertEquals("before=${before.id.take(6)}:${before.text} candidate=${candidate.id.take(6)} session=[$view]",
+                "Fixture city A", mine?.text)
         } finally {
             DeviceKey.override = null
         }
