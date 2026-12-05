@@ -113,6 +113,7 @@ object MemoryBackup {
 
     /** false = no folder or no passphrase yet (nothing private is ever written unencrypted). */
     @Synchronized fun autoBackup(context: Context): Boolean {
+        if (restoreJournal(context).pending()) return false // never export a partly restored state
         val tree = folder(context) ?: return false
         val (key, salt) = backupKey(context) ?: return false
         val facts = DeepMemory.facts(context)
@@ -126,11 +127,20 @@ object MemoryBackup {
         return writeVerified(context, tree, key, salt, json)
     }
 
-    /** Restores a backup file into this phone, keeping everything already here. Returns what was added. */
-    fun restore(context: Context, file: Uri, pass: CharArray? = null): String {
+    private fun restoreJournal(context: Context) =
+        MemoryRestoreJournal(File(context.filesDir, "memory-restore-progress"))
+
+    fun restorePending(context: Context): Boolean = restoreJournal(context).pending()
+
+    /** Restores a backup file into this phone, keeping everything already here. */
+    @Synchronized fun restore(context: Context, file: Uri, pass: CharArray? = null): String {
+        val journal = restoreJournal(context)
         val bytes = context.contentResolver.openInputStream(file)?.use(MemoryBackupSlots::boundedRead) ?: error("cannot read")
+        journal.nextStage(bytes) // reject a different file before accessing or rotating a store
         val input = MemoryRestoreInput.parse(openBytes(bytes, pass))
         if (input.empty) return "No memory records to restore."
+        if (journal.pending() && DeviceKey.lost)
+            throw SecureJson.Damaged("The restore is unfinished and the device key was lost. Nothing was changed by this attempt.")
         if (DeviceKey.lost) DeviceKey.startOverAfterLoss(listOf(File(context.filesDir, "deepmemory/facts.json"),   // old key gone:
             File(context.filesDir, "deepmemory/summaries.json"), File(context.filesDir, "chat_sessions.json"),     // set unreadable files aside,
             File(context.filesDir, "projects.json"))).also { DeepMemory.reopen() }                                  // restore into new ones
@@ -143,18 +153,22 @@ object MemoryBackup {
         if (ChatHistoryManager.unreadable) throw SecureJson.Damaged("chat history cannot be opened on this phone")
         val projectStore = org.ecangi.agent.iaaa.projects.ProjectTools.store(context)
         projectStore.all()
-        var step = "facts"
+        var step = "checkpoint"
+        var facts = 0
+        var conversations = 0
+        var projects = 0
         try {
-            val facts = DeepMemory.facts(context).mergeFrom(input.facts)
-            step = "summaries"
-            summaryStore.mergeFrom(input.summaries)
-            step = "conversations"
-            val (before, after) = ChatHistoryManager.update(context) { mine -> mergeSessions(mine, input.sessions) }
-            step = "projects"
-            val projects = projectStore.mergeFrom(input.projects)
-            return "facts: $facts, conversations: ${after - before}, projects: $projects"
+            val resumed = journal.apply(bytes, listOf(
+                { step = "facts"; facts = DeepMemory.facts(context).mergeFrom(input.facts) },
+                { step = "summaries"; summaryStore.mergeFrom(input.summaries); Unit },
+                { step = "conversations"; val (before, after) = ChatHistoryManager.update(context) { mine -> mergeSessions(mine, input.sessions) }
+                    conversations = after - before },
+                { step = "projects"; projects = projectStore.mergeFrom(input.projects) }
+            ))
+            return if (resumed) "Restore completed. Counts are not reported for a resumed restore."
+            else "facts: $facts, conversations: $conversations, projects: $projects"
         } catch (e: Exception) {
-            throw SecureJson.Damaged("Restore was not completed ($step). Some earlier stores may already have changed.", e)
+            throw SecureJson.Damaged("Restore did not complete ($step). Select the same backup file to resume. Automatic backup is held while any checkpoint remains.", e)
         }
     }
 

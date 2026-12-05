@@ -56,6 +56,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     var pass2 by remember { mutableStateOf("") }
     var deleteArmed by remember { mutableStateOf(false) }
     var hasPass by remember { mutableStateOf(MemoryBackup.hasPassphrase(context)) }
+    var restorePending by remember { mutableStateOf(MemoryBackup.restorePending(context)) }
     var cloud by remember { mutableStateOf(DeepMemory.cloudExtraction(context)) }
     fun toast(t: String) = Toast.makeText(context, t, Toast.LENGTH_LONG).show()
     fun refresh() { version++ }
@@ -73,9 +74,15 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { MemoryBackup.restore(context, uri, pass.toCharArray().takeIf { it.isNotEmpty() }) } }
-            result.onSuccess { toast("تمت الاستعادة / Restored ($it)"); activity?.recreate() }
-                .onFailure { e -> toast(if (e is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) "تعذّر فتح ذاكرة الهاتف الآن، لم يتغيّر شيء / ${e.message}"
-                    else "كلمة السر خاطئة أو الملف غير صالح / Wrong passphrase or not an Eagle memory file") }
+            restorePending = MemoryBackup.restorePending(context)
+            result.onSuccess {
+                if (it == "No memory records to restore.") toast("الملف لا يحتوي على بيانات للاستعادة / No records to restore")
+                else { toast("تمت الاستعادة / Restored ($it)"); activity?.recreate() }
+            }.onFailure { e ->
+                toast(if (restorePending) "الاستعادة غير مكتملة. اختر ملف النسخة نفسه للمتابعة. / ${e.message.orEmpty()}"
+                    else if (e is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) "لم تكتمل الاستعادة / ${e.message}"
+                    else "كلمة السر خاطئة أو الملف غير صالح / Wrong passphrase or not an Eagle memory file")
+            }
         }
     }
 
@@ -126,7 +133,10 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("النسخة على هاتفك / Backup", style = MaterialTheme.typography.titleSmall)
-                Text(backupStatus(folder, hasPass))
+                if (restorePending) Text(
+                    "الاستعادة غير مكتملة. أوقفنا النسخ التلقائي مؤقتًا؛ اختر ملف النسخة نفسه للمتابعة.\nRestore incomplete. Automatic backup is paused; choose the same backup file to resume.",
+                    color = MaterialTheme.colorScheme.error
+                ) else Text(backupStatus(folder, hasPass))
                 (store.damaged ?: if (org.ecangi.agent.cleanv2.ChatHistoryManager.unreadable || org.ecangi.agent.cleanv2.ChatHistoryManager.unwritable || org.ecangi.agent.iaaa.deepmemory.DeviceKey.lost) "x" else null)?.let { Text("⚠️ تعذّر فتح ملف الذاكرة؛ حُفظت نسخته جانباً. استعد من النسخة الاحتياطية. / Memory file damaged: restore from backup.", color = MaterialTheme.colorScheme.error) }
                 org.ecangi.agent.iaaa.deepmemory.SecureJson.setAside?.let { Text("⚠️ ملف ($it) كان تالفاً فحُفظ جانباً وبدأ من جديد. إن كان فيه ما يهمك استعد من النسخة الاحتياطية. / $it was damaged: kept aside, started fresh.", color = MaterialTheme.colorScheme.error) }
                 if (!hasPass) Text("ضع كلمة سر للنسخة الاحتياطية (8 أحرف على الأقل) واحفظها عندك: بدونها لا تُفتح النسخة على هاتف جديد. " +
