@@ -213,7 +213,9 @@ object SecureJson {
         v.load(name)?.let { row ->
             // C1-AUD-03: a write never replaces a record that cannot be opened (sealed or not). Readable through its
             // previous version it was recovered, and the write goes on; otherwise it is kept aside and the write refused.
-            val readable = { b: ByteArray -> runCatching { openRow(b) }.isSuccess }
+            // "Readable" means it opens AND is a whole JSON record (every memory record is one); garbage that happens to
+            // decrypt is damage too.
+            val readable = { b: ByteArray -> runCatching { VaultMigration.wellFormed(openRow(b)) }.getOrDefault(false) }
             if (!readable(row.body) && row.prev?.let(readable) != true) {
                 if (DeviceKey.lost || DeviceKey.get() == null) throw Damaged("refusing to overwrite unreadable $name")
                 v.setAside(name, "damaged"); setAside = name

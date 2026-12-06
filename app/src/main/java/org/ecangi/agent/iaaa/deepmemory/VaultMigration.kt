@@ -84,7 +84,7 @@ object VaultMigration {
         return if (bak.exists()) listOf(bak, file) else listOf(file, File(file.path + ".prev"))
     }
 
-    private fun wellFormed(text: String): Boolean = runCatching {
+    internal fun wellFormed(text: String): Boolean = runCatching {
         val reader = JSONTokener(text)
         val value = reader.nextValue()
         (value is JSONObject || value is JSONArray) && reader.nextClean() == '\u0000'
