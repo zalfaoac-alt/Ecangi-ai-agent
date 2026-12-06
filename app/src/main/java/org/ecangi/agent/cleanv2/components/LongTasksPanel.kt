@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
@@ -176,15 +177,24 @@ fun LongTasksDialog(onClose: () -> Unit) {
     var loaded by remember { mutableStateOf(false) }
     suspend fun refresh() {
         try {
-            tasks = withContext(Dispatchers.IO) { ExecutionTasks.store(context).all().reversed() }
-            loaded = true
-            readIssue = false
+            val storedTasks = withContext(Dispatchers.IO) { ExecutionTasks.store(context).all().reversed() }
+            // Collection may resume on a different dispatcher. Publish a single UI snapshot.
+            withContext(Dispatchers.Main.immediate) {
+                Snapshot.withMutableSnapshot {
+                    tasks = storedTasks
+                    loaded = true
+                    readIssue = false
+                }
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            readIssue = true
+            withContext(Dispatchers.Main.immediate) { readIssue = true }
         }
-        goals = withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).all().associateBy { it.id } }.getOrDefault(goals) }
+        val storedGoals = withContext(Dispatchers.IO) {
+            runCatching { ExecutionTasks.goals(context).all().associateBy { it.id } }.getOrNull()
+        }
+        if (storedGoals != null) withContext(Dispatchers.Main.immediate) { goals = storedGoals }
     }
     // Keep visible receipts current; avoid overwriting the result of an in-flight owner action.
     LaunchedEffect(busy, started, lifecycle) {
