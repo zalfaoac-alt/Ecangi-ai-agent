@@ -21,7 +21,8 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
     // C2: ledgers and settings became the last stage. A checkpoint written by an earlier version (fewer stages, same
     // order) is still a valid position in the same backup, so every known header is read; the backup fingerprint
     // still decides whether it belongs to this file.
-    private val syntax = Regex("""EAGLE-RESTORE-[123] ([0-9a-f]{64}) ([0-$stageCount])""")
+    // A checkpoint written for MORE stages than this restore has (another plan) is refused, never cut short.
+    private val syntax = Regex("""EAGLE-RESTORE-([1-${stageCount - 3}]) ([0-9a-f]{64}) ([0-$stageCount])""")
 
     private val staged = File(file.absoluteFile.parentFile, "${file.name}.new")
 
@@ -54,9 +55,9 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
         )
         val record = if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() < 128) syntax.matchEntire(file.readText(Charsets.US_ASCII)) else null
         if (record == null) throw SecureJson.Damaged("The restore checkpoint cannot be read. No stores were changed by this attempt.")
-        if (record.groupValues[1] != fingerprint(backup))
+        if (record.groupValues[2] != fingerprint(backup))
             throw SecureJson.Damaged("An earlier restore is unfinished. Select the same backup file to continue.")
-        return record.groupValues[2].toInt()
+        return record.groupValues[3].toInt().also { check(it <= record.groupValues[1].toInt() + 3) { "invalid checkpoint" } }
     }
 
     /** Must be called under the same lock used to exclude automatic backups. */
