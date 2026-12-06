@@ -62,6 +62,7 @@ fun ToolApprovalDialog(
         shape = RoundedCornerShape(27.dp),
         containerColor = EaglePalette.Panel,
         title = {
+            SideEffect { if (request.tool == "save_to_file") android.util.Log.i("EagleApprovalD1", "save dialog title composition committed") }
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(approvalTitle(request.tool), color = EaglePalette.Amber, modifier = Modifier.weight(1f))
                 VoiceOutputMuteButton(outputMuted, Modifier.testTag("eagle-approval-output-mute"),
