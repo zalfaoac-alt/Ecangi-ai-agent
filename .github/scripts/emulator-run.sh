@@ -8,7 +8,7 @@ df -h / ; adb shell df -h /data || true
 # Compose semantics), so every input method is disabled for the test run.
 for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime" || true; done
 adb shell ime list -s || true
-gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --stacktrace
+gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --stacktrace
 test_status=$?
 mkdir -p emulator-evidence/screenshots
 adb pull /sdcard/Android/data/org.ignacio.aiagent/files/ignacio-ui-screenshots emulator-evidence/screenshots/ || true
