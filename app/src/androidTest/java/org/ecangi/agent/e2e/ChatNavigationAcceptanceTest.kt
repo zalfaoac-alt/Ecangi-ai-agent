@@ -13,9 +13,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CompletableDeferred
+import org.ecangi.agent.cleanv2.ChatDraftSessionModel
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.CleanChatActivity
@@ -70,10 +72,12 @@ class ChatNavigationAcceptanceTest : InstrumentationBase() {
     @Test fun rightRailJumpsToTopBottomAndExactQuestionsInRtl() {
         seed()
         compose.runOnUiThread {
-            compose.activity.setContent {
+            val activity = compose.activity
+            val drafts = ViewModelProvider(activity)[ChatDraftSessionModel::class.java]
+            activity.setContent {
                 MaterialTheme {
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        CleanChatScreen()
+                        CleanChatScreen(drafts)
                     }
                 }
             }
