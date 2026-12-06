@@ -56,6 +56,45 @@ class ActionHonestyTest {
             .contains("create_document» did not succeed"))
     }
 
+    @Test fun realMemoryTrashReceiptDoesNotRaiseFalseDeleteAlarm() = kotlinx.coroutines.runBlocking {
+        val folder = java.nio.file.Files.createTempDirectory("forget-honesty").toFile()
+        try {
+            fun memory() = org.ecangi.agent.iaaa.SovereignMemory(
+                org.ecangi.agent.iaaa.MemoryStore(java.io.File(folder, "active.json")),
+                org.ecangi.agent.iaaa.MemoryStore(java.io.File(folder, "trash.json"))
+            )
+            val store = memory()
+            val id = store.remember("fixture", "synthetic note").id
+            val args = org.json.JSONObject().put("id", id)
+            val output = org.ecangi.agent.iaaa.tools.ForgetNativeTool(store).execute(args)
+            assertTrue(memory().recallAll().isEmpty())
+            assertEquals(id, memory().trashed().single().id)
+            val records = listOf(rec("forget", true, output))
+            assertNull(ActionHonesty.check(records, "حذفت المعلومة", "ar", asked = true))
+            val check = requireNotNull(ActionHonesty.check(records, "حذفت المعلومة نهائياً", "ar", asked = true))
+            assertTrue(check.contradicts)
+            assertTrue(check.text.contains("سلة الذاكرة"))
+            assertTrue(check.text.contains("لم تُحذف نهائياً"))
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test fun noOpOrMalformedForgetNeverProvesRemoval() {
+        val fixtures = listOf(
+            """{"status":"ok","removed":0}""",
+            """{"status":"ok","removed":"1"}""",
+            """{"status":"ok","removed":1.5}""",
+            """{"status":"error","removed":1}""",
+            """{"ok":false,"status":"ok","removed":1}"""
+        )
+        fixtures.forEach { out ->
+            val check = requireNotNull(ActionHonesty.check(listOf(rec("forget", true, out)), "Deleted the note.", "en", asked = true))
+            assertTrue(out, check.contradicts)
+            assertFalse(out, check.text.contains("moved to trash, not permanently deleted"))
+        }
+    }
+
     @Test fun readingToolsAreNotActions() {
         assertNull(ActionHonesty.footer(listOf(search), "Done.", "en"))
     }

@@ -31,6 +31,18 @@ class BackgroundTaskControllerTest {
         assertEquals(listOf(task.id to false, task.id to true), fake.scheduled)
     }
 
+    @Test fun aTemporaryChatWritesNoTaskAndEnqueuesNoWorker() {
+        val store = BackgroundTaskStore(folder.root)
+        val fake = FakeScheduler()
+        val controller = BackgroundTaskController(store, fake)
+        assertNull(controller.createFromChat(listOf("synthetic private draft"), allowPersistence = false))
+        assertTrue(BackgroundTaskStore(folder.root).list().isEmpty())
+        assertTrue(fake.scheduled.isEmpty())
+        val ordinary = requireNotNull(controller.createFromChat(listOf("saved conversation"), allowPersistence = true))
+        assertEquals(listOf(ordinary.id to false), fake.scheduled)
+        assertEquals(listOf("saved conversation"), BackgroundTaskStore(folder.root).list().single().steps.map { it.instruction })
+    }
+
     @Test fun notificationStopCancelsWorkAndPersistsCancelledState() {
         val store = BackgroundTaskStore(folder.root)
         val fake = FakeScheduler()

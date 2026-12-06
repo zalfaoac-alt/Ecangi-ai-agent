@@ -14,6 +14,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.R
@@ -44,6 +46,22 @@ class ChatEndToEndTest : InstrumentationBase() {
         compose.onNodeWithText(question).assertTextContains(question)
         send.performClick()
         EmulatorEvidence.capture("02_request_sent")
+    }
+
+    @Test fun temporaryDraftCannotCreateADurableBackgroundTask() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val button = ctx.getString(R.string.eagle_chat_background_create)
+        val editor = compose.onNode(hasSetTextAction())
+        editor.performTextReplacement("synthetic saved chat draft")
+        compose.onNodeWithText(button).assertIsDisplayed()
+        compose.onNodeWithText("🕶").performClick()
+        awaitText("محادثة مؤقتة")
+        val draft = "synthetic private fixture"
+        editor.performTextReplacement(draft)
+        editor.assertTextContains(draft)
+        compose.onNodeWithText(button).assertDoesNotExist()
+        val tasks = org.ecangi.agent.iaaa.BackgroundTaskStore(ctx.applicationContext.filesDir).list()
+        org.junit.Assert.assertFalse(tasks.any { task -> task.steps.any { draft in it.instruction } })
     }
 
     @Test fun greetingIsAnsweredNaturallyWithGeneralLabel() {

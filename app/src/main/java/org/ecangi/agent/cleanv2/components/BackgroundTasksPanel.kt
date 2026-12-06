@@ -76,7 +76,7 @@ fun BackgroundTaskInputs(
     onTalk: (() -> Unit)? = null,
     talking: Boolean = false,
     taskAccessory: @Composable () -> Unit = {},
-    approvalDialogOpen: Boolean = false, showLongTaskEntry: Boolean = true,
+    approvalDialogOpen: Boolean = false, showLongTaskEntry: Boolean = true, allowTaskPersistence: Boolean,
     outputMuted: Boolean = false, onMute: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -102,7 +102,7 @@ fun BackgroundTaskInputs(
     }
     var longTasksOpen by remember(approvalDialogOpen) { mutableStateOf(false) }
     fun create() {
-        if (busy || input.isBlank()) return
+        if (!allowTaskPersistence || busy || input.isBlank()) return
         val instructions = try { BackgroundTaskStore.plan(input) }
             catch (e: IllegalArgumentException) { onError(e.message ?: "خطة غير صالحة"); return }
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -113,7 +113,7 @@ fun BackgroundTaskInputs(
         }
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { controller.create(instructions) }
+                withContext(Dispatchers.IO) { controller.createFromChat(instructions, allowTaskPersistence) } ?: return@launch
                 onInputChange("")
                 panelOpen = true
                 refresh()
@@ -131,7 +131,7 @@ fun BackgroundTaskInputs(
         ChatInputBar(input, onInputChange, conversationBusy(busy, tasks) || auxiliaryBusy,
             onSend = onSend, onStop = { stopNormalConversation(onNormalStop) },
             onAttach = onAttach, onVoice = onVoice,
-            onBackgroundTask = { create() }, listening = listening, attachment = attachment, onRemoveAttachment = onRemoveAttachment,
+            onBackgroundTask = if (allowTaskPersistence) ({ create() }) else null, listening = listening, attachment = attachment, onRemoveAttachment = onRemoveAttachment,
             onTalk = onTalk, talking = talking,
             dock = onMute?.let { ComposerDockActions(outputMuted, it, approvalDialogOpen, incompleteTasks(tasks).size) { panelOpen = true } })
     }

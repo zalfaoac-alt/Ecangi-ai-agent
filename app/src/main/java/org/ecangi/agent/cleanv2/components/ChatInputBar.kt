@@ -35,7 +35,7 @@ internal fun ChatInputBar(
     onStop: () -> Unit,
     onAttach: () -> Unit,
     onVoice: () -> Unit,
-    onBackgroundTask: () -> Unit = {},
+    onBackgroundTask: (() -> Unit)? = null,
     listening: Boolean = false,
     attachment: String? = null,
     onRemoveAttachment: () -> Unit = {},
@@ -117,7 +117,7 @@ internal fun ChatInputBar(
                 }
             }
         }
-        if (showBackgroundTaskButton(input, busy)) TextButton(onClick = onBackgroundTask) {
+        if (onBackgroundTask != null && showBackgroundTaskButton(input, busy)) TextButton(onClick = onBackgroundTask) {
             Text(stringResource(R.string.eagle_chat_background_create))
         }
         if (dock != null && onTalk != null) ComposerActionDock(

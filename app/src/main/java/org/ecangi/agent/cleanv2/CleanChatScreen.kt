@@ -222,7 +222,7 @@ fun CleanChatScreen() {
                 BackgroundTaskInputs(
                     input = input, onInputChange = { input = it }, busy = busy,
                     onSend = { keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
-                    auxiliaryBusy = speaking, listening = voiceActive,
+                    auxiliaryBusy = speaking, listening = voiceActive, allowTaskPersistence = TemporaryChat.saved(currentSessionId, temporaryId),
                     onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
                     onVoice = {
                         if (talk.active) { talk.end(); if (voiceActive) startVoice() }

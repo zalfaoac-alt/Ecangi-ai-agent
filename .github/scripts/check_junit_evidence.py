@@ -97,6 +97,7 @@ ANDROID_REQUIRED.add(("org.ecangi.agent.e2e.RichAnswerBadgeAcceptanceTest",
 ANDROID_REQUIRED.update({
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "researchAnswerShowsCitationAndLabelsOnlyUnsupportedNumber"),
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "richAnswerDrawsTableBoldAndFlagsEachStatement"),
+    ("org.ecangi.agent.e2e.ChatEndToEndTest", "temporaryDraftCannotCreateADurableBackgroundTask"),
 })
 def read_result(root):
     cases, issues = {}, []

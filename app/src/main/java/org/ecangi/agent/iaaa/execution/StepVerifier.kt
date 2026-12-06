@@ -44,6 +44,7 @@ object StepVerifier {
                 else -> Verdict(Status.UNCONFIRMED, "the requested schedule change was not confirmed on disk")
             }
             "photos_move" -> photoMove(json, arguments)
+            "forget" -> forgetReceipt(json)
             "create_document" -> if (proves(tool, json)) ok("document saved and checked")
                 else Verdict(false, "no confirmation of a saved and verified document")
             else -> when {
@@ -54,6 +55,21 @@ object StepVerifier {
                 else -> Verdict(Status.EXECUTED, "ran without an error; no independent proof of the result")
             }
         }
+    }
+
+    /** A successful forget is a move to memory trash, never proof of permanent deletion. */
+    private fun forgetReceipt(receipt: JSONObject?): Verdict {
+        if (receipt?.opt("ok") == false || receipt?.has("error") == true || receipt?.opt("status") == "error")
+            return Verdict(false, "memory removal failed")
+        val count = when (val raw = receipt?.opt("removed")) {
+            is Int -> raw.toLong()
+            is Long -> raw
+            else -> null
+        }
+        if (receipt?.opt("status") != "ok" || count == null || count < 0)
+            return Verdict(Status.UNCONFIRMED, "no valid memory-trash receipt")
+        if (count == 0L) return Verdict(false, "no memory entry was moved to trash")
+        return ok("memory entries moved to trash")
     }
 
     private fun savedFile(receipt: JSONObject?, arguments: JSONObject?): Verdict {

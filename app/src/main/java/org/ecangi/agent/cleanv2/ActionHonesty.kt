@@ -41,10 +41,12 @@ object ActionHonesty {
         SAVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?حفظت\\p{L}{0,4}|saved|enregistr\\p{L}*|7fazt\\p{L}{0,4})(?!\\p{L})"),
             Regex("save_to_file|create_document|project_update|remember|photos_edit|photos_copy|add_calendar_event")),
         MOVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?نقلت\\p{L}{0,4}|moved|déplac\\p{L}*)(?!\\p{L})"), Regex("photos_move")),
-        DELETE(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:حذفت|مسحت)\\p{L}{0,4}|deleted|supprim\\p{L}*)(?!\\p{L})"), Regex("photos_trash|cancel_schedule")),
+        DELETE(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:حذفت|مسحت)\\p{L}{0,4}|deleted|supprim\\p{L}*)(?!\\p{L})"), Regex("photos_trash|cancel_schedule|forget")),
         SCHEDULE(Regex("(?iu)(?<!\\p{L})[وف]?(?:scheduled|programm\\p{L}*|ذك[ّ]?رتك|ضبطت)(?!\\p{L})"),
             Regex("remind_at|schedule_daily|set_alarm|set_timer|add_calendar_event|task_start|goal_plan"))
     }
+
+    private val PERMANENT = Regex("(?iu)نهائي|إلى الأبد|permanently|for good|définitivement|definitivement")
 
     fun claimedKinds(answer: String): Set<Kind> = Kind.values().filter { k -> k.words.findAll(answer).any { !negated(answer, it.range.first) } }.toSet()
 
@@ -70,6 +72,13 @@ object ActionHonesty {
         else missing.forEach { k -> lines += if (of(k).any { it == Status.EXECUTED || it == Status.UNCONFIRMED }) unprovenKind(k, lang) else noKind(k, lang) }
         val items = unproven(records).filter { it.status == Status.FAILED || it.status == Status.PARTIAL || it.status == Status.UNCONFIRMED || claimed }
         items.forEach { lines += line(it, lang) }
+        val claimsPermanentMemoryRemoval = Kind.DELETE in claimedKinds(answer) && PERMANENT.containsMatchIn(answer) &&
+            actions.any { it.name == "forget" && StepVerifier.verify(it.name, it.success, it.output).verified }
+        if (claimsPermanentMemoryRemoval) lines += when (lang) {
+            "ar" -> "نُقلت المعلومة إلى سلة الذاكرة؛ لم تُحذف نهائياً."
+            "fr" -> "L’information a été placée dans la corbeille, sans suppression définitive."
+            else -> "The memory was moved to trash, not permanently deleted."
+        }
         if (lines.isEmpty()) return null
         return Check(lines.joinToString("\n", prefix = header(lang) + "\n"),
             contradicts = lines.size > items.size || (claimed && items.any { it.status == Status.FAILED || it.status == Status.PARTIAL || it.status == Status.UNCONFIRMED }),

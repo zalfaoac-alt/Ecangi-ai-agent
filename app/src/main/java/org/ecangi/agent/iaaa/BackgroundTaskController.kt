@@ -30,6 +30,10 @@ class BackgroundTaskController(
         return task
     }
 
+    /** Chat's persistence policy must be decided before any task is written or enqueued. */
+    fun createFromChat(instructions: List<String>, allowPersistence: Boolean): BackgroundTaskStore.Task? =
+        if (allowPersistence) create(instructions) else null
+
     /** Persist cancellation before stopping WorkManager to reject late checkpoints. */
     fun stop(id: String): Boolean {
         val cancelled = store.cancel(id)
