@@ -8,9 +8,12 @@ import org.junit.Test
 class ApprovalVoiceNoticeTest {
     private class Fixture {
         val spoken = mutableListOf<String>()
+        val starts = mutableListOf<() -> Unit>()
         val completions = mutableListOf<() -> Unit>()
         var stops = 0
-        val cue = ApprovalVoiceNotice({ words, done -> spoken += words; completions += done }, { stops++ })
+        val cue = ApprovalVoiceNotice({ words, started, done ->
+            spoken += words; starts += started; completions += done
+        }, { stops++ })
     }
 
     @Test fun pendingIsSpokenOnceAndClearStopsOnlyTheNotice() {
@@ -53,6 +56,48 @@ class ApprovalVoiceNoticeTest {
         f.completions.single().invoke()
         f.cue.stopNotice()
         f.cue.observe(null, true, "en")
+        assertEquals(0, f.stops)
+    }
+
+    @Test fun anUnheardLiveRequestWaitsForTheMicrophoneThenAnnouncesOnce() {
+        val f = Fixture()
+        f.cue.observe("waiting", true, "ar", microphoneBusy = true)
+        f.cue.observe("waiting", true, "ar", microphoneBusy = true)
+        assertTrue(f.spoken.isEmpty())
+        f.cue.observe("waiting", true, "ar")
+        f.starts.single().invoke()
+        f.completions.single().invoke()
+        f.cue.observe("waiting", true, "ar", microphoneBusy = true)
+        f.cue.observe("waiting", true, "ar")
+        assertEquals(1, f.spoken.size)
+        assertEquals(0, f.stops)
+    }
+
+    @Test fun microphonePreemptionBeforeAudioStartsDoesNotConsumeTheNotice() {
+        val f = Fixture()
+        f.cue.observe("queued", true, "en")
+        f.cue.observe("queued", true, "en", microphoneBusy = true)
+        assertEquals(1, f.stops)
+        f.cue.observe("queued", true, "en")
+        f.starts.first().invoke()
+        f.completions.first().invoke()
+        f.cue.observe("queued", true, "en")
+        assertEquals(2, f.spoken.size)
+        f.starts.last().invoke()
+        f.cue.observe("queued", true, "en", microphoneBusy = true)
+        f.cue.observe("queued", true, "en")
+        assertEquals(2, f.spoken.size)
+        assertEquals(2, f.stops)
+    }
+
+    @Test fun mutingAndResolvingDeferredRequestsNeverReplaysThem() {
+        val f = Fixture()
+        f.cue.observe("muted", true, "fr", microphoneBusy = true)
+        f.cue.observe("muted", false, "fr", microphoneBusy = true)
+        f.cue.observe("muted", true, "fr")
+        f.cue.observe("then-denied", true, "ar", microphoneBusy = true)
+        f.cue.observe(null, true, "ar")
+        assertTrue(f.spoken.isEmpty())
         assertEquals(0, f.stops)
     }
 }

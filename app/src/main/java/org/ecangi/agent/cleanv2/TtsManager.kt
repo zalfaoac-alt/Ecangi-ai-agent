@@ -8,6 +8,47 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
+internal enum class SpeechPlaybackResult {
+    COMPLETE, PARTIAL, FAILED, INTERRUPTED, MUTED;
+
+    val incompleteByError: Boolean get() = this == PARTIAL || this == FAILED
+}
+
+/** The engine retries once per segment before recording a loss; cancelled speech never uses this verdict. */
+internal class SpeechSegmentProgress {
+    enum class Step { RETRY, PLAYED, LOST }
+
+    var index = 0
+        private set
+    private var failed = 0
+    private var retried = false
+
+    fun reset() {
+        index = 0
+        failed = 0
+        retried = false
+    }
+
+    fun allowRetry() { retried = false }
+
+    fun settle(error: Boolean): Step {
+        if (error && !retried) {
+            retried = true
+            return Step.RETRY
+        }
+        retried = false
+        index++
+        if (error) failed++
+        return if (error) Step.LOST else Step.PLAYED
+    }
+
+    fun completedResult(): SpeechPlaybackResult = when {
+        index == 0 || failed == index -> SpeechPlaybackResult.FAILED
+        failed > 0 -> SpeechPlaybackResult.PARTIAL
+        else -> SpeechPlaybackResult.COMPLETE
+    }
+}
+
 /**
  * Reads a whole answer aloud, however long: the text is cut at sentence ends into pieces the engine accepts
  * (SpeechText.chunks), each in its language's voice, played one after another in order. Each piece is watched:
@@ -29,14 +70,12 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     private val state = ReadAloudState()
     val playing = state.playing
     private var pieceId = ""
-    private var completion: ((Boolean) -> Unit)? = null
+    private var completion: ((SpeechPlaybackResult) -> Unit)? = null
     private var started: (() -> Unit)? = null
     @Volatile private var isReady = false
     private val tts = TextToSpeech(app, this)
     private var queue: List<SpeechText.Part> = emptyList()
-    private var index = 0
-    private var retried = false
-    private var failures = 0
+    private val progress = SpeechSegmentProgress()
     private var turn = ""
     var paused = false; private set
     private val watchdog = Runnable { pieceEnded(pieceId, failed = true) }
@@ -45,7 +84,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) { main.post { if (!closed) initialize(status) } }
 
-    private fun failedToStart() { initialised = true; isReady = false; if (state.activeId == turn && queue.isNotEmpty()) end(failed = true) }
+    private fun failedToStart() { initialised = true; isReady = false; if (state.activeId == turn && queue.isNotEmpty()) end(SpeechPlaybackResult.FAILED) }
 
     private fun initialize(status: Int) {
         if (status != TextToSpeech.SUCCESS) { failedToStart(); return }
@@ -69,7 +108,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         isReady = fallback != TextToSpeech.LANG_MISSING_DATA && fallback != TextToSpeech.LANG_NOT_SUPPORTED
         initialised = true
         // The first answer arrived while the engine was still starting: read it now instead of losing it.
-        if (state.activeId == turn && queue.isNotEmpty() && index == 0) { if (isReady) play() else end(failed = true) }
+        if (state.activeId == turn && queue.isNotEmpty() && progress.index == 0) { if (isReady) play() else end(SpeechPlaybackResult.FAILED) }
     }
     @Volatile private var initialised = false
 
@@ -79,24 +118,32 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
             .setUsage(if (communication) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_ASSISTANT).build())
     }
 
-    /** [onStart] once, when the voice is first heard; [onFinished](failed) once, after the last piece (or stop). */
-    fun speak(text: String, onStart: () -> Unit = {}, onFinished: (Boolean) -> Unit = {}) {
-        if (closed) { onFinished(true); return }
-        if (outputMuted.value) { onFinished(false); return }  // intentionally silent, not an engine error
+    /** Compatibility for read-aloud surfaces: partial also means the answer was not fully read. */
+    fun speak(text: String, onStart: () -> Unit = {}, onFinished: (Boolean) -> Unit = {}) =
+        speakWithResult(text, onStart) { onFinished(it.incompleteByError) }
+
+    internal fun speakWithResult(
+        text: String, onStart: () -> Unit = {}, onFinished: (SpeechPlaybackResult) -> Unit
+    ) {
+        if (closed) { onFinished(SpeechPlaybackResult.FAILED); return }
+        if (outputMuted.value) { onFinished(SpeechPlaybackResult.MUTED); return }
         state.clearPlayback(); main.removeCallbacks(watchdog); tts.stop()
-        completion?.let { previous -> completion = null; previous(false) }   // the earlier turn is told it ended
+        completion?.let { previous -> completion = null; previous(SpeechPlaybackResult.INTERRUPTED) }   // the earlier turn is told it ended
         turn = state.begin(); completion = onFinished; started = onStart
         val max = runCatching { TextToSpeech.getMaxSpeechInputLength() }.getOrDefault(4000)
         queue = SpeechText.chunks(text, minOf(1_000, max - 1)).flatMap { SpeechText.parts(it) }.filter { it.text.isNotBlank() }
-        index = 0; retried = false; failures = 0; paused = false
-        if (queue.isEmpty() || (initialised && !isReady)) { end(failed = true); return }
+        progress.reset(); paused = false
+        if (queue.isEmpty() || (initialised && !isReady)) { end(SpeechPlaybackResult.FAILED); return }
         if (initialised) play()   // otherwise initialize() starts it
     }
 
     private fun play() {
         if (outputMuted.value || closed) { stop(); return }
-        if (paused || index >= queue.size) { if (!paused) end(failures > 0 && failures == queue.size); return }
-        val p = queue[index]
+        if (paused || progress.index >= queue.size) {
+            if (!paused) end(progress.completedResult())
+            return
+        }
+        val p = queue[progress.index]
         voiceFor(p.lang)
         pieceId = state.queuedPiece(turn)
         main.removeCallbacks(watchdog); main.postDelayed(watchdog, deadline(p.text))
@@ -106,22 +153,25 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     private fun pieceEnded(id: String, failed: Boolean) {
         if (id != pieceId || state.activeId != turn || paused || outputMuted.value || closed) return   // an old piece, a stopped turn, or paused
         main.removeCallbacks(watchdog)
-        if (failed && !retried) { retried = true; play(); return }          // one more try for this piece
-        if (failed) { failures++; VoiceMetrics.add(app, VoiceMetrics.Kind.TTS_SEGMENT_FAILED) }
-        retried = false; index++; play()
+        when (progress.settle(failed)) {
+            SpeechSegmentProgress.Step.RETRY -> { play(); return }
+            SpeechSegmentProgress.Step.LOST -> VoiceMetrics.add(app, VoiceMetrics.Kind.TTS_SEGMENT_FAILED)
+            SpeechSegmentProgress.Step.PLAYED -> Unit
+        }
+        play()
     }
 
-    private fun end(failed: Boolean) {
+    private fun end(result: SpeechPlaybackResult) {
         main.removeCallbacks(watchdog)
         if (state.finish(turn)) {
             val c = completion; completion = null; started = null; queue = emptyList()
-            c?.invoke(failed)
+            c?.invoke(result)
         }
     }
 
     /** Pause keeps the place in the answer; resume continues from the piece that was playing. */
     fun pause() { if (state.activeId == turn && !paused) { paused = true; state.clearPlayback(); main.removeCallbacks(watchdog); tts.stop() } }
-    fun resume() { if (paused && state.activeId == turn) { paused = false; retried = false; play() } }
+    fun resume() { if (paused && state.activeId == turn) { paused = false; progress.allowRetry(); play() } }
 
     fun stop() {
         main.removeCallbacks(watchdog); paused = false
@@ -129,7 +179,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         val callback = completion
         completion = null
         runCatching { tts.stop() }
-        callback?.invoke(false)
+        callback?.invoke(if (outputMuted.value) SpeechPlaybackResult.MUTED else SpeechPlaybackResult.INTERRUPTED)
     }
 
     /** A language the phone has no voice for falls back to the Arabic voice (never the previous piece's language). */

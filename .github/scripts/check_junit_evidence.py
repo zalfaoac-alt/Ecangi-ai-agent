@@ -74,6 +74,11 @@ ANDROID_REQUIRED.add(("org.ecangi.agent.e2e.ApprovalTraceAcceptanceTest",
 ANDROID_REQUIRED.add(("org.ecangi.agent.e2e.ApprovalTraceAcceptanceTest",
                       "saveApprovalRemainsPendingWhileStoppedAndIsVisibleOnReturn"))
 
+ANDROID_REQUIRED.update({
+    ("org.ecangi.agent.e2e.VoiceOutputMuteAcceptanceTest", "muteIsSharedBySpeechOwnersAndSurvivesActivityRecreationWithoutReplaying"),
+    ("org.ecangi.agent.e2e.VoiceOutputMuteAcceptanceTest", "realApprovalDialogOffersMuteWithoutApprovingDismissingOrWriting"),
+})
+
 def read_result(root):
     cases, issues = {}, []
     for path in sorted(root.rglob("TEST-*.xml")):

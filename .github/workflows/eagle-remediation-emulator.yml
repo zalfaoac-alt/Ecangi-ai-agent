@@ -6,23 +6,16 @@ on:
       - ".github/workflows/eagle-remediation-emulator.yml"
       - ".github/scripts/run-remediation-emulator.sh"
       - ".github/scripts/check_junit_evidence.py"
-      - "app/src/androidTest/java/org/ecangi/agent/e2e/ApprovalTraceAcceptanceTest.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/ChatEmptyState.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/ChatMessageItem.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/LongTasksPanel.kt"
-      - "app/src/androidTest/java/org/ecangi/agent/e2e/PersistentTaskVisibilityAcceptanceTest.kt"
-      - "app/src/androidTest/java/org/ecangi/agent/e2e/InstrumentationBase.kt"
-      - "app/src/androidTest/java/org/ecangi/agent/e2e/EmulatorEvidence.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/ChatTurn.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/VoiceConversation.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/ApprovalVoiceNotice.kt"
-      - "app/src/main/java/org/ecangi/agent/iaaa/execution/TaskRunner.kt"
-      - "app/src/androidTest/java/org/ecangi/agent/iaaa/execution/TaskDispatchAndroidTest.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/DeepMemoryScreen.kt"
-      - "app/src/androidTest/java/org/ecangi/agent/e2e/DeepMemoryFailedWriteTest.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/LiveWorkspacePanel.kt"
-      - "app/src/androidTest/java/org/ecangi/agent/iaaa/photos/PhotoDestinationAndroidTest.kt"
-      - "app/src/androidTest/java/org/ecangi/agent/e2e/LiveWorkspaceAcceptanceTest.kt"
+      - "app/src/**"
+      - "app/build.gradle.kts"
+      - "app/proguard-rules.pro"
+      - "app/libs/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "gradle/**"
+      - "gradlew"
+      - "gradlew.bat"
   workflow_dispatch:
 permissions:
   contents: read
@@ -111,12 +104,57 @@ jobs:
           disk-size: 4096M
           emulator-boot-timeout: 900
           script: bash .github/scripts/run-remediation-emulator.sh
-      - name: Save visual evidence
-        if: always()
+      - name: Require the six acceptance screenshots
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+
+          required = (
+              "actualLauncherShowsAChatControl_remediation_launcher_ready.png",
+              "opensOnNavyWorkspaceWithRealVoiceAndPhotoEntryPoints_eagle_navy_home_and_actions.png",
+              "referenceDockShowsTheFiveNativeControlsAndFocussesTheComposer_reference_action_dock.png",
+              "realSavedBytesAppearAsVerifiedOnlyAfterExplicitApproval_workspace_verified_real_text.png",
+              "durableTaskCompletionAndActualToolResultAppearWithoutNotification_home_task_verified_progress.png",
+              "durableTaskCompletionAndActualToolResultAppearWithoutNotification_persistent_task_real_receipt.png",
+          )
+          base = Path("ui-evidence/ignacio-ui-screenshots")
+          signature = b"\x89PNG\r\n\x1a\n"
+          problems = []
+          for name in required:
+              try:
+                  data = (base / name).read_bytes()
+              except OSError:
+                  problems.append(f"{name}: missing or unreadable")
+                  continue
+              valid = (
+                  len(data) >= 45
+                  and data[:8] == signature
+                  and data[8:16] == b"\x00\x00\x00\x0dIHDR"
+                  and all(struct.unpack(">II", data[16:24]))
+                  and data[-12:] == b"\x00\x00\x00\x00IEND\xae\x42\x60\x82"
+              )
+              if not valid:
+                  problems.append(f"{name}: incomplete or invalid PNG framing")
+          if problems:
+              raise SystemExit("\n".join(problems))
+          print(f"Required acceptance screenshots present: {len(required)}")
+          PY
+      - name: Save required visual acceptance evidence
         uses: actions/upload-artifact@v4
         with:
           name: remediation-ui-api-${{ matrix.api }}
-          path: ui-evidence/
+          path: ui-evidence/**/*.png
+          if-no-files-found: error
+          retention-days: 7
+      - name: Save optional emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: remediation-diagnostics-api-${{ matrix.api }}
+          path: |
+            ui-evidence/*.log
+            ui-evidence/ignacio-ui-screenshots/*_99_failure.png
           if-no-files-found: warn
           retention-days: 7
       - name: Require all named Android results and zero skipped tests

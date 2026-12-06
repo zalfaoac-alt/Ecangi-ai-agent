@@ -19,7 +19,7 @@ object VoiceHelper {
 
 
 internal fun readAloudError(lang: String): String = when (lang) {
-    "ar" -> "تعذّرت القراءة الصوتية"
-    "fr" -> "Lecture vocale indisponible"
-    else -> "Read-aloud unavailable"
+    "ar" -> "لم تُقرأ الإجابة كاملةً بالصوت. يمكنك قراءتها على الشاشة."
+    "fr" -> "La réponse n’a pas été lue en entier à voix haute. Le texte reste disponible."
+    else -> "The answer was not read aloud in full. You can read the text on screen."
 }

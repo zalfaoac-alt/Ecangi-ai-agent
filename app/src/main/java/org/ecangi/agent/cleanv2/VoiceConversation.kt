@@ -20,10 +20,12 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
 
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val speechEcho = SpeechEchoDelay(main)
-    private val approvalNotice = ApprovalVoiceNotice({ words, done -> tts.speak(words) { done() } }, tts::stop)
+    private val approvalNotice = ApprovalVoiceNotice(
+        { words, started, done -> tts.speakWithResult(words, onStart = started) { done() } }, tts::stop
+    )
 
     internal fun observeApproval(id: String?, microphoneActive: Boolean, language: String) {
-        approvalNotice.observe(id, active && !microphoneActive && !tts.outputMuted.value, language)
+        approvalNotice.observe(id, active && !tts.outputMuted.value, language, microphoneBusy = microphoneActive)
     }
     /** Talking over Eagle stops it at once; stopping the voice hands the turn back to him (listen again). */
     private val barge = BargeIn { context?.let { CallPath.end(it, tts) }; tts.stop() }
@@ -55,18 +57,22 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
         main.postDelayed(p, if (on) 15_000 else SpeechMerge.waitFor(said))
     }
 
-    /** After each answer: read it aloud, then listen again (a failed voice ends the conversation). */
+    /** After each answer: partial audio is reported, and only total failure ends the conversation. */
     fun answered(text: String, listen: () -> Unit, onFail: () -> Unit) {
         if (!active) return
         approvalNotice.stopNotice()
         floating(true)   // Idempotent; a dictation end does not release the conversation's hold.
         if (tts.outputMuted.value) { listen(); return }
         context?.let { CallPath.begin(it, tts) }
-        tts.speak(speakable(text), onStart = {
+        tts.speakWithResult(speakable(text), onStart = {
             speechEcho.afterStart { if (active && !tts.outputMuted.value) barge.start(echo = true) }
-        }) { failed ->
+        }) { result ->
             speechEcho.cancel(); barge.stop(); context?.let { CallPath.end(it, tts) }
-            when { !active -> Unit; failed -> { end(); onFail() }; else -> listen() }
+            if (active) when (result) {
+                SpeechPlaybackResult.FAILED -> { end(); onFail() }
+                SpeechPlaybackResult.PARTIAL -> { onFail(); listen() }
+                else -> listen()
+            }
         }
     }
 }
