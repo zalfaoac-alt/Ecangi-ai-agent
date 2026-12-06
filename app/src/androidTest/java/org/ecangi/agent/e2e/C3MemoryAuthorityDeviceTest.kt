@@ -158,15 +158,24 @@ class C3MemoryAuthorityDeviceTest {
         store.add("$tag lives in Beirut", FactStore.Kind.FACT, source = "owner", status = FactStore.Status.CONFIRMED)
         DeepMemory.enabled = { true }
         assertTrue(DeepMemory.confirmed(ctx).any { it.text == "$tag lives in Beirut" })   // read and cached
-        val before = org.ecangi.agent.iaaa.deepmemory.VaultInstaller.health
-        org.ecangi.agent.iaaa.deepmemory.VaultInstaller.health = org.ecangi.agent.iaaa.deepmemory.VaultInstaller.Health.UNAVAILABLE
+        // A real unavailable vault: an established authority whose database cannot open (as C1 defines it).
+        val root = File(ctx.cacheDir, "c3-unavailable-$tag").apply { mkdirs() }
+        val sj = org.ecangi.agent.iaaa.deepmemory.SecureJson
         try {
+            org.ecangi.agent.iaaa.deepmemory.VaultState.write(root, org.ecangi.agent.iaaa.deepmemory.VaultState(migrated = true))
+            sj.vault = null
+            assertEquals(org.ecangi.agent.iaaa.deepmemory.VaultInstaller.Health.UNAVAILABLE,
+                org.ecangi.agent.iaaa.deepmemory.VaultInstaller.installWith(root) { error("database cannot open") })
             val c = DeepMemory.confirmed(ctx)
             assertTrue(c is DeepMemory.Confirmed && c.outcome == org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.Outcome.UNAVAILABLE)
-            assertTrue(c.isEmpty())
+            assertTrue("no cached record is exposed", c.isEmpty())
             val brief = org.ecangi.agent.iaaa.cognitive.TurnBrief.render(org.ecangi.agent.iaaa.cognitive.TurnBrief.of("$tag I live in Tyre", c))
             assertFalse(brief.contains("$tag lives in Beirut"))
             assertTrue(brief.contains("could not be read for this check (UNAVAILABLE)"))
-        } finally { org.ecangi.agent.iaaa.deepmemory.VaultInstaller.health = before }
+        } finally {
+            sj.vault = null; sj.unavailableRoot = null
+            org.ecangi.agent.iaaa.deepmemory.VaultInstaller.install(ctx)   // the app's own vault again
+            root.deleteRecursively()
+        }
     }
 }
