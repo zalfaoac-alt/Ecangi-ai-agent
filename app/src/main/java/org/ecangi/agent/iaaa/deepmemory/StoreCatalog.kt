@@ -46,7 +46,7 @@ object StoreCatalog {
         Entry("eagle_stop", Class.EXCLUDED, "stop state must never be restored"),
         Entry("eagle_diag", Class.EXCLUDED, "diagnostic counters"),
         Entry("memory-restore-progress", Class.EXCLUDED, "restore journal itself"),
-        Entry("memory-restore-baseline", Class.EXCLUDED, "digests of what was here before a restore (sealed); removed when it is committed"),
+        Entry("memory-restore-baseline.enc", Class.EXCLUDED, "digests of what was here before a restore (sealed); removed when it is committed"),
         Entry("ignacio_basic_prefs", Class.EXCLUDED, "legacy preferences"),
         Entry("ignacio_minimal_chat", Class.EXCLUDED, "legacy chat; cleared on reset"),
         Entry("groq-key.enc", Class.SECRET, "model API key"),
