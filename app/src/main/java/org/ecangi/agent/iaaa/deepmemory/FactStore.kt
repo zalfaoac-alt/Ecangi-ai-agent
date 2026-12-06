@@ -111,11 +111,13 @@ class FactStore(private val file: File) {
     @Synchronized fun toJson(): JSONArray = JSONArray().apply { load().forEach { put(encode(it)) } }
 
     /** Restores from a backup without losing anything on either side; returns how many facts changed. */
-    @Synchronized fun mergeFrom(array: JSONArray): Int {
+    @Synchronized fun mergeFrom(array: JSONArray, now: Long = System.currentTimeMillis()): Int {
         val list = load().toMutableList()
         var changed = 0
         for (i in 0 until array.length()) {
-            val incoming = runCatching { decode(array.getJSONObject(i)) }.getOrNull() ?: continue
+            val decoded = runCatching { decode(array.getJSONObject(i)) }.getOrNull() ?: continue
+            val futureDated = fromTheFuture(decoded, now)
+            val incoming = if (futureDated) clampedToNow(decoded, now) else decoded
             if (SecretFilter.isSecret(incoming.text)) continue
             val at = list.indexOfFirst { it.id == incoming.id }
             if (at < 0) {
@@ -123,7 +125,8 @@ class FactStore(private val file: File) {
                 continue
             }
             val mine = list[at]
-            val newer = if (incoming.updated > mine.updated) incoming else mine
+            // A time ahead of the clock is not evidence of a newer edit: such a row never replaces a local one.
+            val newer = if (!futureDated && incoming.updated > mine.updated) incoming else mine
             val older = if (newer === incoming) mine else incoming
             val history = (mine.history + incoming.history + listOfNotNull(
                 Version(older.text, older.updated).takeIf { !same(older.text, newer.text) })).distinct().sortedBy { it.at }
@@ -132,6 +135,22 @@ class FactStore(private val file: File) {
         }
         if (changed > 0 && !save(list)) throw SecureJson.Damaged("memory is not writable now; nothing was restored")
         return changed
+    }
+
+    /**
+     * EAG-012 (audit item 3): a restored row dated ahead of this phone's clock (beyond a day of skew) would otherwise
+     * win every later merge and undo newer local edits. It never replaces an existing fact; as a new fact its times
+     * are brought back to now.
+     */
+    private fun fromTheFuture(f: Fact, now: Long): Boolean {
+        val limit = now + CLOCK_SKEW_MS
+        return f.created > limit || f.updated > limit || f.history.any { it.at > limit }
+    }
+
+    private fun clampedToNow(f: Fact, now: Long): Fact {
+        val limit = now + CLOCK_SKEW_MS
+        fun at(t: Long) = if (t > limit) now else t
+        return f.copy(created = at(f.created), updated = at(f.updated), history = f.history.map { it.copy(at = at(it.at)) })
     }
 
     private fun change(id: String, edit: (Fact) -> Fact): Boolean {
@@ -189,6 +208,8 @@ class FactStore(private val file: File) {
 
     companion object {
         const val SCHEMA = 2
+        /** Clock difference tolerated between two phones when a backup is merged. */
+        const val CLOCK_SKEW_MS = 24L * 60 * 60 * 1000
         fun encode(f: Fact): JSONObject = JSONObject().put("id", f.id).put("text", f.text).put("kind", f.kind.name)
             .put("created", f.created).put("updated", f.updated).put("trashed", f.trashed).put("source", f.source)
             .put("status", f.status.name).put("sensitive", f.sensitive).put("project", f.project).put("contradicts", f.contradicts).put("slot", f.slot)

@@ -93,7 +93,8 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
             OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth())
             Row {
                 TextButton(onClick = { if (factWriteApplied(store.update(f.id, draft, source = "owner") != null)) editing = null }) { Text("حفظ / Save") }
-                TextButton(onClick = { editing = null }) { Text("إلغاء / Cancel") }
+                // Cancelling drops the unsaved draft: the stored value is shown again and the failure notice is cleared.
+                TextButton(onClick = { editing = null; factWriteFailed = false }) { Text("إلغاء / Cancel") }
             }
             return
         }
