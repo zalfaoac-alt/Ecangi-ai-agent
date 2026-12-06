@@ -45,22 +45,22 @@ class CleanChatActivity : ComponentActivity() {
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false
         }
-        setContent { EagleVisualTheme { CleanChatScreen() } }
+        val drafts = androidx.lifecycle.ViewModelProvider(this)[ChatDraftSessionModel::class.java]
+        setContent { EagleVisualTheme { CleanChatScreen(drafts) } }
     }
     override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); IncomingShare.accept(intent) }
 }
 @Composable
-fun CleanChatScreen() {
+internal fun CleanChatScreen(drafts: ChatDraftSessionModel) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope(); val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val initialSessions = remember(context) { ChatHistoryManager.loadSessions(context) }
     var sessions by remember(context) { mutableStateOf(initialSessions) }
-    var currentSessionId by remember(context) { mutableStateOf(
-        ChatHistoryManager.startupSession(initialSessions)?.id ?: UUID.randomUUID().toString()) }
-    var messages by remember(context) { mutableStateOf(
-        ChatHistoryManager.startupSession(initialSessions)?.messages ?: emptyList<ChatMessage>()) }
-    var input by remember { mutableStateOf("") }
-    var selectedAttachment by remember { mutableStateOf<String?>(null) }
+    val opening = remember(drafts, initialSessions) { drafts.reopen(initialSessions) }
+    var currentSessionId by drafts::sessionId
+    var messages by remember(drafts, opening) { mutableStateOf(opening?.messages ?: emptyList<ChatMessage>()) }
+    var input by drafts::draftText
+    var selectedAttachment by drafts::attachmentName
     var failedSend by remember { mutableStateOf<SendPlan.Failed?>(null) }
     var busy by remember { mutableStateOf(false) }
     var runningJob by remember { mutableStateOf<Job?>(null) }
@@ -87,7 +87,7 @@ fun CleanChatScreen() {
     val ttsManager = remember(context) { TtsManager(context) }
     val outputMuted by ttsManager.outputMuted.collectAsState(); val voicePlaying by ttsManager.playing.collectAsState()
     DisposableEffect(ttsManager) { onDispose { stopController.stopAll(); TemporaryChat.clear(context); ttsManager.shutdown() } }
-    var temporaryId by remember { mutableStateOf<String?>(null) }
+    var temporaryId by drafts::temporaryId
     var followUps by remember { mutableStateOf(emptyList<String>()) }
     fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history
         stopController.stopAll(); TemporaryChat.clear(context); currentSessionId = id; messages = msgs; sourceLines.clear(); citedAnswers.clear()

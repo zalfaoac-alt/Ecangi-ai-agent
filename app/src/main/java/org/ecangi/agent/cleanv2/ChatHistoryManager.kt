@@ -134,7 +134,7 @@ object ChatHistoryManager {
         saveLocked(context, merge(sessions, loadLocked(context)))
     }
 
-    /** Ordinary screen saves may update messages, never change an existing stored trash decision. */
+    /** Ordinary screen saves may update messages, never change an existing stored title or trash decision. */
     fun merge(mine: List<ChatSession>, onDisk: List<ChatSession>): List<ChatSession> {
         val disk = onDisk.associateBy { it.id }
         val kept = mine.map { m ->
@@ -142,7 +142,7 @@ object ChatHistoryManager {
             when {
                 stored == null -> m
                 stored.updatedAt > m.updatedAt -> stored
-                else -> m.copy(trashed = stored.trashed, trashRevision = stored.trashRevision)
+                else -> m.copy(title = stored.title, trashed = stored.trashed, trashRevision = stored.trashRevision)
             }
         }
         return kept + onDisk.filter { d -> mine.none { it.id == d.id } }
@@ -164,6 +164,24 @@ object ChatHistoryManager {
         val decided = old.copy(trashed = trashed, trashRevision = old.trashRevision + 1)
         if (!write(before.map { if (it.id == old.id) decided else it })) return null
         return read().singleOrNull { it.id == decided.id && it.trashed == trashed && it.trashRevision == decided.trashRevision }
+    }
+
+    /** Do not report a rename until the title is observed in the committed history. */
+    fun rename(context: Context, shown: ChatSession, title: String): ChatSession? = synchronized(fileLock) {
+        commitRenameDecision(shown, title, { loadLocked(context) }, { saveLocked(context, it) })
+    }
+
+    internal fun commitRenameDecision(shown: ChatSession, title: String, read: () -> List<ChatSession>,
+        write: (List<ChatSession>) -> Boolean): ChatSession? {
+        val requested = title.trim()
+        if (requested.isEmpty() || shown.trashed) return null
+        val before = read()
+        val stored = before.singleOrNull { it.id == shown.id } ?: return null
+        if (stored.trashed || stored.trashRevision != shown.trashRevision || stored.title != shown.title) return null
+        if (requested == stored.title) return stored
+        if (!write(before.map { if (it.id == stored.id) it.copy(title = requested) else it })) return null
+        return read().singleOrNull { it.id == stored.id && it.title == requested &&
+            !it.trashed && it.trashRevision == stored.trashRevision }
     }
 
     /** Read, change and write as one step (used by restore), so no save from the screen slips in between. */

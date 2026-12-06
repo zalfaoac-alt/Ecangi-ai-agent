@@ -110,6 +110,30 @@ class ChatHistoryManagerTest {
         }
     }
 
+    @Test fun aRenameIsNotReportedSavedIfWriteOrReadBackFails() {
+        val shown = ChatSession("x", "Old", emptyList(), 1)
+        assertNull(ChatHistoryManager.commitRenameDecision(shown, "New", { listOf(shown) }, { false }))
+        assertNull(ChatHistoryManager.commitRenameDecision(shown, "New", { listOf(shown) }, { true }))
+        assertNull(ChatHistoryManager.commitRenameDecision(shown, "New", { listOf(shown.copy(title = "Another name")) },
+            { error("a stale dialog must not replace the latest title") }))
+        assertNull(ChatHistoryManager.commitRenameDecision(shown, "New", { listOf(shown.copy(trashed = true)) },
+            { error("must not rename a trashed session") }))
+    }
+
+    @Test fun verifiedRenameSurvivesALaterOrdinarySaveWithAnOldTitle() {
+        val shown = ChatSession("x", "Old", emptyList(), 1)
+        val added = ChatMessage("user", "Synthetic text", 2)
+        var disk = listOf(shown.copy(messages = listOf(added), updatedAt = 2))
+        val renamed = ChatHistoryManager.commitRenameDecision(shown, " New ", { disk }, { disk = it; true })
+        assertEquals("New", renamed?.title)
+        assertEquals(listOf(added), renamed?.messages)
+        val reply = ChatMessage("assistant", "Synthetic reply", 3)
+        val stale = shown.copy(updatedAt = 3, messages = listOf(added, reply))
+        val settled = ChatHistoryManager.merge(listOf(stale), disk).single()
+        assertEquals("New", settled.title)
+        assertEquals(listOf(added, reply), settled.messages)
+    }
+
     @Test fun anUnwrittenOrUnreadableTrashDecisionDoesNotGetReportedAsSaved() {
         val active = ChatSession("s", "Title", emptyList(), 5)
         assertNull(ChatHistoryManager.commitTrashDecision(active, true, { listOf(active) }, { false }))

@@ -64,6 +64,30 @@ class ChatEndToEndTest : InstrumentationBase() {
         org.junit.Assert.assertFalse(tasks.any { task -> task.steps.any { draft in it.instruction } })
     }
 
+    @Test fun unsentDraftSurvivesRecreationWithoutMakingPrivateChatDurable() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val background = ctx.getString(R.string.eagle_chat_background_create)
+        val editor = compose.onNode(hasSetTextAction())
+        val ordinary = "Unsent ordinary fixture"
+        editor.performTextReplacement(ordinary)
+        compose.activityRule.scenario.recreate()
+        editor.assertTextContains(ordinary)
+        compose.onNodeWithText(background).assertIsDisplayed()
+
+        compose.onNodeWithText("🕶").performClick()
+        awaitText("محادثة مؤقتة")
+        val hidden = "Unsent private fixture"
+        editor.performTextReplacement(hidden)
+        compose.activityRule.scenario.recreate()
+        awaitText("محادثة مؤقتة")
+        editor.assertTextContains(hidden)
+        compose.onNodeWithText(background).assertDoesNotExist()
+        val history = org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(ctx)
+        org.junit.Assert.assertFalse(history.any { row ->
+            row.messages.any { hidden in it.content || ordinary in it.content }
+        })
+    }
+
     @Test fun greetingIsAnsweredNaturallyWithGeneralLabel() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         useFake(FakeModelProvider.Mode.ENVELOPE_CHAT)

@@ -40,6 +40,7 @@ fun HistoryDialog(
     var renaming by remember { mutableStateOf<String?>(null) }
     var newTitle by remember { mutableStateOf("") }
     var saveError by remember { mutableStateOf(false) }
+    var renameError by remember { mutableStateOf(false) }
     fun moveToTrash(shown: ChatSession, toTrash: Boolean) {
         val saved = runCatching { ChatHistoryManager.setTrashed(context, shown, toTrash) }.getOrNull()
         saveError = saved == null
@@ -47,10 +48,13 @@ fun HistoryDialog(
             if (it.id == saved.id) it.copy(trashed = saved.trashed, trashRevision = saved.trashRevision) else it
         })
     }
-    fun change(id: String, edit: (ChatSession) -> ChatSession) {
-        // Only the chat that was edited is written: newer messages of other chats on disk are never overwritten.
-        runCatching { ChatHistoryManager.update(context) { saved -> saved.map { if (it.id == id) edit(it) else it } } }
-        onChanged(sessions.map { if (it.id == id) edit(it) else it })
+    fun rename(shown: ChatSession) {
+        if (newTitle.isBlank()) return
+        val written = runCatching { ChatHistoryManager.rename(context, shown, newTitle) }.getOrNull()
+        renameError = written == null
+        if (written == null) return
+        onChanged(sessions.map { if (it.id == written.id) it.copy(title = written.title) else it })
+        renaming = null
     }
     val shown = visibleSessions(sessions, query, trash)
     AlertDialog(
@@ -69,17 +73,16 @@ fun HistoryDialog(
                                 if (renaming == session.id) {
                                     OutlinedTextField(newTitle, { newTitle = it }, Modifier.fillMaxWidth(), singleLine = true)
                                     Row {
-                                        TextButton(onClick = {
-                                            if (newTitle.isNotBlank()) change(session.id) { it.copy(title = newTitle.trim()) }
-                                            renaming = null
-                                        }) { Text("حفظ") }
-                                        TextButton(onClick = { renaming = null }) { Text("إلغاء") }
+                                        TextButton(enabled = newTitle.isNotBlank(), onClick = { rename(session) }) { Text("حفظ") }
+                                        TextButton(onClick = { renaming = null; renameError = false }) { Text("إلغاء") }
                                     }
+                                    if (renameError) Text("لم يُحفظ الاسم الجديد. يمكنك إعادة المحاولة أو إلغاء التعديل.",
+                                        color = MaterialTheme.colorScheme.error)
                                 } else {
                                     Text(session.title, style = MaterialTheme.typography.titleMedium)
                                     Text(historySubtitle(session), style = MaterialTheme.typography.bodySmall)
                                     Row {
-                                        if (!trash) TextButton(onClick = { renaming = session.id; newTitle = session.title }) { Text("إعادة تسمية") }
+                                        if (!trash) TextButton(onClick = { renaming = session.id; newTitle = session.title; renameError = false }) { Text("إعادة تسمية") }
                                         TextButton(enabled = session.id != activeRequest, onClick = { moveToTrash(session, !trash) }) {
                                             Text(if (trash) "استرجاع" else "إلى السلة")
                                         }
