@@ -222,10 +222,12 @@ object VaultInstaller {
         val opened = runCatching(open).getOrElse {
             runCatching { android.util.Log.e("EagleVault", "vault cannot open", it) }
             // Before any migration the files are still the only authority; after it they are never used again.
+            SecureJson.vault = null
             if (authority) { SecureJson.unavailableRoot = root; health = Health.UNAVAILABLE } else health = Health.FILES_ONLY
             return health
         }
         SecureJson.vault = opened.vault
+        SecureJson.unavailableRoot = null
         if (opened.replacedDamaged && authority && !state.damaged) { state = state.copy(damaged = true); VaultState.write(root, state) }
         SecureJson.vaultDamaged = state.damaged
         val keyReady = !DeviceKey.lost && DeviceKey.get() != null

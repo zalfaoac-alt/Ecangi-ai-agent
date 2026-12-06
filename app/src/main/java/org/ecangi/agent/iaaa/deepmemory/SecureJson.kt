@@ -182,10 +182,16 @@ object SecureJson {
         return true
     }
 
+    /** A vault row is always sealed when a key exists: unsealed bytes there are damage, never plain (or blank) memory. */
+    private fun openRow(body: ByteArray): String {
+        if (!MemoryCrypto.isSealed(body) && DeviceKey.get() != null) throw Damaged("memory record is not sealed: damaged")
+        return decode(body)
+    }
+
     private fun readRow(name: String, row: EagleVault.Row, parse: (String) -> Unit) {
-        val first = runCatching { parse(decode(row.body)) }
+        val first = runCatching { parse(openRow(row.body)) }
         if (first.isSuccess) return
-        val second = row.prev?.let { p -> runCatching { parse(decode(p)) } } ?: Result.failure(first.exceptionOrNull()!!)
+        val second = row.prev?.let { p -> runCatching { parse(openRow(p)) } } ?: Result.failure(first.exceptionOrNull()!!)
         if (second.isSuccess) { recovered = name; return }
         if (DeviceKey.lost || DeviceKey.get() == null) throw Damaged("memory record $name cannot be read", first.exceptionOrNull())
         vault?.setAside(name, "damaged"); setAside = name

@@ -66,7 +66,9 @@ class C1AuthorityConsumersTest {
         val facts = FactStore(f("deepmemory/facts.json"))
         assertTrue("$what: facts shown as none", facts.all().isEmpty())
         assertNull("$what: facts write refused", facts.add("new fact", FactStore.Kind.FACT))
-        assertTrue("$what: summaries write", damaged { SessionSummaries(f("deepmemory/summaries.json")).put("k2", 4, "x") })
+        val summaries = SessionSummaries(f("deepmemory/summaries.json"))
+        summaries.put("k2", 4, "x")   // refused quietly by design; proved by the last check below
+        assertTrue("$what: summaries marked damaged", summaries.damaged)
         assertTrue("$what: projects", damaged { ProjectStore(f("projects.json")).all() })
         val usage = UsageLedger(f("usage.json"))
         assertNull("$what: usage shows no count", usage.day(day))
