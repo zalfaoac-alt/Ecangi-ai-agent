@@ -7,7 +7,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import org.ecangi.agent.R
 
@@ -16,9 +15,8 @@ internal fun voiceOutputMuteActionLabel(muted: Boolean): Int =
 
 /** Controls spoken output only; the microphone and task controls remain independent. */
 @Composable
-internal fun VoiceOutputMuteButton(muted: Boolean, onToggle: () -> Unit) {
-    IconToggleButton(checked = muted, onCheckedChange = { onToggle() },
-        modifier = Modifier.testTag("eagle-output-mute")) {
+internal fun VoiceOutputMuteButton(muted: Boolean, modifier: Modifier = Modifier, onToggle: () -> Unit) {
+    IconToggleButton(checked = muted, onCheckedChange = { onToggle() }, modifier = modifier) {
         Icon(if (muted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
             contentDescription = stringResource(voiceOutputMuteActionLabel(muted)))
     }

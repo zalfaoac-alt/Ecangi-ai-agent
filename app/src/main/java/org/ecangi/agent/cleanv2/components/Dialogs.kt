@@ -48,13 +48,22 @@ internal fun approvalExplanation(tool: String): String = when (tool) {
 
 /** Approve, Deny, or Deny and stop the whole request (the owner can stop at any moment). */
 @Composable
-fun ToolApprovalDialog(request: PendingToolApproval, onDecision: (String, Boolean) -> Unit, onStop: () -> Unit) {
+fun ToolApprovalDialog(
+    request: PendingToolApproval, onDecision: (String, Boolean) -> Unit, onStop: () -> Unit,
+    outputMuted: Boolean, onToggleOutputMute: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = { onDecision(request.id, false) },
         modifier = Modifier.testTag("eagle-amber-approval").border(2.dp, EaglePalette.Amber, RoundedCornerShape(27.dp)),
         shape = RoundedCornerShape(27.dp),
         containerColor = EaglePalette.Panel,
-        title = { Text(approvalTitle(request.tool), color = EaglePalette.Amber) },
+        title = {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(approvalTitle(request.tool), color = EaglePalette.Amber, modifier = Modifier.weight(1f))
+                VoiceOutputMuteButton(outputMuted, Modifier.testTag("eagle-approval-output-mute"),
+                    onToggle = onToggleOutputMute)
+            }
+        },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 Text(approvalExplanation(request.tool))

@@ -49,7 +49,7 @@ object IntegrityRules {
                 s.approvedAt == null -> "missing" to Severity.P1
                 s.startedAt == null -> "insufficient" to Severity.P4            // no start time for this step: cannot judge validity
                 s.approvedAt > s.startedAt -> "approved-after-start" to Severity.P0
-                s.startedAt - s.approvedAt > ExecutionPolicy.PER_OPERATION_VALID_MS -> "expired" to Severity.P1
+                !ExecutionPolicy.isOperationApprovalTimeValid(s.approvedAt, s.startedAt) -> "expired" to Severity.P1
                 else -> null
             }
             ExecutionPolicy.Level.REVERSIBLE -> when {

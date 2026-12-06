@@ -275,7 +275,8 @@ fun CleanChatScreen() {
     )
     pending?.let { request -> key(request.id) {
         ToolApprovalDialog(request, { id, allowed -> approvals.decide(id, allowed) },
-            onStop = { stopController.stopAll() })
+            onStop = { stopController.stopAll() },
+            outputMuted = outputMuted, onToggleOutputMute = ttsManager::toggleOutputMuted)
     } }
     if (showMemory) MemoryDialog(memory, SourceLedger(context.filesDir), onDismiss = { showMemory = false })
     if (showSettings) ChatSettingsDialog(

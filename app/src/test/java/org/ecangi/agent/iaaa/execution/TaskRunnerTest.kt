@@ -184,6 +184,21 @@ class TaskRunnerTest {
         assertEquals(1, calls.size)
     }
 
+    @Test fun persistedApprovalAfterClockRollbackNeverReachesTheExecutorUntilReapproved() = runBlocking {
+        val id = queued("dial")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, present.now))
+        val rolledBack = present.copy(now = present.now - 1)
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", rolledBack, exec()))
+        assertEquals(State.WAITING_FOR_APPROVAL, store.get(id)!!.state)
+        assertTrue(calls.isEmpty())
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "w", present, exec()))
+        assertTrue(calls.isEmpty())
+        assertTrue(TaskRunner.approve(store, id, rolledBack.now))
+        TaskRunner.advance(store, id, "w", rolledBack, exec(true to """{"ok":true}"""))
+        assertEquals(listOf("dial"), calls)
+    }
+
     @Test fun aStepHeldBySomeoneElseCannotBeFinishedByThisWorker() = runBlocking {
         val id = queued("web_search")
         val stolen: StepExecutor = { _, _ -> store.apply(id, TaskMachine.Event.LEASE_LOST) { it.copy(lease = "other") }; searchOk }

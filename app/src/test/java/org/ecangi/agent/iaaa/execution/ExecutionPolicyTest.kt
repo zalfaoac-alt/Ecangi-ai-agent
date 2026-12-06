@@ -46,6 +46,17 @@ class ExecutionPolicyTest {
         assertTrue(ExecutionPolicy.needsApproval(grown, step("save_to_file")))
     }
 
+    @Test fun clockRollbackCannotMakeAPerOperationApprovalValid() {
+        val at = 10_000L
+        val dial = step("dial", at).let { it.copy(approvedHash = ExecutionPolicy.stepHash(it)) }
+        val t = task()
+        assertTrue(ExecutionPolicy.needsApproval(t, dial, now = at - 1))
+        assertTrue(ExecutionPolicy.needsApproval(t, dial.copy(approvedAt = Long.MIN_VALUE), now = Long.MAX_VALUE))
+        assertFalse(ExecutionPolicy.needsApproval(t, dial, now = at))
+        assertFalse(ExecutionPolicy.needsApproval(t, dial, now = at + ExecutionPolicy.PER_OPERATION_VALID_MS))
+        assertTrue(ExecutionPolicy.needsApproval(t, dial, now = at + ExecutionPolicy.PER_OPERATION_VALID_MS + 1))
+    }
+
     @Test fun nobodyWatchingMeansReadingOnly() {
         assertTrue(ExecutionPolicy.backgroundAllowed("web_search"))
         assertFalse(ExecutionPolicy.backgroundAllowed("save_to_file")); assertFalse(ExecutionPolicy.backgroundAllowed("remember"))   // changes something: he is there

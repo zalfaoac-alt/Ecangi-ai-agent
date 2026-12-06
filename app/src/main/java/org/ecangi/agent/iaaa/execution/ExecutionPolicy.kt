@@ -36,6 +36,10 @@ object ExecutionPolicy {
     /** An approval of one outward/irreversible operation is good for this long, then he is asked again. */
     const val PER_OPERATION_VALID_MS = 30 * 60_000L
 
+    /** Wall-clock rollback, negative persisted timestamps and expiration all require fresh approval. */
+    internal fun isOperationApprovalTimeValid(approvedAt: Long, now: Long): Boolean =
+        approvedAt >= 0 && now >= approvedAt && now - approvedAt <= PER_OPERATION_VALID_MS
+
     private fun sha(s: String) = java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
     /** Exactly what one step does: its tool and its arguments (recipient, text, file, time…). */
     fun stepHash(s: ExecutionStore.Step) = sha(s.tool + "\n" + s.args)
@@ -49,7 +53,8 @@ object ExecutionPolicy {
     fun needsApproval(task: ExecutionStore.Task, step: ExecutionStore.Step, now: Long = System.currentTimeMillis()): Boolean = when (levelOf(step.tool)) {
         Level.READ -> false
         Level.REVERSIBLE -> task.approvedAt == null || task.approvedPlan != planHash(task)
-        Level.PER_OPERATION -> step.approvedAt == null || step.approvedHash != stepHash(step) || now - step.approvedAt > PER_OPERATION_VALID_MS
+        Level.PER_OPERATION -> step.approvedAt == null || step.approvedHash != stepHash(step) ||
+            !isOperationApprovalTimeValid(step.approvedAt, now)
         null -> true
     }
 
