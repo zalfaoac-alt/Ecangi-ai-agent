@@ -52,18 +52,39 @@ object MemorySearch {
     data class Retrieval(val outcome: KnowledgeAuthority.Outcome, val hits: List<Hit>, val unreadable: List<String>)
 
     private class Corpus(val items: List<Item>, val unreadable: List<String>, val pending: Boolean,
-                         val facts: List<FactStore.Fact>, val health: KnowledgeAuthority.Health)
+                         val facts: List<FactStore.Fact>, val health: KnowledgeAuthority.Health,
+                         val resolution: KnowledgeAuthority.Resolution? = null)
 
     suspend fun retrieve(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory, query: String, limit: Int = 8): Retrieval {
         val c = gather(context, memory)
         if (c.pending) return Retrieval(KnowledgeAuthority.Outcome.RESTORE_PENDING, emptyList(), c.unreadable)
-        val byRef = c.facts.associateBy { "fact:${it.id}" }
-        // Ranked on the record's own words; returned with its provenance (id, standing, date).
-        val hits = search(query, c.items, limit).map { h -> byRef[h.ref]?.let { h.copy(text = KnowledgeAuthority.line(it)) } ?: h }
-        val facts = hits.mapNotNull { byRef[it.ref] }
-        val conflicting = KnowledgeAuthority.resolve(c.facts).conflicts.flatten().any { f -> facts.any { it.id == f.id } }
-        val outcome = KnowledgeAuthority.outcome(c.health, facts, conflicting, hits.any { it.kind != Kind.FACT })
-        return Retrieval(outcome, hits, c.unreadable)
+        if (c.health.unavailable) return Retrieval(KnowledgeAuthority.Outcome.UNAVAILABLE, emptyList(), c.unreadable)
+        return rank(query, c.items, c.facts, c.resolution ?: KnowledgeAuthority.resolve(c.facts), c.health, limit)
+    }
+
+    /**
+     * Pure (C3-AUD-01/02): the same authority rules as DeepMemory. A hit on a superseded record returns the record that
+     * stands for its subject now; every record that disagrees with a hit is returned with it, beyond [limit]; every fact
+     * carries its full id, standing, source and date.
+     */
+    internal fun rank(query: String, items: List<Item>, facts: List<FactStore.Fact>, res: KnowledgeAuthority.Resolution,
+                      health: KnowledgeAuthority.Health, limit: Int = 8): Retrieval {
+        val byRef = facts.associateBy { "fact:${it.id}" }
+        fun factHit(f: FactStore.Fact, rank: Int, replaced: FactStore.Fact? = null) = Hit(Kind.FACT,
+            KnowledgeAuthority.line(f, f.id in res.conflictIds, f.id in res.possible, replaced), "fact:${f.id}", rank)
+        val out = ArrayList<Hit>()
+        search(query, items, limit).forEach { h ->
+            val f = byRef[h.ref] ?: run { out += h; return@forEach }
+            val now = res.standing(f)
+            if (out.none { it.ref == "fact:${now.id}" }) out += factHit(now, h.rank, f.takeIf { now !== it })
+        }
+        out.filter { it.kind == Kind.FACT }.mapNotNull { byRef[it.ref] }.flatMap { res.partners(it) }.forEach { p ->
+            if (out.none { it.ref == "fact:${p.id}" }) out += factHit(p, out.size + 1)
+        }
+        val shown = out.mapNotNull { byRef[it.ref] }
+        val conflicting = shown.any { it.id in res.conflictIds }
+        val outcome = KnowledgeAuthority.outcome(health, shown, conflicting, out.any { it.kind != Kind.FACT })
+        return Retrieval(outcome, out, health.unreadable)
     }
 
     private suspend fun gather(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory): Corpus {
@@ -74,6 +95,7 @@ object MemorySearch {
         if (MemoryBackup.restorePending(context)) return Corpus(items, unreadable, true, emptyList(), KnowledgeAuthority.Health(restorePending = true))
         return MemoryBackup.stableLocalMemory(context, Corpus(items, unreadable, true, emptyList(), KnowledgeAuthority.Health(restorePending = true))) {
             val facts = ArrayList<FactStore.Fact>()
+            var resolution: KnowledgeAuthority.Resolution? = null
             var corrupted = SecureJson.vaultDamaged
             if (DeepMemory.enabled()) {
                 runCatching {
@@ -82,7 +104,9 @@ object MemorySearch {
                     if (store.damaged != null) corrupted = true
                     // C3: each subject's Latest Confirmed State, with doubts and unverified records labelled; history and
                     // sensitive records are not offered for search.
-                    KnowledgeAuthority.resolve(all).current.filter { !it.sensitive }.forEach { f ->
+                    // History is searchable too; a hit on it resolves to the current record (rank()).
+                    val res = KnowledgeAuthority.resolve(all).also { resolution = it }
+                    res.searchable.filter { !it.sensitive }.forEach { f ->
                         facts += f
                         items += Item(Kind.FACT, f.text, "fact:${f.id}")
                     }
@@ -90,8 +114,11 @@ object MemorySearch {
                 runCatching {
                     val sessions = org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(context)
                     if (org.ecangi.agent.cleanv2.ChatHistoryManager.unreadable) unreadable += "conversations"
-                    items += summaryItems(DeepMemory.summaries(context).toJson(), sessions)
-                    DeepMemory.conversationRows(sessions, emptySet()).forEachIndexed { i, row -> items += Item(Kind.CONVERSATION, row, "chat:$i") }
+                    val summaries = DeepMemory.summaries(context)
+                    items += summaryItems(summaries.toJson(), sessions)
+                    if (summaries.damaged) unreadable += "conversation summaries"
+                    // C3-AUD-05: a conversation excerpt is referenced by its conversation id and message time.
+                    DeepMemory.conversationRefs(sessions, emptySet()).forEach { (ref, row) -> items += Item(Kind.CONVERSATION, row, ref) }
                 }.onFailure { unreadable += "conversations" }
             }
             runCatching {
@@ -105,7 +132,8 @@ object MemorySearch {
                 }
             }.onFailure { unreadable += "sources" }
             Corpus(items, unreadable, false, facts, KnowledgeAuthority.Health(
-                unavailable = VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE, corrupted = corrupted, unreadable = unreadable))
+                unavailable = VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE, corrupted = corrupted, unreadable = unreadable),
+                resolution ?: KnowledgeAuthority.resolve(facts))
         }
     }
 }

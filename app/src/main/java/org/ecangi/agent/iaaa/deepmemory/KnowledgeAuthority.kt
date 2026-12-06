@@ -29,15 +29,36 @@ object KnowledgeAuthority {
     fun label(f: FactStore.Fact): String = when (f.status) {
         FactStore.Status.CONFIRMED -> if (f.source in OWNER_SOURCES) "confirmed by the owner" else "confirmed"
         FactStore.Status.PROVISIONAL -> if (f.source == "model") "unverified: model inference" else "unverified"
-        FactStore.Status.CONTRADICTED -> "doubt: differs from confirmed record fact:${f.contradicts.take(8)}; ask the owner before relying on it"
+        FactStore.Status.CONTRADICTED -> "doubt: differs from confirmed record fact:${f.contradicts}; ask the owner before relying on it"
         FactStore.Status.SUPERSEDED -> "superseded: history, not the current state"
     }
 
-    /** One line of memory with its provenance: id, standing and date, so a claim can be traced to its record. */
-    fun line(f: FactStore.Fact, conflict: Boolean = false): String {
+    /**
+     * One line of memory with its provenance (C3-AUD-05): the full stable record id, its standing, its source and the
+     * record it replaced or doubts, and its date, so a claim can be traced to exactly one record.
+     */
+    fun line(f: FactStore.Fact, conflict: Boolean = false, possible: Boolean = false, replaced: FactStore.Fact? = null): String {
         val day = java.time.Instant.ofEpochMilli(f.updated).atZone(java.time.ZoneOffset.UTC).toLocalDate()
-        val standing = if (conflict) "CONFLICT: another confirmed record says otherwise; ask the owner which is right" else label(f)
-        return "${f.text} [fact:${f.id.take(8)} · $standing · $day]"
+        val standing = when {
+            conflict && possible -> "POSSIBLE CONFLICT: may be about the same subject as another confirmed record; ask the owner"
+            conflict -> "CONFLICT: another confirmed record says otherwise; ask the owner which is right"
+            else -> label(f)
+        }
+        val relation = replaced?.let { " · replaces fact:${it.id}" } ?: ""
+        return "${f.text} [fact:${f.id} · $standing · source ${f.source} · $day$relation]"
+    }
+
+    /**
+     * The subject a record is about (C3-AUD-02). An explicit slot is reliable; otherwise the subject is inferred from the
+     * owner's words (LocalExtractor's slots) or from a "label: value" note. Inferred subjects only ever raise a POSSIBLE
+     * conflict for the owner to settle; they never make one record replace another.
+     */
+    fun subject(f: FactStore.Fact): Pair<String, Boolean>? {
+        if (f.slot.isNotBlank()) return f.slot to true
+        LocalExtractor.extract(f.text).firstOrNull { it.slot != null }?.slot?.let { return it to false }
+        val label = f.text.substringBefore(':', "").trim()
+        if (label.isNotEmpty() && label.length <= 40 && f.text.substringAfter(':').isNotBlank()) return "label:" + TextIndex.normalize(label).trim() to false
+        return null
     }
 
     data class Resolution(
@@ -48,8 +69,18 @@ object KnowledgeAuthority {
         /** Confirmed records that disagree about the same subject: none is chosen silently. */
         val conflicts: List<List<FactStore.Fact>>,
         /** For a superseded record, the record now standing for its subject. */
-        val replacedBy: Map<String, FactStore.Fact>
-    )
+        val replacedBy: Map<String, FactStore.Fact>,
+        /** Ids of records in a conflict whose shared subject is only inferred (uncertain). */
+        val possible: Set<String> = emptySet()
+    ) {
+        val conflictIds: Set<String> get() = conflicts.flatten().mapTo(HashSet()) { it.id }
+        /** Every record that disagrees with [f] (empty when none): shown together, never cut by a ranking limit. */
+        fun partners(f: FactStore.Fact): List<FactStore.Fact> = conflicts.firstOrNull { g -> g.any { it.id == f.id } }.orEmpty()
+        /** C3-AUD-01: what a matching record stands for now: its replacement when it was superseded, else itself. */
+        fun standing(f: FactStore.Fact): FactStore.Fact = replacedBy[f.id] ?: f
+        /** Everything a search may match: current records and history (history then resolves through [standing]). */
+        val searchable: List<FactStore.Fact> get() = current + superseded
+    }
 
     private fun same(a: String, b: String) = TextIndex.normalize(a).trim() == TextIndex.normalize(b).trim()
 
@@ -80,7 +111,20 @@ object KnowledgeAuthority {
                 ?: byId[s.contradicts]?.takeIf { it in current }
             if (now != null) replacedBy[s.id] = now
         }
-        return Resolution(current, superseded, conflicts, replacedBy)
+        // C3-AUD-02: confirmed records with no shared slot can still be about one subject. They are never merged or
+        // superseded on a guess; when they disagree, both are kept and marked as a possible conflict.
+        val possible = HashSet<String>()
+        val known = conflicts.flatten().mapTo(HashSet()) { it.id }
+        current.filter { it.status == FactStore.Status.CONFIRMED && it.id !in known }
+            .mapNotNull { f -> subject(f)?.let { (s, reliable) -> Triple(s, reliable, f) } }
+            .groupBy { it.first }.values.forEach { group ->
+                val distinct = group.map { it.third }.fold(emptyList<FactStore.Fact>()) { acc, f -> if (acc.any { same(it.text, f.text) }) acc else acc + f }
+                if (distinct.size > 1) {
+                    conflicts += distinct
+                    if (group.any { !it.second }) distinct.forEach { possible += it.id }
+                }
+            }
+        return Resolution(current, superseded, conflicts, replacedBy, possible)
     }
 
     /** The outcome of one retrieval, from the stores' health and what was found for the question. */

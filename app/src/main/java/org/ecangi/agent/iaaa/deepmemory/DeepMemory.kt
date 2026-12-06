@@ -122,14 +122,15 @@ object DeepMemory {
                 val summary = if (conversation.size > RECENT) summaries.get(key(conversation))?.text else null
                 if (summaries.damaged) unreadable += "conversation summaries"
                 val past = if (PhoneCommand.isCommand(question)) emptyList() else pastConversations(sessions, question, previous)
-                val project = runCatching { relevantProject(context, question, previous) }.onFailure { unreadable += "projects" }.getOrNull()
+                val project = try { relevantProject(context, question, previous) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { unreadable += "projects"; null }
                 // Step 4: notes saved with "remember" are searched every turn, not only once at their first migration.
                 // C3 provenance: a note is ranked on its own words and shown with its record id and date.
                 val notes = runCatching {
                     val saved = memory.recallAll()
                     val byText = saved.associateBy { "${it.key}: ${it.value}" }
                     contextNotes(question, byText.keys.toList()).map { t -> byText[t]?.let { e ->
-                        "$t [note:${e.id.take(8)} · saved by the owner · ${java.time.Instant.ofEpochMilli(e.timestamp).atZone(java.time.ZoneOffset.UTC).toLocalDate()}]" } ?: t }
+                        "$t [note:${e.id} · saved by the owner · ${java.time.Instant.ofEpochMilli(e.timestamp).atZone(java.time.ZoneOffset.UTC).toLocalDate()}]" } ?: t }
                 }.onFailure { unreadable += "saved notes" }.getOrDefault(emptyList())
                 SecureJson.recordsAwaitingOwner().filter { it != "deepmemory/facts.json" }.forEach { unreadable += it }
                 val (outcome, text) = compose(question, all, notes, summary, past, project, health)
@@ -158,17 +159,19 @@ object DeepMemory {
             return o to statusOnly(o, health)
         }
         val res = KnowledgeAuthority.resolve(all)
-        val conflictIds = res.conflicts.flatten().mapTo(HashSet()) { it.id }
+        val conflictIds = res.conflictIds
         val (core, facts) = select(question, res.current)
         val relevant = (core.filter { it.id in conflictIds } + facts).toMutableList()
+        // C3-AUD-01: the same rule as MemorySearch — a matching superseded record stands for the record that replaced it.
         val history = HybridRetriever.rank(question, res.superseded.map { it.text }, RELEVANT_FACTS).map { res.superseded[it] }
-        history.forEach { old ->
-            val now = res.replacedBy[old.id]
-            if (now != null) { if (relevant.none { it.id == now.id } && core.none { it.id == now.id }) relevant += now }
-            else relevant += old
-        }
-        val profile = core.map { KnowledgeAuthority.line(it, it.id in conflictIds) }
-        val lines = relevant.distinctBy { it.id }.filter { r -> core.none { it.id == r.id } }.map { KnowledgeAuthority.line(it, it.id in conflictIds) }
+        val replaced = HashMap<String, FactStore.Fact>()
+        history.forEach { old -> val now = res.standing(old); relevant += now; if (now !== old) replaced.putIfAbsent(now.id, old) }
+        // C3-AUD-02: every record that disagrees with a relevant one is shown with it, whatever the ranking limit.
+        relevant.toList().forEach { f -> relevant += res.partners(f) }
+        core.forEach { f -> relevant += res.partners(f) }
+        fun line(f: FactStore.Fact) = KnowledgeAuthority.line(f, f.id in conflictIds, f.id in res.possible, replaced[f.id])
+        val profile = core.map(::line)
+        val lines = relevant.distinctBy { it.id }.filter { r -> core.none { it.id == r.id } }.map(::line)
         val shownNotes = notes.filterNot { n -> n.substringBefore(" [note:").let { plain -> (profile + lines).any { it.contains(plain) } } }
         val otherFound = shownNotes.isNotEmpty() || past.isNotEmpty() || project != null || !summary.isNullOrBlank()
         val considered = relevant.distinctBy { it.id }
@@ -191,14 +194,15 @@ object DeepMemory {
     }.trim()
 
     /** The one project this conversation is about (its name or objective matches), as a brief; else null. */
-    private fun relevantProject(context: Context, question: String, previous: List<ChatMessage>): String? = runCatching {
+    /** C3-AUD-04: a project store that cannot be read throws (reported as unreadable), never "no project". */
+    private fun relevantProject(context: Context, question: String, previous: List<ChatMessage>): String? {
         val projects = org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
             .filter { it.status != org.ecangi.agent.iaaa.projects.ProjectStore.Status.CLOSED }
         if (projects.isEmpty()) return null
         val recent = (previous.takeLast(4).filter { it.role == "user" }.map { it.content } + question).joinToString(" ")
-        HybridRetriever.rank(recent, projects.map { it.name + " " + it.objective }, 1).firstOrNull()
-            ?.let { org.ecangi.agent.iaaa.projects.ProjectStore.brief(projects[it]) }
-    }.getOrNull()
+        return HybridRetriever.rank(recent, projects.map { it.name + " " + it.objective }, 1).firstOrNull()
+            ?.let { projects[it].let { p -> org.ecangi.agent.iaaa.projects.ProjectStore.brief(p) + " [project:${p.id}]" } }
+    }
 
     private fun key(previous: List<ChatMessage>) = previous.first().timestamp.toString()
 
@@ -220,10 +224,12 @@ object DeepMemory {
     }
 
     internal fun pastConversations(sessions: List<ChatSession>, question: String, previous: List<ChatMessage>): List<String> {
-        val rows = conversationRows(sessions, previous.map { it.timestamp }.toSet())
+        val refs = conversationRefs(sessions, previous.map { it.timestamp }.toSet())
+        val rows = refs.map { it.second }
         val ranked = TextIndex.rank(question, rows, PAST_SNIPPETS)
         val best = ranked.firstOrNull()?.second ?: return emptyList()
-        return ranked.filter { it.second >= best * 0.5 && it.second >= 1.0 }.map { rows[it.first] }
+        // C3-AUD-05: each excerpt names its conversation and message (stable ids), not a position in a list.
+        return ranked.filter { it.second >= best * 0.5 && it.second >= 1.0 }.map { rows[it.first] + " [" + refs[it.first].first + "]" }
     }
 
     /**
@@ -235,13 +241,16 @@ object DeepMemory {
             .mapIndexed { i, n -> MemorySearch.Item(MemorySearch.Kind.NOTE, n, "note:$i") }, NOTES).map { it.text }
 
     /** One searchable line per owner question and Eagle's reply, from every chat not in the trash. */
-    fun conversationRows(sessions: List<ChatSession>, current: Set<Long>): List<String> =
+    fun conversationRows(sessions: List<ChatSession>, current: Set<Long>): List<String> = conversationRefs(sessions, current).map { it.second }
+
+    /** The same rows with their stable reference: "chat:<conversation id>:<time of the owner's message>". */
+    fun conversationRefs(sessions: List<ChatSession>, current: Set<Long>): List<Pair<String, String>> =
         sessions.filterNot { it.trashed }.flatMap { session ->
             session.messages.windowed(2, 1, partialWindows = true).filter { it[0].role == "user" && it[0].timestamp !in current }
                 .map { pair ->
                     val date = java.time.Instant.ofEpochMilli(pair[0].timestamp).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
                     val reply = pair.getOrNull(1)?.takeIf { it.role == "assistant" }?.content.orEmpty()
-                    "[$date] Owner: ${pair[0].content.take(300)} | Eagle: ${reply.take(300)}"
+                    "chat:${session.id}:${pair[0].timestamp}" to "[$date] Owner: ${pair[0].content.take(300)} | Eagle: ${reply.take(300)}"
                 }
         }
 

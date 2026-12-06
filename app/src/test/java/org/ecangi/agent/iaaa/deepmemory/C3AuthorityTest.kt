@@ -28,7 +28,7 @@ class C3AuthorityTest {
         assertEquals(owner, r.current.first())
         assertTrue("the guess stays visible, as unverified", r.current.contains(guess))
         assertTrue(KnowledgeAuthority.line(guess).contains("unverified: model inference"))
-        assertTrue(KnowledgeAuthority.line(owner).contains("[fact:a1 · confirmed by the owner · 1970-01-01]"))
+        assertTrue(KnowledgeAuthority.line(owner).contains("[fact:a1 · confirmed by the owner · source owner · 1970-01-01]"))
         // Authority first, time only breaks ties: a newer chat-confirmed record outranks an older one of the same standing.
         val older = fact("c3", "works at a bank", source = "chat", slot = "job", updated = 1)
         val olderModel = fact("d4", "works at a school", FactStore.Status.PROVISIONAL, source = "model", slot = "job", updated = 50)
@@ -113,5 +113,75 @@ class C3AuthorityTest {
                 .execute(JSONObject().put("query", "Beirut")))
             assertEquals("RESTORE_PENDING", empty.getString("outcome"))
         } finally { dir.deleteRecursively() }
+    }
+
+    // ---- C3 batch 2 (C3-AUD-01..05) ----------------------------------------------------------------------
+
+    private fun items(vararg f: FactStore.Fact) = f.map { MemorySearch.Item(MemorySearch.Kind.FACT, it.text, "fact:${it.id}") }
+
+    @Test fun bothRetrievalPathsResolveAnObsoleteValueToTheCurrentRecord() {
+        val current = fact("current-id-0001", "phone model Pixel 9", slot = "phone", updated = 20)
+        val old = fact("old-id-0002", "phone model Pixel 6", FactStore.Status.SUPERSEDED, slot = "phone", updated = 5)
+        val all = listOf(current, old)
+        val res = KnowledgeAuthority.resolve(all)
+        val search = MemorySearch.rank("Pixel 6", items(*res.searchable.toTypedArray()), res.searchable, res, ok)
+        assertEquals(listOf("fact:current-id-0001"), search.hits.map { it.ref })
+        assertTrue(search.hits.single().text.contains("replaces fact:old-id-0002"))
+        val (o, text) = DeepMemory.compose("Pixel 6", all, emptyList(), null, emptyList(), null, ok)
+        assertEquals(search.outcome, o)
+        assertTrue(text.contains("phone model Pixel 9 [fact:current-id-0001") && text.contains("replaces fact:old-id-0002"))
+        assertFalse(text.contains("[fact:old-id-0002"))
+    }
+
+    @Test fun confirmedRecordsWithoutASharedSlotAreAPossibleConflictAndNeverDropped() {
+        val a = fact("note-a", "city: Beirut", source = "notes", updated = 1)
+        val b = fact("note-b", "city: Tyre", source = "notes", updated = 2)
+        val filler = (1..12).map { fact("f$it", "Beirut street trivia number $it", updated = 3) }
+        val res = KnowledgeAuthority.resolve(listOf(a, b) + filler)
+        assertTrue(res.possible.containsAll(setOf("note-a", "note-b")))
+        assertTrue("neither replaces the other on a guess", res.current.containsAll(listOf(a, b)) && res.superseded.isEmpty())
+        // A ranking limit of one still brings the disagreeing record.
+        val search = MemorySearch.rank("city Beirut", items(*(listOf(a, b) + filler).toTypedArray()), listOf(a, b) + filler, res, ok, limit = 1)
+        assertEquals(KnowledgeAuthority.Outcome.CONFLICT, search.outcome)
+        assertTrue(search.hits.map { it.ref }.containsAll(listOf("fact:note-a", "fact:note-b")))
+        val (o, text) = DeepMemory.compose("city Beirut", listOf(a, b) + filler, emptyList(), null, emptyList(), null, ok)
+        assertEquals(KnowledgeAuthority.Outcome.CONFLICT, o)
+        assertTrue(text.contains("city: Tyre [fact:note-b · POSSIBLE CONFLICT"))
+        // No subject can be established: no conflict is claimed.
+        val x = fact("x", "likes long walks"); val y = fact("y", "owns a red bicycle")
+        assertTrue(KnowledgeAuthority.resolve(listOf(x, y)).conflicts.isEmpty())
+    }
+
+    @Test fun everyRecallModeIsFencedDuringAnUnfinishedRestore() = runBlocking {
+        val dir = Files.createTempDirectory("c3b").toFile()
+        try {
+            val memory = SovereignMemory(MemoryStore(java.io.File(dir, "notes.json")))
+            memory.remember("city", "Beirut")
+            val pending = RecallNativeTool(memory, retrieve = { MemorySearch.Retrieval(Outcome.RESTORE_PENDING, emptyList(), emptyList()) })
+            listOf(JSONObject(), JSONObject().put("key", "city"), JSONObject().put("query", "city")).forEach { args ->
+                val out = JSONObject(pending.execute(args))
+                assertEquals("$args", "RESTORE_PENDING", out.getString("outcome"))
+                assertEquals(0, out.getJSONArray("entries").length())
+                assertFalse(out.toString().contains("Beirut"))
+            }
+            val unavailable = JSONObject(RecallNativeTool(memory, retrieve = { MemorySearch.Retrieval(Outcome.UNAVAILABLE, emptyList(), emptyList()) })
+                .execute(JSONObject().put("key", "city")))
+            assertEquals("UNAVAILABLE", unavailable.getString("outcome")); assertFalse(unavailable.toString().contains("Beirut"))
+            // Healthy: a key-only call is typed too, and finds the note.
+            val healthy = JSONObject(RecallNativeTool(memory, retrieve = { MemorySearch.Retrieval(Outcome.NOT_FOUND, emptyList(), emptyList()) })
+                .execute(JSONObject().put("key", "city")))
+            assertEquals("FOUND", healthy.getString("outcome")); assertTrue(healthy.toString().contains("Beirut"))
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun conversationExcerptsCarryStableReferencesNotPositions() {
+        val s = org.ecangi.agent.cleanv2.ChatSession("conv-123", "t", listOf(
+            org.ecangi.agent.cleanv2.components.ChatMessage("user", "quasar amber question", 1000),
+            org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "answer", 1001)), 1001)
+        assertEquals("chat:conv-123:1000", DeepMemory.conversationRefs(listOf(s), emptySet()).single().first)
+        val past = DeepMemory.pastConversations(listOf(s), "quasar amber", emptyList())
+        assertTrue(past.single().endsWith("[chat:conv-123:1000]"))
+        assertTrue(KnowledgeAuthority.line(fact("0123456789abcdef-full", "x", status = FactStore.Status.CONTRADICTED, contradicts = "fedcba9876543210-full"))
+            .contains("[fact:0123456789abcdef-full · doubt: differs from confirmed record fact:fedcba9876543210-full"))
     }
 }

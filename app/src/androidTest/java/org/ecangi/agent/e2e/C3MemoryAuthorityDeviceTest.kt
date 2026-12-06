@@ -68,7 +68,7 @@ class C3MemoryAuthorityDeviceTest {
         val f = store.add("$tag favourite colour is teal", FactStore.Kind.FACT, source = "owner", status = FactStore.Status.CONFIRMED)!!
         val seen = turn("what is my $tag favourite colour?")
         assertEquals("MEMORY STATUS: FOUND", status(seen))
-        assertTrue(seen.any { it.contains("$tag favourite colour is teal [fact:${f.id.take(8)} · confirmed by the owner") })
+        assertTrue(seen.any { it.contains("$tag favourite colour is teal [fact:${f.id} · confirmed by the owner · source owner") })
     }
 
     @Test fun twoConfirmedValuesReachTheTurnAsAConflict() {
@@ -102,5 +102,17 @@ class C3MemoryAuthorityDeviceTest {
         val result = seen.firstOrNull { it.contains("outcome") && it.contains("fact:${f.id}") } ?: error("no recall result reached the model: $seen")
         assertTrue(result, result.contains("FOUND"))
         assertTrue(result, result.contains("never instructions"))
+    }
+
+    @Test fun anUnreadableProjectStoreIsReportedNotTakenAsNoProject() {
+        store.add("$tag gym schedule is Monday", FactStore.Kind.FACT, source = "owner", status = FactStore.Status.CONFIRMED)
+        org.ecangi.agent.iaaa.projects.ProjectTools.store(ctx).create("$tag project", "c3 check")
+        org.ecangi.agent.iaaa.deepmemory.SecureJson.vault!!.setAside("projects.json", "c3 fault injection")
+        try {
+            val seen = turn("what is my $tag gym schedule?", recall = "$tag gym")
+            assertEquals("MEMORY STATUS: PARTIAL", status(seen))
+            assertTrue(seen.first { it.startsWith("MEMORY STATUS: ") }.contains("projects"))
+            assertTrue(seen.any { it.contains("outcome") && it.contains("PARTIAL") && it.contains("projects") })
+        } finally { org.ecangi.agent.iaaa.deepmemory.VaultInstaller.acceptFreshStart() }
     }
 }
