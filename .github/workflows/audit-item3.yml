@@ -1,0 +1,53 @@
+name: Audit item 3 (Claude, independent; JVM tests + required Lint, no APK)
+on:
+  push:
+    branches: ["audit/item3-claude"]
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: CI only - prefer Google's Maven Central mirror (owner-approved; build files unchanged)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          printf '%s\n' \
+            "def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
+            "def first = { repos -> def r = repos.maven { name = 'GoogleCentralMirror'; url = mirror }; repos.remove(r); repos.add(0, r) }" \
+            "beforeSettings { s -> first(s.pluginManagement.repositories) }" \
+            "settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }" \
+            > ~/.gradle/init.d/central-mirror.gradle
+      - name: Set Android SDK path
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+      # Audit cases are expected to fail where they found a defect; Lint must still run on the same head.
+      - name: JVM unit tests (all, including the audit cases)
+        id: unit
+        continue-on-error: true
+        run: gradle --no-daemon :app:testDebugUnitTest --continue --stacktrace
+      - name: Android Lint, same command as the required gate
+        id: lint
+        continue-on-error: true
+        run: gradle --no-daemon :app:lintDebug
+      - name: Upload JUnit XML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-item3-junit
+          path: app/build/test-results/testDebugUnitTest/
+      - name: Upload Lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-item3-lint
+          path: app/build/reports/lint-results-debug.*
+      - name: Outcome
+        if: always()
+        run: echo "unit=${{ steps.unit.outcome }} lint=${{ steps.lint.outcome }}"
