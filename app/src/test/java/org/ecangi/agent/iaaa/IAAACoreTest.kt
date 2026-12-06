@@ -555,6 +555,18 @@ class IAAACoreTest {
         override suspend fun execute(arguments: JSONObject): String { calls += name; return output }
     }
 
+    @Test fun aRawDirectRegistrationCannotBypassTheScreenActionGate() = runBlocking {
+        val calls = mutableListOf<String>()
+        val tool = recordingTool("screen_back", """{"ok":true}""", calls)
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("direct-screen", "screen_back", "{}"))), ModelTurn("Done.")
+        ))
+        val result = NativeToolOrchestrator(provider, listOf(tool),
+            mapOf("screen_back" to ToolPermission.ACTION_GATE_REQUIRED), allowModules = false).run("Go back.")
+        assertTrue(calls.isEmpty())
+        assertEquals("FORBIDDEN", result.toolResults.single().output)
+    }
+
     @Test fun anOversizedDocumentApprovalIsRefusedBeforeNativeDispatchWithAnExplicitReason() = runBlocking {
         val calls = mutableListOf<String>()
         val args = JSONObject().put("filename", "test.txt").put("content", "a".repeat(20_001))

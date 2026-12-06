@@ -15,6 +15,17 @@ UNIT_REQUIRED = {
     ("org.ecangi.agent.iaaa.photos.PhotoVisionApprovalTest", "actualApprovalNamesDestinationAndDenialSendsNothing"),
 }
 UNIT_REQUIRED.update({
+    ("org.ecangi.agent.iaaa.BackgroundTaskWorkerTest", "globalStopBeforeStartKeepsQueuedResearchUndispatched"),
+    ("org.ecangi.agent.iaaa.BackgroundTaskWorkerTest", "globalStopRejectsLateCheckpointEvenAfterImmediateResume"),
+    ("org.ecangi.agent.iaaa.execution.TaskRunnerTest", "aNonCooperativeLateReceiptCannotTurnCancelledWorkIntoSuccess"),
+    ("org.ecangi.agent.iaaa.governance.ActionGateTest", "quotationAndExplicitNegationNeverGrantScreenControl"),
+    ("org.ecangi.agent.iaaa.ActionPolicyTest", "aNegatedQuotedOrDescribedMemoryCommandIsNotConsent"),
+    ("org.ecangi.agent.cleanv2.SessionToolApprovalTest", "expiredSaveApprovalLeavesNoFileAndNoVerifiedReceipt"),
+    ("org.ecangi.agent.iaaa.IAAACoreTest", "aRawDirectRegistrationCannotBypassTheScreenActionGate"),
+    ("org.ecangi.agent.iaaa.screen.ScreenModuleTest", "screenMutationsCannotBeOfferedAsReadOnlyTools"),
+    ("org.ecangi.agent.iaaa.IAAACoreTest", "projectListCannotDispatchDerivedSearchWithoutConsent"),
+})
+UNIT_REQUIRED.update({
     ("org.ecangi.agent.iaaa.screen.ScreenActivitySignalTest", "activeAndRecentAreDistinctAndExpireWithoutClaimingSuccess"),
     ("org.ecangi.agent.iaaa.screen.ScreenActivitySignalTest", "switchingAppAndStoppingHideTheMarkerAndIgnoreLateFinish"),
     ("org.ecangi.agent.iaaa.screen.ScreenActivitySignalTest", "lateCompletionCannotEndNewWorkAndLostCallbackCannotKeepTheLightOn"),
@@ -113,6 +124,7 @@ ANDROID_REQUIRED.update({
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "temporaryDraftCannotCreateADurableBackgroundTask"),
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "unsentDraftSurvivesRecreationWithoutMakingPrivateChatDurable"),
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "failedDeepResearchDoesNotSilentlySendOrSaveARegularAnswer"),
+    ("org.ecangi.agent.e2e.ChatEndToEndTest", "unattendedTurnDoesNotSendForegroundHistoryOrOfferPrivateTools"),
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "stopDuringPendingModelRequestNeverShowsLaterAnswer"),
     ("org.ecangi.agent.e2e.ChatTrashAcceptanceTest", "historyRenameIsVerifiedAndCannotOverwriteAKeyUnavailableStore"),
 })

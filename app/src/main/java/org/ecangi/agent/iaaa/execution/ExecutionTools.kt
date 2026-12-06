@@ -12,6 +12,7 @@ import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.WebSearchNativeTool
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.phone.PhoneIntents
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.tools.ClockNativeTool
 import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
 import org.json.JSONObject
@@ -40,12 +41,15 @@ object ExecutionTools {
     fun offered(context: Context): Map<String, String> = available(context).associate { it.definition.name to it.definition.description }
 
     fun executor(context: Context, task: ExecutionStore.Task, attended: Boolean): StepExecutor = { name, args: JSONObject ->
-        val tool = pick(available(context), name)
-        if (tool == null) false to "UNKNOWN_TOOL: $name is not available (module off?)"
-        else {
-            val owner = PhoneIntents.Owner(task.ownerText)
-            val ctx = if (attended) owner else owner + PhoneIntents.Unattended
-            true to withContext(ctx) { tool.execute(args) }
+        ScreenPolicy.attach(context)
+        ScreenPolicy.stoppable {
+            val tool = pick(available(context), name)
+            if (tool == null) false to "UNKNOWN_TOOL: $name is not available (module off?)"
+            else {
+                val owner = PhoneIntents.Owner(task.ownerText)
+                val ctx = if (attended) owner else owner + PhoneIntents.Unattended
+                true to withContext(ctx) { tool.execute(args) }
+            }
         }
     }
 }

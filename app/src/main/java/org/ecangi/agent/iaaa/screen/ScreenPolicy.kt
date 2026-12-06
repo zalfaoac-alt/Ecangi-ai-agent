@@ -46,18 +46,19 @@ object ScreenPolicy {
         if (!byOwner && saved?.getBoolean("stopped", false) == true) return  // only the owner lifts his own Stop
         stopped.set(false); if (byOwner) keep(false); listeners.forEach { runCatching { it(false) } } }
 
+    internal class OwnerStopped : CancellationException("Stopped by the owner")
+
     /** Runs one request so that the owner's Stop cancels it wherever it is (model call, search, tool). */
     suspend fun <T> stoppable(block: suspend () -> T): T = coroutineScope {
         // The Stop listener is in place before the work starts, so no Stop can slip between the two.
-        fun stoppedByOwner() = CancellationException("Stopped by the owner")
         val work = async(start = CoroutineStart.LAZY) {
-            if (stopped.get()) throw stoppedByOwner()
+            if (stopped.get()) throw OwnerStopped()
             block()
         }
-        val listener: (Boolean) -> Unit = { stop -> if (stop) work.cancel(stoppedByOwner()) }
+        val listener: (Boolean) -> Unit = { stop -> if (stop) work.cancel(OwnerStopped()) }
         listeners += listener
         try {
-            if (stopped.get()) work.cancel(stoppedByOwner()) else work.start()
+            if (stopped.get()) work.cancel(OwnerStopped()) else work.start()
             work.await()
         } finally { listeners -= listener }
     }

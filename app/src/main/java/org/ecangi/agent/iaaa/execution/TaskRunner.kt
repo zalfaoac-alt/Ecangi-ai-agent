@@ -58,7 +58,7 @@ object TaskRunner {
         val (success, output) = try {
             currentCoroutineContext().ensureActive()
             if (env.isStopped()) return pauseForStop(store, id, started)
-            executor(step.tool, arguments)
+            executor(step.tool, arguments).also { currentCoroutineContext().ensureActive() }
         } catch (e: kotlinx.coroutines.CancellationException) {
             // Stopped mid-step: a reading step is simply taken again; a step that changes something may already have
             // acted, so it is marked "outcome unknown" and never repeated on its own (he checks and decides).

@@ -82,11 +82,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel) {
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
     val memory = remember(context) { MemoryProvider.getOrInit {
         File(context.filesDir, "sovereign_memory.json") } }
-    val approvals = remember {
-        SessionToolApproval.forAndroid({ org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) }) { args ->
-            forgetPreview(memory, args)
-        }
-    }
+    val approvals = remember { SessionToolApproval.forChat(memory) }
     val pending by approvals.pending.collectAsState()
     val ttsManager = remember(context) { TtsManager(context) }
     val outputMuted by ttsManager.outputMuted.collectAsState(); val voicePlaying by ttsManager.playing.collectAsState()

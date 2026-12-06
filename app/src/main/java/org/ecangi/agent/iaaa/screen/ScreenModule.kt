@@ -13,7 +13,14 @@ import org.ecangi.agent.iaaa.modules.ModuleRisk
  */
 class ScreenModule(context: Context) : AgentModule {
     private val screenTools = ScreenTools(context.applicationContext)
-    companion object { const val ID = "screen" }
+    companion object {
+        const val ID = "screen"
+        internal fun permissionFor(tool: String): ToolPermission = when (tool) {
+            "screen_read" -> ToolPermission.READ_ONLY
+            in ScreenTools.NAMES -> ToolPermission.ACTION_GATE_REQUIRED
+            else -> ToolPermission.FORBIDDEN
+        }
+    }
     override val id = ID
     override val name = "التحكم بالشاشة / Screen control"
     override val description = "Eagle reads the screen and taps, types and scrolls in other apps. " +
@@ -21,7 +28,7 @@ class ScreenModule(context: Context) : AgentModule {
     override val risk = ModuleRisk.HIGH
     override val androidPermissions = emptyList<String>()
     override val tools: List<NativeTool> = screenTools.all
-    override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
+    override val toolPermissions = tools.associate { it.definition.name to permissionFor(it.definition.name) }
     override fun start() { ScreenPolicy.resume() }
     /** Switching the module off ends the running work, but is not the owner's Stop: other modules keep working. */
     override fun stop() { ScreenPolicy.stopAll(); ScreenPolicy.resume() }

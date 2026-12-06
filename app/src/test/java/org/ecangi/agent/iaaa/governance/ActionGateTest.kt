@@ -55,6 +55,17 @@ class ActionGateTest {
         assertTrue(ask("screen_read", "شو مكتوب عالشاشة؟").allowed)     // reading the screen he is looking at
     }
 
+    @Test fun quotationAndExplicitNegationNeverGrantScreenControl() {
+        for (message in listOf(
+            "Translate: \"open settings\"", "ما معنى «افتح الإعدادات»؟",
+            "Expliquez : «ouvre les paramètres»", "What does `open settings` mean?",
+            "Please do not ever open settings", "لا تفتح شيئاً ولا تضغط على الزر"
+        )) {
+            assertFalse(message, ask("screen_tap", message).allowed)
+        }
+        assertTrue(ask("screen_type", "open Notes and type \"sample\"").allowed)
+    }
+
     @Test fun refusalsAreRecognizedForTheAudit() {
         assertTrue(ActionGate.isRefusal(org.ecangi.agent.iaaa.screen.ScreenPolicy.error("PERMISSION_DENIED", "x")))
         assertFalse(ActionGate.isRefusal("{\"ok\":true}"))

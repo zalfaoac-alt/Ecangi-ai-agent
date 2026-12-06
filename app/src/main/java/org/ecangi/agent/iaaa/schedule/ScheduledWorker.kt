@@ -16,10 +16,13 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.DenyAllAuthorizations
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.phone.PhoneIntents
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -128,14 +131,14 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
     override suspend fun doWork(): Result {
         val id = inputData.getString(ID) ?: return Result.success()
         val ctx = applicationContext
-        org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(ctx)  // the owner's saved Stop counts here too
+        ScreenPolicy.attach(ctx)  // the owner's saved Stop counts here too
         val s = store(ctx)
         // Key unavailable right now: try again later (WorkManager back-off); the reminder is kept, not dropped.
         val e = try { s.get(id) } catch (d: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { return Result.retry() }
             ?.takeIf { it.enabled } ?: return Result.success()
         val stamp = LocalDateTime.now().toString().take(16)
         if (!e.daily) { remind(ctx, e); return Result.success() }
-        if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) {  // the owner's Stop holds until he resumes
+        if (ScreenPolicy.stopped.get()) {  // the owner's Stop holds until he resumes
             s.update(e.id) { it.copy(lastRun = stamp, lastStatus = "skipped_stopped", retryAt = "") }
             notify(ctx, e.id, "Eagle — " + e.text.take(60), "لم تُنفَّذ المهمة اليوم لأن Eagle موقوف (Stop). ليعود: اكتب له «فعّل الخدمة» أو اضغط مطولاً على ▶.\n" +
                 "Not run today: Eagle is stopped. To resume, write «فعّل الخدمة» to Eagle or long-press ▶.")
@@ -143,20 +146,26 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             return Result.success()
         }
         try {
-            var failed = false
-            val answer = try {
-                val memory = MemoryProvider.getOrInit { File(ctx.filesDir, "sovereign_memory.json") }
-                val reply = kotlinx.coroutines.withContext(PhoneIntents.Unattended) {
-                    org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, DenyAllAuthorizations(), e.text, emptyList())
-                }
-                org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { "تعذّر الرد ($it)" }, question = e.text).message.content
-            } catch (c: CancellationException) { return Result.success() }  // the owner pressed Stop: no false error notice
-            catch (t: Throwable) { failed = true; "تعذّر تنفيذ المهمة: " + t.javaClass.simpleName }
-            val retry = failed && e.lastStatus != "retrying"  // one retry in 15 minutes (network back, model back)
-            val shown = if (retry) true else notify(ctx, e.id, "Eagle — " + e.text.take(60), answer)
-            s.update(e.id) { it.copy(lastRun = stamp, lastResult = answer.take(4000), missed = it.missed || !shown,
-                lastStatus = when { retry -> "retrying"; failed -> "failed"; !shown -> "not_shown"; else -> "ok" },
-                retryAt = if (retry) LocalDateTime.now().plusMinutes(15).toString().take(16) else "") }
+            ScreenPolicy.stoppable {
+                var failed = false
+                val answer = try {
+                    val memory = MemoryProvider.getOrInit { File(ctx.filesDir, "sovereign_memory.json") }
+                    val reply = kotlinx.coroutines.withContext(PhoneIntents.Unattended) {
+                        org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, DenyAllAuthorizations(), e.text, emptyList())
+                    }
+                    org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { "تعذّر الرد ($it)" }, question = e.text).message.content
+                } catch (c: CancellationException) { throw c }
+                catch (t: Throwable) { failed = true; "تعذّر تنفيذ المهمة: " + t.javaClass.simpleName }
+                val retry = failed && e.lastStatus != "retrying"  // one retry in 15 minutes (network back, model back)
+                currentCoroutineContext().ensureActive()
+                val shown = if (retry) true else notify(ctx, e.id, "Eagle — " + e.text.take(60), answer)
+                s.update(e.id) { it.copy(lastRun = stamp, lastResult = answer.take(4000), missed = it.missed || !shown,
+                    lastStatus = when { retry -> "retrying"; failed -> "failed"; !shown -> "not_shown"; else -> "ok" },
+                    retryAt = if (retry) LocalDateTime.now().plusMinutes(15).toString().take(16) else "") }
+            }
+        } catch (_: ScreenPolicy.OwnerStopped) {
+            // Owner Stop is not a failed research run. The usual reschedule still runs below.
+            currentCoroutineContext().ensureActive()
         } finally {
             runCatching { s.get(e.id) }.getOrNull()?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }  // tomorrow's run, whatever happened today
         }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -25,14 +26,23 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
             expectedStepId: String? = null,
             onStart: (Int, Int) -> Unit = { _, _ -> },
             execute: suspend (String) -> BackgroundTaskStore.Verified
-        ): Outcome {
-            val step = store.begin(taskId, workerId, expectedStepId) ?: return Outcome.SKIPPED
-            val task = requireNotNull(store.get(taskId))
-            onStart(task.next + 1, task.steps.size)
-            val result = execute(step.instruction)
-            if (!store.complete(taskId, workerId, step.id, result)) return Outcome.SKIPPED
-            return if (store.get(taskId)?.state == BackgroundTaskStore.State.COMPLETED)
-                Outcome.FINISHED else Outcome.CHECKPOINTED
+        ): Outcome = try {
+            ScreenPolicy.stoppable {
+                val step = store.begin(taskId, workerId, expectedStepId) ?: return@stoppable Outcome.SKIPPED
+                val task = requireNotNull(store.get(taskId))
+                onStart(task.next + 1, task.steps.size)
+                currentCoroutineContext().ensureActive()
+                val result = execute(step.instruction)
+                currentCoroutineContext().ensureActive()
+                if (!store.complete(taskId, workerId, step.id, result)) return@stoppable Outcome.SKIPPED
+                if (store.get(taskId)?.state == BackgroundTaskStore.State.COMPLETED)
+                    Outcome.FINISHED else Outcome.CHECKPOINTED
+            }
+        } catch (_: ScreenPolicy.OwnerStopped) {
+            // Do not touch a queued task or a lease held by another worker.
+            currentCoroutineContext().ensureActive()
+            store.pause(taskId, workerId, "STOPPED_BY_OWNER")
+            Outcome.SKIPPED
         }
 
         fun promptWithCheckpoints(task: BackgroundTaskStore.Task, instruction: String): String {
@@ -115,6 +125,7 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
     }
 
     override suspend fun doWork(): Result {
+        ScreenPolicy.attach(applicationContext)
         org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(applicationContext)   // storage fails closed in this process too
         org.ecangi.agent.iaaa.diag.Diagnostics.install(applicationContext)
         val taskId = inputData.getString(TASK_ID) ?: return Result.failure()
@@ -150,7 +161,7 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
         val tools = listOf<NativeTool>(search, readWeb)
         val permissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
         val provider = ModelProviderFactory.create(applicationContext)
-        val response = NativeToolOrchestrator(provider, tools, permissions).run(prompt)
+        val response = NativeToolOrchestrator(provider, tools, permissions, allowModules = false).run(prompt)
         currentCoroutineContext().ensureActive()
         // Only this step's successful read_web_page observations supply permissible citations.
         return verifiedFinal(response.text, AnswerSourceFlow().sessionSources(response.toolResults))

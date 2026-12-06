@@ -55,6 +55,20 @@ class ActionPolicyTest {
         assertFalse(RunPolicy("Remember this").autoApproves("save_to_file"))
     }
 
+    @Test fun aNegatedQuotedOrDescribedMemoryCommandIsNotConsent() {
+        for (example in listOf(
+            "Please do not remember that I use a blue car",
+            "ما بدي تحفظ، تذكّر مش أمر للحفظ",
+            "Ne mémorise pas ce détail.",
+            "Translate the words \"remember this\", without saving anything.",
+            "I can remember this myself."
+        )) {
+            assertFalse(example, ActionPolicy.asksToRemember(example))
+            assertFalse(example, RunPolicy(example).autoApproves("remember"))
+        }
+        assertTrue(RunPolicy("Please remember that the test fixture is blue.").autoApproves("remember"))
+    }
+
     @Test fun failedToolResultsChangeNothing() {
         val p = RunPolicy("remember my plan")
         p.observe("recall", ToolExecutionRecord("x", "recall", false, "TOOL_FAILED"))

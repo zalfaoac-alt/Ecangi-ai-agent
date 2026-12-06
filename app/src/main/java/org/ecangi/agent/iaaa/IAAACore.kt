@@ -24,7 +24,7 @@ interface NativeTool {
     /** A tool implementation must validate its own argument schema and inputs. */
     suspend fun execute(arguments: JSONObject): String
 }
-enum class ToolPermission { READ_ONLY, APPROVAL_REQUIRED, FORBIDDEN, NATIVE_PAYLOAD_APPROVAL } // the native tool must approve prepared private bytes
+enum class ToolPermission { READ_ONLY, APPROVAL_REQUIRED, FORBIDDEN, ACTION_GATE_REQUIRED, NATIVE_PAYLOAD_APPROVAL } // the native tool must approve prepared private bytes
 interface ToolAuthorization {
     suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean
     suspend fun refusalCode(call: NativeToolCall, arguments: JSONObject): String? = if (approved(call, arguments)) null else "APPROVAL_REQUIRED_OR_DENIED"
@@ -208,7 +208,7 @@ class NativeToolOrchestrator(
                     !scope.permits(call.name) -> ToolExecutionRecord(call.id, call.name, false, "OUTSIDE_EVIDENCE_SCOPE")
                     call.name == "screen_tap" && tapOutcomeUnknown ->
                         ToolExecutionRecord(call.id, call.name, false, "TAP_PREVIOUS_OUTCOME_UNVERIFIED: Ask the owner to check the result; do not repeat the tap.")
-                    permissionFor(call.name) == ToolPermission.READ_ONLY && !seenReadCalls.add(call.name + ":" + call.arguments) ->
+                    permissionFor(call.name) in setOf(ToolPermission.READ_ONLY, ToolPermission.ACTION_GATE_REQUIRED) && !seenReadCalls.add(call.name + ":" + call.arguments) ->
                         ToolExecutionRecord(call.id, call.name, false, "DUPLICATE_READ_CALL")
                     else -> executeOne(call, policy)
                 }
@@ -277,7 +277,7 @@ class NativeToolOrchestrator(
         val tool = activeTools()[call.name]
             ?: return ToolExecutionRecord(call.id, call.name, false, "UNKNOWN_TOOL")
         val permission = permissionFor(call.name)
-        if (permission == ToolPermission.FORBIDDEN)
+        if (permission == ToolPermission.FORBIDDEN || (permission == ToolPermission.ACTION_GATE_REQUIRED && call.name in registered))
             return ToolExecutionRecord(call.id, call.name, false, "FORBIDDEN")
         val args = try { JSONObject(call.arguments) }
                    catch (_: Exception) { return ToolExecutionRecord(call.id, call.name, false, "INVALID_ARGUMENT_JSON") }

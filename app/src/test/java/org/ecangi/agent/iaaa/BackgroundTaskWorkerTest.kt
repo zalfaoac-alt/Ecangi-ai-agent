@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -62,6 +63,35 @@ class BackgroundTaskWorkerTest {
         assertEquals(BackgroundTaskWorker.Companion.Outcome.SKIPPED, result)
         assertEquals(1, store().get(task.id)!!.next)
         assertEquals(BackgroundTaskStore.State.CANCELLED, store().get(task.id)!!.state)
+    }
+
+    @Test fun globalStopBeforeStartKeepsQueuedResearchUndispatched() = runBlocking {
+        val task = store().create(listOf("one"))
+        ScreenPolicy.stopAll()
+        try {
+            val result = BackgroundTaskWorker.advanceOne(store(), task.id, "w1") {
+                fail("Stopped background work must not reach its provider")
+                proof("unreachable")
+            }
+            assertEquals(BackgroundTaskWorker.Companion.Outcome.SKIPPED, result)
+            assertEquals(BackgroundTaskStore.State.QUEUED, store().get(task.id)!!.state)
+        } finally { ScreenPolicy.resume() }
+    }
+
+    @Test fun globalStopRejectsLateCheckpointEvenAfterImmediateResume() = runBlocking {
+        val task = store().create(listOf("one", "two"))
+        try {
+            val result = BackgroundTaskWorker.advanceOne(store(), task.id, "w1") {
+                ScreenPolicy.stopAll()
+                ScreenPolicy.resume()
+                proof("late result must not be saved")
+            }
+            assertEquals(BackgroundTaskWorker.Companion.Outcome.SKIPPED, result)
+            val durable = store().get(task.id)!!
+            assertEquals(BackgroundTaskStore.State.PAUSED, durable.state)
+            assertEquals(0, durable.next)
+            assertNull(durable.steps.first().answer)
+        } finally { ScreenPolicy.resume() }
     }
 
     @Test fun syntheticSelfVerificationClaimIsNotAcceptedAsFact() {

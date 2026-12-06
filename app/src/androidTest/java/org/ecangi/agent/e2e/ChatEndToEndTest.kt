@@ -21,6 +21,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.iaaa.LLMProvider
@@ -128,6 +130,46 @@ class ChatEndToEndTest : InstrumentationBase() {
         val history = org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(ctx)
         val request = history.single { session -> session.messages.any { it.content == question } }
         org.junit.Assert.assertTrue(request.messages.none { it.role == "assistant" })
+    }
+
+    @Test fun unattendedTurnDoesNotSendForegroundHistoryOrOfferPrivateTools() = runBlocking {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        val folder = java.io.File(ctx.cacheDir, "scheduled-privacy-" + java.util.UUID.randomUUID())
+        check(folder.mkdirs())
+        try {
+            val memory = org.ecangi.agent.iaaa.SovereignMemory(
+                org.ecangi.agent.iaaa.MemoryStore(java.io.File(folder, "memory.json")),
+                org.ecangi.agent.iaaa.MemoryStore(java.io.File(folder, "trash.json"))
+            )
+            val privateMarker = "SYNTHETIC PRIVATE CONTEXT " + java.util.UUID.randomUUID()
+            memory.remember("schedule-fixture", privateMarker)
+            val packets = mutableListOf<Pair<String, Set<String>>>()
+            ModelProviderFactory.modelOverride = {
+                object : LLMProvider {
+                    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                        val names = (0 until tools.length()).map {
+                            tools.getJSONObject(it).getJSONObject("function").getString("name")
+                        }.toSet()
+                        packets += messages.toString() to names
+                        return ModelTurn("""{"mode":"chat","answer":"Hello.","citations":[]}""")
+                    }
+                }
+            }
+            val history = listOf(org.ecangi.agent.cleanv2.components.ChatMessage("user", privateMarker))
+            val answer = withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Unattended) {
+                org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, org.ecangi.agent.iaaa.DenyAllAuthorizations(),
+                    "Say hello.", history)
+            }
+            assertTrue(answer.text.contains("Hello."))
+            assertTrue("The actual provider boundary must be exercised", packets.isNotEmpty())
+            val allowed = setOf("arithmetic", "get_time", "web_search", "read_web_page")
+            packets.forEach { (messages, names) ->
+                assertFalse("Private foreground context reached the provider", privateMarker in messages)
+                assertTrue("A private or state-changing tool was exposed", allowed.containsAll(names))
+            }
+            assertTrue("Public research remains available", packets.first().second.contains("web_search"))
+        } finally { folder.deleteRecursively() }
+        Unit
     }
 
     @Test fun greetingIsAnsweredNaturallyWithGeneralLabel() {

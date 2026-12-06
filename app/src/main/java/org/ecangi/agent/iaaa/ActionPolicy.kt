@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa
 
 import org.json.JSONObject
+import org.ecangi.agent.iaaa.phone.PhoneIntents
 import java.net.URI
 
 /**
@@ -60,7 +61,16 @@ object ActionPolicy {
         if (prompt.startsWith("User question: ")) prompt.removePrefix("User question: ").substringBefore('\n')
         else prompt
 
-    fun asksToRemember(question: String): Boolean = REMEMBER.containsMatchIn(question)
+    private val DIRECT_MEMORY_PREFIX = Regex(
+        """(?iu)\s*(?:(?:eagle|إيجل|ايجل)\s*[,،:]\s*|(?:please|من فضلك|لو سمحت|s['’]il (?:te|vous) plaît)\s+)*"""
+    )
+
+    fun asksToRemember(question: String): Boolean {
+        val words = PhoneIntents.unquotedOwnerWords(question)
+        val imperative = REMEMBER.find(words) ?: return false
+        return !words.trimEnd().endsWith("?") && !words.trimEnd().endsWith("؟") &&
+            DIRECT_MEMORY_PREFIX.matches(words.substring(0, imperative.range.first))
+    }
 
     fun urlsIn(text: String): List<String> = URL.findAll(text).map { it.value.trimEnd('.', ',', ';', ':', '!', '?') }.toList()
 

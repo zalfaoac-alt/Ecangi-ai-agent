@@ -46,10 +46,10 @@ class SessionToolApproval internal constructor(
         const val PREVIEW_LIMIT = 20_000
         private const val APPROVAL_LIFETIME_MS = 5 * 60_000L
 
-        internal fun forAndroid(
-            toolLookup: (String) -> ApprovalPreview?,
-            describeForget: suspend (JSONObject) -> String
-        ): SessionToolApproval = SessionToolApproval(AndroidElapsedClock, toolLookup, describeForget)
+        internal fun forChat(memory: org.ecangi.agent.iaaa.SovereignMemory): SessionToolApproval =
+            SessionToolApproval(AndroidElapsedClock, { org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) }) { args ->
+                forgetPreview(memory, args)
+            }
 
         // Unlike Android's uptime, elapsedRealtime also advances while the device sleeps.
         private object AndroidElapsedClock : AbstractLongTimeSource(DurationUnit.MILLISECONDS) {

@@ -4,6 +4,9 @@ import org.ecangi.agent.iaaa.photos.PhotoMoveReceipt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
@@ -74,6 +77,25 @@ class TaskRunnerTest {
         assertEquals("Test content", output.readText())
         assertEquals(Outcome.NOTHING, TaskRunner.advance(reopened, id, "after restart", present, executor))
         assertEquals(1, invocations)
+        assertEquals(State.OUTCOME_UNKNOWN, reopened.get(id)?.state)
+        assertEquals(ExecutionStore.StepState.OUTCOME_UNKNOWN, reopened.get(id)?.current?.state)
+    }
+
+    @Test fun aNonCooperativeLateReceiptCannotTurnCancelledWorkIntoSuccess() = runBlocking {
+        val id = queued("save_to_file")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "panel", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, clock))
+        val output = File(tmp.root, "an-observed-effect.txt")
+        val run = launch {
+            TaskRunner.advance(store, id, "panel", present) { _, _ ->
+                output.writeText("effect already occurred")
+                currentCoroutineContext().cancel()
+                savedOk // A synchronous adapter can still return after cancellation.
+            }
+        }
+        run.join()
+        assertTrue(output.exists())
+        val reopened = ExecutionStore(File(tmp.root, "tasks.json")) { clock }
         assertEquals(State.OUTCOME_UNKNOWN, reopened.get(id)?.state)
         assertEquals(ExecutionStore.StepState.OUTCOME_UNKNOWN, reopened.get(id)?.current?.state)
     }

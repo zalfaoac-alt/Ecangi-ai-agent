@@ -224,16 +224,25 @@ object PhoneIntents {
     }
     private val FRENCH_NOT = Regex("(?i)\\bne\\s+(?:\\p{L}+'|\\p{L}+\\s+)?\\p{L}+\\s+(?:pas|jamais)\\b|\\bdon'?t you\\b")
 
-    /** Pure: does [text] ask for it, not just mention it ("لا تتصل بأحمد" / "don't call him" is not a request)? */
-    private fun asks(rule: Regex, text: String): Boolean = !FRENCH_NOT.containsMatchIn(text) && rule.findAll(text).any { m ->
-        !NEGATION.containsMatchIn(text.substring(maxOf(0, m.range.first - 14), m.range.first))
+    private val QUOTED_WORDS = Regex(
+        """(?s)\x22(?:\\.|[^\x22\\])*(?:\x22|$)|«[^»]*(?:»|$)|“[^”]*(?:”|$)|‘[^’]*(?:’|$)|\x60[^\x60]*(?:\x60|$)|(?<![\p{L}\p{N}])'[^'\r\n]+'"""
+    )
+    private val NEGATION_QUALIFIERS = Regex("""(?iu)(?:\s+(?:ever|please|أبداً|أبدا|jamais))+\s*$""")
+    internal fun unquotedOwnerWords(text: String): String = QUOTED_WORDS.replace(text, " ")
+
+    /** Pure: does [text] ask for it, rather than quoting, mentioning or negating it? */
+    private fun asks(rule: Regex, text: String): Boolean {
+        val words = unquotedOwnerWords(text)
+        return !FRENCH_NOT.containsMatchIn(words) && rule.findAll(words).any { m ->
+            !NEGATION.containsMatchIn(words.substring(0, m.range.first).replace(NEGATION_QUALIFIERS, " "))
+        }
     }
 
     fun ownerAsked(tool: String, owner: Owner?): Boolean {
         val rule = ASKED[tool] ?: return false
         if (owner == null) return false
         if (tool == "create_document") {
-            val normalized = owner.text.replace(Regex("[\\u064B-\\u065F\\u0670]"), "").replace("أ", "ا").replace("إ", "ا")
+            val normalized = ARABIC_MARKS.replace(unquotedOwnerWords(owner.text), "").replace("أ", "ا").replace("إ", "ا")
             val request = rule.find(normalized) ?: return false
             return !documentExclusion.containsMatchIn(request.value)
         }

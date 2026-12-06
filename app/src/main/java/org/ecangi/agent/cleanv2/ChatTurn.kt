@@ -20,6 +20,7 @@ import org.ecangi.agent.iaaa.cite.ReplyFollowUp
 import org.ecangi.agent.iaaa.cite.ResearchNeed
 import org.ecangi.agent.iaaa.cite.VerificationCodec
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.*
 import org.ecangi.agent.iaaa.tools.*
 import org.json.JSONArray
@@ -74,13 +75,13 @@ object ChatTurn {
     ): AgentAnswer {
         ScreenPolicy.attach(context)
         return ScreenPolicy.stoppable {
-            val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(
+            val owner = PhoneIntents.Owner(
                 ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty())
             val ownerScope = if (approvals is SessionToolApproval) owner + org.ecangi.agent.iaaa.photos.PhotoVisionApproval(approvals) else owner
             kotlinx.coroutines.withContext(ownerScope) {
                 val prepared = prepare()
                 runTurn(context, memory, approvals, prepared, previous).also {
-                    if (!ScreenPolicy.stopped.get() && kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null)
+                    if (!ScreenPolicy.stopped.get() && kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null && kotlin.coroutines.coroutineContext[PhoneIntents.UnattendedKey] == null)
                         org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prepared, previous, it)
                 }
             }
@@ -89,31 +90,32 @@ object ChatTurn {
 
     private suspend fun runTurn(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String, previous: List<ChatMessage>): AgentAnswer {
         val question = ActionPolicy.userQuestion(prompt)
-        // A question about the saved evidence is not a new research request. Attachments keep their own path.
-        if (!prompt.startsWith("User question: "))
+        val unattended = kotlin.coroutines.coroutineContext[PhoneIntents.UnattendedKey] != null
+        // Only a foreground turn may access historical evidence via this path.
+        if (!unattended && !prompt.startsWith("User question: "))
             savedProvenance(question, previous)?.let { return it }
         val arithmetic = ArithmeticNativeTool()
         val web = WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() })
         val temporary = kotlin.coroutines.coroutineContext[TemporaryChat.Key] != null
-        val ledger = if (temporary) TemporaryChat.ledger(context) else SourceLedger(context.filesDir)
+        val ledger = if (unattended) SourceLedger(context.cacheDir, memoryOnly = true) else if (temporary) TemporaryChat.ledger(context) else SourceLedger(context.filesDir)
         val readWeb = ModelProviderFactory.createReadWebTool(ledger)
         val clock = ClockNativeTool()
         val individual = listOf(arithmetic, web, readWeb)
-        val tools = if (temporary) (individual + clock).filter { TemporaryChat.permitsTool(it.definition.name) }
+        val tools = if (temporary || unattended) (individual + clock).filter { TemporaryChat.permitsTool(it.definition.name) }
             else individual + listOf(ReadFileNativeTool(context), SaveToFileNativeTool(context)) +
                 listOf(RememberNativeTool(memory), RecallNativeTool(memory), ForgetNativeTool(memory))
                     .map { org.ecangi.agent.iaaa.deepmemory.MemoryBackup.guardMemoryTool(context, it) } +
                 listOf(FilePickerHelper.documentTool(context), clock)
-        val registry = if (temporary) null else ModuleRegistry.forApp(context)
+        val registry = if (temporary || unattended) null else ModuleRegistry.forApp(context)
         val base = DeepAnalysis.systemFor(question, systemMessages(
             (tools + registry?.enabledTools().orEmpty().map { it.tool }).map { it.definition.name to it.definition.description },
             registry?.rows?.value.orEmpty().filter { it.enabled }.map { it.name },
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id))
-        val system = if (temporary) org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, emptyList(), base)
+        val system = if (temporary || unattended) org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, emptyList(), base)
             else org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context),
                 org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base))
         val provider = ModelProviderFactory.create(context)
-        val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
+        val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeUnless { temporary || unattended }
         // A new request never lifts the owner's Stop: only «فعّل الخدمة» or a long press on ▶ does (EnableService).
         if (DeepAnalysis.isDeep(question) && !prompt.startsWith("User question: ")) {
             val deep = DeepResearchCompletion.requireReport {
@@ -142,8 +144,8 @@ object ChatTurn {
             approvals,
             reviewer = reviewerFor(provider, ActionPolicy.userQuestion(prompt)),
             preferOriginal = ::preferOriginal,
-            allowModules = !temporary
-        ).run(prompt, historyContext(if (PhoneCommand.isCommand(question)) emptyList() else previous, runCatching { ledger.list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
+            allowModules = !temporary && !unattended
+        ).run(prompt, historyContext(if (unattended || PhoneCommand.isCommand(question)) emptyList() else previous, runCatching { ledger.list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
         } catch (e: Exception) {
             if (e !is kotlinx.coroutines.CancellationException) SelfObservation.observeError(improvementLog, question, e)
             throw e
