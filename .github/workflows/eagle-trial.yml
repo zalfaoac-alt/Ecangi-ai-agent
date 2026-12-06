@@ -76,6 +76,18 @@ jobs:
         run: |
           mkdir -p app/src/main/assets
           { echo "ref=$GITHUB_REF"; git rev-list --max-count=500 HEAD | cut -c1-12; } > app/src/main/assets/eagle-lineage.txt
+      # EAG-007 (audit item 3): an installable trial APK passes the same required Lint gate as the minimal APK.
+      - name: Android Lint (required, before any trial APK is built)
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          gradle --no-daemon :app:lintDebug
+      - name: Upload trial Lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eagle-trial-lint-report
+          path: app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
       - name: Grant KVM access
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
