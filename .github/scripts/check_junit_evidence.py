@@ -44,6 +44,16 @@ UNIT_REQUIRED.update({
     ("org.ecangi.agent.iaaa.cite.AnswerEnvelopeParserTest", "trailingDataFractionalMarkersAndConflictingAliasesAreRejected"),
 
 })
+UNIT_REQUIRED.update({
+    ("org.ecangi.agent.iaaa.execution.TaskRunnerTest", "cancelAfterDispatchPreservesAnyUncertainEffectAfterReopen"),
+    ("org.ecangi.agent.iaaa.execution.TaskRunnerTest", "cancellationBeforeClaimPreventsTheConsequentialExecutor"),
+    ("org.ecangi.agent.iaaa.execution.TaskRunnerTest", "repeatedCancellationCannotEraseAnUnresolvedEffect"),
+    ("org.ecangi.agent.iaaa.execution.TaskRunnerTest", "cancellationWithADamagedDispatchLedgerDoesNotAssumeNoEffect"),
+    ("org.ecangi.agent.iaaa.ReturnedToolResultTest", "missingMalformedAndIncompleteReceiptsAreNotReportedAsSuccessful"),
+    ("org.ecangi.agent.iaaa.ReturnedToolResultTest", "recognizedReceiptsDoNotNeedAGenericOkFlagForSuccessfulReads"),
+    ("org.ecangi.agent.iaaa.IAAACoreTest", "anUnrecognizedArithmeticReceiptDoesNotSatisfyTheRequiredTool"),
+    ("org.ecangi.agent.iaaa.research.DeepResearchEngineTest", "failedSearchDoesNotAuthorizeAReadFromItsReturnedRows"),
+})
 ANDROID_REQUIRED = {
     ("org.ecangi.agent.e2e." + cls, method)
     for cls, methods in {

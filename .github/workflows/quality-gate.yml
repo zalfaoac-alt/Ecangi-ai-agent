@@ -14,6 +14,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+      - name: Verify exact event checkout
+        run: python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
 
       - name: Check 1 — new production .kt must have a matching test
         run: |
@@ -86,3 +88,22 @@ jobs:
 
       - name: Check 5 — validate the JUnit evidence gate against synthetic failures
         run: python3 .github/scripts/test_check_junit_evidence.py
+
+
+      - name: Test the source binding and evidence manifest gates
+        shell: bash
+        run: |
+          mkdir -p stage-gate
+          python3 .github/scripts/test_stage_gate_evidence.py 2>&1 | tee stage-gate/quality-tests.txt
+      - name: Bind static quality evidence to the exact revision
+        if: github.ref == 'refs/heads/phase8/remediation-dot'
+        run: python3 .github/scripts/stage_gate_evidence.py collect quality stage-gate/quality.json
+      - name: Upload quality evidence manifest
+        if: github.ref == 'refs/heads/phase8/remediation-dot'
+        uses: actions/upload-artifact@v4
+        with:
+          name: eagle-gate-quality
+          path: |
+            stage-gate/quality.json
+            stage-gate/quality-tests.txt
+          if-no-files-found: error

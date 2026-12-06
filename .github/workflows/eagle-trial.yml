@@ -4,36 +4,20 @@ on:
     branches: ["phase8/work", "phase8/remediation-dot"]
     paths:
       - ".github/workflows/eagle-trial.yml"
-      - ".github/scripts/eagle-trial-emulator.sh"
-      - ".github/scripts/check_junit_evidence.py"
+      - ".github/workflows/eagle-remediation-emulator.yml"
+      - ".github/workflows/quality-gate.yml"
+      - ".github/workflows/minimal-core-apk.yml"
+      - ".github/scripts/**"
+      - "app/src/**"
       - "app/build.gradle.kts"
-      - "app/src/main/AndroidManifest.xml"
-      - "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/MemoryBackup.kt"
-      - "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/MemoryRestoreDestination.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/ChatEmptyState.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/ComposerActionDock.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/RichAnswer.kt"
-      - "app/src/main/java/org/ecangi/agent/iaaa/cite/**"
-      - "app/src/androidTest/java/org/ecangi/agent/e2e/RichAnswerBadgeAcceptanceTest.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/CleanChatScreen.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/ChatInputBar.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/BackgroundTasksPanel.kt"
-      - "app/src/main/java/org/ecangi/agent/iaaa/BackgroundTaskController.kt"
-      - "app/src/androidTest/java/org/ecangi/agent/e2e/ChatEndToEndTest.kt"
-      - "app/src/androidTest/java/org/ecangi/agent/e2e/ChatNavigationAcceptanceTest.kt"
-      - "app/src/androidTest/java/org/ecangi/agent/e2e/ApprovalTraceAcceptanceTest.kt"
-      - "app/src/androidTest/java/org/ecangi/agent/e2e/ApprovalTouchEvidence.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/ApprovalVoiceNotice.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/TtsManager.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/VoiceConversation.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/VoiceHelper.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/Dialogs.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/VoiceOutputMuteButton.kt"
-      - "app/src/androidTest/java/org/ecangi/agent/e2e/VoiceOutputMuteAcceptanceTest.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/ApprovedAvatarPortrait.kt"
-      - "app/src/main/java/org/ecangi/agent/cleanv2/components/EagleVisualTheme.kt"
-      - "app/src/androidTest/java/org/ecangi/agent/e2e/EagleVisualHomeAcceptanceTest.kt"
-      - "app/src/main/res/**/eagle_visual_strings.xml"
+      - "app/proguard-rules.pro"
+      - "app/libs/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "gradle/**"
+      - "gradlew"
+      - "gradlew.bat"
   workflow_dispatch:
 permissions:
   contents: read
@@ -48,6 +32,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 500
+      - name: Verify exact event checkout
+        run: python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
       - name: Java 17
         uses: actions/setup-java@v4
         with:
@@ -98,6 +84,16 @@ jobs:
           python3 .github/scripts/check_junit_evidence.py android app/build/outputs/androidTest-results/connected
           unzip -Z1 trial-output/Eagle-Trial.apk > trial-output/asset-entries.txt
           if grep -Eq '^assets/approved-appearance/' trial-output/asset-entries.txt; then exit 1; fi
+      - name: Bind isolated trial evidence to the exact revision
+        if: github.ref == 'refs/heads/phase8/remediation-dot'
+        run: python3 .github/scripts/stage_gate_evidence.py collect trial stage-gate/trial.json
+      - name: Upload trial evidence manifest, not the APK
+        if: github.ref == 'refs/heads/phase8/remediation-dot'
+        uses: actions/upload-artifact@v4
+        with:
+          name: eagle-gate-trial
+          path: stage-gate/trial.json
+          if-no-files-found: error
       - name: Upload verification only for the remediation trial
         if: github.ref == 'refs/heads/phase8/remediation-dot'
         uses: actions/upload-artifact@v4
