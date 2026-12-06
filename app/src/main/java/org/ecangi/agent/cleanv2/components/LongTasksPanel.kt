@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -184,12 +185,20 @@ fun LongTasksDialog(onClose: () -> Unit) {
             android.util.Log.i("EagleD0TaskRead", "read returned count=${tasks.size} completed=${tasks.count { it.state == State.COMPLETED }}")
             loaded = true
             readIssue = false
+            android.util.Log.i("EagleD0TaskRead", "published count=${tasks.size} onMain=${android.os.Looper.myLooper() == android.os.Looper.getMainLooper()}")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             readIssue = true
         }
         goals = withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).all().associateBy { it.id } }.getOrDefault(goals) }
+    }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { source, event ->
+            android.util.Log.i("EagleD0TaskRead", "lifecycle $event => ${source.lifecycle.currentState}")
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
     }
     // Keep visible receipts current; avoid overwriting the result of an in-flight owner action.
     LaunchedEffect(busy, started, lifecycle) {
@@ -236,7 +245,9 @@ fun LongTasksDialog(onClose: () -> Unit) {
 
     AlertDialog(onDismissRequest = onClose, modifier = Modifier.testTag("eagle-long-task-dialog"), title = { Text(stringResource(R.string.eagle_chat_long_title)) },
         text = {
-            LazyColumn(Modifier.heightIn(max = 460.dp).testTag("eagle-d0-task-viewport")) {
+            LazyColumn(Modifier.heightIn(max = 460.dp).testTag("eagle-d0-task-viewport").onGloballyPositioned { coords ->
+                android.util.Log.i("EagleD0TaskRead", "viewport size=${coords.size} attached=${coords.isAttached} rows=${tasks.size}")
+            }) {
                 problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
                 if (readIssue) item {
                     Text("تعذّر فتح مخزن المهام. لا قرارات قبل إعادة القراءة بنجاح.")

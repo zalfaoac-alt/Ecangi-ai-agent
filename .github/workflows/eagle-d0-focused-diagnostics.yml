@@ -1,4 +1,4 @@
-name: Eagle D0 task-dialog diagnosis (non-acceptance)
+name: Eagle D0 task-dialog sequence diagnosis (non-acceptance)
 on:
   push:
     branches: [diagnostics/eagle-d0-isolated]
@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   diagnose:
-    name: One original long-task case on normal API 35
+    name: Original two-case task sequence on normal API 35
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -54,13 +54,13 @@ jobs:
           adb logcat -b crash -b main -b system -v threadtime > focused-evidence/logcat.txt &
           capture=$!
           trap 'kill "$capture" 2>/dev/null || true; adb logcat -b crash -d -v threadtime > focused-evidence/crash-buffer.txt || true' EXIT
-          cases=org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest#durableTaskCompletionAndActualToolResultAppearWithoutNotification
+          cases=org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest
           result=0
           gradle --no-daemon :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$cases" -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --stacktrace || result=$?
           adb pull /sdcard/Android/data/org.ignacio.aiagent/files/ignacio-ui-screenshots focused-evidence/ || true
           exit "$result"
           D0_DRIVER
-      - name: Run the one failing case with task-lifecycle and pre-cleanup probes
+      - name: Run the same-class predecessor and the failing case in order
         uses: ReactiveCircus/android-emulator-runner@v2.38.0
         with:
           api-level: 35
@@ -71,7 +71,7 @@ jobs:
           emulator-boot-timeout: 900
           disk-size: 4096M
           script: bash "$RUNNER_TEMP/eagle-d0-focus.sh"
-      - name: Require the original named case without treating this as acceptance
+      - name: Require the original same-class sequence without treating this as acceptance
         run: |
           python3 - <<'PY'
           import sys
@@ -79,20 +79,21 @@ jobs:
           sys.path.insert(0, ".github/scripts")
           from check_junit_evidence import assess
           cases = {
+              ("org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest", "completedButUnverifiedWorkNeverFillsTheHomeProgressBar"),
               ("org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest", "durableTaskCompletionAndActualToolResultAppearWithoutNotification"),
           }
           counts, problems = assess(Path("app/build/outputs/androidTest-results/connected"), cases)
           print(counts)
           for problem in problems:
               print(problem, file=sys.stderr)
-          if problems or counts["passed"] != 1:
+          if problems or counts["passed"] != 2:
               sys.exit(1)
           PY
       - name: Preserve original diagnostics, no APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: eagle-d0-task-dialog-android15
+          name: eagle-d0-task-sequence-android15
           path: |
             focused-evidence/
             app/build/outputs/androidTest-results/connected/
