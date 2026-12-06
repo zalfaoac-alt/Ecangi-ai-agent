@@ -144,6 +144,9 @@ object MemoryBackup {
 
     fun restorePending(context: Context): Boolean = restoreJournal(context).pending()
 
+    /** At start (and after an interrupted restore): nothing else is written over an unverified restore (C2-AUD-01). */
+    fun holdIfPending(context: Context) { SecureJson.restoreHeld = restorePending(context) }
+
     internal inline fun <T> stableLocalMemory(context: Context, fallback: T, block: () -> T): T =
         restoreAccess.localOr({ restorePending(context) }, fallback, block)
 
@@ -172,8 +175,9 @@ object MemoryBackup {
      */
     private suspend fun applyInput(context: Context, bytes: ByteArray, input: MemoryRestoreInput, decides: Boolean): String {
         val journal = restoreJournal(context, 4 + (if (input.explicit == null) 0 else 1) + (if (input.extras == null) 0 else 1))
-        journal.nextStage(bytes) // reject a different file before accessing or rotating a store
+        val at = journal.nextStage(bytes) // reject a different file before accessing or rotating a store
         if (input.empty) return "No memory records to restore."
+        val stageCount = 4 + (if (input.explicit == null) 0 else 1) + (if (input.extras == null) 0 else 1)
         DeviceKey.init(context)
         if (DeviceKey.get() == null) throw SecureJson.Damaged(
             if (DeviceKey.lost) "The device key was lost. Use a clean destination profile; no existing stores were replaced."
@@ -189,6 +193,14 @@ object MemoryBackup {
                 val summaryStore = DeepMemory.summaries(context)
                 val projectStore = org.ecangi.agent.iaaa.projects.ProjectTools.store(context)
                 val extrasStores = BackupExtras.Stores.forApp(context)
+                fun actual() = MemoryRestoreVerification.Actual(DeepMemory.facts(context), summaryStore.toJson(),
+                    ChatHistoryManager.loadSessions(context), projectStore.all(), explicit?.snapshotForBackup(),
+                    extrasStores.takeIf { input.extras != null })
+                // C2-AUD-02: what was here before, as digests (sealed), so the result is checked for content, not presence.
+                val baselineFile = File(context.filesDir, BASELINE)
+                if (!journal.pending()) MemoryRestoreVerification.Baseline.write(baselineFile, MemoryRestoreVerification.Baseline.capture(actual()))
+                else if (at == stageCount) journal.rewind(bytes)   // applied but not verified: apply again, then verify
+                SecureJson.restoreHeld = true
                 var step = "checkpoint"
                 var facts = 0
                 var conversations = 0
@@ -204,26 +216,35 @@ object MemoryBackup {
                     )
                     input.explicit?.let { notes -> stages += { step = "explicit notes"; checkNotNull(explicit).mergeBackup(notes); afterStage?.invoke(step) } }
                     input.extras?.let { parsed -> stages += { step = "ledgers and settings"; extra = BackupExtras.restore(extrasStores, parsed); afterStage?.invoke(step) } }
-                    journal.applySuspending(bytes, stages)
+                    journal.applyStages(bytes, stages)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     throw SecureJson.Damaged("Restore did not complete ($step). Select the same backup file to resume: nothing already " +
                         "here is replaced or duplicated. Automatic backup is held while any checkpoint remains.", e)
                 }
-                val missing = MemoryRestoreVerification.missing(input, MemoryRestoreVerification.Actual(
-                    DeepMemory.facts(context), summaryStore.toJson(), ChatHistoryManager.loadSessions(context), projectStore.all(),
-                    explicit?.snapshotForBackup(), extrasStores.takeIf { input.extras != null }))
-                if (missing.isNotEmpty()) throw SecureJson.Damaged("Restore could not be verified: not found after restoring: " +
-                    missing.joinToString(", ") + ". It is not reported as restored; select the same backup file again.")
+                val baseline = runCatching { MemoryRestoreVerification.Baseline.read(baselineFile) }.getOrElse {
+                    throw SecureJson.Damaged("The restore's record of what was here before cannot be read; it is not reported as restored.", it) }
+                val check = MemoryRestoreVerification.verify(input, actual(), baseline)
+                if (check.missing.isNotEmpty()) throw SecureJson.Damaged("Restore could not be verified: missing or different after restoring: " +
+                    check.missing.joinToString(", ") + ". It is not reported as restored and stays pending; select the same backup file again.")
                 val absent = MemoryRestoreVerification.notInBackup(input)
                 val note = if (absent.isEmpty()) "" else " Not in this backup: " + absent.joinToString("; ") + "."
+                val verified = if (baseline == null) " (checked for presence only: started by an earlier version)"
+                    else " (restored ${check.restored}, kept local ${check.preserved}, excluded by rule ${check.excluded})"
                 val counts = extra?.let { ", usage days: ${it.days}, sources: ${it.sources}, improvement events: ${it.events}, decisions: ${it.decisions}, settings: ${it.settings}" } ?: ""
-                (if (resumed) "Restore completed and verified. Counts are not reported for a resumed restore."
-                else "Restore verified. facts: $facts, conversations: $conversations, projects: $projects$counts") + note
+                (if (resumed) "Restore completed and verified$verified. Counts are not reported for a resumed restore."
+                else "Restore verified$verified. facts: $facts, conversations: $conversations, projects: $projects$counts") + note
             }
+        }.also {
+            // Verified and the owner's decision recorded (underOwnerRestore): only now the restore stops being pending.
+            journal.commit()
+            File(context.filesDir, BASELINE).delete()
+            SecureJson.restoreHeld = false
         }
     }
+
+    private const val BASELINE = "memory-restore-baseline"
 
     /**
      * C2 (11): the owner merges a kept record (set aside, conflict or unreadable copy) into his memory through the same

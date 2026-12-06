@@ -65,7 +65,15 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
         applySuspending(backup, stages.map { stage -> suspend { stage() } })
     }
 
-    suspend fun applySuspending(backup: ByteArray, stages: List<suspend () -> Unit>): Boolean {
+    suspend fun applySuspending(backup: ByteArray, stages: List<suspend () -> Unit>): Boolean =
+        applyStages(backup, stages).also { commit() }
+
+    /**
+     * C2-AUD-01: runs the remaining stages and KEEPS the checkpoint (at its last stage) so the restore stays pending
+     * until [commit]: the caller verifies the result and records the owner's decision first. A verification failure or
+     * an interruption before [commit] leaves the restore pending (no automatic backup, no ordinary writes).
+     */
+    suspend fun applyStages(backup: ByteArray, stages: List<suspend () -> Unit>): Boolean {
         require(stages.size == stageCount)
         val resuming = pending()
         val next = nextStage(backup)
@@ -75,8 +83,21 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
             stages[index]()
             checkpoint(id, index + 1)
         }
-        Files.delete(file.toPath())
-        syncDirectory()
         return resuming
+    }
+
+    /**
+     * C2-AUD-01: every stage ran but the result was not verified: selecting the same backup again re-applies every
+     * stage (each merge only adds what is missing, so nothing is duplicated or replaced) and verifies again.
+     */
+    fun rewind(backup: ByteArray) {
+        check(nextStage(backup) == stageCount) { "only a completed, unverified restore is re-applied" }
+        checkpoint(fingerprint(backup), 0)
+    }
+
+    /** The verified restore is final: the checkpoint is removed. */
+    fun commit() {
+        Files.deleteIfExists(file.toPath())
+        syncDirectory()
     }
 }

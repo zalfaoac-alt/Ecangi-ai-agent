@@ -129,6 +129,12 @@ object SecureJson {
      * the window is refused, so nothing is written alongside a restore and nothing bypasses the C1 rules.
      */
     val restoreWriter: ThreadLocal<Boolean> = ThreadLocal()
+
+    /**
+     * C2-AUD-01: a restore is pending (interrupted, or not yet verified and committed). Until the owner completes it,
+     * nothing else is written over that unverified state; reading for display goes on.
+     */
+    @Volatile var restoreHeld: Boolean = false
     fun restoreCaller(): Boolean = restoring && restoreWriter.get() == true
 
     /** Whether the owner has decided about [file]'s set-aside record (accepted a fresh start, or is restoring now). */
@@ -237,6 +243,7 @@ object SecureJson {
         val v = checkNotNull(vault)
         if (DeviceKey.lost) throw Damaged("the phone's memory key is gone: restore from the passphrase backup")
         if (restoring && !restoreCaller()) throw Damaged("a restore is in progress; nothing was written alongside it")
+        if (restoreHeld && !restoreCaller()) throw Damaged("a restore is unfinished; select the same backup file to complete it. Nothing was written")
         refuseIfUntrusted(name)
         refuseIfLost(name, v)   // writing now would silently replace what was lost; the owner decides first
         var lastGood: ByteArray? = null

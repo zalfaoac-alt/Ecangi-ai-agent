@@ -20,6 +20,9 @@ internal data class MemoryRestoreInput(
         fun parse(json: String): MemoryRestoreInput {
             val root = JSONObject(json)
             require(root.opt("format") == "eagle-memory") { "not an Eagle memory file" }
+            // C2-AUD-03: a section that is present must have exactly the structure and types Eagle writes; only a section
+            // that is absent (an older backup) is treated as not carried. Nothing is coerced or guessed.
+            Strict.backup(root)
             val version = if (root.has("version")) root.get("version") else 1
             require(version == 1 || version == 2) { "unsupported Eagle backup version" }
             require((version == 2) == root.has(ExplicitMemoryBackup.FIELD)) { "explicit note section does not match the backup version" }
@@ -67,5 +70,90 @@ internal data class MemoryRestoreInput(
                 require(id.isNotBlank() && seen.add(id)) { "duplicate or empty record identifier" }
             }
         }
+    }
+}
+
+/** C2-AUD-03: the exact shape of every backup section, checked before any store, key or checkpoint is touched. */
+internal object Strict {
+    private fun fail(what: String): Nothing = throw IllegalArgumentException("malformed backup: $what")
+
+    fun integral(v: Any?, what: String, min: Long = Long.MIN_VALUE): Long {
+        val n = when (v) { is Int -> v.toLong(); is Long -> v; else -> fail("$what is not a whole number") }
+        if (n < min) fail("$what is out of range")
+        return n
+    }
+    fun text(v: Any?, what: String): String = v as? String ?: fail("$what is not text")
+    fun flag(v: Any?, what: String): Boolean = v as? Boolean ?: fail("$what is not true/false")
+    fun obj(v: Any?, what: String): JSONObject = v as? JSONObject ?: fail("$what is not an object")
+    fun arr(v: Any?, what: String): JSONArray = v as? JSONArray ?: fail("$what is not a list")
+    fun objects(a: JSONArray, what: String): List<JSONObject> = (0 until a.length()).map { obj(a.get(it), what) }
+    fun <T : Enum<T>> named(v: Any?, values: Array<T>, what: String) { val s = text(v, what); if (values.none { it.name == s }) fail("$what has an unknown value") }
+
+    /** Optional field: absent is fine, present must have the type. */
+    private inline fun JSONObject.opt(key: String, check: (Any?) -> Unit) { if (has(key)) check(get(key)) }
+    private fun JSONObject.optText(key: String, what: String) = opt(key) { if (it != JSONObject.NULL) text(it, what) }
+
+    fun backup(root: JSONObject) {
+        root.opt("version") { integral(it, "version") }
+        root.opt("exported") { integral(it, "exported time", 0) }
+        root.opt("facts") { objects(arr(it, "facts"), "fact").forEach(::fact) }
+        root.opt("summaries") { s -> val o = obj(s, "summaries"); o.keys().forEach { k -> val r = obj(o.get(k), "summary")
+            integral(r.opt("covered"), "summary covered count", 0); text(r.opt("text"), "summary text") } }
+        root.opt("sessions") { objects(arr(it, "sessions"), "conversation").forEach(::session) }
+        root.opt("projects") { objects(arr(it, "projects"), "project").forEach(::project) }
+        root.opt(ExplicitMemoryBackup.FIELD) { n -> val o = obj(n, "explicit notes")
+            listOf("active", "trash").forEach { k -> objects(arr(o.opt(k), "explicit notes $k"), "explicit note").forEach { r ->
+                text(r.opt("id"), "note id"); text(r.opt("key"), "note label"); text(r.opt("value"), "note value"); integral(r.opt("timestamp"), "note time") } } }
+        root.opt(BackupExtras.FIELD) { extras(obj(it, "extras")) }
+    }
+
+    private fun fact(r: JSONObject) {
+        text(r.opt("id"), "fact id"); text(r.opt("text"), "fact text")
+        r.opt("kind") { named(it, FactStore.Kind.values(), "fact kind") }
+        r.opt("status") { named(it, FactStore.Status.values(), "fact status") }
+        r.opt("created") { integral(it, "fact created time") }; r.opt("updated") { integral(it, "fact updated time") }
+        r.opt("trashed") { flag(it, "fact trashed") }; r.opt("sensitive") { flag(it, "fact sensitive") }
+        listOf("source", "project", "contradicts", "slot").forEach { r.optText(it, "fact $it") }
+        r.opt("history") { objects(arr(it, "fact history"), "fact version").forEach { v -> text(v.opt("text"), "fact version text"); v.opt("at") { a -> integral(a, "fact version time") } } }
+    }
+
+    private fun session(r: JSONObject) {
+        text(r.opt("id"), "conversation id"); text(r.opt("title"), "conversation title")
+        r.opt("updatedAt") { integral(it, "conversation time") }; r.opt("trashed") { flag(it, "conversation trashed") }
+        r.opt("trashRevision") { integral(it, "conversation trash revision") }
+        objects(arr(r.opt("messages"), "conversation messages"), "message").forEach { m ->
+            text(m.opt("role"), "message role"); text(m.opt("content"), "message text")
+            m.opt("timestamp") { integral(it, "message time") }
+            listOf("verification", "rawReply", "unverifiedLabel", "attachment").forEach { m.optText(it, "message $it") }
+        }
+    }
+
+    private fun project(r: JSONObject) {
+        text(r.opt("id"), "project id")
+        listOf("name", "objective", "state").forEach { r.optText(it, "project $it") }
+        r.opt("stage") { named(it, org.ecangi.agent.iaaa.projects.ProjectStore.Stage.values(), "project stage") }
+        r.opt("status") { named(it, org.ecangi.agent.iaaa.projects.ProjectStore.Status.values(), "project status") }
+        r.opt("updated") { integral(it, "project updated time") }
+        r.opt("entries") { objects(arr(it, "project entries"), "project entry").forEach { e ->
+            text(e.opt("id"), "project entry id"); listOf("kind", "text", "due").forEach { k -> e.optText(k, "project entry $k") }
+            e.opt("at") { a -> integral(a, "project entry time") }
+            e.opt("state") { s -> named(s, org.ecangi.agent.iaaa.projects.ProjectStore.ActionState.values(), "project entry state") } } }
+        r.opt("history") { objects(arr(it, "project history"), "project history row").forEach { h ->
+            h.opt("at") { a -> integral(a, "project history time") }; h.optText("state", "project history state") } }
+    }
+
+    private fun extras(x: JSONObject) {
+        integral(x.opt("v"), "extras version")
+        x.opt("usage") { u -> val o = obj(u, "usage"); o.keys().forEach { d -> val day = obj(o.get(d), "usage day")
+            listOf("calls", "input", "cached", "output").forEach { f -> integral(day.opt(f), "usage $f", 0) } } }
+        x.opt("sources") { objects(arr(it, "sources"), "source").forEach { s ->
+            listOf("sourceId", "url", "contentHash").forEach { f -> text(s.opt(f), "source $f") }
+            integral(s.opt("fetchedAt"), "source time", 0); integral(s.opt("httpCode"), "source status"); integral(s.opt("contentLength"), "source length", 0) } }
+        x.opt("events") { objects(arr(it, "events"), "event").forEach { e ->
+            integral(e.opt("time"), "event time"); text(e.opt("kind"), "event kind"); text(e.opt("key"), "event key"); e.optText("example", "event example") } }
+        x.opt("decisions") { d -> val o = obj(d, "decisions"); o.keys().forEach { k -> text(o.get(k), "decision") } }
+        x.opt("settings") { objects(arr(it, "settings"), "setting").forEach { s -> text(s.opt("store"), "setting store"); text(s.opt("key"), "setting key")
+            if (!s.has("value")) fail("setting value is missing") } }
+        x.opt("sources_unreadable") { flag(it, "sources_unreadable") }
     }
 }

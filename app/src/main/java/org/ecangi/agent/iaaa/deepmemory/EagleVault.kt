@@ -253,6 +253,7 @@ object VaultInstaller {
     @Synchronized fun install(context: android.content.Context) {
         if (SecureJson.vault != null || SecureJson.unavailableRoot != null) return
         DeviceKey.init(context)
+        MemoryBackup.holdIfPending(context)
         installWith(context.applicationContext.filesDir) {
             val vault = SqliteVault.open(context)
             Opened(vault, SqliteVault.consumeReplacedDamaged())

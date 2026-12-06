@@ -39,6 +39,7 @@ class C2RestoreDeviceTest {
 
     @After fun tearDown() {
         MemoryBackup.afterStage = null
+        MemoryBackup.holdIfPending(ctx)
         SQLiteDatabase.openDatabase(db, null, SQLiteDatabase.OPEN_READWRITE).use { it.execSQL("DROP TRIGGER IF EXISTS c2_fault") }
     }
 
@@ -136,5 +137,39 @@ class C2RestoreDeviceTest {
         assertTrue("kept until deleted", kept.exists())
         VaultQuarantine.delete(item)
         assertFalse(kept.exists())
+    }
+
+    @Test fun anUnverifiedRestoreStaysPendingAcrossARestartAndRecovers() {
+        val uri = backup(sealed())
+        // 1. Interrupted after the LAST write: still pending, nothing else may write, no automatic backup.
+        MemoryBackup.afterStage = { stage -> if (stage == "ledgers and settings") throw IllegalStateException("killed after the last write") }
+        assertTrue(runCatching { restore(uri) }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue(MemoryBackup.restorePending(ctx)); assertTrue(SecureJson.restoreHeld)
+        assertTrue(runCatching { SecureJson.write(File(ctx.filesDir, "projects.json"), "[]") }.exceptionOrNull() is SecureJson.Damaged)
+        // 2. Verification failure: a restored record vanishes after its write (set aside, kept): not reported as restored.
+        MemoryBackup.afterStage = { stage -> if (stage == "ledgers and settings") SecureJson.vault!!.setAside("usage.json", "c2 fault injection") }
+        val failed = runCatching { restore(uri) }.exceptionOrNull()
+        assertTrue("$failed", failed is SecureJson.Damaged && failed.message!!.contains("could not be verified"))
+        assertTrue(MemoryBackup.restorePending(ctx))
+        // 3. Restart: the hold is recomputed from the durable checkpoint.
+        SecureJson.restoreHeld = false
+        MemoryBackup.holdIfPending(ctx)
+        assertTrue(SecureJson.restoreHeld)
+        // 4. Recovery: the same file re-applies every stage, verifies the content and only then commits.
+        MemoryBackup.afterStage = null
+        assertTrue(restore(uri).contains("verified"))
+        assertFalse(MemoryBackup.restorePending(ctx)); assertFalse(SecureJson.restoreHeld)
+        assertEquals(5L, UsageLedger(File(ctx.filesDir, "usage.json")).day(day)!!.calls)
+        assertEquals(1, factCount()); assertEquals(1, messageCount())
+    }
+
+    @Test fun aDecryptableButMalformedBackupChangesNothing() {
+        val before = vaultRows()
+        val salt = MemoryCrypto.newSalt()
+        val malformed = json().replace("\"calls\":5", "\"calls\":5.5")
+        val uri = backup(MemoryBackup.seal(MemoryCrypto.passphraseKey(pass.toCharArray(), salt), salt, malformed))
+        val e = runCatching { restore(uri) }.exceptionOrNull()
+        assertTrue("$e", e is SecureJson.Damaged && e.message!!.contains("Nothing on this phone was changed"))
+        assertEquals(before, vaultRows()); assertFalse(MemoryBackup.restorePending(ctx)); assertEquals(0, factCount())
     }
 }
