@@ -6,6 +6,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.AbstractLongTimeSource
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.DurationUnit
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -25,13 +31,30 @@ data class PendingToolApproval(val id: String, val tool: String, val target: Str
  * The dialog always shows exactly what will happen: the whole text to save, the memory entries to
  * delete (looked up before asking), or the full URL to open.
  */
-class SessionToolApproval(
-    private val toolLookup: (String) -> ApprovalPreview? = { null },
-    private val describeForget: suspend (JSONObject) -> String = { "" }
+class SessionToolApproval internal constructor(
+    private val clock: TimeSource,
+    private val toolLookup: (String) -> ApprovalPreview?,
+    private val describeForget: suspend (JSONObject) -> String
 ) : ToolAuthorization {
+    constructor(
+        toolLookup: (String) -> ApprovalPreview? = { null },
+        describeForget: suspend (JSONObject) -> String = { "" }
+    ) : this(TimeSource.Monotonic, toolLookup, describeForget)
+
     companion object {
         val APPROVABLE = setOf("save_to_file", "forget", "remember", "read_web_page", "web_search", PhotoVisionApproval.TOOL)
         const val PREVIEW_LIMIT = 20_000
+        private const val APPROVAL_LIFETIME_MS = 5 * 60_000L
+
+        internal fun forAndroid(
+            toolLookup: (String) -> ApprovalPreview?,
+            describeForget: suspend (JSONObject) -> String
+        ): SessionToolApproval = SessionToolApproval(AndroidElapsedClock, toolLookup, describeForget)
+
+        // Unlike Android's uptime, elapsedRealtime also advances while the device sleeps.
+        private object AndroidElapsedClock : AbstractLongTimeSource(DurationUnit.MILLISECONDS) {
+            override fun read(): Long = android.os.SystemClock.elapsedRealtime()
+        }
 
         fun clip(text: String): String =
             if (text.length <= PREVIEW_LIMIT) text
@@ -59,7 +82,7 @@ class SessionToolApproval(
     }
 
     private val mutex = Mutex()
-    private data class Waiting(val id: String, val decision: CompletableDeferred<Boolean>)
+    private data class Waiting(val id: String, val deadline: TimeMark, val decision: CompletableDeferred<Boolean>)
     private val waiting = AtomicReference<Waiting?>(null)
     private val mutablePending = MutableStateFlow<PendingToolApproval?>(null)
     val pending: StateFlow<PendingToolApproval?> = mutablePending
@@ -85,16 +108,16 @@ class SessionToolApproval(
         val full = describe(call, arguments, forgetText, preview)
         if (full.target.length > PREVIEW_LIMIT || full.preview.length > PREVIEW_LIMIT) return "APPROVAL_PREVIEW_TOO_LARGE"
         val description = full.copy(id = UUID.randomUUID().toString())
-        val request = Waiting(description.id, CompletableDeferred())
-        mutex.withLock {
+        val request = mutex.withLock {
             if (waiting.get() != null || before != arguments.toString()) return "APPROVAL_REQUIRED_OR_DENIED"
-            waiting.set(request)
-            mutablePending.value = description
+            Waiting(description.id, clock.markNow() + APPROVAL_LIFETIME_MS.milliseconds, CompletableDeferred())
+                .also {
+                    waiting.set(it)
+                    mutablePending.value = description
+                }
         }
-        return try {
-            val decision = request.decision.await()
-            coroutineContext.ensureActive()
-            if (decision && before == arguments.toString()) null else "APPROVAL_REQUIRED_OR_DENIED"
+        val decision = try {
+            withTimeoutOrNull(APPROVAL_LIFETIME_MS) { request.decision.await() }
         } finally {
             // Cleanup remains mandatory even if the caller was cancelled during a decision.
             request.decision.cancel()
@@ -104,11 +127,15 @@ class SessionToolApproval(
                 }
             }
         }
+        // A delayed timer or queued response must not grant authority after the deadline.
+        coroutineContext.ensureActive()
+        return if (decision == true && !request.deadline.hasPassedNow() && before == arguments.toString())
+            null else "APPROVAL_REQUIRED_OR_DENIED"
     }
 
     fun decide(id: String, approved: Boolean) {
         val current = waiting.get()
-        if (current?.id == id) current.decision.complete(approved)
+        if (current?.id == id) current.decision.complete(approved && !current.deadline.hasPassedNow())
     }
 }
 

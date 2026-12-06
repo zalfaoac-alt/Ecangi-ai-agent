@@ -75,6 +75,17 @@ class ActionPolicyTest {
             assertTrue(tool, run.urlNeedsApproval("read_web_page", url("https://fixture.example/derived")))
         }
     }
+    @Test fun personalTaskProjectAndScheduleReceiptsRequireConsentBeforeDerivedOutboundRequests() {
+        val fixture = """{"title":"Synthetic private appointment","items":[{"text":"Private work"}]}"""
+        for (name in listOf("project_list", "project_brief", "project_update", "task_status", "task_start", "goal_plan", "list_schedules")) {
+            val run = RunPolicy("Please remember the public summary and see https://fixture.example/public")
+            run.observe(name, ok(name, fixture))
+            assertTrue(name, run.searchNeedsApproval("web_search"))
+            assertTrue(name, run.urlNeedsApproval("read_web_page", url("https://fixture.example/derived")))
+            assertFalse(name, run.urlNeedsApproval("read_web_page", url("https://fixture.example/public")))
+            assertFalse(name, run.autoApproves("remember"))
+        }
+    }
     @Test fun searchApprovalIsNeededAfterPrivateReadOrWhenAnAttachmentIsPresent() {
         val run = RunPolicy("Research the fixture.")
         assertFalse(run.searchNeedsApproval("web_search"))

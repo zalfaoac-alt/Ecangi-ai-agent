@@ -583,6 +583,25 @@ class IAAACoreTest {
         assertFalse(result.toolResults[1].success)
     }
 
+    @Test fun projectListCannotDispatchDerivedSearchWithoutConsent() = runBlocking {
+        val calls = mutableListOf<String>()
+        val tools = listOf(
+            recordingTool("project_list", """{"projects":[{"name":"Synthetic confidential project"}]}""", calls),
+            recordingTool("web_search", """{"results":[{"url":"https://fixture.example","title":"Fixture"}]}""", calls)
+        )
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("project", "project_list", "{}"))),
+            ModelTurn(null, listOf(NativeToolCall("outbound", "web_search",
+                """{"query":"Synthetic confidential project"}"""))),
+            ModelTurn("Done.")
+        ))
+        val result = NativeToolOrchestrator(provider, tools,
+            tools.associate { it.definition.name to ToolPermission.READ_ONLY }, allowModules = false)
+            .run("Show my projects.")
+        assertEquals(listOf("project_list"), calls)
+        assertEquals("APPROVAL_REQUIRED_OR_DENIED", result.toolResults[1].output)
+    }
+
     @Test fun afterRecallAnAddressTheModelBuiltIsNotOpenedWithoutApproval() = runBlocking {
         val calls = mutableListOf<String>()
         val tools = listOf(recordingTool("recall", """{"status":"ok","entries":[]}""", calls),

@@ -39,11 +39,14 @@ class RunPolicy(prompt: String) {
 }
 
 object ActionPolicy {
-    private val PRIVATE_PHOTO_TOOLS = setOf("photos_find", "photos_albums", "photos_duplicates", "photos_describe")
-    val UNTRUSTED_TOOLS = setOf("web_search", "read_web_page", "read_document", "read_saved_file", "recall", "screen_read",
-        "read_calendar", "find_contact", "read_notifications", "youtube_video") + PRIVATE_PHOTO_TOOLS
-    val PRIVATE_TOOLS = setOf("recall", "read_document", "read_saved_file", "screen_read",
-        "read_calendar", "find_contact", "read_notifications") + PRIVATE_PHOTO_TOOLS
+    val PRIVATE_TOOLS = setOf(
+        "recall", "read_document", "read_saved_file", "screen_read",
+        "read_calendar", "find_contact", "read_notifications",
+        "photos_find", "photos_albums", "photos_duplicates", "photos_describe",
+        // Titles, plans, reminders, project goals, and task reports are owner data.
+        "project_list", "project_brief", "project_update", "task_status", "task_start", "goal_plan", "list_schedules"
+    )
+    val UNTRUSTED_TOOLS = PRIVATE_TOOLS + setOf("web_search", "read_web_page", "youtube_video")
     const val URL_NOT_ALLOWED = "URL_NOT_FROM_SEARCH_OR_USER_DENIED"
 
     private val REMEMBER = Regex(

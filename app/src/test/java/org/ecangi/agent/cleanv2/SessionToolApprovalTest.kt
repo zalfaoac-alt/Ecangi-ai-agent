@@ -4,10 +4,14 @@ import android.content.Context
 import android.content.ContextWrapper
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
@@ -73,6 +77,48 @@ class SessionToolApprovalTest {
             root.deleteRecursively()
         }
         Unit
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun expiredSaveApprovalLeavesNoFileAndNoVerifiedReceipt() = runTest {
+        val root = kotlin.io.path.createTempDirectory("eagle-save-expiry").toFile()
+        try {
+            val context = object : ContextWrapper(null) {
+                override fun getApplicationContext(): Context = this
+                override fun getFilesDir() = root
+            }
+            val tool = SaveToFileNativeTool(context)
+            val target = root.resolve("agent_outputs/expired.txt")
+            val gate = SessionToolApproval(testScheduler.timeSource, { null }, { "" })
+            val journal = LiveExecutionJournal()
+            var calls = 0
+            val provider = object : LLMProvider {
+                override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                    if (++calls > 1) return ModelTurn("The file was not saved.")
+                    val args = JSONObject().put("filename", target.name).put("content", "Synthetic fixture")
+                    return ModelTurn(null, listOf(NativeToolCall("expired-native-save", tool.definition.name, args.toString())))
+                }
+            }
+            val runner = NativeToolOrchestrator(provider, listOf(tool),
+                mapOf(tool.definition.name to ToolPermission.APPROVAL_REQUIRED), gate, allowModules = false)
+            val request = async(journal, start = CoroutineStart.UNDISPATCHED) {
+                runner.run("Save the draft inside Eagle.")
+            }
+            val shown = checkNotNull(gate.pending.value)
+            assertFalse("Pending approval must not create a file", target.exists())
+
+            advanceTimeBy(5 * 60_000L)
+            gate.decide(shown.id, true)
+            runCurrent()
+            assertTrue("The expired tool call must return instead of hanging", request.isCompleted)
+            val record = request.await().toolResults.single()
+            assertFalse(record.success)
+            assertFalse("Late approval must not create a file", target.exists())
+            assertEquals(listOf(LivePhase.WAITING_APPROVAL, LivePhase.BLOCKED), journal.recentTransitions().map { it.phase })
+            assertNull(gate.pending.value)
+        } finally {
+            root.deleteRecursively()
+        }
     }
 
     @Test fun anOversizedPreviewReturnsAnExplicitReasonWithoutOfferingApproval() = runBlocking {
