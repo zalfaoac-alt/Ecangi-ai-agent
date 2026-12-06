@@ -53,6 +53,9 @@ object KnowledgeAuthority {
      * owner's words (LocalExtractor's slots) or from a "label: value" note. Inferred subjects only ever raise a POSSIBLE
      * conflict for the owner to settle; they never make one record replace another.
      */
+    /** The value a record states for its subject, in the extractor's canonical wording when it can be read that way. */
+    private fun value(f: FactStore.Fact): String = LocalExtractor.extract(f.text).firstOrNull { it.slot != null }?.text ?: f.text
+
     fun subject(f: FactStore.Fact): Pair<String, Boolean>? {
         if (f.slot.isNotBlank()) return f.slot to true
         LocalExtractor.extract(f.text).firstOrNull { it.slot != null }?.slot?.let { return it to false }
@@ -118,7 +121,8 @@ object KnowledgeAuthority {
         current.filter { it.status == FactStore.Status.CONFIRMED && it.id !in known }
             .mapNotNull { f -> subject(f)?.let { (s, reliable) -> Triple(s, reliable, f) } }
             .groupBy { it.first }.values.forEach { group ->
-                val distinct = group.map { it.third }.fold(emptyList<FactStore.Fact>()) { acc, f -> if (acc.any { same(it.text, f.text) }) acc else acc + f }
+                // Compared by value, as the owner's words are read: "أنا ساكن ببيروت" and "يسكن في بيروت" agree.
+                val distinct = group.map { it.third }.fold(emptyList<FactStore.Fact>()) { acc, f -> if (acc.any { same(value(it), value(f)) }) acc else acc + f }
                 if (distinct.size > 1) {
                     conflicts += distinct
                     if (group.any { !it.second }) distinct.forEach { possible += it.id }
