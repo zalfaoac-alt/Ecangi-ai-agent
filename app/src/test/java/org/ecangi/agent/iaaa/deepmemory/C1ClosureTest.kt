@@ -147,4 +147,49 @@ class C1ClosureTest {
         vault.docs["deepmemory/facts.json"] = EagleVault.Row(byteArrayOf(9, 9, 9), row.prev)   // damaged again later
         assertEquals("""{"v":3}""", parsed(facts))
     }
+
+    private fun foreignPhone() = InMemoryVault(root).apply {
+        docs["sovereign_memory.json"] = EagleVault.Row(SecureJson.encode("""[{"id":"9","key":"city","value":"Paris","timestamp":9}]"""), null)
+        docs["usage.json"] = EagleVault.Row(SecureJson.encode("""{"2026-12-01":{"calls":55,"input":0,"cached":0,"output":0}}"""), null)
+        docs[VaultRouting.IDENTITY] = EagleVault.Row("another-phone".toByteArray(), null)
+    }
+
+    /** Final C1 check: "start afresh" on a foreign database starts empty; it never adopts that database's records. */
+    @Test fun startingAfreshOnAForeignDatabaseNeverAdoptsItsRecords() {
+        assertEquals(VaultInstaller.Health.OK, restart(vault))
+        MemoryStore(f("sovereign_memory.json")).save(listOf(SovereignMemory.Entry("1", "city", "Beirut", 1)))
+        val foreign = foreignPhone()
+        assertEquals(VaultInstaller.Health.DAMAGED, restart(foreign))
+        VaultInstaller.acceptFreshStart()
+        assertTrue("Paris is not this phone's memory", MemoryStore(f("sovereign_memory.json")).load().isEmpty())
+        assertNull(UsageLedger(f("usage.json")).day(day))
+        assertNotNull("kept, never deleted", foreign.lastAsideAt("sovereign_memory.json"))
+        assertNotNull(foreign.lastAsideAt("usage.json"))
+        assertEquals(VaultInstaller.Health.OK, restart(foreign))
+        assertTrue("still not adopted after a restart", MemoryStore(f("sovereign_memory.json")).load().isEmpty())
+        assertNull(UsageLedger(f("usage.json")).day(day))
+    }
+
+    /** Final C1 check: a restore into a foreign database never merges that database's records, even after a failed attempt. */
+    @Test fun aRestoreIntoAForeignDatabaseNeverMergesItsRecords() {
+        assertEquals(VaultInstaller.Health.OK, restart(vault))
+        val foreign = foreignPhone()
+        assertEquals(VaultInstaller.Health.DAMAGED, restart(foreign))
+        val notes = f("sovereign_memory.json")
+        // A restore merges the backup into what is already here (as MemoryBackup does).
+        fun restoreBeirut(fail: Boolean) = VaultInstaller.underOwnerRestore {
+            MemoryRestoreDestination.verify(root)
+            val here = MemoryStore(notes).load()
+            if (fail) error("stage failed")
+            MemoryStore(notes).save(here + SovereignMemory.Entry("1", "city", "Beirut", 1))
+        }
+        assertTrue(runCatching { restoreBeirut(fail = true) }.isFailure)
+        assertEquals(VaultInstaller.Health.DAMAGED, restart(foreign))
+        assertTrue(damaged { MemoryStore(notes).load() })
+        restoreBeirut(fail = false)
+        assertEquals(listOf("Beirut"), MemoryStore(notes).load().map { it.value })
+        assertNull(UsageLedger(f("usage.json")).day(day))
+        assertEquals(VaultInstaller.Health.OK, restart(foreign))
+        assertEquals(listOf("Beirut"), MemoryStore(notes).load().map { it.value })
+    }
 }
