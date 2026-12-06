@@ -2,6 +2,12 @@
 set -u
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 df -h / ; adb shell df -h /data || true
+# Root cause of the intermittent UI timeouts and the Compose detach crash on the emulator: the soft-keyboard (IME)
+# insets animation stalls there (logcat: FrameTracker "force finish ... IME_INSETS_*", one held 38 s), so Compose never
+# becomes idle and clicks land on a moving layout. No test needs the on-screen keyboard (text is entered through
+# Compose semantics), so every input method is disabled for the test run.
+for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime" || true; done
+adb shell ime list -s || true
 gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --stacktrace
 test_status=$?
 mkdir -p emulator-evidence/screenshots
