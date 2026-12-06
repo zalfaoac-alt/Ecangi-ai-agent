@@ -197,7 +197,7 @@ object MemoryBackup {
                     ChatHistoryManager.loadSessions(context), projectStore.all(), explicit?.snapshotForBackup(),
                     extrasStores.takeIf { input.extras != null })
                 // C2-AUD-02: what was here before, as digests (sealed), so the result is checked for content, not presence.
-                val baselineFile = File(context.filesDir, BASELINE)
+                val baselineFile = File(context.filesDir, "memory-restore-baseline")
                 if (!journal.pending()) MemoryRestoreVerification.Baseline.write(baselineFile, MemoryRestoreVerification.Baseline.capture(actual()))
                 else if (at == stageCount) journal.rewind(bytes)   // applied but not verified: apply again, then verify
                 SecureJson.restoreHeld = true
@@ -239,12 +239,11 @@ object MemoryBackup {
         }.also {
             // Verified and the owner's decision recorded (underOwnerRestore): only now the restore stops being pending.
             journal.commit()
-            File(context.filesDir, BASELINE).delete()
+            File(context.filesDir, "memory-restore-baseline").delete()
             SecureJson.restoreHeld = false
         }
     }
 
-    private const val BASELINE = "memory-restore-baseline"
 
     /**
      * C2 (11): the owner merges a kept record (set aside, conflict or unreadable copy) into his memory through the same
