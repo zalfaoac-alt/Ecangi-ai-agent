@@ -254,4 +254,37 @@ class C3AuthorityTest {
             repeat(3) { assertEquals(1, KnowledgeAuthority.resolve(again.all()).conflicts.size) }
         } finally { DeviceKey.override = null; dir.deleteRecursively() }
     }
+
+    @Test fun theTurnBriefSeesAConflictBetweenASlottedAndAnInferredRecordAsPossible() {
+        val slotted = fact("res-slot", "يسكن في بيروت", slot = "residence", updated = 1)
+        val inferred = fact("res-note", "أنا ساكن بصيدا", source = "notes", updated = 2)   // no slot; subject inferred
+        assertEquals("residence" to false, KnowledgeAuthority.subject(inferred))
+        val res = KnowledgeAuthority.resolve(listOf(slotted, inferred))
+        assertTrue(res.possible.containsAll(setOf("res-slot", "res-note")))
+        val brief = org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", listOf(slotted, inferred))
+        val c = brief.contradictions.single()
+        assertTrue("both disputed values are named", (listOf(c.stored) + c.alternatives).toSet() == setOf("يسكن في بيروت", "أنا ساكن بصيدا"))
+        assertTrue("an inferred subject stays uncertain", c.possible)
+        val text = org.ecangi.agent.iaaa.cognitive.TurnBrief.render(brief)
+        assertTrue(text, text.contains("may be about the same subject") && text.contains("Do not choose one yourself"))
+        // Saying one of them settles nothing.
+        assertEquals(1, org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن ببيروت", listOf(slotted, inferred)).contradictions.size)
+        // A confirmed conflict between two slotted records is not called possible.
+        val other = fact("res-2", "يسكن في صور", slot = "residence", updated = 3)
+        assertFalse(org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", listOf(slotted, other)).contradictions.single().possible)
+        // Agreeing records (same value) raise nothing.
+        val agree = fact("res-3", "أنا ساكن ببيروت", source = "notes")
+        assertTrue(org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن ببيروت", listOf(slotted, agree)).contradictions.isEmpty())
+    }
+
+    @Test fun anUnavailableMemoryNeverExposesCachedConfirmedRecordsThroughTheTurnBrief() {
+        val cached = fact("cached", "يسكن في بيروت", slot = "residence")
+        listOf(Outcome.UNAVAILABLE, Outcome.CORRUPTED, Outcome.RESTORE_PENDING).forEach { o ->
+            val unread = DeepMemory.Confirmed(listOf(cached), KnowledgeAuthority.resolve(listOf(cached)), o)
+            val b = org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", unread)
+            assertTrue("$o", b.contradictions.isEmpty())
+            assertFalse("$o", org.ecangi.agent.iaaa.cognitive.TurnBrief.render(b).contains("بيروت"))
+            assertEquals(o, b.memoryUnchecked)
+        }
+    }
 }

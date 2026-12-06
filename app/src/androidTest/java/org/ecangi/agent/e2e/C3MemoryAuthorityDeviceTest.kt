@@ -153,4 +153,20 @@ class C3MemoryAuthorityDeviceTest {
         }
         assertFalse("the restore completed after the checks", org.ecangi.agent.iaaa.deepmemory.MemoryBackup.restorePending(ctx))
     }
+
+    @Test fun anUnavailableVaultExposesNoCachedConfirmedRecordToTheTurnBrief() {
+        store.add("$tag lives in Beirut", FactStore.Kind.FACT, source = "owner", status = FactStore.Status.CONFIRMED)
+        DeepMemory.enabled = { true }
+        assertTrue(DeepMemory.confirmed(ctx).any { it.text == "$tag lives in Beirut" })   // read and cached
+        val before = org.ecangi.agent.iaaa.deepmemory.VaultInstaller.health
+        org.ecangi.agent.iaaa.deepmemory.VaultInstaller.health = org.ecangi.agent.iaaa.deepmemory.VaultInstaller.Health.UNAVAILABLE
+        try {
+            val c = DeepMemory.confirmed(ctx)
+            assertTrue(c is DeepMemory.Confirmed && c.outcome == org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.Outcome.UNAVAILABLE)
+            assertTrue(c.isEmpty())
+            val brief = org.ecangi.agent.iaaa.cognitive.TurnBrief.render(org.ecangi.agent.iaaa.cognitive.TurnBrief.of("$tag I live in Tyre", c))
+            assertFalse(brief.contains("$tag lives in Beirut"))
+            assertTrue(brief.contains("could not be read for this check (UNAVAILABLE)"))
+        } finally { org.ecangi.agent.iaaa.deepmemory.VaultInstaller.health = before }
+    }
 }

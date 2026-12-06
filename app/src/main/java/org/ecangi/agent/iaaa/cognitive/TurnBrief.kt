@@ -20,7 +20,9 @@ object TurnBrief {
         val any get() = table || list || steps || maxLines != null || maxSentences != null || maxWords != null || short || detailed
     }
     /** said = what he says now; stored = what he confirmed before (same slot, different value). */
-    data class Contradiction(val said: String, val stored: String, val alternatives: List<String> = emptyList())
+    data class Contradiction(val said: String, val stored: String, val alternatives: List<String> = emptyList(),
+                             /** The disagreement involves a record whose subject is only inferred (uncertain). */
+                             val possible: Boolean = false)
     data class Brief(val register: Register, val format: Format, val contradictions: List<Contradiction>, val refersBack: Boolean,
                      /** C3-AUD-06: memory could not be (fully) read; his words were not checked against it. */
                      val memoryUnchecked: org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.Outcome? = null)
@@ -83,15 +85,23 @@ object TurnBrief {
      * matching record): when the confirmed records disagree, all of them are named and none is chosen.
      */
     fun contradictions(question: String, confirmed: List<FactStore.Fact>): List<Contradiction> {
-        val res = (confirmed as? org.ecangi.agent.iaaa.deepmemory.DeepMemory.Confirmed)?.resolution
-            ?: org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.resolve(confirmed)
+        val authority = org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority
+        val known = confirmed as? org.ecangi.agent.iaaa.deepmemory.DeepMemory.Confirmed
+        // Memory not (fully) read: nothing it may still hold in a cache is used to judge his words.
+        if (known != null && known.outcome != authority.Outcome.FOUND) return emptyList()
+        val res = known?.resolution ?: authority.resolve(confirmed)
         return LocalExtractor.extract(question).mapNotNull { item ->
             val slot = item.slot ?: return@mapNotNull null
-            val standing = res.current.filter { it.slot == slot && it.status == FactStore.Status.CONFIRMED && !it.trashed && !it.sensitive }
+            // The same subject rule as KnowledgeAuthority: an explicit slot, or a subject inferred from a slotless record.
+            val standing = res.current.filter { it.status == FactStore.Status.CONFIRMED && !it.trashed && !it.sensitive &&
+                authority.subject(it)?.first == slot }
             if (standing.isEmpty()) return@mapNotNull null
-            val disputed = standing.size > 1 && standing.any { it.id in res.conflictIds }
-            if (disputed) Contradiction(item.text, standing.first().text, standing.drop(1).map { it.text })
-            else if (same(standing.single().text, item.text)) null else Contradiction(item.text, standing.single().text)
+            val disputed = standing.filter { it.id in res.conflictIds }
+            if (disputed.size > 1) return@mapNotNull Contradiction(item.text, disputed.first().text, disputed.drop(1).map { it.text },
+                possible = disputed.any { it.id in res.possible })
+            // No dispute: the record that stands for the subject (an explicit slot before an inferred one).
+            val top = standing.firstOrNull { it.slot == slot } ?: standing.first()
+            if (same(top.text, item.text)) null else Contradiction(item.text, top.text)
         }
     }
 
@@ -123,7 +133,8 @@ object TurnBrief {
         if (b.refersBack) appendLine("- His message points back to the conversation (this/that/the same/continue): resolve it from the earlier turns, do not guess a new subject.")
         b.contradictions.forEach {
             if (it.alternatives.isNotEmpty()) appendLine("- He now says \"${it.said}\", and his memory holds confirmed values that " +
-                "disagree: \"" + (listOf(it.stored) + it.alternatives).joinToString("\" / \"") + "\". Do not choose one yourself; " +
+                (if (it.possible) "may be about the same subject and may disagree: " else "disagree: ") +
+                "\"" + (listOf(it.stored) + it.alternatives).joinToString("\" / \"") + "\". Do not choose one yourself; " +
                 "if it matters for this answer, ask him which is right.")
             else appendLine("- He now says \"${it.said}\" but earlier confirmed \"${it.stored}\". Memory takes his new words as a correction " +
                 "(the old value stays in its history). If it matters for this answer, mention the change in one short sentence; " +

@@ -103,14 +103,13 @@ object DeepMemory {
         if (MemoryBackup.restorePending(context)) return unchecked(KnowledgeAuthority.Outcome.RESTORE_PENDING)
         return MemoryBackup.stableLocalMemory(context, unchecked(KnowledgeAuthority.Outcome.RESTORE_PENDING)) {
             try {
+                // Health first: an unavailable or damaged memory exposes nothing, not even records still in a cache.
+                if (VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE) return@stableLocalMemory unchecked(KnowledgeAuthority.Outcome.UNAVAILABLE)
                 val store = facts(context)
-                val res = KnowledgeAuthority.resolve(store.all(includeTrashed = true))
-                val outcome = when {
-                    VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE -> KnowledgeAuthority.Outcome.UNAVAILABLE
-                    store.damaged != null || SecureJson.vaultDamaged -> KnowledgeAuthority.Outcome.CORRUPTED
-                    else -> KnowledgeAuthority.Outcome.FOUND
-                }
-                Confirmed(res.current.filter { it.status == FactStore.Status.CONFIRMED && !it.sensitive }, res, outcome)
+                val all = store.all(includeTrashed = true)
+                if (store.damaged != null || SecureJson.vaultDamaged) return@stableLocalMemory unchecked(KnowledgeAuthority.Outcome.CORRUPTED)
+                val res = KnowledgeAuthority.resolve(all)
+                Confirmed(res.current.filter { it.status == FactStore.Status.CONFIRMED && !it.sensitive }, res, KnowledgeAuthority.Outcome.FOUND)
             } catch (_: Exception) { unchecked(KnowledgeAuthority.Outcome.UNAVAILABLE) }
         }
     }
