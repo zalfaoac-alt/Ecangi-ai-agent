@@ -39,6 +39,7 @@ class C1VaultDeviceTest {
 
     @After fun tearDown() {
         SecureJson.unresolved = emptySet(); SecureJson.setAside = null; SecureJson.recovered = null
+        SecureJson.vault = null; SecureJson.unavailableRoot = null   // install() only runs when nothing is installed
         VaultInstaller.install(ctx)   // the app's own vault and state again
         ctx.deleteDatabase(dbA); ctx.deleteDatabase(dbB); root.deleteRecursively()
     }
