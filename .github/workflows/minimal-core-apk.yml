@@ -24,6 +24,19 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Restore prepared public Gradle modules on the remediation branch
+        if: github.ref == 'refs/heads/phase8/remediation-dot'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/eagle-remediation-deps
+          key: "eagle-remediation-modules-v1-${{ runner.os }}-${{ runner.arch }}-jdk17-gradle8.9-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', '**/gradle.properties', '**/libs.versions.toml', '**/gradle.lockfile', '**/verification-metadata.xml', '**/dependency-locks/*.lockfile') }}"
+      - name: Use the dependency cache read-only when present
+        if: github.ref == 'refs/heads/phase8/remediation-dot'
+        run: |
+          shared="$RUNNER_TEMP/eagle-remediation-deps"
+          if [[ -d "$shared/modules-2/files-2.1" ]]; then
+            echo "GRADLE_RO_DEP_CACHE=$shared" >> "$GITHUB_ENV"
+          fi
       - name: Set Android SDK path
         run: echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: Unit tests
