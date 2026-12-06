@@ -88,7 +88,15 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         // Root cause of the API 34 failure at 4713c419: the click on Send was injected while the soft keyboard was still
         // animating in and moving the layout, so it never reached the button (the app received no send: the keyboard
         // was never hidden and no model call happened). The keyboard is settled first; the acceptance is unchanged.
-        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        val decor = compose.activity.window.decorView
+        compose.runOnUiThread {
+            compose.activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                .hideSoftInputFromWindow(decor.windowToken, 0)
+        }
+        compose.waitUntil(10_000) {
+            androidx.core.view.ViewCompat.getRootWindowInsets(decor)
+                ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) != true
+        }
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Send").performClick()
         awaitText("Approve saving a file?")
