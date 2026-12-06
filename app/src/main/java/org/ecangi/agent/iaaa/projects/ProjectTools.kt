@@ -57,5 +57,5 @@ class ProjectTools(private val context: Context) {
             }
             if (done == null) err("INVALID_ARGUMENT", "nothing changed") else JSONObject().put("ok", true).put("project", p.name).toString()
         }
-    )
+    ).map { org.ecangi.agent.iaaa.deepmemory.MemoryBackup.guardMemoryTool(context, it) }
 }

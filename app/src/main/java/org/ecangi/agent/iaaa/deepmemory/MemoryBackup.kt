@@ -171,6 +171,9 @@ object MemoryBackup {
     internal inline fun <T> stableLocalMemory(context: Context, fallback: T, block: () -> T): T =
         restoreAccess.localOr({ restorePending(context) }, fallback, block)
 
+    internal fun guardMemoryTool(context: Context, tool: org.ecangi.agent.iaaa.NativeTool) =
+        restoreAccess.guardTool(tool) { restorePending(context) }
+
     /** Restores a backup file into this phone, keeping everything already here. */
     suspend fun restore(context: Context, file: Uri, pass: CharArray? = null): String = storageLock.withLock {
         restoreAccess.exclusive {

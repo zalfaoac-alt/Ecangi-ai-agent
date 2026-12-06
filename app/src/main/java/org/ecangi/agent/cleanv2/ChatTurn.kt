@@ -100,8 +100,10 @@ object ChatTurn {
         val clock = ClockNativeTool()
         val individual = listOf(arithmetic, web, readWeb)
         val tools = if (temporary) (individual + clock).filter { TemporaryChat.permitsTool(it.definition.name) }
-            else individual + listOf(ReadFileNativeTool(context), SaveToFileNativeTool(context), RememberNativeTool(memory),
-                RecallNativeTool(memory), ForgetNativeTool(memory), FilePickerHelper.documentTool(context), clock)
+            else individual + listOf(ReadFileNativeTool(context), SaveToFileNativeTool(context)) +
+                listOf(RememberNativeTool(memory), RecallNativeTool(memory), ForgetNativeTool(memory))
+                    .map { org.ecangi.agent.iaaa.deepmemory.MemoryBackup.guardMemoryTool(context, it) } +
+                listOf(FilePickerHelper.documentTool(context), clock)
         val registry = if (temporary) null else ModuleRegistry.forApp(context)
         val base = DeepAnalysis.systemFor(question, systemMessages(
             (tools + registry?.enabledTools().orEmpty().map { it.tool }).map { it.definition.name to it.definition.description },
