@@ -232,6 +232,7 @@ object VaultInstaller {
         val migrated = runCatching { VaultMigration.run(opened.vault) }
         lastMigrated = migrated.getOrElse { runCatching { android.util.Log.e("EagleVault", "migration deferred", it) }; emptySet() }
         if (migrated.isSuccess && keyReady && !state.migrated) { state = state.copy(migrated = true); VaultState.write(root, state) }
+        SecureJson.vaultAuthority = state.migrated
         if (keyReady) runCatching { VaultMigration.sealRetired(root) }
         health = if (state.damaged) Health.DAMAGED else Health.OK
         return health

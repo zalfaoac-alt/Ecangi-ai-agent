@@ -106,21 +106,25 @@ object ChatHistoryManager {
         unreadable = false
         val file = File(context.filesDir, FILE_NAME)
         // Unified vault: the stored record wins; old files are only read until they are migrated.
-        org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file)?.let { sealed ->
+        // C1: a lost or unavailable record is "unreadable" (shown, never saved over), not an empty history.
+        val stored = try { org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) }
+            catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { unreadable = true; return emptyList() }
+        stored?.let { sealed ->
             return try {
                 deserialize(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(sealed))
             } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
                 val key = org.ecangi.agent.iaaa.deepmemory.DeviceKey
-                if (key.lost || key.get() == null) unreadable = true   // key missing right now: keep the record, retry later
-                else org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file)
+                if (!key.lost && key.get() != null) org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file)
+                unreadable = true   // key missing (retry later) or kept aside for the owner: never an empty history
                 emptyList()
             } catch (e: Exception) {
-                org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file)   // never crash on every launch and never overwrite: kept aside, start fresh
+                org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file)   // never crash on every launch and never overwrite
+                unreadable = true
                 emptyList()
             }
         }
         val store = AtomicFile(file)
-        if (file.exists() || File(file.path + ".bak").exists()) {
+        if (org.ecangi.agent.iaaa.deepmemory.SecureJson.legacyReadable(file) && (file.exists() || File(file.path + ".bak").exists())) {
             return try {
                 // Sealed with the phone's key (older plain files are read once and sealed on the next save).
                 deserialize(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(store.openRead().use { it.readBytes() })).also { unreadable = false }

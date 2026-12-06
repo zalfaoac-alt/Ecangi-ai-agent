@@ -33,7 +33,9 @@ internal object MemoryRestoreDestination {
     private fun primary(file: File, legacyAtomicFile: Boolean): Any? {
         // Unified vault: verify the stored record itself; a record set aside needs separate review, like a ".damaged-" file.
         SecureJson.storedBytes(file)?.let { return parsed(SecureJson.decode(it)) }
-        check(SecureJson.lastAsideAt(file) == null) { "local recovery copy needs separate review" }
+        // Set aside and not decided by the owner: storedBytes already refused. Decided (restore counts): an empty authority.
+        check((SecureJson.lastAsideAt(file) ?: 0) <= SecureJson.acknowledgedAt) { "local recovery copy needs separate review" }
+        if (!SecureJson.legacyReadable(file)) return null   // after migration no old file is a destination to verify
         fun absent(suffix: String) = Files.notExists(File(file.path + suffix).toPath())
         // AtomicFile.openRead can replace the primary with .bak, so verify neither as safe here.
         check(!legacyAtomicFile || absent(".bak")) { "unresolved history backup" }

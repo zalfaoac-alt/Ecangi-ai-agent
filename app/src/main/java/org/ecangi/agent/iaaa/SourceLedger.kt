@@ -94,7 +94,7 @@ class SourceLedger(
 
     private fun readEntries(): List<Entry> {
         if (memoryOnly) return memoryEntries
-        val bytes = org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) ?: if (file.exists()) file.readBytes() else return emptyList()
+        val bytes = org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) ?: if (org.ecangi.agent.iaaa.deepmemory.SecureJson.legacyReadable(file) && file.exists()) file.readBytes() else return emptyList()
         val json = JSONArray(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(bytes))   // sealed (the pages he looked up)
         return List(json.length()) { index ->
             val row = json.getJSONObject(index)

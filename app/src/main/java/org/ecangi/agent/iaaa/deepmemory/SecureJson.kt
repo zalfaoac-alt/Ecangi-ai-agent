@@ -41,9 +41,8 @@ object SecureJson {
         route(file)?.let { name ->
             val v = checkNotNull(vault)
             v.load(name)?.let { row -> readRow(name, row, parse); return }
-            // An absent record is "empty" only when nothing of it was lost (GPT directive art. 5.2, 8).
-            if (vaultDamaged) throw Damaged("the memory database was damaged and set aside; restore from a backup or start afresh")
-            v.lastAsideAt(name)?.let { at -> if (at > acknowledgedAt) throw Damaged("memory record $name was set aside; restore or start afresh") }
+            refuseIfLost(name, v)   // an absent record is "empty" only when nothing of it was lost
+            if (vaultAuthority) return   // after migration no old file is ever read (it is imported at the next start)
         }
         val prev = File(file.path + ".prev")
         if (!file.exists() && !prev.exists()) return
@@ -104,10 +103,31 @@ object SecureJson {
     @Volatile var vaultDamaged: Boolean = false
     /** Records set aside up to this time were accepted by the owner as a fresh start. */
     @Volatile var acknowledgedAt: Long = 0
+    /** The vault is the only authority (migration done): an old file that reappears is never read as memory. */
+    @Volatile var vaultAuthority: Boolean = false
 
     private fun refuseIfUnavailable(file: File) {
         val r = unavailableRoot ?: return
         if (VaultRouting.nameOf(r, file) != null) throw Damaged("the memory database is unavailable now; old files are not used instead")
+    }
+
+    /**
+     * C1 (the one rule every consumer goes through): a routed record that was lost - the database replaced after damage,
+     * or the record set aside - and that the owner has not yet decided about is neither "absent" nor "empty".
+     */
+    private fun lost(name: String, v: EagleVault): Boolean =
+        v.load(name) == null && (vaultDamaged || (v.lastAsideAt(name) ?: 0) > acknowledgedAt)
+
+    private fun refuseIfLost(name: String, v: EagleVault) {
+        if (!lost(name, v)) return
+        throw Damaged(if (vaultDamaged) "the memory database was damaged and set aside; restore from a backup or start afresh"
+            else "memory record $name was set aside; restore or start afresh")
+    }
+
+    /** Whether a caller may read the old file of [file]: only before migration, and never while the vault is unavailable. */
+    fun legacyReadable(file: File): Boolean {
+        if (unavailableRoot?.let { VaultRouting.nameOf(it, file) } != null) return false
+        return !(vaultAuthority && route(file) != null)
     }
 
     /** Records lost and not yet accepted by the owner (shown on the memory screen). */
@@ -118,10 +138,19 @@ object SecureJson {
 
     private fun route(file: File): String? = vault?.let { VaultRouting.nameOf(it.root, file) }
 
-    fun isRouted(file: File): Boolean = route(file) != null
+    /** Also true while the vault is unavailable, so a caller routes its write here (and is refused) instead of to a file. */
+    fun isRouted(file: File): Boolean = route(file) != null || unavailableRoot?.let { VaultRouting.nameOf(it, file) } != null
 
-    /** The stored sealed bytes of a routed file (null = not routed or nothing in the vault yet). */
-    fun storedBytes(file: File): ByteArray? = route(file)?.let { vault?.load(it)?.body }
+    /** The stored sealed bytes of a routed file; null = not routed, or nothing stored and nothing lost.
+     *  Throws [Damaged] when the vault is unavailable or the record was lost (never a silent null). */
+    fun storedBytes(file: File): ByteArray? {
+        refuseIfUnavailable(file)
+        val name = route(file) ?: return null
+        val v = checkNotNull(vault)
+        v.load(name)?.let { return it.body }
+        refuseIfLost(name, v)
+        return null   // callers that then look at old files only do so before migration (see vaultAuthority)
+    }
 
     /** True when the store has anything: a vault record, or a legacy file or companion not yet migrated. */
     fun exists(file: File): Boolean {
@@ -129,9 +158,10 @@ object SecureJson {
         unavailableRoot?.let { r -> if (VaultRouting.nameOf(r, file) != null) return true }
         route(file)?.let { name ->
             val v = checkNotNull(vault)
-            if (v.load(name) == null && (vaultDamaged || (v.lastAsideAt(name) ?: 0) > acknowledgedAt)) return true
+            if (v.load(name) != null || lost(name, v)) return true
+            if (vaultAuthority) return false
         }
-        return storedBytes(file) != null || VaultRouting.companions(file).any { it.exists() }
+        return VaultRouting.companions(file).any { it.exists() }
     }
 
     /** A routed record that cannot be used is moved to the side table (never deleted). */
@@ -167,6 +197,7 @@ object SecureJson {
     private fun storeRow(name: String, file: File, sealed: () -> ByteArray) {
         val v = checkNotNull(vault)
         if (DeviceKey.lost) throw Damaged("the phone's memory key is gone: restore from the passphrase backup")
+        refuseIfLost(name, v)   // writing now would silently replace what was lost; the owner decides first
         v.load(name)?.let { row ->
             if (MemoryCrypto.isSealed(row.body) && runCatching { decode(row.body) }.isFailure) {
                 if (DeviceKey.get() == null) throw Damaged("refusing to overwrite unreadable $name")

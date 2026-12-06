@@ -23,7 +23,9 @@ class MemoryStore(private val file: File) {
             // nothing is marked loaded, and the file is kept exactly as it is.
             throw e
         } catch (e: Exception) {
-            if (!org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file)) StorageRecovery.moveAside(file, "The memory file")
+            if (org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file))
+                throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("explicit memory was unreadable and set aside", e)
+            StorageRecovery.moveAside(file, "The memory file")
             emptyList()
         }
     }
@@ -38,7 +40,10 @@ class MemoryStore(private val file: File) {
         return try {
             // Unified vault: the stored record is the authority; a set-aside record is never read as "empty".
             org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file)?.let { return rows(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(it)) }
-            check(org.ecangi.agent.iaaa.deepmemory.SecureJson.lastAsideAt(file) == null) { "explicit-memory record was set aside and needs review" }
+            // Set aside and not yet decided by the owner: storedBytes already refused. Decided: an empty authority.
+            check((org.ecangi.agent.iaaa.deepmemory.SecureJson.lastAsideAt(file) ?: 0) <= org.ecangi.agent.iaaa.deepmemory.SecureJson.acknowledgedAt) {
+                "explicit-memory record was set aside and needs review" }
+            if (!org.ecangi.agent.iaaa.deepmemory.SecureJson.legacyReadable(file)) return emptyList()
             fun absent(candidate: File) = java.nio.file.Files.notExists(candidate.toPath())
             if (absent(file)) {
                 // A missing primary alongside interrupted writes is not an empty destination.
