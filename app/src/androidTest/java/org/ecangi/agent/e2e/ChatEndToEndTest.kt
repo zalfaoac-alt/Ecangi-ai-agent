@@ -85,7 +85,9 @@ class ChatEndToEndTest : InstrumentationBase() {
         val background = ctx.getString(R.string.eagle_chat_background_create)
         val editor = compose.onNode(hasSetTextAction())
         val ordinary = "Unsent ordinary fixture"
+        android.util.Log.i("EagleDraftProbe", "fixture ordinary edit begin")
         editor.performTextReplacement(ordinary)
+        android.util.Log.i("EagleDraftProbe", "fixture ordinary edit returned; recreate begin")
         compose.activityRule.scenario.recreate()
         editor.assertTextContains(ordinary)
         compose.onNodeWithText(background).assertIsDisplayed()
@@ -93,9 +95,13 @@ class ChatEndToEndTest : InstrumentationBase() {
         compose.onNodeWithText("🕶").performClick()
         awaitText("محادثة مؤقتة")
         val hidden = "Unsent private fixture"
+        android.util.Log.i("EagleDraftProbe", "fixture private edit begin")
         editor.performTextReplacement(hidden)
+        android.util.Log.i("EagleDraftProbe", "fixture private edit returned; recreate begin")
         compose.activityRule.scenario.recreate()
+        android.util.Log.i("EagleDraftProbe", "fixture private recreate returned; await banner")
         awaitText("محادثة مؤقتة")
+        android.util.Log.i("EagleDraftProbe", "fixture private banner matches; assert editor")
         editor.assertTextContains(hidden)
         compose.onNodeWithText(background).assertDoesNotExist()
         val history = org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(ctx)
