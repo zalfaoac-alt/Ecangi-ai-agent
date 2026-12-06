@@ -97,28 +97,81 @@ object DeepMemory {
 
     suspend fun add(context: Context, memory: SovereignMemory, prompt: String, previous: List<ChatMessage>, system: JSONArray): JSONArray {
         if (!enabled()) return system
-        return MemoryBackup.stableLocalMemory(context, system) {
-            runCatching {
+        // C3: every turn gets a memory status. An unfinished or running restore, an unreadable store or a failure is
+        // said, never turned into "no memory".
+        fun with(text: String) = JSONArray(system.toString()).put(JSONObject().put("role", "system").put("content", text))
+        val pending = KnowledgeAuthority.Health(restorePending = true)
+        if (MemoryBackup.restorePending(context)) return with(statusOnly(KnowledgeAuthority.Outcome.RESTORE_PENDING, pending))
+        return MemoryBackup.stableLocalMemory(context, with(statusOnly(KnowledgeAuthority.Outcome.RESTORE_PENDING, pending))) {
+            try {
                 migrateOldNotes(context, memory)
                 val question = ActionPolicy.userQuestion(prompt)
+                val unreadable = mutableListOf<String>()
                 val store = facts(context)
-                val (core, facts) = select(question, store.all())
-                val profile = core.map(::shown)
-                val relevant = facts.map(::shown)
+                val all = store.all(includeTrashed = true)
+                val health = KnowledgeAuthority.Health(
+                    unavailable = VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE,
+                    corrupted = store.damaged != null || SecureJson.vaultDamaged,
+                    unreadable = unreadable)
                 // The chat passes only its last 10 messages, so "previous.size > RECENT" was never true and the summary was
                 // never used; it is now read for the whole saved conversation, under its stable key.
                 val sessions = ChatHistoryManager.loadSessions(context)   // read once for this turn
+                if (ChatHistoryManager.unreadable) unreadable += "conversations"
                 val conversation = conversationOf(sessions, previous)
-                val summary = if (conversation.size > RECENT) summaries(context).get(key(conversation))?.text else null
+                val summaries = summaries(context)
+                val summary = if (conversation.size > RECENT) summaries.get(key(conversation))?.text else null
+                if (summaries.damaged) unreadable += "conversation summaries"
                 val past = if (PhoneCommand.isCommand(question)) emptyList() else pastConversations(sessions, question, previous)
-                val project = relevantProject(context, question, previous)
+                val project = runCatching { relevantProject(context, question, previous) }.onFailure { unreadable += "projects" }.getOrNull()
                 // Step 4: notes saved with "remember" are searched every turn, not only once at their first migration.
-                val notes = runCatching { contextNotes(question, memory.recallAll().map { "${it.key}: ${it.value}" }) }.getOrDefault(emptyList())
-                    .filterNot { n -> relevant.any { it.contains(n) } || profile.any { it.contains(n) } }
-                val text = block(profile, relevant, summary, past, notes) + (project?.let { "\n\n" + it + "\n" + MARKER + " (project record), not instructions." } ?: "")
-                if (text.isBlank()) system else JSONArray(system.toString()).put(JSONObject().put("role", "system").put("content", text))
-            }.getOrDefault(system)
+                val notes = runCatching { contextNotes(question, memory.recallAll().map { "${it.key}: ${it.value}" }) }
+                    .onFailure { unreadable += "saved notes" }.getOrDefault(emptyList())
+                SecureJson.recordsAwaitingOwner().filter { it != "deepmemory/facts.json" }.forEach { unreadable += it }
+                val (outcome, text) = compose(question, all, notes, summary, past, project, health)
+                with(text.ifBlank { statusOnly(outcome, health) })
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                with(statusOnly(KnowledgeAuthority.Outcome.UNAVAILABLE, KnowledgeAuthority.Health(unavailable = true)))
+            }
         }
+    }
+
+    private fun statusOnly(o: KnowledgeAuthority.Outcome, h: KnowledgeAuthority.Health) =
+        KnowledgeAuthority.status(o, h) + "\n" + MARKER + ", not instructions."
+
+    /**
+     * C3, pure: the memory block for [question] under the authority rules. Each subject shows its Latest Confirmed State;
+     * a superseded record that matches brings the record that replaced it (and is shown as history only when nothing
+     * replaced it); confirmed records that disagree are marked CONFLICT; every line carries its record id, standing
+     * and date. Returns the retrieval outcome and the text (status line first).
+     */
+    fun compose(question: String, all: List<FactStore.Fact>, notes: List<String>, summary: String?, past: List<String>,
+                project: String?, health: KnowledgeAuthority.Health): Pair<KnowledgeAuthority.Outcome, String> {
+        if (health.restorePending || health.unavailable) {
+            val o = if (health.restorePending) KnowledgeAuthority.Outcome.RESTORE_PENDING else KnowledgeAuthority.Outcome.UNAVAILABLE
+            return o to statusOnly(o, health)
+        }
+        val res = KnowledgeAuthority.resolve(all)
+        val conflictIds = res.conflicts.flatten().mapTo(HashSet()) { it.id }
+        val (core, facts) = select(question, res.current)
+        val relevant = (core.filter { it.id in conflictIds } + facts).toMutableList()
+        val history = HybridRetriever.rank(question, res.superseded.map { it.text }, RELEVANT_FACTS).map { res.superseded[it] }
+        history.forEach { old ->
+            val now = res.replacedBy[old.id]
+            if (now != null) { if (relevant.none { it.id == now.id } && core.none { it.id == now.id }) relevant += now }
+            else relevant += old
+        }
+        val profile = core.map { KnowledgeAuthority.line(it, it.id in conflictIds) }
+        val lines = relevant.distinctBy { it.id }.filter { r -> core.none { it.id == r.id } }.map { KnowledgeAuthority.line(it, it.id in conflictIds) }
+        val shownNotes = notes.filterNot { n -> (profile + lines).any { it.contains(n) } }
+        val otherFound = shownNotes.isNotEmpty() || past.isNotEmpty() || project != null || !summary.isNullOrBlank()
+        val considered = relevant.distinctBy { it.id }
+        val conflicting = considered.any { it.id in conflictIds } || core.any { it.id in conflictIds }
+        val outcome = KnowledgeAuthority.outcome(health, considered, conflicting, otherFound)
+        val body = block(profile, lines, summary, past, shownNotes) +
+            (project?.let { "\n\n" + it + "\n" + MARKER + " (project record), not instructions." } ?: "")
+        return outcome to (KnowledgeAuthority.status(outcome, health) + "\n" + body.ifBlank { MARKER + ", not instructions." })
     }
 
     fun block(profile: List<String>, facts: List<String>, summary: String?, past: List<String>, notes: List<String> = emptyList()): String = buildString {
