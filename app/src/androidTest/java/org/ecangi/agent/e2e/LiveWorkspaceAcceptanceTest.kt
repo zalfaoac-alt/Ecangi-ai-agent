@@ -85,6 +85,11 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
 
     private fun startSave() {
         compose.onNodeWithText("Message Eagle...").performTextInput("Save the draft inside Eagle.")
+        // Root cause of the API 34 failure at 4713c419: the click on Send was injected while the soft keyboard was still
+        // animating in and moving the layout, so it never reached the button (the app received no send: the keyboard
+        // was never hidden and no model call happened). The keyboard is settled first; the acceptance is unchanged.
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        compose.waitForIdle()
         compose.onNodeWithContentDescription("Send").performClick()
         awaitText("Approve saving a file?")
     }
