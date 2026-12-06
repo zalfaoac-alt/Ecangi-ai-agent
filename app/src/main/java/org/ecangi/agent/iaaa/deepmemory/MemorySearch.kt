@@ -73,11 +73,17 @@ object MemorySearch {
         fun factHit(f: FactStore.Fact, rank: Int, replaced: FactStore.Fact? = null) = Hit(Kind.FACT,
             KnowledgeAuthority.line(f, f.id in res.conflictIds, f.id in res.possible, replaced), "fact:${f.id}", rank)
         val out = ArrayList<Hit>()
+        // The replaced record is noted whatever the order of the hits (as DeepMemory.compose does): a current record
+        // ranked before its own obsolete value still says which record it replaces.
+        val replaced = HashMap<String, FactStore.Fact>()
         search(query, items, limit).forEach { h ->
             val f = byRef[h.ref] ?: run { out += h; return@forEach }
             val now = res.standing(f)
-            if (out.none { it.ref == "fact:${now.id}" }) out += factHit(now, h.rank, f.takeIf { now !== it })
+            if (now !== f) replaced.putIfAbsent(now.id, f)
+            if (out.none { it.ref == "fact:${now.id}" }) out += factHit(now, h.rank)
         }
+        out.replaceAll { h -> replaced[h.ref.removePrefix("fact:")]?.takeIf { h.kind == Kind.FACT }
+            ?.let { old -> factHit(byRef.getValue(h.ref), h.rank, old) } ?: h }
         out.filter { it.kind == Kind.FACT }.mapNotNull { byRef[it.ref] }.flatMap { res.partners(it) }.forEach { p ->
             if (out.none { it.ref == "fact:${p.id}" }) out += factHit(p, out.size + 1)
         }

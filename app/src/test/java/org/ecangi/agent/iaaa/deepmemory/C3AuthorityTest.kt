@@ -179,7 +179,10 @@ class C3AuthorityTest {
             org.ecangi.agent.cleanv2.components.ChatMessage("user", "quasar amber question", 1000),
             org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "answer", 1001)), 1001)
         assertEquals("chat:conv-123:1000", DeepMemory.conversationRefs(listOf(s), emptySet()).single().first)
-        val past = DeepMemory.pastConversations(listOf(s), "quasar amber", emptyList())
+        // Other conversations, as in a real history: the excerpt ranking's relevance floor is calibrated over many rows.
+        val others = (1..4).map { i -> org.ecangi.agent.cleanv2.ChatSession("other-$i", "o", listOf(
+            org.ecangi.agent.cleanv2.components.ChatMessage("user", "weather and lunch plans $i", 2000L + i)), 2000L + i) }
+        val past = DeepMemory.pastConversations(listOf(s) + others, "quasar amber", emptyList())
         assertTrue(past.single().endsWith("[chat:conv-123:1000]"))
         assertTrue(KnowledgeAuthority.line(fact("0123456789abcdef-full", "x", status = FactStore.Status.CONTRADICTED, contradicts = "fedcba9876543210-full"))
             .contains("[fact:0123456789abcdef-full · doubt: differs from confirmed record fact:fedcba9876543210-full"))
