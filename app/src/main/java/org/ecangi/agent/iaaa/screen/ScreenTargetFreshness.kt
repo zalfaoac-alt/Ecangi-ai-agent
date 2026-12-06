@@ -7,6 +7,12 @@ internal object ScreenTargetFreshness {
         val window: Window, val element: ScreenElement, val visible: Boolean, val enabled: Boolean, val password: Boolean
     )
 
+    /** Gate the actual Android effect, not just the earlier package-event observation. */
+    inline fun dispatchNavigation(
+        expected: Window, active: Window?, connected: Boolean, stopped: Boolean, effect: () -> Boolean
+    ): Boolean? = if (connected && !stopped && expected.id != null && expected == active &&
+        expected.packageName.isNotBlank() && !ScreenPolicy.isBlockedPackage(expected.packageName)) effect() else null
+
     fun matches(
         published: Window, active: Window, target: ScreenElement, node: Node,
         displayWidth: Int, displayHeight: Int, typing: Boolean

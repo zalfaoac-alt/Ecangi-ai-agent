@@ -26,6 +26,13 @@ object ChatErrorText {
                 "لم يُرسَل المرفق إلى Gemini لعدم وجود موافقة.",
                 "The attachment was not sent to Gemini because it was not approved.",
                 "La pièce jointe n’a pas été envoyée à Gemini faute d’autorisation.")
+            e is ModelAttachmentConsent.Refused -> if (e.oversized) pick(
+                "لم يُرسَل نص المرفق إلى DeepSeek لأنه أطول من المعاينة الكاملة. جرّب ملفًا أقصر.",
+                "The attachment text was not sent to DeepSeek because it is too long to review in full. Try a shorter file.",
+                "Le texte de la pièce jointe n’a pas été envoyé à DeepSeek : il est trop long pour être relu intégralement.")
+            else pick("لم يُرسَل نص المرفق إلى DeepSeek لعدم وجود موافقة.",
+                "The attachment text was not sent to DeepSeek because it was not approved.",
+                "Le texte de la pièce jointe n’a pas été envoyé à DeepSeek faute d’autorisation.")
             e is ProviderFailure.Unavailable -> e.text
             e is java.io.InterruptedIOException && e !is java.net.SocketTimeoutException -> pick(
                 "استغرقت الخدمة وقتاً أطول من المسموح، فأوقفتُ الطلب. حاول مجدداً.",

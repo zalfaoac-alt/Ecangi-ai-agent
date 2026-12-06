@@ -35,4 +35,22 @@ class ScreenTargetFreshnessTest {
         assertFalse(matches(live = node.copy(element = button), expected = button))
         assertTrue(matches(live = node.copy(element = button), expected = button, typing = false))
     }
+    @Test fun navigationNeverDispatchesAgainstAChangedProtectedOrStoppedWindow() {
+        val allowed = ScreenTargetFreshness.Window(12, "example.notes")
+        val protected = ScreenTargetFreshness.Window(12, "example.bank")
+        var effects = 0
+        fun dispatch(expected: ScreenTargetFreshness.Window, actual: ScreenTargetFreshness.Window?,
+            connected: Boolean = true, stopped: Boolean = false) =
+            ScreenTargetFreshness.dispatchNavigation(expected, actual, connected, stopped) { effects++; true }
+
+        for (changed in listOf(null, allowed.copy(id = null), allowed.copy(id = 13), protected))
+            org.junit.Assert.assertNull(dispatch(allowed, changed))
+        org.junit.Assert.assertNull(dispatch(protected, protected))
+        org.junit.Assert.assertNull(dispatch(allowed, allowed, stopped = true))
+        org.junit.Assert.assertNull(dispatch(allowed, allowed, connected = false))
+        org.junit.Assert.assertEquals(0, effects)
+        org.junit.Assert.assertEquals(true, dispatch(allowed, allowed))
+        org.junit.Assert.assertEquals(1, effects)
+    }
+
 }

@@ -234,6 +234,56 @@ class ChatEndToEndTest : InstrumentationBase() {
         Unit
     }
 
+    @Test fun attachmentTextReachesOnlyTheApprovedPrimaryProviderBoundary() = runBlocking {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        val docs = java.io.File(ctx.filesDir, "documents").apply { mkdirs() }
+        val file = java.io.File.createTempFile("d1-transfer-", ".txt", docs)
+        val word = "Synthetic document marker " + java.util.UUID.randomUUID()
+        file.writeText(word)
+        try {
+            val memory = org.ecangi.agent.iaaa.SovereignMemory(org.ecangi.agent.iaaa.MemoryStore(
+                java.io.File(ctx.cacheDir, file.name + ".memory")))
+            val packets = mutableListOf<JSONArray>()
+            ModelProviderFactory.modelOverride = {
+                object : LLMProvider {
+                    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                        packets += JSONArray(messages.toString())
+                        return ModelTurn("""{"mode":"chat","answer":"Fixture acknowledged.","citations":[]}""")
+                    }
+                }
+            }
+            val prompt = "Summarize the attached document."
+            val gate = org.ecangi.agent.cleanv2.SessionToolApproval.forChat()
+            for (approve in listOf(false, true)) {
+                val request = async {
+                    try {
+                        org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, gate, prompt, emptyList()) {
+                            org.ecangi.agent.cleanv2.FilePickerHelper.preparePrompt(ctx, prompt, file.name)
+                        }
+                    } catch (_: org.ecangi.agent.cleanv2.ModelAttachmentConsent.Refused) { null }
+                }
+                val card = withTimeout(15_000) { gate.pending.filterNotNull().first() }
+                assertEquals(org.ecangi.agent.cleanv2.ModelAttachmentConsent.TOOL, card.tool)
+                assertEquals("DeepSeek (api.deepseek.com)", card.target)
+                assertTrue(card.preview.contains(file.name))
+                assertTrue(card.preview.contains(word))
+                assertTrue("No model transport may run before approval", packets.isEmpty())
+                gate.decide(card.id, approve)
+                if (!approve) {
+                    org.junit.Assert.assertNull(request.await())
+                    assertTrue("Denial must not call any provider", packets.isEmpty())
+                } else {
+                    org.junit.Assert.assertNotNull(request.await())
+                    assertTrue(packets.isNotEmpty())
+                    val first = packets.first()
+                    val sent = first.getJSONObject(first.length() - 1).getString("content")
+                    assertEquals(card.preview, sent)
+                }
+            }
+        } finally { file.delete() }
+        Unit
+    }
+
     @Test fun greetingIsAnsweredNaturallyWithGeneralLabel() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         useFake(FakeModelProvider.Mode.ENVELOPE_CHAT)

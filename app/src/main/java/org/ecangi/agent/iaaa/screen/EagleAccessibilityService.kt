@@ -151,7 +151,32 @@ class EagleAccessibilityService : AccessibilityService() {
         }
     }
 
-    fun swipe(x1: Int, y1: Int, x2: Int, y2: Int): Boolean =
+    private fun activeNavigationWindow(): ScreenTargetFreshness.Window? =
+        runCatching { rootInActiveWindow?.let { ScreenTargetFreshness.Window(it.windowId, it.packageName?.toString().orEmpty()) } }
+            .getOrNull()
+
+    internal suspend fun navigationWindow(usePublished: Boolean): ScreenTargetFreshness.Window? =
+        withContext(Dispatchers.Main.immediate) { captureNavigationWindow(usePublished) }
+
+    @Synchronized private fun captureNavigationWindow(usePublished: Boolean): ScreenTargetFreshness.Window? {
+        if (instance !== this || ScreenPolicy.stopped.get()) return null
+        val active = activeNavigationWindow() ?: return null
+        return if (usePublished && snapshotWindowId != null) ScreenTargetFreshness.Window(snapshotWindowId, snapshotPackage)
+            else active
+    }
+
+    internal suspend fun navigate(expected: ScreenTargetFreshness.Window, effect: () -> Boolean): Boolean? =
+        withContext(Dispatchers.Main.immediate) {
+            submitNavigation(expected, effect)
+        }
+
+    @Synchronized private fun submitNavigation(expected: ScreenTargetFreshness.Window, effect: () -> Boolean): Boolean? =
+        ScreenTargetFreshness.dispatchNavigation(expected, activeNavigationWindow(), instance === this, ScreenPolicy.stopped.get()) {
+            clearSnapshot()
+            effect()
+        }
+
+    internal fun swipe(x1: Int, y1: Int, x2: Int, y2: Int): Boolean =
         gesture(Path().apply { moveTo(x1.toFloat(), y1.toFloat()); lineTo(x2.toFloat(), y2.toFloat()) }, 300)
 
     private fun gesture(path: Path, durationMs: Long): Boolean {
@@ -222,5 +247,5 @@ class EagleAccessibilityService : AccessibilityService() {
         } finally { light?.finish(lease) }
     }
 
-    fun global(action: Int): Boolean = runCatching { performGlobalAction(action) }.getOrDefault(false)
+    internal fun global(action: Int): Boolean = runCatching { performGlobalAction(action) }.getOrDefault(false)
 }

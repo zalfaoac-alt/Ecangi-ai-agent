@@ -10,6 +10,9 @@ EXAM = ("org.ecangi.agent.exam.EagleExamTest", "realAgentAgainstTheSpecification
 UNIT_REQUIRED = {
     ("org.ecangi.agent.iaaa.screen.ScreenPolicyTest", "stoppedRequestCannotEnterItsBodyAndResumeAllowsNewWork"),
     ("org.ecangi.agent.iaaa.screen.ScreenTargetFreshnessTest", "typingCannotReuseAnElementFromAnotherWindowOrPackage"),
+    ("org.ecangi.agent.iaaa.screen.ScreenTargetFreshnessTest", "navigationNeverDispatchesAgainstAChangedProtectedOrStoppedWindow"),
+    ("org.ecangi.agent.cleanv2.ModelAttachmentConsentTest", "preparedAttachmentDoesNotPassWithoutSeparateConsentForItsExactText"),
+    ("org.ecangi.agent.cleanv2.ModelAttachmentConsentTest", "deniedAndOverlongAttachmentTextNeverBecomesAnApprovedPayload"),
     ("org.ecangi.agent.iaaa.phone.PhoneIntentsTest", "historicalAlarmTextNeverAuthorizesAnUnboundAcknowledgment"),
     ("org.ecangi.agent.iaaa.deepmemory.MemoryRestoreJournalTest", "restoreCarriesFactsSummariesAndProjectsThroughARealFileRetry"),
     ("org.ecangi.agent.iaaa.photos.PhotoVisionApprovalTest", "actualApprovalNamesDestinationAndDenialSendsNothing"),
@@ -136,6 +139,7 @@ ANDROID_REQUIRED.update({
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "failedDeepResearchDoesNotSilentlySendOrSaveARegularAnswer"),
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "unattendedTurnDoesNotSendForegroundHistoryOrOfferPrivateTools"),
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "memoryDeletionRejectsStalePreviewAndFreshReviewMovesExactRecords"),
+    ("org.ecangi.agent.e2e.ChatEndToEndTest", "attachmentTextReachesOnlyTheApprovedPrimaryProviderBoundary"),
     ("org.ecangi.agent.e2e.ApprovalTraceAcceptanceTest", "recreatingWithApprovalPendingClosesItWithoutDispatchingTheWrite"),
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "stopDuringPendingModelRequestNeverShowsLaterAnswer"),
     ("org.ecangi.agent.e2e.ChatTrashAcceptanceTest", "historyRenameIsVerifiedAndCannotOverwriteAKeyUnavailableStore"),

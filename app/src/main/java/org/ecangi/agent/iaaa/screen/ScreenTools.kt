@@ -41,6 +41,18 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
         return readNow()
     }
 
+    private suspend fun navigate(
+        what: String, usePublished: Boolean = true, effect: suspend (EagleAccessibilityService, ScreenTargetFreshness.Window) -> Boolean?
+    ): String {
+        val s = service() ?: return guardFor(ScreenPolicy.stopped.get(), false, "")!!
+        val expected = s.navigationWindow(usePublished)
+            ?: return ScreenPolicy.error("NAVIGATION_SCREEN_CHANGED", "The active screen is not available. Nothing was dispatched.")
+        guardFor(ScreenPolicy.stopped.get(), service() === s, expected.packageName)?.let { return it }
+        val performed = effect(s, expected)
+            ?: return ScreenPolicy.error("NAVIGATION_SCREEN_CHANGED", "The active window changed or control stopped. Nothing was dispatched.")
+        return afterAction(performed, what)
+    }
+
     private fun readNow(s: EagleAccessibilityService? = service()): String {
         if (s == null || service() !== s) return guardFor(ScreenPolicy.stopped.get(), false, "")!!
         guardFor(ScreenPolicy.stopped.get(), true, s.currentPackage)?.let { return it }
@@ -103,16 +115,23 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
         },
         tool("screen_scroll", "Scroll the screen up or down.",
             """{"type":"object","properties":{"direction":{"type":"string","enum":["up","down"]}},"required":["direction"],"additionalProperties":false}""") { a ->
-            val m = context.resources.displayMetrics
-            val x = m.widthPixels / 2
-            val (from, to) = if (a.getString("direction") == "down") m.heightPixels * 3 / 4 to m.heightPixels / 4
-                else m.heightPixels / 4 to m.heightPixels * 3 / 4
-            afterAction(service()!!.swipe(x, from, x, to), "Scroll")
+            val direction = a.opt("direction") as? String
+            if (a.length() != 1 || direction !in setOf("up", "down"))
+                return@tool ScreenPolicy.error("INVALID_ARGUMENT", "Choose one scroll direction: up or down.")
+            navigate("Scroll") { s, expected ->
+                s.navigate(expected) {
+                    val m = context.resources.displayMetrics
+                    val x = m.widthPixels / 2
+                    val (from, to) = if (direction == "down") m.heightPixels * 3 / 4 to m.heightPixels / 4
+                        else m.heightPixels / 4 to m.heightPixels * 3 / 4
+                    s.swipe(x, from, x, to)
+                }
+            }
         },
         tool("screen_back", "Press the Back button.", noArgs) {
-            afterAction(service()!!.global(AccessibilityService.GLOBAL_ACTION_BACK), "Back") },
+            navigate("Back") { s, expected -> s.navigate(expected) { s.global(AccessibilityService.GLOBAL_ACTION_BACK) } } },
         tool("screen_home", "Go to the home screen.", noArgs) {
-            afterAction(service()!!.global(AccessibilityService.GLOBAL_ACTION_HOME), "Home") },
+            navigate("Home") { s, expected -> s.navigate(expected) { s.global(AccessibilityService.GLOBAL_ACTION_HOME) } } },
         tool("open_app", "Open an installed app by its name (for example Photos, Settings, WhatsApp).",
             """{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":80}},"required":["name"],"additionalProperties":false}""") { a ->
             val app = AppLauncher.find(context, a.getString("name"))
@@ -121,7 +140,7 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
                 "Banking, payment and password apps are never controlled.")
             val intent = context.packageManager.getLaunchIntentForPackage(app.second)
                 ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return@tool ScreenPolicy.error("UNAVAILABLE", "This app cannot be opened.")
-            afterAction(runCatching { context.startActivity(intent) }.isSuccess, "Opening ${app.first}")
+            navigate("Opening ${app.first}", usePublished = false) { s, expected -> s.navigate(expected) { runCatching { context.startActivity(intent) }.isSuccess } }
         }
     )
 }

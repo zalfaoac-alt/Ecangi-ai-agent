@@ -47,7 +47,7 @@ class SessionToolApproval internal constructor(
     ) : this(TimeSource.Monotonic, toolLookup, describeForget)
 
     companion object {
-        val APPROVABLE = setOf("save_to_file", "forget", "remember", "read_web_page", "web_search", PhotoVisionApproval.TOOL, PhotoVisionApproval.ATTACHMENT_TOOL)
+        val APPROVABLE = setOf("save_to_file", "forget", "remember", "read_web_page", "web_search", PhotoVisionApproval.TOOL, PhotoVisionApproval.ATTACHMENT_TOOL, ModelAttachmentConsent.TOOL)
         const val PREVIEW_LIMIT = 20_000
         private const val APPROVAL_LIFETIME_MS = 5 * 60_000L
 
@@ -81,6 +81,8 @@ class SessionToolApproval internal constructor(
                     "الملف / Attachment: " + JSONObject.quote(arguments.getString("attachment")) +
                         "\nالنوع / Format: " + arguments.getString("format") +
                         "\n\n" + arguments.getString("prompt") + "\n\nSHA-256: " + arguments.getString("payload_sha256"))
+                ModelAttachmentConsent.TOOL -> PendingToolApproval(call.id, call.name, ModelAttachmentConsent.DESTINATION,
+                    arguments.getString("content"))
                 "web_search" -> PendingToolApproval(call.id, call.name, "Tavily / DuckDuckGo / Wikipedia",
                     org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query").trim()))
                 "read_web_page" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), "")
@@ -110,7 +112,7 @@ class SessionToolApproval internal constructor(
         if (call.name == "forget" && forgetText.isBlank()) return "APPROVAL_REQUIRED_OR_DENIED"
         // The bounded preview helper can be used for display, but never for consenting to unseen content.
         val fullBuiltIn = when (call.name) {
-            "save_to_file" -> arguments.optString("content")
+            "save_to_file", ModelAttachmentConsent.TOOL -> arguments.optString("content")
             "remember" -> arguments.optString("value")
             "forget" -> forgetText
             else -> ""

@@ -79,7 +79,7 @@ object ChatTurn {
                 ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty())
             val ownerScope = if (approvals is SessionToolApproval) owner + org.ecangi.agent.iaaa.photos.PhotoVisionApproval(approvals) else owner
             kotlinx.coroutines.withContext(ownerScope) {
-                val prepared = prepare()
+                val prepared = prepare().also { ModelAttachmentConsent.requireIfPrepared(approvals, prompt, it) }
                 runTurn(context, memory, approvals, prepared, previous).also {
                     if (!ScreenPolicy.stopped.get() && kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null && kotlin.coroutines.coroutineContext[PhoneIntents.UnattendedKey] == null)
                         org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prepared, previous, it)
