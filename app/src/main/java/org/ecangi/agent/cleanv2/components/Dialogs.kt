@@ -51,7 +51,7 @@ internal fun approvalExplanation(tool: String): String = when (tool) {
 fun ToolApprovalDialog(
     request: PendingToolApproval, onDecision: (String, Boolean) -> Unit, onStop: () -> Unit,
     outputMuted: Boolean, onToggleOutputMute: () -> Unit
-) {
+) = key(request.id) {
     AlertDialog(
         onDismissRequest = { onDecision(request.id, false) },
         modifier = Modifier.testTag("eagle-amber-approval").border(2.dp, EaglePalette.Amber, RoundedCornerShape(27.dp)),
