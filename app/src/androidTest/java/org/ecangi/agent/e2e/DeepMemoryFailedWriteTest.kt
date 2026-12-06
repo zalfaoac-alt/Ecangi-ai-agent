@@ -38,6 +38,13 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
 
     @After fun restoreKey() { DeviceKey.override = null }
 
+    /** Facts left by earlier tests are moved to the trash first, so "the first تعديل" is this test's fact. */
+    @org.junit.Before fun onlyThisTestsFactIsVisible() {
+        DeviceKey.init(app)
+        val store = DeepMemory.facts(app)
+        store.all().forEach { check(store.trash(it.id)) { "could not clear an earlier fact" } }
+    }
+
     @Test fun failedEditKeepsDraftOpenAndStoredTruthUnchanged() {
         DeviceKey.init(app)
         val store = DeepMemory.facts(app)
@@ -67,6 +74,8 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
         compose.waitForIdle()
         compose.onAllNodesWithText(edited, substring = true).assertCountEquals(0)
         compose.onAllNodesWithText(original, substring = true).onFirst().assertIsDisplayed()
+        // 5) the draft was abandoned, so the failure notice goes with it
+        compose.onNodeWithText(writeError).assertDoesNotExist()
     }
 
     @Test fun sameEditSucceedsOnceKeyIsBack() {

@@ -30,7 +30,12 @@ class RunPolicy(prompt: String) {
         if (record.success) allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)
     }
 
-    fun autoApproves(name: String): Boolean = name == "remember" && askedToRemember && !untrusted
+    /**
+     * EAG-024 (audit item 3): a silent memory write needs an explicit order to remember AND a value made only of
+     * the owner's own words in this question. Anything else goes to the approval dialog, where he sees it in full.
+     */
+    fun autoApproves(name: String, arguments: JSONObject): Boolean =
+        name == "remember" && askedToRemember && !untrusted && ActionPolicy.ownWords(question, arguments)
 
     fun searchNeedsApproval(name: String): Boolean = name == "web_search" && privateData
 
@@ -46,10 +51,19 @@ object ActionPolicy {
         "read_calendar", "find_contact", "read_notifications") + PRIVATE_PHOTO_TOOLS
     const val URL_NOT_ALLOWED = "URL_NOT_FROM_SEARCH_OR_USER_DENIED"
 
-    private val REMEMBER = Regex(
-        "(?iu)\\b(remember|memori[sz]e|keep in mind|save (this|that|it) (to|in) (your )?memory)\\b|" +
-            "تذكّ?ر(?!ة)|احفظ (هذا|هذه|ذلك|في ذاكرتك)|خزّ?ن (هذا|هذه|ذلك|في ذاكرتك)|" +
-            "souviens|rappelle-toi|retiens|m[ée]morise|garde en m[ée]moire")
+    /**
+     * An order to remember, not a question about memory (EAG-024, audit item 3). The verb must open a clause
+     * (or follow "please"/the assistant's name); "do you remember…?", "هل تتذكر…؟", "تذكرت…", "لا تذكر…" (do not
+     * mention), "tu te souviens…" and anything asked with a question mark are not orders.
+     */
+    private const val LEAD = "(?:^|[.!؛;:،,\\n]\\s*|(?<!\\p{L})(?:please|pls|eagle|and|also|now|ok|okay)\\s*,?\\s+)"
+    private val REMEMBER_EN = Regex("(?iu)$LEAD(?:remember|memori[sz]e|keep in mind)(?!\\s+(?:when|if|how|what|who|where|why|whether)\\b)\\b" +
+        "|\\b(?:save|add|put|store|keep) (?:this|that|it) (?:to|in|into) (?:your )?memory\\b")
+    private val REMEMBER_AR = Regex("(?u)(?:^|[.!؛;:،,\\n]\\s*|(?:يا\\s+)?(?:إيجل|ايجل|اغناسيو)\\s*[،,]?\\s+|(?<!\\p{L})(?:من فضلك|لو سمحت|رجاء[ًا]?|ثم|كمان)\\s*[،,]?\\s+|(?<!\\p{L})و\\s*)" +
+        "(?:تذكّ?ر|تذكّ?ري)(?=\\s|$)|(?:احفظ|احفظي|خزّ?ن|خزّ?ني) (?:هذا|هذه|ذلك|هالشي|في ذاكرتك|بذاكرتك)")
+    private val REMEMBER_FR = Regex("(?iu)\\b(?:souviens-toi|souvenez-vous|rappelle-toi|rappelez-vous|garde en m[ée]moire|gardez en m[ée]moire)\\b" +
+        "|$LEAD(?:retiens|retenez|m[ée]morise|m[ée]morisez)\\b")
+    private val QUESTION = Regex("[?؟]")
     private val URL = Regex("https?://[^\\s<>\"'()\\[\\]]+")
 
     /** FilePickerHelper puts "User question: ..." first and the attachment text after it. */
@@ -57,7 +71,24 @@ object ActionPolicy {
         if (prompt.startsWith("User question: ")) prompt.removePrefix("User question: ").substringBefore('\n')
         else prompt
 
-    fun asksToRemember(question: String): Boolean = REMEMBER.containsMatchIn(question)
+    fun asksToRemember(question: String): Boolean {
+        val q = question.trim()
+        if (q.isEmpty() || QUESTION.containsMatchIn(q)) return false
+        return REMEMBER_EN.containsMatchIn(q) || REMEMBER_AR.containsMatchIn(q) || REMEMBER_FR.containsMatchIn(q)
+    }
+
+    /**
+     * The value to be saved without a dialog must be the owner's own words from this question: every word of it
+     * appears in what he wrote. The key is only a short label. A value with anything added goes to the dialog.
+     */
+    fun ownWords(question: String, arguments: JSONObject): Boolean {
+        val key = arguments.optString("key", "").trim()
+        val value = arguments.optString("value", "").trim()
+        if (key.isEmpty() || key.length > 60 || value.isEmpty() || '\n' in key) return false
+        val asked = org.ecangi.agent.iaaa.deepmemory.TextIndex.tokens(question).toSet()
+        val words = org.ecangi.agent.iaaa.deepmemory.TextIndex.tokens(value)
+        return words.isNotEmpty() && words.all { it in asked }
+    }
 
     fun urlsIn(text: String): List<String> = URL.findAll(text).map { it.value.trimEnd('.', ',', ';', ':', '!', '?') }.toList()
 

@@ -37,7 +37,7 @@ class ReturnedToolResultTest {
         policy.observe("recall", returned("recall", """{"status":"error","entries":[{"value":"Private fixture"}]}"""))
         policy.observe("web_search", returned("web_search",
             """{"success":false,"results":[{"url":"https://fixture.example/partial"}]}"""))
-        assertFalse(policy.autoApproves("remember"))
+        assertFalse(policy.autoApproves("remember", JSONObject().put("key", "note").put("value", "this context")))
         assertTrue(policy.urlNeedsApproval("read_web_page",
             JSONObject().put("url", "https://fixture.example/partial")))
     }

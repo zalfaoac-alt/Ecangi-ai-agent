@@ -1,0 +1,63 @@
+name: Fix item 3 (Claude): JVM tests + required Lint + workflow gate check, no APK
+on:
+  push:
+    branches: ["fix/item3-claude"]
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: CI only - prefer Google's Maven Central mirror (owner-approved; build files unchanged)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          printf '%s\n' \
+            "def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
+            "def first = { repos -> def r = repos.maven { name = 'GoogleCentralMirror'; url = mirror }; repos.remove(r); repos.add(0, r) }" \
+            "beforeSettings { s -> first(s.pluginManagement.repositories) }" \
+            "settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }" \
+            > ~/.gradle/init.d/central-mirror.gradle
+      - name: Set Android SDK path
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: The trial APK workflow runs the required Lint before building or uploading any APK (EAG-007)
+        run: |
+          python3 - <<'PY'
+          import re
+          s = open(".github/workflows/eagle-trial.yml").read()
+          lint = s.find("gradle --no-daemon :app:lintDebug")
+          build = s.find("eagle-trial-emulator.sh")
+          assert lint != -1, "no Lint step in eagle-trial.yml"
+          assert build != -1 and lint < build, "Lint must come before the step that builds the trial APK"
+          step = s[s.rfind("- name:", 0, lint):lint]
+          assert "continue-on-error" not in step and "if:" not in step, "the Lint step must not be skippable"
+          print("eagle-trial.yml: required Lint precedes the APK build")
+          PY
+      - name: JVM unit tests (all)
+        id: unit
+        run: gradle --no-daemon :app:testDebugUnitTest --continue --stacktrace
+      - name: Android Lint, same command as the required gate
+        id: lint
+        run: gradle --no-daemon :app:lintDebug
+      - name: Upload JUnit XML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fix-item3-junit
+          path: app/build/test-results/testDebugUnitTest/
+      - name: Upload Lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fix-item3-lint
+          path: app/build/reports/lint-results-debug.*
+      - name: Outcome
+        if: always()
+        run: echo "unit=${{ steps.unit.outcome }} lint=${{ steps.lint.outcome }}"
