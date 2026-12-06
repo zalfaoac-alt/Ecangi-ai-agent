@@ -15,14 +15,16 @@ import java.security.MessageDigest
  * If interrupted, only an explicit re-selection of the same backup can resume. A stage may be
  * repeated if interruption happened before its checkpoint, so store merge operations must be idempotent.
  */
-internal class MemoryRestoreJournal(private val file: File, private val stageCount: Int = 4) {
+internal class MemoryRestoreJournal(private val file: File, private val stageCount: Int = 4,
+                                    /** C2-AUD-02: this restore keeps a sealed baseline; its checkpoint says so ("B"). */
+                                    private val baselined: Boolean = false) {
     init { require(stageCount in 4..6) }
-    private val header = "EAGLE-RESTORE-" + (stageCount - 3)
+    private val header = "EAGLE-RESTORE-" + (stageCount - 3) + (if (baselined) "B" else "")
     // C2: ledgers and settings became the last stage. A checkpoint written by an earlier version (fewer stages, same
     // order) is still a valid position in the same backup, so every known header is read; the backup fingerprint
     // still decides whether it belongs to this file.
     // A checkpoint written for MORE stages than this restore has (another plan) is refused, never cut short.
-    private val syntax = Regex("""EAGLE-RESTORE-([1-${stageCount - 3}]) ([0-9a-f]{64}) ([0-$stageCount])""")
+    private val syntax = Regex("""EAGLE-RESTORE-([1-${stageCount - 3}])(B?) ([0-9a-f]{64}) ([0-$stageCount])""")
 
     private val staged = File(file.absoluteFile.parentFile, "${file.name}.new")
 
@@ -55,9 +57,9 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
         )
         val record = if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() < 128) syntax.matchEntire(file.readText(Charsets.US_ASCII)) else null
         if (record == null) throw SecureJson.Damaged("The restore checkpoint cannot be read. No stores were changed by this attempt.")
-        if (record.groupValues[2] != fingerprint(backup))
+        if (record.groupValues[3] != fingerprint(backup))
             throw SecureJson.Damaged("An earlier restore is unfinished. Select the same backup file to continue.")
-        return record.groupValues[3].toInt().also { check(it <= record.groupValues[1].toInt() + 3) { "invalid checkpoint" } }
+        return record.groupValues[4].toInt().also { check(it <= record.groupValues[1].toInt() + 3) { "invalid checkpoint" } }
     }
 
     /** Must be called under the same lock used to exclude automatic backups. */
@@ -93,6 +95,16 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
     fun rewind(backup: ByteArray) {
         check(nextStage(backup) == stageCount) { "only a completed, unverified restore is re-applied" }
         checkpoint(fingerprint(backup), 0)
+    }
+
+    /**
+     * Whether the pending checkpoint was written by a restore that keeps a baseline. A checkpoint without the mark comes
+     * from an earlier version (no baseline ever existed); one with it must never be verified without its baseline.
+     */
+    fun baselinedRecord(): Boolean {
+        val text = if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() < 128) file.readText(Charsets.US_ASCII) else ""
+        val record = syntax.matchEntire(text) ?: throw SecureJson.Damaged("The restore checkpoint cannot be read. No stores were changed by this attempt.")
+        return record.groupValues[2] == "B"
     }
 
     /** The verified restore is final: the checkpoint is removed. */

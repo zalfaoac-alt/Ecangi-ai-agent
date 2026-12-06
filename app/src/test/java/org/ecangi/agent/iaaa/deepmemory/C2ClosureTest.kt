@@ -200,4 +200,26 @@ class C2ClosureTest {
         // The valid fixture itself passes.
         MemoryRestoreInput.parse(backup)
     }
+
+    // ---- C2-AUD-02 boundary: a baselined checkpoint is never verified without its baseline ----------------
+
+    @Test fun aBaselinedCheckpointSaysSoAndALegacyOneDoesNot() = runBlocking {
+        val bytes = "backup".toByteArray()
+        val fp = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        val marker = f("progress")
+        val stop = listOf<suspend () -> Unit>({}, { error("stop") }, {}, {})
+        assertTrue(runCatching { MemoryRestoreJournal(marker, 4, baselined = true).applyStages(bytes, stop) }.isFailure)
+        assertEquals("EAGLE-RESTORE-1B $fp 1", marker.readText())
+        assertTrue(MemoryRestoreJournal(marker, 4, baselined = true).baselinedRecord())
+        // A legacy checkpoint (written before baselines existed) is recognised as legacy and resumes as legacy.
+        marker.writeText("EAGLE-RESTORE-1 $fp 1")
+        assertFalse(MemoryRestoreJournal(marker, 4, baselined = true).baselinedRecord())
+        val legacy = MemoryRestoreJournal(marker, 4, baselined = false)
+        assertEquals(1, legacy.nextStage(bytes))
+        legacy.applyStages(bytes, listOf({}, {}, {}, {}))
+        assertEquals("EAGLE-RESTORE-1 $fp 4", marker.readText())
+        // An unreadable checkpoint is never taken for a legacy one.
+        marker.writeText("EAGLE-RESTORE-1X $fp 1")
+        assertTrue(damaged { MemoryRestoreJournal(marker, 4, baselined = true).baselinedRecord() })
+    }
 }

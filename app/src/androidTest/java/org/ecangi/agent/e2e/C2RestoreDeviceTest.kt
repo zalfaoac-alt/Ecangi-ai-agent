@@ -172,4 +172,41 @@ class C2RestoreDeviceTest {
         assertTrue("$e", e is SecureJson.Damaged && e.message!!.contains("Nothing on this phone was changed"))
         assertEquals(before, vaultRows()); assertFalse(MemoryBackup.restorePending(ctx)); assertEquals(0, factCount())
     }
+
+    private val journalFile get() = File(ctx.filesDir, "memory-restore-progress")
+    private val baselineFile get() = File(ctx.filesDir, "memory-restore-baseline.enc")
+
+    @Test fun aNewRestoreWhoseBaselineIsLostStaysPendingAndIsNeverCommitted() {
+        val uri = backup(sealed())
+        MemoryBackup.afterStage = { stage -> if (stage == "conversations") throw IllegalStateException("killed") }
+        assertTrue(runCatching { restore(uri) }.exceptionOrNull() is SecureJson.Damaged)
+        MemoryBackup.afterStage = null
+        assertTrue(journalFile.readText().startsWith("EAGLE-RESTORE-3B "))
+        val kept = baselineFile.readBytes()
+        baselineFile.delete()                                                        // the mandatory baseline is lost
+        val e = runCatching { restore(uri) }.exceptionOrNull()
+        assertTrue("$e", e is SecureJson.Damaged && e.message!!.contains("missing"))
+        assertTrue("still pending", MemoryBackup.restorePending(ctx)); assertTrue(SecureJson.restoreHeld)
+        assertTrue(runCatching { SecureJson.write(File(ctx.filesDir, "projects.json"), "[]") }.exceptionOrNull() is SecureJson.Damaged)
+        baselineFile.writeBytes(kept.copyOf(kept.size / 2))                          // or unreadable
+        assertTrue(runCatching { restore(uri) }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue(MemoryBackup.restorePending(ctx))
+        baselineFile.writeBytes(kept)                                                 // with its baseline it completes
+        assertTrue(restore(uri).contains("restored "))
+        assertFalse(MemoryBackup.restorePending(ctx)); assertFalse(SecureJson.restoreHeld)
+    }
+
+    @Test fun aGenuineLegacyCheckpointStillCompletesWithPresenceOnlyVerification() {
+        val uri = backup(sealed())
+        MemoryBackup.afterStage = { stage -> if (stage == "conversations") throw IllegalStateException("killed") }
+        assertTrue(runCatching { restore(uri) }.exceptionOrNull() is SecureJson.Damaged)
+        MemoryBackup.afterStage = null
+        // As written by the earlier version: no "B" mark and no baseline file.
+        journalFile.writeText(journalFile.readText().replaceFirst("EAGLE-RESTORE-3B ", "EAGLE-RESTORE-3 "))
+        baselineFile.delete()
+        val result = restore(uri)
+        assertTrue(result, result.contains("presence only"))
+        assertFalse(MemoryBackup.restorePending(ctx))
+        assertEquals(1, factCount()); assertEquals(1, messageCount())
+    }
 }

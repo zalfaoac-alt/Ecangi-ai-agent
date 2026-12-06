@@ -139,8 +139,8 @@ object MemoryBackup {
         writeVerified(context, tree, key, salt, json)
     }
 
-    private fun restoreJournal(context: Context, stages: Int = 4) =
-        MemoryRestoreJournal(File(context.filesDir, "memory-restore-progress"), stages)
+    private fun restoreJournal(context: Context, stages: Int = 4, baselined: Boolean = false) =
+        MemoryRestoreJournal(File(context.filesDir, "memory-restore-progress"), stages, baselined)
 
     fun restorePending(context: Context): Boolean = restoreJournal(context).pending()
 
@@ -174,7 +174,11 @@ object MemoryBackup {
      * every record is read back before success is reported (C2: verification). Runs under the restore lock.
      */
     private suspend fun applyInput(context: Context, bytes: ByteArray, input: MemoryRestoreInput, decides: Boolean): String {
-        val journal = restoreJournal(context, 4 + (if (input.explicit == null) 0 else 1) + (if (input.extras == null) 0 else 1))
+        val count = 4 + (if (input.explicit == null) 0 else 1) + (if (input.extras == null) 0 else 1)
+        // C2-AUD-02: only a checkpoint written by an earlier version (no "B" mark) may be verified without a baseline.
+        val probe = restoreJournal(context, count, baselined = true)
+        val legacyCheckpoint = probe.pending() && File(context.filesDir, "memory-restore-progress").exists() && !probe.baselinedRecord()
+        val journal = if (legacyCheckpoint) restoreJournal(context, count, baselined = false) else probe
         val at = journal.nextStage(bytes) // reject a different file before accessing or rotating a store
         if (input.empty) return "No memory records to restore."
         val stageCount = 4 + (if (input.explicit == null) 0 else 1) + (if (input.extras == null) 0 else 1)
@@ -224,7 +228,9 @@ object MemoryBackup {
                         "here is replaced or duplicated. Automatic backup is held while any checkpoint remains.", e)
                 }
                 val baseline = runCatching { MemoryRestoreVerification.Baseline.read(baselineFile) }.getOrElse {
-                    throw SecureJson.Damaged("The restore's record of what was here before cannot be read; it is not reported as restored.", it) }
+                    throw SecureJson.Damaged("The restore's record of what was here before cannot be read; it is not reported as restored and stays pending.", it) }
+                if (baseline == null && !legacyCheckpoint) throw SecureJson.Damaged("The restore's record of what was here before is " +
+                    "missing; the result cannot be checked, so it is not reported as restored and stays pending.")
                 val check = MemoryRestoreVerification.verify(input, actual(), baseline)
                 if (check.missing.isNotEmpty()) throw SecureJson.Damaged("Restore could not be verified: missing or different after restoring: " +
                     check.missing.joinToString(", ") + ". It is not reported as restored and stays pending; select the same backup file again.")
