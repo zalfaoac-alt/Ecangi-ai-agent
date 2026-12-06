@@ -38,7 +38,7 @@ class C1VaultDeviceTest {
     private val day = LocalDate.parse("2026-12-01")
 
     @After fun tearDown() {
-        SecureJson.unresolved = emptySet(); SecureJson.setAside = null; SecureJson.recovered = null
+        SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false; SecureJson.setAside = null; SecureJson.recovered = null
         SecureJson.vault = null; SecureJson.unavailableRoot = null   // install() only runs when nothing is installed
         VaultInstaller.install(ctx)   // the app's own vault and state again
         ctx.deleteDatabase(dbA); ctx.deleteDatabase(dbB); root.deleteRecursively()
@@ -68,6 +68,10 @@ class C1VaultDeviceTest {
         assertTrue(damaged { SecureJson.storedBytes(notes) })
         assertTrue(damaged { SecureJson.write(notes, "[]") })
         assertTrue(SqliteVault.open(ctx, dbB, root).load("sovereign_memory.json")!!.body.contentEquals(paris))
+        // Starting afresh on it starts empty: its records are kept aside, never adopted.
+        VaultInstaller.acceptFreshStart()
+        assertTrue(MemoryStore(notes).load().isEmpty())
+        assertEquals(VaultInstaller.Health.OK, start(dbB)); assertTrue(MemoryStore(notes).load().isEmpty())
         assertEquals(VaultInstaller.Health.DAMAGED, start(dbA))
         VaultInstaller.acceptFreshStart()
         assertEquals("Beirut", MemoryStore(notes).load().single().value)

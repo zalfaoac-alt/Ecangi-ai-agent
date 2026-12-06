@@ -117,6 +117,9 @@ object SecureJson {
         if (name in unresolved) throw Damaged("old memory record $name could not be read into the vault; it is kept as it is")
     }
 
+    /** The open database is not this phone's recorded memory (another identity, or replaced after damage). */
+    @Volatile var vaultForeign: Boolean = false
+
     /** True only inside [VaultInstaller.underOwnerRestore]: the owner's restore may fill lost records. */
     @Volatile var restoring: Boolean = false
 

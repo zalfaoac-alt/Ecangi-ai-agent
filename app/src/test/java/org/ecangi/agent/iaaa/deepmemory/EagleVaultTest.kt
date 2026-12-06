@@ -54,7 +54,7 @@ class EagleVaultTest {
         vault = InMemoryVault(root); SecureJson.vault = vault
     }
 
-    @After fun tearDown() { SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0; SecureJson.setAside = null; SecureJson.recovered = null; DeviceKey.override = null; root.deleteRecursively() }
+    @After fun tearDown() { SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false; SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0; SecureJson.setAside = null; SecureJson.recovered = null; DeviceKey.override = null; root.deleteRecursively() }
 
     @Test fun routingCoversOnlyTheListedMemoryFilesUnderTheAppDirectory() {
         assertEquals("deepmemory/facts.json", VaultRouting.nameOf(root, File(root, "deepmemory/facts.json")))

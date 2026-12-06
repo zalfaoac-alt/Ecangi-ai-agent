@@ -32,7 +32,11 @@ Signing migration (EAG-001). Device-to-device transfer design beyond the existin
 - Every write (direct or read-modify-write) refuses to replace a record that cannot be opened, sealed or not; the record is set aside and the owner decides. A record still readable through its previous version was recovered and may be written.
 - A restore may fill lost records while it runs, but the damaged state is cleared only after the whole restore succeeded; a failed or partial restore leaves it reported, also after a restart.
 
+- A database that is not this phone's recorded memory (another identity, or replaced after damage) never becomes it with its contents: before the owner starts afresh or restores, its records are set aside (kept, never deleted) and it receives a new identity; the damaged state stays until that decision completes.
+
 ### Restoration requirements recorded for C2 (not started)
+
+- Full restore coverage, checkpoint consistency, partial backup handling and restore concurrency (independent audit, mandatory for C2).
 
 - Restore across stores is staged, not one transaction: define what the owner sees for a restore that stopped between stages (which records are restored, which still lost).
 - Verify restored records against the backup content (counts or hashes) before the damaged state is cleared.

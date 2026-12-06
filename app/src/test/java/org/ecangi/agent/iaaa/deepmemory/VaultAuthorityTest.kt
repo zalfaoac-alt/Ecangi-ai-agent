@@ -24,12 +24,12 @@ class VaultAuthorityTest {
     @Before fun setUp() { DeviceKey.override = { key }; root = Files.createTempDirectory("authority").toFile() }
 
     @After fun tearDown() {
-        SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.restoring = false; SecureJson.vaultDamaged = false
+        SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false; SecureJson.restoring = false; SecureJson.vaultDamaged = false
         SecureJson.acknowledgedAt = 0; SecureJson.setAside = null; DeviceKey.override = null; root.deleteRecursively()
     }
 
     private fun opened(v: EagleVault = InMemoryVault(root), replaced: Boolean = false) = VaultInstaller.Opened(v, replaced)
-    private fun reset() { SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.restoring = false; SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0 }
+    private fun reset() { SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false; SecureJson.restoring = false; SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0 }
     private val notes get() = File(root, "sovereign_memory.json")
 
     @Test fun aFirstStartMigratesAndRecordsTheVaultAsTheAuthority() {

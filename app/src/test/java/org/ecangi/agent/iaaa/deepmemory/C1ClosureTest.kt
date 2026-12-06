@@ -27,7 +27,7 @@ class C1ClosureTest {
 
     @After fun tearDown() {
         SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0
-        SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.restoring = false; SecureJson.setAside = null; SecureJson.recovered = null
+        SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false; SecureJson.restoring = false; SecureJson.setAside = null; SecureJson.recovered = null
         DeviceKey.override = null; root.deleteRecursively()
     }
 

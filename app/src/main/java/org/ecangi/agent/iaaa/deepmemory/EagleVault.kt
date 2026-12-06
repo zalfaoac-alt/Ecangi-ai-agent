@@ -265,6 +265,7 @@ object VaultInstaller {
             state.vaultId != null -> mark != state.vaultId
             else -> mark == null && VaultRouting.ROUTED.none { runCatching { vault.load(it) }.getOrNull() != null }
         }
+        SecureJson.vaultForeign = (opened.replacedDamaged || notTheAuthority) && authority
         if ((opened.replacedDamaged || notTheAuthority) && authority && !state.damaged) { state = state.copy(damaged = true); VaultState.write(root, state) }
         SecureJson.vaultDamaged = state.damaged
         val keyReady = !DeviceKey.lost && DeviceKey.get() != null
@@ -291,10 +292,28 @@ object VaultInstaller {
     }
 
     /**
+     * Final C1 check: a database that is not this phone's recorded memory never becomes it with its contents. Before the
+     * owner's fresh start or restore, every record it holds is set aside (kept, never deleted) and it receives a new
+     * identity at once, so a later start does not set aside again what a partial restore wrote. The damaged state stays
+     * until the owner's decision completes.
+     */
+    @Synchronized fun setAsideForeignRecords() {
+        if (!SecureJson.vaultForeign) return
+        val r = root ?: return
+        val v = SecureJson.vault ?: return
+        VaultRouting.ROUTED.filter { v.load(it) != null }.forEach { v.setAside(it, "foreign database: not this phone's memory") }
+        val id = java.util.UUID.randomUUID().toString()
+        v.store(VaultRouting.IDENTITY, id.toByteArray(Charsets.UTF_8))
+        VaultState.write(r, VaultState.read(r).copy(vaultId = id))
+        SecureJson.vaultForeign = false
+    }
+
+    /**
      * The owner restores a backup over lost records. While it runs, lost records count as empty destinations; the
      * damaged state is cleared only after the whole restore succeeded. A failed or partial restore leaves it reported.
      */
     inline fun <T> underOwnerRestore(block: () -> T): T {
+        setAsideForeignRecords()   // a restore fills this phone's memory; it never merges a foreign database's records
         SecureJson.restoring = true
         val result = try { block() } finally { SecureJson.restoring = false }
         acceptFreshStart()
@@ -302,8 +321,10 @@ object VaultInstaller {
     }
 
     /** The owner chose to restore or to start afresh: records set aside until now stop blocking reads. */
-    @Synchronized fun acceptFreshStart(now: Long = System.currentTimeMillis()) {
+    @Synchronized fun acceptFreshStart(requested: Long = System.currentTimeMillis()) {
         val r = root ?: return
+        setAsideForeignRecords()   // "start afresh" starts empty; it never adopts a foreign database's records
+        val now = maxOf(requested, System.currentTimeMillis())
         var state = VaultState.read(r).copy(damaged = false, acknowledgedAt = now)
         // C1-AUD-05: an old record the migration could not read is given up by the owner: kept, sealed, never deleted
         // (".unreadable-…"); the migration then completes at the next start.
