@@ -21,6 +21,8 @@ on:
       - "app/src/main/java/org/ecangi/agent/iaaa/BackgroundTaskController.kt"
       - "app/src/androidTest/java/org/ecangi/agent/e2e/ChatEndToEndTest.kt"
       - "app/src/androidTest/java/org/ecangi/agent/e2e/ChatNavigationAcceptanceTest.kt"
+      - "app/src/androidTest/java/org/ecangi/agent/e2e/ApprovalTraceAcceptanceTest.kt"
+      - "app/src/androidTest/java/org/ecangi/agent/e2e/ApprovalTouchEvidence.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/ApprovalVoiceNotice.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/TtsManager.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/VoiceConversation.kt"

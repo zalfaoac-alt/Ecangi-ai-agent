@@ -78,8 +78,11 @@ class ApprovalTraceAcceptanceTest : InstrumentationBase() {
             }
         }
         ModelProviderFactory.modelOverride = { provider }
+        val touches = ApprovalTouchEvidence()
         try {
+            compose.activityRule.scenario.onActivity { touches.attach(it.window) }
             compose.onNodeWithText("Message Eagle...").performTextInput(prompt)
+            touches.markSend()
             compose.onNodeWithContentDescription("Send").performClick()
             if (background) {
                 runBlocking { withTimeout(45_000) { providerEntered.await() } }
@@ -126,6 +129,11 @@ class ApprovalTraceAcceptanceTest : InstrumentationBase() {
                     "providerEntered=${providerEntered.isCompleted} editorHasPrompt=$editor nonEditorPromptNodes=$bubble " +
                     "fileExists=${output.exists()}")
             }
+            Log.e("EagleApprovalProbe", touches.summary())
+            runCatching {
+                val send = compose.onNodeWithContentDescription("Send").fetchSemanticsNode()
+                Log.e("EagleApprovalProbe", "send node at failure: boundsInRoot=${send.boundsInRoot}")
+            }
             throw failure
         } finally {
             allowToolProposal.cancel()
@@ -133,6 +141,7 @@ class ApprovalTraceAcceptanceTest : InstrumentationBase() {
                 "modelCalls=${modelCalls.get()} dialogSeen=$dialogSeen " +
                 "phases=${phases().map { it.phase.name }}")
             if (stopped) runCatching { compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED) }
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { touches.detach() }
             output.delete()
         }
     }
