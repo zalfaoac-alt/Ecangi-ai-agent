@@ -126,12 +126,19 @@ private fun annotated(laid: LaidText, colors: InlineColors, clickable: Set<Int>,
 
 /** Draws the Markdown subset: headings, paragraphs, lists, tables, code, rules, inline [n] and flags. */
 @Composable
-internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), onCite: (Int) -> Unit = {}) {
+internal fun RichMarkdown(markdown: String) {
+    RenderMarkdown(markdown, emptySet(), allowStatusFlags = false) {}
+}
+
+@Composable
+private fun RenderMarkdown(markdown: String, clickable: Set<Int>, allowStatusFlags: Boolean, onCite: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val colors = InlineColors(scheme.primary, scheme.error, scheme.onSurfaceVariant, scheme.surfaceVariant)
     val unverified = stringResource(R.string.label_not_verified)
     val derived = stringResource(R.string.label_derived)
-    val blocks = remember(markdown) { MarkdownLite.parse(markdown) }
+    val blocks = remember(markdown, allowStatusFlags) {
+        if (allowStatusFlags) MarkdownLite.parse(markdown) else MarkdownLite.parseUntrusted(markdown)
+    }
     val text: (List<MarkdownLite.Inline>) -> AnnotatedString = { annotated(layoutInlines(it, unverified, derived), colors, clickable, onCite) }
     val body = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface)
     // Arabic answers read right to left: alignment, list bullets and table columns follow.
@@ -206,7 +213,9 @@ internal fun CitedAnswerView(cited: CitedAnswerVerifier.Result, urls: Map<String
     }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column {
-        RichMarkdown(markdown, cited.validCitations.keys) { n -> open = groups.firstOrNull { n in it.numbers } }
+        RenderMarkdown(markdown, cited.validCitations.keys, allowStatusFlags = research && cited.answer.isNotBlank()) { n ->
+            open = groups.firstOrNull { n in it.numbers }
+        }
         val label = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Content)
         if (!research) Text(stringResource(R.string.label_general_answer), color = muted, style = label)
         else {

@@ -3,7 +3,7 @@ package org.ecangi.agent.iaaa.cite
 /** Places a status flag right after every UNVERIFIED or DERIVED statement, ready for MarkdownLite. */
 object AnswerAnnotator {
     fun annotate(result: CitedAnswerVerifier.Result): String {
-        val text = result.answer.replace("\r\n", "\n")
+        val text = MarkdownLite.withoutStatusFlags(result.answer.replace("\r\n", "\n"))
         if (text.isBlank()) return text
         val inserts = mutableListOf<Triple<Int, Char, Boolean>>()
         var cursor = 0
@@ -14,13 +14,14 @@ object AnswerAnnotator {
                 CitedAnswerVerifier.Status.DERIVED -> MarkdownLite.FLAG_DERIVED
                 else -> null
             }
-            val at = text.indexOf(seg.text, cursor)
+            val segment = MarkdownLite.withoutStatusFlags(seg.text)
+            val at = if (segment.isBlank()) -1 else text.indexOf(segment, cursor)
             if (at < 0) { if (flag == MarkdownLite.FLAG_UNVERIFIED) missed = true; continue }
-            cursor = at + seg.text.length
+            cursor = at + segment.length
             if (flag == null) continue
             // In a table row the flag goes in the first cell (the row's name), so it is seen without scrolling.
-            val row = seg.text.startsWith("|") && seg.text.endsWith("|") && seg.text.length > 1
-            inserts += if (row) Triple(at + seg.text.indexOf('|', 1), flag, true) else Triple(cursor, flag, false)
+            val row = segment.startsWith("|") && segment.endsWith("|") && segment.length > 1
+            inserts += if (row) Triple(at + segment.indexOf('|', 1), flag, true) else Triple(cursor, flag, false)
         }
         val out = StringBuilder(text)
         inserts.sortedByDescending { it.first }.forEach { (pos, flag, row) -> out.insert(pos, if (row) "$flag " else " $flag") }

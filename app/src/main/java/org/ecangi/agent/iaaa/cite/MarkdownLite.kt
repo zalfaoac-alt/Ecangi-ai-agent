@@ -32,6 +32,12 @@ object MarkdownLite {
     private val RULE = Regex("^\\s*(?:-{3,}|\\*{3,}|_{3,})\\s*$")
     private val TABLE_SEPARATOR = Regex("^\\s*\\|?\\s*:?-{2,}:?\\s*(?:\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$")
 
+    /** Only app-produced annotation may use these private-use status sentinels. */
+    internal fun withoutStatusFlags(text: String): String =
+        text.filterNot { it == FLAG_UNVERIFIED || it == FLAG_DERIVED }
+
+    fun parseUntrusted(markdown: String): List<Block> = parse(withoutStatusFlags(markdown))
+
     fun parse(markdown: String): List<Block> {
         val lines = markdown.replace("\r\n", "\n").split('\n')
         val blocks = mutableListOf<Block>()

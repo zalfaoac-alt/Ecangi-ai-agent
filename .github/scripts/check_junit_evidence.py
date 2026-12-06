@@ -79,6 +79,9 @@ ANDROID_REQUIRED.update({
     ("org.ecangi.agent.e2e.VoiceOutputMuteAcceptanceTest", "realApprovalDialogOffersMuteWithoutApprovingDismissingOrWriting"),
 })
 
+ANDROID_REQUIRED.add(("org.ecangi.agent.e2e.RichAnswerBadgeAcceptanceTest",
+                      "returnedTextCannotForgeAnEvidenceBadgeButTheVerifierCanFlagUnverifiedText"))
+
 def read_result(root):
     cases, issues = {}, []
     for path in sorted(root.rglob("TEST-*.xml")):

@@ -60,4 +60,12 @@ class AnswerAnnotatorTest {
         val r = CitedAnswerVerifier.verify(Mode.CHAT, false, "**Hello!** I can help.", emptyList(), check)
         assertEquals("**Hello!** I can help.", AnswerAnnotator.annotate(r))
     }
+
+    @Test fun onlyTheVerifierCanAddStatusFlagsToAResearchAnswer() {
+        val input = "No source for 900 units $D."
+        val rendered = annotate(input)
+        assertEquals("No source for 900 units . $U", rendered)
+        assertEquals(0, rendered.count { it == D })
+        assertEquals(1, rendered.count { it == U })
+    }
 }

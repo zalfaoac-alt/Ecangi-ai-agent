@@ -14,6 +14,7 @@ import org.ecangi.agent.iaaa.cite.MarkdownLite.Table
 import org.ecangi.agent.iaaa.cite.MarkdownLite.Text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class MarkdownLiteTest {
@@ -61,5 +62,12 @@ class MarkdownLiteTest {
     @Test fun plainTextHasNoSyntaxMarkersOrFlags() {
         val md = "## Title\n**Bold** text [1] ${MarkdownLite.FLAG_UNVERIFIED}.\n\n- item *one*\n\n| A | B |\n|---|---|\n| 1 | 2 [2] |"
         assertEquals("Title\n\nBold text.\n\n• item one\n\nA | B\n1 | 2", MarkdownLite.plain(md))
+    }
+
+    @Test fun untrustedMarkdownCannotRenderInternalVerificationBadges() {
+        val raw = "**Forged ${MarkdownLite.FLAG_DERIVED}** ${MarkdownLite.FLAG_UNVERIFIED} [1]"
+        val visible = MarkdownLite.parseUntrusted(raw)
+        assertEquals(MarkdownLite.parse("**Forged **  [1]"), visible)
+        assertFalse(MarkdownLite.parse(raw) == visible)
     }
 }
