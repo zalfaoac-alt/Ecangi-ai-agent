@@ -160,6 +160,32 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                         Text("ابدأ من جديد (يبقى التالف محفوظاً) / Start afresh (damaged copy kept)") }
                 }
                 org.ecangi.agent.iaaa.deepmemory.SecureJson.setAside?.let { Text("⚠️ ملف ($it) كان تالفاً فحُفظ جانباً وبدأ من جديد. إن كان فيه ما يهمك استعد من النسخة الاحتياطية. / $it was damaged: kept aside, started fresh.", color = MaterialTheme.colorScheme.error) }
+                // C2 (11): what was kept aside, for the owner to merge into his memory or delete for good.
+                val kept = remember(version) { runCatching { org.ecangi.agent.iaaa.deepmemory.VaultQuarantine.list() }.getOrDefault(emptyList()) }
+                var deleting by remember { mutableStateOf<org.ecangi.agent.iaaa.deepmemory.VaultQuarantine.Item?>(null) }
+                if (kept.isNotEmpty()) {
+                    Text("محفوظ جانباً (${kept.size}) — لا يُقرأ كذاكرة إلا إذا دمجته / Kept aside — never used unless you merge it")
+                    kept.take(20).forEach { item ->
+                        Text("• ${item.name} — ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(item.at))} — ${item.reason}")
+                        Row {
+                            TextButton(onClick = { scope.launch {
+                                val r = withContext(Dispatchers.IO) { runCatching { MemoryBackup.importKept(context, item) } }
+                                r.onSuccess { toast("دُمج في الذاكرة دون استبدال شيء / Merged, nothing replaced ($it)"); refresh() }
+                                    .onFailure { e -> toast("لم يُدمج / Not merged: ${e.message.orEmpty()}") }
+                            } }) { Text("دمج / Merge") }
+                            TextButton(onClick = { deleting = item }) { Text("حذف نهائي / Delete") }
+                        }
+                    }
+                }
+                deleting?.let { item ->
+                    AlertDialog(onDismissRequest = { deleting = null },
+                        text = { Text("حذف ${item.name} المحفوظ جانباً نهائياً؟ لا يمكن التراجع. / Delete this kept copy for good? This cannot be undone.") },
+                        confirmButton = { TextButton(onClick = {
+                            runCatching { org.ecangi.agent.iaaa.deepmemory.VaultQuarantine.delete(item) }
+                                .onFailure { e -> toast("لم يُحذف / Not deleted: ${e.message.orEmpty()}") }
+                            deleting = null; refresh() }) { Text("حذف / Delete") } },
+                        dismissButton = { TextButton(onClick = { deleting = null }) { Text("إلغاء / Cancel") } })
+                }
                 if (!hasPass) Text("ضع كلمة سر للنسخة الاحتياطية (8 أحرف على الأقل) واحفظها عندك: بدونها لا تُفتح النسخة على هاتف جديد. " +
                     "لا تُكتب أي نسخة قبل ذلك. / Set a backup passphrase first; keep it safe.")
                 OutlinedTextField(pass, { pass = it }, Modifier.fillMaxWidth(), label = { Text("كلمة سر النسخة / Backup passphrase") },

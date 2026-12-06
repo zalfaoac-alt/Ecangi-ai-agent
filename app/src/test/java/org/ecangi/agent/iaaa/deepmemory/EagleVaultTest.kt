@@ -36,7 +36,18 @@ class InMemoryVault(override val root: File) : EagleVault {
         docs[name]?.let { keptDamaged += name to it.body }
         docs[name] = EagleVault.Row(body, lastGood)
     }
-    override fun setAside(name: String, reason: String) { if (docs.remove(name) != null) aside += name to System.currentTimeMillis() }
+    val asideKept = mutableListOf<EagleVault.Aside>()
+    private val asideBodies = HashMap<Long, ByteArray>()
+    override fun setAside(name: String, reason: String) {
+        val row = docs.remove(name) ?: return
+        val now = System.currentTimeMillis()
+        aside += name to now
+        val id = (asideKept.maxOfOrNull { it.id } ?: 0) + 1
+        asideKept += EagleVault.Aside(id, name, now, reason); asideBodies[id] = row.body
+    }
+    override fun asideRows() = asideKept.sortedByDescending { it.at }
+    override fun asideBody(id: Long) = asideBodies[id]
+    override fun dropAside(id: Long) { asideKept.removeAll { it.id == id }; asideBodies.remove(id) }
     override fun lastAsideAt(name: String) = aside.filter { it.first == name }.maxOfOrNull { it.second }
     override fun names() = docs.keys.toSet()
     override fun remove(name: String) { docs.remove(name) }

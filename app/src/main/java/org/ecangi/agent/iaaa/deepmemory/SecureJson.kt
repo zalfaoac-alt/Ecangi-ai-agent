@@ -112,7 +112,7 @@ object SecureJson {
      * (or was replaced after damage), and for an old record the migration could not read. Only the owner's restore passes.
      */
     private fun refuseIfUntrusted(name: String) {
-        if (restoring) return
+        if (restoreCaller()) return
         if (vaultDamaged) throw Damaged("this memory database is not the recorded one or was replaced after damage; restore or start afresh")
         if (name in unresolved) throw Damaged("old memory record $name could not be read into the vault; it is kept as it is")
     }
@@ -123,8 +123,16 @@ object SecureJson {
     /** True only inside [VaultInstaller.underOwnerRestore]: the owner's restore may fill lost records. */
     @Volatile var restoring: Boolean = false
 
+    /**
+     * C2 (concurrency): only the restore itself may use the restore window. It runs with this set on its own thread or
+     * coroutine (see [VaultInstaller.underOwnerRestore] and MemoryBackup's coroutine element); any other writer during
+     * the window is refused, so nothing is written alongside a restore and nothing bypasses the C1 rules.
+     */
+    val restoreWriter: ThreadLocal<Boolean> = ThreadLocal()
+    fun restoreCaller(): Boolean = restoring && restoreWriter.get() == true
+
     /** Whether the owner has decided about [file]'s set-aside record (accepted a fresh start, or is restoring now). */
-    fun decided(file: File): Boolean = restoring || (lastAsideAt(file) ?: 0) <= acknowledgedAt
+    fun decided(file: File): Boolean = restoreCaller() || (lastAsideAt(file) ?: 0) <= acknowledgedAt
 
     /** The vault is the only authority (migration done): an old file that reappears is never read as memory. */
     @Volatile var vaultAuthority: Boolean = false
@@ -139,7 +147,7 @@ object SecureJson {
      * or the record set aside - and that the owner has not yet decided about is neither "absent" nor "empty".
      */
     private fun lost(name: String, v: EagleVault): Boolean =
-        !restoring && v.load(name) == null && (vaultDamaged || (v.lastAsideAt(name) ?: 0) > acknowledgedAt)
+        !restoreCaller() && v.load(name) == null && (vaultDamaged || (v.lastAsideAt(name) ?: 0) > acknowledgedAt)
 
     private fun refuseIfLost(name: String, v: EagleVault) {
         if (!lost(name, v)) return
@@ -182,7 +190,7 @@ object SecureJson {
         unavailableRoot?.let { r -> if (VaultRouting.nameOf(r, file) != null) return true }
         route(file)?.let { name ->
             val v = checkNotNull(vault)
-            if (!restoring && (vaultDamaged || name in unresolved)) return true
+            if (!restoreCaller() && (vaultDamaged || name in unresolved)) return true
             if (v.load(name) != null || lost(name, v)) return true
             if (vaultAuthority) return false
         }
@@ -228,6 +236,7 @@ object SecureJson {
     private fun storeRow(name: String, file: File, sealed: () -> ByteArray) {
         val v = checkNotNull(vault)
         if (DeviceKey.lost) throw Damaged("the phone's memory key is gone: restore from the passphrase backup")
+        if (restoring && !restoreCaller()) throw Damaged("a restore is in progress; nothing was written alongside it")
         refuseIfUntrusted(name)
         refuseIfLost(name, v)   // writing now would silently replace what was lost; the owner decides first
         var lastGood: ByteArray? = null

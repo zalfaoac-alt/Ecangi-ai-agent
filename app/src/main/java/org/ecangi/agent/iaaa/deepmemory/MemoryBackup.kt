@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.asContextElement
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.ecangi.agent.iaaa.MemoryProvider
@@ -146,55 +147,93 @@ object MemoryBackup {
     internal inline fun <T> stableLocalMemory(context: Context, fallback: T, block: () -> T): T =
         restoreAccess.localOr({ restorePending(context) }, fallback, block)
 
+    /** Test hook (C2 fault injection): runs after a stage wrote its store and before its checkpoint is recorded. */
+    @androidx.annotation.VisibleForTesting @Volatile internal var afterStage: (suspend (String) -> Unit)? = null
+
     /** Restores a backup file into this phone, keeping everything already here. */
-    suspend fun restore(context: Context, file: Uri, pass: CharArray? = null): String = storageLock.withLock {
-        restoreAccess.exclusive {
-            val bytes = context.contentResolver.openInputStream(file)?.use(MemoryBackupSlots::boundedRead) ?: error("cannot read")
-            val input = MemoryRestoreInput.parse(openBytes(bytes, pass))
-            require(input.explicit == null || MemoryCrypto.isBackup(bytes)) { "Explicit notes require an encrypted Eagle backup" }
-            val journal = restoreJournal(context, if (input.explicit == null) 4 else 5)
-            journal.nextStage(bytes) // reject a different file before accessing or rotating a store
-            if (input.empty) return@exclusive "No memory records to restore."
-            DeviceKey.init(context)
-            if (DeviceKey.get() == null) throw SecureJson.Damaged(
-                if (DeviceKey.lost) "The device key was lost. Use a clean destination profile; no existing stores were replaced."
-                else "The device key is unavailable. Unlock the current profile and try again; no existing stores were replaced."
-            )
+    suspend fun restore(context: Context, file: Uri, pass: CharArray? = null): String = try {
+        storageLock.withLock {
+            restoreAccess.exclusive {
+                val bytes = context.contentResolver.openInputStream(file)?.use(MemoryBackupSlots::boundedRead) ?: error("cannot read")
+                // C2 (5): a wrong passphrase, a truncated or altered file, malformed JSON, another format or a newer
+                // version is refused here, before any store, key or checkpoint is touched.
+                val input = try { MemoryRestoreInput.parse(openBytes(bytes, pass)) } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { throw SecureJson.Damaged("This backup cannot be used (wrong passphrase, damaged, incomplete or " +
+                        "from an unsupported version). Nothing on this phone was changed.", e) }
+                require(input.explicit == null || MemoryCrypto.isBackup(bytes)) { "Explicit notes require an encrypted Eagle backup" }
+                applyInput(context, bytes, input, decides = true)
+            }
+        }
+    } finally { pass?.fill('\u0000') }   // C2 (9): the passphrase does not stay in memory
+
+    /**
+     * Every stage is checkpointed in the journal, ledgers and settings included (C2: one consistent, resumable restore);
+     * every record is read back before success is reported (C2: verification). Runs under the restore lock.
+     */
+    private suspend fun applyInput(context: Context, bytes: ByteArray, input: MemoryRestoreInput, decides: Boolean): String {
+        val journal = restoreJournal(context, 4 + (if (input.explicit == null) 0 else 1) + (if (input.extras == null) 0 else 1))
+        journal.nextStage(bytes) // reject a different file before accessing or rotating a store
+        if (input.empty) return "No memory records to restore."
+        DeviceKey.init(context)
+        if (DeviceKey.get() == null) throw SecureJson.Damaged(
+            if (DeviceKey.lost) "The device key was lost. Use a clean destination profile; no existing stores were replaced."
+            else "The device key is unavailable. Unlock the current profile and try again; no existing stores were replaced."
+        )
+        // Only this coroutine may write during the restore window (C2 concurrency), on whatever thread it resumes.
+        return kotlinx.coroutines.withContext(SecureJson.restoreWriter.asContextElement(true)) {
             // Choosing to restore is the owner's decision about records set aside, but the damaged state is cleared only
-            // once the whole restore succeeded (C1): a failed or partial restore leaves it reported.
-            VaultInstaller.underOwnerRestore {
-            MemoryRestoreDestination.verify(context.filesDir)
-            val explicit = input.explicit?.let { explicitMemory(context).also { memory -> memory.snapshotForBackup() } }
-            val summaryStore = DeepMemory.summaries(context)
-            val projectStore = org.ecangi.agent.iaaa.projects.ProjectTools.store(context)
-            var step = "checkpoint"
-            var facts = 0
-            var conversations = 0
-            var projects = 0
-            try {
-                val stages = mutableListOf<suspend () -> Unit>(
-                    { step = "facts"; facts = DeepMemory.facts(context).mergeFrom(input.facts) },
-                    { step = "summaries"; summaryStore.mergeFrom(input.summaries); Unit },
-                    { step = "conversations"; val (before, after) = ChatHistoryManager.update(context) { mine -> mergeSessions(mine, input.sessions) }
-                        conversations = after - before },
-                    { step = "projects"; projects = projectStore.mergeFrom(input.projects) }
-                )
-                input.explicit?.let { notes -> stages += { step = "explicit notes"; checkNotNull(explicit).mergeBackup(notes) } }
-                val resumed = journal.applySuspending(bytes, stages)
-                // EAG-014: additive and idempotent, so it runs after the checkpointed stages; selecting the file again re-applies it safely.
-                step = "ledgers and settings"
-                val extra = input.extras?.let { BackupExtras.restore(BackupExtras.Stores.forApp(context), it) }
-                val extraText = extra?.let { ", usage days: ${it.days}, sources: ${it.sources}, improvement events: ${it.events}, decisions: ${it.decisions}, settings: ${it.settings}" } ?: ""
-                if (resumed) "Restore completed. Counts are not reported for a resumed restore."
-                else "facts: $facts, conversations: $conversations, projects: $projects$extraText"
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (step == "ledgers and settings") throw SecureJson.Damaged("Memory was restored; ledgers and settings were not " +
-                    "all added. Select the same backup file again: nothing already here is replaced or duplicated.", e)
-                throw SecureJson.Damaged("Restore did not complete ($step). Select the same backup file to resume. Automatic backup is held while any checkpoint remains.", e)
+            // once the whole restore succeeded and was verified (C1, C2): a failed or partial restore leaves it reported.
+            VaultInstaller.underOwnerRestore(decides) {
+                MemoryRestoreDestination.verify(context.filesDir)
+                val explicit = input.explicit?.let { explicitMemory(context).also { memory -> memory.snapshotForBackup() } }
+                val summaryStore = DeepMemory.summaries(context)
+                val projectStore = org.ecangi.agent.iaaa.projects.ProjectTools.store(context)
+                val extrasStores = BackupExtras.Stores.forApp(context)
+                var step = "checkpoint"
+                var facts = 0
+                var conversations = 0
+                var projects = 0
+                var extra: BackupExtras.Counts? = null
+                val resumed = try {
+                    val stages = mutableListOf<suspend () -> Unit>(
+                        { step = "facts"; facts = DeepMemory.facts(context).mergeFrom(input.facts); afterStage?.invoke(step) },
+                        { step = "summaries"; summaryStore.mergeFrom(input.summaries); afterStage?.invoke(step) },
+                        { step = "conversations"; val (before, after) = ChatHistoryManager.update(context) { mine -> mergeSessions(mine, input.sessions) }
+                            conversations = after - before; afterStage?.invoke(step) },
+                        { step = "projects"; projects = projectStore.mergeFrom(input.projects); afterStage?.invoke(step) }
+                    )
+                    input.explicit?.let { notes -> stages += { step = "explicit notes"; checkNotNull(explicit).mergeBackup(notes); afterStage?.invoke(step) } }
+                    input.extras?.let { parsed -> stages += { step = "ledgers and settings"; extra = BackupExtras.restore(extrasStores, parsed); afterStage?.invoke(step) } }
+                    journal.applySuspending(bytes, stages)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw SecureJson.Damaged("Restore did not complete ($step). Select the same backup file to resume: nothing already " +
+                        "here is replaced or duplicated. Automatic backup is held while any checkpoint remains.", e)
+                }
+                val missing = MemoryRestoreVerification.missing(input, MemoryRestoreVerification.Actual(
+                    DeepMemory.facts(context), summaryStore.toJson(), ChatHistoryManager.loadSessions(context), projectStore.all(),
+                    explicit?.snapshotForBackup(), extrasStores.takeIf { input.extras != null }))
+                if (missing.isNotEmpty()) throw SecureJson.Damaged("Restore could not be verified: not found after restoring: " +
+                    missing.joinToString(", ") + ". It is not reported as restored; select the same backup file again.")
+                val absent = MemoryRestoreVerification.notInBackup(input)
+                val note = if (absent.isEmpty()) "" else " Not in this backup: " + absent.joinToString("; ") + "."
+                val counts = extra?.let { ", usage days: ${it.days}, sources: ${it.sources}, improvement events: ${it.events}, decisions: ${it.decisions}, settings: ${it.settings}" } ?: ""
+                (if (resumed) "Restore completed and verified. Counts are not reported for a resumed restore."
+                else "Restore verified. facts: $facts, conversations: $conversations, projects: $projects$counts") + note
             }
-            }
+        }
+    }
+
+    /**
+     * C2 (11): the owner merges a kept record (set aside, conflict or unreadable copy) into his memory through the same
+     * checkpointed, verified restore path. Nothing here is replaced; the kept copy stays until he deletes it.
+     */
+    suspend fun importKept(context: Context, item: VaultQuarantine.Item): String = storageLock.withLock {
+        restoreAccess.exclusive {
+            val json = VaultQuarantine.asBackup(item, VaultQuarantine.text(item))
+            val bytes = json.toByteArray(Charsets.UTF_8)
+            applyInput(context, bytes, MemoryRestoreInput.parse(json), decides = false)
         }
     }
 

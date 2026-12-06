@@ -16,9 +16,12 @@ import java.security.MessageDigest
  * repeated if interruption happened before its checkpoint, so store merge operations must be idempotent.
  */
 internal class MemoryRestoreJournal(private val file: File, private val stageCount: Int = 4) {
-    init { require(stageCount == 4 || stageCount == 5) }
-    private val header = if (stageCount == 4) "EAGLE-RESTORE-1" else "EAGLE-RESTORE-2"
-    private val syntax = Regex("""$header ([0-9a-f]{64}) ([0-$stageCount])""")
+    init { require(stageCount in 4..6) }
+    private val header = "EAGLE-RESTORE-" + (stageCount - 3)
+    // C2: ledgers and settings became the last stage. A checkpoint written by an earlier version (fewer stages, same
+    // order) is still a valid position in the same backup, so every known header is read; the backup fingerprint
+    // still decides whether it belongs to this file.
+    private val syntax = Regex("""EAGLE-RESTORE-[123] ([0-9a-f]{64}) ([0-$stageCount])""")
 
     private val staged = File(file.absoluteFile.parentFile, "${file.name}.new")
 

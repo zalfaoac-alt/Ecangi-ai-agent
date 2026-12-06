@@ -185,6 +185,9 @@ class FactStore(private val file: File) {
     }
 
     /** Checks that the store has a readable snapshot; each write checks the key and file independently. */
+    /** C2 verification: the restore placed [text] here, under its own id or as the same fact already known. */
+    @Synchronized internal fun holds(id: String, text: String): Boolean = load().any { it.id == id || same(it.text, text) }
+
     @Synchronized fun healthy(): Boolean { load(); return damaged == null && facts != null }
 
     companion object {

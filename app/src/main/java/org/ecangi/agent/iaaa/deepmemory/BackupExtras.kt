@@ -73,7 +73,9 @@ object BackupExtras {
 
     data class Parsed(
         val usage: Map<LocalDate, UsageLedger.Day>, val sources: List<SourceLedger.Entry>, val events: List<FailureLog.Event>,
-        val decisions: Map<String, ImprovementProposals.Status>, val settings: List<Pair<Setting, Any>>
+        val decisions: Map<String, ImprovementProposals.Status>, val settings: List<Pair<Setting, Any>>,
+        /** The source ledger could not be read when this backup was made: its section is absent, not empty. */
+        val sourcesMissing: Boolean = false
     ) {
         val empty get() = usage.isEmpty() && sources.isEmpty() && events.isEmpty() && decisions.isEmpty() && settings.isEmpty()
     }
@@ -143,7 +145,7 @@ object BackupExtras {
             require(valid(set, v)) { "invalid value for setting ${set.store}/${set.key}" }
             set to v
         }
-        return Parsed(usage, sources, events, decisions, settings)
+        return Parsed(usage, sources, events, decisions, settings, root.optBoolean("sources_unreadable"))
     }
 
     private fun rows(root: JSONObject, key: String): List<JSONObject> =

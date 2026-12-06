@@ -10,6 +10,7 @@ import java.io.File
  */
 interface EagleVault {
     class Row(val body: ByteArray, val prev: ByteArray?)
+    class Aside(val id: Long, val name: String, val at: Long, val reason: String)
 
     /** The app directory whose memory files are served by this vault. */
     val root: File
@@ -24,6 +25,12 @@ interface EagleVault {
      * C1-AUD-06: in ONE transaction, keeps the damaged current body aside (never deleted) and stores [body] with
      * [lastGood] as its previous version, so the last good version is never replaced by the damaged one.
      */
+    /** C2 (11): what was set aside, for the owner to review (newest first). */
+    fun asideRows(): List<EagleVault.Aside>
+    fun asideBody(id: Long): ByteArray?
+    /** The owner's explicit choice only: removes one kept row for good. */
+    fun dropAside(id: Long)
+
     fun replaceDamaged(name: String, body: ByteArray, lastGood: ByteArray)
 
     fun setAside(name: String, reason: String)
@@ -160,6 +167,16 @@ class SqliteVault private constructor(override val root: File, private val db: a
             "vault write failed for $name"
         }
     }
+
+    override fun asideRows(): List<EagleVault.Aside> =
+        db.rawQuery("SELECT id, name, at, reason FROM aside ORDER BY at DESC, id DESC", null).use { c ->
+            buildList { while (c.moveToNext()) add(EagleVault.Aside(c.getLong(0), c.getString(1), c.getLong(2), c.getString(3))) }
+        }
+
+    override fun asideBody(id: Long): ByteArray? =
+        db.rawQuery("SELECT body FROM aside WHERE id = ?", arrayOf(id.toString())).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getBlob(0) else null }
+
+    override fun dropAside(id: Long) = inTransaction { db.delete("aside", "id = ?", arrayOf(id.toString())) }
 
     /** Only records set aside for the owner count (a damaged body kept while recovering does not block the record). */
     override fun lastAsideAt(name: String): Long? =
@@ -312,11 +329,14 @@ object VaultInstaller {
      * The owner restores a backup over lost records. While it runs, lost records count as empty destinations; the
      * damaged state is cleared only after the whole restore succeeded. A failed or partial restore leaves it reported.
      */
-    inline fun <T> underOwnerRestore(block: () -> T): T {
+    inline fun <T> underOwnerRestore(decides: Boolean = true, block: () -> T): T {
         setAsideForeignRecords()   // a restore fills this phone's memory; it never merges a foreign database's records
+        val previous = SecureJson.restoreWriter.get()
+        SecureJson.restoreWriter.set(true)
         SecureJson.restoring = true
-        val result = try { block() } finally { SecureJson.restoring = false }
-        acceptFreshStart()
+        val result = try { block() } finally { SecureJson.restoring = false; SecureJson.restoreWriter.set(previous) }
+        // A restore of a whole backup is the owner's decision about what was lost; importing one kept record is not.
+        if (decides) acceptFreshStart()
         return result
     }
 
