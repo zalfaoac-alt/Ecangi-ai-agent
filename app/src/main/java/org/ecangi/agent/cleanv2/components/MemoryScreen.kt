@@ -109,7 +109,7 @@ private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
         loading = true
         error = null
         try {
-            entries = withContext(Dispatchers.IO) { ledger.list() }
+            entries = offMain { ledger.list() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -154,7 +154,7 @@ private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
                     selected = null
                     scope.launch {
                         try {
-                            withContext(Dispatchers.IO) { ledger.delete(entry.sourceId) }
+                            offMain { ledger.delete(entry.sourceId) }
                             reload()
                         } catch (e: CancellationException) {
                             throw e

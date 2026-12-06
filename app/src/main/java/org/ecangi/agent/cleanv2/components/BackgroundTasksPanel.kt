@@ -87,14 +87,14 @@ fun BackgroundTaskInputs(
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     fun refresh() {
-        scope.launch { tasks = withContext(Dispatchers.IO) { controller.all() } }
+        scope.launch { tasks = offMain { controller.all() } }
     }
     LaunchedEffect(controller) {
-        tasks = withContext(Dispatchers.IO) { controller.recoverAbandoned(); controller.all() }
+        tasks = offMain { controller.recoverAbandoned(); controller.all() }
         if (incompleteTasks(tasks).isNotEmpty()) panelOpen = true
         while (isActive) {
             delay(1500)
-            tasks = withContext(Dispatchers.IO) { controller.all() }
+            tasks = offMain { controller.all() }
         }
     }
     var longTasksOpen by remember(approvalDialogOpen) { mutableStateOf(false) }
@@ -110,7 +110,7 @@ fun BackgroundTaskInputs(
         }
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { controller.create(instructions) }
+                offMain { controller.create(instructions) }
                 onInputChange("")
                 panelOpen = true
                 refresh()
@@ -133,15 +133,15 @@ fun BackgroundTaskInputs(
     if (panelOpen) BackgroundTasksPanel(tasks,
         onClose = { panelOpen = false },
         onResume = { id -> scope.launch {
-            withContext(Dispatchers.IO) { controller.resume(id) }; refresh()
+            offMain { controller.resume(id) }; refresh()
         } },
         onStop = { id ->
-            val stopped = withContext(Dispatchers.IO) { controller.stop(id) }
+            val stopped = offMain { controller.stop(id) }
             refresh()
             stopped
         },
         onDelete = { id -> scope.launch {
-            withContext(Dispatchers.IO) { controller.delete(id) }; refresh()
+            offMain { controller.delete(id) }; refresh()
         } },
         onRefresh = { refresh() })
 }

@@ -28,7 +28,7 @@ fun ModulesScreen(onDismiss: () -> Unit) {
 
 @Composable
 internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Unit) {
-    val rows by registry.rows.collectAsState()
+    val rows by registry.rows.collectAsState(context = kotlinx.coroutines.Dispatchers.Main.immediate)
     var confirmId by remember { mutableStateOf<String?>(null) }
     var showAudit by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }

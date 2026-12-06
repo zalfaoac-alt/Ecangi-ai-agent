@@ -83,9 +83,9 @@ fun CleanChatScreen() {
     val memory = remember(context) { MemoryProvider.getOrInit {
         File(context.filesDir, "sovereign_memory.json") } }
     val approvals = remember { SessionToolApproval({ org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) }) { args -> forgetPreview(memory, args) } }
-    val pending by approvals.pending.collectAsState()
+    val pending by approvals.pending.collectAsState(context = kotlinx.coroutines.Dispatchers.Main.immediate)
     val ttsManager = remember(context) { TtsManager(context) }
-    val outputMuted by ttsManager.outputMuted.collectAsState()
+    val outputMuted by ttsManager.outputMuted.collectAsState(context = kotlinx.coroutines.Dispatchers.Main.immediate)
     DisposableEffect(ttsManager) { onDispose { stopController.stopAll(); TemporaryChat.clear(context); ttsManager.shutdown() } }
     var temporaryId by remember { mutableStateOf<String?>(null) }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
@@ -106,12 +106,12 @@ fun CleanChatScreen() {
     LaunchedEffect(Unit) { IncomingShare.shares.collect { share ->  // "Share → Eagle" from another app
         share ?: return@collect; IncomingShare.taken()
         share.text?.let { input = ContinuousRecognizer.append(input, it) }
-        share.file?.let { uri -> val target = currentSessionId; if (!TemporaryChat.saved(target, temporaryId)) { error = TemporaryChat.ATTACHMENTS_UNAVAILABLE; return@collect }; withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }.let { if (target == currentSessionId) { if (it != null) selectedAttachment = it else error = "تعذّر استلام الملف" } } } } }
+        share.file?.let { uri -> val target = currentSessionId; if (!TemporaryChat.saved(target, temporaryId)) { error = TemporaryChat.ATTACHMENTS_UNAVAILABLE; return@collect }; offMain { FilePickerHelper.copyUriToDocuments(context, uri) }.let { if (target == currentSessionId) { if (it != null) selectedAttachment = it else error = "تعذّر استلام الملف" } } } } }
     val fileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null && TemporaryChat.saved(currentSessionId, temporaryId)) scope.launch {
-            val target = currentSessionId; val name = withContext(Dispatchers.IO) {
+            val target = currentSessionId; val name = offMain {
                 FilePickerHelper.copyUriToDocuments(context, uri)
             }
             if (target != currentSessionId) return@launch else if (name != null) selectedAttachment = name
@@ -149,15 +149,15 @@ fun CleanChatScreen() {
         val firstSnapshot = upsertMessages(plan.messages)
         runningJob = scope.launch {
             try {
-                withContext(Dispatchers.IO) {
+                offMain {
                     org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(context); if (!temporary) ChatHistoryManager.saveSessions(context, firstSnapshot)
                 }
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = talk.active, channel = "chat-talk"))?.let { ChatMessage("assistant", it) } ?: run {
-                val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                val response = offMain(Dispatchers.IO + journal + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, approvals, prompt, previous) { if (temporary) prompt else FilePickerHelper.preparePrompt(context, prompt, attachment) }
                 }
-                val reply = withContext(Dispatchers.Default) {
+                val reply = offMain(Dispatchers.Default) {
                     ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() }
                 }
                 check(currentSessionId == sessionId) { "Session changed during request" }
@@ -166,8 +166,8 @@ fun CleanChatScreen() {
                 reply.message }
                 talk.answered(assistant.content, { if (!voiceActive) startVoice() }) { error = readAloudError(ToolLimitEnding.languageOf(prompt)) }
                 val finalSnapshot = upsertMessages(messages + assistant)
-                if (!temporary) withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
-                if (!talk.active && !temporary) scope.launch { withContext(Dispatchers.IO) { org.ecangi.agent.iaaa.screen.ScreenPolicy.stoppable { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) } }
+                if (!temporary) offMain { ChatHistoryManager.saveSessions(context, finalSnapshot) }
+                if (!talk.active && !temporary) scope.launch { offMain { org.ecangi.agent.iaaa.screen.ScreenPolicy.stoppable { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) } }
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {
@@ -237,7 +237,7 @@ fun CleanChatScreen() {
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            liveJournal?.let { journal -> LiveWorkspacePanel(journal.events.collectAsState().value, approvalDialogOpen = pending != null) }
+            liveJournal?.let { journal -> LiveWorkspacePanel(journal.events.collectAsState(context = kotlinx.coroutines.Dispatchers.Main.immediate).value, approvalDialogOpen = pending != null) }
             ChatThreadNavigation(currentSessionId, messages, busy, modifier = Modifier.weight(1f), approvalDialogOpen = pending != null,
                 accessory = { if (!showHome) ApprovedAvatarPortrait(listening = voiceActive, portraitSize = 42.dp, canSwitch = false) },
                 emptyContent = { ChatEmptyState(toggleTalk, { input = it }, voiceActive, talk.active, pending != null, showSavedTasks = TemporaryChat.saved(currentSessionId, temporaryId)) { tile ->

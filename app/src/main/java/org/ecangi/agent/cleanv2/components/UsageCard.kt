@@ -25,12 +25,12 @@ fun UsageCard() {
     var balance by remember { mutableStateOf<String?>(null) }
     Column {
         val counts by produceState<Pair<UsageLedger.Day?, UsageLedger.Day>?>(null) {
-            value = withContext(Dispatchers.IO) { ledger.day(LocalDate.now()) to ledger.month(LocalDate.now()) }
+            value = offMain { ledger.day(LocalDate.now()) to ledger.month(LocalDate.now()) }
         }
         counts?.let { (today, month) -> Text(usageText(today, month, balance), style = MaterialTheme.typography.bodySmall) }
         TextButton(onClick = {
             scope.launch {
-                balance = withContext(Dispatchers.IO) { UsageLedger.balance(GroqKeyStore(context, "deepseek").read()) } ?: "تعذّر / unavailable"
+                balance = offMain { UsageLedger.balance(GroqKeyStore(context, "deepseek").read()) } ?: "تعذّر / unavailable"
             }
         }) { Text("تحديث الرصيد / Check balance") }
     }

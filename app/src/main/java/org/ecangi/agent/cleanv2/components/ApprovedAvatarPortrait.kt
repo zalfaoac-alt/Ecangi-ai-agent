@@ -48,7 +48,7 @@ internal fun ApprovedAvatarPortrait(modifier: Modifier = Modifier, listening: Bo
     }
     var avatars by remember(context) { mutableStateOf(emptyMap<ApprovedPortrait, Bitmap>()) }
     LaunchedEffect(context) {
-        avatars = withContext(Dispatchers.IO) {
+        avatars = offMain {
             ApprovedPortrait.entries.mapNotNull { choice -> loadPortrait(context, choice)?.let { choice to it } }.toMap()
         }
     }

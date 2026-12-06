@@ -68,13 +68,13 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) runCatching { MemoryBackup.setFolder(context, uri); folder = uri.toString() }
-            .onSuccess { scope.launch { val ok = withContext(Dispatchers.IO) { runCatching { MemoryBackup.autoBackup(context) }.getOrDefault(false) }
+            .onSuccess { scope.launch { val ok = offMain { runCatching { MemoryBackup.autoBackup(context) }.getOrDefault(false) }
                 toast(if (ok) "تم الحفظ / Saved" else "اختير المجلد؛ ضع كلمة سر للنسخة / Folder set; now set a passphrase") } }
             .onFailure { toast("تعذّر اختيار المجلد / Folder failed") }
     }
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { MemoryBackup.restore(context, uri, pass.toCharArray().takeIf { it.isNotEmpty() }) } }
+            val result = offMain { runCatching { MemoryBackup.restore(context, uri, pass.toCharArray().takeIf { it.isNotEmpty() }) } }
             restorePending = MemoryBackup.restorePending(context)
             result.onSuccess {
                 if (it == "No memory records to restore.") toast("الملف لا يحتوي على بيانات للاستعادة / No records to restore")
@@ -156,8 +156,8 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 OutlinedTextField(pass2, { pass2 = it }, Modifier.fillMaxWidth(), label = { Text("أعد كتابتها / Repeat it") },
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), singleLine = true)
                 TextButton(enabled = pass.length >= 8 && pass == pass2, onClick = {
-                    scope.launch { val ok = withContext(Dispatchers.IO) { runCatching { MemoryBackup.setPassphrase(context, pass.toCharArray()) }.getOrDefault(false) }
-                        if (ok) { hasPass = true; withContext(Dispatchers.IO) { runCatching { MemoryBackup.autoBackup(context) } } }
+                    scope.launch { val ok = offMain { runCatching { MemoryBackup.setPassphrase(context, pass.toCharArray()) }.getOrDefault(false) }
+                        if (ok) { hasPass = true; offMain { runCatching { MemoryBackup.autoBackup(context) } } }
                         toast(if (ok) "تم حفظ كلمة السر / Passphrase set" else "تعذّر / Failed") }
                 }) { Text(if (hasPass) "تغيير كلمة السر / Change passphrase" else "حفظ كلمة السر / Set passphrase") }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -166,12 +166,12 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 }
                 TextButton(onClick = { pickFolder.launch(null) }) { Text("اختيار المجلد / Choose folder") }
                 if (folder != null) TextButton(onClick = {
-                    scope.launch { val ok = withContext(Dispatchers.IO) { runCatching { MemoryBackup.autoBackup(context) }.getOrDefault(false) }
+                    scope.launch { val ok = offMain { runCatching { MemoryBackup.autoBackup(context) }.getOrDefault(false) }
                         toast(if (ok) "تم الحفظ / Saved" else "تعذّر الحفظ / Save failed") }
                 }) { Text("احفظ الآن / Save now") }
                 if (folder != null && hasPass) TextButton(onClick = {
                     if (!deleteArmed) { deleteArmed = true; toast("اضغط مرة ثانية لحذف النسخ القديمة المقروءة / Tap again to delete the old readable copies") }
-                    else scope.launch { val n = withContext(Dispatchers.IO) { runCatching { MemoryBackup.deleteReadable(context) }.getOrDefault(0) }
+                    else scope.launch { val n = offMain { runCatching { MemoryBackup.deleteReadable(context) }.getOrDefault(0) }
                         deleteArmed = false; toast("حُذف $n ملف / $n file(s) deleted") }
                 }) { Text("حذف النسخ القديمة المقروءة (.json/.md) / Delete old readable copies") }
                 TextButton(onClick = { pickFile.launch(arrayOf("application/octet-stream", "application/json", "*/*")) }) {

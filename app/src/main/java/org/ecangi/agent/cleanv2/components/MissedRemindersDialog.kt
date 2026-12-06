@@ -28,7 +28,7 @@ fun MissedRemindersDialog() {
     val scope = rememberCoroutineScope()
     var entries by remember { mutableStateOf(emptyList<ScheduleStore.Entry>()) }
     var hidden by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entries = withContext(Dispatchers.IO) { ScheduledWorker.missed(context) } }
+    LaunchedEffect(Unit) { entries = offMain { ScheduledWorker.missed(context) } }
     if (entries.isEmpty() || hidden) return
     AlertDialog(onDismissRequest = { hidden = true },   // kept: shown again next time
         title = { Text("تذكيرات فاتتك") },
