@@ -1,0 +1,120 @@
+name: Eagle D1 continuation regressions (non-acceptance)
+on:
+  push:
+    branches: [diagnostics/eagle-d1-review-continuation]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    name: Research consent, activity lifecycle, and exact memory mutation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+      - name: Verify source checkpoint
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git rev-parse HEAD^)" = "915d4a38eb9a9ab38450a14be00759c42b096436"
+          test "$(git rev-parse HEAD~1^{tree})" = "5da64f06734961c01a8f86b421d6fa7a2afca7aa"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/eagle-d1-review-continuation.yml"
+          mkdir -p focused-evidence
+          printf 'source_sha=%s\nworkflow_sha=%s\nrun=%s\nattempt=%s\n' \
+            "$(git rev-parse HEAD)" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            > focused-evidence/identity.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Restore the standard remediation dependencies
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/eagle-remediation-deps
+          key: eagle-remediation-modules-v1-${{ runner.os }}-${{ runner.arch }}-jdk17-gradle8.9-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', '**/gradle.properties', '**/libs.versions.toml', '**/gradle.lockfile', '**/verification-metadata.xml', '**/dependency-locks/*.lockfile') }}
+      - name: Grant access to KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+      - name: Check the existing length rule and run selected JVM suites
+        run: |
+          shared="$RUNNER_TEMP/eagle-remediation-deps"
+          if test -d "$shared/modules-2/files-2.1"; then export GRADLE_RO_DEP_CACHE="$shared"; fi
+          violations=0
+          while IFS= read -r -d '' file; do
+            n=$(wc -l < "$file")
+            if [ "$n" -gt 300 ]; then echo "TOO LARGE: $file ($n lines, max 300)"; violations=1; fi
+          done < <(find app/src/main -name '*.kt' -type f -print0)
+          test "$violations" = 0
+          python3 .github/scripts/test_check_junit_evidence.py
+          gradle --no-daemon :app:testDebugUnitTest \
+            --tests '*MemoryToolsTest' --tests '*ActionHonestyTest' --tests '*ExamHarnessTest' \
+            --tests '*SessionToolApprovalTest' --tests '*SessionToolApprovalExpiryTest' --tests '*MemoryRestoreAccessTest' \
+            --tests '*IAAACoreTest' --tests '*GeminiFallbackProviderTest' --tests '*OutboundPolicyTest' --tests '*PhotoVisionApprovalTest' \
+            --tests '*ActionPolicyTest' --tests '*OverlayApprovalHandoffTest'
+      - name: Exercise stale and exact memory approvals through ChatTurn on Android 15
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disk-size: 4096M
+          script: |
+            shared="$RUNNER_TEMP/eagle-remediation-deps"
+            if test -d "$shared/modules-2/files-2.1"; then export GRADLE_RO_DEP_CACHE="$shared"; fi
+            adb shell cmd connectivity airplane-mode enable
+            adb shell svc wifi disable
+            test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+            gradle --no-daemon :app:connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.ChatEndToEndTest#memoryDeletionRejectsStalePreviewAndFreshReviewMovesExactRecords,org.ecangi.agent.e2e.ApprovalTraceAcceptanceTest#recreatingWithApprovalPendingClosesItWithoutDispatchingTheWrite,org.ecangi.agent.e2e.ApprovalTraceAcceptanceTest#saveApprovalRemainsPendingWhileStoppedAndIsVisibleOnReturn'
+      - name: Require the named regressions in original XML
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+          sys.path.insert(0, ".github/scripts")
+          from check_junit_evidence import assess
+          cases = {
+            ("org.ecangi.agent.iaaa.IAAACoreTest", "factualCorrectionAfterResearchHistoryRequiresTools"),
+            ("org.ecangi.agent.iaaa.ActionPolicyTest", "onlyTheExactExplicitOwnerQueryCanBypassPrivateContextApproval"),
+            ("org.ecangi.agent.cleanv2.SessionToolApprovalExpiryTest", "backgroundAndClosedSurfacesCannotAuthorizeAQueuedOrStaleDecision"),
+            ("org.ecangi.agent.iaaa.screen.OverlayApprovalHandoffTest", "realDenialsProvideAFreshForegroundHandoffWithoutClaimingAllEffectsWereAborted"),
+            ("org.ecangi.agent.iaaa.IAAACoreTest", "privateHistoryAndMemoryCannotDispatchDerivedSearchBeforeAnyToolRead"),
+            ("org.ecangi.agent.iaaa.GeminiFallbackProviderTest", "privateAttachmentsMemoryAndEchoedToolResultsNeverReachFallbackTransport"),
+            ("org.ecangi.agent.iaaa.photos.PhotoVisionApprovalTest", "attachmentApprovalBindsExactBytesDestinationAndArtifactAndNeverReusesDenial"),
+            ("org.ecangi.agent.iaaa.tools.MemoryToolsTest", "sameKeyAddedDuringReviewRejectsAllAndDoesNotTouchTrash"),
+            ("org.ecangi.agent.iaaa.tools.MemoryToolsTest", "disappearanceDuringReviewDoesNotPartiallyDeleteRemainingMatches"),
+            ("org.ecangi.agent.iaaa.tools.MemoryToolsTest", "unrelatedNewRecordIsNotTrashedAndDoesNotInvalidateMatchingRows"),
+            ("org.ecangi.agent.iaaa.tools.MemoryToolsTest", "rawToolCannotDeleteWithoutItsOwnReviewedGrant"),
+            ("org.ecangi.agent.iaaa.tools.MemoryToolsTest", "changedArgumentsAndOldDecisionNeverAuthorizeAnotherDeletion"),
+          }
+          android = {("org.ecangi.agent.e2e.ChatEndToEndTest", "memoryDeletionRejectsStalePreviewAndFreshReviewMovesExactRecords"), ("org.ecangi.agent.e2e.ApprovalTraceAcceptanceTest", "recreatingWithApprovalPendingClosesItWithoutDispatchingTheWrite"), ("org.ecangi.agent.e2e.ApprovalTraceAcceptanceTest", "saveApprovalRemainsPendingWhileStoppedAndIsVisibleOnReturn")}
+          failures = []
+          for root, required in [("app/build/test-results/testDebugUnitTest", cases), ("app/build/outputs/androidTest-results/connected", android)]:
+              counts, errors = assess(Path(root), required)
+              print(root, counts)
+              failures.extend(errors)
+          for failure in failures:
+              print(failure, file=sys.stderr)
+          raise SystemExit(bool(failures))
+          PY
+      - name: Preserve exact revision and reports, no APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eagle-d1-review-continuation-junit
+          path: |
+            focused-evidence/
+            app/build/test-results/testDebugUnitTest/
+            app/build/outputs/androidTest-results/connected/
+          if-no-files-found: error
+          retention-days: 14
