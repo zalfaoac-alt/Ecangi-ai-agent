@@ -110,6 +110,14 @@ jobs:
           path: trial-output/
           if-no-files-found: error
           retention-days: 14
+      - name: Preserve failed trial startup diagnostics without APKs
+        if: failure() && github.ref == 'refs/heads/phase8/remediation-dot'
+        uses: actions/upload-artifact@v4
+        with:
+          name: eagle-trial-startup-failure
+          path: trial-output/instrumentation-*.log
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload trial JUnit XML
         if: always()
         uses: actions/upload-artifact@v4

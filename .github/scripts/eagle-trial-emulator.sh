@@ -4,6 +4,18 @@ stable=org.ignacio.aiagent
 trial=org.ignacio.aiagent.trial
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 mkdir -p trial-output
+# Record why instrumentation did not start if Gradle or the emulator exits early.
+# Keep the original exit status and all existing acceptance checks.
+preserve_trial_failure() {
+  local status=$?
+  if (( status != 0 )); then
+    timeout 10 adb logcat -b crash -d -v threadtime > trial-output/instrumentation-crash.log 2>&1 || true
+    timeout 10 adb logcat -d -v threadtime -s ActivityManager ActivityTaskManager AndroidRuntime TestRunner \
+      > trial-output/instrumentation-startup.log 2>&1 || true
+  fi
+  return "$status"
+}
+trap preserve_trial_failure EXIT
 gradle --no-daemon :app:assembleDebug --stacktrace
 adb install app/build/outputs/apk/debug/app-debug.apk
 adb shell "run-as $stable sh -c 'mkdir -p files && echo nav2-isolation-fixture > files/eagle-coexistence-proof'"
