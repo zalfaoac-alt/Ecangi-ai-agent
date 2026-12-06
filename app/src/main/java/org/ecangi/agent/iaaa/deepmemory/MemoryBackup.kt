@@ -7,6 +7,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.ecangi.agent.iaaa.MemoryProvider
+import org.ecangi.agent.iaaa.SovereignMemory
+import org.ecangi.agent.iaaa.projects.ProjectStore
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.components.ChatMessage
@@ -119,22 +121,42 @@ object MemoryBackup {
         return byId.values.sortedByDescending { it.updatedAt }
     }
 
-    /** false = no folder or no passphrase yet (nothing private is ever written unencrypted). */
+    /** false = not configured, or local source records cannot safely be exported. */
     suspend fun autoBackup(context: Context): Boolean = storageLock.withLock {
         if (restoreJournal(context).pending()) return@withLock false // never export a partly restored state
         val tree = folder(context) ?: return@withLock false
+        DeviceKey.init(context)
         val (key, salt) = backupKey(context) ?: return@withLock false
-        val facts = DeepMemory.facts(context)
-        val sessions = ChatHistoryManager.loadSessions(context)
-        val summaries = DeepMemory.summaries(context).toJson()
-        // Never write a backup from memory that could not be read: it would replace the one good copy.
-        if (DeviceKey.lost || !facts.healthy() || ChatHistoryManager.unreadable || DeepMemory.summaries(context).damaged) return@withLock false
-        val explicit = explicitMemory(context).snapshotForBackup()
-        val json = build(facts.toJson(), summaries, sessions)
-            .put("version", 2).put(ExplicitMemoryBackup.FIELD, ExplicitMemoryBackup.encode(explicit))
-            .put("projects", JSONArray().apply { org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
-                .forEach { put(BackupSecretValues.objectCopy(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it))) } }).toString()
-        writeVerified(context, tree, key, salt, json)
+        val legacy = context.getSharedPreferences("ignacio_minimal_chat", Context.MODE_PRIVATE)
+            .getString("messages", "[]")
+        publishLocalSnapshot(context.filesDir, legacyHistoryPresent = legacy != null && legacy.trim() != "[]",
+            explicit = { explicitMemory(context).snapshotForBackup() }) {
+            !DeviceKey.lost && writeVerified(context, tree, key, salt, it)
+        }
+    }
+
+    /** The bytes we validate are the bytes we export. Do not use normal readers that quarantine
+     * damage, fall back to older generations, filter broken rows, or return a stale in-memory view. */
+    internal suspend fun publishLocalSnapshot(root: File, legacyHistoryPresent: Boolean = false,
+        now: Long = System.currentTimeMillis(), explicit: suspend () -> SovereignMemory.Snapshot,
+        publish: (String) -> Boolean): Boolean {
+        val json = try {
+            val source = MemoryRestoreDestination.snapshotForExport(root, legacyHistoryPresent)
+            val facts = JSONArray().apply {
+                for (i in 0 until source.facts.length()) put(FactStore.encode(FactStore.decode(source.facts.getJSONObject(i))))
+            }
+            val projects = JSONArray().apply {
+                for (i in 0 until source.projects.length()) put(ProjectStore.encode(ProjectStore.decode(source.projects.getJSONObject(i))))
+            }
+            build(facts, source.summaries, source.sessions, now)
+                .put("version", 2).put(ExplicitMemoryBackup.FIELD, ExplicitMemoryBackup.encode(explicit()))
+                .put("projects", BackupSecretValues.array(projects)).toString().also { MemoryRestoreInput.parse(it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return false
+        }
+        return publish(json)
     }
 
     private fun restoreJournal(context: Context, stages: Int = 4) =

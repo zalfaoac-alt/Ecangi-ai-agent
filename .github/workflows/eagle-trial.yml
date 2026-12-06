@@ -8,6 +8,8 @@ on:
       - ".github/scripts/check_junit_evidence.py"
       - "app/build.gradle.kts"
       - "app/src/main/AndroidManifest.xml"
+      - "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/MemoryBackup.kt"
+      - "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/MemoryRestoreDestination.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/components/ChatEmptyState.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/components/ComposerActionDock.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/CleanChatScreen.kt"

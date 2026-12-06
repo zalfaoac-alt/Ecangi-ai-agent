@@ -5,6 +5,7 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.LinkOption
 
 /** Read-only preflight. Restore must not invoke store-specific repair while inspecting the destination. */
 internal object MemoryRestoreDestination {
@@ -30,6 +31,54 @@ internal object MemoryRestoreDestination {
         }
     }
 
+    /** Snapshots for export use only the committed, validated primaries. A fallback is safe for
+     * local viewing, not for replacing two good remote backup generations on consecutive exports. */
+    fun snapshotForExport(root: File, legacyHistoryPresent: Boolean): MemoryRestoreInput {
+        check(Files.isDirectory(root.toPath(), LinkOption.NOFOLLOW_LINKS)) { "local memory directory unavailable" }
+        val manifest = JSONObject().put("format", "eagle-memory")
+        for (spec in stores) {
+            val file = File(root, spec.path)
+            if (!exportSourcePresent(file)) {
+                check(spec.section != "sessions" || !legacyHistoryPresent) { "legacy chat has not been migrated" }
+                continue
+            }
+            val raw = decodePrimary(file, strict = true)
+            val records = if (spec.section != "facts") raw else when (raw) {
+                is JSONArray -> raw.apply { // The original local array marks no status; preserve its legacy meaning.
+                    for (i in 0 until length()) getJSONObject(i).let {
+                        if (!it.has("status")) it.put("status", FactStore.Status.CONFIRMED.name)
+                    }
+                }
+                is JSONObject -> {
+                    require(raw.opt("version") == FactStore.SCHEMA)
+                    raw.getJSONArray("facts")
+                }
+                else -> error("invalid facts")
+            }
+            manifest.put(spec.section, records)
+        }
+        for (name in listOf("sovereign_memory.json", "sovereign_memory_trash.json"))
+            exportSourcePresent(File(root, name))
+        if (manifest.length() == 1) manifest.put("facts", JSONArray()) // genuinely empty, including first use
+        return MemoryRestoreInput.parse(manifest.toString())
+    }
+
+    private fun exportSourcePresent(file: File): Boolean {
+        fun absent(f: File) = Files.notExists(f.toPath(), LinkOption.NOFOLLOW_LINKS)
+        fun sidecar(suffix: String) = File(file.path + suffix)
+        val parent = requireNotNull(file.parentFile)
+        val names = if (absent(parent)) emptyArray() else checkNotNull(parent.list())
+        // Quarantine evidence still matters if normal use has since created a fresh primary.
+        check(names.none { it.startsWith(file.name + ".") && (".damaged-" in it || ".lost-key-" in it) })
+        check(listOf(".tmp", ".prev.tmp", ".new", ".bak").all { absent(sidecar(it)) })
+        if (absent(file)) {
+            check(absent(sidecar(".prev")))
+            return false
+        }
+        check(Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS))
+        return true
+    }
+
     private fun primary(file: File, legacyAtomicFile: Boolean): Any? {
         fun absent(suffix: String) = Files.notExists(File(file.path + suffix).toPath())
         // AtomicFile.openRead can replace the primary with .bak, so verify neither as safe here.
@@ -46,9 +95,16 @@ internal object MemoryRestoreDestination {
             return null
         }
         check(file.isFile) { "local primary is not a regular file" }
-        val reader = JSONTokener(SecureJson.decode(file.inputStream().use(MemoryBackupSlots::boundedRead)))
+        return decodePrimary(file, strict = false)
+    }
+
+    private fun decodePrimary(file: File, strict: Boolean): Any {
+        val text = SecureJson.decode(file.inputStream().use(MemoryBackupSlots::boundedRead))
+        if (strict) check('\u0000' !in text)
+        val reader = JSONTokener(text)
         val value = reader.nextValue()
-        check((value is JSONObject || value is JSONArray) && reader.nextClean() == '\u0000') { "invalid local primary" }
+        check((value is JSONObject || value is JSONArray) && reader.nextClean() == '\u0000' &&
+            (!strict || !reader.more())) { "invalid local primary" }
         return value
     }
 }
