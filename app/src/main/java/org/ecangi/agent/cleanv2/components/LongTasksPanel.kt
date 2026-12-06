@@ -194,7 +194,9 @@ fun LongTasksDialog(onClose: () -> Unit) {
 
     fun act(task: ExecutionStore.Task, a: LongTaskAction) = scope.launch {
         busy = true
-        runCatching { withContext(Dispatchers.IO) {
+        // The background block returns its message; the screen's state is written back on the screen's own thread.
+        val outcome = runCatching { withContext(Dispatchers.IO) {
+            var note: String? = null
             val store = ExecutionTasks.store(context)
             when (a) {
                 LongTaskAction.APPROVE -> if (TaskRunner.approve(store, task.id, System.currentTimeMillis(), shown = task)) {
@@ -206,23 +208,26 @@ fun LongTasksDialog(onClose: () -> Unit) {
                             now = System.currentTimeMillis(), stopNow = ScreenPolicy.stopped::get)
                         if (TaskRunner.advance(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
                     }
-                } else { problem = "تغيّرت المهمة. راجع التفاصيل الجديدة قبل الموافقة." }
+                } else { note = "تغيّرت المهمة. راجع التفاصيل الجديدة قبل الموافقة." }
                 LongTaskAction.DENY -> if (!TaskRunner.denyShown(store, task)) {
-                    problem = "تغيّرت المهمة. راجع التفاصيل الجديدة قبل الرفض."
+                    note = "تغيّرت المهمة. راجع التفاصيل الجديدة قبل الرفض."
                 }
                 LongTaskAction.HAPPENED, LongTaskAction.NOT_HAPPENED -> if (!TaskRunner.resolveUnknown(store, task, happened = a == LongTaskAction.HAPPENED)) {
-                    problem = "تغيّرت نتيجة الخطوة. راجع التفاصيل الجديدة قبل تأكيدها."
+                    note = "تغيّرت نتيجة الخطوة. راجع التفاصيل الجديدة قبل تأكيدها."
                 }
                 LongTaskAction.PAUSE -> store.apply(task.id, Event.PAUSE, "paused by the owner")
                 LongTaskAction.RESUME -> store.apply(task.id, Event.RESUME, "resumed by the owner")
                 LongTaskAction.CANCEL -> store.apply(task.id, Event.CANCEL, "cancelled by the owner")
-                LongTaskAction.DELETE -> if (!store.delete(task.id)) problem = "لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها، أو هي دليل الخطة الحالية لهدف."
+                LongTaskAction.DELETE -> if (!store.delete(task.id)) note = "لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها، أو هي دليل الخطة الحالية لهدف."
                 LongTaskAction.CONFIRM -> if (!TaskRunner.confirmShownResult(store, task)) {
-                    problem = "تغيّرت نتيجة المهمة. راجع التقرير الجديد قبل تأكيده."
+                    note = "تغيّرت نتيجة المهمة. راجع التقرير الجديد قبل تأكيده."
                 }
             }
             ExecutionTasks.schedule(context)
-        } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; problem = "تعذّر تنفيذ الطلب: ${it.message ?: it.javaClass.simpleName}" }
+            note
+        } }
+        outcome.onSuccess { note -> if (note != null) problem = note }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; problem = "تعذّر تنفيذ الطلب: ${it.message ?: it.javaClass.simpleName}" }
         refresh(); busy = false
     }
 
