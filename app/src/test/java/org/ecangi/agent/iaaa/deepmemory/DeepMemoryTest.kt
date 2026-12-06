@@ -18,6 +18,32 @@ class DeepMemoryTest {
         }
     }
 
+    @Test fun aGrowingConversationIsSummarisedUnderOneKeyAndTheSummaryAccumulates() {
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        DeviceKey.override = { key }
+        val dir = java.nio.file.Files.createTempDirectory("summaries").toFile()
+        try {
+            val store = SessionSummaries(java.io.File(dir, "summaries.json"))
+            val all = (0 until 40).map(::msg)
+            val session = org.ecangi.agent.cleanv2.ChatSession("s", "s", all, 9_000)
+            val keys = mutableSetOf<String>(); var updates = 0; var covered = 0
+            for (n in 10 until 38 step 2) {   // one turn = the owner's question and Eagle's reply
+                val window = all.subList(n - 10, n)   // what the chat passes
+                val plan = DeepMemory.summaryPlan(DeepMemory.conversationOf(listOf(session), window), "q$n", "a$n", store) ?: continue
+                assertTrue("covers only messages not yet summarised", plan.newer.isNotEmpty() && plan.covered > covered)
+                store.put(plan.key, plan.covered, (plan.before.orEmpty() + " " + plan.newer.joinToString { it.second }).trim())
+                keys += plan.key; updates++; covered = plan.covered
+            }
+            assertEquals("one key for the whole conversation", setOf(all.first().timestamp.toString()), keys)
+            assertTrue("updated every few turns, not never: $updates", updates >= 5)
+            val text = store.get(all.first().timestamp.toString())!!.text
+            assertTrue("the summary accumulated from the start: $text", text.startsWith("m0") && "m20" in text)
+            // The old behaviour, for the record: the bare window never reached an update.
+            val oldWindow = all.subList(20, 30)
+            assertNull(DeepMemory.summaryPlan(oldWindow, "q", "a", SessionSummaries(java.io.File(dir, "other.json"))))
+        } finally { DeviceKey.override = null; dir.deleteRecursively() }
+    }
+
     @Test fun anUnsavedTrashedOrMismatchedWindowIsUsedAsItIs() {
         val all = (0 until 25).map(::msg)
         val window = all.subList(10, 20)

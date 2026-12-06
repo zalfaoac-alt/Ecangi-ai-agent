@@ -235,18 +235,25 @@ object DeepMemory {
         FactExtractor.apply(store, FactExtractor.parse(out, related.map { it.id }.toSet()))
     }
 
-    private suspend fun summarize(context: Context, previous: List<ChatMessage>, question: String, reply: String) {
-        val all = previous.map { it.role to it.content } + listOf("user" to question, "assistant" to reply)
-        if (previous.isEmpty() || all.size <= RECENT) return
+    /** What the next summary update covers (null = nothing to do yet). Pure apart from reading [store]. */
+    data class SummaryPlan(val key: String, val covered: Int, val before: String?, val newer: List<Pair<String, String>>)
+
+    fun summaryPlan(conversation: List<ChatMessage>, question: String, reply: String, store: SessionSummaries): SummaryPlan? {
+        val all = conversation.map { it.role to it.content } + listOf("user" to question, "assistant" to reply)
+        if (conversation.isEmpty() || all.size <= RECENT) return null
         val older = all.dropLast(RECENT)
-        val store = summaries(context)
-        val k = key(previous)
-        if (!store.needsUpdate(k, older.size)) return
+        val k = key(conversation)
+        if (!store.needsUpdate(k, older.size)) return null
         val before = store.get(k)
-        val newer = older.drop(before?.covered ?: 0)
+        return SummaryPlan(k, older.size, before?.text, older.drop(before?.covered ?: 0))
+    }
+
+    private suspend fun summarize(context: Context, previous: List<ChatMessage>, question: String, reply: String) {
+        val store = summaries(context)
+        val plan = summaryPlan(previous, question, reply, store) ?: return
         val out = if (cloudExtraction(context)) ModelProviderFactory.create(context)
-            .complete(SessionSummaries.messages(before?.text, newer), JSONArray(), "none").content
-            else LocalSummary.summarize(before?.text, newer)   // on the phone: the owner's own sentences, nothing invented
-        if (!out.isNullOrBlank()) store.put(k, older.size, out)
+            .complete(SessionSummaries.messages(plan.before, plan.newer), JSONArray(), "none").content
+            else LocalSummary.summarize(plan.before, plan.newer)   // on the phone: the owner's own sentences, nothing invented
+        if (!out.isNullOrBlank()) store.put(plan.key, plan.covered, out)
     }
 }
