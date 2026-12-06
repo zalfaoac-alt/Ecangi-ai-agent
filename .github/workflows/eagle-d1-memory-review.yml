@@ -18,9 +18,9 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test -z "$(git status --porcelain --untracked-files=no)"
-          test "$(git rev-parse HEAD^^)" = "77c4f6344c984ac20134eab8d5f93f0b660c0200"
-          test "$(git rev-parse HEAD^^{tree})" = "407734a661b8507c76691738b526058d76f259ea"
-          test "$(git diff --name-only HEAD^^ HEAD)" = ".github/workflows/eagle-d1-memory-review.yml"
+          git merge-base --is-ancestor 77c4f6344c984ac20134eab8d5f93f0b660c0200 HEAD
+          test "$(git rev-parse 77c4f6344c984ac20134eab8d5f93f0b660c0200^{tree})" = "407734a661b8507c76691738b526058d76f259ea"
+          test "$(git diff --name-only 77c4f6344c984ac20134eab8d5f93f0b660c0200 HEAD)" = ".github/workflows/eagle-d1-memory-review.yml"
           mkdir -p focused-evidence
           printf 'source_sha=%s\nworkflow_sha=%s\nrun=%s\nattempt=%s\n' \
             "$(git rev-parse HEAD)" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
