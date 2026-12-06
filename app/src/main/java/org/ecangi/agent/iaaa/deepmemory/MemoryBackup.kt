@@ -193,7 +193,7 @@ object MemoryBackup {
                 val summaryStore = DeepMemory.summaries(context)
                 val projectStore = org.ecangi.agent.iaaa.projects.ProjectTools.store(context)
                 val extrasStores = BackupExtras.Stores.forApp(context)
-                fun actual() = MemoryRestoreVerification.Actual(DeepMemory.facts(context), summaryStore.toJson(),
+                suspend fun actual() = MemoryRestoreVerification.Actual(DeepMemory.facts(context), summaryStore.toJson(),
                     ChatHistoryManager.loadSessions(context), projectStore.all(), explicit?.snapshotForBackup(),
                     extrasStores.takeIf { input.extras != null })
                 // C2-AUD-02: what was here before, as digests (sealed), so the result is checked for content, not presence.
