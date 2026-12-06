@@ -12,9 +12,10 @@ import java.io.File
  * own recovery path; it is never guessed or emptied.
  */
 object VaultMigration {
-    fun run(vault: EagleVault): Set<String> {
+    fun run(vault: EagleVault, importAllowed: Boolean = true): Set<String> {
         if (DeviceKey.lost || DeviceKey.get() == null) return emptySet()
         reconcileLeftovers(vault)
+        if (!importAllowed) { keepStrays(vault); return emptySet() }
         val sealed = linkedMapOf<String, ByteArray>()
         val texts = HashMap<String, String>()
         for (name in VaultRouting.ROUTED) {
@@ -52,6 +53,19 @@ object VaultMigration {
             }
             if (stored != null && old == stored) SecureJson.retireLegacy(file)
             else { SecureJson.retireLegacy(file, ".conflict-" + System.currentTimeMillis()); SecureJson.setAside = name }
+        }
+    }
+
+    /**
+     * C1-AUD-01: after the migration completed, an old file that reappears where the vault holds no record is never
+     * imported (it could bring back deleted or replaced memory). It is kept, sealed, as ".conflict-…" and the owner told.
+     */
+    private fun keepStrays(vault: EagleVault) {
+        for (name in VaultRouting.ROUTED) {
+            if (vault.load(name) != null) continue
+            val file = File(vault.root, name)
+            if (VaultRouting.companions(file).none { it.exists() }) continue
+            SecureJson.retireLegacy(file, ".conflict-" + System.currentTimeMillis()); SecureJson.setAside = name
         }
     }
 

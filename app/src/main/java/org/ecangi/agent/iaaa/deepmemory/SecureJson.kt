@@ -103,6 +103,12 @@ object SecureJson {
     @Volatile var vaultDamaged: Boolean = false
     /** Records set aside up to this time were accepted by the owner as a fresh start. */
     @Volatile var acknowledgedAt: Long = 0
+    /** True only inside [VaultInstaller.underOwnerRestore]: the owner's restore may fill lost records. */
+    @Volatile var restoring: Boolean = false
+
+    /** Whether the owner has decided about [file]'s set-aside record (accepted a fresh start, or is restoring now). */
+    fun decided(file: File): Boolean = restoring || (lastAsideAt(file) ?: 0) <= acknowledgedAt
+
     /** The vault is the only authority (migration done): an old file that reappears is never read as memory. */
     @Volatile var vaultAuthority: Boolean = false
 
@@ -116,7 +122,7 @@ object SecureJson {
      * or the record set aside - and that the owner has not yet decided about is neither "absent" nor "empty".
      */
     private fun lost(name: String, v: EagleVault): Boolean =
-        v.load(name) == null && (vaultDamaged || (v.lastAsideAt(name) ?: 0) > acknowledgedAt)
+        !restoring && v.load(name) == null && (vaultDamaged || (v.lastAsideAt(name) ?: 0) > acknowledgedAt)
 
     private fun refuseIfLost(name: String, v: EagleVault) {
         if (!lost(name, v)) return
@@ -205,9 +211,13 @@ object SecureJson {
         if (DeviceKey.lost) throw Damaged("the phone's memory key is gone: restore from the passphrase backup")
         refuseIfLost(name, v)   // writing now would silently replace what was lost; the owner decides first
         v.load(name)?.let { row ->
-            if (MemoryCrypto.isSealed(row.body) && runCatching { decode(row.body) }.isFailure) {
-                if (DeviceKey.get() == null) throw Damaged("refusing to overwrite unreadable $name")
-                v.setAside(name, "damaged")
+            // C1-AUD-03: a write never replaces a record that cannot be opened (sealed or not). Readable through its
+            // previous version it was recovered, and the write goes on; otherwise it is kept aside and the write refused.
+            val readable = { b: ByteArray -> runCatching { openRow(b) }.isSuccess }
+            if (!readable(row.body) && row.prev?.let(readable) != true) {
+                if (DeviceKey.lost || DeviceKey.get() == null) throw Damaged("refusing to overwrite unreadable $name")
+                v.setAside(name, "damaged"); setAside = name
+                throw Damaged("memory record $name was damaged and set aside; nothing was written; restore or start afresh")
             }
         }
         v.store(name, sealed())

@@ -34,7 +34,7 @@ internal object MemoryRestoreDestination {
         // Unified vault: verify the stored record itself; a record set aside needs separate review, like a ".damaged-" file.
         SecureJson.storedBytes(file)?.let { return parsed(SecureJson.decode(it)) }
         // Set aside and not decided by the owner: storedBytes already refused. Decided (restore counts): an empty authority.
-        check((SecureJson.lastAsideAt(file) ?: 0) <= SecureJson.acknowledgedAt) { "local recovery copy needs separate review" }
+        check(SecureJson.decided(file)) { "local recovery copy needs separate review" }
         if (!SecureJson.legacyReadable(file)) return null   // after migration no old file is a destination to verify
         fun absent(suffix: String) = Files.notExists(File(file.path + suffix).toPath())
         // AtomicFile.openRead can replace the primary with .bak, so verify neither as safe here.

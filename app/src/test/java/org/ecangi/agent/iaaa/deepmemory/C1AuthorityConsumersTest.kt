@@ -10,6 +10,7 @@ import org.ecangi.agent.iaaa.selfimprove.ImprovementProposals
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -33,15 +34,15 @@ class C1AuthorityConsumersTest {
         DeviceKey.override = { key }
         root = Files.createTempDirectory("c1").toFile()
         vault = InMemoryVault(root)
-        // A migrated phone: the vault is the authority.
-        VaultState.write(root, VaultState(migrated = true))
+        // A first start: the vault becomes the authority and records its identity.
         assertEquals(VaultInstaller.Health.OK, VaultInstaller.installWith(root) { VaultInstaller.Opened(vault, false) })
+        assertTrue(VaultState.read(root).migrated); assertNotNull(VaultState.read(root).vaultId)
         seed()
     }
 
     @After fun tearDown() {
         SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0
-        SecureJson.vaultAuthority = false; SecureJson.setAside = null; DeviceKey.override = null; root.deleteRecursively()
+        SecureJson.vaultAuthority = false; SecureJson.restoring = false; SecureJson.setAside = null; DeviceKey.override = null; root.deleteRecursively()
     }
 
     private fun f(name: String) = File(root, name)
@@ -132,9 +133,109 @@ class C1AuthorityConsumersTest {
         assertTrue(SourceLedger(root).list().isEmpty())
         assertTrue(MemoryStore(f("sovereign_memory_trash.json")).load().isEmpty())
         MemoryRestoreDestination.verify(root)   // the stray files are not destinations
-        // At the next start they are imported into the vault (never lost), then never read as files again.
-        VaultMigration.run(vault)
-        assertEquals(99L, UsageLedger(f("usage.json")).day(day)!!.calls)
-        assertFalse(f("usage.json").exists())
+        // C1-AUD-01: at the next start they are NOT imported (they could bring back deleted memory): kept, sealed, as
+        // conflicts for the owner, and the records stay as they were.
+        assertEquals(VaultInstaller.Health.OK, restart(vault))
+        assertNull(vault.load("usage.json")); assertNull(vault.load("source_ledger.json")); assertNull(vault.load("sovereign_memory_trash.json"))
+        assertNull(UsageLedger(f("usage.json")).day(day))
+        assertTrue(MemoryStore(f("sovereign_memory_trash.json")).load().isEmpty())
+        assertFalse(f("usage.json").exists()); assertFalse(f("sovereign_memory_trash.json").exists())
+        val kept = root.listFiles()!!.filter { ".conflict-" in it.name }
+        assertEquals(3, kept.size)
+        kept.forEach { assertFalse("sealed", String(it.readBytes(), Charsets.ISO_8859_1).contains("stale trash")) }
+        assertNotNull(SecureJson.setAside)
+        // And again at the following start: still nothing imported.
+        assertEquals(VaultInstaller.Health.OK, restart(vault)); assertNull(vault.load("usage.json"))
+    }
+
+    private fun restart(db: EagleVault, replaced: Boolean = false): VaultInstaller.Health {
+        SecureJson.vault = null; SecureJson.vaultDamaged = false; SecureJson.vaultAuthority = false; SecureJson.acknowledgedAt = 0
+        return VaultInstaller.installWith(root) { VaultInstaller.Opened(db, replaced) }
+    }
+
+    /** C1-AUD-02: the database file deleted (SQLite then creates an empty one), or a zero-length file, at a restart. */
+    @Test fun aMissingDatabaseAtRestartIsALossNeverANewEmptyMemory() {
+        vault = InMemoryVault(root)                         // what SQLite opens after the file disappeared
+        assertEquals(VaultInstaller.Health.DAMAGED, restart(vault))
+        assertNothingReadAsEmptyAndNothingSavedOver("missing database")
+        assertEquals("still reported after another restart", VaultInstaller.Health.DAMAGED, restart(vault))
+        assertTrue(damaged { MemoryStore(f("sovereign_memory.json")).load() })
+        assertTrue(VaultState.read(root).damaged)
+    }
+
+    /** C1-AUD-02: another database, or one replaced half-way (rows present but not this vault's identity). */
+    @Test fun aDifferentOrHalfReplacedDatabaseIsALoss() {
+        val other = InMemoryVault(root).apply { docs.putAll(vault.docs); docs.remove(VaultRouting.IDENTITY) }
+        assertEquals(VaultInstaller.Health.DAMAGED, restart(other))
+        val foreign = InMemoryVault(root).apply { docs.putAll(vault.docs); store(VaultRouting.IDENTITY, "another".toByteArray()) }
+        assertEquals(VaultInstaller.Health.DAMAGED, restart(foreign))
+        // The real database comes back: still reported until the owner decides (the damage was recorded).
+        assertEquals(VaultInstaller.Health.DAMAGED, restart(vault))
+        VaultInstaller.acceptFreshStart()
+        assertEquals(VaultInstaller.Health.OK, restart(vault))
+        assertEquals("Beirut", MemoryStore(f("sovereign_memory.json")).load().single().value)
+    }
+
+    /** Recovery that IS legitimate: the first migration stopped after its commit, before renaming every old file. */
+    @Test fun anInterruptedFirstMigrationIsCompletedNotTreatedAsLoss() {
+        val fresh = Files.createTempDirectory("c1b").toFile()
+        try {
+            val db = InMemoryVault(fresh)
+            val text = """[{"id":"1","key":"a","value":"same","timestamp":1}]"""
+            db.storeAll(mapOf("sovereign_memory.json" to SecureJson.encode(text), "usage.json" to SecureJson.encode("{}")))
+            File(fresh, "usage.json.migrated-1").writeText("{}")          // renamed before the stop
+            File(fresh, "sovereign_memory.json").writeText(text)          // not yet renamed
+            SecureJson.vault = null
+            assertEquals(VaultInstaller.Health.OK, VaultInstaller.installWith(fresh) { VaultInstaller.Opened(db, false) })
+            assertFalse(File(fresh, "sovereign_memory.json").exists())
+            assertTrue(VaultState.read(fresh).migrated); assertNotNull(db.load(VaultRouting.IDENTITY))
+        } finally { fresh.deleteRecursively() }
+    }
+
+    /** C1-AUD-03: direct writes and read-modify-write never replace a record that cannot be opened. */
+    @Test fun writesOverADamagedRecordAreRefusedAndTheRecordKept() {
+        val broken = MemoryCrypto.seal(key, "{broken".toByteArray())
+        vault.docs["projects.json"] = EagleVault.Row(broken, null)
+        assertTrue(damaged { SecureJson.write(f("projects.json"), "[]") })
+        assertNull(vault.load("projects.json")); assertNotNull(vault.lastAsideAt("projects.json"))
+        assertTrue("still refused afterwards", damaged { SecureJson.write(f("projects.json"), "[]") })
+        assertNull(vault.load("projects.json"))
+        // Unsealed bytes in the vault are damage too, for a direct write and for read-modify-write.
+        vault.docs["usage.json"] = EagleVault.Row(byteArrayOf(9, 9, 9, 9), null)
+        assertTrue(damaged { SecureJson.write(f("usage.json"), "{}") })
+        assertNull(vault.load("usage.json"))
+        vault.docs["deepmemory/facts.json"] = EagleVault.Row(byteArrayOf(123, 125), null)   // "{}" unsealed
+        assertNull(FactStore(f("deepmemory/facts.json")).add("new fact", FactStore.Kind.FACT))
+        assertNull(vault.load("deepmemory/facts.json"))
+        vault.docs["sovereign_memory.json"] = EagleVault.Row(broken, null)
+        assertTrue(damaged { MemoryStore(f("sovereign_memory.json")).save(listOf(SovereignMemory.Entry("2", "k", "v", 2))) })
+        assertNull(vault.load("sovereign_memory.json"))
+        // A record readable through its previous version was recovered: the write goes on.
+        val good = SecureJson.encode("""{"v":1}""")
+        vault.docs["deepmemory/summaries.json"] = EagleVault.Row(broken, good)
+        SecureJson.write(f("deepmemory/summaries.json"), """{"v":2}""")
+        assertEquals("""{"v":2}""", SecureJson.text(f("deepmemory/summaries.json")))
+    }
+
+    /** A failed or partial restore never clears the damaged state; only a complete one does. */
+    @Test fun aFailedRestoreLeavesTheLossReportedAndOnlyACompleteOneClearsIt() {
+        vault.docs.clear()
+        assertEquals(VaultInstaller.Health.DAMAGED, restart(vault, replaced = true))
+        assertTrue(runCatching { VaultInstaller.underOwnerRestore {
+            MemoryRestoreDestination.verify(root)                                   // lost records are restore destinations
+            SecureJson.write(f("projects.json"), "[]")                              // one stage written
+            error("stage failed")
+        } }.isFailure)
+        assertTrue(VaultState.read(root).damaged); assertFalse(SecureJson.restoring)
+        assertTrue(damaged { MemoryStore(f("sovereign_memory.json")).load() })
+        assertTrue(damaged { SecureJson.write(f("sovereign_memory.json"), "[]") })
+        assertEquals("after a restart too", VaultInstaller.Health.DAMAGED, restart(vault))
+        VaultInstaller.underOwnerRestore {
+            MemoryRestoreDestination.verify(root)
+            MemoryStore(f("sovereign_memory.json")).save(listOf(SovereignMemory.Entry("1", "city", "Beirut", 1)))
+        }
+        assertFalse(VaultState.read(root).damaged)
+        assertEquals(VaultInstaller.Health.OK, restart(vault))
+        assertEquals("Beirut", MemoryStore(f("sovereign_memory.json")).load().single().value)
     }
 }

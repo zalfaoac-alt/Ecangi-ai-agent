@@ -160,8 +160,9 @@ object MemoryBackup {
                 if (DeviceKey.lost) "The device key was lost. Use a clean destination profile; no existing stores were replaced."
                 else "The device key is unavailable. Unlock the current profile and try again; no existing stores were replaced."
             )
-            // Choosing to restore is the owner's decision about records that were damaged and set aside.
-            VaultInstaller.acceptFreshStart()
+            // Choosing to restore is the owner's decision about records set aside, but the damaged state is cleared only
+            // once the whole restore succeeded (C1): a failed or partial restore leaves it reported.
+            VaultInstaller.underOwnerRestore {
             MemoryRestoreDestination.verify(context.filesDir)
             val explicit = input.explicit?.let { explicitMemory(context).also { memory -> memory.snapshotForBackup() } }
             val summaryStore = DeepMemory.summaries(context)
@@ -192,6 +193,7 @@ object MemoryBackup {
                 if (step == "ledgers and settings") throw SecureJson.Damaged("Memory was restored; ledgers and settings were not " +
                     "all added. Select the same backup file again: nothing already here is replaced or duplicated.", e)
                 throw SecureJson.Damaged("Restore did not complete ($step). Select the same backup file to resume. Automatic backup is held while any checkpoint remains.", e)
+            }
             }
         }
     }

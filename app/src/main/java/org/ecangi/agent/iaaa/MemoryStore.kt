@@ -41,7 +41,7 @@ class MemoryStore(private val file: File) {
             // Unified vault: the stored record is the authority; a set-aside record is never read as "empty".
             org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file)?.let { return rows(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(it)) }
             // Set aside and not yet decided by the owner: storedBytes already refused. Decided: an empty authority.
-            check((org.ecangi.agent.iaaa.deepmemory.SecureJson.lastAsideAt(file) ?: 0) <= org.ecangi.agent.iaaa.deepmemory.SecureJson.acknowledgedAt) {
+            check(org.ecangi.agent.iaaa.deepmemory.SecureJson.decided(file)) {
                 "explicit-memory record was set aside and needs review" }
             if (!org.ecangi.agent.iaaa.deepmemory.SecureJson.legacyReadable(file)) return emptyList()
             fun absent(candidate: File) = java.nio.file.Files.notExists(candidate.toPath())

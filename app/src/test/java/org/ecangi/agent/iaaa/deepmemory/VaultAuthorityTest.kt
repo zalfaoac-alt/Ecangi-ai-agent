@@ -24,12 +24,12 @@ class VaultAuthorityTest {
     @Before fun setUp() { DeviceKey.override = { key }; root = Files.createTempDirectory("authority").toFile() }
 
     @After fun tearDown() {
-        SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false; SecureJson.vaultDamaged = false
+        SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false; SecureJson.restoring = false; SecureJson.vaultDamaged = false
         SecureJson.acknowledgedAt = 0; SecureJson.setAside = null; DeviceKey.override = null; root.deleteRecursively()
     }
 
     private fun opened(v: EagleVault = InMemoryVault(root), replaced: Boolean = false) = VaultInstaller.Opened(v, replaced)
-    private fun reset() { SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false; SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0 }
+    private fun reset() { SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false; SecureJson.restoring = false; SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0 }
     private val notes get() = File(root, "sovereign_memory.json")
 
     @Test fun aFirstStartMigratesAndRecordsTheVaultAsTheAuthority() {
@@ -63,17 +63,21 @@ class VaultAuthorityTest {
 
     @Test fun aReplacedDamagedDatabaseIsNotAnEmptyMemoryUntilTheOwnerDecides() {
         VaultState.write(root, VaultState(migrated = true))
-        assertEquals(VaultInstaller.Health.DAMAGED, VaultInstaller.installWith(root) { opened(replaced = true) })
+        val db = InMemoryVault(root)                     // the fresh database that replaced the damaged one
+        assertEquals(VaultInstaller.Health.DAMAGED, VaultInstaller.installWith(root) { opened(db, replaced = true) })
         assertTrue(runCatching { MemoryStore(notes).load() }.exceptionOrNull() is SecureJson.Damaged)
         // The state survives a restart.
         reset()
-        assertEquals(VaultInstaller.Health.DAMAGED, VaultInstaller.installWith(root) { opened() })
+        assertEquals(VaultInstaller.Health.DAMAGED, VaultInstaller.installWith(root) { opened(db) })
         assertTrue(runCatching { MemoryStore(notes).load() }.exceptionOrNull() is SecureJson.Damaged)
         VaultInstaller.acceptFreshStart()
         assertTrue(MemoryStore(notes).load().isEmpty())
         reset()
-        assertEquals(VaultInstaller.Health.OK, VaultInstaller.installWith(root) { opened() })
+        assertEquals(VaultInstaller.Health.OK, VaultInstaller.installWith(root) { opened(db) })
         assertTrue(MemoryStore(notes).load().isEmpty())
+        // C1-AUD-02: that accepted database is now the authority; losing it again is reported again.
+        reset()
+        assertEquals(VaultInstaller.Health.DAMAGED, VaultInstaller.installWith(root) { opened() })
     }
 
     @Test fun aDamagedRecordBlocksOnlyUntilTheOwnerDecides() {
