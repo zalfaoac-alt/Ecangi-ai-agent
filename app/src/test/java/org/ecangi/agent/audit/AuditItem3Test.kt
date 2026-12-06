@@ -238,6 +238,19 @@ class AuditItem3Test {
         assertTrue("numbers must match exactly", !room.autoApproves("remember", note("رقم الغرفة 120")))
     }
 
+    /** Re-check gap: a near name or word must not pass as the owner's word. */
+    @Test fun eag024_fix_aNearNameIsNotHisWord() {
+        val en = RunPolicy("Remember that my son's name is Sami.")
+        assertTrue(!en.autoApproves("remember", note("The owner's son is Samir.")))
+        assertTrue(!RunPolicy("Remember that my car is blue").autoApproves("remember", note("my card is blue")))
+        val ar = RunPolicy("تذكّر أن اسم ابني سامي")
+        assertTrue(ar.autoApproves("remember", note("اسم ابن المالك سامي")))
+        assertTrue(!ar.autoApproves("remember", note("اسم ابن المالك سامر")))
+        val car = RunPolicy("تذكّر أن سيارتي زرقاء")
+        assertTrue(car.autoApproves("remember", note("سيارة المالك زرقاء")))
+        assertTrue(!car.autoApproves("remember", note("سيارة المالك زرقاء وجديدة")))
+    }
+
     @Test fun eag012_fix_aFutureTimeFromABackupCannotWinEveryLaterMerge() {
         val now = 1_000_000_000_000L
         val file = File(tmp.root, "future.json")

@@ -93,14 +93,22 @@ object ActionPolicy {
     }
 
     private val FRAMING = setOf("owner", "owners", "user", "users", "his", "her", "their", "my", "your", "name", "named",
-        "called", "has", "have", "be", "s", "مالك", "المالك", "مستخدم", "المستخدم", "اسم", "اسمه", "لديه", "عنده", "يملك",
-        "propriétaire", "utilisateur", "sa", "ses", "mon", "ma", "mes", "nom", "appelle", "s'appelle")
+        "called", "has", "have", "be", "s", "مالك", "مستخدم", "اسم", "اسمه", "لديه", "عنده", "يملك",
+        "propriétaire", "utilisateur", "sa", "ses", "mon", "ma", "mes", "nom", "appelle")
 
+    /** Same word, or the same Arabic word with a pronoun ending ("موعدي" = "موعد", "سيارتي" = "سيارة"). Names,
+     *  numbers and Latin words must match exactly ("Sami" is not "Samir"). */
     private fun sameWord(a: String, b: String): Boolean {
         if (a == b) return true
-        if (a.any(Char::isDigit) || b.any(Char::isDigit)) return false
-        val common = a.zip(b).takeWhile { (x, y) -> x == y }.size
-        return common >= maxOf(3, minOf(a.length, b.length) - 1)
+        if (!a.all(::arabic) || !b.all(::arabic)) return false
+        return arabicCore(a) == arabicCore(b)
+    }
+
+    private fun arabic(c: Char) = c in '\u0621'..'\u064A'
+    private val PRONOUN_ENDINGS = listOf("ها", "نا", "كم", "هم", "هن", "ي", "ك")
+    private fun arabicCore(w: String): String {
+        val cut = PRONOUN_ENDINGS.firstOrNull { w.endsWith(it) && w.length - it.length >= 3 }?.let { w.dropLast(it.length) } ?: w
+        return if ((cut.endsWith('ت') || cut.endsWith('ه')) && cut.length > 3) cut.dropLast(1) else cut
     }
 
     fun urlsIn(text: String): List<String> = URL.findAll(text).map { it.value.trimEnd('.', ',', ';', ':', '!', '?') }.toList()
