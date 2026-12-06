@@ -49,7 +49,7 @@ class EagleVaultTest {
         vault = InMemoryVault(root); SecureJson.vault = vault
     }
 
-    @After fun tearDown() { SecureJson.vault = null; DeviceKey.override = null; root.deleteRecursively() }
+    @After fun tearDown() { SecureJson.vault = null; SecureJson.setAside = null; SecureJson.recovered = null; DeviceKey.override = null; root.deleteRecursively() }
 
     @Test fun routingCoversOnlyTheListedMemoryFilesUnderTheAppDirectory() {
         assertEquals("deepmemory/facts.json", VaultRouting.nameOf(root, File(root, "deepmemory/facts.json")))
@@ -135,6 +135,21 @@ class EagleVaultTest {
         assertArrayEquals(before, vault.load("usage.json")!!.body)
         DeviceKey.override = { key }
         assertEquals(UsageLedger.Day(5, 5, 5, 5), ledger.day(day))
+    }
+
+    @Test fun theBackupNeverExportsAnUnreadableRecordAsEmpty() {
+        val stores = BackupExtras.Stores.of(root, object : BackupExtras.SettingsAccess {
+            override fun read(store: String, key: String): Any? = null
+            override fun writeIfAbsent(store: String, key: String, value: Any) = false
+        })
+        stores.usage.add(LocalDate.parse("2026-12-01"), UsageLedger.Day(1, 1, 1, 1))
+        stores.decisions.set("p", ImprovementProposals.Status.LATER)
+        assertEquals(1, BackupExtras.export(stores).getJSONObject("usage").length())
+        DeviceKey.override = { null }
+        assertTrue("usage: throws, not an empty export", runCatching { stores.usage.exportDays() }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue("decisions: throws, not an empty export", runCatching { stores.decisions.strict() }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue(runCatching { BackupExtras.export(stores) }.isFailure)
+        assertTrue("the screens still read safely", stores.decisions.all().isEmpty() && stores.usage.day(LocalDate.parse("2026-12-01")) == null)
     }
 
     @Test fun aWriteRetiresTheOldFilesInsteadOfDeletingThem() {

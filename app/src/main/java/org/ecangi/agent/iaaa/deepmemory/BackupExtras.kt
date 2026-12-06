@@ -53,6 +53,11 @@ object BackupExtras {
             val e = p.edit()
             when (value) { is Boolean -> e.putBoolean(key, value); is String -> e.putString(key, value); else -> error("unsupported setting") }
             check(e.commit()) { "setting $store/$key was not saved" }
+            // The running app holds the voice-output mute in memory: apply the restored value now, on the main thread.
+            if (store == "eagle_voice_output" && key == "muted" && value is Boolean)
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    runCatching { org.ecangi.agent.cleanv2.VoiceOutputMute.forApp(context).setMuted(value) }
+                }
             return true
         }
     }
@@ -85,7 +90,7 @@ object BackupExtras {
         val events = JSONArray().apply { s.events.strict().forEach { e ->
             put(JSONObject().put("time", e.time).put("kind", e.kind.name).put("key", BackupSecretValues.text(e.key))
                 .put("example", BackupSecretValues.text(e.example))) } }
-        val decisions = JSONObject().apply { s.decisions.all().forEach { (k, v) -> put(k, v.name) } }
+        val decisions = JSONObject().apply { s.decisions.strict().forEach { (k, v) -> put(k, v.name) } }
         val settings = JSONArray().apply { SETTINGS.forEach { set ->
             val v = s.settings.read(set.store, set.key)
             if (v != null && valid(set, v)) put(JSONObject().put("store", set.store).put("key", set.key).put("value", v)) } }

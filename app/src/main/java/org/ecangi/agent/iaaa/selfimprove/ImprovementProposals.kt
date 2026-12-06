@@ -99,6 +99,15 @@ object ImprovementProposals {
             save(JSONObject().put("v", 1).put("decisions", o).toString())
         }
 
+        /** For the backup: like [all], but a record that cannot be opened right now throws instead of reading as none. */
+        @Synchronized
+        fun strict(): Map<String, Status> {
+            val vault = org.ecangi.agent.iaaa.deepmemory.SecureJson
+            if (vault.storedBytes(file) == null) return all()
+            val o = JSONObject(vault.text(file) ?: return emptyMap()).getJSONObject("decisions")
+            return o.keys().asSequence().associateWith { Status.valueOf(o.getString(it)) }
+        }
+
         private fun save(text: String) {
             if (org.ecangi.agent.iaaa.deepmemory.SecureJson.isRouted(file)) org.ecangi.agent.iaaa.deepmemory.SecureJson.write(file, text)
             else StorageRecovery.writeAtomically(file, text)

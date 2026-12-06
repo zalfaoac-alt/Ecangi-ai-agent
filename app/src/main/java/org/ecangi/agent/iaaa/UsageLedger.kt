@@ -57,7 +57,9 @@ class UsageLedger(private val file: File) : Interceptor {
     }
 
     /** EAG-014: every recorded day, for the owner's encrypted backup. */
-    @Synchronized fun exportDays(): JSONObject = JSONObject(read().toString())
+    @Synchronized fun exportDays(): JSONObject =
+        // Strict for the backup: a record that cannot be opened right now throws instead of exporting as empty.
+        if (org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) != null) JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: "{}") else JSONObject(legacyRead().toString())
 
     /** EAG-014 restore: adds only days this phone has no record of; a day already here is kept (no double counting). */
     @Synchronized fun mergeDays(incoming: Map<LocalDate, Day>): Int {

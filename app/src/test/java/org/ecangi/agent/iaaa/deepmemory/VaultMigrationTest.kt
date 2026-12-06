@@ -23,7 +23,7 @@ class VaultMigrationTest {
         vault = InMemoryVault(root)
     }
 
-    @After fun tearDown() { SecureJson.vault = null; DeviceKey.override = null; root.deleteRecursively() }
+    @After fun tearDown() { SecureJson.vault = null; SecureJson.setAside = null; SecureJson.recovered = null; DeviceKey.override = null; root.deleteRecursively() }
 
     /** Writes the stores the way the app did before the vault existed. */
     private fun legacyStores() {

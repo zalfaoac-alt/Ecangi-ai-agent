@@ -11,6 +11,8 @@ class PendingAlarmTest {
 
     @Before fun clear() = PendingAlarm.clear()
 
+    @org.junit.After fun leaveNoOffer() = PendingAlarm.clear()   // shared JVM: no offer may leak into another test class
+
     @Test fun onlyABarePlainYesCounts() {
         listOf("نعم", "أيوه", "تمام", "yes", "OK", "oui", "إيجل، نعم", "yes!").forEach { assertTrue(it, PendingAlarm.isBareYes(it)) }
         listOf("نعم الساعة 8", "yes but at 8", "لا", "نعم؟ لا خليه بكرا", "ok set two alarms").forEach { assertFalse(it, PendingAlarm.isBareYes(it)) }

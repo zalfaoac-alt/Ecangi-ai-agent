@@ -105,7 +105,10 @@ object DeepMemory {
                 val (core, facts) = select(question, store.all())
                 val profile = core.map(::shown)
                 val relevant = facts.map(::shown)
-                val summary = if (previous.size > RECENT) summaries(context).get(key(previous))?.text else null
+                // The chat passes only its last 10 messages, so "previous.size > RECENT" was never true and the summary was
+                // never used; it is now read for the whole saved conversation, under its stable key.
+                val conversation = conversationOf(ChatHistoryManager.loadSessions(context), previous)
+                val summary = if (conversation.size > RECENT) summaries(context).get(key(conversation))?.text else null
                 val past = if (PhoneCommand.isCommand(question)) emptyList() else pastConversations(context, question, previous)
                 val project = relevantProject(context, question, previous)
                 // Step 4: notes saved with "remember" are searched every turn, not only once at their first migration.
@@ -139,6 +142,23 @@ object DeepMemory {
     }.getOrNull()
 
     private fun key(previous: List<ChatMessage>) = previous.first().timestamp.toString()
+
+    /**
+     * The whole saved conversation [previous] belongs to, up to its last message. The chat passes only its last 10
+     * messages: summarising that window gave every turn a new key (a new 2-message summary each time, never
+     * accumulated). With the whole conversation the key is its first message and the summary grows step by step.
+     * Falls back to [previous] when the conversation is not saved or is in the trash.
+     */
+    fun conversationOf(sessions: List<ChatSession>, previous: List<ChatMessage>): List<ChatMessage> {
+        if (previous.isEmpty()) return previous
+        val first = previous.first().timestamp
+        val last = previous.last().timestamp
+        val session = sessions.firstOrNull { s -> !s.trashed && s.messages.any { it.timestamp == first } } ?: return previous
+        val end = session.messages.indexOfLast { it.timestamp == last }
+        // Same messages, matched by their time (on-screen copies may carry fields saved differently).
+        val upTo = if (end >= 0) session.messages.subList(0, end + 1) else return previous
+        return if (upTo.takeLast(previous.size).map { it.timestamp } == previous.map { it.timestamp }) upTo else previous
+    }
 
     private fun pastConversations(context: Context, question: String, previous: List<ChatMessage>): List<String> =
         pastConversations(ChatHistoryManager.loadSessions(context), question, previous)
@@ -190,7 +210,7 @@ object DeepMemory {
                 runCatching { learnLocally(app, question) }  // on the phone, always
                 if (cloudExtraction(app)) runCatching { if (TextIndex.tokens(question).size >= 3 && !PhoneCommand.isCommand(question)) extract(app, question, reply) }
                 if (ScreenPolicy.stopped.get()) return@withLock
-                runCatching { summarize(app, previous, question, reply) }
+                runCatching { summarize(app, conversationOf(ChatHistoryManager.loadSessions(app), previous), question, reply) }
                 kotlinx.coroutines.delay(3000) // let the chat screen save this exchange first
                 runCatching { MemoryBackup.autoBackup(app) }
             }

@@ -40,7 +40,7 @@ class BackupExtrasTest {
         a = Files.createTempDirectory("extras-a").toFile(); b = Files.createTempDirectory("extras-b").toFile()
     }
 
-    @After fun tearDown() { DeviceKey.override = null; a.deleteRecursively(); b.deleteRecursively() }
+    @After fun tearDown() { DeviceKey.override = null; SecureJson.setAside = null; SecureJson.recovered = null; a.deleteRecursively(); b.deleteRecursively() }
 
     private fun source(id: String, url: String, hash: String) = SourceLedger.Entry(id, url, 1_700_000_000, 200, hash, 1234)
 

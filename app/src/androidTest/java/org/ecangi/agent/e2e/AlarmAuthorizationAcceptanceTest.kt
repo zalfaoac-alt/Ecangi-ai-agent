@@ -19,6 +19,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AlarmAuthorizationAcceptanceTest {
     @org.junit.Before fun noOffer() = PendingAlarm.clear()
+    @org.junit.After fun leaveNoOffer() = PendingAlarm.clear()
 
     /** EAG-023: an alarm without an exact time becomes ONE offer; one plain yes sends it once; a second yes sends nothing. */
     @Test fun aPendingOfferIsBoundToItsTimeAndLabelAndSpentOnce() = runBlocking {
