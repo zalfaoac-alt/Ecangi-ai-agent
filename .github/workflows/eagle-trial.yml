@@ -1,7 +1,7 @@
 name: Eagle Trial APK
 on:
   push:
-    branches: ["phase8/work"]
+    branches: ["phase8/work", "phase8/remediation-dot"]
     paths:
       - ".github/workflows/eagle-trial.yml"
       - ".github/scripts/eagle-trial-emulator.sh"
@@ -17,7 +17,7 @@ permissions:
   contents: read
 jobs:
   trial-android:
-    if: github.ref == 'refs/heads/phase8/work'
+    if: github.ref == 'refs/heads/phase8/work' || github.ref == 'refs/heads/phase8/remediation-dot'
     name: Separate trial install and Android 15 acceptance
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -35,6 +35,19 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Restore prepared dependency cache for remediation trials
+        if: github.ref == 'refs/heads/phase8/remediation-dot'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/eagle-remediation-deps
+          key: "eagle-remediation-modules-v1-${{ runner.os }}-${{ runner.arch }}-jdk17-gradle8.9-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', '**/gradle.properties', '**/libs.versions.toml', '**/gradle.lockfile', '**/verification-metadata.xml', '**/dependency-locks/*.lockfile') }}"
+      - name: Read the shared modules without modifying them
+        if: github.ref == 'refs/heads/phase8/remediation-dot'
+        run: |
+          shared="$RUNNER_TEMP/eagle-remediation-deps"
+          if [[ -d "$shared/modules-2/files-2.1" ]]; then
+            echo "GRADLE_RO_DEP_CACHE=$shared" >> "$GITHUB_ENV"
+          fi
       - name: Install the standard Android SDK tools
         run: test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || sdkmanager "build-tools;35.0.0"
       - name: Record build lineage
@@ -57,7 +70,22 @@ jobs:
           emulator-boot-timeout: 900
           disk-size: 4096M
           script: bash .github/scripts/eagle-trial-emulator.sh
+      - name: Require all remediation acceptance evidence for this trial
+        if: github.ref == 'refs/heads/phase8/remediation-dot'
+        run: |
+          python3 .github/scripts/check_junit_evidence.py android app/build/outputs/androidTest-results/connected
+          unzip -Z1 trial-output/Eagle-Trial.apk > trial-output/asset-entries.txt
+          if grep -Eq '^assets/approved-appearance/' trial-output/asset-entries.txt; then exit 1; fi
+      - name: Upload verification only for the remediation trial
+        if: github.ref == 'refs/heads/phase8/remediation-dot'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Eagle-Remediation-Trial-Verification
+          path: trial-output/*.txt
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload exact tested trial APK and evidence
+        if: github.ref == 'refs/heads/phase8/work'
         uses: actions/upload-artifact@v4
         with:
           name: Eagle-Trial-Android15
