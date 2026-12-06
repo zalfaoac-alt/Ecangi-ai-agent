@@ -14,6 +14,7 @@ import java.io.File
 object VaultMigration {
     fun run(vault: EagleVault): Set<String> {
         if (DeviceKey.lost || DeviceKey.get() == null) return emptySet()
+        reconcileLeftovers(vault)
         val sealed = linkedMapOf<String, ByteArray>()
         val texts = HashMap<String, String>()
         for (name in VaultRouting.ROUTED) {
@@ -33,6 +34,34 @@ object VaultMigration {
         }
         sealed.keys.forEach { SecureJson.retireLegacy(File(vault.root, it)) }
         return sealed.keys
+    }
+
+    /**
+     * Old files still beside a record the vault already holds (the process stopped between the vault commit and the
+     * renaming, GPT directive art. 5.3). The same content is simply retired; different content is never used and never
+     * lost: it is kept as ".conflict-…" (sealed) and the owner is told.
+     */
+    private fun reconcileLeftovers(vault: EagleVault) {
+        for (name in VaultRouting.ROUTED) {
+            val row = vault.load(name) ?: continue
+            val file = File(vault.root, name)
+            if (VaultRouting.companions(file).none { it.exists() }) continue
+            val stored = runCatching { SecureJson.decode(row.body) }.getOrNull()
+            val old = candidates(file).firstNotNullOfOrNull { f ->
+                if (!f.isFile) null else runCatching { SecureJson.decode(f.readBytes()) }.getOrNull()
+            }
+            if (stored != null && old == stored) SecureJson.retireLegacy(file)
+            else { SecureJson.retireLegacy(file, ".conflict-" + System.currentTimeMillis()); SecureJson.setAside = name }
+        }
+    }
+
+    /** Seals any kept old copy that is still plain text (copies kept by earlier versions included). */
+    fun sealRetired(root: File) {
+        for (name in VaultRouting.ROUTED) {
+            val f = File(root, name)
+            f.parentFile?.listFiles()?.filter { it.name.startsWith(f.name + ".") &&
+                (".migrated-" in it.name || ".conflict-" in it.name) }?.forEach { SecureJson.sealInPlace(it) }
+        }
     }
 
     /** AtomicFile keeps the last complete copy in ".bak" while a write is unfinished, so it is preferred when present. */

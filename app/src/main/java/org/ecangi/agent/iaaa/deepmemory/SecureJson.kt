@@ -37,7 +37,14 @@ object SecureJson {
 
     /** null = no file yet. Falls back to the previous good version; throws [Damaged] when neither opens. */
     fun read(file: File, parse: (String) -> Unit) {
-        route(file)?.let { name -> vault?.load(name)?.let { row -> readRow(name, row, parse); return } }
+        refuseIfUnavailable(file)
+        route(file)?.let { name ->
+            val v = checkNotNull(vault)
+            v.load(name)?.let { row -> readRow(name, row, parse); return }
+            // An absent record is "empty" only when nothing of it was lost (GPT directive art. 5.2, 8).
+            if (vaultDamaged) throw Damaged("the memory database was damaged and set aside; restore from a backup or start afresh")
+            v.lastAsideAt(name)?.let { at -> if (at > acknowledgedAt) throw Damaged("memory record $name was set aside; restore or start afresh") }
+        }
         val prev = File(file.path + ".prev")
         if (!file.exists() && !prev.exists()) return
         val first = runCatching { parse(decode(file.readBytes())) }
@@ -65,6 +72,7 @@ object SecureJson {
     @Volatile var recovered: String? = null
 
     fun write(file: File, text: String) {
+        refuseIfUnavailable(file)
         route(file)?.let { name -> storeRow(name, file) { encode(text) }; return }
         file.parentFile?.mkdirs()
         // Never overwrite something that cannot be read right now (key unavailable or lost, damaged bytes).
@@ -89,6 +97,24 @@ object SecureJson {
 
     /** Set once on the phone (VaultInstaller); tests may set an in-memory vault. */
     @Volatile var vault: EagleVault? = null
+
+    /** The vault was the authority but cannot open now: its memory files are refused, never served from old files. */
+    @Volatile var unavailableRoot: File? = null
+    /** The database was replaced after damage and the owner has not chosen yet: absent records are not "empty". */
+    @Volatile var vaultDamaged: Boolean = false
+    /** Records set aside up to this time were accepted by the owner as a fresh start. */
+    @Volatile var acknowledgedAt: Long = 0
+
+    private fun refuseIfUnavailable(file: File) {
+        val r = unavailableRoot ?: return
+        if (VaultRouting.nameOf(r, file) != null) throw Damaged("the memory database is unavailable now; old files are not used instead")
+    }
+
+    /** Records lost and not yet accepted by the owner (shown on the memory screen). */
+    fun recordsAwaitingOwner(): List<String> {
+        val v = vault ?: return emptyList()
+        return VaultRouting.ROUTED.filter { v.load(it) == null && (v.lastAsideAt(it) ?: 0) > acknowledgedAt }
+    }
 
     private fun route(file: File): String? = vault?.let { VaultRouting.nameOf(it.root, file) }
 
@@ -125,6 +151,8 @@ object SecureJson {
         if (second.isSuccess) { recovered = name; return }
         if (DeviceKey.lost || DeviceKey.get() == null) throw Damaged("memory record $name cannot be read", first.exceptionOrNull())
         vault?.setAside(name, "damaged"); setAside = name
+        // Kept aside, never deleted; this read reports the loss instead of answering as if the store were empty.
+        throw Damaged("memory record $name was damaged and set aside; restore or start afresh", first.exceptionOrNull())
     }
 
     /** Same rules as a file write: never over something unreadable right now, never plain text on the phone. */
@@ -142,9 +170,20 @@ object SecureJson {
     }
 
     /** After the vault holds the record, the old files are renamed beside themselves (".migrated-…"), never deleted. */
-    internal fun retireLegacy(file: File) {
-        val now = System.currentTimeMillis()
-        VaultRouting.companions(file).filter { it.exists() }.forEach { runCatching { it.renameTo(File(it.path + ".migrated-$now")) } }
+    internal fun retireLegacy(file: File, suffix: String = ".migrated-" + System.currentTimeMillis()) {
+        VaultRouting.companions(file).filter { it.exists() }.forEach { f ->
+            val kept = File(f.path + suffix)
+            if (f.renameTo(kept)) runCatching { sealInPlace(kept) }
+        }
+    }
+
+    /** A kept old copy is sealed if it was plain text, so no readable memory stays beside the vault (art. 5.3). */
+    internal fun sealInPlace(f: File) {
+        if (!f.isFile) return
+        val bytes = f.readBytes()
+        if (bytes.isEmpty() || MemoryCrypto.isSealed(bytes)) return
+        if (DeviceKey.lost || DeviceKey.get() == null) return
+        atomicWrite(f, encode(String(bytes, Charsets.UTF_8)))
     }
 
     private fun atomicWrite(file: File, bytes: ByteArray) {

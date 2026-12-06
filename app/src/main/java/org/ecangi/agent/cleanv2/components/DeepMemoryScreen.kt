@@ -148,6 +148,17 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.error
                 ) else Text(backupStatus(folder, hasPass))
                 (store.damaged ?: if (org.ecangi.agent.cleanv2.ChatHistoryManager.unreadable || org.ecangi.agent.cleanv2.ChatHistoryManager.unwritable || org.ecangi.agent.iaaa.deepmemory.DeviceKey.lost) "x" else null)?.let { Text("⚠️ تعذّر فتح ملف الذاكرة؛ حُفظت نسخته جانباً. استعد من النسخة الاحتياطية. / Memory file damaged: restore from backup.", color = MaterialTheme.colorScheme.error) }
+                // Phase 1 (storage authority): a lost or unavailable memory is said plainly, never shown as empty.
+                if (org.ecangi.agent.iaaa.deepmemory.VaultInstaller.health == org.ecangi.agent.iaaa.deepmemory.VaultInstaller.Health.UNAVAILABLE)
+                    Text("⚠️ قاعدة الذاكرة لا تفتح الآن، ولم يُستعمل أي بديل عنها. أعد تشغيل الهاتف، وإن بقيت المشكلة استعد من النسخة الاحتياطية.\nThe memory database cannot open; nothing is used in its place.",
+                        color = MaterialTheme.colorScheme.error)
+                val awaiting = remember(version) { org.ecangi.agent.iaaa.deepmemory.SecureJson.recordsAwaitingOwner() }
+                if (org.ecangi.agent.iaaa.deepmemory.SecureJson.vaultDamaged || awaiting.isNotEmpty()) {
+                    Text("⚠️ جزء من الذاكرة تلف فحُفظ جانباً كما هو. استعد من النسخة الاحتياطية، أو ابدأ هذا الجزء من جديد.\nPart of the memory was damaged and kept aside. Restore from a backup, or start that part afresh.",
+                        color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { org.ecangi.agent.iaaa.deepmemory.VaultInstaller.acceptFreshStart(); refresh() }) {
+                        Text("ابدأ من جديد (يبقى التالف محفوظاً) / Start afresh (damaged copy kept)") }
+                }
                 org.ecangi.agent.iaaa.deepmemory.SecureJson.setAside?.let { Text("⚠️ ملف ($it) كان تالفاً فحُفظ جانباً وبدأ من جديد. إن كان فيه ما يهمك استعد من النسخة الاحتياطية. / $it was damaged: kept aside, started fresh.", color = MaterialTheme.colorScheme.error) }
                 if (!hasPass) Text("ضع كلمة سر للنسخة الاحتياطية (8 أحرف على الأقل) واحفظها عندك: بدونها لا تُفتح النسخة على هاتف جديد. " +
                     "لا تُكتب أي نسخة قبل ذلك. / Set a backup passphrase first; keep it safe.")

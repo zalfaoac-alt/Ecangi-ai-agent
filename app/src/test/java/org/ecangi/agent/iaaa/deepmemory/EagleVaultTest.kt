@@ -49,7 +49,7 @@ class EagleVaultTest {
         vault = InMemoryVault(root); SecureJson.vault = vault
     }
 
-    @After fun tearDown() { SecureJson.vault = null; SecureJson.setAside = null; SecureJson.recovered = null; DeviceKey.override = null; root.deleteRecursively() }
+    @After fun tearDown() { SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0; SecureJson.setAside = null; SecureJson.recovered = null; DeviceKey.override = null; root.deleteRecursively() }
 
     @Test fun routingCoversOnlyTheListedMemoryFilesUnderTheAppDirectory() {
         assertEquals("deepmemory/facts.json", VaultRouting.nameOf(root, File(root, "deepmemory/facts.json")))
@@ -111,8 +111,10 @@ class EagleVaultTest {
         assertEquals("""{"v":1}""", seen)
 
         vault.docs["deepmemory/facts.json"] = EagleVault.Row(byteArrayOf(9, 9, 9, 9, 9, 9), null)
-        SecureJson.read(facts) { JSONObject(it) }
+        // Phase 1: the read that finds the damage reports it, and the next reads too, until the owner decides.
+        assertTrue(runCatching { SecureJson.read(facts) { JSONObject(it) } }.exceptionOrNull() is SecureJson.Damaged)
         assertNull(vault.load("deepmemory/facts.json")); assertNotNull(vault.lastAsideAt("deepmemory/facts.json"))
+        assertTrue("never answered as empty", runCatching { SecureJson.read(facts) { } }.exceptionOrNull() is SecureJson.Damaged)
         assertTrue(runCatching { MemoryStore(File(root, "sovereign_memory.json")).loadTrash() }.isSuccess)
     }
 

@@ -160,6 +160,8 @@ object MemoryBackup {
                 if (DeviceKey.lost) "The device key was lost. Use a clean destination profile; no existing stores were replaced."
                 else "The device key is unavailable. Unlock the current profile and try again; no existing stores were replaced."
             )
+            // Choosing to restore is the owner's decision about records that were damaged and set aside.
+            VaultInstaller.acceptFreshStart()
             MemoryRestoreDestination.verify(context.filesDir)
             val explicit = input.explicit?.let { explicitMemory(context).also { memory -> memory.snapshotForBackup() } }
             val summaryStore = DeepMemory.summaries(context)

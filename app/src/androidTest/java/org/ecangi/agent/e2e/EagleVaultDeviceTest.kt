@@ -64,6 +64,8 @@ class EagleVaultDeviceTest {
             val aside = path.parentFile!!.listFiles()!!.single { it.name.startsWith("$db.corrupt-") }
             assertTrue("the corrupt bytes are kept", aside.readBytes().contentEquals(bytes))
             assertEquals(VaultRouting.DATABASE, SecureJson.setAside)
+            assertTrue("the installer learns that the database was replaced after damage", SqliteVault.consumeReplacedDamaged())
+            assertFalse("read once", SqliteVault.consumeReplacedDamaged())
         } finally {
             SecureJson.setAside = null
             ctx.deleteDatabase(db)

@@ -72,6 +72,10 @@ class SqliteVault private constructor(override val root: File, private val db: a
 
         private val HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
 
+        /** Set when a damaged database was moved aside and a fresh one created; read once by the installer. */
+        @Volatile private var replacedDamaged = false
+        fun consumeReplacedDamaged(): Boolean = replacedDamaged.also { replacedDamaged = false }
+
         private fun isSqlite(path: File): Boolean = runCatching {
             java.io.FileInputStream(path).use { input -> val head = ByteArray(HEADER.size); input.read(head) == HEADER.size && head.contentEquals(HEADER) }
         }.getOrDefault(false)
@@ -81,6 +85,7 @@ class SqliteVault private constructor(override val root: File, private val db: a
             val now = System.currentTimeMillis()
             listOf("", "-journal", "-wal", "-shm").map { File(path.path + it) }.filter { it.exists() }
                 .forEach { check(it.renameTo(File(it.path + ".corrupt-$now"))) { "cannot set aside ${it.name}" } }
+            replacedDamaged = true
             SecureJson.setAside = VaultRouting.DATABASE
         }
 
@@ -147,21 +152,97 @@ class SqliteVault private constructor(override val root: File, private val db: a
     }
 }
 
+/**
+ * The vault's standing as the memory authority, kept in a small plain file beside it (no memory content, no secrets).
+ * [migrated]: the vault became the single authority; old files are never used again. [damaged]: a damaged database
+ * was set aside after that and the owner has not yet chosen to restore or start afresh. [acknowledgedAt]: records set
+ * aside up to this time were accepted by the owner as a fresh start.
+ */
+internal data class VaultState(val migrated: Boolean = false, val damaged: Boolean = false, val acknowledgedAt: Long = 0) {
+    companion object {
+        const val FILE = "eagle_vault_state.json"
+
+        fun read(root: File): VaultState {
+            val f = File(root, FILE)
+            if (!f.isFile) return VaultState()
+            // An unreadable state file never lowers protection: treat the vault as the authority.
+            return runCatching {
+                val o = org.json.JSONObject(f.readText())
+                VaultState(o.getBoolean("migrated"), o.optBoolean("damaged"), o.optLong("acknowledgedAt"))
+            }.getOrElse { VaultState(migrated = true) }
+        }
+
+        fun write(root: File, state: VaultState) {
+            val f = File(root, FILE); val tmp = File(root, "$FILE.tmp")
+            java.io.FileOutputStream(tmp).use {
+                it.write(org.json.JSONObject().put("migrated", state.migrated).put("damaged", state.damaged)
+                    .put("acknowledgedAt", state.acknowledgedAt).toString().toByteArray()); it.fd.sync()
+            }
+            java.nio.file.Files.move(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+        }
+
+        /** Old files renamed by a past migration prove the vault already became the authority (state file lost). */
+        fun migrationEvidence(root: File): Boolean = VaultRouting.ROUTED.any { name ->
+            val f = File(root, name)
+            f.parentFile?.list()?.any { it.startsWith(f.name + ".") && ".migrated-" in it } == true
+        }
+    }
+}
+
 /** Opens the vault and migrates the memory files once per process, before any screen, worker or receiver runs. */
 object VaultInstaller {
+    /** FILES_ONLY: never migrated, files are still the authority. OK: the vault is. DAMAGED: the vault was replaced
+     *  after damage and waits for the owner. UNAVAILABLE: migrated before but cannot open now; nothing is used instead. */
+    enum class Health { FILES_ONLY, OK, DAMAGED, UNAVAILABLE }
+
+    class Opened(val vault: EagleVault, val replacedDamaged: Boolean)
+
+    @Volatile var health: Health = Health.FILES_ONLY
+        private set
     @Volatile var lastMigrated: Set<String> = emptySet()
         private set
+    @Volatile private var root: File? = null
 
     @Synchronized fun install(context: android.content.Context) {
-        if (SecureJson.vault != null) return
+        if (SecureJson.vault != null || SecureJson.unavailableRoot != null) return
         DeviceKey.init(context)
-        // If the database cannot be opened, memory keeps working from its files exactly as before.
-        val vault = runCatching { SqliteVault.open(context) }.getOrElse {
-            android.util.Log.e("EagleVault", "vault unavailable; files stay in use", it); return
+        installWith(context.applicationContext.filesDir) {
+            val vault = SqliteVault.open(context)
+            Opened(vault, SqliteVault.consumeReplacedDamaged())
         }
-        SecureJson.vault = vault
-        lastMigrated = runCatching { VaultMigration.run(vault) }.getOrElse {
-            android.util.Log.e("EagleVault", "migration deferred; files stay in use", it); emptySet()
+    }
+
+    /** The decision itself, separate from Android so it can be tested with any vault. */
+    @Synchronized internal fun installWith(root: File, open: () -> Opened): Health {
+        this.root = root
+        var state = VaultState.read(root)
+        val authority = state.migrated || VaultState.migrationEvidence(root)
+        SecureJson.acknowledgedAt = state.acknowledgedAt
+        val opened = runCatching(open).getOrElse {
+            runCatching { android.util.Log.e("EagleVault", "vault cannot open", it) }
+            // Before any migration the files are still the only authority; after it they are never used again.
+            if (authority) { SecureJson.unavailableRoot = root; health = Health.UNAVAILABLE } else health = Health.FILES_ONLY
+            return health
         }
+        SecureJson.vault = opened.vault
+        if (opened.replacedDamaged && authority && !state.damaged) { state = state.copy(damaged = true); VaultState.write(root, state) }
+        SecureJson.vaultDamaged = state.damaged
+        val keyReady = !DeviceKey.lost && DeviceKey.get() != null
+        val migrated = runCatching { VaultMigration.run(opened.vault) }
+        lastMigrated = migrated.getOrElse { runCatching { android.util.Log.e("EagleVault", "migration deferred", it) }; emptySet() }
+        if (migrated.isSuccess && keyReady && !state.migrated) { state = state.copy(migrated = true); VaultState.write(root, state) }
+        if (keyReady) runCatching { VaultMigration.sealRetired(root) }
+        health = if (state.damaged) Health.DAMAGED else Health.OK
+        return health
+    }
+
+    /** The owner chose to restore or to start afresh: records set aside until now stop blocking reads. */
+    @Synchronized fun acceptFreshStart(now: Long = System.currentTimeMillis()) {
+        val r = root ?: return
+        val state = VaultState.read(r).copy(damaged = false, acknowledgedAt = now)
+        VaultState.write(r, state)
+        SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = now
+        if (health == Health.DAMAGED) health = Health.OK
     }
 }
