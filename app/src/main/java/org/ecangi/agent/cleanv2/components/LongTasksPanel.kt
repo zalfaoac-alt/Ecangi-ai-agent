@@ -172,20 +172,26 @@ fun LongTasksDialog(onClose: () -> Unit) {
     var problem by remember { mutableStateOf<String?>(null) }
     var readIssue by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) { android.util.Log.i("EagleDiag", "dialog enter started=$started lc=${lifecycle?.currentState}")
+        onDispose { android.util.Log.i("EagleDiag", "dialog dispose") } }
+    android.util.Log.i("EagleDiag", "dialog compose tasks=${tasks.size} loaded=$loaded readIssue=$readIssue started=$started busy=$busy")
     suspend fun refresh() {
         try {
             tasks = withContext(Dispatchers.IO) { ExecutionTasks.store(context).all().reversed() }
             loaded = true
             readIssue = false
+            android.util.Log.i("EagleDiag", "refresh ok ${tasks.size}")
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.e("EagleDiag", "refresh failed", e)
             readIssue = true
         }
         goals = withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).all().associateBy { it.id } }.getOrDefault(goals) }
     }
     // Keep visible receipts current; avoid overwriting the result of an in-flight owner action.
     LaunchedEffect(busy, started, lifecycle) {
+        android.util.Log.i("EagleDiag", "effect busy=$busy started=$started lc=${lifecycle != null}")
         if (!busy) {
             if (lifecycle == null) refresh()
             else if (started) ExecutionStore.revision.collectLatest { refresh() }

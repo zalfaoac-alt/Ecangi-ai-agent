@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.printToLog
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
@@ -24,8 +25,13 @@ import java.util.UUID
 class TaskDialogStressTest : InstrumentationBase() {
     @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
-    private fun await(text: String) = compose.waitUntil(12_000) {
-        compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+    private fun await(text: String) = try { compose.waitUntil(12_000) {
+        compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() } }
+    catch (t: Throwable) {
+        runCatching { compose.onAllNodes(androidx.compose.ui.test.isRoot()).printToLog("EagleDiagTree", 30) }
+            .onFailure { android.util.Log.e("EagleDiagTree", "tree dump failed", it) }
+        throw t
+    }
 
     @Test fun dialogCycleRepeated() = runBlocking<Unit> {
         val store = ExecutionTasks.store(context)
