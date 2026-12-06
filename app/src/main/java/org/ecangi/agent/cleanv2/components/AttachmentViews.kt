@@ -1,5 +1,7 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.offMain
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
