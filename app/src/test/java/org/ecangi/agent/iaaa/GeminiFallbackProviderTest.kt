@@ -40,6 +40,30 @@ class GeminiFallbackProviderTest {
         assertFalse(GeminiFallbackProvider.request(m).contains("dentist"))
     }
 
+    @Test fun privateAttachmentsMemoryAndEchoedToolResultsNeverReachFallbackTransport() = runBlocking {
+        val privateText = "Synthetic restricted data"
+        val cases = listOf(
+            JSONArray(msgs.toString()).put(JSONObject().put("role", "user")
+                .put("content", "User question: summarize\nDocument: $privateText")),
+            JSONArray(msgs.toString()).put(JSONObject().put("role", "system")
+                .put("content", org.ecangi.agent.iaaa.deepmemory.DeepMemory.MARKER + " " + privateText)),
+            JSONArray(msgs.toString()).put(JSONObject().put("role", "tool").put("content", privateText))
+                .put(JSONObject().put("role", "assistant").put("content", "echo: $privateText")),
+            JSONArray(msgs.toString()).also {
+                assertTrue(org.ecangi.agent.iaaa.governance.OutboundPolicy.bindPrivateContext(listOf("user" to privateText), it))
+            }
+        )
+        val failure = IOException("Primary HTTP 402")
+        var deliveries = 0
+        val adapter = GeminiFallbackProvider(failing(failure), { deliveries++; geminiOk(it) }) { true }
+        for (messages in cases) {
+            assertSame(failure, runCatching { adapter.complete(messages, JSONArray(), "auto") }.exceptionOrNull())
+        }
+        assertEquals(0, deliveries)
+        assertTrue(adapter.complete(msgs, JSONArray(), "auto").content.orEmpty().isNotBlank())
+        assertEquals(1, deliveries)
+    }
+
     @Test fun requestKeepsSystemAndTurns() {
         val r = JSONObject(GeminiFallbackProvider.request(msgs))
         assertTrue(r.getJSONObject("system_instruction").toString().contains("rules"))

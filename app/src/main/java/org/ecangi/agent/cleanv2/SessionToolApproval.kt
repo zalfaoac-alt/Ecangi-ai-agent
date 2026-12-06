@@ -42,7 +42,7 @@ class SessionToolApproval internal constructor(
     ) : this(TimeSource.Monotonic, toolLookup, describeForget)
 
     companion object {
-        val APPROVABLE = setOf("save_to_file", "forget", "remember", "read_web_page", "web_search", PhotoVisionApproval.TOOL)
+        val APPROVABLE = setOf("save_to_file", "forget", "remember", "read_web_page", "web_search", PhotoVisionApproval.TOOL, PhotoVisionApproval.ATTACHMENT_TOOL)
         const val PREVIEW_LIMIT = 20_000
         private const val APPROVAL_LIFETIME_MS = 5 * 60_000L
 
@@ -71,6 +71,10 @@ class SessionToolApproval internal constructor(
                     "إرسال صور خاصة للتحليل / Upload private photos for analysis\n" +
                         arguments.getJSONArray("photos").toString(2) + "\n\n" + arguments.getString("prompt") +
                         "\n\nSHA-256: " + arguments.getString("payload_sha256"))
+                PhotoVisionApproval.ATTACHMENT_TOOL -> PendingToolApproval(call.id, call.name, PhotoVisionApproval.DESTINATION,
+                    "الملف / Attachment: " + JSONObject.quote(arguments.getString("attachment")) +
+                        "\nالنوع / Format: " + arguments.getString("format") +
+                        "\n\n" + arguments.getString("prompt") + "\n\nSHA-256: " + arguments.getString("payload_sha256"))
                 "web_search" -> PendingToolApproval(call.id, call.name, "Tavily / DuckDuckGo / Wikipedia",
                     org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query").trim()))
                 "read_web_page" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), "")

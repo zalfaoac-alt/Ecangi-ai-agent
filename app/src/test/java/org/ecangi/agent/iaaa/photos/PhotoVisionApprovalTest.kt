@@ -39,6 +39,35 @@ class PhotoVisionApprovalTest {
         assertArrayEquals(byteArrayOf(3, 4, 5), Base64.getDecoder().decode(image))
     }
 
+    @Test fun attachmentApprovalBindsExactBytesDestinationAndArtifactAndNeverReusesDenial() = runBlocking {
+        val ui = SessionToolApproval()
+        val upload = PhotoVisionApproval(ui)
+        val body = """{"contents":[{"role":"user","parts":[{"text":"Transcribe the fixture"},{"inline_data":{"mime_type":"audio/ogg","data":"AQID"}}]}]}"""
+        val sent = mutableListOf<String>()
+        suspend fun upload() = upload.sendAttachment("fixture.opus", "audio/ogg", body, { false }) { sent += it; "ok" }
+        val first = async { upload() }
+        val denied = ui.pending.filterNotNull().first()
+        assertEquals(PhotoVisionApproval.ATTACHMENT_TOOL, denied.tool)
+        assertEquals(PhotoVisionApproval.DESTINATION, denied.target)
+        assertTrue(denied.preview.contains("fixture.opus"))
+        assertTrue(denied.preview.contains("audio/ogg"))
+        assertTrue(denied.preview.contains("Transcribe the fixture"))
+        val hash = java.security.MessageDigest.getInstance("SHA-256").digest(body.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        assertTrue(denied.preview.contains(hash))
+        assertFalse(denied.preview.contains("AQID"))
+        ui.decide(denied.id, false)
+        assertNull(first.await())
+        assertTrue(sent.isEmpty())
+        val second = async { upload() }
+        val approved = ui.pending.filterNotNull().first()
+        ui.decide(denied.id, true)
+        assertFalse(second.isCompleted)
+        ui.decide(approved.id, true)
+        assertEquals("ok", second.await())
+        assertEquals(listOf(body), sent)
+    }
+
     @Test fun changedApprovalOrStopBeforeDispatchSendsNothing() = runBlocking {
         var stopped = false
         for (mutate in listOf(false, true)) {

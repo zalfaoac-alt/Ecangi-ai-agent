@@ -33,7 +33,8 @@ internal class ForgetNativeTool(
         val key = (arguments.opt("key") as? String)?.trim().orEmpty()
         if (arguments.length() != 1 || (id.isBlank() == key.isBlank()))
             return failure("INVALID_MEMORY_SELECTOR")
-        if (coroutineContext[org.ecangi.agent.cleanv2.TemporaryChat.Key] != null ||
+        if (authorization is DenyAllAuthorizations ||
+            coroutineContext[org.ecangi.agent.cleanv2.TemporaryChat.Key] != null ||
             coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.UnattendedKey] != null)
             return failure("APPROVAL_REQUIRED_OR_DENIED")
         val selector = arguments.toString()

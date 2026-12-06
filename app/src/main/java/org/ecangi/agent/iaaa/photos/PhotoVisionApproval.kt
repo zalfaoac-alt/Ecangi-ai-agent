@@ -16,6 +16,7 @@ import kotlin.coroutines.coroutineContext
 internal class PhotoVisionApproval(private val authorization: ToolAuthorization) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<PhotoVisionApproval> {
         const val TOOL = "approve_photo_vision_upload"
+        const val ATTACHMENT_TOOL = "approve_attachment_vision_upload"
         const val DESTINATION = "Google Gemini (generativelanguage.googleapis.com)"
     }
 
@@ -42,11 +43,33 @@ internal class PhotoVisionApproval(private val authorization: ToolAuthorization)
             .put("destination", DESTINATION)
             .put("photos", JSONArray().apply { photos.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("album", it.album)) } })
             .put("prompt", prompt)
-            .put("payload_sha256", digest(body))
+        return dispatch(TOOL, preview, body, stopped, transmit)
+    }
+
+    /** Image/PDF/audio attachment processing uses the same permission and approved-body binding. */
+    suspend fun sendAttachment(
+        name: String, type: String, body: String, stopped: () -> Boolean, transmit: suspend (String) -> String
+    ): String? {
+        val prompt = JSONObject(body).getJSONArray("contents").getJSONObject(0)
+            .getJSONArray("parts").getJSONObject(0).getString("text")
+        val preview = JSONObject().put("destination", DESTINATION).put("attachment", name)
+            .put("format", type).put("prompt", prompt)
+        return dispatch(ATTACHMENT_TOOL, preview, body, stopped, transmit)
+    }
+
+    private suspend fun dispatch(
+        tool: String, preview: JSONObject, body: String, stopped: () -> Boolean, transmit: suspend (String) -> String
+    ): String? {
+        coroutineContext.ensureActive()
+        if (stopped()) return null
+        preview.put("payload_sha256", digest(body))
         val exact = preview.toString()
-        if (!authorization.approved(NativeToolCall(UUID.randomUUID().toString(), TOOL, exact), preview)) return null
+        if (!authorization.approved(NativeToolCall(UUID.randomUUID().toString(), tool, exact), preview)) return null
         coroutineContext.ensureActive()
         if (stopped() || preview.toString() != exact) return null
         return transmit(body)
     }
 }
+
+/** Refusal is not a provider outage and no payload was transmitted. */
+internal class AttachmentTransferDenied : IllegalStateException("No approval to send the attachment.")

@@ -18,6 +18,31 @@ object OutboundPolicy {
 
     fun clean(text: String): String = SecretFilter.mask(text)
 
+    /** Conversation history and retrieved memory are private before the first native call. */
+    internal fun bindPrivateContext(history: List<Pair<String, String>>, messages: JSONArray): Boolean {
+        val privateHistory = history.any { it.second.isNotBlank() }
+        if (privateHistory) markPrivateHistory(messages)
+        return privateHistory || blocksFallback(messages)
+    }
+
+    private const val PRIVATE_HISTORY = "Eagle internal: conversation history is private."
+    private fun markPrivateHistory(messages: JSONArray) {
+        messages.put(JSONObject().put("role", "system").put("content", PRIVATE_HISTORY))
+    }
+
+    /** Do not retry a private context at a different provider merely because the first failed. */
+    internal fun blocksFallback(messages: JSONArray): Boolean = (0 until messages.length()).any { i ->
+        val message = messages.optJSONObject(i) ?: return@any false
+        val text = message.optString("content")
+        when (message.optString("role")) {
+            "system" -> text == PRIVATE_HISTORY || DeepMemory.MARKER in text
+            "user" -> text.startsWith("User question: ") && '\n' in text
+            // A later turn may already echo the tool result; removing just the raw row is not enough.
+            "tool" -> true
+            else -> false
+        }
+    }
+
     /** Pure: the conversation as the Gemini backup may see it. */
     fun forFallback(messages: JSONArray): JSONArray {
         val all = (0 until messages.length()).mapNotNull { messages.optJSONObject(it) }

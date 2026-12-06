@@ -79,7 +79,7 @@ class GeminiFallbackProvider(
         primary.complete(messages, tools, toolChoice).also { transient = 0 }
     } catch (e: Throwable) {
         if (e is IOException) transient++
-        if (!fallsBack(e, transient) || !geminiReady()) throw e
+        if (!fallsBack(e, transient) || org.ecangi.agent.iaaa.governance.OutboundPolicy.blocksFallback(messages) || !geminiReady()) throw e
         val text = try { FilePickerHelper.visionTextFromResponse(gemini(request(messages))) }
             catch (c: CancellationException) { throw c } catch (_: Throwable) { throw e }
         if (text.isBlank()) throw e

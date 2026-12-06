@@ -30,6 +30,7 @@ internal fun approvalTitle(tool: String): String = when (tool) {
     "web_search" -> "الموافقة على إرسال عبارة البحث؟ / Approve sending this search query?"
     "read_web_page" -> "Approve opening this page?"
     org.ecangi.agent.iaaa.photos.PhotoVisionApproval.TOOL -> "الموافقة على إرسال الصور إلى Gemini؟ / Approve sharing photos with Gemini?"
+    org.ecangi.agent.iaaa.photos.PhotoVisionApproval.ATTACHMENT_TOOL -> "الموافقة على إرسال المرفق إلى Gemini؟ / Approve sharing the attachment with Gemini?"
     "create_document" -> "الموافقة على إنشاء المستند؟"
     else -> "Approve saving a file?"
 }
@@ -43,6 +44,7 @@ internal fun approvalExplanation(tool: String): String = when (tool) {
         "Opening it could send information to that site. Address:"
     "create_document" -> "رح ينحفظ هذا المحتوى كمستند على تلفونك:"
     org.ecangi.agent.iaaa.photos.PhotoVisionApproval.TOOL -> "ستُرسَل الصور المذكورة والسؤال إلى Google للتحليل. اختر الرفض إذا لم توافق. / The listed photos and question will be sent to Google for analysis."
+    org.ecangi.agent.iaaa.photos.PhotoVisionApproval.ATTACHMENT_TOOL -> "سيُرسَل المرفق والسؤال الموضحان إلى Google. / The listed attachment and prompt will be sent to Google."
     else -> "This text will be saved as a file:"
 }
 

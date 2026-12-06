@@ -13,6 +13,7 @@ UNIT_REQUIRED = {
     ("org.ecangi.agent.iaaa.phone.PhoneIntentsTest", "historicalAlarmTextNeverAuthorizesAnUnboundAcknowledgment"),
     ("org.ecangi.agent.iaaa.deepmemory.MemoryRestoreJournalTest", "restoreCarriesFactsSummariesAndProjectsThroughARealFileRetry"),
     ("org.ecangi.agent.iaaa.photos.PhotoVisionApprovalTest", "actualApprovalNamesDestinationAndDenialSendsNothing"),
+    ("org.ecangi.agent.iaaa.photos.PhotoVisionApprovalTest", "attachmentApprovalBindsExactBytesDestinationAndArtifactAndNeverReusesDenial"),
 }
 UNIT_REQUIRED.update({
     ("org.ecangi.agent.iaaa.BackgroundTaskWorkerTest", "globalStopBeforeStartKeepsQueuedResearchUndispatched"),
@@ -24,6 +25,8 @@ UNIT_REQUIRED.update({
     ("org.ecangi.agent.iaaa.IAAACoreTest", "aRawDirectRegistrationCannotBypassTheScreenActionGate"),
     ("org.ecangi.agent.iaaa.screen.ScreenModuleTest", "screenMutationsCannotBeOfferedAsReadOnlyTools"),
     ("org.ecangi.agent.iaaa.IAAACoreTest", "projectListCannotDispatchDerivedSearchWithoutConsent"),
+    ("org.ecangi.agent.iaaa.IAAACoreTest", "privateHistoryAndMemoryCannotDispatchDerivedSearchBeforeAnyToolRead"),
+    ("org.ecangi.agent.iaaa.GeminiFallbackProviderTest", "privateAttachmentsMemoryAndEchoedToolResultsNeverReachFallbackTransport"),
     ("org.ecangi.agent.iaaa.tools.MemoryToolsTest", "sameKeyAddedDuringReviewRejectsAllAndDoesNotTouchTrash"),
     ("org.ecangi.agent.iaaa.tools.MemoryToolsTest", "disappearanceDuringReviewDoesNotPartiallyDeleteRemainingMatches"),
     ("org.ecangi.agent.iaaa.tools.MemoryToolsTest", "changedArgumentsAndOldDecisionNeverAuthorizeAnotherDeletion"),

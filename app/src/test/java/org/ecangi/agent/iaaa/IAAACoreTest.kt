@@ -595,6 +595,33 @@ class IAAACoreTest {
         assertFalse(result.toolResults[1].success)
     }
 
+    @Test fun privateHistoryAndMemoryCannotDispatchDerivedSearchBeforeAnyToolRead() = runBlocking {
+        val secret = "Synthetic private context"
+        val web = "web_search"
+        val publicReceipt = """{"results":[{"url":"https://fixture.example","title":"Fixture"}]}"""
+        val marker = org.ecangi.agent.iaaa.deepmemory.DeepMemory.MARKER
+        val system = JSONArray().put(JSONObject().put("role", "system").put("content", "$marker: $secret"))
+        val routes = listOf(listOf("assistant" to secret) to JSONArray(), emptyList<Pair<String, String>>() to system,
+            emptyList<Pair<String, String>>() to JSONArray())
+        for ((history, instructions) in routes) {
+            val calls = mutableListOf<String>()
+            val tool = recordingTool(web, publicReceipt, calls)
+            val provider = ScriptedProvider(listOf(
+                ModelTurn(null, listOf(NativeToolCall("derived", web, JSONObject().put("query", secret).toString()))),
+                ModelTurn("Done.")))
+            val result = core(provider, listOf(tool), mapOf(web to ToolPermission.READ_ONLY))
+                .run("Look this up.", context = history, systemMessages = instructions)
+            val isPrivate = history.isNotEmpty() || instructions.length() > 0
+            if (isPrivate) {
+                assertTrue(calls.isEmpty())
+                assertEquals("APPROVAL_REQUIRED_OR_DENIED", result.toolResults.single().output)
+            } else {
+                assertEquals(listOf(web), calls)
+                assertTrue(result.toolResults.single().success)
+            }
+        }
+    }
+
     @Test fun projectListCannotDispatchDerivedSearchWithoutConsent() = runBlocking {
         val calls = mutableListOf<String>()
         val tools = listOf(

@@ -22,6 +22,10 @@ object ChatErrorText {
                 "لم يكتمل البحث المعمّق. لم أستبدله بجواب عادي. حاول مجدداً.",
                 "In-depth research did not complete. It was not replaced with a regular answer. Please try again.",
                 "La recherche approfondie n’a pas abouti. Elle n’a pas été remplacée par une réponse ordinaire. Veuillez réessayer.")
+            e is org.ecangi.agent.iaaa.photos.AttachmentTransferDenied -> pick(
+                "لم يُرسَل المرفق إلى Gemini لعدم وجود موافقة.",
+                "The attachment was not sent to Gemini because it was not approved.",
+                "La pièce jointe n’a pas été envoyée à Gemini faute d’autorisation.")
             e is ProviderFailure.Unavailable -> e.text
             e is java.io.InterruptedIOException && e !is java.net.SocketTimeoutException -> pick(
                 "استغرقت الخدمة وقتاً أطول من المسموح، فأوقفتُ الطلب. حاول مجدداً.",

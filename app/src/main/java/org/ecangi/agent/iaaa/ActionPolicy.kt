@@ -14,14 +14,14 @@ import java.net.URI
  *   nothing untrusted (web pages, search results, documents, saved files, recalled memory) was read before;
  *   otherwise the owner sees the exact text and approves or denies.
  */
-class RunPolicy(prompt: String) {
+class RunPolicy(prompt: String, suppliedPrivateContext: Boolean = false) {
     private val question = ActionPolicy.userQuestion(prompt)
     private val allowed = ActionPolicy.urlsIn(question).map(ActionPolicy::normalize).toMutableSet()
     private val askedToRemember = ActionPolicy.asksToRemember(question)
     /** An attached document or image description is both private and untrusted from the first round. */
     private val attachment = question.length != prompt.length
-    private var untrusted = attachment
-    private var privateData = attachment
+    private var untrusted = attachment || suppliedPrivateContext
+    private var privateData = attachment || suppliedPrivateContext
 
     fun observe(name: String, record: ToolExecutionRecord) {
         // A tool may expose private/untrusted data even if it reports a failed or partial operation.

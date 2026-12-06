@@ -117,5 +117,9 @@ object TurnBrief {
 
     /** Adds the brief as a system message (after the main prompt and memory). */
     fun attach(question: String, confirmed: List<FactStore.Fact>, system: JSONArray): JSONArray =
-        system.put(JSONObject().put("role", "system").put("content", render(of(question, confirmed))))
+        of(question, confirmed).let { brief ->
+            val marker = if (brief.contradictions.isEmpty()) "" else "\n" +
+                org.ecangi.agent.iaaa.deepmemory.DeepMemory.MARKER + " (prior confirmed values)."
+            system.put(JSONObject().put("role", "system").put("content", render(brief) + marker))
+        }
 }

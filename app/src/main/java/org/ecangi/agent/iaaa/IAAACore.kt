@@ -71,6 +71,7 @@ class NativeToolOrchestrator(
         val question = ActionPolicy.userQuestion(prompt)
         val scope = if (envelopeMode && requireTool == null) EvidenceScope.resolve(question) else EvidenceScope.DEFAULT
         val messages = JSONArray(systemMessages.toString())
+        val policy = RunPolicy(prompt, org.ecangi.agent.iaaa.governance.OutboundPolicy.bindPrivateContext(context, messages))
         if (scope == EvidenceScope.SUPPLIED) messages.put(JSONObject().put("role", "system")
             .put("content", EvidenceScope.SUPPLIED_INSTRUCTION))
         context.takeLast(10).forEach { (role, content) ->
@@ -79,7 +80,6 @@ class NativeToolOrchestrator(
         }
         messages.put(JSONObject().put("role", "user").put("content", prompt))
         val observations = mutableListOf<ToolExecutionRecord>(); val journal = coroutineContext[LiveExecutionJournal]
-        val policy = RunPolicy(prompt)
         val previousWasResearch = context.lastOrNull { it.first == "assistant" }?.second?.let {
             runCatching { JSONObject(it.substringBefore('\n')).optString("mode").equals("research", true) }.getOrDefault(false)
         } == true
