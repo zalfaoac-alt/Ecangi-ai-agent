@@ -1,13 +1,9 @@
 package org.ecangi.agent.iaaa.cite
 
 /**
- * Industry pattern (Claude, ChatGPT, Perplexity): prose answer with [n] markers plus a separate
- * citation list. Ignacio is stricter: a cited sentence is SUPPORTED only when every retained quote is
- * verbatim in a source read in this request AND every number in the sentence appears in its quotes
- * (exactly, rounded to the shown precision, or as a difference, ratio or percentage of two quoted
- * numbers: see NumberMatch) or in an arithmetic-tool result. A research sentence without markers whose numbers all appear in
- * this answer's verified quotes is DERIVED (a summary of cited figures); any other uncited number is
- * UNVERIFIED.
+ * A genuine source link is not proof of the accompanying assertion. The positive status
+ * below requires agreement with a complete current-turn verbatim passage, not same-number
+ * matches, paraphrases, or derived quantities. It does not certify objective truth.
  */
 object CitedAnswerVerifier {
     enum class Mode { CHAT, RESEARCH }
@@ -46,6 +42,8 @@ object CitedAnswerVerifier {
          */
         fun sourceFor(quote: String): String? = null
         fun expand(sourceId: String, quote: String): String = quote
+        fun displayedQuote(sourceId: String, quote: String): String = quote
+        fun provesVerbatimStatement(sourceId: String, originalQuote: String, assertion: String): Boolean = false
 
         /** Numbers present anywhere in that page (canonical tokens); used only for years and long figures. */
         fun pageNumbers(sourceId: String): Set<String> = emptySet()
@@ -76,9 +74,11 @@ object CitedAnswerVerifier {
         val valid = linkedMapOf<Int, Citation>()
         val failures = linkedMapOf<Int, String>()
         val rejected = linkedMapOf<Int, Citation>()
+        val bindings = linkedMapOf<Int, Pair<String, String>>()
         for ((n, group) in citations.groupBy { it.n }) {
             val accepted = mutableListOf<Citation>()
             var firstReason: String? = null
+            val unique = group.distinctBy { it.sourceId?.trim() to it.quote?.trim() }.singleOrNull()
             for (c in group) {
                 val id = c.sourceId?.trim().orEmpty()
                 val quote = c.quote?.trim().orEmpty()
@@ -92,23 +92,23 @@ object CitedAnswerVerifier {
                 val resolved = if (reason == null || c.n !in 1..99 || quote.isEmpty()) null
                     else quoteCheck.sourceFor(quote)?.takeIf { quoteCheck.reasonOrNull(it, quoteCheck.expand(it, quote)) == null }
                 when {
-                    reason == null -> accepted.add(c.copy(quote = if (expanded == quote) c.quote else expanded))
-                    resolved != null -> accepted.add(c.copy(sourceId = resolved, quote = quoteCheck.expand(resolved, quote)))
+                    reason == null -> {
+                        accepted.add(c.copy(sourceId = id, quote = quoteCheck.displayedQuote(id, expanded)))
+                        if (unique == c && expanded == quote) bindings[n] = id to quote
+                    }
+                    resolved != null -> accepted.add(c.copy(sourceId = resolved,
+                        quote = quoteCheck.displayedQuote(resolved, quoteCheck.expand(resolved, quote))))
                     else -> if (firstReason == null) firstReason = reason
                 }
             }
             if (accepted.isNotEmpty()) {
-                valid[n] = accepted.first().copy(quote = accepted.joinToString(" … ") { it.quote.orEmpty() })
+                valid[n] = accepted.first() // don't attribute concatenated excerpts to the first page
             } else {
                 failures[n] = requireNotNull(firstReason)
                 rejected[n] = group.first()
             }
         }
         val computed = computedNumbers.mapNotNull { NumberTokens.canonical(it) }.toSet()
-        var pagesCache: Set<String>? = null
-        fun allPages(): Set<String> = pagesCache ?: valid.values.mapNotNull { it.sourceId }.distinct()
-            .flatMap { quoteCheck.pageNumbers(it) }.toSet().also { pagesCache = it }
-        val allQuoted = valid.values.flatMap { NumberTokens.extract(it.quote.orEmpty()) }.toSet()
         val segments = SentenceSplitter.split(answer).map { sentence ->
             val markers = MARKER.findAll(sentence).map { it.groupValues[1].toInt() }.distinct().toList()
             val numbers = NumberTokens.extract(NumberTokens.stripListPrefix(MARKER.replace(sentence, " ")))
@@ -124,27 +124,23 @@ object CitedAnswerVerifier {
                         QuoteFinancialMetric.conflicts(sentence, numbers, markers.map { valid.getValue(it).quote.orEmpty() }) ->
                             Segment(sentence, Status.UNVERIFIED, markers, "quote_financial_metric_conflict")
                         else -> {
-                            val quoted = markers.flatMap { NumberTokens.extract(valid.getValue(it).quote.orEmpty()) }.toSet()
-                            val pages = markers.mapNotNull { valid.getValue(it).sourceId }.distinct()
-                                .flatMap { quoteCheck.pageNumbers(it) }.toSet()
-                            val days = NumberMatch.dateDays(sentence)
-                            if (numbers.all { it in computed || NumberMatch.match(it, sentence, quoted, 2) != null ||
-                                    (it in pages && (NumberMatch.isContextFigure(it) || it in days)) })
-                                Segment(sentence, Status.SUPPORTED, markers, null)
-                            // The figure is verbatim in another verified quote of this answer: wrongly numbered,
-                            // still backed by evidence, so it counts as derived, not as supported.
-                            else if (numbers.all { it in computed || it in quoted || it in allQuoted ||
-                                    (it in pages && (NumberMatch.isContextFigure(it) || it in days)) })
-                                Segment(sentence, Status.DERIVED, markers, "number_in_other_citation")
-                            else Segment(sentence, Status.UNVERIFIED, markers, "number_not_in_quote")
+                            val assertion = VerbatimPassageProof.assertion(sentence)
+                            if (assertion != null && markers.all { n ->
+                                    bindings[n]?.let { (id, original) ->
+                                        quoteCheck.provesVerbatimStatement(id, original, assertion)
+                                    } == true
+                                }) Segment(sentence, Status.SUPPORTED, markers, null)
+                            else {
+                                val quoted = markers.flatMap { NumberTokens.extract(valid.getValue(it).quote.orEmpty()) }.toSet()
+                                val reason = if (numbers.any { it !in computed && it !in quoted }) "number_not_in_quote"
+                                    else "verbatim_statement_not_proven"
+                                Segment(sentence, Status.UNVERIFIED, markers, reason)
+                            }
                         }
                     }
                 }
-                mode == Mode.RESEARCH && numbers.isNotEmpty() ->
-                    if (numbers.all { it in computed || NumberMatch.match(it, sentence, allQuoted, 3) != null ||
-                            (it in allPages() && (NumberMatch.isYearToken(it) || it in NumberMatch.dateDays(sentence))) })
-                        Segment(sentence, Status.DERIVED, markers, "derived_from_cited")
-                    else Segment(sentence, Status.UNVERIFIED, markers, "uncited_number")
+                mode == Mode.RESEARCH -> Segment(sentence, Status.UNVERIFIED, markers,
+                    if (numbers.isEmpty()) "uncited_statement" else "uncited_number")
                 else -> Segment(sentence, Status.PLAIN, markers, null)
             }
         }

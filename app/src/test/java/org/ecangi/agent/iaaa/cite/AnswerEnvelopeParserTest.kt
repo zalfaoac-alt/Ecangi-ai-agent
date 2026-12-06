@@ -62,4 +62,12 @@ class AnswerEnvelopeParserTest {
         assertTrue(AnswerEnvelopeParser.looksLikeEnvelope("prefix \"answer\":\"Hi"))
         assertFalse(AnswerEnvelopeParser.looksLikeEnvelope("x".repeat(400) + "\"answer\""))
     }
+
+    @Test fun trailingDataFractionalMarkersAndConflictingAliasesAreRejected() {
+        val head = """{"mode":"research","answer":"A [1].","citations":"""
+        assertEquals("json_parse_failed", reason(head + "[]} unrelated trailing data"))
+        assertEquals("bad_citation_number", reason(head + """[{"n":1.9,"sourceId":"a","quote":"q"}]}"""))
+        assertEquals("ambiguous_source_id", reason(head + """[{"n":1,"sourceId":"a","source_id":"b","quote":"q"}]}"""))
+        assertEquals("a", ok(head + """[{"n":1,"sourceId":"a","source_id":"a","quote":"q"}]}""").citations.single().sourceId)
+    }
 }

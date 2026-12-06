@@ -32,6 +32,18 @@ UNIT_REQUIRED.update({
     ("org.ecangi.agent.cleanv2.components.ComposerActionDockTest", "busyConversationDoesNotBlockOpeningTasksOrStoppingVoice"),
     ("org.ecangi.agent.cleanv2.components.ComposerActionDockTest", "idleDockAllowsEachEntryPoint"),
 })
+
+UNIT_REQUIRED.update({
+    ("org.ecangi.agent.iaaa.cite.AnswerVerificationTest", "genuineCurrentCitationCanMatchButTheSameQuantityCannotSupportADifferentClaim"),
+    ("org.ecangi.agent.iaaa.cite.AnswerVerificationTest", "truncatedReboundConflictingAndNoncurrentReadsNeverConferPositiveStatus"),
+    ("org.ecangi.agent.iaaa.cite.AnswerVerificationTest", "qualitativeResearchIsNotPlainAndAnOlderOrChangedHistoryBadgeCannotBeRestored"),
+    ("org.ecangi.agent.iaaa.cite.AnswerVerificationTest", "failedResearchCannotHideAsGeneralChat"),
+    ("org.ecangi.agent.iaaa.deepmemory.BackupSecretValuesTest", "aRedactedResearchSnapshotDoesNotPreserveItsPositiveEvidenceBadge"),
+    ("org.ecangi.agent.iaaa.deepmemory.MemoryBackupTest", "anImportedAnswerKeepsItsTextButDoesNotImportTheSourceBadgeOrOverrideLocalProof"),
+    ("org.ecangi.agent.iaaa.SafePublicPageFetcherTest", "aPartialHttpPageNeverBecomesPublicSourceEvidence"),
+    ("org.ecangi.agent.iaaa.cite.AnswerEnvelopeParserTest", "trailingDataFractionalMarkersAndConflictingAliasesAreRejected"),
+
+})
 ANDROID_REQUIRED = {
     ("org.ecangi.agent.e2e." + cls, method)
     for cls, methods in {
@@ -82,6 +94,10 @@ ANDROID_REQUIRED.update({
 ANDROID_REQUIRED.add(("org.ecangi.agent.e2e.RichAnswerBadgeAcceptanceTest",
                       "returnedTextCannotForgeAnEvidenceBadgeButTheVerifierCanFlagUnverifiedText"))
 
+ANDROID_REQUIRED.update({
+    ("org.ecangi.agent.e2e.ChatEndToEndTest", "researchAnswerShowsCitationAndLabelsOnlyUnsupportedNumber"),
+    ("org.ecangi.agent.e2e.ChatEndToEndTest", "richAnswerDrawsTableBoldAndFlagsEachStatement"),
+})
 def read_result(root):
     cases, issues = {}, []
     for path in sorted(root.rglob("TEST-*.xml")):

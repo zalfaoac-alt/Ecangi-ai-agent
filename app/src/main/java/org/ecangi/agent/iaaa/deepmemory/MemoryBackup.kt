@@ -108,10 +108,14 @@ object MemoryBackup {
         }
     }
 
-    /** Joins two histories: no conversation and no message is dropped from either side. */
+    /** Import preserves messages, not foreign verification (the current source ledger is not in the backup). */
     fun mergeSessions(mine: List<ChatSession>, incoming: List<ChatSession>): List<ChatSession> {
         val byId = mine.associateBy { it.id }.toMutableMap()
-        incoming.forEach { other ->
+        incoming.forEach { saved ->
+            val other = saved.copy(messages = saved.messages.map { msg ->
+                if (msg.verification == null && msg.unverifiedLabel == null) msg
+                else msg.copy(verification = "restored-source-verification-unavailable", unverifiedLabel = null)
+            })
             val own = byId[other.id]
             byId[other.id] = if (own == null) other else {
                 val messages = (own.messages + other.messages).distinctBy { Triple(it.timestamp, it.role, it.content) }.sortedBy { it.timestamp }

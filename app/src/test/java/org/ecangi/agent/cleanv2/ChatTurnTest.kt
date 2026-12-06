@@ -16,12 +16,13 @@ class ChatTurnTest {
     private val id = "11111111-1111-4111-8111-111111111111"
     private val quote = "The first independent report records 500 units in its verified sample."
     private val readRecord = ToolExecutionRecord("r1", "read_web_page", true, JSONObject()
-        .put("success", true).put("sourceId", id).put("text", "Intro. $quote End.").toString())
+        .put("success", true).put("sourceId", id).put("text", "Intro.\n\n$quote\n\nEnd.")
+        .put("httpCode", 200).put("extractor", "jsoup").put("truncated", false).toString())
     private fun reply(text: String, records: List<ToolExecutionRecord> = emptyList()) =
         ChatTurn.reply(AgentAnswer(text, records, 1), AnswerSourceFlow(), { code -> "FAILED:$code" })
 
     @Test fun historyIncludesDateAndOnlyVerifiedEvidenceWithKnownUrl() {
-        val r = reply("""{"mode":"research","answer":"The report counts 500 units [1]. Another says 900 units [2].","citations":[{"n":1,"sourceId":"$id","quote":"$quote"},{"n":2,"sourceId":"$id","quote":"Invented unsupported quotation about 900 units."}]}""", listOf(readRecord))
+        val r = reply("""{"mode":"research","answer":"$quote [1] Another says 900 units [2].","citations":[{"n":1,"sourceId":"$id","quote":"$quote"},{"n":2,"sourceId":"$id","quote":"Invented unsupported quotation about 900 units."}]}""", listOf(readRecord))
         val message = r.message.copy(timestamp = 0L)
         val user = org.ecangi.agent.cleanv2.components.ChatMessage("user", "Follow up")
         val history = ChatTurn.historyContext(listOf(message, user), mapOf(id to "https://example.org/report"))
@@ -55,18 +56,18 @@ class ChatTurnTest {
     }
 
     @Test fun researchEnvelopeIsVerifiedAgainstTheReadPage() {
-        val r = reply("""{"mode":"research","answer":"The report counts 500 units [1]. Another says 900 units [1].",""" +
+        val r = reply("""{"mode":"research","answer":"$quote [1] Another says 900 units [1].",""" +
             """"citations":[{"n":1,"sourceId":"$id","quote":"$quote"}]}""", listOf(readRecord))
         val cited = r.cited!!
         assertEquals(listOf(CitedAnswerVerifier.Status.SUPPORTED, CitedAnswerVerifier.Status.UNVERIFIED),
             cited.segments.map { it.status })
-        assertEquals("The report counts 500 units. Another says 900 units.", r.message.content)
+        assertEquals("$quote Another says 900 units.", r.message.content)
     }
 
-    @Test fun citationWithoutSourceIdIsMatchedToThePageReadInThisRequest() {
+    @Test fun missingSourceIdFindsThePageButDoesNotGrantProof() {
         val r = reply("""{"mode":"research","answer":"The report counts 500 units [1].",""" +
             """"citations":[{"n":1,"quote":"$quote"}]}""", listOf(readRecord))
-        assertEquals(CitedAnswerVerifier.Status.SUPPORTED, r.cited!!.segments.single().status)
+        assertEquals(CitedAnswerVerifier.Status.UNVERIFIED, r.cited!!.segments.single().status)
         assertEquals(id, r.cited!!.validCitations.getValue(1).sourceId)
     }
 
@@ -143,12 +144,12 @@ class ChatTurnTest {
         assertNull(r.message.unverifiedLabel)
         assertNull(r.message.rawReply)
         assertEquals(CitedAnswerVerifier.Mode.RESEARCH, r.cited!!.mode)
-        assertEquals(listOf(CitedAnswerVerifier.Status.PLAIN, CitedAnswerVerifier.Status.UNVERIFIED),
+        assertEquals(listOf(CitedAnswerVerifier.Status.UNVERIFIED, CitedAnswerVerifier.Status.UNVERIFIED),
             r.cited!!.segments.map { it.status })
     }
 
     @Test fun reviewerUsesSameVerificationAsReply() {
-        val envelope = """{"mode":"research","answer":"The report counts 500 units [1]. Another says 900 units [1].","citations":[{"n":1,"sourceId":"$id","quote":"$quote"}]}"""
+        val envelope = """{"mode":"research","answer":"$quote [1] Another says 900 units [1].","citations":[{"n":1,"sourceId":"$id","quote":"$quote"}]}"""
         val records = listOf(readRecord)
         val expected = org.ecangi.agent.iaaa.RevisionRound.request(reply(envelope, records).cited!!)
         assertNotNull(expected)
@@ -161,15 +162,15 @@ class ChatTurnTest {
     }
 
     @Test fun reviewerAcceptsCurrentVerbatimEvidenceButNotMissingPage() {
-        val envelope = """{"mode":"research","answer":"The report counts 500 units [1].","citations":[{"n":1,"sourceId":"$id","quote":"$quote"}]}"""
+        val envelope = """{"mode":"research","answer":"$quote [1]","citations":[{"n":1,"sourceId":"$id","quote":"$quote"}]}"""
         assertNull(ChatTurn.review(envelope, listOf(readRecord)))
         assertNotNull(ChatTurn.review(envelope, emptyList()))
     }
 
-    @Test fun reviewerAcceptsChatAndComputedNumbers() {
+    @Test fun reviewerAcceptsChatButDoesNotTreatAnArithmeticResultAsNarrativeProof() {
         assertNull(ChatTurn.review("""{"mode":"chat","answer":"Hello","citations":[]}""", emptyList()))
         val arithmetic = ToolExecutionRecord("a1", "arithmetic", true, """{"result":900}""")
-        assertNull(ChatTurn.review("""{"mode":"research","answer":"The total is 900 units.","citations":[]}""", listOf(arithmetic)))
+        assertNotNull(ChatTurn.review("""{"mode":"research","answer":"The total is 900 units.","citations":[]}""", listOf(arithmetic)))
     }
 
     @Test fun shortVerbatimQuoteExpandsToOriginalPageLine() {
@@ -178,7 +179,7 @@ class ChatTurnTest {
             .put("sourceId", id).put("text", line).toString())
         val envelope = """{"mode":"research","answer":"Population is 4,920,100 [1].","citations":[{"n":1,"sourceId":"$id","quote":"4,920,100"}]}"""
         val result = reply(envelope, listOf(record)).cited!!
-        assertEquals(CitedAnswerVerifier.Status.SUPPORTED, result.segments.single().status)
+        assertEquals(CitedAnswerVerifier.Status.UNVERIFIED, result.segments.single().status)
         assertEquals(line, result.validCitations.getValue(1).quote)
     }
 

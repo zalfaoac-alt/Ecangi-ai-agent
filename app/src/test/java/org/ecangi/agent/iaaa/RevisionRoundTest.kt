@@ -38,7 +38,7 @@ class RevisionRoundTest {
         val message = requireNotNull(RevisionRound.request(result(5, 10)))
         assertEquals((1..5).map { "- Sentence $it. (reason: number_not_in_quote)" },
             message.lines().filter { it.startsWith("- ") })
-        assertTrue(message.endsWith("For each sentence: add a verbatim quote from a page you read that contains that exact figure, or read the source page again, or remove the figure. Keep everything else. Answer with the same JSON envelope."))
+        assertTrue(message.endsWith("For each claim, use a complete verbatim passage from a page read in this request only when it directly expresses the claim. Keep translations and paraphrases in the requested language, distinguish them from direct quotes, and state when the claim is not verified. Answer with the same JSON envelope."))
     }
 
     @Test fun twentyFailuresAreCappedAtTwelve() {
@@ -64,7 +64,7 @@ class RevisionRoundTest {
         )
         val message = requireNotNull(RevisionRound.request(Result(Mode.RESEARCH, segments, emptyMap(), emptyMap())))
         assertEquals(listOf(
-            "- Population 4,920,100. (reason: quote too short: copy the whole sentence or table row that contains the figure)",
+            "- Population 4,920,100. (reason: quote too short: show the complete relevant passage from the source)",
             "- Another figure. (reason: number_not_in_quote)"
         ), message.lines().filter { it.startsWith("- ") })
     }

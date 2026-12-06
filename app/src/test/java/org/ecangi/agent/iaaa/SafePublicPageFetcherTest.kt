@@ -25,7 +25,8 @@ class SafePublicPageFetcherTest {
         val code: Int,
         val body: String = "",
         val contentType: String = "text/html",
-        val location: String? = null
+        val location: String? = null,
+        val contentRange: String? = null
     )
 
     private val publicAddress = InetAddress.getByAddress(byteArrayOf(8, 8, 8, 8))
@@ -45,6 +46,7 @@ class SafePublicPageFetcherTest {
                     .header("Content-Type", stub.contentType)
                     .body(stub.body.toResponseBody())
                 if (stub.location != null) builder.header("Location", stub.location)
+                if (stub.contentRange != null) builder.header("Content-Range", stub.contentRange)
                 builder.build()
             }).build()
 
@@ -203,5 +205,14 @@ class SafePublicPageFetcherTest {
         val page = fetcher({ Stub(200, "   \n") }).fetch("https://example.org/empty")
         assertFalse(page.success)
         assertEquals("empty_body", page.failureReason)
+    }
+
+    @Test fun aPartialHttpPageNeverBecomesPublicSourceEvidence() = runBlocking {
+        for (stub in listOf(Stub(206, "Clipped excerpt."), Stub(200, "Clipped excerpt.", contentRange = "bytes 20-34/180"))) {
+            val page = fetcher({ stub }).fetch("https://example.org/partial")
+            assertFalse(page.success)
+            assertEquals("partial_http_response", page.failureReason)
+            assertEquals("", page.text)
+        }
     }
 }

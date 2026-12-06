@@ -2,7 +2,7 @@
 <resources>
     <string name="label_general_answer">Réponse générale — non vérifiée par des sources</string>
     <string name="label_not_verified">Non vérifié</string>
-    <string name="source_coverage">%1$d affirmations factuelles sur %2$d appuyées par des sources</string>
+    <string name="source_coverage">%1$d énoncés examinés sur %2$d reprennent mot pour mot le texte source</string>
     <string name="label_verification_unavailable">Détails de vérification indisponibles — considérez cette réponse comme non vérifiée</string>
     <string name="table_scroll_hint">Faites glisser le tableau sur le côté pour voir toutes les colonnes</string>
     <string name="label_derived">d\'après les sources ci-dessus</string>

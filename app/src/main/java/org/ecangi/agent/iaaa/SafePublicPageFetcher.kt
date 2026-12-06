@@ -116,6 +116,8 @@ class SafePublicPageFetcher(
                 }
                 val type = response.header("Content-Type").orEmpty().lowercase()
                 if (code !in 200..299) return@awaitCancellable Hop(fail(original, "http_$code", code), null)
+                if (code == 206 || response.header("Content-Range") != null)
+                    return@awaitCancellable Hop(fail(original, "partial_http_response", code), null)
                 if (TEXT_TYPES.none { type.startsWith(it) })
                     return@awaitCancellable Hop(fail(original, "unsupported_content_type"), null)
                 val body = response.body

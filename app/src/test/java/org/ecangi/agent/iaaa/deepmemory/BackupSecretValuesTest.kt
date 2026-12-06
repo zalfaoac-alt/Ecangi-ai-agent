@@ -17,4 +17,13 @@ class BackupSecretValuesTest {
         assertTrue(raw.toString().contains("HiddenToken"))
         assertNull(BackupSecretValues.verification("malformed password: DoNotExport"))
     }
+
+    @Test fun aRedactedResearchSnapshotDoesNotPreserveItsPositiveEvidenceBadge() {
+        val clean = """{"v":2,"mode":"RESEARCH","answer":"The fixture was public."}"""
+        val secret = """{"v":2,"mode":"RESEARCH","answer":"Fixture API key: SecretToken."}"""
+        assertEquals(JSONObject(clean).toString(), BackupSecretValues.verification(clean))
+        val masked = BackupSecretValues.verification(secret)
+        assertEquals("redacted-source-verification", masked)
+        assertNull(org.ecangi.agent.iaaa.cite.VerificationCodec.decode(masked))
+    }
 }

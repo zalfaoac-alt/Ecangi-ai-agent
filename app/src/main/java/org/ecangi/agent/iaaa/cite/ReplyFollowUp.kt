@@ -52,19 +52,19 @@ internal object ReplyFollowUp {
             Language.AR -> if (noEvidence) {
                 "ما عندي دليل محفوظ يكفي لتأكيد موثوقية الجواب السابق. ما تحقّقت منه من جديد."
             } else {
-                "بحسب فحص الجواب السابق، $supported مقطع مدعوم باقتباس، و$derived مشتقّ من الأدلة أو الحسابات، " +
+                "بحسب فحص الجواب السابق، $supported مقطع يطابق نص المصدر حرفيًا، و$derived مشتقّ من الأدلة أو الحسابات، " +
                     "و$unverified غير موثّق، و$unchecked لم يصنّفه الفحص. هيدا وصف للدليل المحفوظ، مش تأكيد لصحة كل الجواب."
             }
             Language.EN -> if (noEvidence) {
                 "I don’t have enough saved evidence to confirm the reliability of the previous answer. I haven’t rechecked it."
             } else {
-                "The previous check marked $supported segments as quote-backed, $derived as derived, $unverified as unverified, " +
+                "The previous check marked $supported segments as verbatim matches to source text, $derived as derived, $unverified as unverified, " +
                     "and $unchecked as unclassified. That describes the saved evidence, not the accuracy of the entire answer."
             }
             Language.FR -> if (noEvidence) {
                 "Je n’ai pas assez d’éléments enregistrés pour confirmer la fiabilité de la réponse précédente. Je ne l’ai pas vérifiée de nouveau."
             } else {
-                "Le contrôle précédent a classé $supported passages comme étayés par des citations, $derived comme dérivés, " +
+                "Le contrôle précédent a classé $supported passages comme identiques au texte source, $derived comme dérivés, " +
                     "$unverified comme non vérifiés et $unchecked comme non classés. Cela décrit les preuves enregistrées, pas l’exactitude de toute la réponse."
             }
         }

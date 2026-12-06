@@ -72,4 +72,18 @@ class MemoryBackupTest {
         assertTrue(runCatching { MemoryBackup.openBytes(file, "wrong".toCharArray()) }.isFailure)
         assertEquals("{\"format\":\"eagle-memory\"}", MemoryBackup.openBytes("{\"format\":\"eagle-memory\"}".toByteArray(), null))  // older readable files
     }
+
+    @Test fun anImportedAnswerKeepsItsTextButDoesNotImportTheSourceBadgeOrOverrideLocalProof() {
+        val text = "Locally checked content"
+        val mine = msg(1, "assistant", text).copy(verification = "local-evidence")
+        val same = mine.copy(verification = "foreign-evidence")
+        val other = msg(2, "assistant", "A restored claim.")
+            .copy(verification = "foreign-evidence", unverifiedLabel = "foreign-label")
+        val sessions = MemoryBackup.mergeSessions(listOf(ChatSession("s", "t", listOf(mine), 1)),
+            listOf(ChatSession("s", "t", listOf(same, other), 2)))
+        val restored = sessions.single().messages
+        assertEquals(listOf(mine, other.copy(
+            verification = "restored-source-verification-unavailable", unverifiedLabel = null)), restored)
+        assertNull(org.ecangi.agent.iaaa.cite.VerificationCodec.decode(restored[1].verification))
+    }
 }

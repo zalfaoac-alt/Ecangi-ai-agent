@@ -24,7 +24,12 @@ internal object BackupSecretValues {
     fun verification(value: String): String? {
         if (value == "legacy-lines") return value
         val parsed = try { JSONObject(value) } catch (_: org.json.JSONException) { return null }
-        return objectCopy(parsed).toString()
+        val masked = objectCopy(parsed).toString()
+        // A rewritten assertion or quote no longer represents the evidence as checked.
+        // Preserve the unavailable-verification marker without retaining secret text.
+        if (parsed.optInt("v") == 2 && parsed.optString("mode") == "RESEARCH" && masked != parsed.toString())
+            return "redacted-source-verification"
+        return masked
     }
 
     private fun copy(value: Any): Any = when (value) {

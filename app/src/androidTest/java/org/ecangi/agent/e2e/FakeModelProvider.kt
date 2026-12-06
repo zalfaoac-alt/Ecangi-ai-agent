@@ -38,12 +38,9 @@ class FakeModelProvider(private val mode: Mode) : LLMProvider {
             val source = toolResults.first()
             return ModelTurn(JSONObject().put("mode", "research")
                 .put("answer", if (mode == Mode.ENVELOPE_RICH) RICH_ANSWER else
-                    "According to the first report, its verified sample has 500 units [1]. " +
-                    "A later page claims 900 units [1].")
-                // The rich answer omits sourceId, as DeepSeek did on the phone: the app must find the page
-                // from the verbatim quote among pages read in this request.
+                    FakeReadWebTool.TEXT_A + " [1] A later page claims 900 units [1].")
                 .put("citations", JSONArray().put(JSONObject().put("n", 1)
-                    .apply { if (mode != Mode.ENVELOPE_RICH) put("sourceId", source.getString("sourceId")) }
+                    .put("sourceId", source.getString("sourceId"))
                     .put("quote", source.getString("text"))))
                 .toString(), finishReason = "stop")
         }
@@ -68,7 +65,7 @@ class FakeModelProvider(private val mode: Mode) : LLMProvider {
 
     companion object {
         /** Bold, a GFM table with an in-cell citation, an uncited cell and a summary of a cited figure. */
-        const val RICH_ANSWER = "**Summary**: the first report counts 500 units [1].\n\n" +
+        const val RICH_ANSWER = "**Summary**\n\n" + FakeReadWebTool.TEXT_A + " [1]\n\n" +
             "| Report | Units |\n|---|---|\n| First | 500 [1] |\n| Later page | 900 |\n\n" +
             "Overall the first report lists 500 units."
     }

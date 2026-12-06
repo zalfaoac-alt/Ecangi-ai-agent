@@ -4,7 +4,6 @@ import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Citation
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Mode
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Status
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -12,22 +11,28 @@ class CitedAnswerVerifierTest {
     private val sourceA = "11111111-1111-4111-8111-111111111111"
     private val quoteA = "As of 2025, Greater Beirut has a population of 2.4 million."
     private val quoteB = "The metropolitan area covers 200 square kilometres."
-    private val sources = mapOf(sourceA to "Intro. $quoteA $quoteB More text.")
+    private val sources = mapOf(sourceA to "Intro.\n\n$quoteA\n\n$quoteB\n\nMore text.")
     /** Test double: verbatim containment, mirroring SourceSupportChecker's contract. */
-    private val check = CitedAnswerVerifier.QuoteCheck { id, quote ->
-        val text = sources[id] ?: return@QuoteCheck "unknown_source"
-        if (text.contains(quote)) null else "no_matching_quote"
+    private val check = object : CitedAnswerVerifier.QuoteCheck {
+        override fun reasonOrNull(sourceId: String, quote: String): String? {
+            val text = sources[sourceId] ?: return "unknown_source"
+            return if (text.contains(quote)) null else "no_matching_quote"
+        }
+
+        override fun provesVerbatimStatement(sourceId: String, originalQuote: String, assertion: String) =
+            sources[sourceId]?.let { VerbatimPassageProof.matches(VerbatimPassageProof.blocks(it), originalQuote, assertion) } == true
     }
 
     private fun verify(answer: String, citations: List<Citation>, tools: Boolean = true,
                        mode: Mode = Mode.RESEARCH, computed: Set<String> = emptySet()) =
         CitedAnswerVerifier.verify(mode, tools, answer, citations, check, computed)
 
-    @Test fun translatedSentenceWithMatchingNumbersIsSupported() {
+    @Test fun translatedSentenceKeepsTheQuoteButIsNotVerified() {
         val r = verify("يبلغ عدد سكان بيروت الكبرى 2.4 مليون عام 2025 [1].",
             listOf(Citation(1, sourceA, quoteA)))
-        assertEquals(Status.SUPPORTED, r.segments.single().status)
-        assertEquals(1, r.supportedCount)
+        assertEquals(Status.UNVERIFIED, r.segments.single().status)
+        assertEquals(0, r.supportedCount)
+        assertEquals(quoteA, r.validCitations.getValue(1).quote)
     }
 
     @Test fun numberAbsentFromQuoteIsUnverified() {
@@ -36,8 +41,8 @@ class CitedAnswerVerifierTest {
         assertEquals("number_not_in_quote", r.segments.single().reason)
     }
 
-    @Test fun fabricatedQuoteMakesItsSentenceUnverifiedOnly() {
-        val r = verify("Beirut is large [1]. It is old [2].",
+    @Test fun fabricatedQuoteDoesNotInvalidateAnIndependentExactPassage() {
+        val r = verify("$quoteA [1] It is old [2].",
             listOf(Citation(1, sourceA, quoteA), Citation(2, sourceA, "Beirut was founded five thousand years ago.")))
         assertEquals(listOf(Status.SUPPORTED, Status.UNVERIFIED), r.segments.map { it.status })
         assertEquals("no_matching_quote", r.segments[1].reason)
@@ -52,10 +57,10 @@ class CitedAnswerVerifierTest {
         assertEquals("unknown_citation", verify("Beirut is large [3].", emptyList()).segments.single().reason)
     }
 
-    @Test fun duplicateCitationNumberRetainsValidQuotes() {
-        val r = verify("Beirut is large [1].", listOf(Citation(1, sourceA, quoteA), Citation(1, sourceA, quoteA)))
+    @Test fun identicalDuplicateBindingsDoNotDuplicateTheDisplayedQuote() {
+        val r = verify("$quoteA [1]", listOf(Citation(1, sourceA, quoteA), Citation(1, sourceA, quoteA)))
         assertEquals(Status.SUPPORTED, r.segments.single().status)
-        assertEquals("$quoteA … $quoteA", r.validCitations.getValue(1).quote)
+        assertEquals(quoteA, r.validCitations.getValue(1).quote)
         assertTrue(r.citationFailures.isEmpty())
     }
 
@@ -64,9 +69,10 @@ class CitedAnswerVerifierTest {
         assertEquals("missing_source_id", verify("A [1].", listOf(Citation(1, " ", quoteA))).segments.single().reason)
     }
 
-    @Test fun uncitedNumberInResearchIsUnverifiedButConnectiveProseIsPlain() {
+    @Test fun uncitedResearchProseDoesNotImplyEvidence() {
         val r = verify("Here is what I found. The city has 9 districts.", emptyList())
-        assertEquals(listOf(Status.PLAIN, Status.UNVERIFIED), r.segments.map { it.status })
+        assertEquals(listOf(Status.UNVERIFIED, Status.UNVERIFIED), r.segments.map { it.status })
+        assertEquals("uncited_statement", r.segments[0].reason)
         assertEquals("uncited_number", r.segments[1].reason)
     }
 
@@ -75,27 +81,27 @@ class CitedAnswerVerifierTest {
         override fun sourceFor(quote: String) = sources.keys.firstOrNull { sources.getValue(it).contains(quote) }
     }
 
-    @Test fun missingSourceIdIsResolvedFromTheVerbatimQuote() {
+    @Test fun missingSourceIdCanShowTheQuoteButCannotProveTheClaim() {
         val r = CitedAnswerVerifier.verify(Mode.RESEARCH, true, "Greater Beirut has 2.4 million people [1].",
             listOf(Citation(1, null, quoteA)), resolving)
-        assertEquals(Status.SUPPORTED, r.segments.single().status)
+        assertEquals(Status.UNVERIFIED, r.segments.single().status)
         assertEquals(sourceA, r.validCitations.getValue(1).sourceId)
         assertTrue(r.rejected.isEmpty())
     }
 
-    @Test fun wrongSourceIdIsResolvedButAnInventedQuoteIsStillRejected() {
+    @Test fun wrongSourceIdCanShowEvidenceButCannotProveTheClaim() {
         val r = CitedAnswerVerifier.verify(Mode.RESEARCH, true, "Beirut has 2.4 million [1]. It is old [2].",
             listOf(Citation(1, "not-a-page", quoteA), Citation(2, null, "Beirut was founded long ago by sailors.")), resolving)
-        assertEquals(listOf(Status.SUPPORTED, Status.UNVERIFIED), r.segments.map { it.status })
+        assertEquals(listOf(Status.UNVERIFIED, Status.UNVERIFIED), r.segments.map { it.status })
         assertEquals(sourceA, r.validCitations.getValue(1).sourceId)
         assertEquals("missing_source_id", r.citationFailures.getValue(2))
         assertEquals(Citation(2, null, "Beirut was founded long ago by sailors."), r.rejected.getValue(2))
     }
 
-    @Test fun summaryOfCitedFiguresIsDerivedNotUnverified() {
-        val r = verify("Greater Beirut has 2.4 million people [1]. So in 2025 it held 2.4 million.",
+    @Test fun summaryDoesNotInheritProofFromTheExactPassage() {
+        val r = verify("$quoteA [1] So in 2025 it held 2.4 million.",
             listOf(Citation(1, sourceA, quoteA)))
-        assertEquals(listOf(Status.SUPPORTED, Status.DERIVED), r.segments.map { it.status })
+        assertEquals(listOf(Status.SUPPORTED, Status.UNVERIFIED), r.segments.map { it.status })
         assertEquals(2, r.factualCount)
         assertEquals(1, r.supportedCount)
     }
@@ -107,16 +113,16 @@ class CitedAnswerVerifierTest {
         assertEquals("uncited_number", r.segments[1].reason)
     }
 
-    @Test fun tableRowsAreCheckedLikeSentences() {
+    @Test fun tableNumbersDoNotIndependentlyProveRows() {
         val r = verify("| City | People |\n|---|---|\n| Beirut | 2.4 million [1] |\n| Tripoli | 0.7 million |",
             listOf(Citation(1, sourceA, quoteA)))
-        assertEquals(listOf(Status.PLAIN, Status.SUPPORTED, Status.UNVERIFIED), r.segments.map { it.status })
+        assertEquals(listOf(Status.UNVERIFIED, Status.UNVERIFIED, Status.UNVERIFIED), r.segments.map { it.status })
     }
 
-    @Test fun arithmeticResultMayAppearWithoutQuote() {
+    @Test fun arithmeticResultAloneDoesNotProveNarrativeClaim() {
         val r = verify("That is 4.8 million for two such cities [1].", listOf(Citation(1, sourceA, quoteA)),
             computed = setOf("4.8"))
-        assertEquals(Status.SUPPORTED, r.segments.single().status)
+        assertEquals(Status.UNVERIFIED, r.segments.single().status)
     }
 
     @Test fun chatWithoutToolsIsPlainEvenWithNumbers() {
@@ -131,10 +137,10 @@ class CitedAnswerVerifierTest {
         assertEquals(Status.UNVERIFIED, r.segments.single().status)
     }
 
-    @Test fun listNumberingIsNotTreatedAsAFact() {
+    @Test fun listNumberIsNotTreatedAsAClaimButProseStillNeedsProof() {
         val r = verify("1. Beirut is the capital [1].", listOf(Citation(1, sourceA, quoteA)))
-        assertEquals(Status.SUPPORTED, r.segments.single().status)
-        assertNull(r.segments.single().reason)
+        assertEquals(Status.UNVERIFIED, r.segments.single().status)
+        assertEquals("verbatim_statement_not_proven", r.segments.single().reason)
     }
 
     @Test fun plainTextKeepsParagraphsAndListLines() {
@@ -147,18 +153,18 @@ class CitedAnswerVerifierTest {
         assertEquals("Beirut is large. Yes.", r.plainText)
     }
 
-    @Test fun repeatedNumberSupportsDifferentFigures() {
+    @Test fun sameMarkerCannotBindDistinctExcerptsAsOneProof() {
         val r = verify("Beirut has 2.4 million people [1]. Its area is 200 square kilometres [1].",
             listOf(Citation(1, sourceA, quoteA), Citation(1, sourceA, quoteB)))
-        assertEquals(listOf(Status.SUPPORTED, Status.SUPPORTED), r.segments.map { it.status })
-        assertEquals(Citation(1, sourceA, "$quoteA … $quoteB"), r.validCitations.getValue(1))
+        assertEquals(listOf(Status.UNVERIFIED, Status.UNVERIFIED), r.segments.map { it.status })
+        assertEquals(Citation(1, sourceA, quoteA), r.validCitations.getValue(1))
         assertTrue(r.rejected.isEmpty())
     }
 
-    @Test fun repeatedNumberIgnoresInventedQuote() {
+    @Test fun repeatedMarkerWithAnInventedAlternativeCannotSupportEitherClaim() {
         val r = verify("Beirut has 2.4 million people [1]. Its area is 900 square kilometres [1].",
             listOf(Citation(1, sourceA, "The area is 900 square kilometres."), Citation(1, sourceA, quoteA)))
-        assertEquals(listOf(Status.SUPPORTED, Status.UNVERIFIED), r.segments.map { it.status })
+        assertEquals(listOf(Status.UNVERIFIED, Status.UNVERIFIED), r.segments.map { it.status })
         assertEquals("number_not_in_quote", r.segments[1].reason)
         assertEquals(quoteA, r.validCitations.getValue(1).quote)
         assertTrue(r.citationFailures.isEmpty())
@@ -175,15 +181,15 @@ class CitedAnswerVerifierTest {
         assertTrue(r.validCitations.isEmpty())
     }
 
-    @Test fun roundedFigureWithScaleWordIsSupported() {
+    @Test fun roundedFigureAloneDoesNotProveTheClaim() {
         val accepting = CitedAnswerVerifier.QuoteCheck { _, _ -> null }
         val r = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
             "Lebanon has about 5.9 million people [1].",
             listOf(Citation(1, sourceA, "Lebanon 2026 population is estimated at 5,897,467 people.")), accepting)
-        assertEquals(Status.SUPPORTED, r.segments.single().status)
+        assertEquals(Status.UNVERIFIED, r.segments.single().status)
     }
 
-    @Test fun yearOrLongFigureFromTheCitedPageIsSupportedButSmallCountIsNot() {
+    @Test fun figuresElsewhereOnAPageCannotProveThisAssertion() {
         val pageCheck = object : CitedAnswerVerifier.QuoteCheck {
             override fun reasonOrNull(sourceId: String, quote: String) = check.reasonOrNull(sourceId, quote)
             override fun pageNumbers(sourceId: String) = setOf("2019", "433249", "7")
@@ -191,14 +197,14 @@ class CitedAnswerVerifierTest {
         val ok = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
             "In 2019 Beirut had 433,249 residents and 2.4 million in the metro area [1].",
             listOf(Citation(1, sourceA, quoteA)), pageCheck)
-        assertEquals(Status.SUPPORTED, ok.segments.single().status)
+        assertEquals(Status.UNVERIFIED, ok.segments.single().status)
         val small = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
             "Greater Beirut has 2.4 million people in 7 districts [1].",
             listOf(Citation(1, sourceA, quoteA)), pageCheck)
         assertEquals(Status.UNVERIFIED, small.segments.single().status)
     }
 
-    @Test fun dateDayFromTheCitedPageIsSupported() {
+    @Test fun datePartsElsewhereCannotProveTheCombinedDate() {
         val pageCheck = object : CitedAnswerVerifier.QuoteCheck {
             override fun reasonOrNull(sourceId: String, quote: String) = check.reasonOrNull(sourceId, quote)
             override fun pageNumbers(sourceId: String) = setOf("16", "2026")
@@ -206,14 +212,14 @@ class CitedAnswerVerifierTest {
         val r = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
             "On 16 September 2026 Greater Beirut had 2.4 million people [1]. The figure dates from 2026.",
             listOf(Citation(1, sourceA, quoteA)), pageCheck)
-        assertEquals(listOf(Status.SUPPORTED, Status.DERIVED), r.segments.map { it.status })
+        assertEquals(listOf(Status.UNVERIFIED, Status.UNVERIFIED), r.segments.map { it.status })
     }
 
-    @Test fun swappedCitationNumbersAreDerivedNotSupported() {
+    @Test fun swappedCitationNumbersDoNotProveEitherStatement() {
         val r = verify("Beirut has 2.4 million people [2]. Its area is 200 square kilometres [1].",
             listOf(Citation(1, sourceA, quoteA), Citation(2, sourceA, quoteB)))
-        assertEquals(listOf(Status.DERIVED, Status.DERIVED), r.segments.map { it.status })
-        assertEquals("number_in_other_citation", r.segments[0].reason)
+        assertEquals(listOf(Status.UNVERIFIED, Status.UNVERIFIED), r.segments.map { it.status })
+        assertEquals("number_not_in_quote", r.segments[0].reason)
     }
 
     @Test fun strippingAMarkerDoesNotLeaveADanglingPreposition() {

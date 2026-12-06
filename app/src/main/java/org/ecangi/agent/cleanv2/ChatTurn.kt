@@ -161,13 +161,12 @@ object ChatTurn {
         return backedShare(answer.text, answer.toolResults, expectResearch = expected)
     }
 
-    /** Share of factual sentences backed by a quote or derived from quotes; null when nothing is checkable. */
+    /** Share of checked statements matching complete source text; null when nothing is checkable. */
     private fun backedShare(text: String, records: List<ToolExecutionRecord>, expectResearch: Boolean = false): Double? {
         val result = (assemble(text, records, AnswerSourceFlow().sessionSources(records), expectResearch)
             as? ChatAnswerAssembler.Outcome.Verified)?.result ?: return null
         if (result.factualCount == 0) return null
-        return result.segments.count { it.status == CitedAnswerVerifier.Status.SUPPORTED ||
-            it.status == CitedAnswerVerifier.Status.DERIVED }.toDouble() / result.factualCount
+        return result.supportedCount.toDouble() / result.factualCount
     }
     /** A revision that loses its evidence (or all its facts) never replaces a better-backed answer. */
     internal fun preferOriginal(original: String, revised: String, records: List<ToolExecutionRecord>): Boolean {

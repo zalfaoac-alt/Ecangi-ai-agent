@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.cite
 
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 
 data class AnswerEnvelope(
     val mode: CitedAnswerVerifier.Mode,
@@ -36,14 +37,14 @@ object AnswerEnvelopeParser {
     fun parse(raw: String): Parsed {
         val body = unfence(raw)
         if (!body.startsWith("{")) return Parsed.Invalid("no_json_object")
-        val obj = try { JSONObject(body) } catch (_: Exception) { return Parsed.Invalid("json_parse_failed") }
+        val obj = singleObjectOrNull(body) ?: return Parsed.Invalid("json_parse_failed")
         val mode = when (obj.optString("mode")) {
             "chat" -> CitedAnswerVerifier.Mode.CHAT
             "research" -> CitedAnswerVerifier.Mode.RESEARCH
             else -> return Parsed.Invalid("bad_mode")
         }
-        // Android's org.json returns "null" from optString for JSON null, so check isNull first.
-        val answer = if (obj.isNull("answer")) "" else CitationMarkers.normalize(obj.optString("answer").trim())
+        val answerText = obj.opt("answer") as? String ?: return Parsed.Invalid("empty_answer")
+        val answer = CitationMarkers.normalize(answerText.trim())
         if (answer.isEmpty()) return Parsed.Invalid("empty_answer")
         val array: JSONArray = when {
             obj.isNull("citations") -> JSONArray()
@@ -52,15 +53,29 @@ object AnswerEnvelopeParser {
         val citations = ArrayList<CitedAnswerVerifier.Citation>(array.length())
         for (i in 0 until array.length()) {
             val c = array.optJSONObject(i) ?: return Parsed.Invalid("bad_citation")
-            // Models sometimes rename the key; the value is still checked against pages read in this request.
-            val idKey = ID_KEYS.firstOrNull { !c.isNull(it) }
-            citations += CitedAnswerVerifier.Citation(
-                n = c.optInt("n", -1),
-                sourceId = idKey?.let { c.optString(it) },
-                quote = if (c.isNull("quote")) null else c.optString("quote")
-            )
+            val n = c.opt("n") as? Int ?: return Parsed.Invalid("bad_citation_number")
+            val ids = ID_KEYS.filterNot(c::isNull).map { key ->
+                (c.opt(key) as? String)?.trim() ?: return Parsed.Invalid("bad_source_id")
+            }.distinct()
+            if (ids.size > 1) return Parsed.Invalid("ambiguous_source_id")
+            val quote = if (c.isNull("quote")) null else c.opt("quote") as? String
+                ?: return Parsed.Invalid("bad_quote")
+            citations += CitedAnswerVerifier.Citation(n, ids.singleOrNull(), quote)
         }
         return Parsed.Ok(AnswerEnvelope(mode, answer, citations))
+    }
+
+    /** Consume exactly one object; a quiet parser must not ignore extra bytes in evidence records. */
+    internal fun singleObjectOrNull(body: String): JSONObject? {
+        return try {
+            val reader = JSONTokener(body)
+            val parsed = reader.nextValue() as? JSONObject ?: return null
+            while (reader.more()) {
+                val ch = reader.next()
+                if (ch != ' ' && ch != '\t' && ch != '\r' && ch != '\n') return null
+            }
+            parsed
+        } catch (_: Exception) { null }
     }
 
     private fun unfence(raw: String): String {

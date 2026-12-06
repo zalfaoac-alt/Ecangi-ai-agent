@@ -71,7 +71,7 @@ class ChatEndToEndTest : InstrumentationBase() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         useFake(FakeModelProvider.Mode.ENVELOPE_RESEARCH)
         send("How many units are in the first report?")
-        awaitText("According to the first report")
+        awaitText(FakeReadWebTool.TEXT_A)
         awaitText("A later page claims 900 units")
         compose.onAllNodesWithText(ctx.getString(R.string.label_not_verified), substring = true).assertCountEquals(1)
         awaitText(ctx.getString(R.string.source_coverage, 1, 2))
@@ -88,16 +88,17 @@ class ChatEndToEndTest : InstrumentationBase() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         useFake(FakeModelProvider.Mode.ENVELOPE_RICH)
         send("Compare the reports in a table")
-        awaitText("Summary: the first report counts 500 units")
+        awaitText("Summary")
+        awaitText(FakeReadWebTool.TEXT_A)
         awaitText("Later page")
-        awaitText(ctx.getString(R.string.source_coverage, 2, 4))
+        awaitText(ctx.getString(R.string.source_coverage, 1, 6))
         compose.onNodeWithText("**", substring = true).assertDoesNotExist()
         compose.onNodeWithText("|---", substring = true).assertDoesNotExist()
         compose.onAllNodesWithText("Units").assertCountEquals(1)
-        compose.onAllNodesWithText(ctx.getString(R.string.label_not_verified), substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText(ctx.getString(R.string.label_not_verified), substring = true).assertCountEquals(5)
         compose.onAllNodesWithText("Later page", substring = true)[0]
             .assertTextContains(ctx.getString(R.string.label_not_verified), substring = true)
-        compose.onAllNodesWithText(ctx.getString(R.string.label_derived), substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText(ctx.getString(R.string.label_derived), substring = true).assertCountEquals(0)
         EmulatorEvidence.capture("03_rich_answer_table")
         // The workspace and large font can shorten the viewport; a composed chip is not necessarily visible.
         compose.onNodeWithText(SourceGroups.display(FakeReadWebTool.URL_A), substring = true)
@@ -109,9 +110,9 @@ class ChatEndToEndTest : InstrumentationBase() {
         // Leaving and coming back rebuilds the screen: every label must still be there.
         compose.activityRule.scenario.recreate()
         awaitText("Later page")
-        awaitText(ctx.getString(R.string.source_coverage, 2, 4))
-        compose.onAllNodesWithText(ctx.getString(R.string.label_not_verified), substring = true).assertCountEquals(1)
-        compose.onAllNodesWithText(ctx.getString(R.string.label_derived), substring = true).assertCountEquals(1)
+        awaitText(ctx.getString(R.string.source_coverage, 1, 6))
+        compose.onAllNodesWithText(ctx.getString(R.string.label_not_verified), substring = true).assertCountEquals(5)
+        compose.onAllNodesWithText(ctx.getString(R.string.label_derived), substring = true).assertCountEquals(0)
         compose.onNodeWithText(ctx.getString(R.string.label_verification_unavailable)).assertDoesNotExist()
         EmulatorEvidence.capture("05_labels_after_recreate")
     }

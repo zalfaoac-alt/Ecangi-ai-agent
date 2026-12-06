@@ -69,19 +69,20 @@ class SourceFollowUpOfflineExamTest {
     private val sourceId = "63b5e864-689b-4276-8f9a-112eed68854e"
     private val quote = "The official measurement register records 500 units for the validated sample."
     private val page = ToolExecutionRecord("p1", "read_web_page", true, JSONObject()
-        .put("success", true).put("sourceId", sourceId).put("text", quote).toString())
+        .put("success", true).put("sourceId", sourceId).put("text", quote).put("httpCode", 200).put("extractor", "jsoup")
+        .put("truncated", false).toString())
     private val question = "ما موثوقيه الجواب الذي اعطيتني اياه"
     private val research = JSONObject().put("mode", "research")
-        .put("answer", "The measured sample holds 500 units [1]. A second sample holds 900 units. The sample here is not named.")
+        .put("answer", "$quote [1] A second sample holds 900 units. The sample here is not named.")
         .put("citations", JSONArray().put(JSONObject().put("n", 1).put("sourceId", sourceId).put("quote", quote))).toString()
 
     @Test fun reliabilityReportsSavedMixedEvidenceWithoutInventingANewCitation() {
         val earlier = ChatTurn.reply(AgentAnswer(research, listOf(page), 1), AnswerSourceFlow(), { error(it) }).message
         val result = requireNotNull(ChatTurn.savedProvenance(question, listOf(earlier)))
         val answer = JSONObject(result.text).getString("answer")
-        assertTrue(answer, answer.contains("1 مقطع مدعوم"))
-        assertTrue(answer, answer.contains("1 غير موثّق"))
-        assertTrue(answer, answer.contains("1 لم يصنّفه الفحص"))
+        assertTrue(answer, answer.contains("1 مقطع يطابق نص المصدر حرفيًا"))
+        assertTrue(answer, answer.contains("2 غير موثّق"))
+        assertTrue(answer, answer.contains("0 لم يصنّفه الفحص"))
         assertTrue(result.toolResults.isEmpty())
         assertEquals(0, result.modelRounds)
         assertEquals(0, JSONObject(result.text).getJSONArray("citations").length())
@@ -93,7 +94,7 @@ class SourceFollowUpOfflineExamTest {
                 ChatMessage("assistant", "أحدث جواب.", verification = "{corrupt"))) {
             val result = requireNotNull(ChatTurn.savedProvenance(question, listOf(earlier, newest)))
             assertTrue(result.text, result.text.contains("ما عندي دليل محفوظ"))
-            assertFalse(result.text, result.text.contains("1 مقطع مدعوم"))
+            assertFalse(result.text, result.text.contains("1 مقطع يطابق نص المصدر حرفيًا"))
         }
     }
 
@@ -106,7 +107,7 @@ class SourceFollowUpOfflineExamTest {
     }
 
     @Test fun telemetryKeepsWeakResearchAndDoesNotInferResearchFromModelFormatting() {
-        assertEquals(0.5, requireNotNull(ChatTurn.observedResearchShare(AgentAnswer(research, listOf(page), 1), "What is the population today?")), 0.0)
+        assertEquals(1.0 / 3.0, requireNotNull(ChatTurn.observedResearchShare(AgentAnswer(research, listOf(page), 1), "What is the population today?")), 0.0)
         val attempts = listOf(ToolExecutionRecord("p2", "read_web_page", false, "TIMEOUT"))
         assertEquals(0.0, requireNotNull(ChatTurn.observedResearchShare(AgentAnswer(research, attempts, 1), "What is the population today?")), 0.0)
         val fabricated = AgentAnswer(research, emptyList(), 1)
@@ -115,6 +116,6 @@ class SourceFollowUpOfflineExamTest {
         val noSearch = AgentAnswer(envelope("The city has 900 residents."), emptyList(), 1)
         assertEquals(0.0, requireNotNull(ChatTurn.observedResearchShare(noSearch, "What is the population today?")), 0.0)
         val clarification = AgentAnswer(envelope("Which city do you mean?"), emptyList(), 1)
-        assertNull(ChatTurn.observedResearchShare(clarification, "What is the population today?"))
+        assertEquals(0.0, requireNotNull(ChatTurn.observedResearchShare(clarification, "What is the population today?")), 0.0)
     }
 }

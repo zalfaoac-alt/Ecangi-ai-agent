@@ -2,7 +2,7 @@
 <resources>
     <string name="label_general_answer">General answer — not checked against sources</string>
     <string name="label_not_verified">Not verified</string>
-    <string name="source_coverage">%1$d of %2$d factual statements backed by sources</string>
+    <string name="source_coverage">%1$d of %2$d checked statements match source text verbatim</string>
     <string name="label_verification_unavailable">Verification details unavailable — treat this answer as not verified</string>
     <string name="table_scroll_hint">Swipe the table sideways to see every column</string>
     <string name="label_derived">from the sources above</string>
