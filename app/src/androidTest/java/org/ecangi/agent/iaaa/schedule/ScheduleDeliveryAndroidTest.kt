@@ -19,7 +19,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.TimeZone
 
 /**
@@ -39,27 +38,33 @@ class ScheduleDeliveryAndroidTest {
         return ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
     }
 
-    /** Our alarm blocks from Android's own alarm table. */
-    private fun ourAlarms(): String = shell("dumpsys alarm").split(Regex("\\n(?=\\s*(?:RTC|ELAPSED)\\w*\\s+#\\d+:)"))
-        .filter { ctx.packageName in it }.joinToString("\n").also { android.util.Log.i("EAGLE_ALARM_DUMP", it.take(3000)) }
-
-    /** Android prints the planned instant either as epoch ms or as a local date-time, depending on the version. */
-    private fun planned(dump: String, at: LocalDateTime, zone: ZoneId): Boolean {
-        val millis = at.atZone(zone).toInstant().toEpochMilli()
-        val local = at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
-        return millis.toString() in dump || local in dump
+    /**
+     * The wake-up instants (epoch ms) of THIS app's alarms, read from the header line Android prints for each alarm:
+     * "Alarm{<id> type 0 origWhen <ms> whenElapsed <n> <package>}" (type 0 = RTC_WAKEUP).
+     */
+    private fun ourAlarms(): Set<Long> {
+        val header = Regex("Alarm\\{\\S+ type 0 origWhen (\\d+) [^}]*\\b" + Regex.escape(ctx.packageName) + "\\}")
+        val dump = shell("dumpsys alarm")
+        return header.findAll(dump).map { it.groupValues[1].toLong() }.toSet()
+            .also { android.util.Log.i("EAGLE_ALARM_DUMP", "${ctx.packageName} RTC_WAKEUP origWhen=$it") }
     }
+
+    private fun millis(at: LocalDateTime, zone: ZoneId) = at.atZone(zone).toInstant().toEpochMilli()
 
     private fun entry(at: LocalDateTime, daily: Boolean = false): ScheduleStore.Entry {
         val time = if (daily) at.toLocalTime().toString().take(5) else at.toString().take(16)
         return ScheduledWorker.store(ctx).add(daily, time, "EAG-022 synthetic reminder ${at.second}").also { created += it.id }
     }
 
+    private var idleWasDisabled = false
+
     @After fun cleanUp() {
         TimeZone.setDefault(zone)
         runCatching { shell("dumpsys deviceidle unforce"); shell("dumpsys battery reset") }
+        if (idleWasDisabled) runCatching { shell("dumpsys deviceidle disable") }
         val store = ScheduledWorker.store(ctx)
-        created.forEach { id -> store.update(id) { it.copy(enabled = false) }?.let { ScheduledWorker.plan(ctx, it) } }
+        // Switched off, alarm cancelled, and no "missed reminder" left to show in later tests' chat.
+        created.forEach { id -> store.update(id) { it.copy(enabled = false, missed = false) }?.let { ScheduledWorker.plan(ctx, it) } }
     }
 
     @Test fun exactAlarmsAreGrantedOnTheseAndroidVersionsAndTheEntryIsPlannedAtItsInstant() {
@@ -67,18 +72,22 @@ class ScheduleDeliveryAndroidTest {
         val at = LocalDateTime.now().plusHours(3).withSecond(0).withNano(0)
         val e = entry(at)
         ScheduledWorker.plan(ctx, e)
-        assertTrue("registered in Android at the exact instant", planned(ourAlarms(), at, ZoneId.systemDefault()))
+        assertTrue("registered in Android at the exact instant", millis(at, ZoneId.systemDefault()) in ourAlarms())
     }
 
     @Test fun aTimeZoneChangeReplansTheAlarmAtTheSameLocalTime() {
         val at = LocalDateTime.now().plusHours(5).withSecond(0).withNano(0)
         ScheduledWorker.plan(ctx, entry(at))
-        assertTrue(planned(ourAlarms(), at, ZoneId.systemDefault()))
+        val before = millis(at, ZoneId.systemDefault())
+        assertTrue(before in ourAlarms())
         val other = if (zone.id == "Asia/Tokyo") "America/New_York" else "Asia/Tokyo"
         TimeZone.setDefault(TimeZone.getTimeZone(other))   // what Android does in the app process on a zone change
         ScheduledWorker.Alarm().onReceive(ctx, Intent(Intent.ACTION_TIMEZONE_CHANGED))
-        val dump = ourAlarms()
-        assertTrue("re-planned for the new zone", planned(dump, at, ZoneId.of(other)))
+        val after = ourAlarms()
+        val replanned = millis(at, ZoneId.of(other))
+        assertTrue("the instant really moved", replanned != before)
+        assertTrue("re-planned at the same local time in the new zone: $after", replanned in after)
+        assertFalse("the old instant was replaced, not left beside it: $after", before in after)
     }
 
     @Test fun aReminderIsDeliveredByAndroidWhileThePhoneIsInDoze() {
@@ -86,6 +95,7 @@ class ScheduleDeliveryAndroidTest {
         val at = LocalDateTime.now().plusMinutes(1).withSecond(0).withNano(0).let { if (it.isBefore(LocalDateTime.now().plusSeconds(20))) it.plusMinutes(1) else it }
         val e = entry(at)
         ScheduledWorker.plan(ctx, e)
+        idleWasDisabled = shell("dumpsys deviceidle enabled deep").trim() == "0"
         shell("dumpsys deviceidle enable")
         shell("dumpsys battery unplug")
         val idle = shell("dumpsys deviceidle force-idle")
@@ -106,9 +116,11 @@ class ScheduleDeliveryAndroidTest {
         val at = LocalDateTime.now().plusHours(2).withSecond(0).withNano(0)
         val daily = entry(at, daily = true)
         ScheduledWorker.plan(ctx, daily)
+        assertTrue("planned before the cancellation", millis(ScheduleStore.nextDaily(LocalDateTime.now(), at.toLocalTime()), ZoneId.systemDefault()) in ourAlarms())
         val off = ScheduledWorker.store(ctx).update(daily.id) { it.copy(enabled = false) }!!
         ScheduledWorker.plan(ctx, off)
-        assertFalse("cancelled in Android", planned(ourAlarms(), ScheduleStore.nextDaily(LocalDateTime.now(), at.toLocalTime()), ZoneId.systemDefault()))
+        val planned = millis(ScheduleStore.nextDaily(LocalDateTime.now(), at.toLocalTime()), ZoneId.systemDefault())
+        assertFalse("cancelled in Android", planned in ourAlarms())
         // A late alarm (delivered after the cancellation) enqueues nothing.
         ScheduledWorker.Alarm().onReceive(ctx, Intent(ctx, ScheduledWorker.Alarm::class.java).putExtra("schedule_id", daily.id))
         val queued = WorkManager.getInstance(ctx).getWorkInfosForUniqueWork("eagle-schedule-run-${daily.id}").get()

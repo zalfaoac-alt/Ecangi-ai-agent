@@ -32,6 +32,18 @@ class PendingAlarmTest {
         assertTrue(PendingAlarm.answers(PhoneIntents.Owner("نعم", vague), now = PendingAlarm.TTL_MS))
     }
 
+    @Test fun theActionGateInFrontOfTheToolLetsOnlyTheAnsweringYesThrough() {
+        fun gate(text: String, earlier: String, attended: Boolean = true) = org.ecangi.agent.iaaa.governance.ActionGate.decide(
+            org.ecangi.agent.iaaa.governance.ActionGate.Request("set_alarm", text, earlier, attended, stopped = false)).allowed
+        assertFalse("no offer", gate("نعم", vague))
+        PendingAlarm.offer(7 to 0, null, vague)
+        assertTrue(gate("نعم", vague))
+        assertFalse("a yes to another message", gate("نعم", "شو الطقس"))
+        assertFalse("never in an unattended run", gate("نعم", vague, attended = false))
+        assertFalse("another tool never rides on it", org.ecangi.agent.iaaa.governance.ActionGate.decide(
+            org.ecangi.agent.iaaa.governance.ActionGate.Request("compose_message", "نعم", vague, true, false)).allowed)
+    }
+
     @Test fun theGatesUseTheOfferAndNothingElse() {
         val yes = PhoneIntents.Owner("نعم", vague)
         assertFalse("no offer: a bare yes asks for nothing", PhoneIntents.ownerAsked("set_alarm", yes))

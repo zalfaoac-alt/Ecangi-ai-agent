@@ -33,12 +33,14 @@ object MemorySearch {
     }
 
     /**
-     * EAG-013: a summary is a condensed copy of one conversation, keyed by its first message's time. A conversation in
-     * the trash leaves no summary in search; restoring the conversation brings its summary back.
+     * EAG-013: a summary is a condensed copy of part of one conversation. Its key is the time of the first message of the
+     * window it covered (the chat passes its last 10 messages, so the key moves as the chat grows). A summary is searched
+     * only when that time belongs to a message of a conversation that is not in the trash: a trashed chat, a chat deleted
+     * for good, or a summary whose chat is gone leaves nothing; restoring the chat brings its summaries back.
      */
     fun summaryItems(all: org.json.JSONObject, sessions: List<org.ecangi.agent.cleanv2.ChatSession>): List<Item> {
-        val trashed = sessions.filter { it.trashed }.mapNotNull { it.messages.firstOrNull()?.timestamp?.toString() }.toSet()
-        return all.keys().asSequence().filter { it !in trashed }.mapNotNull { k ->
+        val live = sessions.filterNot { it.trashed }.flatMap { s -> s.messages.map { it.timestamp.toString() } }.toSet()
+        return all.keys().asSequence().filter { it in live }.mapNotNull { k ->
             all.optJSONObject(k)?.optString("text")?.takeIf { it.isNotBlank() }?.let { Item(Kind.SUMMARY, it, "summary:$k") }
         }.toList()
     }

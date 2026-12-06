@@ -52,20 +52,23 @@ class MemorySearchTest {
     }
 
     @Test fun aConversationInTheTrashLeavesNoSummaryOrRowInSearch() {
-        fun session(id: String, first: Long, trashed: Boolean) = org.ecangi.agent.cleanv2.ChatSession(id, id,
-            listOf(org.ecangi.agent.cleanv2.components.ChatMessage("user", "the dentist moved to Hamra $id", first),
-                org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "noted", first + 1)), first + 1, trashed)
+        // A long chat: the chat passes its last 10 messages, so summaries are keyed by a message in the middle.
+        fun session(id: String, start: Long, trashed: Boolean) = org.ecangi.agent.cleanv2.ChatSession(id, id, (0 until 16).map { i ->
+            org.ecangi.agent.cleanv2.components.ChatMessage(if (i % 2 == 0) "user" else "assistant", "the dentist moved to Hamra $id $i", start + i) },
+            start + 16, trashed)
         val kept = session("kept", 100, false); val gone = session("gone", 200, true)
         val summaries = org.json.JSONObject()
-            .put("100", org.json.JSONObject().put("covered", 2).put("text", "dentist moved (kept)"))
-            .put("200", org.json.JSONObject().put("covered", 2).put("text", "dentist moved (gone)"))
+            .put("106", org.json.JSONObject().put("covered", 2).put("text", "dentist moved (kept)"))
+            .put("206", org.json.JSONObject().put("covered", 2).put("text", "dentist moved (gone, middle key)"))
+            .put("200", org.json.JSONObject().put("covered", 2).put("text", "dentist moved (gone, first key)"))
+            .put("999", org.json.JSONObject().put("covered", 2).put("text", "dentist moved (chat deleted for good)"))
         val items = MemorySearch.summaryItems(summaries, listOf(kept, gone)) +
             DeepMemory.conversationRows(listOf(kept, gone), emptySet()).map { MemorySearch.Item(Kind.CONVERSATION, it, "c") }
-        val found = MemorySearch.search("dentist Hamra", items).map { it.text }
-        assertTrue(found.isNotEmpty())
-        assertTrue("nothing from the trashed chat", found.none { "gone" in it })
-        val restored = MemorySearch.summaryItems(summaries, listOf(kept, gone.copy(trashed = false)))
-        assertEquals(2, restored.size)
+        val found = MemorySearch.search("dentist Hamra", items, limit = 30).map { it.text }
+        assertTrue(found.any { "(kept)" in it })
+        assertTrue("nothing from the trashed or deleted chat: $found", found.none { "gone" in it || "deleted" in it })
+        val restored = MemorySearch.summaryItems(summaries, listOf(kept, gone.copy(trashed = false))).map { it.text }
+        assertEquals(setOf("dentist moved (kept)", "dentist moved (gone, middle key)", "dentist moved (gone, first key)"), restored.toSet())
     }
 
     @Test fun limitAndEmptyInputsAreRespected() {

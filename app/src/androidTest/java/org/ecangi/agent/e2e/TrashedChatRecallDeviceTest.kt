@@ -30,7 +30,9 @@ class TrashedChatRecallDeviceTest {
         val kept = chat("kept-$tag", start, "on Bliss street")
         val gone = chat("gone-$tag", start + 10, "secret-gone-marker")
         ChatHistoryManager.saveSessions(ctx, listOf(kept, gone))
-        DeepMemory.summaries(ctx).put(gone.messages.first().timestamp.toString(), 2, "pharmacy secret-gone-marker summary $tag")
+        // Keyed by a message inside the chat, as the 10-message window produces for longer chats.
+        DeepMemory.summaries(ctx).put(gone.messages.last().timestamp.toString(), 2, "pharmacy secret-gone-marker summary $tag")
+        DeepMemory.summaries(ctx).put((start - 999_999).toString(), 2, "pharmacy orphan-marker summary $tag")   // its chat is gone
         val stored = ChatHistoryManager.loadSessions(ctx).single { it.id == gone.id }
         val trashed = requireNotNull(ChatHistoryManager.setTrashed(ctx, stored, true))
         val memory = SovereignMemory(MemoryStore(File(ctx.cacheDir, "trash-recall-$tag.json")))
@@ -38,6 +40,7 @@ class TrashedChatRecallDeviceTest {
         val hits = MemorySearch.search("pharmacy $tag", MemorySearch.corpus(ctx, memory), limit = 20).map { it.text }
         assertTrue("the kept chat is found: $hits", hits.any { "Bliss" in it })
         assertTrue("nothing from the trashed chat: $hits", hits.none { "secret-gone-marker" in it })
+        assertTrue("nothing from a chat deleted for good: $hits", hits.none { "orphan-marker" in it })
 
         requireNotNull(ChatHistoryManager.setTrashed(ctx, trashed, false))
         val after = MemorySearch.search("pharmacy $tag", MemorySearch.corpus(ctx, memory), limit = 20).map { it.text }
