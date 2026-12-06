@@ -92,6 +92,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
     fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history
         stopController.stopAll(); TemporaryChat.clear(context); currentSessionId = id; messages = msgs; sourceLines.clear(); citedAnswers.clear()
         input = ""; selectedAttachment = null; failedSend = null; error = ""; followUps = emptyList()
+        android.util.Log.i("EagleDraftProbe", "openChat private=${temporaryId == id} model=${System.identityHashCode(drafts)}")
     }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
         messages = next
@@ -220,7 +221,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
                 OutputFilesRow(context, export) { error = it }
                 BackgroundTaskInputs(
-                    input = input, onInputChange = { input = it }, busy = busy,
+                    input = input, onInputChange = { input = it; android.util.Log.i("EagleDraftProbe", "editor length=${it.length} private=${temporaryId == currentSessionId} model=${System.identityHashCode(drafts)} main=${android.os.Looper.myLooper() == android.os.Looper.getMainLooper()}") }, busy = busy,
                     onSend = { keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
                     auxiliaryBusy = speaking, listening = voiceActive, allowTaskPersistence = TemporaryChat.saved(currentSessionId, temporaryId),
                     onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
