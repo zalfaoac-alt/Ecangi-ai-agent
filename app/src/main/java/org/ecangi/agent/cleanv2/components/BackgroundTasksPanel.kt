@@ -1,7 +1,5 @@
 package org.ecangi.agent.cleanv2.components
 
-import org.ecangi.agent.cleanv2.offMain
-
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -89,14 +87,14 @@ fun BackgroundTaskInputs(
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     fun refresh() {
-        scope.launch { tasks = offMain { controller.all() } }
+        scope.launch { tasks = withContext(Dispatchers.IO) { controller.all() } }
     }
     LaunchedEffect(controller) {
-        tasks = offMain { controller.recoverAbandoned(); controller.all() }
+        tasks = withContext(Dispatchers.IO) { controller.recoverAbandoned(); controller.all() }
         if (incompleteTasks(tasks).isNotEmpty()) panelOpen = true
         while (isActive) {
             delay(1500)
-            tasks = offMain { controller.all() }
+            tasks = withContext(Dispatchers.IO) { controller.all() }
         }
     }
     var longTasksOpen by remember(approvalDialogOpen) { mutableStateOf(false) }
@@ -112,7 +110,7 @@ fun BackgroundTaskInputs(
         }
         scope.launch {
             try {
-                offMain { controller.create(instructions) }
+                withContext(Dispatchers.IO) { controller.create(instructions) }
                 onInputChange("")
                 panelOpen = true
                 refresh()
@@ -135,15 +133,15 @@ fun BackgroundTaskInputs(
     if (panelOpen) BackgroundTasksPanel(tasks,
         onClose = { panelOpen = false },
         onResume = { id -> scope.launch {
-            offMain { controller.resume(id) }; refresh()
+            withContext(Dispatchers.IO) { controller.resume(id) }; refresh()
         } },
         onStop = { id ->
-            val stopped = offMain { controller.stop(id) }
+            val stopped = withContext(Dispatchers.IO) { controller.stop(id) }
             refresh()
             stopped
         },
         onDelete = { id -> scope.launch {
-            offMain { controller.delete(id) }; refresh()
+            withContext(Dispatchers.IO) { controller.delete(id) }; refresh()
         } },
         onRefresh = { refresh() })
 }

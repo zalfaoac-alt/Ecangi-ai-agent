@@ -1,7 +1,5 @@
 package org.ecangi.agent.cleanv2.components
 
-import org.ecangi.agent.cleanv2.offMain
-
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -77,7 +75,7 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
         return
     }
     var thumb by remember(name) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(name) { thumb = offMain { decode(file, sizeDp * 3) } }
+    LaunchedEffect(name) { thumb = withContext(Dispatchers.IO) { decode(file, sizeDp * 3) } }
     Box {
         val image = thumb
         if (image != null) Image(image.asImageBitmap(), contentDescription = "Attached image",
@@ -91,7 +89,7 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
     }
     if (full) {
         var large by remember(name) { mutableStateOf<Bitmap?>(null) }
-        LaunchedEffect(name) { large = offMain { decode(file, 1440) } }
+        LaunchedEffect(name) { large = withContext(Dispatchers.IO) { decode(file, 1440) } }
         Dialog(onDismissRequest = { full = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable { full = false },
                 contentAlignment = Alignment.Center) {

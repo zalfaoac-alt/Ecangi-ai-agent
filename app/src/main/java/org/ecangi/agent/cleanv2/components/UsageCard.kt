@@ -1,7 +1,5 @@
 package org.ecangi.agent.cleanv2.components
 
-import org.ecangi.agent.cleanv2.offMain
-
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,12 +25,12 @@ fun UsageCard() {
     var balance by remember { mutableStateOf<String?>(null) }
     Column {
         val counts by produceState<Pair<UsageLedger.Day?, UsageLedger.Day>?>(null) {
-            value = offMain { ledger.day(LocalDate.now()) to ledger.month(LocalDate.now()) }
+            value = withContext(Dispatchers.IO) { ledger.day(LocalDate.now()) to ledger.month(LocalDate.now()) }
         }
         counts?.let { (today, month) -> Text(usageText(today, month, balance), style = MaterialTheme.typography.bodySmall) }
         TextButton(onClick = {
             scope.launch {
-                balance = offMain { UsageLedger.balance(GroqKeyStore(context, "deepseek").read()) } ?: "تعذّر / unavailable"
+                balance = withContext(Dispatchers.IO) { UsageLedger.balance(GroqKeyStore(context, "deepseek").read()) } ?: "تعذّر / unavailable"
             }
         }) { Text("تحديث الرصيد / Check balance") }
     }

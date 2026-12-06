@@ -1,7 +1,5 @@
 package org.ecangi.agent.cleanv2.components
 
-import org.ecangi.agent.cleanv2.offMain
-
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -30,7 +28,7 @@ fun MissedRemindersDialog() {
     val scope = rememberCoroutineScope()
     var entries by remember { mutableStateOf(emptyList<ScheduleStore.Entry>()) }
     var hidden by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entries = offMain { ScheduledWorker.missed(context) } }
+    LaunchedEffect(Unit) { entries = withContext(Dispatchers.IO) { ScheduledWorker.missed(context) } }
     if (entries.isEmpty() || hidden) return
     AlertDialog(onDismissRequest = { hidden = true },   // kept: shown again next time
         title = { Text("تذكيرات فاتتك") },

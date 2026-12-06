@@ -1,7 +1,5 @@
 package org.ecangi.agent.cleanv2.components
 
-import org.ecangi.agent.cleanv2.offMain
-
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -127,7 +125,7 @@ internal fun LongTaskStatusButton(enabled: Boolean, showRows: Boolean = false, o
         if (started) {
             ExecutionStore.revision.collectLatest {
                 try {
-                    tasks = offMain { ExecutionTasks.store(app).all() }
+                    tasks = withContext(Dispatchers.IO) { ExecutionTasks.store(app).all() }
                     unavailable = false
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -176,7 +174,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
     var loaded by remember { mutableStateOf(false) }
     suspend fun refresh() {
         try {
-            tasks = offMain { ExecutionTasks.store(context).all().reversed() }
+            tasks = withContext(Dispatchers.IO) { ExecutionTasks.store(context).all().reversed() }
             loaded = true
             readIssue = false
         } catch (cancelled: CancellationException) {
@@ -184,7 +182,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
         } catch (_: Exception) {
             readIssue = true
         }
-        goals = offMain { runCatching { ExecutionTasks.goals(context).all().associateBy { it.id } }.getOrDefault(goals) }
+        goals = withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).all().associateBy { it.id } }.getOrDefault(goals) }
     }
     // Keep visible receipts current; avoid overwriting the result of an in-flight owner action.
     LaunchedEffect(busy, started, lifecycle) {
@@ -196,9 +194,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
 
     fun act(task: ExecutionStore.Task, a: LongTaskAction) = scope.launch {
         busy = true
-        // The background block returns its message; screen state is written only back on the main thread.
-        val outcome = runCatching { offMain<String?> {
-            var note: String? = null
+        runCatching { withContext(Dispatchers.IO) {
             val store = ExecutionTasks.store(context)
             when (a) {
                 LongTaskAction.APPROVE -> if (TaskRunner.approve(store, task.id, System.currentTimeMillis(), shown = task)) {
@@ -210,26 +206,23 @@ fun LongTasksDialog(onClose: () -> Unit) {
                             now = System.currentTimeMillis(), stopNow = ScreenPolicy.stopped::get)
                         if (TaskRunner.advance(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
                     }
-                } else { note = "تغيّرت المهمة. راجع التفاصيل الجديدة قبل الموافقة." }
+                } else { problem = "تغيّرت المهمة. راجع التفاصيل الجديدة قبل الموافقة." }
                 LongTaskAction.DENY -> if (!TaskRunner.denyShown(store, task)) {
-                    note = "تغيّرت المهمة. راجع التفاصيل الجديدة قبل الرفض."
+                    problem = "تغيّرت المهمة. راجع التفاصيل الجديدة قبل الرفض."
                 }
                 LongTaskAction.HAPPENED, LongTaskAction.NOT_HAPPENED -> if (!TaskRunner.resolveUnknown(store, task, happened = a == LongTaskAction.HAPPENED)) {
-                    note = "تغيّرت نتيجة الخطوة. راجع التفاصيل الجديدة قبل تأكيدها."
+                    problem = "تغيّرت نتيجة الخطوة. راجع التفاصيل الجديدة قبل تأكيدها."
                 }
                 LongTaskAction.PAUSE -> store.apply(task.id, Event.PAUSE, "paused by the owner")
                 LongTaskAction.RESUME -> store.apply(task.id, Event.RESUME, "resumed by the owner")
                 LongTaskAction.CANCEL -> store.apply(task.id, Event.CANCEL, "cancelled by the owner")
-                LongTaskAction.DELETE -> if (!store.delete(task.id)) note = "لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها، أو هي دليل الخطة الحالية لهدف."
+                LongTaskAction.DELETE -> if (!store.delete(task.id)) problem = "لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها، أو هي دليل الخطة الحالية لهدف."
                 LongTaskAction.CONFIRM -> if (!TaskRunner.confirmShownResult(store, task)) {
-                    note = "تغيّرت نتيجة المهمة. راجع التقرير الجديد قبل تأكيده."
+                    problem = "تغيّرت نتيجة المهمة. راجع التقرير الجديد قبل تأكيده."
                 }
             }
             ExecutionTasks.schedule(context)
-            note
-        } }
-        outcome.onSuccess { note -> if (note != null) problem = note }
-            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; problem = "تعذّر تنفيذ الطلب: ${it.message ?: it.javaClass.simpleName}" }
+        } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; problem = "تعذّر تنفيذ الطلب: ${it.message ?: it.javaClass.simpleName}" }
         refresh(); busy = false
     }
 
@@ -248,7 +241,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
                         goals[t.goalId]?.let { g -> Text("🎯 ${g.text.take(80)} — ${goalLabel(g.status)} · خطة ${g.version}" +
                             (if (t.planVersion != g.version) " (خطة قديمة)" else ""), style = MaterialTheme.typography.labelMedium)
                             if (g.status == org.ecangi.agent.iaaa.execution.GoalStore.Status.REVIEW) TextButton(enabled = !busy && !readIssue, onClick = { scope.launch {
-                                offMain { runCatching { ExecutionTasks.goals(context).confirm(g.id, g.version, ExecutionTasks.store(context).all()) } }
+                                withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).confirm(g.id, g.version, ExecutionTasks.store(context).all()) } }
                                 refresh() } }) { Text("نعم، تحقّق الهدف") } }
                         Text(t.goal + priorityMark(t.priority), style = MaterialTheme.typography.titleSmall)
                         if (!t.state.terminal && !TaskOrder.ready(t, tasks)) Text("تنتظر مهمة قبلها (أو تأكيدك لنتيجتها)", style = MaterialTheme.typography.bodySmall)

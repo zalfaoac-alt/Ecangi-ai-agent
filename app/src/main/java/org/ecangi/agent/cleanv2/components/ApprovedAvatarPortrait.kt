@@ -1,7 +1,5 @@
 package org.ecangi.agent.cleanv2.components
 
-import org.ecangi.agent.cleanv2.offMain
-
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -50,7 +48,7 @@ internal fun ApprovedAvatarPortrait(modifier: Modifier = Modifier, listening: Bo
     }
     var avatars by remember(context) { mutableStateOf(emptyMap<ApprovedPortrait, Bitmap>()) }
     LaunchedEffect(context) {
-        avatars = offMain {
+        avatars = withContext(Dispatchers.IO) {
             ApprovedPortrait.entries.mapNotNull { choice -> loadPortrait(context, choice)?.let { choice to it } }.toMap()
         }
     }

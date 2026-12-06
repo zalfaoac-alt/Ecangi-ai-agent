@@ -1,7 +1,5 @@
 package org.ecangi.agent.cleanv2.components
 
-import org.ecangi.agent.cleanv2.offMain
-
 import android.content.Intent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -33,7 +31,7 @@ fun HealthDialog(onClose: () -> Unit) {
     var problem by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     suspend fun load() {
-        incidents = offMain { runCatching { Diagnostics.store(app).all() } }
+        incidents = withContext(Dispatchers.IO) { runCatching { Diagnostics.store(app).all() } }
             .onFailure { problem = "تعذّر فتح سجل الصحة الآن (لم يتغيّر شيء)." }.getOrDefault(incidents)
     }
     LaunchedEffect(Unit) { load() }
@@ -57,7 +55,7 @@ fun HealthDialog(onClose: () -> Unit) {
                 Text(Diagnostics.resources(app), style = MaterialTheme.typography.bodySmall)
                 // Stacked, not in a Row: narrow screens hid the third button before.
                 TextButton(enabled = !busy, onClick = { scope.launch { busy = true
-                    offMain { Diagnostics.check(app, daily = true) }; load(); busy = false } }) { Text("افحص الآن") }
+                    withContext(Dispatchers.IO) { Diagnostics.check(app, daily = true) }; load(); busy = false } }) { Text("افحص الآن") }
                 TextButton(onClick = { share(true) }) { Text("مشاركة التقرير (لـ ChatGPT / Claude / Codex)") }
                 TextButton(onClick = { share(false) }) { Text("مشاركة بصيغة JSON") }
             }

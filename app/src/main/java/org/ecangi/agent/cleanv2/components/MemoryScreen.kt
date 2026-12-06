@@ -1,7 +1,5 @@
 package org.ecangi.agent.cleanv2.components
 
-import org.ecangi.agent.cleanv2.offMain
-
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -111,7 +109,7 @@ private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
         loading = true
         error = null
         try {
-            entries = offMain { ledger.list() }
+            entries = withContext(Dispatchers.IO) { ledger.list() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -156,7 +154,7 @@ private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
                     selected = null
                     scope.launch {
                         try {
-                            offMain { ledger.delete(entry.sourceId) }
+                            withContext(Dispatchers.IO) { ledger.delete(entry.sourceId) }
                             reload()
                         } catch (e: CancellationException) {
                             throw e

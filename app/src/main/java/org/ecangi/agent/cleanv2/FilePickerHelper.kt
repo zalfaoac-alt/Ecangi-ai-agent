@@ -239,7 +239,7 @@ fun FileAttachButton(onImported: (String?) -> Unit) {
     val scope = rememberCoroutineScope()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
-            val name = offMain { FilePickerHelper.copyUriToDocuments(context, uri) }
+            val name = withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }
             onImported(name)
         }
     }
