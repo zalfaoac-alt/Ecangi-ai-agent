@@ -159,20 +159,20 @@ class ExamHarness(
             (System.currentTimeMillis() - started) / 1000) to JSONObject()
 
     // Mirrors ChatTurn.run: same tool order and the same permission for every tool (names come from the tools).
-    private fun toolsWithPermissions(dir: File, memory: SovereignMemory): List<Pair<NativeTool, ToolPermission>> {
+    private fun toolsWithPermissions(dir: File, memory: SovereignMemory, approvals: ToolAuthorization = org.ecangi.agent.iaaa.DenyAllAuthorizations()): List<Pair<NativeTool, ToolPermission>> {
         val context = ExamContext(dir)
         val read = ToolPermission.READ_ONLY
         val ask = ToolPermission.APPROVAL_REQUIRED
         return listOf(ArithmeticNativeTool() to read, WebSearchNativeTool() to read,
             ModelProviderFactory.createReadWebTool(SourceLedger(dir)) to read, ReadFileNativeTool(context) to read,
             SaveToFileNativeTool(context) to ask, RememberNativeTool(memory) to ask, RecallNativeTool(memory) to read,
-            ForgetNativeTool(memory) to ask, ReadDocumentNativeTool(File(dir, "documents").also { it.mkdirs() }) to read,
+            ForgetNativeTool(memory, approvals) to ToolPermission.NATIVE_PAYLOAD_APPROVAL, ReadDocumentNativeTool(File(dir, "documents").also { it.mkdirs() }) to read,
             ClockNativeTool() to read)
     }
 
     private fun orchestrator(provider: LLMProvider, dir: File, memory: SovereignMemory, approvals: ToolAuthorization,
                              log: MutableList<JSONObject>, question: String): NativeToolOrchestrator {
-        val pairs = toolsWithPermissions(dir, memory)
+        val pairs = toolsWithPermissions(dir, memory, approvals)
         return NativeToolOrchestrator(provider, pairs.map { LoggedTool(it.first, log) },
             pairs.associate { it.first.definition.name to it.second }, approvals,
             reviewer = ChatTurn.reviewerFor(provider, question), preferOriginal = ChatTurn::preferOriginal)

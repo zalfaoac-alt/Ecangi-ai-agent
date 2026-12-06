@@ -1,11 +1,15 @@
 package org.ecangi.agent.cleanv2.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -33,12 +37,13 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
         SourceLedgerDialog(ledger, onDismiss = { showSources = false })
         return
     }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var view by remember { mutableStateOf(MemoryView.ENTRIES) }
     var entries by remember(memory) { mutableStateOf<List<SovereignMemory.Entry>>(emptyList()) }
     var trashed by remember(memory) { mutableStateOf<List<SovereignMemory.Entry>>(emptyList()) }
     var notice by remember(memory) { mutableStateOf<String?>(null) }
-    var confirmEmpty by remember { mutableStateOf(false) }
+    var confirmEmpty by remember(memory) { mutableStateOf<List<SovereignMemory.Entry>?>(null) }
     suspend fun reload() {
         try {
             entries = memory.recallAll()
@@ -52,7 +57,12 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
     }
     fun act(block: suspend () -> Unit) {
         scope.launch {
-            try { block(); reload() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            try {
+                val applied = withContext(Dispatchers.IO) {
+                    MemoryBackup.stableLocalMemory(context, false) { block(); true }
+                }
+                if (applied) reload() else notice = "Memory is busy. Try again after the current operation."
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 notice = "Action failed: " + e.javaClass.simpleName
             }
         }
@@ -76,25 +86,44 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
                             Text(entry.key, style = MaterialTheme.typography.titleSmall)
                             Text(entry.value, style = MaterialTheme.typography.bodyMedium)
                             if (view == MemoryView.ENTRIES)
-                                TextButton(onClick = { act { memory.forget(entry.id) } }) { Text("Delete (to trash)") }
-                            else TextButton(onClick = { act { memory.restore(entry.id) } }) { Text("Restore") }
+                                TextButton(onClick = { act {
+                                    check(memory.recallAll().singleOrNull { it.id == entry.id } == entry)
+                                    memory.forget(entry.id)
+                                } }) { Text("Delete (to trash)") }
+                            else TextButton(onClick = { act {
+                                check(memory.trashed().singleOrNull { it.id == entry.id } == entry)
+                                memory.restore(entry.id)
+                            } }) { Text("Restore") }
                         }
                     }
                 }
                 if (view == MemoryView.TRASH && trashed.isNotEmpty())
-                    TextButton(onClick = { confirmEmpty = true }) { Text("Empty trash (permanent)") }
+                    TextButton(onClick = { confirmEmpty = trashed.toList() }) { Text("Empty trash (permanent)") }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
         dismissButton = { TextButton(onClick = { showSources = true }) { Text("Sources") } }
     )
-    if (confirmEmpty) AlertDialog(
-        onDismissRequest = { confirmEmpty = false },
-        title = { Text("Delete " + trashed.size + " entries for good?") },
-        text = { Text("This cannot be undone.") },
-        confirmButton = { TextButton(onClick = { confirmEmpty = false; act { memory.emptyTrash() } }) { Text("Delete for good") } },
-        dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text("Cancel") } }
-    )
+    confirmEmpty?.let { reviewed -> AlertDialog(
+        onDismissRequest = { confirmEmpty = null },
+        title = { Text("Delete " + reviewed.size + " entries for good?") },
+        text = {
+            Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                Text("This cannot be undone.")
+                reviewed.forEach { Text(it.key + ": " + it.value + "\nID: " + it.id + " · Revision: " + it.timestamp) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                confirmEmpty = null
+                act {
+                    check(memory.trashed() == reviewed)
+                    memory.emptyTrash()
+                }
+            }) { Text("Delete for good") }
+        },
+        dismissButton = { TextButton(onClick = { confirmEmpty = null }) { Text("Cancel") } }
+    ) }
 }
 
 @Composable

@@ -3,6 +3,7 @@ package org.ecangi.agent.cleanv2
 import org.ecangi.agent.iaaa.photos.PhotoMoveReceipt
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
+import kotlinx.coroutines.async
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -66,7 +67,11 @@ class ActionHonestyTest {
             val store = memory()
             val id = store.remember("fixture", "synthetic note").id
             val args = org.json.JSONObject().put("id", id)
-            val output = org.ecangi.agent.iaaa.tools.ForgetNativeTool(store).execute(args)
+            val gate = SessionToolApproval()
+            val tool = org.ecangi.agent.iaaa.tools.ForgetNativeTool(store, gate)
+            val request = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { tool.execute(args) }
+            gate.decide(requireNotNull(gate.pending.value).id, true)
+            val output = request.await()
             assertTrue(memory().recallAll().isEmpty())
             assertEquals(id, memory().trashed().single().id)
             val records = listOf(rec("forget", true, output))

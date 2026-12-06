@@ -24,6 +24,9 @@ UNIT_REQUIRED.update({
     ("org.ecangi.agent.iaaa.IAAACoreTest", "aRawDirectRegistrationCannotBypassTheScreenActionGate"),
     ("org.ecangi.agent.iaaa.screen.ScreenModuleTest", "screenMutationsCannotBeOfferedAsReadOnlyTools"),
     ("org.ecangi.agent.iaaa.IAAACoreTest", "projectListCannotDispatchDerivedSearchWithoutConsent"),
+    ("org.ecangi.agent.iaaa.tools.MemoryToolsTest", "sameKeyAddedDuringReviewRejectsAllAndDoesNotTouchTrash"),
+    ("org.ecangi.agent.iaaa.tools.MemoryToolsTest", "disappearanceDuringReviewDoesNotPartiallyDeleteRemainingMatches"),
+    ("org.ecangi.agent.iaaa.tools.MemoryToolsTest", "changedArgumentsAndOldDecisionNeverAuthorizeAnotherDeletion"),
 })
 UNIT_REQUIRED.update({
     ("org.ecangi.agent.iaaa.screen.ScreenActivitySignalTest", "activeAndRecentAreDistinctAndExpireWithoutClaimingSuccess"),
@@ -125,6 +128,7 @@ ANDROID_REQUIRED.update({
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "unsentDraftSurvivesRecreationWithoutMakingPrivateChatDurable"),
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "failedDeepResearchDoesNotSilentlySendOrSaveARegularAnswer"),
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "unattendedTurnDoesNotSendForegroundHistoryOrOfferPrivateTools"),
+    ("org.ecangi.agent.e2e.ChatEndToEndTest", "memoryDeletionRejectsStalePreviewAndFreshReviewMovesExactRecords"),
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "stopDuringPendingModelRequestNeverShowsLaterAnswer"),
     ("org.ecangi.agent.e2e.ChatTrashAcceptanceTest", "historyRenameIsVerifiedAndCannotOverwriteAKeyUnavailableStore"),
 })

@@ -46,10 +46,8 @@ class SessionToolApproval internal constructor(
         const val PREVIEW_LIMIT = 20_000
         private const val APPROVAL_LIFETIME_MS = 5 * 60_000L
 
-        internal fun forChat(memory: org.ecangi.agent.iaaa.SovereignMemory): SessionToolApproval =
-            SessionToolApproval(AndroidElapsedClock, { org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) }) { args ->
-                forgetPreview(memory, args)
-            }
+        internal fun forChat(): SessionToolApproval =
+            SessionToolApproval(AndroidElapsedClock, { org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) }, { "" })
 
         // Unlike Android's uptime, elapsedRealtime also advances while the device sleeps.
         private object AndroidElapsedClock : AbstractLongTimeSource(DurationUnit.MILLISECONDS) {
@@ -96,7 +94,9 @@ class SessionToolApproval internal constructor(
                 org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query").trim()).length !in 2..200))
             return "APPROVAL_REQUIRED_OR_DENIED"
         val before = arguments.toString()
-        val forgetText = if (call.name == "forget") describeForget(arguments) else ""
+        val forgetText = if (call.name == "forget")
+            (arguments.opt("reviewed_preview") as? String ?: describeForget(arguments)) else ""
+        if (call.name == "forget" && forgetText.isBlank()) return "APPROVAL_REQUIRED_OR_DENIED"
         // The bounded preview helper can be used for display, but never for consenting to unseen content.
         val fullBuiltIn = when (call.name) {
             "save_to_file" -> arguments.optString("content")
@@ -137,15 +137,4 @@ class SessionToolApproval internal constructor(
         val current = waiting.get()
         if (current?.id == id) current.decision.complete(approved && !current.deadline.hasPassedNow())
     }
-}
-
-/** What "forget" would delete, looked up with the same rule as ForgetNativeTool (id first, else key). */
-internal suspend fun forgetPreview(memory: org.ecangi.agent.iaaa.SovereignMemory, arguments: JSONObject): String {
-    val id = arguments.optString("id", "").trim()
-    val key = arguments.optString("key", "").trim()
-    val matches = memory.recallAll().filter {
-        if (id.isNotBlank()) it.id == id else key.isNotBlank() && it.key == key
-    }
-    return if (matches.isEmpty()) "No matching entry; nothing will be deleted."
-    else matches.joinToString("\n") { "• " + it.key + ": " + it.value } + "\n(" + matches.size + " entries)"
 }

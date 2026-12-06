@@ -21,6 +21,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
@@ -168,6 +172,64 @@ class ChatEndToEndTest : InstrumentationBase() {
                 assertTrue("A private or state-changing tool was exposed", allowed.containsAll(names))
             }
             assertTrue("Public research remains available", packets.first().second.contains("web_search"))
+        } finally { folder.deleteRecursively() }
+        Unit
+    }
+
+    @Test fun memoryDeletionRejectsStalePreviewAndFreshReviewMovesExactRecords() = runBlocking {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        val folder = java.nio.file.Files.createTempDirectory(ctx.cacheDir.toPath(), "review-memory").toFile()
+        try {
+            fun open() = org.ecangi.agent.iaaa.SovereignMemory(
+                org.ecangi.agent.iaaa.MemoryStore(java.io.File(folder, "active.json")),
+                org.ecangi.agent.iaaa.MemoryStore(java.io.File(folder, "trash.json")))
+            val memory = open()
+            val target = memory.remember("fixture", "original synthetic value")
+            val untouched = memory.remember("unrelated", "not being deleted")
+            val approvals = org.ecangi.agent.cleanv2.SessionToolApproval.forChat()
+            ModelProviderFactory.modelOverride = {
+                object : LLMProvider {
+                    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                        if (toolChoice == "none" || (0 until messages.length()).any {
+                                messages.optJSONObject(it)?.optString("role") == "tool"
+                            }) return ModelTurn("""{"mode":"chat","answer":"The memory request was processed.","citations":[]}""")
+                        return ModelTurn(null, listOf(org.ecangi.agent.iaaa.NativeToolCall(
+                            "synthetic-forget", "forget", """{"key":"fixture"}""")))
+                    }
+                }
+            }
+            suspend fun attempt(change: suspend (String) -> Unit): org.ecangi.agent.iaaa.ToolExecutionRecord =
+                kotlinx.coroutines.coroutineScope {
+                    val job = async { org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, approvals,
+                        "Move the memory notes under fixture to trash.", emptyList()) }
+                    val card = withTimeout(15_000) { approvals.pending.filterNotNull().first() }
+                    assertEquals("forget", card.tool)
+                    assertTrue(card.preview.contains(target.value))
+                    assertTrue(card.preview.contains(target.id))
+                    assertTrue(card.preview.contains(target.timestamp.toString()))
+                    assertFalse(card.preview.contains(untouched.id))
+                    change(card.preview)
+                    approvals.decide(card.id, true)
+                    job.await().toolResults.single { it.name == "forget" }
+                }
+            var lateId = ""
+            val denied = attempt { preview ->
+                val tool = org.ecangi.agent.iaaa.deepmemory.MemoryBackup.guardMemoryTool(ctx,
+                    org.ecangi.agent.iaaa.tools.RememberNativeTool(memory))
+                val written = org.json.JSONObject(tool.execute(org.json.JSONObject()
+                    .put("key", "fixture").put("value", "new synthetic entry")))
+                lateId = written.getString("id")
+                assertFalse(preview.contains(lateId))
+            }
+            assertFalse(denied.success)
+            assertTrue(denied.output.contains("MEMORY_REVIEW_CHANGED"))
+            assertTrue(open().trashed().isEmpty())
+            assertEquals(setOf(target.id, lateId, untouched.id), open().recallAll().map { it.id }.toSet())
+            val success = attempt { preview -> assertTrue(preview.contains(lateId)) }
+            assertTrue(success.success)
+            assertEquals(2, org.json.JSONObject(success.output).getInt("removed"))
+            assertEquals(setOf(target.id, lateId), open().trashed().map { it.id }.toSet())
+            assertEquals(listOf(untouched), open().recallAll())
         } finally { folder.deleteRecursively() }
         Unit
     }

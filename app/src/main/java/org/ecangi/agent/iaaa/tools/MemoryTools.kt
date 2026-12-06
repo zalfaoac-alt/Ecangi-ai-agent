@@ -8,8 +8,8 @@ import org.json.JSONObject
 
 /**
  * Three memory tools implementing NativeTool (the interface from IAAACore.kt).
- * remember writes and forget moves entries to the trash; both are approval-gated in ChatTurn (forget always,
- * remember unless the owner asked for it). None of them touches user files or the network.
+ * remember writes and forget moves entries to the trash; forget gates its resolved snapshot at dispatch,
+ * and ChatTurn requires approval for remember unless the owner explicitly asked for it. None of them touches user files or the network.
  */
 
 class RememberNativeTool(private val memory: SovereignMemory) : NativeTool {
@@ -70,36 +70,6 @@ class RecallNativeTool(private val memory: SovereignMemory) : NativeTool {
             put("status", "ok")
             put("count", entries.size)
             put("entries", arr)
-        }.toString()
-    }
-}
-
-class ForgetNativeTool(private val memory: SovereignMemory) : NativeTool {
-    override val definition = ToolDefinition(
-        name = "forget",
-        description = "Move memory entries, by id or key, to the trash (the owner can restore them).",
-        parameters = JSONObject().apply {
-            put("type", "object")
-            put("properties", JSONObject().apply {
-                put("id", JSONObject().put("type", "string").put("description", "Optional entry id"))
-                put("key", JSONObject().put("type", "string").put("description", "Optional key to remove all matches"))
-            })
-        }
-    )
-
-    override suspend fun execute(arguments: JSONObject): String {
-        val id = arguments.optString("id", "").trim()
-        val key = arguments.optString("key", "").trim()
-        val removed: Int = when {
-            id.isNotBlank() -> if (memory.forget(id)) 1 else 0
-            key.isNotBlank() -> memory.forgetKey(key)
-            else -> return JSONObject()
-                .put("status", "error")
-                .put("reason", "missing id or key").toString()
-        }
-        return JSONObject().apply {
-            put("status", "ok")
-            put("removed", removed)
         }.toString()
     }
 }

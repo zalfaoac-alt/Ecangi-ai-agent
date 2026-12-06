@@ -103,9 +103,9 @@ object ChatTurn {
         val individual = listOf(arithmetic, web, readWeb)
         val tools = if (temporary || unattended) (individual + clock).filter { TemporaryChat.permitsTool(it.definition.name) }
             else individual + listOf(ReadFileNativeTool(context), SaveToFileNativeTool(context)) +
-                listOf(RememberNativeTool(memory), RecallNativeTool(memory), ForgetNativeTool(memory))
+                listOf(RememberNativeTool(memory), RecallNativeTool(memory))
                     .map { org.ecangi.agent.iaaa.deepmemory.MemoryBackup.guardMemoryTool(context, it) } +
-                listOf(FilePickerHelper.documentTool(context), clock)
+                listOf(ForgetNativeTool(memory, approvals, context), FilePickerHelper.documentTool(context), clock)
         val registry = if (temporary || unattended) null else ModuleRegistry.forApp(context)
         val base = DeepAnalysis.systemFor(question, systemMessages(
             (tools + registry?.enabledTools().orEmpty().map { it.tool }).map { it.definition.name to it.definition.description },
@@ -136,7 +136,7 @@ object ChatTurn {
                 // Writes lasting memory: asks the owner unless his own question asked to remember (RunPolicy).
                 "remember" to ToolPermission.APPROVAL_REQUIRED,
                 "recall" to ToolPermission.READ_ONLY,
-                "forget" to ToolPermission.APPROVAL_REQUIRED,
+                "forget" to ToolPermission.NATIVE_PAYLOAD_APPROVAL,
                 "read_document" to ToolPermission.READ_ONLY,
                 clock.definition.name to ToolPermission.READ_ONLY,
                 readWeb.definition.name to ToolPermission.READ_ONLY
