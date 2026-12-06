@@ -31,6 +31,10 @@ internal class TaskDispatchFence(private val file: File) {
         return true
     }
 
+    /** Damaged or ambiguous ledger evidence is not proof of no prior effect. */
+    fun mayHaveSpent(task: ExecutionStore.Task, step: ExecutionStore.Step): Boolean =
+        runCatching { read().optInt(key(task.id, task.next, step.id), 0) >= step.attempts }.getOrDefault(true)
+
     private fun read(): JSONObject {
         if (Files.notExists(file.toPath())) {
             check(listOf(".prev", ".tmp", ".prev.tmp").all { Files.notExists(File(file.path + it).toPath()) }) {

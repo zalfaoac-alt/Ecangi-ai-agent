@@ -125,13 +125,22 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         if (event == Event.START && !TaskOrder.ready(list[i], list)) return@synchronized null
         val current = list[i]
         if (!guard(current)) return@synchronized null   // e.g. the step is no longer this worker's (lease)
+        // Neither a repeated Cancel nor an automatic dependency cancellation can erase an unresolved effect.
+        if (event == Event.CANCEL && current.state == State.OUTCOME_UNKNOWN) return@synchronized null
+        val step = current.current
+        val cancelDuringPossibleEffect = event == Event.CANCEL && step != null &&
+            ExecutionPolicy.consequential(step.tool) && when (current.state) {
+                State.RUNNING -> dispatchFence().mayHaveSpent(current, step)
+                State.PAUSED -> step.state == StepState.RUNNING || current.lease != null
+                else -> false
+            }
         // Once the lease is saved the operation might already have acted. Pause is not proof that it stopped.
         val pauseDuringPossibleEffect = event == Event.PAUSE && current.state == State.RUNNING &&
             current.current?.let { ExecutionPolicy.consequential(it.tool) } == true
         val resumeLegacyPause = event == Event.RESUME && current.state == State.PAUSED &&
             current.current?.let { ExecutionPolicy.consequential(it.tool) &&
                 (it.state == StepState.RUNNING || current.lease != null) } == true
-        val uncertain = pauseDuringPossibleEffect || resumeLegacyPause
+        val uncertain = cancelDuringPossibleEffect || pauseDuringPossibleEffect || resumeLegacyPause
         val changed = if (uncertain) retainUnknownEffect(current) else edit(current)
         val effective = if (uncertain) Event.UNCERTAIN else event
         val moved = move(changed, effective, detail, from = current.state) ?: return@synchronized null
@@ -160,9 +169,10 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         val step = task.current ?: return@synchronized DispatchClaim.STALE
         if (!matches(task)) return@synchronized DispatchClaim.STALE
         if (!ExecutionPolicy.consequential(step.tool)) return@synchronized DispatchClaim.ALLOW
-        val ledger = TaskDispatchFence(File(file.path + ".dispatch"))
-        if (runCatching { ledger.spend(task, step) }.getOrDefault(false)) DispatchClaim.ALLOW else DispatchClaim.HELD
+        if (runCatching { dispatchFence().spend(task, step) }.getOrDefault(false)) DispatchClaim.ALLOW else DispatchClaim.HELD
     }
+
+    private fun dispatchFence() = TaskDispatchFence(File(file.path + ".dispatch"))
 
     /** Changes a task without a state change (a step's output, approval of one step), with an audit line. */
     fun note(id: String, what: String, guard: (Task) -> Boolean = { true }, edit: (Task) -> Task): Task? = synchronized(LOCK) {

@@ -56,6 +56,76 @@ class TaskRunnerTest {
     }
     private val savedOk = saved("a.txt")
 
+    @Test fun cancelAfterDispatchPreservesAnyUncertainEffectAfterReopen() = runBlocking {
+        val id = queued("save_to_file")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "panel", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, clock))
+        val output = File(tmp.root, "a.txt")
+        var invocations = 0
+        val executor: StepExecutor = { tool, _ ->
+            assertEquals("save_to_file", tool)
+            invocations++
+            output.writeText("Test content")
+            checkNotNull(store.apply(id, TaskMachine.Event.CANCEL, "cancelled by the owner"))
+            saved("a.txt")
+        }
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "panel", present, executor))
+        val reopened = ExecutionStore(File(tmp.root, "tasks.json")) { clock }
+        assertEquals("Test content", output.readText())
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(reopened, id, "after restart", present, executor))
+        assertEquals(1, invocations)
+        assertEquals(State.OUTCOME_UNKNOWN, reopened.get(id)?.state)
+        assertEquals(ExecutionStore.StepState.OUTCOME_UNKNOWN, reopened.get(id)?.current?.state)
+    }
+
+    @Test fun cancellationBeforeClaimPreventsTheConsequentialExecutor() = runBlocking {
+        val id = queued("save_to_file")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "panel", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, clock))
+        val cancelBeforeClaim = present.copy(stopNow = {
+            if (store.get(id)?.state == State.RUNNING)
+                assertEquals(State.CANCELLED, store.apply(id, TaskMachine.Event.CANCEL)?.state)
+            false
+        })
+        val never: StepExecutor = { _, _ -> throw AssertionError("cancelled action reached executor") }
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "panel", cancelBeforeClaim, never))
+        assertEquals(State.CANCELLED, store.get(id)?.state)
+        assertFalse(File(tmp.root, "tasks.json.dispatch").exists())
+    }
+
+    @Test fun repeatedCancellationCannotEraseAnUnresolvedEffect() = runBlocking {
+        val id = queued("save_to_file")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "panel", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, clock))
+        val executor: StepExecutor = { _, _ ->
+            assertEquals(State.OUTCOME_UNKNOWN, store.apply(id, TaskMachine.Event.CANCEL)?.state)
+            assertNull(store.apply(id, TaskMachine.Event.CANCEL))
+            saved("a.txt")
+        }
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "panel", present, executor))
+        val reopened = ExecutionStore(File(tmp.root, "tasks.json")) { clock }
+        assertEquals(State.OUTCOME_UNKNOWN, reopened.get(id)?.state)
+        assertNull(reopened.apply(id, TaskMachine.Event.RESUME))
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(reopened, id, "worker", away, exec()))
+    }
+
+    @Test fun cancellationWithADamagedDispatchLedgerDoesNotAssumeNoEffect() = runBlocking {
+        val id = queued("save_to_file")
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "panel", present, exec()))
+        assertTrue(TaskRunner.approve(store, id, clock))
+        val ledger = File(tmp.root, "tasks.json.dispatch")
+        val executor: StepExecutor = { _, _ ->
+            ledger.writeText("damaged fixture")
+            assertEquals(State.OUTCOME_UNKNOWN, store.apply(id, TaskMachine.Event.CANCEL)?.state)
+            saved("a.txt")
+        }
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "panel", present, executor))
+        assertEquals("damaged fixture", ledger.readText())
+        val reopened = ExecutionStore(File(tmp.root, "tasks.json")) { clock }
+        assertEquals(State.OUTCOME_UNKNOWN, reopened.get(id)?.state)
+        assertEquals(Outcome.NOTHING, TaskRunner.advance(reopened, id, "worker", away, exec()))
+    }
+
     @Test fun readingStepsRunAloneAndTheTaskIsVerifiedAtTheEnd() = runBlocking {
         val id = queued("web_search", "arithmetic")
         assertEquals(Outcome.STEP_DONE, TaskRunner.advance(store, id, "w", away, exec(searchOk)))
