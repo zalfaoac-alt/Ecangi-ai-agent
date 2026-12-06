@@ -150,6 +150,22 @@ class IAAACoreTest {
         assertFalse(payload.getBoolean("success"))
     }
 
+    @Test fun anUnrecognizedArithmeticReceiptDoesNotSatisfyTheRequiredTool() = runBlocking {
+        for (output in listOf("simulated response", """{"ok":true}""", """{"result":3} trailing""")) {
+            val tool = object : NativeTool {
+                override val definition = ToolDefinition("arithmetic", "arithmetic", JSONObject())
+                override suspend fun execute(arguments: JSONObject) = output
+            }
+            val provider = ScriptedProvider(listOf(
+                ModelTurn(null, listOf(NativeToolCall("required", "arithmetic", "{}"))), ModelTurn("Done")
+            ))
+            val result = runCatching { core(provider, tools = listOf(tool)).run("Calculate", requireTool = "arithmetic") }
+            assertTrue(output, result.exceptionOrNull()?.message.orEmpty().contains("Required tool"))
+            val followup = provider.observed[1]
+            assertFalse(JSONObject(followup.getJSONObject(followup.length() - 1).getString("content")).getBoolean("success"))
+        }
+    }
+
     @Test fun malformedArgumentsFailClosedAndAreReportedToModel() = runBlocking {
         val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(
             NativeToolCall("bad", "arithmetic", "{bad"))), ModelTurn("Tool failed")))

@@ -32,6 +32,35 @@ class ReturnedToolResultTest {
         assertFalse(returned("screen_tap", """{"ok":true}""").success)
     }
 
+    @Test fun missingMalformedAndIncompleteReceiptsAreNotReportedAsSuccessful() {
+        val payloads = listOf(
+            "open_app" to "",
+            "open_app" to "done",
+            "open_app" to "[]",
+            "open_app" to "{}",
+            "open_app" to """{"ok":true} trailing""",
+            "open_app" to "{\"ok\":true}\u0000trailing",
+            "open_app" to """{"ok":"true"}""",
+            "arithmetic" to """{"ok":true}""",
+            "arithmetic" to """{"result":"not a number"}""",
+            "web_search" to """{"results":{}}""",
+            "save_to_file" to """{"ok":true}"""
+        )
+        payloads.forEach { (tool, payload) ->
+            val result = returned(tool, payload)
+            assertFalse("$tool: $payload", result.success)
+            assertTrue("transport completed", result.transportSuccess)
+            assertEquals("preserve evidence for independent classification", payload, result.output)
+        }
+    }
+
+    @Test fun recognizedReceiptsDoNotNeedAGenericOkFlagForSuccessfulReads() {
+        assertTrue(returned("web_search", """{"results":[]}""").success)
+        assertTrue(returned("read_web_page", """{"success":true,"text":"Public fixture"}""").success)
+        assertTrue(returned("read_saved_file", """{"filename":"empty.txt","content":""}""").success)
+        assertTrue(returned("save_to_file", """{"saved":true,"filename":"example.txt"}""").success)
+    }
+
     @Test fun failedPayloadStillTaintsPrivateContextButNeverTrustsItsLinks() {
         val policy = RunPolicy("Remember this context")
         policy.observe("recall", returned("recall", """{"status":"error","entries":[{"value":"Private fixture"}]}"""))

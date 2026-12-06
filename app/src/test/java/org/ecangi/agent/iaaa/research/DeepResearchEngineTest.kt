@@ -123,6 +123,15 @@ class DeepResearchEngineTest {
         }
     }
 
+    @Test fun failedSearchDoesNotAuthorizeAReadFromItsReturnedRows() = runBlocking {
+        val search = Tool("web_search") {
+            """{"success":false,"results":[{"url":"https://example.org/untrusted"}]}"""
+        }
+        val read = Tool("read_web_page") { throw AssertionError("failed search rows reached page reader") }
+        assertNull(DeepResearchEngine(Script(), search, read, breadth = 1, depth = 1)
+            .run("Analyze solar power in Lebanon", JSONArray()))
+    }
+
     @Test fun cancelledOrRejectedReadsNeverCreateAnObservedSource() = runBlocking {
         val rejected = LiveExecutionJournal("deep-rejected")
         val read = Tool("read_web_page") {

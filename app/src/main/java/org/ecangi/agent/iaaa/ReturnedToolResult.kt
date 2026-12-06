@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa
 
 import org.ecangi.agent.iaaa.screen.ScreenTap
 import org.json.JSONObject
+import org.json.JSONArray
 import org.json.JSONTokener
 
 data class ToolExecutionRecord(
@@ -12,19 +13,32 @@ data class ToolExecutionRecord(
 /** Interpret native receipt fields only. A returned success flag alone is not proof of a user goal. */
 internal object ReturnedToolResult {
     fun record(call: NativeToolCall, output: String): ToolExecutionRecord {
-        val receipt = runCatching {
+        val receipt = if ('\u0000' in output) null else runCatching {
             val tokener = JSONTokener(output)
             val obj = tokener.nextValue() as? JSONObject
-            obj?.takeIf { tokener.nextClean() == '\u0000' }
+            obj?.takeIf { tokener.nextClean() == '\u0000' && it.length() > 0 }
         }.getOrNull()
-        val reportedFailure = receipt?.let {
-            it.opt("ok") == false || it.opt("success") == false || it.opt("status") == "error" ||
-                it.optJSONObject("error") != null || (it.opt("error") as? String)?.isNotBlank() == true ||
-                (call.name in FILE_WRITES && it.opt("saved") == false)
-        } == true
-        val success = !reportedFailure && (call.name != "screen_tap" || ScreenTap.completed(output))
+        val success = receipt != null && accepts(call.name, receipt, output)
         return ToolExecutionRecord(call.id, call.name, success, output, transportSuccess = true)
     }
 
-    private val FILE_WRITES = setOf("save_to_file", "create_document")
+    private fun accepts(name: String, receipt: JSONObject, output: String): Boolean {
+        // Unknown or explicitly negative control fields are not an affirmative result.
+        if (listOf("ok", "success").any { receipt.has(it) && receipt.opt(it) != true }) return false
+        if ((receipt.opt("status") as? String)?.trim()?.lowercase() in FAILED_STATES) return false
+        if (!receipt.isNull("error")) return false
+        return when (name) {
+            "arithmetic" -> (receipt.opt("result") as? Number)?.toDouble()?.isFinite() == true
+            "web_search" -> receipt.opt("results") is JSONArray
+            "read_web_page", "read_document" -> receipt.opt("text") is String
+            "read_saved_file" -> receipt.opt("content") is String
+            "get_time" -> (receipt.opt("datetime") as? String)?.isNotBlank() == true
+            "save_to_file", "create_document" -> receipt.opt("saved") == true
+            "screen_tap" -> ScreenTap.completed(output)
+            // Other modules still require a non-empty envelope; not verification of a claimed effect.
+            else -> true
+        }
+    }
+
+    private val FAILED_STATES = setOf("error", "failed", "denied", "blocked", "cancelled", "canceled")
 }
