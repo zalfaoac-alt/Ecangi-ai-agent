@@ -54,6 +54,7 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
         )
         var draft by mutableStateOf("")
         var selected by mutableStateOf(examples.first())
+        var backgroundClicks = 0
         compose.runOnUiThread {
             compose.activity.setContent {
                 val context = compose.activity
@@ -62,16 +63,19 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
                 }
                 val localized = context.createConfigurationContext(config)
                 CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides config) {
-                    ChatInputBar(draft, { draft = it }, false, {}, {}, {}, {})
+                    ChatInputBar(draft, { draft = it }, false, {}, {}, {}, {},
+                        onBackgroundTask = { backgroundClicks++ })
                 }
             }
         }
-        examples.forEach { example ->
+        examples.forEachIndexed { index, example ->
             compose.runOnIdle { selected = example; draft = "" }
             compose.onNodeWithText(example.hint).assertIsDisplayed()
             compose.onNodeWithText(example.notice).assertIsDisplayed()
             compose.runOnIdle { draft = "seed" }
             compose.onNode(hasText(example.action) and hasClickAction()).assertIsDisplayed()
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) { check(it()) }
+            compose.runOnIdle { org.junit.Assert.assertEquals(index + 1, backgroundClicks) }
         }
     }
 

@@ -28,6 +28,26 @@ class ChatErrorTextTest {
         assertTrue(ChatErrorText.forError(IOException("DeepSeek HTTP 401"), "hi").contains("DeepSeek rejected"))
     }
 
+    @Test fun accessRefusalWithoutProviderIdentityDoesNotBlameDeepSeekOrPrintRawDetails() {
+        val error = IOException("Search service HTTP 403: fixture credential and request trace")
+        val messages = listOf(
+            ChatErrorText.forError(error, "Please search for the report"),
+            ChatErrorText.forError(error, "ابحث عن التقرير"),
+            ChatErrorText.forError(error, "Bonjour, recherchez le rapport.")
+        )
+        assertTrue(messages[0].contains("denied access"))
+        assertTrue(messages[1].contains("رفضت الخدمة"))
+        assertTrue(messages[2].contains("refusé l’accès"))
+        messages.forEach { assertFalse(it.contains("DeepSeek") || it.contains("fixture credential")) }
+    }
+
+    @Test fun opaqueErrorsAndNestedProviderMentionsStayOutOfTheChat() {
+        assertEquals("The request did not complete. Please try again.",
+            ChatErrorText.forError(IllegalStateException("fixture credential"), "Please continue"))
+        assertEquals("The service denied access. Check your permissions and try again.",
+            ChatErrorText.forError(IOException("Search reply references DeepSeek HTTP 401"), "Please continue"))
+    }
+
     @Test fun networkFailureUsesConnectionMessage() {
         assertTrue(ChatErrorText.forError(java.net.UnknownHostException("x"), "hi").contains("connection problem"))
     }
