@@ -77,7 +77,9 @@ class C3MemoryAuthorityDeviceTest {
             .put(FactStore.encode(FactStore.Fact("$tag-b", "$tag city Tyre", FactStore.Kind.FACT, 1, 2, source = "notes", slot = "$tag-city"))))
         val seen = turn("which $tag city?")
         assertEquals("MEMORY STATUS: CONFLICT", status(seen))
-        assertEquals(2, seen.sumOf { Regex("CONFLICT: another confirmed record").findAll(it).count() })
+        // Counted in the memory block of one call (the scripted model may be called more than once per turn).
+        val block = seen.first { it.startsWith("MEMORY STATUS: CONFLICT") }
+        assertEquals(2, Regex("CONFLICT: another confirmed record").findAll(block).count())
     }
 
     @Test fun anUnfinishedRestoreIsSaidAndItsMemoryIsNotUsed() {
