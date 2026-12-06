@@ -107,9 +107,10 @@ object DeepMemory {
                 val relevant = facts.map(::shown)
                 // The chat passes only its last 10 messages, so "previous.size > RECENT" was never true and the summary was
                 // never used; it is now read for the whole saved conversation, under its stable key.
-                val conversation = conversationOf(ChatHistoryManager.loadSessions(context), previous)
+                val sessions = ChatHistoryManager.loadSessions(context)   // read once for this turn
+                val conversation = conversationOf(sessions, previous)
                 val summary = if (conversation.size > RECENT) summaries(context).get(key(conversation))?.text else null
-                val past = if (PhoneCommand.isCommand(question)) emptyList() else pastConversations(context, question, previous)
+                val past = if (PhoneCommand.isCommand(question)) emptyList() else pastConversations(sessions, question, previous)
                 val project = relevantProject(context, question, previous)
                 // Step 4: notes saved with "remember" are searched every turn, not only once at their first migration.
                 val notes = runCatching { contextNotes(question, memory.recallAll().map { "${it.key}: ${it.value}" }) }.getOrDefault(emptyList())
@@ -159,9 +160,6 @@ object DeepMemory {
         val upTo = if (end >= 0) session.messages.subList(0, end + 1) else return previous
         return if (upTo.takeLast(previous.size).map { it.timestamp } == previous.map { it.timestamp }) upTo else previous
     }
-
-    private fun pastConversations(context: Context, question: String, previous: List<ChatMessage>): List<String> =
-        pastConversations(ChatHistoryManager.loadSessions(context), question, previous)
 
     internal fun pastConversations(sessions: List<ChatSession>, question: String, previous: List<ChatMessage>): List<String> {
         val rows = conversationRows(sessions, previous.map { it.timestamp }.toSet())
