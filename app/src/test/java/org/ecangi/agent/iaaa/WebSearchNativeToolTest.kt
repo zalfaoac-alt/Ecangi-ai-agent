@@ -108,6 +108,38 @@ class WebSearchNativeToolTest {
         assertTrue(output.getString("note").contains("unavailable"))
     }
 
+    @Test fun completeProviderOutageIsAReportedToolFailureNotJustAnEmptySearch() = runBlocking {
+        val hosts = mutableListOf<String>()
+        val tool = WebSearchNativeTool(client { host -> hosts.add(host); 503 to "unavailable" }, tavilyKey = { "" })
+        val call = NativeToolCall("outage", "web_search", """{"query":"recent events"}""")
+        val receipt = ReturnedToolResult.record(call, tool.execute(JSONObject(call.arguments)))
+        assertEquals(listOf("html.duckduckgo.com", "en.wikipedia.org"), hosts)
+        assertTrue(receipt.transportSuccess)
+        assertEquals(false, receipt.success)
+        assertEquals(0, JSONObject(receipt.output).getJSONArray("results").length())
+    }
+
+    @Test fun invalidQueryDoesNotRunAnyProviderOrReportSuccess() = runBlocking {
+        val tool = WebSearchNativeTool(client { error("Unexpected provider call") }, tavilyKey = { error("Unexpected key access") })
+        val call = NativeToolCall("invalid", "web_search", """{"query":"?"}""")
+        val receipt = ReturnedToolResult.record(call, tool.execute(JSONObject(call.arguments)))
+        assertTrue(receipt.transportSuccess)
+        assertEquals(false, receipt.success)
+        assertEquals("Invalid search query", JSONObject(receipt.output).getString("note"))
+    }
+
+    @Test fun aValidEmptyProviderResponseIsNotMisreportedAsAnOutage() = runBlocking {
+        val tool = WebSearchNativeTool(client { host ->
+            if (host.contains("duckduckgo")) 403 to "blocked" else 200 to """{"query":{"search":[]}}"""
+        }, tavilyKey = { "" })
+        val call = NativeToolCall("empty", "web_search", """{"query":"recent events"}""")
+        val receipt = ReturnedToolResult.record(call, tool.execute(JSONObject(call.arguments)))
+        assertTrue(receipt.success)
+        val output = JSONObject(receipt.output)
+        assertEquals("wikipedia", output.getString("source"))
+        assertEquals(0, output.getJSONArray("results").length())
+    }
+
     private val tavilyJson = """{"results":[{"title":"INSEE Lyon","url":"https://www.insee.fr/fr/statistiques/1405599?geo=COM-69123","content":"Population municipale 519 127","score":0.9},{"title":"Ad","url":"http://insecure.example","content":"x"}]}"""
 
     @Test fun tavilyIsUsedFirstWhenAKeyIsSaved() = runBlocking {

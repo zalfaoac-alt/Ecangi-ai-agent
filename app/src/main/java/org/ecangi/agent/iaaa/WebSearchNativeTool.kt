@@ -32,7 +32,7 @@ class WebSearchNativeTool(
     override suspend fun execute(arguments: JSONObject): String = withContext(Dispatchers.IO) {
         val query = org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query", "").trim())
         if (arguments.length() != 1 || query.length !in 2..200)
-            return@withContext result(query, "none", JSONArray(), "Invalid search query")
+            return@withContext failure(query, "INVALID_QUERY", "Invalid search query")
         tavily(query)?.let { return@withContext it }
         try {
             val htmlUrl = "https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(query, "UTF-8")
@@ -70,7 +70,7 @@ class WebSearchNativeTool(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            result(query, "none", JSONArray(), "Search unavailable; no results returned. Try again later")
+            failure(query, "SEARCH_UNAVAILABLE", "Search unavailable; no results returned. Try again later")
         }
     }
 
@@ -159,7 +159,11 @@ class WebSearchNativeTool(
         .replace(Regex("\\s+"), " ").trim()
 
     private fun result(query: String, source: String, hits: JSONArray, note: String): String =
-        JSONObject().put("query", query).put("source", source)
+        JSONObject().put("query", query).put("source", source).put("success", true)
             .put("results", org.ecangi.agent.iaaa.cite.SourceTier.rank(hits))
             .put("note", if (hits.length() == 0) note else note + " " + org.ecangi.agent.iaaa.cite.SourceTier.NOTE).toString()
+
+    private fun failure(query: String, code: String, note: String): String =
+        JSONObject().put("query", query).put("source", "none").put("success", false)
+            .put("code", code).put("results", JSONArray()).put("note", note).toString()
 }
