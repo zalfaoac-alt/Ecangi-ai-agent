@@ -1,4 +1,4 @@
-name: Fix item 3 (Claude): JVM tests + required Lint + workflow gate check, no APK
+name: "Fix item 3 (Claude) - JVM tests, required Lint, trial gate check; no APK"
 on:
   push:
     branches: ["fix/item3-claude"]
@@ -33,7 +33,7 @@ jobs:
           import re
           s = open(".github/workflows/eagle-trial.yml").read()
           lint = s.find("gradle --no-daemon :app:lintDebug")
-          build = s.find("eagle-trial-emulator.sh")
+          build = s.find("script: bash .github/scripts/eagle-trial-emulator.sh")
           assert lint != -1, "no Lint step in eagle-trial.yml"
           assert build != -1 and lint < build, "Lint must come before the step that builds the trial APK"
           step = s[s.rfind("- name:", 0, lint):lint]
