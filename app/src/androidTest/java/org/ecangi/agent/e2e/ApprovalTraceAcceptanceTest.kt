@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -57,6 +58,8 @@ class ApprovalTraceAcceptanceTest : InstrumentationBase() {
         val journal = AtomicReference<LiveExecutionJournal?>()
         var dialogSeen = false
         var stopped = false
+        var reachedStoppedState = false
+        val prompt = "Save the draft inside Eagle."
         var waitingWhileStopped = false
         val providerEntered = CompletableDeferred<Unit>()
         val allowToolProposal = CompletableDeferred<Unit>()
@@ -76,13 +79,14 @@ class ApprovalTraceAcceptanceTest : InstrumentationBase() {
         }
         ModelProviderFactory.modelOverride = { provider }
         try {
-            compose.onNodeWithText("Message Eagle...").performTextInput("Save the draft inside Eagle.")
+            compose.onNodeWithText("Message Eagle...").performTextInput(prompt)
             compose.onNodeWithContentDescription("Send").performClick()
             if (background) {
                 runBlocking { withTimeout(45_000) { providerEntered.await() } }
                 val scenario = compose.activityRule.scenario
                 scenario.moveToState(Lifecycle.State.CREATED)
                 stopped = true
+                reachedStoppedState = true
                 allowToolProposal.complete(Unit)
                 val report = checkNotNull(journal.get()) { "missing native approval journal" }
                 runBlocking {
@@ -112,6 +116,17 @@ class ApprovalTraceAcceptanceTest : InstrumentationBase() {
             assertTrue("native journal must record refusal", phases().any { it.phase == LivePhase.BLOCKED })
             assertFalse("denial must not enter execution", phases().any { it.phase == LivePhase.RUNNING })
             assertFalse("denial must not create a file", output.exists())
+        } catch (failure: Throwable) {
+            runCatching {
+                val editor = compose.onAllNodes(hasText(prompt) and hasSetTextAction(), useUnmergedTree = true)
+                    .fetchSemanticsNodes().size
+                val bubble = compose.onAllNodes(hasText(prompt) and !hasSetTextAction(), useUnmergedTree = true)
+                    .fetchSemanticsNodes().size
+                Log.e("EagleApprovalProbe", "failed stage: reachedStopped=$reachedStoppedState " +
+                    "providerEntered=${providerEntered.isCompleted} editorHasPrompt=$editor nonEditorPromptNodes=$bubble " +
+                    "fileExists=${output.exists()}")
+            }
+            throw failure
         } finally {
             allowToolProposal.cancel()
             Log.i("EagleApprovalProbe", "background=$background waitingWhileStopped=$waitingWhileStopped " +

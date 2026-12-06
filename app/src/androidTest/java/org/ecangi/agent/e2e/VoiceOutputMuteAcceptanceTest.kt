@@ -4,6 +4,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -24,7 +26,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import org.ecangi.agent.cleanv2.TtsManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,13 +45,14 @@ class VoiceOutputMuteAcceptanceTest : InstrumentationBase() {
         val context = compose.activity.applicationContext
         val filename = "mute-approval-${UUID.randomUUID()}.txt"
         val output = File(context.filesDir, "agent_outputs/$filename")
-        val first = AtomicBoolean(true)
+        val calls = AtomicInteger()
+        val prompt = "Save the draft inside Eagle."
         val owner = compose.runOnIdle { TtsManager(context) }
         val originalMute = compose.runOnIdle { owner.outputMuted.value }
         useFake(FakeModelProvider.Mode.ENVELOPE_CHAT)
         ModelProviderFactory.modelOverride = { object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
-                if (!first.getAndSet(false)) {
+                if (calls.getAndIncrement() != 0) {
                     return ModelTurn("""{"mode":"chat","answer":"The local action was declined.","citations":[]}""")
                 }
                 val args = JSONObject().put("filename", filename).put("content", "Local mute approval fixture.")
@@ -60,7 +63,7 @@ class VoiceOutputMuteAcceptanceTest : InstrumentationBase() {
             compose.waitUntil(45_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
         try {
             compose.runOnIdle { if (originalMute) owner.toggleOutputMuted() }
-            compose.onNodeWithText("Message Eagle...").performTextInput("Save the draft inside Eagle.")
+            compose.onNodeWithText("Message Eagle...").performTextInput(prompt)
             compose.onNodeWithContentDescription("Send").performClick()
             val title = "Approve saving a file?"
             awaitText(title)
@@ -79,6 +82,16 @@ class VoiceOutputMuteAcceptanceTest : InstrumentationBase() {
             compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
             assertFalse("denial never writes", output.exists())
             muteControl().assertIsOn()
+        } catch (failure: Throwable) {
+            runCatching {
+                val editor = compose.onAllNodes(hasText(prompt) and hasSetTextAction(), useUnmergedTree = true)
+                    .fetchSemanticsNodes().size
+                val bubble = compose.onAllNodes(hasText(prompt) and !hasSetTextAction(), useUnmergedTree = true)
+                    .fetchSemanticsNodes().size
+                android.util.Log.e("EagleMuteApprovalProbe", "modelCalls=${calls.get()} " +
+                    "editorHasPrompt=$editor nonEditorPromptNodes=$bubble fileExists=${output.exists()}")
+            }
+            throw failure
         } finally {
             compose.runOnIdle {
                 if (owner.outputMuted.value != originalMute) owner.toggleOutputMuted()

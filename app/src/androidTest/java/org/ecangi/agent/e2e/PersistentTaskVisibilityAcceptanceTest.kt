@@ -50,6 +50,7 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
         val task = store.create(goal, "Run local arithmetic", listOf(
             ExecutionStore.Step("calculation", "حساب محلي", "arithmetic", args, "number returned")
         ))
+        var stage = "home-pending"
         try {
             requireNotNull(store.apply(task.id, TaskMachine.Event.QUEUE))
             awaitContains(context.getString(R.string.eagle_chat_long_active, 1))
@@ -69,6 +70,7 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
             awaitContains(context.getString(R.string.eagle_home_task_progress, 1, 1))
             compose.onNodeWithText(context.getString(R.string.eagle_home_task_verified)).assertIsDisplayed()
             EmulatorEvidence.capture("home_task_verified_progress")
+            stage = "open-results"
             compose.onNodeWithTag("eagle-long-task-status").performClick()
             awaitContains(goal)
             compose.onNodeWithText(goal).assertIsDisplayed()
@@ -78,6 +80,7 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
             compose.onNodeWithTag("eagle-long-task-receipt").assertIsDisplayed()
             EmulatorEvidence.capture("persistent_task_real_receipt")
             // A destroyed screen must unregister cleanly; the rebuilt screen reads the same stored result.
+            stage = "recreated-results"
             compose.activityRule.scenario.recreate()
             awaitContains(context.getString(R.string.eagle_chat_long_finished, 1))
             compose.onNodeWithTag("eagle-long-task-status").performClick()
@@ -86,6 +89,17 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
             compose.onNodeWithText("عرض نتائج الأدوات").performClick()
             awaitContains("357")
             compose.onNodeWithTag("eagle-long-task-receipt").assertIsDisplayed()
+        } catch (failure: Throwable) {
+            runCatching {
+                val saved = store.get(task.id)
+                val empty = compose.onAllNodesWithText("لا توجد مهام", substring = true, useUnmergedTree = true)
+                    .fetchSemanticsNodes().size
+                val readError = compose.onAllNodesWithText("تعذّر فتح مخزن المهام", substring = true, useUnmergedTree = true)
+                    .fetchSemanticsNodes().size
+                android.util.Log.e("EagleTaskUi", "failed stage=$stage storeState=${saved?.state} " +
+                    "hasReceipt=${saved?.steps?.any { it.output.isNotBlank() }} emptyDialog=$empty readError=$readError")
+            }
+            throw failure
         } finally {
             val current = store.get(task.id)
             if (current?.state?.terminal == false) store.apply(task.id, TaskMachine.Event.CANCEL)
