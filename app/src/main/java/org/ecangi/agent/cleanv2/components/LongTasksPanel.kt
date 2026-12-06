@@ -174,9 +174,14 @@ fun LongTasksDialog(onClose: () -> Unit) {
     var problem by remember { mutableStateOf<String?>(null) }
     var readIssue by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
+    SideEffect {
+        android.util.Log.i("EagleD0TaskRead", "render started=$started lifecycle=${lifecycle?.currentState} loaded=$loaded count=${tasks.size} error=$readIssue")
+    }
     suspend fun refresh() {
+        android.util.Log.i("EagleD0TaskRead", "read begin revision=${ExecutionStore.revision.value}")
         try {
             tasks = withContext(Dispatchers.IO) { ExecutionTasks.store(context).all().reversed() }
+            android.util.Log.i("EagleD0TaskRead", "read returned count=${tasks.size} completed=${tasks.count { it.state == State.COMPLETED }}")
             loaded = true
             readIssue = false
         } catch (cancelled: CancellationException) {
@@ -188,6 +193,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
     }
     // Keep visible receipts current; avoid overwriting the result of an in-flight owner action.
     LaunchedEffect(busy, started, lifecycle) {
+        android.util.Log.i("EagleD0TaskRead", "effect busy=$busy started=$started owner=${lifecycle?.currentState} context=${local.javaClass.simpleName}")
         if (!busy) {
             if (lifecycle == null) refresh()
             else if (started) ExecutionStore.revision.collectLatest { refresh() }
@@ -230,7 +236,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
 
     AlertDialog(onDismissRequest = onClose, modifier = Modifier.testTag("eagle-long-task-dialog"), title = { Text(stringResource(R.string.eagle_chat_long_title)) },
         text = {
-            LazyColumn(Modifier.heightIn(max = 460.dp)) {
+            LazyColumn(Modifier.heightIn(max = 460.dp).testTag("eagle-d0-task-viewport")) {
                 problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
                 if (readIssue) item {
                     Text("تعذّر فتح مخزن المهام. لا قرارات قبل إعادة القراءة بنجاح.")

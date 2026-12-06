@@ -92,6 +92,12 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
         } catch (failure: Throwable) {
             runCatching {
                 val saved = store.get(task.id)
+                val viewport = compose.onAllNodes(hasTestTag("eagle-d0-task-viewport"), useUnmergedTree = true)
+                    .fetchSemanticsNodes().map { it.boundsInRoot.toString() }
+                val visibleGoal = compose.onAllNodesWithText(goal, substring = true, useUnmergedTree = true)
+                    .fetchSemanticsNodes().size
+                android.util.Log.e("EagleD0TaskRead", "before cleanup: activity=${compose.activityRule.scenario.state} viewport=$viewport goalNodes=$visibleGoal")
+                runCatching { EmulatorEvidence.capture("98_before_fixture_cleanup") }
                 val empty = compose.onAllNodesWithText("لا توجد مهام", substring = true, useUnmergedTree = true)
                     .fetchSemanticsNodes().size
                 val readError = compose.onAllNodesWithText("تعذّر فتح مخزن المهام", substring = true, useUnmergedTree = true)

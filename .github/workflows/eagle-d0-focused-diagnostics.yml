@@ -1,4 +1,4 @@
-name: Eagle D0 focused diagnostics (non-acceptance)
+name: Eagle D0 task-dialog diagnosis (non-acceptance)
 on:
   push:
     branches: [diagnostics/eagle-d0-isolated]
@@ -6,16 +6,16 @@ permissions:
   contents: read
 jobs:
   diagnose:
-    name: Two original cases on the hosted Android 15 trial emulator
+    name: One original long-task case on normal API 35
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 2ea66d17e30e855ee3a5580288412b8851c7bd88
+          ref: ${{ github.sha }}
       - name: Verify source checkpoint
         run: |
-          test "$(git rev-parse HEAD)" = 2ea66d17e30e855ee3a5580288412b8851c7bd88
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test -z "$(git status --porcelain --untracked-files=no)"
           mkdir -p focused-evidence
           printf 'source_sha=%s\nworkflow_sha=%s\nrun=%s\nattempt=%s\n' \
@@ -43,7 +43,6 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/eagle-d0-focus.sh" <<'D0_DRIVER'
           set -eu
-          export GITHUB_SHA=2ea66d17e30e855ee3a5580288412b8851c7bd88
           shared="$RUNNER_TEMP/eagle-remediation-deps"
           if test -d "$shared/modules-2/files-2.1"; then export GRADLE_RO_DEP_CACHE="$shared"; fi
           echo "sdk.dir=$ANDROID_HOME" > local.properties
@@ -55,16 +54,13 @@ jobs:
           adb logcat -b crash -b main -b system -v threadtime > focused-evidence/logcat.txt &
           capture=$!
           trap 'kill "$capture" 2>/dev/null || true; adb logcat -b crash -d -v threadtime > focused-evidence/crash-buffer.txt || true' EXIT
-          gradle --no-daemon :app:assembleDebug
-          adb install app/build/outputs/apk/debug/app-debug.apk
-          adb shell "run-as org.ignacio.aiagent sh -c 'mkdir -p files && echo d0-diagnostic > files/eagle-coexistence-proof'"
-          cases=org.ecangi.agent.e2e.ChatEndToEndTest#stopDuringPendingModelRequestNeverShowsLaterAnswer,org.ecangi.agent.e2e.LiveWorkspaceAcceptanceTest#refusingTheApprovalDoesNotCreateAFileOrShowVerified
-          gradle --no-daemon :app:connectedDebugAndroidTest -PeagleTrial=true "-Pandroid.testInstrumentationRunnerArguments.class=$cases" -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --stacktrace
-          adb shell pm path org.ignacio.aiagent.trial.test > focused-evidence/test-package.txt
-          adb shell "run-as org.ignacio.aiagent cat files/eagle-coexistence-proof" | tr -d '\r' | grep -qx 'd0-diagnostic'
-          adb shell "run-as org.ignacio.aiagent.trial sh -c 'test ! -e files/eagle-coexistence-proof'"
+          cases=org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest#durableTaskCompletionAndActualToolResultAppearWithoutNotification
+          result=0
+          gradle --no-daemon :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$cases" -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --stacktrace || result=$?
+          adb pull /sdcard/Android/data/org.ignacio.aiagent/files/ignacio-ui-screenshots focused-evidence/ || true
+          exit "$result"
           D0_DRIVER
-      - name: Record startup and run exactly the original two cases
+      - name: Run the one failing case with task-lifecycle and pre-cleanup probes
         uses: ReactiveCircus/android-emulator-runner@v2.38.0
         with:
           api-level: 35
@@ -75,7 +71,7 @@ jobs:
           emulator-boot-timeout: 900
           disk-size: 4096M
           script: bash "$RUNNER_TEMP/eagle-d0-focus.sh"
-      - name: Require both named cases, without treating this as acceptance
+      - name: Require the original named case without treating this as acceptance
         run: |
           python3 - <<'PY'
           import sys
@@ -83,21 +79,20 @@ jobs:
           sys.path.insert(0, ".github/scripts")
           from check_junit_evidence import assess
           cases = {
-              ("org.ecangi.agent.e2e.ChatEndToEndTest", "stopDuringPendingModelRequestNeverShowsLaterAnswer"),
-              ("org.ecangi.agent.e2e.LiveWorkspaceAcceptanceTest", "refusingTheApprovalDoesNotCreateAFileOrShowVerified"),
+              ("org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest", "durableTaskCompletionAndActualToolResultAppearWithoutNotification"),
           }
           counts, problems = assess(Path("app/build/outputs/androidTest-results/connected"), cases)
           print(counts)
           for problem in problems:
               print(problem, file=sys.stderr)
-          if problems or counts["passed"] != 2:
+          if problems or counts["passed"] != 1:
               sys.exit(1)
           PY
       - name: Preserve original diagnostics, no APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: eagle-d0-focused-android15
+          name: eagle-d0-task-dialog-android15
           path: |
             focused-evidence/
             app/build/outputs/androidTest-results/connected/
