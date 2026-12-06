@@ -1,0 +1,65 @@
+name: D1 Android 14 draft lifecycle trace
+on:
+  push:
+    branches: ["diagnostics/d1-api34-draft-lifecycle"]
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify exact event checkout
+        run: python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Restore shared Gradle modules
+        id: modules
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/eagle-remediation-deps
+          key: "eagle-remediation-modules-v1-${{ runner.os }}-${{ runner.arch }}-jdk17-gradle8.9-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', '**/gradle.properties', '**/libs.versions.toml', '**/gradle.lockfile', '**/verification-metadata.xml', '**/dependency-locks/*.lockfile') }}"
+      - name: Require the shared dependency cache
+        run: |
+          shared="$RUNNER_TEMP/eagle-remediation-deps"
+          test -d "$shared/modules-2/files-2.1"
+          echo "GRADLE_RO_DEP_CACHE=$shared" >> "$GITHUB_ENV"
+      - name: Grant KVM access
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Test startup, intercepted alarm dispatch and file approvals without live providers
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          disk-size: 4096M
+          emulator-boot-timeout: 900
+          script: |
+            adb shell cmd connectivity airplane-mode enable
+            adb shell svc wifi disable
+            test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+            echo "sdk.dir=$ANDROID_HOME" > local.properties
+            gradle --no-daemon :app:connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.ChatEndToEndTest#attachmentTextReachesOnlyTheApprovedPrimaryProviderBoundary,org.ecangi.agent.e2e.ChatEndToEndTest#unsentDraftSurvivesRecreationWithoutMakingPrivateChatDurable' || result=$?
+            adb logcat -d -v threadtime -s EagleDraftProbe ActivityTaskManager TestRunner > draft-probe.log
+            exit "${result:-0}"
+      - name: Preserve original JUnit and lifecycle trace
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d1-draft-lifecycle-probe
+          path: |
+            draft-probe.log
+            app/build/outputs/androidTest-results/connected/
+          if-no-files-found: error
