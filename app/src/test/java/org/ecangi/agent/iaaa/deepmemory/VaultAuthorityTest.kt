@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import org.ecangi.agent.iaaa.MemoryStore
+import org.ecangi.agent.iaaa.SovereignMemory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
