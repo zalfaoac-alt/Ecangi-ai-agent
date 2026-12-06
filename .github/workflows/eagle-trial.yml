@@ -8,6 +8,8 @@ on:
       - "app/build.gradle.kts"
       - "app/src/main/AndroidManifest.xml"
       - "app/src/main/java/org/ecangi/agent/cleanv2/components/ChatEmptyState.kt"
+      - "app/src/main/java/org/ecangi/agent/cleanv2/components/ComposerActionDock.kt"
+      - "app/src/androidTest/java/org/ecangi/agent/e2e/VoiceOutputMuteAcceptanceTest.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/components/ApprovedAvatarPortrait.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/components/EagleVisualTheme.kt"
       - "app/src/androidTest/java/org/ecangi/agent/e2e/EagleVisualHomeAcceptanceTest.kt"

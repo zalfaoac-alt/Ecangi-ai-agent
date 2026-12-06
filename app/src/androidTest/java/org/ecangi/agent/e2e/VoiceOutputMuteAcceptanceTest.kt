@@ -15,11 +15,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Tests the actual toolbar and Android TTS adapter's muted admission path, not acoustic performance. */
+/** Tests the actual composer dock and Android TTS adapter's muted admission path, not acoustic performance. */
 @RunWith(AndroidJUnit4::class)
 class VoiceOutputMuteAcceptanceTest : InstrumentationBase() {
     @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
-    private fun muteControl() = compose.onNodeWithTag("eagle-output-mute")
+    private fun muteControl() = compose.onNodeWithTag("eagle-dock-mute")
 
     @Test fun muteIsSharedBySpeechOwnersAndSurvivesActivityRecreationWithoutReplaying() {
         lateinit var alternateOwner: TtsManager

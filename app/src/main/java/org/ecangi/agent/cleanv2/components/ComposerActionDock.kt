@@ -3,6 +3,7 @@ package org.ecangi.agent.cleanv2.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.R
@@ -58,9 +60,7 @@ internal fun ComposerActionDock(
         val width = (maxWidth / 5).coerceAtLeast(56.dp)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
             verticalArrangement = Arrangement.Center) {
-            DockAction(width, "mute", if (actions.outputMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
-                stringResource(if (actions.outputMuted) R.string.eagle_dock_unmute else R.string.eagle_dock_mute),
-                stringResource(voiceOutputMuteActionLabel(actions.outputMuted)), onClick = actions.mute)
+            DockMuteAction(width, actions.outputMuted, actions.mute)
             DockAction(width, "write", Icons.Default.Keyboard, stringResource(R.string.eagle_dock_write),
                 enabled = availability.mayEdit, onClick = onWrite)
             DockAction(width, "mic", if (talking) Icons.Default.Stop else Icons.Default.Mic,
@@ -76,6 +76,23 @@ internal fun ComposerActionDock(
     }
 }
 
+/** The visible dock control exposes the same checked state as the shared speech output. */
+@Composable
+private fun DockMuteAction(width: androidx.compose.ui.unit.Dp, muted: Boolean, onToggle: () -> Unit) {
+    Box(
+        Modifier.width(width).heightIn(min = 48.dp).testTag("eagle-dock-mute")
+            .toggleable(value = muted, role = Role.Switch, onValueChange = { onToggle() })
+            .padding(horizontal = 1.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        DockActionContent(
+            if (muted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+            stringResource(if (muted) R.string.eagle_dock_unmute else R.string.eagle_dock_mute),
+            stringResource(voiceOutputMuteActionLabel(muted)), enabled = true, glow = false
+        )
+    }
+}
+
 @Composable
 private fun DockAction(
     width: androidx.compose.ui.unit.Dp, tag: String, icon: ImageVector, label: String,
@@ -84,15 +101,22 @@ private fun DockAction(
     TextButton(onClick = onClick, enabled = enabled,
         modifier = Modifier.width(width).heightIn(min = 48.dp).testTag("eagle-dock-$tag"),
         contentPadding = PaddingValues(horizontal = 1.dp, vertical = 5.dp)) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val rim = if (glow) Modifier.border(1.5.dp,
-                Brush.linearGradient(listOf(EaglePalette.Cyan, EaglePalette.Violet)), CircleShape) else Modifier
-            Box(rim.size(30.dp), contentAlignment = Alignment.Center) {
-                Icon(icon, description, Modifier.size(18.dp),
-                    tint = (if (glow) EaglePalette.Cyan else EaglePalette.Ink).copy(alpha = if (enabled) 1f else .38f))
-            }
-            Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
-                color = EaglePalette.Subtle.copy(alpha = if (enabled) 1f else .38f))
+        DockActionContent(icon, label, description, enabled, glow)
+    }
+}
+
+@Composable
+private fun DockActionContent(
+    icon: ImageVector, label: String, description: String?, enabled: Boolean, glow: Boolean
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        val rim = if (glow) Modifier.border(1.5.dp,
+            Brush.linearGradient(listOf(EaglePalette.Cyan, EaglePalette.Violet)), CircleShape) else Modifier
+        Box(rim.size(30.dp), contentAlignment = Alignment.Center) {
+            Icon(icon, description, Modifier.size(18.dp),
+                tint = (if (glow) EaglePalette.Cyan else EaglePalette.Ink).copy(alpha = if (enabled) 1f else .38f))
         }
+        Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
+            color = EaglePalette.Subtle.copy(alpha = if (enabled) 1f else .38f))
     }
 }
