@@ -52,6 +52,7 @@ UNIT_REQUIRED.update({
     ("org.ecangi.agent.iaaa.ReturnedToolResultTest", "missingMalformedAndIncompleteReceiptsAreNotReportedAsSuccessful"),
     ("org.ecangi.agent.iaaa.ReturnedToolResultTest", "recognizedReceiptsDoNotNeedAGenericOkFlagForSuccessfulReads"),
     ("org.ecangi.agent.iaaa.IAAACoreTest", "anUnrecognizedArithmeticReceiptDoesNotSatisfyTheRequiredTool"),
+    ("org.ecangi.agent.iaaa.cite.EvidenceScopeTest", "explicitWebRequestStillOffersAndExecutesTheExistingSearchTool"),
     ("org.ecangi.agent.iaaa.research.DeepResearchEngineTest", "failedSearchDoesNotAuthorizeAReadFromItsReturnedRows"),
 })
 ANDROID_REQUIRED = {

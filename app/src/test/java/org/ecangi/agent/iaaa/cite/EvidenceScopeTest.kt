@@ -147,7 +147,12 @@ class EvidenceScopeTest {
         override val definition = ToolDefinition(name, "Fake public lookup", JSONObject())
         override suspend fun execute(arguments: JSONObject): String {
             calls.add(name)
-            return "{}"
+            // Match the native lookup's receipt; a successful empty search still has a results array.
+            return when (name) {
+                "web_search" -> """{"success":true,"results":[]}"""
+                "read_web_page" -> """{"success":true,"text":"synthetic public page"}"""
+                else -> error("Unexpected fixture tool: $name")
+            }
         }
     }
 
