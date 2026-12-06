@@ -26,6 +26,11 @@ import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.live.LiveExecutionJournal
+import org.ecangi.agent.iaaa.live.LivePhase
+import org.ecangi.agent.iaaa.live.LiveTool
+import org.junit.Assert.assertTrue
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.coroutineContext
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -51,7 +56,11 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
     private fun nextOutput(output: File): File =
         output.resolveSibling(output.nameWithoutExtension + "-next.txt")
 
-    private fun approvedFixture(nextCall: CompletableDeferred<Unit>? = null, block: (File) -> Unit) {
+    private fun approvedFixture(
+        nextCall: CompletableDeferred<Unit>? = null,
+        onJournal: (LiveExecutionJournal?) -> Unit = {},
+        block: (File) -> Unit
+    ) {
         val filename = "workspace-${UUID.randomUUID().toString().take(12)}.txt"
         val output = File(context.filesDir, "agent_outputs/$filename")
         // Existing hook bypasses provider credentials; all local tools, policy and real approval remain unchanged.
@@ -65,7 +74,10 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
 
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 val round = rounds.getAndIncrement()
-                if (round == 0) return save("ws-save", filename)
+                if (round == 0) {
+                    onJournal(coroutineContext[LiveExecutionJournal])
+                    return save("ws-save", filename)
+                }
                 if (round == 1 && nextCall != null) {
                     nextCall.await()
                     return save("ws-next-save", nextOutput(output).name)
@@ -83,9 +95,10 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         }
     }
 
-    private fun startSave() {
+    private fun startSave(touches: ApprovalTouchEvidence? = null) {
         compose.onNodeWithText("Message Eagle...").performTextInput("Save the draft inside Eagle.")
-        compose.onNodeWithContentDescription("Send").performClick()
+        touches?.markSend()
+        compose.onNodeWithContentDescription("Send").assertIsDisplayed().performClick()
         awaitText("Approve saving a file?")
     }
 
@@ -108,15 +121,32 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         EmulatorEvidence.capture("workspace_verified_real_text")
     }
 
-    @Test fun refusingTheApprovalDoesNotCreateAFileOrShowVerified() = approvedFixture { output ->
-        startSave()
-        assertFalse(output.exists())
-        compose.onNodeWithText("Deny").performClick()
-        val blocked = context.getString(R.string.live_workspace_blocked)
-        awaitText(blocked)
-        compose.onNodeWithText(blocked).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
-        assertFalse("a refused operation must never create the file", output.exists())
+    @Test fun refusingTheApprovalDoesNotCreateAFileOrShowVerified() {
+        val journal = AtomicReference<LiveExecutionJournal?>()
+        val touches = ApprovalTouchEvidence()
+        fun phases() = journal.get()?.recentTransitions().orEmpty()
+            .filter { it.tool == LiveTool.SAVE_FILE }.map { it.phase }
+        approvedFixture(onJournal = { journal.set(it) }) { output ->
+            compose.activityRule.scenario.onActivity { touches.attach(it.window) }
+            try {
+                startSave(touches)
+                assertTrue("the actual save pipeline must be waiting for approval", LivePhase.WAITING_APPROVAL in phases())
+                assertFalse(output.exists())
+                compose.onNodeWithText("Deny").performClick()
+                val blocked = context.getString(R.string.live_workspace_blocked)
+                awaitText(blocked)
+                compose.onNodeWithText(blocked).assertIsDisplayed()
+                compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
+                assertTrue("the actual save pipeline must record refusal", LivePhase.BLOCKED in phases())
+                assertFalse("a refused operation must never enter execution", LivePhase.RUNNING in phases())
+                assertFalse("a refused operation must never report verification", LivePhase.VERIFIED in phases())
+                assertFalse("a refused operation must never create the file", output.exists())
+            } finally {
+                android.util.Log.i("EagleD0Approval", "providerJournal=${journal.get() != null} " +
+                    "phases=${phases()} fileExists=${output.exists()}; ${touches.summary()}")
+                InstrumentationRegistry.getInstrumentation().runOnMainSync { touches.detach() }
+            }
+        }
     }
 
     @Test fun existingFileIsNotOverwrittenOrReportedAsSuccess() = approvedFixture { output ->

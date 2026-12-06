@@ -18,10 +18,20 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import org.ecangi.agent.R
+import org.ecangi.agent.cleanv2.ChatHistoryManager
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ModelProviderFactory
+import org.ecangi.agent.iaaa.ModelTurn
+import org.json.JSONArray
 import org.ecangi.agent.cleanv2.CleanChatActivity
 import org.ecangi.agent.iaaa.cite.SourceGroups
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -250,14 +260,50 @@ class ChatEndToEndTest : InstrumentationBase() {
 
     @Test fun stopDuringPendingModelRequestNeverShowsLaterAnswer() {
         useFake(FakeModelProvider.Mode.WAIT_FOR_STOP)
-        send("Start a long processing task")
-        awaitText("Thinking...")
-        EmulatorEvidence.capture("03_processing_in_progress")
-        compose.onNodeWithContentDescription("Stop response").performClick()
-        awaitText("تم إيقاف الطلب")
-        EmulatorEvidence.capture("04_stop_confirmed")
-        compose.onNodeWithText(FakeReadWebTool.TEXT_A).assertDoesNotExist()
-        compose.onNodeWithText("Thinking...").assertDoesNotExist()
-        EmulatorEvidence.capture("05_no_late_response")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val entered = CompletableDeferred<Unit>()
+        val lateReply = CompletableDeferred<Unit>()
+        val finished = CompletableDeferred<Unit>()
+        val prompt = "Start a long processing task"
+        val answer = FakeReadWebTool.TEXT_A
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                entered.complete(Unit)
+                return try {
+                    awaitCancellation()
+                } catch (_: CancellationException) {
+                    // A provider that returns a final value after cancellation must not publish it.
+                    lateReply.complete(Unit)
+                    ModelTurn(answer)
+                } finally {
+                    finished.complete(Unit)
+                }
+            }
+        }
+        ModelProviderFactory.modelOverride = { provider }
+        val touches = ApprovalTouchEvidence()
+        compose.activityRule.scenario.onActivity { touches.attach(it.window) }
+        try {
+            send(prompt)
+            awaitText("Thinking...")
+            compose.waitUntil(45_000) { entered.isCompleted }
+            EmulatorEvidence.capture("03_processing_in_progress")
+            touches.markSend()
+            compose.onNodeWithContentDescription("Stop response").assertIsDisplayed().performClick()
+            awaitText("تم إيقاف الطلب")
+            assertTrue("Stop cancellation must reach the waiting provider", lateReply.isCompleted)
+            assertTrue("Stop must finish the model call", finished.isCompleted)
+            EmulatorEvidence.capture("04_stop_confirmed")
+            compose.onNodeWithText(answer).assertDoesNotExist()
+            compose.onNodeWithText("Thinking...").assertDoesNotExist()
+            val turns = ChatHistoryManager.loadSessions(context).flatMap { it.messages }
+            assertTrue("the tested request must have been saved", turns.any { it.role == "user" && it.content == prompt })
+            assertFalse("no cancelled assistant reply may be persisted", turns.any { it.role == "assistant" })
+            EmulatorEvidence.capture("05_no_late_response")
+        } finally {
+            android.util.Log.i("EagleD0Stop", "providerEntered=${entered.isCompleted} " +
+                "cancellationReachedProvider=${lateReply.isCompleted} providerFinished=${finished.isCompleted}; ${touches.summary()}")
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { touches.detach() }
+        }
     }
 }

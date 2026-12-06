@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
@@ -73,6 +75,32 @@ class ModelTransportRetryTest {
         job.cancel()
         try { job.await(); fail("Expected cancellation") } catch (_: CancellationException) {}
         assertEquals(1, provider.calls)
+    }
+
+    @Test fun cancelledProviderCannotHandALateReplyToTheEngine() = runTest {
+        val entered = CompletableDeferred<Unit>()
+        var lateReplyAttempted = false
+        var reachedEngine = false
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                entered.complete(Unit)
+                return try {
+                    awaitCancellation()
+                } catch (_: CancellationException) {
+                    lateReplyAttempted = true
+                    ModelTurn("Late reply")
+                }
+            }
+        }
+        val job = async {
+            ModelTransportRetry.complete(provider, JSONArray(), JSONArray(), "auto")
+            reachedEngine = true
+        }
+        entered.await()
+        job.cancel()
+        job.join()
+        assertTrue("control: the provider actually attempted to return a reply", lateReplyAttempted)
+        assertFalse("a cancelled result must never reach the engine", reachedEngine)
     }
 
     @Test fun serverErrorUsesNetworkWaits() {

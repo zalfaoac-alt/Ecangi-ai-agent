@@ -1,5 +1,7 @@
 package org.ecangi.agent.cleanv2
 
+import android.content.Context
+import android.content.ContextWrapper
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -7,7 +9,15 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.NativeToolCall
+import org.ecangi.agent.iaaa.NativeToolOrchestrator
+import org.ecangi.agent.iaaa.SaveToFileNativeTool
+import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.live.LiveExecutionJournal
+import org.ecangi.agent.iaaa.live.LivePhase
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -15,6 +25,55 @@ import org.junit.Test
 class SessionToolApprovalTest {
 
     private fun call(name: String) = NativeToolCall("id-$name", name, "{}")
+
+    @Test fun routedDenialCannotCreateARealFileWhileExactApprovalCan() = runBlocking {
+        val root = kotlin.io.path.createTempDirectory("eagle-save-approval").toFile()
+        try {
+            val context = object : ContextWrapper(null) {
+                override fun getApplicationContext(): Context = this
+                override fun getFilesDir() = root
+            }
+            val tool = SaveToFileNativeTool(context)
+            val bytes = "Synthetic local approval fixture"
+            for (allow in listOf(false, true)) {
+                val filename = if (allow) "allow.txt" else "deny.txt"
+                val output = root.resolve("agent_outputs/$filename")
+                val gate = SessionToolApproval()
+                val journal = LiveExecutionJournal()
+                var routed = false
+                val provider = object : LLMProvider {
+                    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                        if (routed) return ModelTurn("The local tool returned.")
+                        routed = true
+                        val args = JSONObject().put("filename", filename).put("content", bytes)
+                        return ModelTurn(null, listOf(NativeToolCall("local-save", tool.definition.name, args.toString())))
+                    }
+                }
+                val runner = NativeToolOrchestrator(provider, listOf(tool),
+                    mapOf(tool.definition.name to ToolPermission.APPROVAL_REQUIRED), gate, allowModules = false)
+                val request = async(journal, start = CoroutineStart.UNDISPATCHED) {
+                    runner.run("Save the draft inside Eagle.")
+                }
+                val approval = checkNotNull(gate.pending.value) { "The real save route did not request approval" }
+                assertEquals(filename, approval.target)
+                assertEquals(bytes, approval.preview)
+                assertFalse("No pre-approval bytes may be written", output.exists())
+                gate.decide(approval.id, allow)
+                request.await()
+                val phases = journal.recentTransitions().map { it.phase }
+                if (allow) {
+                    assertEquals(bytes, output.readText())
+                    assertEquals(listOf(LivePhase.WAITING_APPROVAL, LivePhase.RUNNING, LivePhase.VERIFIED), phases)
+                } else {
+                    assertFalse("Denial must not create the file", output.exists())
+                    assertEquals(listOf(LivePhase.WAITING_APPROVAL, LivePhase.BLOCKED), phases)
+                }
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+        Unit
+    }
 
     @Test fun anOversizedPreviewReturnsAnExplicitReasonWithoutOfferingApproval() = runBlocking {
         val gate = SessionToolApproval()

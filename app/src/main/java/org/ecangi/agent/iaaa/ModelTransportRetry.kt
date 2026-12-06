@@ -2,11 +2,13 @@ package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import kotlin.coroutines.coroutineContext
 
 object ModelTransportRetry {
     /** Mobile DNS and connection failures often clear within seconds, so they get longer waits. */
@@ -28,11 +30,16 @@ object ModelTransportRetry {
                          networkDelays: List<Long> = NETWORK_DELAYS): ModelTurn {
         var attempt = 0
         while (true) {
+            coroutineContext.ensureActive()
             try {
-                return provider.complete(messages, definitions, choice)
+                val reply = provider.complete(messages, definitions, choice)
+                // Adapters may finish after cancellation; never give that turn to the tool loop.
+                coroutineContext.ensureActive()
+                return reply
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
+                coroutineContext.ensureActive()
                 if (NEVER_RETRY.containsMatchIn(e.message.orEmpty())) throw e
                 val delays = if (isNetwork(e)) networkDelays else SHORT_DELAYS
                 if (attempt >= delays.size) throw e

@@ -52,6 +52,8 @@ UNIT_REQUIRED.update({
     ("org.ecangi.agent.iaaa.ReturnedToolResultTest", "missingMalformedAndIncompleteReceiptsAreNotReportedAsSuccessful"),
     ("org.ecangi.agent.iaaa.ReturnedToolResultTest", "recognizedReceiptsDoNotNeedAGenericOkFlagForSuccessfulReads"),
     ("org.ecangi.agent.iaaa.IAAACoreTest", "anUnrecognizedArithmeticReceiptDoesNotSatisfyTheRequiredTool"),
+    ("org.ecangi.agent.iaaa.ModelTransportRetryTest", "cancelledProviderCannotHandALateReplyToTheEngine"),
+    ("org.ecangi.agent.cleanv2.SessionToolApprovalTest", "routedDenialCannotCreateARealFileWhileExactApprovalCan"),
     ("org.ecangi.agent.iaaa.cite.EvidenceScopeTest", "explicitWebRequestStillOffersAndExecutesTheExistingSearchTool"),
     ("org.ecangi.agent.iaaa.research.DeepResearchEngineTest", "failedSearchDoesNotAuthorizeAReadFromItsReturnedRows"),
 })
@@ -111,6 +113,7 @@ ANDROID_REQUIRED.update({
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "temporaryDraftCannotCreateADurableBackgroundTask"),
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "unsentDraftSurvivesRecreationWithoutMakingPrivateChatDurable"),
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "failedDeepResearchDoesNotSilentlySendOrSaveARegularAnswer"),
+    ("org.ecangi.agent.e2e.ChatEndToEndTest", "stopDuringPendingModelRequestNeverShowsLaterAnswer"),
     ("org.ecangi.agent.e2e.ChatTrashAcceptanceTest", "historyRenameIsVerifiedAndCannotOverwriteAKeyUnavailableStore"),
 })
 def read_result(root):
