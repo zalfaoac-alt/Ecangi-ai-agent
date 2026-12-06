@@ -47,6 +47,8 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     val store = remember(context) { DeepMemory.facts(context) }
     var version by remember { mutableStateOf(0) }
     val facts = remember(version) { store.all(includeTrashed = true) }
+    // C3: the same authority rules as the chat; disagreeing confirmed records are shown together for the owner to settle.
+    val authority = remember(version) { org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.resolve(facts) }
     var editing by remember { mutableStateOf<String?>(null) }
     var factWriteFailed by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
@@ -98,6 +100,14 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
             return
         }
         Text(factLine(f))
+        val partners = authority.partners(f).filter { it.id != f.id }
+        if (partners.isNotEmpty()) {
+            Text("⚠️ " + (if (f.id in authority.possible) "قد يتعارض مع / May conflict with: " else "يتعارض مع / Conflicts with: ") +
+                partners.joinToString(" / ") { "«${it.text}»" }, color = MaterialTheme.colorScheme.error)
+            // Only his choice settles it: the others are kept as superseded history pointing to this record.
+            TextButton(onClick = { factWriteApplied(store.settle(f.id, partners.map { it.id }) != null) }) {
+                Text("هذا هو الصحيح / This one is right") }
+        }
         Row {
             if (f.status == FactStore.Status.PROVISIONAL || f.status == FactStore.Status.CONTRADICTED)
                 TextButton(onClick = { factWriteApplied(store.confirm(f.id)) }) { Text("تأكيد / Confirm") }

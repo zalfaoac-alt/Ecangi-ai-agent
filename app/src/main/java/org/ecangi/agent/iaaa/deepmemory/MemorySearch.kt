@@ -49,17 +49,20 @@ object MemorySearch {
     suspend fun corpus(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory): List<Item> = gather(context, memory).items
 
     /** C3: what a search found, how it turned out, and which stores could not be read (never a silent empty result). */
-    data class Retrieval(val outcome: KnowledgeAuthority.Outcome, val hits: List<Hit>, val unreadable: List<String>)
+    data class Retrieval(val outcome: KnowledgeAuthority.Outcome, val hits: List<Hit>, val unreadable: List<String>,
+                         /** C3-AUD-03: the saved notes read inside the same fenced moment as the health check (null = not read). */
+                         val notes: List<org.ecangi.agent.iaaa.SovereignMemory.Entry>? = null)
 
     private class Corpus(val items: List<Item>, val unreadable: List<String>, val pending: Boolean,
                          val facts: List<FactStore.Fact>, val health: KnowledgeAuthority.Health,
-                         val resolution: KnowledgeAuthority.Resolution? = null)
+                         val resolution: KnowledgeAuthority.Resolution? = null,
+                         val notes: List<org.ecangi.agent.iaaa.SovereignMemory.Entry>? = null)
 
     suspend fun retrieve(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory, query: String, limit: Int = 8): Retrieval {
         val c = gather(context, memory)
         if (c.pending) return Retrieval(KnowledgeAuthority.Outcome.RESTORE_PENDING, emptyList(), c.unreadable)
         if (c.health.unavailable) return Retrieval(KnowledgeAuthority.Outcome.UNAVAILABLE, emptyList(), c.unreadable)
-        return rank(query, c.items, c.facts, c.resolution ?: KnowledgeAuthority.resolve(c.facts), c.health, limit)
+        return rank(query, c.items, c.facts, c.resolution ?: KnowledgeAuthority.resolve(c.facts), c.health, limit).copy(notes = c.notes)
     }
 
     /**
@@ -96,10 +99,13 @@ object MemorySearch {
     private suspend fun gather(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory): Corpus {
         val items = ArrayList<Item>()
         val unreadable = ArrayList<String>()
-        runCatching { memory.recallAll().forEach { items += Item(Kind.NOTE, "${it.key}: ${it.value}", "note:${it.id}") } }
-            .onFailure { unreadable += "saved notes" }
-        if (MemoryBackup.restorePending(context)) return Corpus(items, unreadable, true, emptyList(), KnowledgeAuthority.Health(restorePending = true))
-        return MemoryBackup.stableLocalMemory(context, Corpus(items, unreadable, true, emptyList(), KnowledgeAuthority.Health(restorePending = true))) {
+        if (MemoryBackup.restorePending(context)) return Corpus(emptyList(), unreadable, true, emptyList(), KnowledgeAuthority.Health(restorePending = true))
+        // C3-AUD-03: the notes are read inside the shared restore fence, with everything else (no read between a health
+        // check and a restore that starts after it).
+        return MemoryBackup.stableLocalMemory(context, Corpus(emptyList(), unreadable, true, emptyList(), KnowledgeAuthority.Health(restorePending = true))) {
+            var notes: List<org.ecangi.agent.iaaa.SovereignMemory.Entry>? = null
+            runCatching { memory.recallAll().also { notes = it }.forEach { items += Item(Kind.NOTE, "${it.key}: ${it.value}", "note:${it.id}") } }
+                .onFailure { unreadable += "saved notes" }
             val facts = ArrayList<FactStore.Fact>()
             var resolution: KnowledgeAuthority.Resolution? = null
             var corrupted = SecureJson.vaultDamaged
@@ -139,7 +145,7 @@ object MemorySearch {
             }.onFailure { unreadable += "sources" }
             Corpus(items, unreadable, false, facts, KnowledgeAuthority.Health(
                 unavailable = VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE, corrupted = corrupted, unreadable = unreadable),
-                resolution ?: KnowledgeAuthority.resolve(facts))
+                resolution ?: KnowledgeAuthority.resolve(facts), notes)
         }
     }
 }

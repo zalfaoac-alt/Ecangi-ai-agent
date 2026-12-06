@@ -75,7 +75,10 @@ class RecallNativeTool(
         if (blocked) return JSONObject().put("status", "unavailable").put("outcome", retrieval!!.outcome.name)
             .put("count", 0).put("entries", JSONArray()).put("related_count", 0)
             .put("note", KnowledgeAuthority.status(retrieval.outcome, KnowledgeAuthority.Health(unreadable = retrieval.unreadable))).toString()
-        val entries = try {
+        // C3-AUD-03: with a fenced retrieval the notes come from its snapshot only; never a second, unfenced read.
+        val entries = if (retrieval != null) retrieval.notes.orEmpty().let { snap ->
+            if (key.isBlank()) (if (arguments.optString("query").isBlank()) snap else emptyList()) else snap.filter { it.key == key }
+        } else try {
             if (key.isBlank()) (if (arguments.optString("query").isBlank()) memory.recallAll() else emptyList()) else memory.recall(key)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
             if (retrieval == null) throw IllegalStateException("saved notes cannot be read")

@@ -185,6 +185,22 @@ class FactStore(private val file: File) {
     }
 
     /** Checks that the store has a readable snapshot; each write checks the key and file independently. */
+    /**
+     * C3: the owner says which of disagreeing confirmed records is right. The others are not deleted: they become
+     * SUPERSEDED, keep their text and history, and point to the record he chose (contradicts = its id), so the
+     * decision stays traceable. Only he can do this; nothing settles a conflict automatically.
+     */
+    @Synchronized fun settle(keepId: String, disputed: Collection<String>, now: Long = System.currentTimeMillis()): Fact? {
+        val list = load().toMutableList()
+        val k = list.indexOfFirst { it.id == keepId && !it.trashed }
+        if (k < 0) return null
+        list.indices.filter { list[it].id in disputed && list[it].id != keepId && !list[it].trashed }.forEach { i ->
+            list[i] = list[i].copy(status = Status.SUPERSEDED, contradicts = keepId, updated = now)
+        }
+        list[k] = list[k].copy(status = Status.CONFIRMED, source = "owner", updated = now)
+        return if (save(list)) list[k] else null
+    }
+
     /** C2 verification: the restore placed [text] here, under its own id or as the same fact already known. */
     @Synchronized internal fun holds(id: String, text: String): Boolean = load().any { it.id == id || same(it.text, text) }
 

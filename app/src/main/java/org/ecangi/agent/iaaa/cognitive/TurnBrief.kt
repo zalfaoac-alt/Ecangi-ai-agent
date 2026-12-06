@@ -20,8 +20,10 @@ object TurnBrief {
         val any get() = table || list || steps || maxLines != null || maxSentences != null || maxWords != null || short || detailed
     }
     /** said = what he says now; stored = what he confirmed before (same slot, different value). */
-    data class Contradiction(val said: String, val stored: String)
-    data class Brief(val register: Register, val format: Format, val contradictions: List<Contradiction>, val refersBack: Boolean)
+    data class Contradiction(val said: String, val stored: String, val alternatives: List<String> = emptyList())
+    data class Brief(val register: Register, val format: Format, val contradictions: List<Contradiction>, val refersBack: Boolean,
+                     /** C3-AUD-06: memory could not be (fully) read; his words were not checked against it. */
+                     val memoryUnchecked: org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.Outcome? = null)
 
     private fun r(p: String) = Regex("(?i)$p")
     private const val B = "(?<!\\p{L})"; private const val E = "(?!\\p{L})"
@@ -76,13 +78,22 @@ object TurnBrief {
         short = SHORT.containsMatchIn(question), detailed = DETAILED.containsMatchIn(question))
 
     /** What he says now about a slot (where he lives, his work…) that differs from the value he confirmed. */
-    fun contradictions(question: String, confirmed: List<FactStore.Fact>): List<Contradiction> =
-        LocalExtractor.extract(question).mapNotNull { item ->
+    /**
+     * C3-AUD-06: checked against what KnowledgeAuthority says is confirmed for that subject now (never simply the first
+     * matching record): when the confirmed records disagree, all of them are named and none is chosen.
+     */
+    fun contradictions(question: String, confirmed: List<FactStore.Fact>): List<Contradiction> {
+        val res = (confirmed as? org.ecangi.agent.iaaa.deepmemory.DeepMemory.Confirmed)?.resolution
+            ?: org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.resolve(confirmed)
+        return LocalExtractor.extract(question).mapNotNull { item ->
             val slot = item.slot ?: return@mapNotNull null
-            val stored = confirmed.firstOrNull { it.slot == slot && it.status == FactStore.Status.CONFIRMED && !it.trashed && !it.sensitive }
-                ?: return@mapNotNull null
-            if (same(stored.text, item.text)) null else Contradiction(item.text, stored.text)
+            val standing = res.current.filter { it.slot == slot && it.status == FactStore.Status.CONFIRMED && !it.trashed && !it.sensitive }
+            if (standing.isEmpty()) return@mapNotNull null
+            val disputed = standing.size > 1 && standing.any { it.id in res.conflictIds }
+            if (disputed) Contradiction(item.text, standing.first().text, standing.drop(1).map { it.text })
+            else if (same(standing.single().text, item.text)) null else Contradiction(item.text, standing.single().text)
         }
+    }
 
     /** Same value, or one contains the other ("بيروت" / "بيروت هلق"); different scripts are not compared. */
     private fun same(a: String, b: String): Boolean {
@@ -94,7 +105,9 @@ object TurnBrief {
     }
 
     fun of(question: String, confirmed: List<FactStore.Fact> = emptyList()) =
-        Brief(register(question), format(question), contradictions(question, confirmed), BACK.containsMatchIn(question))
+        Brief(register(question), format(question), contradictions(question, confirmed), BACK.containsMatchIn(question),
+            (confirmed as? org.ecangi.agent.iaaa.deepmemory.DeepMemory.Confirmed)?.outcome
+                ?.takeIf { it != org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.Outcome.FOUND })
 
     fun render(b: Brief): String = buildString {
         appendLine("TURN BRIEF (worked out on the phone from the owner's own words; follow it):")
@@ -109,9 +122,16 @@ object TurnBrief {
             "short".takeIf { f.short }, "detailed".takeIf { f.detailed }).joinToString(", ") + ". This overrides the default style.")
         if (b.refersBack) appendLine("- His message points back to the conversation (this/that/the same/continue): resolve it from the earlier turns, do not guess a new subject.")
         b.contradictions.forEach {
-            appendLine("- He now says \"${it.said}\" but earlier confirmed \"${it.stored}\". Memory takes his new words as a correction " +
+            if (it.alternatives.isNotEmpty()) appendLine("- He now says \"${it.said}\", and his memory holds confirmed values that " +
+                "disagree: \"" + (listOf(it.stored) + it.alternatives).joinToString("\" / \"") + "\". Do not choose one yourself; " +
+                "if it matters for this answer, ask him which is right.")
+            else appendLine("- He now says \"${it.said}\" but earlier confirmed \"${it.stored}\". Memory takes his new words as a correction " +
                 "(the old value stays in its history). If it matters for this answer, mention the change in one short sentence; " +
                 "if it looks like a slip, ask which is right.")
+        }
+        b.memoryUnchecked?.let { o ->
+            appendLine("- His memory could not be read for this check (${o.name}): do not say his words agree or disagree with what " +
+                "he confirmed before, and do not treat it as having no confirmed facts.")
         }
     }.trim()
 

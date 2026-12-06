@@ -87,11 +87,33 @@ object DeepMemory {
 
     init { ScreenPolicy.addStopListener { stop -> if (stop) scope.coroutineContext.cancelChildren() } } // STOP ends memory work too
 
+    /**
+     * C3-AUD-06: the confirmed knowledge the turn brief checks the owner's words against, under the same authority rules
+     * as the memory block: each subject's current confirmed record (non-sensitive), the resolution (conflicts,
+     * supersession) and how the read went. An unreadable or pending memory is said, never an empty list of facts.
+     */
+    class Confirmed(val facts: List<FactStore.Fact>, val resolution: KnowledgeAuthority.Resolution,
+                    val outcome: KnowledgeAuthority.Outcome) : List<FactStore.Fact> by facts
+
+    private fun unchecked(o: KnowledgeAuthority.Outcome) = Confirmed(emptyList(), KnowledgeAuthority.resolve(emptyList()), o)
+
     /** Confirmed, non-sensitive facts for the turn brief (contradiction check); none when memory is off. */
-    fun confirmed(context: Context): List<FactStore.Fact> = if (!enabled()) emptyList() else
-        MemoryBackup.stableLocalMemory(context, emptyList()) {
-            runCatching { facts(context).all().filter { it.status == FactStore.Status.CONFIRMED && !it.sensitive } }.getOrDefault(emptyList())
+    fun confirmed(context: Context): List<FactStore.Fact> {
+        if (!enabled()) return emptyList()
+        if (MemoryBackup.restorePending(context)) return unchecked(KnowledgeAuthority.Outcome.RESTORE_PENDING)
+        return MemoryBackup.stableLocalMemory(context, unchecked(KnowledgeAuthority.Outcome.RESTORE_PENDING)) {
+            try {
+                val store = facts(context)
+                val res = KnowledgeAuthority.resolve(store.all(includeTrashed = true))
+                val outcome = when {
+                    VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE -> KnowledgeAuthority.Outcome.UNAVAILABLE
+                    store.damaged != null || SecureJson.vaultDamaged -> KnowledgeAuthority.Outcome.CORRUPTED
+                    else -> KnowledgeAuthority.Outcome.FOUND
+                }
+                Confirmed(res.current.filter { it.status == FactStore.Status.CONFIRMED && !it.sensitive }, res, outcome)
+            } catch (_: Exception) { unchecked(KnowledgeAuthority.Outcome.UNAVAILABLE) }
         }
+    }
 
     /** The memory block for this question, added to the system messages. */
 

@@ -115,4 +115,42 @@ class C3MemoryAuthorityDeviceTest {
             assertTrue(seen.any { it.contains("outcome") && it.contains("PARTIAL") && it.contains("projects") })
         } finally { org.ecangi.agent.iaaa.deepmemory.VaultInstaller.acceptFreshStart() }
     }
+
+    /**
+     * C3-AUD-03 (deterministic): a real restore is held inside its first stage; while it is running, every way of reading
+     * memory — the search, the recall tool by key and in full, and the turn brief's confirmed facts — is fenced and
+     * typed RESTORE_PENDING, and no saved note is returned.
+     */
+    @Test fun whileARealRestoreRunsNoRecallModeReadsMemory() {
+        kotlinx.coroutines.runBlocking { memory.remember("$tag-city", "Beirut") }
+        val pass = "c3-test-passphrase"
+        val salt = org.ecangi.agent.iaaa.deepmemory.MemoryCrypto.newSalt()
+        val json = """{"format":"eagle-memory","version":1,"exported":1,"facts":[{"id":"$tag-f","text":"$tag restored fact","kind":"FACT","created":1,"updated":1}],"summaries":{},"sessions":[]}"""
+        val file = File(ctx.cacheDir, "$tag.eagle").apply { writeBytes(org.ecangi.agent.iaaa.deepmemory.MemoryBackup.seal(
+            org.ecangi.agent.iaaa.deepmemory.MemoryCrypto.passphraseKey(pass.toCharArray(), salt), salt, json)) }
+        val inside = java.util.concurrent.CountDownLatch(1); val release = java.util.concurrent.CountDownLatch(1)
+        org.ecangi.agent.iaaa.deepmemory.MemoryBackup.afterStage = { stage -> if (stage == "facts") { inside.countDown(); release.await(20, java.util.concurrent.TimeUnit.SECONDS) } }
+        DeepMemory.enabled = { true }
+        val restore = Thread { runCatching { kotlinx.coroutines.runBlocking {
+            org.ecangi.agent.iaaa.deepmemory.MemoryBackup.restore(ctx, android.net.Uri.fromFile(file), pass.toCharArray()) } } }
+        restore.start()
+        try {
+            assertTrue(inside.await(20, java.util.concurrent.TimeUnit.SECONDS))
+            val r = kotlinx.coroutines.runBlocking { org.ecangi.agent.iaaa.deepmemory.MemorySearch.retrieve(ctx, memory, "") }
+            assertEquals(org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.Outcome.RESTORE_PENDING, r.outcome)
+            val tool = org.ecangi.agent.iaaa.tools.RecallNativeTool(memory, retrieve = { q -> org.ecangi.agent.iaaa.deepmemory.MemorySearch.retrieve(ctx, memory, q) })
+            listOf(JSONObject(), JSONObject().put("key", "$tag-city"), JSONObject().put("query", "$tag-city")).forEach { args ->
+                val out = JSONObject(kotlinx.coroutines.runBlocking { tool.execute(args) })
+                assertEquals("$args", "RESTORE_PENDING", out.getString("outcome"))
+                assertFalse(out.toString().contains("Beirut"))
+            }
+            val confirmed = DeepMemory.confirmed(ctx)
+            assertTrue(confirmed is DeepMemory.Confirmed && confirmed.outcome == org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.Outcome.RESTORE_PENDING)
+        } finally {
+            release.countDown(); restore.join(30_000)
+            org.ecangi.agent.iaaa.deepmemory.MemoryBackup.afterStage = null
+            org.ecangi.agent.iaaa.deepmemory.MemoryBackup.holdIfPending(ctx)
+        }
+        assertFalse("the restore completed after the checks", org.ecangi.agent.iaaa.deepmemory.MemoryBackup.restorePending(ctx))
+    }
 }

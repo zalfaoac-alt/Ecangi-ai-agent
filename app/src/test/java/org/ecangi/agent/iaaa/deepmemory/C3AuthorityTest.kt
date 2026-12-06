@@ -168,7 +168,7 @@ class C3AuthorityTest {
                 .execute(JSONObject().put("key", "city")))
             assertEquals("UNAVAILABLE", unavailable.getString("outcome")); assertFalse(unavailable.toString().contains("Beirut"))
             // Healthy: a key-only call is typed too, and finds the note.
-            val healthy = JSONObject(RecallNativeTool(memory, retrieve = { MemorySearch.Retrieval(Outcome.NOT_FOUND, emptyList(), emptyList()) })
+            val healthy = JSONObject(RecallNativeTool(memory, retrieve = { MemorySearch.Retrieval(Outcome.NOT_FOUND, emptyList(), emptyList(), memory.recallAll()) })
                 .execute(JSONObject().put("key", "city")))
             assertEquals("FOUND", healthy.getString("outcome")); assertTrue(healthy.toString().contains("Beirut"))
         } finally { dir.deleteRecursively() }
@@ -186,5 +186,72 @@ class C3AuthorityTest {
         assertTrue(past.single().endsWith("[chat:conv-123:1000]"))
         assertTrue(KnowledgeAuthority.line(fact("0123456789abcdef-full", "x", status = FactStore.Status.CONTRADICTED, contradicts = "fedcba9876543210-full"))
             .contains("[fact:0123456789abcdef-full · doubt: differs from confirmed record fact:fedcba9876543210-full"))
+    }
+
+    // ---- C3 remaining requirements (C3-AUD-06, C3-AUD-03 atomicity, owner conflict settlement) ---------------
+
+    @Test fun theTurnBriefUsesTheSameAuthorityAndNamesEveryDisagreeingValue() {
+        val a = fact("res-a", "يسكن في بيروت", slot = "residence", updated = 1)
+        val b = fact("res-b", "يسكن في صيدا", slot = "residence", updated = 2, source = "notes")
+        val c = org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", listOf(a, b)).contradictions.single()
+        assertEquals(setOf("يسكن في بيروت", "يسكن في صيدا"), (listOf(c.stored) + c.alternatives).toSet())
+        val brief = org.ecangi.agent.iaaa.cognitive.TurnBrief.render(org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", listOf(a, b)))
+        assertTrue(brief, brief.contains("Do not choose one yourself"))
+        // Even saying one of the disputed values does not settle it silently.
+        assertEquals(1, org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن ببيروت", listOf(a, b)).contradictions.size)
+    }
+
+    @Test fun anUnreadableMemoryIsNeverTakenAsNoConfirmedFacts() {
+        listOf(Outcome.UNAVAILABLE, Outcome.RESTORE_PENDING, Outcome.CORRUPTED).forEach { o ->
+            val unread = DeepMemory.Confirmed(emptyList(), KnowledgeAuthority.resolve(emptyList()), o)
+            val b = org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", unread)
+            assertEquals(o, b.memoryUnchecked)
+            assertTrue(org.ecangi.agent.iaaa.cognitive.TurnBrief.render(b).contains("could not be read for this check (${o.name})"))
+        }
+        val read = DeepMemory.Confirmed(emptyList(), KnowledgeAuthority.resolve(emptyList()), Outcome.FOUND)
+        assertEquals(null, org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", read).memoryUnchecked)
+    }
+
+    @Test fun recallUsesOnlyTheFencedSnapshotNeverASecondDirectRead() = runBlocking {
+        val dir = Files.createTempDirectory("c3c").toFile()
+        try {
+            val memory = SovereignMemory(MemoryStore(java.io.File(dir, "notes.json")))
+            memory.remember("city", "Beirut")
+            // The fenced read saw no notes (e.g. taken just before a restore wrote them): the tool must not read again.
+            val snapshot = MemorySearch.Retrieval(Outcome.NOT_FOUND, emptyList(), emptyList(), notes = emptyList())
+            listOf(JSONObject(), JSONObject().put("key", "city")).forEach { args ->
+                val out = JSONObject(RecallNativeTool(memory, retrieve = { snapshot }).execute(args))
+                assertEquals(0, out.getJSONArray("entries").length()); assertFalse(out.toString().contains("Beirut"))
+            }
+            // Notes unreadable inside the fence: said, not shown as none.
+            val unreadable = JSONObject(RecallNativeTool(memory, retrieve = { MemorySearch.Retrieval(Outcome.PARTIAL, emptyList(), listOf("saved notes")) })
+                .execute(JSONObject().put("key", "city")))
+            assertEquals("PARTIAL", unreadable.getString("outcome")); assertEquals("saved notes", unreadable.getJSONArray("unreadable").getString(0))
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun onlyTheOwnerSettlesAConflictAndTheOtherRecordIsKeptAsTraceableHistory() {
+        DeviceKey.override = { javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey() }
+        val dir = Files.createTempDirectory("c3d").toFile()
+        try {
+            val store = FactStore(java.io.File(dir, "facts.json"))
+            store.mergeFrom(org.json.JSONArray().put(FactStore.encode(fact("keep", "city Beirut", slot = "city", updated = 1)))
+                .put(FactStore.encode(fact("other", "city Tyre", slot = "city", updated = 2))))
+            assertEquals(1, KnowledgeAuthority.resolve(store.all()).conflicts.size)
+            assertEquals("keep", store.settle("keep", listOf("other"))!!.id)
+            val after = store.all(includeTrashed = true)
+            val res = KnowledgeAuthority.resolve(after)
+            assertTrue(res.conflicts.isEmpty())
+            val old = after.single { it.id == "other" }
+            assertEquals(FactStore.Status.SUPERSEDED, old.status); assertEquals("city Tyre", old.text); assertEquals("keep", old.contradicts)
+            assertEquals("keep", res.standing(old).id)
+            val (o, text) = DeepMemory.compose("city Tyre", after, emptyList(), null, emptyList(), null, ok)
+            assertEquals(Outcome.FOUND, o)
+            assertTrue(text, text.contains("city Beirut [fact:keep · confirmed by the owner") && text.contains("replaces fact:other"))
+            // Nothing settles a conflict by itself: resolving again without his choice keeps both disputed records.
+            val again = FactStore(java.io.File(dir, "facts2.json"))
+            again.mergeFrom(org.json.JSONArray().put(FactStore.encode(fact("x", "city Beirut", slot = "city"))).put(FactStore.encode(fact("y", "city Tyre", slot = "city"))))
+            repeat(3) { assertEquals(1, KnowledgeAuthority.resolve(again.all()).conflicts.size) }
+        } finally { DeviceKey.override = null; dir.deleteRecursively() }
     }
 }
