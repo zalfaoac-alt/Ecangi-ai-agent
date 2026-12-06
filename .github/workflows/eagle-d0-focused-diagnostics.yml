@@ -1,4 +1,4 @@
-name: Eagle D0 task-dialog sequence diagnosis (non-acceptance)
+name: Eagle D0 task publication regression (non-acceptance)
 on:
   push:
     branches: [diagnostics/eagle-d0-isolated]
@@ -58,9 +58,10 @@ jobs:
           result=0
           gradle --no-daemon :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$cases" -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --stacktrace || result=$?
           adb pull /sdcard/Android/data/org.ignacio.aiagent/files/ignacio-ui-screenshots focused-evidence/ || true
+          adb logcat -d -v threadtime -s EagleD0TaskRead > focused-evidence/task-publication.txt || true
           exit "$result"
           D0_DRIVER
-      - name: Run the same-class predecessor and the failing case in order
+      - name: Verify atomic main-thread publication in the original task sequence
         uses: ReactiveCircus/android-emulator-runner@v2.38.0
         with:
           api-level: 35
@@ -86,14 +87,17 @@ jobs:
           print(counts)
           for problem in problems:
               print(problem, file=sys.stderr)
+          published = Path("focused-evidence/task-publication.txt").read_text()
           if problems or counts["passed"] != 2:
               sys.exit(1)
+          if published.count("published count=1 onMain=true") < 2 or "onMain=false" in published:
+              sys.exit("Both visible task loads must publish the complete task on the Android main thread")
           PY
       - name: Preserve original diagnostics, no APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: eagle-d0-task-sequence-android15
+          name: eagle-d0-task-publication-android15
           path: |
             focused-evidence/
             app/build/outputs/androidTest-results/connected/

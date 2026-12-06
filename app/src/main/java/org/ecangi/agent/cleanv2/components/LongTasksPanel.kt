@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
@@ -181,17 +182,27 @@ fun LongTasksDialog(onClose: () -> Unit) {
     suspend fun refresh() {
         android.util.Log.i("EagleD0TaskRead", "read begin revision=${ExecutionStore.revision.value}")
         try {
-            tasks = withContext(Dispatchers.IO) { ExecutionTasks.store(context).all().reversed() }
-            android.util.Log.i("EagleD0TaskRead", "read returned count=${tasks.size} completed=${tasks.count { it.state == State.COMPLETED }}")
-            loaded = true
-            readIssue = false
-            android.util.Log.i("EagleD0TaskRead", "published count=${tasks.size} onMain=${android.os.Looper.myLooper() == android.os.Looper.getMainLooper()}")
+            val storedTasks = withContext(Dispatchers.IO) { ExecutionTasks.store(context).all().reversed() }
+            android.util.Log.i("EagleD0TaskRead", "read returned count=${storedTasks.size} completed=${storedTasks.count { it.state == State.COMPLETED }}")
+            // Collection may resume on a different dispatcher. Publish a single UI snapshot.
+            withContext(Dispatchers.Main.immediate) {
+                check(android.os.Looper.myLooper() == android.os.Looper.getMainLooper())
+                Snapshot.withMutableSnapshot {
+                    tasks = storedTasks
+                    loaded = true
+                    readIssue = false
+                }
+                android.util.Log.i("EagleD0TaskRead", "published count=${storedTasks.size} onMain=true")
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            readIssue = true
+            withContext(Dispatchers.Main.immediate) { readIssue = true }
         }
-        goals = withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).all().associateBy { it.id } }.getOrDefault(goals) }
+        val storedGoals = withContext(Dispatchers.IO) {
+            runCatching { ExecutionTasks.goals(context).all().associateBy { it.id } }.getOrNull()
+        }
+        if (storedGoals != null) withContext(Dispatchers.Main.immediate) { goals = storedGoals }
     }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { source, event ->
