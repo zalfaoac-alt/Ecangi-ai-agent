@@ -24,6 +24,7 @@ object StoreCatalog {
         Entry("sovereign_memory_trash.json", Class.BACKED_UP, "explicit notes in trash (part of the notes snapshot)"),
         Entry("projects.json", Class.BACKED_UP, "projects"),
         Entry("eagle_vault.db", Class.VAULT, "unified memory database: holds the sealed records of every routed store"),
+        Entry("eagle_vault_state.json", Class.EXCLUDED, "vault authority state (migrated / damaged / owner decision); no memory content"),
         Entry("usage.json", Class.BACKED_UP, "usage ledger (BackupExtras)"),
         Entry("source_ledger.json", Class.BACKED_UP, "sources looked up (BackupExtras; secret-bearing URLs left out)"),
         Entry("improvement_log.json", Class.BACKED_UP, "failure log (BackupExtras, masked)"),

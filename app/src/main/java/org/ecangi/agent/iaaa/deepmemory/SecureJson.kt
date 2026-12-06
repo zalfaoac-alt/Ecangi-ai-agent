@@ -124,7 +124,15 @@ object SecureJson {
     fun storedBytes(file: File): ByteArray? = route(file)?.let { vault?.load(it)?.body }
 
     /** True when the store has anything: a vault record, or a legacy file or companion not yet migrated. */
-    fun exists(file: File): Boolean = storedBytes(file) != null || VaultRouting.companions(file).any { it.exists() }
+    fun exists(file: File): Boolean {
+        // Lost or unreachable memory "exists": the caller then reads it and gets the error, never an empty store.
+        unavailableRoot?.let { r -> if (VaultRouting.nameOf(r, file) != null) return true }
+        route(file)?.let { name ->
+            val v = checkNotNull(vault)
+            if (v.load(name) == null && (vaultDamaged || (v.lastAsideAt(name) ?: 0) > acknowledgedAt)) return true
+        }
+        return storedBytes(file) != null || VaultRouting.companions(file).any { it.exists() }
+    }
 
     /** A routed record that cannot be used is moved to the side table (never deleted). */
     fun setAsideStored(file: File): Boolean {
