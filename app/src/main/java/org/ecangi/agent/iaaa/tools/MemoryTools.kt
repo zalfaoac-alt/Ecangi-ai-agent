@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.tools
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
+import org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -70,17 +71,16 @@ class RecallNativeTool(
         // C3-AUD-03: every mode (query, key only, everything) passes the same fence and gets a typed outcome first;
         // nothing is read from the notes directly while memory is unavailable or a restore is unfinished.
         val retrieval = retrieve?.invoke(query)
-        val authority = org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority
-        val blocked = retrieval?.outcome in setOf(authority.Outcome.RESTORE_PENDING, authority.Outcome.UNAVAILABLE)
+        val blocked = retrieval?.outcome in setOf(KnowledgeAuthority.Outcome.RESTORE_PENDING, KnowledgeAuthority.Outcome.UNAVAILABLE)
         if (blocked) return JSONObject().put("status", "unavailable").put("outcome", retrieval!!.outcome.name)
             .put("count", 0).put("entries", JSONArray()).put("related_count", 0)
-            .put("note", authority.status(retrieval.outcome, authority.Health(unreadable = retrieval.unreadable))).toString()
+            .put("note", KnowledgeAuthority.status(retrieval.outcome, KnowledgeAuthority.Health(unreadable = retrieval.unreadable))).toString()
         val entries = try {
             if (key.isBlank()) (if (arguments.optString("query").isBlank()) memory.recallAll() else emptyList()) else memory.recall(key)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
             if (retrieval == null) throw IllegalStateException("saved notes cannot be read")
-            return JSONObject().put("status", "unavailable").put("outcome", authority.Outcome.UNAVAILABLE.name).put("count", 0)
-                .put("entries", JSONArray()).put("note", authority.status(authority.Outcome.UNAVAILABLE, authority.Health(unavailable = true))).toString()
+            return JSONObject().put("status", "unavailable").put("outcome", KnowledgeAuthority.Outcome.UNAVAILABLE.name).put("count", 0)
+                .put("entries", JSONArray()).put("note", KnowledgeAuthority.status(KnowledgeAuthority.Outcome.UNAVAILABLE, KnowledgeAuthority.Health(unavailable = true))).toString()
         }
         val related = if (query.isBlank()) emptyList() else retrieval?.hits ?: if (search == null) emptyList() else search.invoke(query)
         val arr = JSONArray()
@@ -97,7 +97,7 @@ class RecallNativeTool(
             put("related_count", related.size)
             retrieval?.let { r ->
                 // Notes found by key or listed in full count as found, unless the stores report something worse.
-                val outcome = if (entries.isNotEmpty() && r.outcome == authority.Outcome.NOT_FOUND) authority.Outcome.FOUND else r.outcome
+                val outcome = if (entries.isNotEmpty() && r.outcome == KnowledgeAuthority.Outcome.NOT_FOUND) KnowledgeAuthority.Outcome.FOUND else r.outcome
                 put("outcome", outcome.name)
                 if (r.unreadable.isNotEmpty()) put("unreadable", JSONArray(r.unreadable))
                 put("note", org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.status(outcome,
