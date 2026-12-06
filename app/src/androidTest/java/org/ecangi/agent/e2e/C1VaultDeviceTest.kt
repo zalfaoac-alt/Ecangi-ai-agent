@@ -68,13 +68,15 @@ class C1VaultDeviceTest {
         assertTrue(damaged { SecureJson.storedBytes(notes) })
         assertTrue(damaged { SecureJson.write(notes, "[]") })
         assertTrue(SqliteVault.open(ctx, dbB, root).load("sovereign_memory.json")!!.body.contentEquals(paris))
-        // Starting afresh on it starts empty: its records are kept aside, never adopted.
-        VaultInstaller.acceptFreshStart()
-        assertTrue(MemoryStore(notes).load().isEmpty())
-        assertEquals(VaultInstaller.Health.OK, start(dbB)); assertTrue(MemoryStore(notes).load().isEmpty())
         assertEquals(VaultInstaller.Health.DAMAGED, start(dbA))
         VaultInstaller.acceptFreshStart()
         assertEquals("Beirut", MemoryStore(notes).load().single().value)
+        // The foreign database again: starting afresh on it starts empty; its records are kept aside, never adopted.
+        assertEquals(VaultInstaller.Health.DAMAGED, start(dbB))
+        VaultInstaller.acceptFreshStart()
+        assertTrue(MemoryStore(notes).load().isEmpty())
+        assertTrue(SqliteVault.open(ctx, dbB, root).lastAsideAt("sovereign_memory.json") != null)
+        assertEquals(VaultInstaller.Health.OK, start(dbB)); assertTrue(MemoryStore(notes).load().isEmpty())
     }
 
     @Test fun aDeletedOrZeroLengthRealDatabaseIsALossNeverANewEmptyMemory() {
