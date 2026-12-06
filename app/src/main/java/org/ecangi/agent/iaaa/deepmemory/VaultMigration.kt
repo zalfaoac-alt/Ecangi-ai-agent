@@ -12,29 +12,43 @@ import java.io.File
  * own recovery path; it is never guessed or emptied.
  */
 object VaultMigration {
-    fun run(vault: EagleVault, importAllowed: Boolean = true): Set<String> {
-        if (DeviceKey.lost || DeviceKey.get() == null) return emptySet()
+    /**
+     * The migration-completeness contract (C1-AUD-05). [complete] only when the key was there and every old record found
+     * was moved; an old record that exists but cannot be read is [unresolved]: it stays where it is, is never written
+     * over, and keeps the migration open (it is retried at every start) until it is readable or the owner gives it up.
+     */
+    data class Outcome(val imported: Set<String>, val unresolved: Set<String>, val keyReady: Boolean) {
+        val complete get() = keyReady && unresolved.isEmpty()
+    }
+
+    fun run(vault: EagleVault, importAllowed: Boolean = true): Set<String> = migrate(vault, importAllowed).imported
+
+    fun migrate(vault: EagleVault, importAllowed: Boolean = true): Outcome {
+        if (DeviceKey.lost || DeviceKey.get() == null) return Outcome(emptySet(), emptySet(), keyReady = false)
         reconcileLeftovers(vault)
-        if (!importAllowed) { keepStrays(vault); return emptySet() }
+        if (!importAllowed) { keepStrays(vault); return Outcome(emptySet(), emptySet(), keyReady = true) }
         val sealed = linkedMapOf<String, ByteArray>()
         val texts = HashMap<String, String>()
+        val unresolved = linkedSetOf<String>()
         for (name in VaultRouting.ROUTED) {
             if (vault.load(name) != null) continue
             val file = File(vault.root, name)
+            if (VaultRouting.companions(file).none { it.exists() }) continue
             val text = candidates(file).firstNotNullOfOrNull { f ->
                 if (!f.isFile) null else runCatching { SecureJson.decode(f.readBytes()) }.getOrNull()?.takeIf(::wellFormed)
-            } ?: continue
+            }
+            if (text == null) { unresolved += name; continue }
             sealed[name] = SecureJson.encode(text)
             texts[name] = text
         }
-        if (sealed.isEmpty()) return emptySet()
+        if (sealed.isEmpty()) return Outcome(emptySet(), unresolved, keyReady = true)
         vault.storeAll(sealed)
         sealed.keys.forEach { name ->
             val back = vault.load(name)?.body ?: error("vault lost $name during migration")
             check(SecureJson.decode(back) == texts[name]) { "vault read-back differs for $name" }
         }
         sealed.keys.forEach { SecureJson.retireLegacy(File(vault.root, it)) }
-        return sealed.keys
+        return Outcome(sealed.keys, unresolved, keyReady = true)
     }
 
     /**

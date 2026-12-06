@@ -40,6 +40,7 @@ object SecureJson {
         refuseIfUnavailable(file)
         route(file)?.let { name ->
             val v = checkNotNull(vault)
+            refuseIfUntrusted(name)
             v.load(name)?.let { row -> readRow(name, row, parse); return }
             refuseIfLost(name, v)   // an absent record is "empty" only when nothing of it was lost
             if (vaultAuthority) return   // after migration no old file is ever read (it is imported at the next start)
@@ -103,6 +104,19 @@ object SecureJson {
     @Volatile var vaultDamaged: Boolean = false
     /** Records set aside up to this time were accepted by the owner as a fresh start. */
     @Volatile var acknowledgedAt: Long = 0
+    /** Old records the migration could not read (C1-AUD-05): reported and never written over until the owner decides. */
+    @Volatile var unresolved: Set<String> = emptySet()
+
+    /**
+     * C1-AUD-04/05: ordinary access stops BEFORE any row is returned when the database is not the recorded authority
+     * (or was replaced after damage), and for an old record the migration could not read. Only the owner's restore passes.
+     */
+    private fun refuseIfUntrusted(name: String) {
+        if (restoring) return
+        if (vaultDamaged) throw Damaged("this memory database is not the recorded one or was replaced after damage; restore or start afresh")
+        if (name in unresolved) throw Damaged("old memory record $name could not be read into the vault; it is kept as it is")
+    }
+
     /** True only inside [VaultInstaller.underOwnerRestore]: the owner's restore may fill lost records. */
     @Volatile var restoring: Boolean = false
 
@@ -139,7 +153,7 @@ object SecureJson {
     /** Records lost and not yet accepted by the owner (shown on the memory screen). */
     fun recordsAwaitingOwner(): List<String> {
         val v = vault ?: return emptyList()
-        return VaultRouting.ROUTED.filter { v.load(it) == null && (v.lastAsideAt(it) ?: 0) > acknowledgedAt }
+        return VaultRouting.ROUTED.filter { (v.load(it) == null && (v.lastAsideAt(it) ?: 0) > acknowledgedAt) || it in unresolved }
     }
 
     private fun route(file: File): String? = vault?.let { VaultRouting.nameOf(it.root, file) }
@@ -153,6 +167,7 @@ object SecureJson {
         refuseIfUnavailable(file)
         val name = route(file) ?: return null
         val v = checkNotNull(vault)
+        refuseIfUntrusted(name)
         v.load(name)?.let { return it.body }
         refuseIfLost(name, v)
         return null   // callers that then look at old files only do so before migration (see vaultAuthority)
@@ -164,6 +179,7 @@ object SecureJson {
         unavailableRoot?.let { r -> if (VaultRouting.nameOf(r, file) != null) return true }
         route(file)?.let { name ->
             val v = checkNotNull(vault)
+            if (!restoring && (vaultDamaged || name in unresolved)) return true
             if (v.load(name) != null || lost(name, v)) return true
             if (vaultAuthority) return false
         }
@@ -209,7 +225,9 @@ object SecureJson {
     private fun storeRow(name: String, file: File, sealed: () -> ByteArray) {
         val v = checkNotNull(vault)
         if (DeviceKey.lost) throw Damaged("the phone's memory key is gone: restore from the passphrase backup")
+        refuseIfUntrusted(name)
         refuseIfLost(name, v)   // writing now would silently replace what was lost; the owner decides first
+        var lastGood: ByteArray? = null
         v.load(name)?.let { row ->
             // C1-AUD-03: a write never replaces a record that cannot be opened (sealed or not). Readable through its
             // previous version it was recovered, and the write goes on; otherwise it is kept aside and the write refused.
@@ -221,8 +239,10 @@ object SecureJson {
                 v.setAside(name, "damaged"); setAside = name
                 throw Damaged("memory record $name was damaged and set aside; nothing was written; restore or start afresh")
             }
+            if (!readable(row.body)) lastGood = row.prev   // recovered: the good previous version must survive this write
         }
-        v.store(name, sealed())
+        val body = sealed()
+        lastGood?.let { v.replaceDamaged(name, body, it); recovered = name } ?: v.store(name, body)
         retireLegacy(file)
     }
 

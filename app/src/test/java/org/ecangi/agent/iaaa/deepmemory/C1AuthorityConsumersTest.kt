@@ -42,7 +42,7 @@ class C1AuthorityConsumersTest {
 
     @After fun tearDown() {
         SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0
-        SecureJson.vaultAuthority = false; SecureJson.restoring = false; SecureJson.setAside = null; DeviceKey.override = null; root.deleteRecursively()
+        SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.restoring = false; SecureJson.setAside = null; DeviceKey.override = null; root.deleteRecursively()
     }
 
     private fun f(name: String) = File(root, name)

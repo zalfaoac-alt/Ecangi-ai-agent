@@ -20,6 +20,12 @@ interface EagleVault {
     /** Several records in one transaction: all are written or none (used by migration). */
     fun storeAll(rows: Map<String, ByteArray>)
     /** Moves the record to the side table (kept for review) and removes it from use. */
+    /**
+     * C1-AUD-06: in ONE transaction, keeps the damaged current body aside (never deleted) and stores [body] with
+     * [lastGood] as its previous version, so the last good version is never replaced by the damaged one.
+     */
+    fun replaceDamaged(name: String, body: ByteArray, lastGood: ByteArray)
+
     fun setAside(name: String, reason: String)
     /** When the record was last set aside (epoch ms), or null. */
     fun lastAsideAt(name: String): Long?
@@ -74,6 +80,7 @@ class SqliteVault private constructor(override val root: File, private val db: a
         }
 
         private val HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+        private const val REPLACED_DAMAGED = "damaged body kept; replaced over the last good version"
 
         /** Set when a damaged database was moved aside and a fresh one created; read once by the installer. */
         @Volatile private var replacedDamaged = false
@@ -139,8 +146,24 @@ class SqliteVault private constructor(override val root: File, private val db: a
         db.delete("docs", "name = ?", arrayOf(name))
     }
 
+    override fun replaceDamaged(name: String, body: ByteArray, lastGood: ByteArray) = inTransaction {
+        val now = System.currentTimeMillis()
+        load(name)?.let { row ->
+            val kept = android.content.ContentValues().apply {
+                put("name", name); put("body", row.body); row.prev?.let { put("prev", it) } ?: putNull("prev")
+                put("at", now); put("reason", REPLACED_DAMAGED)
+            }
+            check(db.insert("aside", null, kept) != -1L) { "vault could not keep the damaged $name" }
+        }
+        val values = android.content.ContentValues().apply { put("name", name); put("body", body); put("prev", lastGood); put("updated", now) }
+        check(db.insertWithOnConflict("docs", null, values, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE) != -1L) {
+            "vault write failed for $name"
+        }
+    }
+
+    /** Only records set aside for the owner count (a damaged body kept while recovering does not block the record). */
     override fun lastAsideAt(name: String): Long? =
-        db.rawQuery("SELECT MAX(at) FROM aside WHERE name = ?", arrayOf(name)).use { c ->
+        db.rawQuery("SELECT MAX(at) FROM aside WHERE name = ? AND reason != '$REPLACED_DAMAGED'", arrayOf(name)).use { c ->
             if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
         }
 
@@ -248,9 +271,12 @@ object VaultInstaller {
         // C1-AUD-01: old files are imported only while the first migration is unfinished; the identity is written
         // only when it completes, so it (or the state) proves completion even if the state file is lost.
         val completed = state.migrated || mark != null
-        val migrated = runCatching { VaultMigration.run(vault, importAllowed = !completed) }
-        lastMigrated = migrated.getOrElse { runCatching { android.util.Log.e("EagleVault", "migration deferred", it) }; emptySet() }
-        if (migrated.isSuccess && keyReady && !state.migrated) { state = state.copy(migrated = true); VaultState.write(root, state) }
+        val outcome = runCatching { VaultMigration.migrate(vault, importAllowed = !completed) }
+            .onFailure { runCatching { android.util.Log.e("EagleVault", "migration deferred", it) } }.getOrNull()
+        lastMigrated = outcome?.imported ?: emptySet()
+        SecureJson.unresolved = outcome?.unresolved ?: emptySet()
+        // C1-AUD-05: complete only when every old record found was moved (none unreadable, none deferred).
+        if (outcome?.complete == true && keyReady && !state.migrated) { state = state.copy(migrated = true); VaultState.write(root, state) }
         if (state.migrated && !state.damaged) state = recordIdentity(root, vault, state, mark)
         SecureJson.vaultAuthority = state.migrated
         if (keyReady) runCatching { VaultMigration.sealRetired(root) }
@@ -279,8 +305,12 @@ object VaultInstaller {
     @Synchronized fun acceptFreshStart(now: Long = System.currentTimeMillis()) {
         val r = root ?: return
         var state = VaultState.read(r).copy(damaged = false, acknowledgedAt = now)
-        // This database becomes the recorded authority from now on (C1-AUD-02).
-        SecureJson.vault?.let { v ->
+        // C1-AUD-05: an old record the migration could not read is given up by the owner: kept, sealed, never deleted
+        // (".unreadable-…"); the migration then completes at the next start.
+        SecureJson.unresolved.forEach { SecureJson.retireLegacy(File(r, it), ".unreadable-$now") }
+        SecureJson.unresolved = emptySet()
+        // This database becomes the recorded authority from now on (C1-AUD-02), once the migration completed.
+        if (state.migrated) SecureJson.vault?.let { v ->
             val id = java.util.UUID.randomUUID().toString()
             v.store(VaultRouting.IDENTITY, id.toByteArray(Charsets.UTF_8)); state = state.copy(vaultId = id)
         }

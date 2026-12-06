@@ -31,6 +31,11 @@ class InMemoryVault(override val root: File) : EagleVault {
         if (failNextStoreAll) { failNextStoreAll = false; error("simulated database failure") }
         rows.forEach { (n, b) -> docs[n] = EagleVault.Row(b, docs[n]?.body) }
     }
+    val keptDamaged = mutableListOf<Pair<String, ByteArray>>()
+    override fun replaceDamaged(name: String, body: ByteArray, lastGood: ByteArray) {
+        docs[name]?.let { keptDamaged += name to it.body }
+        docs[name] = EagleVault.Row(body, lastGood)
+    }
     override fun setAside(name: String, reason: String) { if (docs.remove(name) != null) aside += name to System.currentTimeMillis() }
     override fun lastAsideAt(name: String) = aside.filter { it.first == name }.maxOfOrNull { it.second }
     override fun names() = docs.keys.toSet()
@@ -49,7 +54,7 @@ class EagleVaultTest {
         vault = InMemoryVault(root); SecureJson.vault = vault
     }
 
-    @After fun tearDown() { SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false; SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0; SecureJson.setAside = null; SecureJson.recovered = null; DeviceKey.override = null; root.deleteRecursively() }
+    @After fun tearDown() { SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0; SecureJson.setAside = null; SecureJson.recovered = null; DeviceKey.override = null; root.deleteRecursively() }
 
     @Test fun routingCoversOnlyTheListedMemoryFilesUnderTheAppDirectory() {
         assertEquals("deepmemory/facts.json", VaultRouting.nameOf(root, File(root, "deepmemory/facts.json")))

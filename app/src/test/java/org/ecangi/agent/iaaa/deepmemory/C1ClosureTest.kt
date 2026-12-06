@@ -27,7 +27,7 @@ class C1ClosureTest {
 
     @After fun tearDown() {
         SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0
-        SecureJson.vaultAuthority = false; SecureJson.restoring = false; SecureJson.setAside = null; SecureJson.recovered = null
+        SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.restoring = false; SecureJson.setAside = null; SecureJson.recovered = null
         DeviceKey.override = null; root.deleteRecursively()
     }
 
@@ -137,6 +137,7 @@ class C1ClosureTest {
         var row = vault.load("deepmemory/facts.json")!!
         assertEquals("""{"v":3}""", SecureJson.decode(row.body))
         assertEquals("the last good version is kept, not the damaged body", """{"v":1}""", SecureJson.decode(row.prev!!))
+        assertEquals("the damaged body is kept aside, not deleted", 1, vault.keptDamaged.size)
         SecureJson.write(facts, """{"v":4}""")                                  // an ordinary replacement afterwards
         row = vault.load("deepmemory/facts.json")!!
         assertEquals("""{"v":3}""", SecureJson.decode(row.prev!!))
