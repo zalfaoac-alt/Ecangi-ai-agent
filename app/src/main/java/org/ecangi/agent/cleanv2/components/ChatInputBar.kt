@@ -16,6 +16,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -102,7 +104,9 @@ internal fun ChatInputBar(
                 if (input.isNotBlank() || attachment != null) IconButton(
                     onClick = onSend,
                     enabled = !busy,
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    modifier = Modifier.padding(bottom = 4.dp).onGloballyPositioned { coordinates ->
+                        android.util.Log.i("EagleApprovalD1", "send bounds=${coordinates.boundsInRoot()} t=${android.os.SystemClock.uptimeMillis()}")
+                    },
                     colors = IconButtonDefaults.iconButtonColors(
                         containerColor = MaterialTheme.colorScheme.onSurface,
                         contentColor = MaterialTheme.colorScheme.surface

@@ -17,6 +17,7 @@ internal class ApprovalTouchEvidence {
 
     fun markSend() {
         sendStarted = SystemClock.uptimeMillis()
+        android.util.Log.i("EagleApprovalD1", "test Send interaction t=$sendStarted")
     }
 
     /** Called on the Activity thread; delegates the unmodified event exactly once. */
