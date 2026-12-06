@@ -49,7 +49,19 @@ class ChatNavigationAcceptanceTest : InstrumentationBase() {
             ChatSession("nav-b", "محادثة الاختبار الثانية", listOf(ChatMessage("user", "سؤال المحادثة الثانية فقط", 80L)), 80L)
         )))
         compose.activityRule.scenario.recreate()
-        compose.waitForIdle()
+        // Seeding storage after launch does not change the retained conversation.
+        // Open the seeded history through the same control a user would use.
+        compose.onNodeWithTag("eagle-chat-thread").assertDoesNotExist()
+        selectHistory("محادثة الاختبار الأولى")
+        compose.onNodeWithTag("eagle-chat-thread").assertExists()
+    }
+
+    private fun selectHistory(title: String) {
+        compose.onNodeWithContentDescription("History")
+            .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
+        compose.onNode(hasText(title) and hasClickAction())
+            .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
+        compose.onNodeWithText(title).assertDoesNotExist()
     }
 
     private fun press(tag: String) = compose.onNodeWithTag(tag)
@@ -173,13 +185,8 @@ class ChatNavigationAcceptanceTest : InstrumentationBase() {
         compose.onNodeWithText(target.getString(org.ecangi.agent.R.string.action_close))
             .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
         compose.onNodeWithTag("eagle-chat-question-list").assertDoesNotExist()
-        compose.onNodeWithContentDescription("History")
-            .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
-        // Select the clickable History card itself, not a coordinate on its nested title.
         // Handle the old and new dialogs independently; Android can still be dismissing a window.
-        compose.onNode(hasText("محادثة الاختبار الثانية") and hasClickAction())
-            .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
-        compose.onNodeWithText("محادثة الاختبار الثانية").assertDoesNotExist()
+        selectHistory("محادثة الاختبار الثانية")
         compose.onNodeWithText("سؤال المحادثة الثانية فقط").assertIsDisplayed()
         visible(0)
         press("eagle-chat-questions")
