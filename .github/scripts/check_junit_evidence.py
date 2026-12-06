@@ -99,6 +99,7 @@ ANDROID_REQUIRED.update({
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "richAnswerDrawsTableBoldAndFlagsEachStatement"),
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "temporaryDraftCannotCreateADurableBackgroundTask"),
     ("org.ecangi.agent.e2e.ChatEndToEndTest", "unsentDraftSurvivesRecreationWithoutMakingPrivateChatDurable"),
+    ("org.ecangi.agent.e2e.ChatEndToEndTest", "failedDeepResearchDoesNotSilentlySendOrSaveARegularAnswer"),
     ("org.ecangi.agent.e2e.ChatTrashAcceptanceTest", "historyRenameIsVerifiedAndCannotOverwriteAKeyUnavailableStore"),
 })
 def read_result(root):

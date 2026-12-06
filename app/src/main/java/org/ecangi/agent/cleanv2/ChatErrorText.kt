@@ -18,6 +18,10 @@ object ChatErrorText {
         fun pick(ar: String, en: String, fr: String) = when (lang) { "ar" -> ar; "fr" -> fr; else -> en }
         val message = e.message.orEmpty()
         return when {
+            e is DeepResearchCompletion.Incomplete -> pick(
+                "لم يكتمل البحث المعمّق. لم أستبدله بجواب عادي. حاول مجدداً.",
+                "In-depth research did not complete. It was not replaced with a regular answer. Please try again.",
+                "La recherche approfondie n’a pas abouti. Elle n’a pas été remplacée par une réponse ordinaire. Veuillez réessayer.")
             e is ProviderFailure.Unavailable -> e.text
             e is java.io.InterruptedIOException && e !is java.net.SocketTimeoutException -> pick(
                 "استغرقت الخدمة وقتاً أطول من المسموح، فأوقفتُ الطلب. حاول مجدداً.",

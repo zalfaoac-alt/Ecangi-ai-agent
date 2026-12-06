@@ -88,6 +88,38 @@ class ChatEndToEndTest : InstrumentationBase() {
         })
     }
 
+    @Test fun failedDeepResearchDoesNotSilentlySendOrSaveARegularAnswer() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        val reachedDeepPlanner = java.util.concurrent.atomic.AtomicBoolean()
+        val fallback = "Synthetic regular-answer fallback must remain unused"
+        val question = "Please do an in-depth study of synthetic bridge material."
+        org.ecangi.agent.iaaa.ModelProviderFactory.modelOverride = {
+            object : org.ecangi.agent.iaaa.LLMProvider {
+                override suspend fun complete(messages: org.json.JSONArray, tools: org.json.JSONArray, toolChoice: String):
+                    org.ecangi.agent.iaaa.ModelTurn {
+                    calls.incrementAndGet()
+                    val deepPlan = messages.optJSONObject(messages.length() - 1)?.optString("content").orEmpty()
+                        .startsWith("Research request: $question\n")
+                    if (deepPlan) reachedDeepPlanner.set(true)
+                    val reply = if (deepPlan) """{"queries":[]}"""
+                        else """{"mode":"chat","answer":"$fallback","citations":[]}"""
+                    return org.ecangi.agent.iaaa.ModelTurn(reply)
+                }
+            }
+        }
+        send(question)
+        val notice = "In-depth research did not complete."
+        awaitText(notice)
+        compose.onNodeWithText(notice, substring = true).assertIsDisplayed()
+        compose.onNodeWithText(fallback, substring = true).assertDoesNotExist()
+        org.junit.Assert.assertTrue("The actual deep planner received the request", reachedDeepPlanner.get())
+        assertEquals("No second completion after the empty deep research plan", 1, calls.get())
+        val history = org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(ctx)
+        val request = history.single { session -> session.messages.any { it.content == question } }
+        org.junit.Assert.assertTrue(request.messages.none { it.role == "assistant" })
+    }
+
     @Test fun greetingIsAnsweredNaturallyWithGeneralLabel() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         useFake(FakeModelProvider.Mode.ENVELOPE_CHAT)

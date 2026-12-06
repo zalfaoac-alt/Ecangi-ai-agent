@@ -116,13 +116,12 @@ object ChatTurn {
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
         // A new request never lifts the owner's Stop: only «فعّل الخدمة» or a long press on ▶ does (EnableService).
         if (DeepAnalysis.isDeep(question) && !prompt.startsWith("User question: ")) {
-            val deep = try { DeepResearchEngine(provider, web, readWeb, preferOriginal = ::preferOriginal,
-                exa = ExaPages({ GroqKeyStore(context, "exa").read() }, ledger)).run(question, system) }
-                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-            if (deep != null) {
-                SelfObservation.observe(improvementLog, question, deep, observedResearchShare(deep, question), prompt)
-                return deep
+            val deep = DeepResearchCompletion.requireReport {
+                DeepResearchEngine(provider, web, readWeb, preferOriginal = ::preferOriginal,
+                    exa = ExaPages({ GroqKeyStore(context, "exa").read() }, ledger)).run(question, system)
             }
+            SelfObservation.observe(improvementLog, question, deep, observedResearchShare(deep, question), prompt)
+            return deep
         }
         val answer = try { NativeToolOrchestrator(
             provider,
