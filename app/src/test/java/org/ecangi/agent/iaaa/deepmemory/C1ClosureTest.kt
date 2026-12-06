@@ -32,6 +32,9 @@ class C1ClosureTest {
     }
 
     private fun f(name: String) = File(root, name)
+    /** Reads as every store does: the record must parse, so a damaged body falls back to its previous version. */
+    private fun parsed(file: File): String? { var out: String? = null; SecureJson.read(file) { out = org.json.JSONObject(it).toString() }; return out }
+
     private fun damaged(block: () -> Any?) = runCatching(block).exceptionOrNull() is SecureJson.Damaged
     private fun restart(db: EagleVault): VaultInstaller.Health {
         SecureJson.vault = null; SecureJson.vaultDamaged = false; SecureJson.vaultAuthority = false; SecureJson.acknowledgedAt = 0
@@ -132,7 +135,7 @@ class C1ClosureTest {
         SecureJson.write(facts, """{"v":1}"""); SecureJson.write(facts, """{"v":2}""")
         val v1 = vault.load("deepmemory/facts.json")!!.prev!!
         vault.docs["deepmemory/facts.json"] = EagleVault.Row(MemoryCrypto.seal(key, "{broken".toByteArray()), v1)
-        assertEquals("""{"v":1}""", SecureJson.text(facts))                      // recovery from the previous version
+        assertEquals("""{"v":1}""", parsed(facts))                      // recovery from the previous version
         SecureJson.write(facts, """{"v":3}""")
         var row = vault.load("deepmemory/facts.json")!!
         assertEquals("""{"v":3}""", SecureJson.decode(row.body))
@@ -142,6 +145,6 @@ class C1ClosureTest {
         row = vault.load("deepmemory/facts.json")!!
         assertEquals("""{"v":3}""", SecureJson.decode(row.prev!!))
         vault.docs["deepmemory/facts.json"] = EagleVault.Row(byteArrayOf(9, 9, 9), row.prev)   // damaged again later
-        assertEquals("""{"v":3}""", SecureJson.text(facts))
+        assertEquals("""{"v":3}""", parsed(facts))
     }
 }

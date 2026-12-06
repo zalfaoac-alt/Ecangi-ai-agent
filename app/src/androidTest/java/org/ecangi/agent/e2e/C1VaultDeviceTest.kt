@@ -43,6 +43,9 @@ class C1VaultDeviceTest {
         ctx.deleteDatabase(dbA); ctx.deleteDatabase(dbB); root.deleteRecursively()
     }
 
+    /** Reads as every store does: the record must parse, so a damaged body falls back to its previous version. */
+    private fun parsed(file: File): String? { var out: String? = null; SecureJson.read(file) { out = org.json.JSONObject(it).toString() }; return out }
+
     private fun damaged(block: () -> Any?) = runCatching(block).exceptionOrNull() is SecureJson.Damaged
 
     private fun start(db: String): VaultInstaller.Health {
@@ -108,7 +111,7 @@ class C1VaultDeviceTest {
                 arrayOf<Any>(MemoryCrypto.seal(DeviceKey.get()!!, "{broken".toByteArray()), "deepmemory/facts.json"))
         }
         corruptBody()
-        assertEquals("""{"v":1}""", SecureJson.text(facts))
+        assertEquals("""{"v":1}""", parsed(facts))
         SecureJson.write(facts, """{"v":3}""")
         var row = SecureJson.vault!!.load("deepmemory/facts.json")!!
         assertEquals("""{"v":3}""", SecureJson.decode(row.body))
@@ -123,6 +126,6 @@ class C1VaultDeviceTest {
         row = SecureJson.vault!!.load("deepmemory/facts.json")!!
         assertEquals("""{"v":3}""", SecureJson.decode(row.prev!!))
         corruptBody()
-        assertEquals("""{"v":3}""", SecureJson.text(facts))
+        assertEquals("""{"v":3}""", parsed(facts))
     }
 }
