@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -788,9 +789,18 @@ class IAAACoreTest {
             ModelTurn(chat),
             ModelTurn(null, listOf(NativeToolCall("correction1", "web_search", """{"query":"1946 historical date"}"""))),
             ModelTurn(final)))
-        val result = core(provider, listOf(search), mapOf("web_search" to ToolPermission.READ_ONLY))
-            .run(question, context = listOf("user" to "When did it happen?", "assistant" to previous),
-                envelopeMode = true)
+        val gate = org.ecangi.agent.cleanv2.SessionToolApproval()
+        val request = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            core(provider, listOf(search), mapOf("web_search" to ToolPermission.READ_ONLY), authorization = gate)
+                .run(question, context = listOf("user" to "When did it happen?", "assistant" to previous),
+                    envelopeMode = true)
+        }
+        val preview = requireNotNull(gate.pending.value)
+        assertEquals("web_search", preview.tool)
+        assertEquals("1946 historical date", preview.preview)
+        assertTrue("No derived query may leave before this specific approval", calls.isEmpty())
+        gate.decide(preview.id, true)
+        val result = request.await()
         assertEquals(listOf("auto", "required", "auto"), provider.choices)
         assertEquals(listOf("web_search"), calls)
         assertTrue(result.toolResults.single().success)

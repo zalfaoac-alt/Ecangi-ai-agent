@@ -45,13 +45,13 @@ class CleanChatActivity : ComponentActivity() {
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false
         }
-        val drafts = androidx.lifecycle.ViewModelProvider(this)[ChatDraftSessionModel::class.java]
-        setContent { EagleVisualTheme { CleanChatScreen(drafts) } }
+        val drafts = androidx.lifecycle.ViewModelProvider(this)[ChatDraftSessionModel::class.java]; setContent { EagleVisualTheme { CleanChatScreen(drafts) { lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
+            getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked == false && window.decorView.alpha == 1f } } }
     }
     override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); IncomingShare.accept(intent) }
 }
 @Composable
-internal fun CleanChatScreen(drafts: ChatDraftSessionModel) {
+internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -> Boolean = { true }) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope(); val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val initialSessions = remember(context) { ChatHistoryManager.loadSessions(context) }
@@ -82,11 +82,11 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel) {
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
     val memory = remember(context) { MemoryProvider.getOrInit {
         File(context.filesDir, "sovereign_memory.json") } }
-    val approvals = remember { SessionToolApproval.forChat() }
+    val approvals = remember { SessionToolApproval.forChat(ownerAvailable) }
     val pending by approvals.pending.collectAsState()
     val ttsManager = remember(context) { TtsManager(context) }
     val outputMuted by ttsManager.outputMuted.collectAsState(); val voicePlaying by ttsManager.playing.collectAsState()
-    DisposableEffect(ttsManager) { onDispose { stopController.stopAll(); TemporaryChat.clear(context); ttsManager.shutdown() } }
+    DisposableEffect(ttsManager) { onDispose { approvals.close(); stopController.stopAll(); TemporaryChat.clear(context); ttsManager.shutdown() } }
     var temporaryId by drafts::temporaryId
     var followUps by remember { mutableStateOf(emptyList<String>()) }
     fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history

@@ -61,4 +61,42 @@ class SessionToolApprovalExpiryTest {
             assertNull(gate.pending.value)
         }
     }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun backgroundAndClosedSurfacesCannotAuthorizeAQueuedOrStaleDecision() = runTest {
+        var available = false
+        val call = NativeToolCall("reused", "save_to_file", "{}")
+        val args = JSONObject().put("filename", "fixture.txt").put("content", "Synthetic fixture")
+        val old = SessionToolApproval(testScheduler.timeSource, { null }, { "" }, { available })
+        val request = async(start = CoroutineStart.UNDISPATCHED) { old.approved(call, args) }
+        val stale = requireNotNull(old.pending.value)
+        old.decide(stale.id, true)
+        runCurrent()
+        assertFalse("An inactive surface's click is ignored without consuming the card", request.isCompleted)
+        available = true
+        old.decide(stale.id, true)
+        available = false
+        runCurrent()
+        assertFalse("The decision arrived after the approving surface lost foreground", request.await())
+        assertNull(old.pending.value)
+
+        available = true
+        val waiting = async(start = CoroutineStart.UNDISPATCHED) { old.approved(call, args) }
+        val closing = requireNotNull(old.pending.value)
+        old.close()
+        old.decide(closing.id, true)
+        runCurrent()
+        assertFalse(waiting.await())
+        assertFalse("A destroyed surface cannot open another request", old.approved(call, args))
+        assertNull(old.pending.value)
+
+        val fresh = SessionToolApproval(testScheduler.timeSource, { null }, { "" }, { available })
+        val replacement = async(start = CoroutineStart.UNDISPATCHED) { fresh.approved(call, args) }
+        fresh.decide(stale.id, true)
+        fresh.decide(closing.id, true)
+        runCurrent()
+        assertFalse(replacement.isCompleted)
+        fresh.decide(requireNotNull(fresh.pending.value).id, true)
+        assertTrue(replacement.await())
+    }
+
 }

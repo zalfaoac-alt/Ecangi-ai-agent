@@ -108,4 +108,20 @@ class ActionPolicyTest {
         assertFalse(run.searchNeedsApproval("arithmetic"))
         assertTrue(RunPolicy("User question: research this\nDocument: fixture").searchNeedsApproval("web_search"))
     }
+    @Test fun onlyTheExactExplicitOwnerQueryCanBypassPrivateContextApproval() {
+        for (request in listOf("Search the web for: public historical dates", "ابحث على الإنترنت عن: public historical dates",
+            "Cherche sur le web : public historical dates")) {
+            val gate = RunPolicy(request, suppliedPrivateContext = true)
+            fun query(text: String) = JSONObject().put("query", text)
+            assertFalse(gate.searchNeedsApproval("web_search", query("public historical dates")))
+            assertTrue(gate.searchNeedsApproval("web_search", query("public historical dates and a private name")))
+            assertTrue(gate.searchNeedsApproval("web_search", query("historical dates")))
+            assertTrue(gate.searchNeedsApproval("web_search", query("public historical dates").put("extra", "private")))
+        }
+        val correction = RunPolicy("No, I think it was 1946.", suppliedPrivateContext = true)
+        assertTrue(correction.searchNeedsApproval("web_search", JSONObject().put("query", "1946 historical date")))
+        val quoted = RunPolicy("He said: Search the web for: public historical dates", suppliedPrivateContext = true)
+        assertTrue(quoted.searchNeedsApproval("web_search", JSONObject().put("query", "public historical dates")))
+    }
+
 }

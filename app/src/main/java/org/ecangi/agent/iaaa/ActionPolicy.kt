@@ -18,6 +18,7 @@ class RunPolicy(prompt: String, suppliedPrivateContext: Boolean = false) {
     private val question = ActionPolicy.userQuestion(prompt)
     private val allowed = ActionPolicy.urlsIn(question).map(ActionPolicy::normalize).toMutableSet()
     private val askedToRemember = ActionPolicy.asksToRemember(question)
+    private val literalSearch = ActionPolicy.literalSearchQuery(question)
     /** An attached document or image description is both private and untrusted from the first round. */
     private val attachment = question.length != prompt.length
     private var untrusted = attachment || suppliedPrivateContext
@@ -33,7 +34,9 @@ class RunPolicy(prompt: String, suppliedPrivateContext: Boolean = false) {
 
     fun autoApproves(name: String): Boolean = name == "remember" && askedToRemember && !untrusted
 
-    fun searchNeedsApproval(name: String): Boolean = name == "web_search" && privateData
+    fun searchNeedsApproval(name: String, arguments: JSONObject = JSONObject()): Boolean =
+        name == "web_search" && privateData && (literalSearch == null || arguments.length() != 1 ||
+            (arguments.opt("query") as? String)?.trim() != literalSearch)
 
     fun urlNeedsApproval(name: String, arguments: JSONObject): Boolean =
         name == "read_web_page" && privateData && ActionPolicy.normalize(arguments.optString("url")) !in allowed
@@ -54,6 +57,13 @@ object ActionPolicy {
         "(?iu)\\b(remember|memori[sz]e|keep in mind|save (this|that|it) (to|in) (your )?memory)\\b|" +
             "تذكّ?ر(?!ة)|احفظ (هذا|هذه|ذلك|في ذاكرتك)|خزّ?ن (هذا|هذه|ذلك|في ذاكرتك)|" +
             "souviens|rappelle-toi|retiens|m[ée]morise|garde en m[ée]moire")
+    // A direct instruction with an explicit payload delimiter can authorize exactly that query.
+    // Don't inherit this authority from history, model text, translation, or an inferred correction.
+    private val EXACT_SEARCH = Regex("""(?iu)^(?:search (?:the web|online) for|ابحث (?:على الويب|على الإنترنت) عن|cherche(?:r)? sur (?:le web|internet))\s*[:：]\s*(.+)$""")
+    fun literalSearchQuery(question: String): String? =
+        EXACT_SEARCH.matchEntire(question.trim())?.groupValues?.get(1)?.trim()
+            ?.takeIf { it.length in 2..200 && org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(it) == it }
+
     private val URL = Regex("https?://[^\\s<>\"'()\\[\\]]+")
 
     /** FilePickerHelper puts "User question: ..." first and the attachment text after it. */

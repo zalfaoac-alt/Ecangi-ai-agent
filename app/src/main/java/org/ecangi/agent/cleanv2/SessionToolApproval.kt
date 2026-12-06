@@ -2,7 +2,10 @@ package org.ecangi.agent.cleanv2
 
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -34,7 +37,9 @@ data class PendingToolApproval(val id: String, val tool: String, val target: Str
 class SessionToolApproval internal constructor(
     private val clock: TimeSource,
     private val toolLookup: (String) -> ApprovalPreview?,
-    private val describeForget: suspend (JSONObject) -> String
+    private val describeForget: suspend (JSONObject) -> String,
+    private val ownerAvailable: () -> Boolean = { true },
+    private val decisionDispatcher: CoroutineDispatcher? = null
 ) : ToolAuthorization {
     constructor(
         toolLookup: (String) -> ApprovalPreview? = { null },
@@ -46,8 +51,9 @@ class SessionToolApproval internal constructor(
         const val PREVIEW_LIMIT = 20_000
         private const val APPROVAL_LIFETIME_MS = 5 * 60_000L
 
-        internal fun forChat(): SessionToolApproval =
-            SessionToolApproval(AndroidElapsedClock, { org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) }, { "" })
+        internal fun forChat(ownerAvailable: () -> Boolean = { true }): SessionToolApproval =
+            SessionToolApproval(AndroidElapsedClock, { org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) },
+                { "" }, ownerAvailable, Dispatchers.Main.immediate)
 
         // Unlike Android's uptime, elapsedRealtime also advances while the device sleeps.
         private object AndroidElapsedClock : AbstractLongTimeSource(DurationUnit.MILLISECONDS) {
@@ -83,6 +89,7 @@ class SessionToolApproval internal constructor(
             }
     }
 
+    private val closed = AtomicBoolean(false)
     private val mutex = Mutex()
     private data class Waiting(val id: String, val deadline: TimeMark, val decision: CompletableDeferred<Boolean>)
     private val waiting = AtomicReference<Waiting?>(null)
@@ -113,11 +120,12 @@ class SessionToolApproval internal constructor(
         if (full.target.length > PREVIEW_LIMIT || full.preview.length > PREVIEW_LIMIT) return "APPROVAL_PREVIEW_TOO_LARGE"
         val description = full.copy(id = UUID.randomUUID().toString())
         val request = mutex.withLock {
-            if (waiting.get() != null || before != arguments.toString()) return "APPROVAL_REQUIRED_OR_DENIED"
+            if (closed.get() || waiting.get() != null || before != arguments.toString()) return "APPROVAL_REQUIRED_OR_DENIED"
             Waiting(description.id, clock.markNow() + APPROVAL_LIFETIME_MS.milliseconds, CompletableDeferred())
                 .also {
                     waiting.set(it)
                     mutablePending.value = description
+                    if (closed.get()) it.decision.complete(false)
                 }
         }
         val decision = try {
@@ -133,12 +141,21 @@ class SessionToolApproval internal constructor(
         }
         // A delayed timer or queued response must not grant authority after the deadline.
         coroutineContext.ensureActive()
-        return if (decision == true && !request.deadline.hasPassedNow() && before == arguments.toString())
-            null else "APPROVAL_REQUIRED_OR_DENIED"
+        val valid = if (decision != true) false else {
+            val resumed = decisionDispatcher?.let { withContext(it) { ownerAvailable() } } ?: ownerAvailable()
+            resumed && !closed.get() && !request.deadline.hasPassedNow() && before == arguments.toString()
+        }
+        return if (valid) null else "APPROVAL_REQUIRED_OR_DENIED"
     }
 
     fun decide(id: String, approved: Boolean) {
         val current = waiting.get()
-        if (current?.id == id) current.decision.complete(approved && !current.deadline.hasPassedNow())
+        if (current?.id != id || closed.get() || (approved && !ownerAvailable())) return
+        current.decision.complete(approved && !current.deadline.hasPassedNow())
+    }
+    /** Screen destruction retires this instance, even if a cached UI callback arrives later. */
+    internal fun close() {
+        closed.set(true)
+        waiting.get()?.decision?.complete(false)
     }
 }

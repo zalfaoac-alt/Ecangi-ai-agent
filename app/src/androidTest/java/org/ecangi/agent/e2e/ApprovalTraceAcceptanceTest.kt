@@ -50,7 +50,10 @@ class ApprovalTraceAcceptanceTest : InstrumentationBase() {
 
     @Test fun saveApprovalRemainsPendingWhileStoppedAndIsVisibleOnReturn() = exercise(background = true)
 
-    private fun exercise(background: Boolean) {
+    @Test fun recreatingWithApprovalPendingClosesItWithoutDispatchingTheWrite() =
+        exercise(background = false, recreatePending = true)
+
+    private fun exercise(background: Boolean, recreatePending: Boolean = false) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val filename = "approval-${UUID.randomUUID().toString().take(12)}.txt"
         val output = File(context.filesDir, "agent_outputs/$filename")
@@ -112,6 +115,16 @@ class ApprovalTraceAcceptanceTest : InstrumentationBase() {
             assertTrue("native journal must record waiting before the decision",
                 phases().any { it.phase == LivePhase.WAITING_APPROVAL })
             assertFalse("must not write while waiting", output.exists())
+            if (recreatePending) {
+                compose.activityRule.scenario.recreate()
+                compose.waitUntil(45_000) {
+                    compose.onAllNodes(preview).fetchSemanticsNodes().isEmpty() &&
+                        phases().any { it.phase in setOf(LivePhase.CANCELLED, LivePhase.BLOCKED) }
+                }
+                assertFalse("The retired request must never enter execution", phases().any { it.phase == LivePhase.RUNNING })
+                assertFalse("Recreation must not grant the old approval", output.exists())
+                return
+            }
             compose.onNodeWithText("Deny").performClick()
             val blocked = context.getString(R.string.live_workspace_blocked)
             compose.waitUntil(45_000) { compose.onAllNodesWithText(blocked).fetchSemanticsNodes().isNotEmpty() }

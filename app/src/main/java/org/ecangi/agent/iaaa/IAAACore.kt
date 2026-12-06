@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
 import org.json.JSONObject
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
@@ -259,8 +260,7 @@ class NativeToolOrchestrator(
         return AgentAnswer(kept.text, observations.toList(), rounds + kept.extraRounds)
     }
     private suspend fun executeOne(call: NativeToolCall, policy: RunPolicy): ToolExecutionRecord {
-        val registry = activeModules()
-        val owner = registry?.ownerOfTool(call.name)
+        val registry = activeModules(); val owner = registry?.ownerOfTool(call.name)
         val journal = coroutineContext[LiveExecutionJournal]
         val record = try { executeAuthorizedTool(call, policy, journal) } catch (e: CancellationException) {
             journal?.cancelled(call.id, call.name); throw e
@@ -284,13 +284,13 @@ class NativeToolOrchestrator(
         if (permission == ToolPermission.APPROVAL_REQUIRED && !policy.autoApproves(call.name))
             observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name, false, it) }
         // After reading private material, a derived address or search query could carry that data out.
-        if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name)) observedApproval(call, args, journal)?.let {
+        if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name, args)) observedApproval(call, args, journal)?.let {
             return ToolExecutionRecord(call.id, call.name, false, if (call.name == "read_web_page" && it == "APPROVAL_REQUIRED_OR_DENIED") ActionPolicy.URL_NOT_ALLOWED else it) }
         return try {
-            if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
+            if (activeTools()[call.name] !== tool || permissionFor(call.name) != permission)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
-            journal?.started(call.id, call.name, args); val output = tool.execute(args)
-            ReturnedToolResult.record(call, output)
+            coroutineContext.ensureActive(); journal?.started(call.id, call.name, args); val output = tool.execute(args)
+            coroutineContext.ensureActive(); ReturnedToolResult.record(call, output)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
