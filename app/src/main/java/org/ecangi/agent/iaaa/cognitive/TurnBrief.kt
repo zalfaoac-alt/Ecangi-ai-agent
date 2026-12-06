@@ -88,7 +88,7 @@ object TurnBrief {
         val authority = org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority
         val known = confirmed as? org.ecangi.agent.iaaa.deepmemory.DeepMemory.Confirmed
         // Memory not (fully) read: nothing it may still hold in a cache is used to judge his words.
-        if (known != null && known.outcome != authority.Outcome.FOUND) return emptyList()
+        if (known != null && known.outcome != org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.Outcome.FOUND) return emptyList()
         val res = known?.resolution ?: authority.resolve(confirmed)
         return LocalExtractor.extract(question).mapNotNull { item ->
             val slot = item.slot ?: return@mapNotNull null
