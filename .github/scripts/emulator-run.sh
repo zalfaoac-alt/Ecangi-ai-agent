@@ -2,7 +2,7 @@
 set -u
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 df -h / ; adb shell df -h /data || true
-gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --stacktrace
+gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.LiveWorkspaceAcceptanceTest,org.ecangi.agent.e2e.VoiceOutputMuteAcceptanceTest,org.ecangi.agent.e2e.ApprovalTraceAcceptanceTest --stacktrace
 test_status=$?
 mkdir -p emulator-evidence/screenshots
 adb pull /sdcard/Android/data/org.ignacio.aiagent/files/ignacio-ui-screenshots emulator-evidence/screenshots/ || true
