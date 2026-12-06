@@ -124,8 +124,13 @@ object DeepMemory {
                 val past = if (PhoneCommand.isCommand(question)) emptyList() else pastConversations(sessions, question, previous)
                 val project = runCatching { relevantProject(context, question, previous) }.onFailure { unreadable += "projects" }.getOrNull()
                 // Step 4: notes saved with "remember" are searched every turn, not only once at their first migration.
-                val notes = runCatching { contextNotes(question, memory.recallAll().map { "${it.key}: ${it.value}" }) }
-                    .onFailure { unreadable += "saved notes" }.getOrDefault(emptyList())
+                // C3 provenance: a note is ranked on its own words and shown with its record id and date.
+                val notes = runCatching {
+                    val saved = memory.recallAll()
+                    val byText = saved.associateBy { "${it.key}: ${it.value}" }
+                    contextNotes(question, byText.keys.toList()).map { t -> byText[t]?.let { e ->
+                        "$t [note:${e.id.take(8)} · saved by the owner · ${java.time.Instant.ofEpochMilli(e.timestamp).atZone(java.time.ZoneOffset.UTC).toLocalDate()}]" } ?: t }
+                }.onFailure { unreadable += "saved notes" }.getOrDefault(emptyList())
                 SecureJson.recordsAwaitingOwner().filter { it != "deepmemory/facts.json" }.forEach { unreadable += it }
                 val (outcome, text) = compose(question, all, notes, summary, past, project, health)
                 with(text.ifBlank { statusOnly(outcome, health) })
@@ -164,7 +169,7 @@ object DeepMemory {
         }
         val profile = core.map { KnowledgeAuthority.line(it, it.id in conflictIds) }
         val lines = relevant.distinctBy { it.id }.filter { r -> core.none { it.id == r.id } }.map { KnowledgeAuthority.line(it, it.id in conflictIds) }
-        val shownNotes = notes.filterNot { n -> (profile + lines).any { it.contains(n) } }
+        val shownNotes = notes.filterNot { n -> n.substringBefore(" [note:").let { plain -> (profile + lines).any { it.contains(plain) } } }
         val otherFound = shownNotes.isNotEmpty() || past.isNotEmpty() || project != null || !summary.isNullOrBlank()
         val considered = relevant.distinctBy { it.id }
         val conflicting = considered.any { it.id in conflictIds } || core.any { it.id in conflictIds }
