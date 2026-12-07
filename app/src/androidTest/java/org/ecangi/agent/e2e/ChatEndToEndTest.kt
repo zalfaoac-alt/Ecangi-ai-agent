@@ -60,7 +60,7 @@ class ChatEndToEndTest : InstrumentationBase() {
             EmulatorEvidence.capturePixels("01_question_entered", compose.onRoot().captureToImage().asAndroidBitmap())
         }
         compose.onNodeWithText(question).assertTextContains(question)
-        send.performClick()
+        UiSettle.click(compose, send, "send", expectKeyboard = true)
         EmulatorEvidence.capture("02_request_sent")
     }
 
@@ -443,7 +443,12 @@ class ChatEndToEndTest : InstrumentationBase() {
             compose.waitUntil(45_000) { entered.isCompleted }
             EmulatorEvidence.capture("03_processing_in_progress")
             touches.markSend()
-            compose.onNodeWithContentDescription("Stop response").assertIsDisplayed().performClick()
+            UiSettle.click(
+                compose,
+                compose.onNodeWithContentDescription("Stop response").assertIsDisplayed(),
+                "stop",
+                expectKeyboard = false,
+            )
             awaitText("تم إيقاف الطلب")
             assertTrue("Stop cancellation must reach the waiting provider", lateReply.isCompleted)
             assertTrue("Stop must finish the model call", finished.isCompleted)

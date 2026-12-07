@@ -98,7 +98,12 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
     private fun startSave(touches: ApprovalTouchEvidence? = null) {
         compose.onNodeWithText("Message Eagle...").performTextInput("Save the draft inside Eagle.")
         touches?.markSend()
-        compose.onNodeWithContentDescription("Send").assertIsDisplayed().performClick()
+        UiSettle.click(
+            compose,
+            compose.onNodeWithContentDescription("Send").assertIsDisplayed(),
+            "send",
+            expectKeyboard = true,
+        )
         awaitText("Approve saving a file?")
     }
 

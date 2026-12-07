@@ -86,7 +86,7 @@ class ApprovalTraceAcceptanceTest : InstrumentationBase() {
             compose.activityRule.scenario.onActivity { touches.attach(it.window) }
             compose.onNodeWithText("Message Eagle...").performTextInput(prompt)
             touches.markSend()
-            compose.onNodeWithContentDescription("Send").performClick()
+            UiSettle.click(compose, compose.onNodeWithContentDescription("Send"), "send", expectKeyboard = true)
             if (background) {
                 runBlocking { withTimeout(45_000) { providerEntered.await() } }
                 val scenario = compose.activityRule.scenario
