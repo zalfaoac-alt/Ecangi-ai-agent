@@ -112,7 +112,7 @@ class DeepResearchEngine(
             // A quote that exists is not a learning that is verified: a learning its own quote contradicts is dropped,
             // and one whose wording the quote does not contain is kept only as "the quote says…" (stated = false).
             if (ClaimEvidence.veto(l.text, listOf(quote), listOf(page.text), java.time.Year.now().value) != null) null
-            else l.copy(url = page.url, quote = quote, stated = SemanticSupport.lexicallyStated(l.text, listOf(quote)))
+            else l.copy(url = page.url, quote = quote, stated = SemanticSupport.literallyStated(l.text, listOf(quote)))
         }
         synchronized(learnings) { learnings += verified }
         if (level > 1 && followUps.isNotEmpty() && verified.isNotEmpty()) {

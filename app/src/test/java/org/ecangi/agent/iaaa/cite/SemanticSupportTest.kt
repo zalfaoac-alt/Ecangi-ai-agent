@@ -8,7 +8,7 @@ import org.junit.Test
 
 /** C5 Batch 2, AUD-01 (helper level): deterministic positive support is strict; anything it cannot show goes to assessment. */
 class SemanticSupportTest {
-    private fun stated(claim: String, vararg quotes: String) = SemanticSupport.lexicallyStated(claim, quotes.toList())
+    private fun stated(claim: String, vararg quotes: String) = SemanticSupport.literallyStated(claim, quotes.toList())
 
     @Test fun aSentenceWhoseWordsAreInTheQuoteIsStated() {
         assertTrue(stated("The shipment arrived at Beirut port [1].", "The shipment arrived at Beirut port on schedule."))
@@ -33,12 +33,20 @@ class SemanticSupportTest {
         assertFalse(stated("出口下降了。", "出口下降了，海关说。"))
     }
 
-    @Test fun verdictsAreKeptPerSentenceAndQuotes() {
+    @Test fun reversedRolesPermissionAndNearMissNamesAreNeverStated() {
+        assertFalse("GPT case: supplier/customer reversed", stated("The customer paid the supplier for returned goods.", "The supplier paid the customer for returned goods."))
+        assertFalse("GPT case: permission turned into obligation", stated("The driver shall enter the warehouse.", "The driver can enter the warehouse."))
+        assertFalse("GPT case: contractor confused with contract", stated("The contract requires inspection.", "The contractor requires inspection."))
+        assertTrue("true literal positive kept", stated("The driver can enter the warehouse.", "The driver can enter the warehouse after 6 am."))
+    }
+
+    @Test fun verdictsAreKeptPerSentenceQuotesAndScope() {
         SemanticSupport.clear()
-        assertNull(SemanticSupport.verdict("A b c.", listOf("q")))
-        SemanticSupport.remember("A b c [1].", listOf("q"), SemanticSupport.Verdict.PARTIAL)
-        assertEquals("markers do not change the sentence", SemanticSupport.Verdict.PARTIAL, SemanticSupport.verdict("A b c.", listOf("q")))
-        assertNull("other quotes, other assessment", SemanticSupport.verdict("A b c.", listOf("r")))
+        assertNull(SemanticSupport.verdict("s1", "A b c.", listOf("q")))
+        SemanticSupport.remember("s1", "A b c [1].", listOf("q"), SemanticSupport.Verdict.PARTIAL)
+        assertEquals("markers do not change the sentence", SemanticSupport.Verdict.PARTIAL, SemanticSupport.verdict("s1", "A b c.", listOf("q")))
+        assertNull("other quotes, other assessment", SemanticSupport.verdict("s1", "A b c.", listOf("r")))
+        assertNull("another turn never reuses it", SemanticSupport.verdict("s2", "A b c.", listOf("q")))
         SemanticSupport.clear()
     }
 }

@@ -61,8 +61,8 @@ object CitedAnswerVerifier {
         /** C5.6: years the page declares for itself (publication, revision); self-declared, never proof. */
         fun declaredYears(sourceId: String): List<Int> = emptyList()
 
-        /** C5.4: the semantic assessment of [claim] against [quotes] (SemanticJudge's verdict), or null when none. */
-        fun assessment(claim: String, quotes: List<String>): SemanticSupport.Verdict? = SemanticSupport.verdict(claim, quotes)
+        /** C5.4: the semantic assessment of [claim] against [quotes] in this turn (SemanticJudge), or null when none. */
+        fun assessment(claim: String, quotes: List<String>): SemanticSupport.Verdict? = null
     }
 
     private val MARKER = Regex("\\[(\\d{1,2})]")
@@ -71,6 +71,19 @@ object CitedAnswerVerifier {
     fun quotesOf(result: Result, markers: List<Int>): List<String> = markers.flatMap { n ->
         result.bound[n]?.mapNotNull { it.quote } ?: listOfNotNull(result.validCitations[n]?.quote)
     }
+
+    /** Quotes of this answer that contain a figure of [sentence] (all quotes when none does). */
+    fun related(bound: Map<Int, List<Citation>>, sentence: String): List<String> {
+        val all = bound.values.flatten().mapNotNull { it.quote }.distinct()
+        val figures = NumberTokens.extract(sentence)
+        return all.filter { q -> NumberTokens.extract(q).any { it in figures } }.ifEmpty { all }
+    }
+
+    /** The evidence a segment was (or must be) assessed against: its own quotes, plus related quotes for a derivation. */
+    fun evidenceOf(result: Result, s: Segment): List<String> =
+        if (s.reason == "derivation_not_established" || s.markers.isEmpty())
+            (quotesOf(result, s.markers) + related(result.bound, s.text)).distinct()
+        else quotesOf(result, s.markers)
 
     fun stripMarkers(s: String): String =
         MARKER.replace(DANGLING.replace(PAREN_MARKER.replace(s, ""), "$1"), "")
@@ -84,9 +97,17 @@ object CitedAnswerVerifier {
 
     /** C5.4: the sentence passed every check; it is SUPPORTED only when its quotes are shown to state it. */
     private fun positive(sentence: String, quotes: List<String>, markers: List<Int>, check: QuoteCheck): Segment {
-        if (SemanticSupport.lexicallyStated(sentence, quotes)) return Segment(sentence, Status.SUPPORTED, markers, null, "lexical")
+        if (SemanticSupport.literallyStated(sentence, quotes)) return Segment(sentence, Status.SUPPORTED, markers, null, "literal")
         val v = check.assessment(sentence, quotes) ?: return Segment(sentence, Status.UNVERIFIED, markers, "support_not_established")
         return if (v == SemanticSupport.Verdict.SUPPORTED) Segment(sentence, Status.SUPPORTED, markers, null, "semantic_assessment")
+            else Segment(sentence, Status.UNVERIFIED, markers, SemanticSupport.reasonFor(v))
+    }
+
+    /** C5.5 (Batch 3): a figure found in another quote is derived only if that evidence is shown to state the sentence. */
+    private fun derived(sentence: String, evidence: List<String>, markers: List<Int>, check: QuoteCheck, reason: String): Segment {
+        if (SemanticSupport.literallyStated(sentence, evidence)) return Segment(sentence, Status.DERIVED, markers, reason)
+        val v = check.assessment(sentence, evidence) ?: return Segment(sentence, Status.UNVERIFIED, markers, "derivation_not_established")
+        return if (v == SemanticSupport.Verdict.SUPPORTED) Segment(sentence, Status.DERIVED, markers, reason)
             else Segment(sentence, Status.UNVERIFIED, markers, SemanticSupport.reasonFor(v))
     }
 
@@ -170,11 +191,12 @@ object CitedAnswerVerifier {
                                 positive(sentence, quotes(markers), markers, quoteCheck)
                             // The figure is verbatim in another verified quote of this answer: wrongly numbered,
                             // still backed by evidence, so it counts as derived, not as supported.
-                            else if (numbers.all { it in computed || it in quoted || it in allQuoted ||
-                                    (it in pages && (NumberMatch.isContextFigure(it) || it in days)) })
-                                Segment(sentence, Status.DERIVED, markers,
-                                    if (numbers.all { it in computed || it in quoted || it in allQuoted }) "number_in_other_citation"
-                                    else "figure_outside_quote")
+                            else if (numbers.all { it in computed || it in quoted || it in allQuoted })
+                                derived(sentence, (quotes(markers) + related(bound, sentence)).distinct(), markers, quoteCheck,
+                                    "number_in_other_citation")
+                            // A figure only elsewhere on the page may belong to something else: quote it to use it.
+                            else if (numbers.all { it in computed || it in quoted || it in allQuoted || it in pages })
+                                Segment(sentence, Status.UNVERIFIED, markers, "figure_outside_quote")
                             // C5.4: some figures are backed and some are not: partially supported, still not established.
                             else if (numbers.any { it in quoted || it in computed })
                                 Segment(sentence, Status.UNVERIFIED, markers, "partially_supported")
@@ -183,13 +205,19 @@ object CitedAnswerVerifier {
                     }
                 }
                 mode == Mode.RESEARCH && numbers.isNotEmpty() ->
-                    if (numbers.all { it in computed || NumberMatch.match(it, sentence, allQuoted, 3) != null ||
+                    if (numbers.all { it in computed }) Segment(sentence, Status.DERIVED, markers, "derived_from_cited")
+                    // Batch 3: the same figure in another quote is not a derivation; that quote must state the sentence.
+                    else if (numbers.all { it in computed || NumberMatch.match(it, sentence, allQuoted, 3) != null ||
                             (it in allPages() && (NumberMatch.isYearToken(it) || it in NumberMatch.dateDays(sentence))) })
-                        Segment(sentence, Status.DERIVED, markers, "derived_from_cited")
+                        derived(sentence, related(bound, sentence), markers, quoteCheck, "derived_from_cited")
                     else Segment(sentence, Status.UNVERIFIED, markers, "uncited_number")
-                // C5.4: an uncited research sentence assessed as a specific fact is not established.
-                mode == Mode.RESEARCH && quoteCheck.assessment(sentence, emptyList()) == SemanticSupport.Verdict.FACT ->
-                    Segment(sentence, Status.UNVERIFIED, markers, "uncited_fact")
+                // C5.4 (Batch 3): an uncited research statement is assessed: a specific fact is not established;
+                // analysis, inference and transitions stay as written; without an assessment it is "not_assessed".
+                mode == Mode.RESEARCH && SemanticJudge.candidate(sentence) -> when (quoteCheck.assessment(sentence, emptyList())) {
+                    SemanticSupport.Verdict.ANALYSIS -> Segment(sentence, Status.PLAIN, markers, null)
+                    SemanticSupport.Verdict.FACT -> Segment(sentence, Status.UNVERIFIED, markers, "uncited_fact")
+                    else -> Segment(sentence, Status.UNVERIFIED, markers, "not_assessed")
+                }
                 else -> Segment(sentence, Status.PLAIN, markers, null)
             }
         }

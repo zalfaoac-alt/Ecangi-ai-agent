@@ -17,6 +17,7 @@ internal object AnswerVerification {
         val computed = records.filter { it.name == "arithmetic" && it.success }
             .mapNotNull { runCatching { JSONObject(it.output).get("result").toString() }.getOrNull() }
             .toSet()
+        val scope = SemanticJudge.scopeOf(records)
         val checker = SourceSupportChecker()
         // C5.6: the dates a page declares for itself (read_web_page "page"), by sourceId; self-declared, not proof.
         val declared = records.filter { it.success && it.name == "read_web_page" }.mapNotNull { r ->
@@ -56,6 +57,9 @@ internal object AnswerVerification {
             override fun pageText(sourceId: String): String = sources[sourceId].orEmpty()
 
             override fun declaredYears(sourceId: String): List<Int> = declared[sourceId].orEmpty()
+
+            // C5.4: verdicts of this turn only (scope = the turn's own tool records).
+            override fun assessment(claim: String, quotes: List<String>) = SemanticSupport.verdict(scope, claim, quotes)
         }
         return if (text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER)
             ChatAnswerAssembler.Outcome.Legacy(text)

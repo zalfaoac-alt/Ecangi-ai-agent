@@ -51,7 +51,7 @@ class C5AcceptanceMatrixTest {
         val first = (AnswerVerification.assemble(raw.toString(), records, pages) as ChatAnswerAssembler.Outcome.Verified).result
         val items = SemanticJudge.pending(first)
         val reply = kotlinx.coroutines.runBlocking { provider.complete(JSONArray(), JSONArray(), "none").content }
-        SemanticJudge.parse(reply, items).forEach { (item, v) -> SemanticSupport.remember(item.claim, item.quotes, v) }
+        SemanticJudge.parse(reply, items).forEach { (item, v) -> SemanticSupport.remember(SemanticJudge.scopeOf(records), item.claim, item.quotes, v) }
         return (AnswerVerification.assemble(raw.toString(), records, pages) as ChatAnswerAssembler.Outcome.Verified).result.segments
             .also { SemanticSupport.clear() }
     }
