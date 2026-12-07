@@ -5,6 +5,7 @@ import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.deepmemory.FactStore
 import org.ecangi.agent.iaaa.research.DeepResearchEngine
 import org.ecangi.agent.iaaa.research.DeepResearchPrompts
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Status as S
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -22,7 +23,7 @@ import java.nio.file.Files
  * [routing] ResearchNeed/EvidenceScope; [prompt] DeepResearchPrompts construction (not a provider transport capture).
  */
 class C5AcceptanceMatrixTest {
-    private val S = CitedAnswerVerifier.Status
+
 
     private fun verify(answer: String, pages: Map<String, String>, vararg cites: Triple<Int, String, String>): List<CitedAnswerVerifier.Segment> {
         val raw = JSONObject().put("mode", "research").put("answer", answer)
