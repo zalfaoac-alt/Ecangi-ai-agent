@@ -36,7 +36,7 @@ class RunPolicy(prompt: String) {
      * other payload, or any doubt, goes to the approval dialog, where he sees the exact key and value.
      */
     fun autoApproves(name: String, arguments: JSONObject = JSONObject()): Boolean =
-        name == "remember" && !untrusted && ActionPolicy.ownPayload(question, arguments)
+        name == "remember" && askedToRemember && !untrusted && ActionPolicy.ownPayload(question, arguments)
 
     fun searchNeedsApproval(name: String): Boolean = name == "web_search" && privateData
 
