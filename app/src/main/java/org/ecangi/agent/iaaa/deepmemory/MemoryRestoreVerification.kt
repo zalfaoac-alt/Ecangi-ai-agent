@@ -31,6 +31,7 @@ internal object MemoryRestoreVerification {
         .digest(parts.joinToString("\u0001") { it.toString() }.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     private fun factContent(f: FactStore.Fact) = h(f.text, f.kind, f.updated, f.trashed, f.status)
     private fun governed(f: FactStore.Fact) = h(f.source, f.origin, f.sensitive, f.slot, f.contradicts)   // C4: metadata, not text alone
+    private fun versions(f: FactStore.Fact) = f.history.map { h(it.text, it.at) }   // timestamped correction history
     private fun factText(t: String) = h(TextIndex.normalize(t).trim())
     private fun projectContent(p: ProjectStore.Project) = h(p.name, p.objective, p.state, p.stage, p.status, p.updated)
     private fun entryContent(e: ProjectStore.Entry) = h(e.kind, e.text, e.at, e.due, e.state)
@@ -49,7 +50,6 @@ internal object MemoryRestoreVerification {
         fun has(k: String, id: String) = map(k).has(id)
         fun get(k: String, id: String): String? = map(k).optString(id).takeIf { map(k).has(id) }
         fun encode(): String = o.toString()
-
         companion object {
             fun capture(a: Actual): Baseline {
                 val o = JSONObject()
@@ -58,6 +58,7 @@ internal object MemoryRestoreVerification {
                 val facts = a.facts.all(includeTrashed = true)
                 put("facts", facts.asSequence().map { it.id to (factContent(it) + ":" + it.updated) })
                 put("factTexts", facts.asSequence().map { factText(it.text) to "1" })
+                put("factMeta", facts.asSequence().map { it.id to (listOf(governed(it)) + versions(it)).joinToString(",") })   // C4
                 put("summaries", a.summaries.keys().asSequence().map { k -> val s = a.summaries.getJSONObject(k)
                     k to (s.optInt("covered").toString() + ":" + h(s.optString("text"))) })
                 put("sessions", a.sessions.asSequence().map { it.id to h(it.title) })
@@ -75,19 +76,16 @@ internal object MemoryRestoreVerification {
                 }
                 return Baseline(o)
             }
-
             fun write(file: File, b: Baseline) {
                 val tmp = File(file.path + ".tmp")
                 java.io.FileOutputStream(tmp).use { it.write(SecureJson.encode(b.encode())); it.fd.sync() }
                 java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
                     java.nio.file.StandardCopyOption.ATOMIC_MOVE)
             }
-
             /** null = none (an older checkpoint): verification then falls back to presence only, and says so. */
             fun read(file: File): Baseline? = if (!file.isFile) null else Baseline(JSONObject(SecureJson.decode(file.readBytes())))
         }
     }
-
     fun verify(input: MemoryRestoreInput, a: Actual, b: Baseline?): Result {
         if (b == null) {
             val missing = missing(input, a)
@@ -112,9 +110,11 @@ internal object MemoryRestoreVerification {
                         if (final != null && final.text == f.text && final.kind == f.kind && final.updated == f.updated && final.status == f.status &&
                             final.trashed == f.trashed && governed(final) == governed(f) && final.history.map { it.text }
                             .containsAll(f.history.filterNot { SecretFilter.isSecret(it.text) }.map { it.text })) restored++ else miss("facts")
+                    // C4: a kept record's governance and timestamped history are unchanged too (pre-C4 checkpoints: as before).
                     else -> if (final != null && factContent(final) == before.substringBeforeLast(':') &&
-                        (TextIndex.normalize(final.text).trim() == TextIndex.normalize(f.text).trim() || final.history.any { it.text == f.text })) preserved++
-                        else miss("facts")
+                        (TextIndex.normalize(final.text).trim() == TextIndex.normalize(f.text).trim() || final.history.any { it.text == f.text }) &&
+                        b.get("factMeta", f.id)?.split(',')?.let { m -> m[0] == governed(final) && versions(final).containsAll(m.drop(1)) } != false)
+                        preserved++ else miss("facts")
                 }
             }
         }

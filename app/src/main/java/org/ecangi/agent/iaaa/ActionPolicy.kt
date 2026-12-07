@@ -137,7 +137,9 @@ object ActionPolicy {
     }
 
     private val CLAUSE_BREAK = Regex("[,;.!?؟،؛]+(?=\\s|$)")
-    private val CONJUNCTIONS = setOf("and", "but", "or", "و", "او", "لكن", "بس", "et", "mais", "ou", "y", "pero", "und", "aber",
+    // Only conjunctions joining independent statements split clauses. A disjunction ("or", "أو", "ou", "oder"…) is an
+    // alternative, not two facts: it stays a word of the clause, so "blue or green" is never saved as "blue".
+    private val CONJUNCTIONS = setOf("and", "but", "و", "لكن", "بس", "et", "mais", "y", "pero", "und", "aber",
         "e", "ma", "и", "но", "ve", "ama", "और", "لیکن")
 
     private const val NOT = "¬"
@@ -151,8 +153,15 @@ object ActionPolicy {
      *  Single characters and digits count. Unspaced scripts (Chinese, Japanese) form whole-run words: they can only match
      *  identically, so any difference falls back to explicit approval. */
     private fun words(text: String): List<String> =
-        WORD.findAll(text.lowercase().replace(DIACRITICS, "").map(::asciiDigit).joinToString(""))
+        WORD.findAll(signed(text.lowercase().replace(DIACRITICS, "").map(::asciiDigit).joinToString("")))
             .map { m -> arabicSpelling(m.value).let { if (it in NEGATION_WORDS) NOT else it } }.toList()
+
+    /** A sign written before a number is part of its value: -5 and +5 become the words "minus 5" and "plus 5", so a
+     *  changed or dropped sign is a changed word. A hyphen between digits or letters (9-5, 2026-12-07) is not a sign. */
+    private fun signed(text: String): String =
+        SIGN.replace(text) { m -> if (m.value == "+") " plus " else " minus " }
+
+    private val SIGN = Regex("(?<![\\p{L}\\p{N}])[-+\u2212](?=\\d)")
 
     private fun asciiDigit(c: Char): Char = if (Character.isDigit(c)) '0' + Character.digit(c, 10) else c
 
@@ -174,7 +183,7 @@ object ActionPolicy {
 
     /** Lower-cased letters and digits only (no spaces or punctuation), digits as ASCII. */
     private fun compact(text: String): String =
-        text.lowercase().replace(DIACRITICS, "").filter { it.isLetterOrDigit() }.map(::asciiDigit).joinToString("")
+        signed(text.lowercase().replace(DIACRITICS, "").map(::asciiDigit).joinToString("")).filter { it.isLetterOrDigit() }
 
     private fun arabicSpelling(w: String): String {
         if (!w.all(::arabic)) return w

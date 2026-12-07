@@ -39,6 +39,21 @@ class SemanticAuthorizationTest {
         assertFalse("a clause cut in half", silent("Remember my car is dark blue and my bike is red", "car", "my car is blue"))
     }
 
+    @Test fun aNumericalSignIsPartOfTheValue() {
+        assertFalse(silent("Remember my balance is -5 USD", "balance", "my balance is +5 USD"))
+        assertFalse("sign dropped", silent("Remember my balance is -5 USD", "balance", "my balance is 5 USD"))
+        assertFalse("sign added", silent("Remember my balance is 5 USD", "balance", "my balance is -5 USD"))
+        assertTrue(silent("Remember my balance is -5 USD", "balance", "my balance is -5 USD"))
+        assertTrue("a date's hyphens are not signs", silent("Remember the meeting is on 2026-12-07", "meeting", "meeting on 2026-12-07"))
+    }
+
+    @Test fun anAlternativeIsNotAConfirmedStatement() {
+        assertFalse(silent("Remember my car is blue or green", "car", "my car is blue"))
+        assertFalse("ar", silent("تذكر أن سيارتي زرقاء أو خضراء", "سيارتي", "سيارتي زرقاء"))
+        assertFalse("fr", silent("Retiens que ma voiture est bleue ou verte", "voiture", "ma voiture est bleue"))
+        assertTrue(silent("Remember my car is blue or green", "car", "my car is blue or green"))
+    }
+
     @Test fun aNegationStillBlocksSilentSaving() {
         assertFalse(silent("Remember that my car is not blue", "car", "my car is blue"))
     }

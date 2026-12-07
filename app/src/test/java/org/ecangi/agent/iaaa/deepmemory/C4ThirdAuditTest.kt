@@ -196,4 +196,27 @@ class C4ThirdAuditTest {
         }
         assertNull(restoring.explicit)
     }
+
+    @Test fun aKeptLocalRecordMustKeepItsGovernanceAndHistory() {
+        val local = FactStore.Fact("f1", "Lives in Jounieh", FactStore.Kind.FACT, 1, 10, source = "owner", status = C,
+            sensitive = false, slot = "city", origin = "", history = listOf(FactStore.Version("Lives in Beirut", 4)))
+        val older = local.copy(text = "Lives in Beirut", updated = 4, history = emptyList())   // the backup's older version
+        val backup = JSONArray().put(FactStore.encode(older))
+        val empty = SovereignMemory.Snapshot(emptyList(), emptyList())
+        val restoring = MemoryRestoreInput(backup, JSONObject(), emptyList(), JSONArray())
+        val here = FactStore(File(dir, "here/facts.json")).also { it.mergeFrom(JSONArray().put(FactStore.encode(local))) }
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual(here, empty))
+        here.mergeFrom(backup)
+        assertEquals("kept as it was: verified", emptyList<String>(), MemoryRestoreVerification.verify(restoring, actual(here, empty), baseline).missing)
+        // Same text, kind, time and status, but a mandatory governance field or his dated history changed: not accepted.
+        listOf(local.copy(source = "model"), local.copy(origin = "note:n9"), local.copy(slot = ""), local.copy(sensitive = true),
+            local.copy(contradicts = "f9"), local.copy(history = emptyList()), local.copy(history = listOf(FactStore.Version("Lives in Beirut", 3))))
+            .forEachIndexed { i, wrong ->
+                val faulty = FactStore(File(dir, "kept$i/facts.json")).also { it.mergeFrom(JSONArray().put(FactStore.encode(wrong))) }
+                assertFalse("field $i", MemoryRestoreVerification.verify(restoring, actual(faulty, empty), baseline).missing.isEmpty())
+            }
+        // A checkpoint written before C4 (no governance digests) is still verified as before.
+        val legacy = MemoryRestoreVerification.Baseline(JSONObject(baseline.encode()).apply { remove("factMeta") })
+        assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(restoring, actual(here, empty), legacy).missing)
+    }
 }
