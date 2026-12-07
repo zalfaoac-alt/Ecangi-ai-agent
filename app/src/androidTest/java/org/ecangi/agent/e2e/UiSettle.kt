@@ -49,7 +49,7 @@ internal object UiSettle {
     }
 
     fun click(compose: AndroidComposeTestRule<*, *>, node: SemanticsNodeInteraction, name: String,
-              stableFrames: Int = 3, maxFrames: Int = 120, maxImeFrames: Int = 150) {
+              expectKeyboard: Boolean? = null, stableFrames: Int = 3, maxFrames: Int = 120, maxImeFrames: Int = 150) {
         var last = sample(compose, node)
         val first = last
         var stable = 0
@@ -61,9 +61,13 @@ internal object UiSettle {
             compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
                 .any { it.config.getOrNull(SemanticsProperties.Focused) == true }
         }.getOrDefault(false)
+        // Send: the focused editor has requested the keyboard, so wait until it is shown.
+        // Stop: Send has just hidden the keyboard (button 884 -> 1830 in run 47871294215), so wait until hidden.
         var imeFrames = 0
-        if (enabled && editorFocused) while (last.second < 100_000) {
-            check(imeFrames++ < maxImeFrames) { "$name: focused editor but the soft keyboard never appeared; last=$last" }
+        val wantShown = expectKeyboard == true && editorFocused
+        val wantHidden = expectKeyboard == false
+        if (enabled && (wantShown || wantHidden)) while ((last.second >= 100_000) != wantShown) {
+            check(imeFrames++ < maxImeFrames) { "$name: keyboard never reached shown=$wantShown; last=$last" }
             nextRealFrame()
             last = sample(compose, node)
         }
@@ -76,6 +80,6 @@ internal object UiSettle {
         }
         node.performClick()
         val after = runCatching { sample(compose, node) }.getOrNull()
-        android.util.Log.i("EagleClickSettle", "name=$name settle=$enabled focused=$editorFocused imeFrames=$imeFrames frames=$frames first=$first clicked=$last after=$after")
+        android.util.Log.i("EagleClickSettle", "name=$name settle=$enabled expect=$expectKeyboard focused=$editorFocused imeFrames=$imeFrames frames=$frames first=$first clicked=$last after=$after")
     }
 }

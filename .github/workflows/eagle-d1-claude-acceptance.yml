@@ -1,7 +1,7 @@
-name: D1 Experiment 2 IME-await before Send vs control
+name: D1 Experiment 2b keyboard-state sync before Send and Stop vs control
 on:
   push:
-    branches: ["diagnostics/d1-claude-exp2-ime-await"]
+    branches: ["diagnostics/d1-claude-exp2b-ime-await"]
 permissions:
   contents: read
 jobs:
@@ -85,7 +85,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: d1-exp2-${{ matrix.role }}
+          name: d1-exp2b-${{ matrix.role }}
           if-no-files-found: error
           path: |
             probe-identity.txt
