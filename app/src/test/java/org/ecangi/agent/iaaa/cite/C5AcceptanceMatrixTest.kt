@@ -49,7 +49,7 @@ class C5AcceptanceMatrixTest {
         // AnswerVerification reads sources from the map given to assemble; the judge rebuilds them from records, so it
         // is given the same verification directly through its pending items.
         val first = (AnswerVerification.assemble(raw.toString(), records, pages) as ChatAnswerAssembler.Outcome.Verified).result
-        val items = SemanticJudge.pending(first)
+        val items = SemanticJudge.pending(first, SemanticJudge.scopeOf(records))
         val reply = kotlinx.coroutines.runBlocking { provider.complete(JSONArray(), JSONArray(), "none").content }
         SemanticJudge.parse(reply, items).forEach { (item, v) -> SemanticSupport.remember(SemanticJudge.scopeOf(records), item.claim, item.quotes, v) }
         return (AnswerVerification.assemble(raw.toString(), records, pages) as ChatAnswerAssembler.Outcome.Verified).result.segments
