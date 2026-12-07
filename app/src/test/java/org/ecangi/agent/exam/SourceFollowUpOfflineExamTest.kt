@@ -14,6 +14,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
+import org.ecangi.agent.iaaa.cite.assessAllAsStated
 
 class SourceFollowUpOfflineExamTest {
     private class Script(private val answer: String) : LLMProvider {
@@ -76,6 +77,7 @@ class SourceFollowUpOfflineExamTest {
         .put("citations", JSONArray().put(JSONObject().put("n", 1).put("sourceId", sourceId).put("quote", quote))).toString()
 
     @Test fun reliabilityReportsSavedMixedEvidenceWithoutInventingANewCitation() {
+        assessAllAsStated(research, listOf(page))   // C5 Batch 2: the assessment of a real turn (scripted: the model agrees)
         val earlier = ChatTurn.reply(AgentAnswer(research, listOf(page), 1), AnswerSourceFlow(), { error(it) }).message
         val result = requireNotNull(ChatTurn.savedProvenance(question, listOf(earlier)))
         val answer = JSONObject(result.text).getString("answer")
@@ -106,6 +108,7 @@ class SourceFollowUpOfflineExamTest {
     }
 
     @Test fun telemetryKeepsWeakResearchAndDoesNotInferResearchFromModelFormatting() {
+        assessAllAsStated(research, listOf(page))   // C5 Batch 2: the assessment of a real turn (scripted: the model agrees)
         assertEquals(0.5, requireNotNull(ChatTurn.observedResearchShare(AgentAnswer(research, listOf(page), 1), "What is the population today?")), 0.0)
         val attempts = listOf(ToolExecutionRecord("p2", "read_web_page", false, "TIMEOUT"))
         assertEquals(0.0, requireNotNull(ChatTurn.observedResearchShare(AgentAnswer(research, attempts, 1), "What is the population today?")), 0.0)

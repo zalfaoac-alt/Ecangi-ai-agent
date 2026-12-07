@@ -6,7 +6,8 @@ import org.junit.Test
 class CitedExportTest {
     private val id = "11111111-1111-4111-8111-111111111111"
     private val quote = "As of 2025, Greater Beirut has a population of 2.4 million."
-    private val check = CitedAnswerVerifier.QuoteCheck { _, q -> if (q == quote) null else "no_matching_quote" }
+    // C5 Batch 2: this test is about export/annotation; the semantic assessment is stated explicitly (scripted).
+    private val check = CitedAnswerVerifier.QuoteCheck { _, q -> if (q == quote) null else "no_matching_quote" }.withAssessment()
 
     @Test fun exportListsStatusesAndLedgerUrlsOnly() {
         val r = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,

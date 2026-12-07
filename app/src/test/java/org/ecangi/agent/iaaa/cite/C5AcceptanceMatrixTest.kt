@@ -137,10 +137,8 @@ class C5AcceptanceMatrixTest {
         val pages = mapOf("a" to "The statistics agency estimates growth at 3.1 percent for 2024.",
             "b" to "The finance ministry puts growth at 2.7 percent for 2024 in its report.")
         val sentence = "The agency puts growth at 3.1 percent [1], the ministry at 2.7 percent [2]."
-        // Batch 2: a paraphrase is not supported until assessed; with the assessment it is.
-        assertEquals("support_not_established", verify(sentence, pages,
-            Triple(1, "a", pages.getValue("a")), Triple(2, "b", pages.getValue("b"))).single().reason)
-        val both = assessed(sentence, pages, Triple(1, "a", pages.getValue("a")), Triple(2, "b", pages.getValue("b")))
+        // Each value is cited to its own source; every word of the sentence is in its two quotes (lexical support).
+        val both = verify(sentence, pages, Triple(1, "a", pages.getValue("a")), Triple(2, "b", pages.getValue("b")))
         assertEquals(S.SUPPORTED, both.single().status)
         val wrong = verify("Growth was 3.1 percent in 2024 [1].", pages, Triple(1, "b", pages.getValue("b"))).single()
         assertEquals(S.UNVERIFIED, wrong.status)

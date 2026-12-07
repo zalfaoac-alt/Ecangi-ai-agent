@@ -9,7 +9,8 @@ import org.junit.Test
 class AnswerAnnotatorTest {
     private val id = "11111111-1111-4111-8111-111111111111"
     private val quote = "The first independent report records 500 units in its verified sample."
-    private val check = CitedAnswerVerifier.QuoteCheck { _, q -> if (q == quote) null else "no_matching_quote" }
+    // C5 Batch 2: this test is about export/annotation; the semantic assessment is stated explicitly (scripted).
+    private val check = CitedAnswerVerifier.QuoteCheck { _, q -> if (q == quote) null else "no_matching_quote" }.withAssessment()
     private val U = MarkdownLite.FLAG_UNVERIFIED
     private val D = MarkdownLite.FLAG_DERIVED
 

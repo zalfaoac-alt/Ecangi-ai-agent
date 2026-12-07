@@ -11,14 +11,16 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.ecangi.agent.iaaa.cite.assessAllAsStated
 
 class ChatTurnTest {
     private val id = "11111111-1111-4111-8111-111111111111"
     private val quote = "The first independent report records 500 units in its verified sample."
     private val readRecord = ToolExecutionRecord("r1", "read_web_page", true, JSONObject()
         .put("success", true).put("sourceId", id).put("text", "Intro. $quote End.").toString())
+    // C5 Batch 2: as in a real turn, the semantic assessment runs before the reply (scripted: the model agrees).
     private fun reply(text: String, records: List<ToolExecutionRecord> = emptyList()) =
-        ChatTurn.reply(AgentAnswer(text, records, 1), AnswerSourceFlow(), { code -> "FAILED:$code" })
+        assessAllAsStated(text, records).let { ChatTurn.reply(AgentAnswer(text, records, 1), AnswerSourceFlow(), { code -> "FAILED:$code" }) }
 
     @Test fun historyIncludesDateAndOnlyVerifiedEvidenceWithKnownUrl() {
         val r = reply("""{"mode":"research","answer":"The report counts 500 units [1]. Another says 900 units [2].","citations":[{"n":1,"sourceId":"$id","quote":"$quote"},{"n":2,"sourceId":"$id","quote":"Invented unsupported quotation about 900 units."}]}""", listOf(readRecord))
@@ -152,6 +154,7 @@ class ChatTurnTest {
         val records = listOf(readRecord)
         val expected = org.ecangi.agent.iaaa.RevisionRound.request(reply(envelope, records).cited!!)
         assertNotNull(expected)
+        assessAllAsStated(envelope, records)
         val revision = ChatTurn.review(envelope, records)
         // Same verification as the reply; the revision may only add the list of pages read after it.
         assertTrue(revision!!.startsWith(expected!!))
@@ -162,6 +165,7 @@ class ChatTurnTest {
 
     @Test fun reviewerAcceptsCurrentVerbatimEvidenceButNotMissingPage() {
         val envelope = """{"mode":"research","answer":"The report counts 500 units [1].","citations":[{"n":1,"sourceId":"$id","quote":"$quote"}]}"""
+        assessAllAsStated(envelope, listOf(readRecord))
         assertNull(ChatTurn.review(envelope, listOf(readRecord)))
         assertNotNull(ChatTurn.review(envelope, emptyList()))
     }
@@ -194,7 +198,8 @@ class ChatTurnTest {
         val raw = "The area is 500 [1]."
         val r = ChatTurn.reply(AgentAnswer(raw, emptyList(), 2), AnswerSourceFlow(),
             { code -> "FAILED:$code" }, question = "Quelle est la superficie ?")
-        assertEquals("The area is 500.", r.message.content)
+        // C5 Batch 2 (AUD-05): the saved, copied and spoken text keeps the label of an unverified sentence.
+        assertEquals("The area is 500. (non vérifié)", r.message.content)
         assertNull(r.message.rawReply)
         assertNull(r.message.unverifiedLabel)
         assertEquals(CitedAnswerVerifier.Mode.RESEARCH, r.cited!!.mode)

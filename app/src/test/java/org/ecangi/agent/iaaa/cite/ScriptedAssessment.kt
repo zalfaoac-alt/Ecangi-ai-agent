@@ -19,3 +19,22 @@ internal fun CitedAnswerVerifier.QuoteCheck.withAssessment(
         override fun assessment(claim: String, quotes: List<String>) = verdict
     }
 }
+
+/**
+ * Test support (C5 Batch 2): runs the production SemanticJudge on [text] with a scripted provider that answers
+ * "supported" for every cited sentence still needing an assessment and "analysis" for uncited prose, as a model that
+ * agrees would. Used by tests of other layers (reply, history, review, telemetry) that predate positive support.
+ */
+internal fun assessAllAsStated(text: String, records: List<org.ecangi.agent.iaaa.ToolExecutionRecord>): Int =
+    kotlinx.coroutines.runBlocking {
+        SemanticJudge.assess(object : org.ecangi.agent.iaaa.LLMProvider {
+            override suspend fun complete(messages: org.json.JSONArray, tools: org.json.JSONArray, toolChoice: String): org.ecangi.agent.iaaa.ModelTurn {
+                val prompt = messages.getJSONObject(messages.length() - 1).getString("content")
+                val items = Regex("\\[(\\d+)] SENTENCE: .*\\n(\\s+(WITHOUT evidence|EVIDENCE))").findAll(prompt).map {
+                    org.json.JSONObject().put("i", it.groupValues[1].toInt())
+                        .put("verdict", if (it.groupValues[3] == "WITHOUT evidence") "analysis" else "supported")
+                }.toList()
+                return org.ecangi.agent.iaaa.ModelTurn(org.json.JSONObject().put("items", org.json.JSONArray(items)).toString())
+            }
+        }, text, records)
+    }
