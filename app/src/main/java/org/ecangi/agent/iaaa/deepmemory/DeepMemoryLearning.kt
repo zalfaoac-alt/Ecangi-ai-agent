@@ -39,7 +39,7 @@ internal suspend fun DeepMemory.extract(context: Context, question: String, repl
 }
 
 
-fun DeepMemory.summaryPlan(conversation: List<ChatMessage>, question: String, reply: String, store: SessionSummaries): SummaryPlan? {
+fun DeepMemory.summaryPlan(conversation: List<ChatMessage>, question: String, reply: String, store: SessionSummaries): DeepMemory.SummaryPlan? {
     val all = conversation.map { it.role to it.content } + listOf("user" to question, "assistant" to reply)
     if (conversation.isEmpty() || all.size <= RECENT) return null
     val older = all.dropLast(RECENT)
