@@ -98,7 +98,8 @@ class C4GovernanceTest {
         val store = MemoryStore(File(dir, "old.json"))
         store.save(listOf(SovereignMemory.Entry("o1", "bank", secret, 1)))
         val out = RecallNativeTool(SovereignMemory(store)).execute(JSONObject())
-        assertFalse(out.contains("Hunter2xyz")); assertTrue(out.contains("•••"))
+        assertFalse(out.contains("Hunter2xyz"))
+        assertTrue(JSONObject(out).getJSONArray("entries").getJSONObject(0).getString("value").contains("•••"))
         // Summaries written by the model are masked before they are kept.
         val summaries = SessionSummaries(File(dir, "summaries.json"))
         summaries.put("k", 2, "He shared $secret during the chat")
@@ -138,7 +139,7 @@ class C4GovernanceTest {
     }
 
     @Test fun originsArePreservedThroughStorageBackupAndLinking() {
-        DeviceKey.override = { javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey() }
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); DeviceKey.override = { key }
         try {
             val store = FactStore(File(dir, "f.json"))
             val f = store.add("city: Beirut", FactStore.Kind.FACT, source = "notes", status = FactStore.Status.CONFIRMED, origin = "note:n1")!!
@@ -174,7 +175,7 @@ class C4GovernanceTest {
     }
 
     @Test fun modelExtractionNeverGainsOwnerConfirmedAuthority() {
-        DeviceKey.override = { javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey() }
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); DeviceKey.override = { key }
         try {
             val store = FactStore(File(dir, "x.json"))
             FactExtractor.apply(store, FactExtractor.parse("""{"memory":[{"op":"add","text":"lives in Lyon","kind":"fact"}]}""", emptySet()))

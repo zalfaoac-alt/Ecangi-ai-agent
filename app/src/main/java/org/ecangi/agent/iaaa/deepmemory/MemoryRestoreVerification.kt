@@ -166,7 +166,7 @@ internal object MemoryRestoreVerification {
                 val here = a.notes ?: error("notes unreadable")
                 val now = (here.active.map { it to "a" } + here.trash.map { it to "t" }).associate { (e, w) -> e.id to (w + noteContent(e)) }
                 (notes.active.map { it to "a" } + notes.trash.map { it to "t" }).forEach { (e, w) ->
-                    if (SecretFilter.isSecret(e.key + "\n" + e.value)) { excluded++; return@forEach }   // C4: never imported
+                    if (org.ecangi.agent.iaaa.SovereignMemory.holdsSecret(e)) { excluded++; return@forEach }   // C4: never imported
                     val before = b.get("notes", e.id)
                     if (before == null) { if (now[e.id] == w + noteContent(e)) restored++ else miss("explicit notes") }
                     else if (now[e.id] == before) preserved++ else miss("explicit notes")

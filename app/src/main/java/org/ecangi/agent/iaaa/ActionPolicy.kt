@@ -99,8 +99,9 @@ object ActionPolicy {
         val value = arguments.optString("value", "").trim()
         if (key.isEmpty() || key.length > 60 || value.isEmpty() || '\n' in key || arguments.length() > 2) return false
         val said = unquoted(question)
-        val asked = org.ecangi.agent.iaaa.deepmemory.TextIndex.tokens(said)
-        val words = org.ecangi.agent.iaaa.deepmemory.TextIndex.tokens(value).filter { it !in FRAMING }
+        // Negation words are compared separately below (his negation kept, none added), so their spelling may vary.
+        val asked = org.ecangi.agent.iaaa.deepmemory.TextIndex.tokens(said).filter { it !in NEGATION_WORDS }
+        val words = org.ecangi.agent.iaaa.deepmemory.TextIndex.tokens(value).filter { it !in FRAMING && it !in NEGATION_WORDS }
         if (words.isEmpty()) return false
         var at = 0
         for (w in words) {
@@ -113,6 +114,8 @@ object ActionPolicy {
     }
 
     private val NEGATION = Regex("""(?iu)(?<!\p{L})(?:not|no|never|don'?t|doesn'?t|isn'?t|won'?t|can'?t|لا|لم|لن|ليس|ليست|ما|مش|مو|ne|pas|jamais|aucun)(?!\p{L})|n't""")
+    private val NEGATION_WORDS = setOf("not", "no", "never", "don", "doesn", "isn", "won", "can", "t", "لا", "لم", "لن", "ليس",
+        "ليست", "مش", "مو", "ne", "pas", "jamais", "aucun")
     private val LABELS = setOf("note", "notes", "fact", "info", "detail", "reminder", "preference", "ملاحظة", "معلومة", "تذكير", "تفضيل",
         "rappel", "info", "préférence")
     private val FRAMING = setOf("owner", "owners", "user", "users", "his", "her", "their", "my", "your", "name", "named",
