@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -18,6 +19,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -57,7 +60,12 @@ internal fun ComposerActionDock(
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("eagle-composer-dock")
         .background(Brush.verticalGradient(listOf(EaglePalette.Raised, EaglePalette.Panel)), shape)
         .border(1.dp, EaglePalette.Outline, shape).padding(4.dp)) {
-        val width = (maxWidth / 5).coerceAtLeast(56.dp)
+        // Equal dp widths can each round up and wrap the fifth action despite ample room.
+        // Use the actual measured pixels on wide landscape layouts; narrow layouts still wrap.
+        val canFitLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+            maxWidth >= 280.dp
+        val width = if (canFitLandscape) with(LocalDensity.current) { (constraints.maxWidth / 5).toDp() }
+            else (maxWidth / 5).coerceAtLeast(56.dp)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
             verticalArrangement = Arrangement.Center) {
             DockMuteAction(width, actions.outputMuted, actions.mute)

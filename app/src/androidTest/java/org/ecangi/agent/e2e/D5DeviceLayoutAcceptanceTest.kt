@@ -88,13 +88,23 @@ class D5DeviceLayoutAcceptanceTest : InstrumentationBase() {
                             val cardVisible = button.getBoundsInRoot()
                             val titleFull = title.getUnclippedBoundsInRoot()
                             val titleVisible = title.getBoundsInRoot()
-                            val overflow = textLayouts.single().hasVisualOverflow
+                            val layout = textLayouts.single()
+                            val lastOffset = layout.layoutInput.text.length - 1
+                            val lastGlyph = layout.getBoundingBox(lastOffset)
+                            val textFits = !layout.didOverflowHeight &&
+                                layout.getLineEnd(layout.lineCount - 1, visibleEnd = true) == lastOffset + 1 &&
+                                lastGlyph.bottom <= layout.size.height + 1f &&
+                                (0 until layout.lineCount).all { line ->
+                                    !layout.isLineEllipsized(line) && layout.getLineLeft(line) >= -1f &&
+                                        layout.getLineRight(line) <= layout.size.width + 1f
+                                }
                             val sample = "$locale $suffix ${configuration.screenWidthDp}x${configuration.screenHeightDp}dp " +
                                 "font=${configuration.fontScale} $name viewport=$viewport " +
-                                "cardFull=$cardFull cardVisible=$cardVisible titleFull=$titleFull titleVisible=$titleVisible overflow=$overflow"
+                                "cardFull=$cardFull cardVisible=$cardVisible titleFull=$titleFull titleVisible=$titleVisible textFits=$textFits rawOverflow=${layout.hasVisualOverflow} " +
+                                "layoutSize=${layout.size} lastGlyph=$lastGlyph"
                             measurements += sample
                             if (!sameBounds(cardFull, cardVisible) || !containsBounds(viewport, cardFull) ||
-                                !sameBounds(titleFull, titleVisible) || !containsBounds(viewport, titleFull) || overflow
+                                !sameBounds(titleFull, titleVisible) || !containsBounds(viewport, titleFull) || !textFits
                             ) clipped += sample
                             if (expected == Configuration.ORIENTATION_LANDSCAPE) {
                                 EmulatorEvidence.begin("d5_${locale}_landscape")
@@ -104,7 +114,9 @@ class D5DeviceLayoutAcceptanceTest : InstrumentationBase() {
                         for (tag in listOf("mute", "write", "mic", "files", "tasks")) {
                             val target = onNodeWithTag("eagle-dock-$tag").assertIsDisplayed().assertHasClickAction()
                             val bounds = target.getUnclippedBoundsInRoot()
-                            assertTrue("Touch height under 48dp for $tag", bounds.bottom - bounds.top >= 48.dp)
+                            assertTrue("Touch size under 48dp for $tag",
+                                bounds.bottom - bounds.top >= 48.dp && bounds.right - bounds.left >= 48.dp)
+                            measurements += "$locale $suffix dock-$tag bounds=$bounds"
                         }
                         val history = checkNotNull(activity).getString(R.string.eagle_top_history)
                         val settings = checkNotNull(activity).getString(R.string.eagle_top_settings)
