@@ -3,18 +3,43 @@ package org.ecangi.agent.iaaa.deepmemory
 /**
  * Memory keeps everything the owner says except secrets: a stolen backup file must not open his accounts.
  * Card and account numbers, IBANs, passwords, PINs, one-time codes and API keys are never stored.
+ *
+ * Language-independent by design: the card, IBAN and API-key shapes are recognised whatever the label is written in,
+ * and digits of every script are read as ASCII first. The label list only adds recognition for passwords and codes; a
+ * secret whose label is unknown is still caught when its value has a secret's shape.
  */
 object SecretFilter {
     private val PATTERNS = listOf(
-        Regex("(?<![0-9٠-٩])(?:[0-9٠-٩][ -]?){13,19}(?![0-9٠-٩])"),                 // card / account numbers
+        Regex("(?<![0-9])(?:[0-9][ -]?){13,19}(?![0-9])"),                       // card / account numbers
         Regex("\\b[A-Z]{2}\\d{2}[A-Z0-9]{11,30}\\b"),                           // IBAN
         Regex("\\b(?:sk|pk|gsk|tvly|AIza)[-_A-Za-z0-9]{16,}"),                  // API keys
-        Regex("(?i)(?:\\b(?:password|passcode|pin|otp|cvv|mot de passe|code secret)\\b|كلمة (?:ال)?(?:سر|مرور)|الرمز السري|" +
-            "رمز التحقق)\\s*[:=،,]?\\s*\\S+")
+        // ASCII labels need word boundaries; labels with other letters or scripts must not use \b (Java's \b ignores them).
+        Regex("(?i)(?:\\b(?:password|passcode|pin|otp|cvv|mot de passe|code secret|contrasena|senha|passwort|sifre|parola|" +
+            "wachtwoord)\\b|" +
+            "contraseña|şifre|пароль|пин-код|hasło|كلمة (?:ال)?(?:سر|مرور)|الرمز السري|رمز التحقق|رمز عبور|رمز یکبار مصرف|" +
+            "密码|密碼|口令|验证码|驗證碼|비밀번호|暗証番号|パスワード|पासवर्ड)\\s*[:=：،,]?\\s*\\S+")
     )
 
-    fun isSecret(text: String): Boolean = PATTERNS.any { it.containsMatchIn(text) }
+    fun isSecret(text: String): Boolean {
+        val ascii = asciiDigits(text)
+        return PATTERNS.any { it.containsMatchIn(ascii) }
+    }
 
-    /** Copies kept outside the app (the backup) carry "•••" where a secret was typed. */
-    fun mask(text: String): String = PATTERNS.fold(text) { t, p -> p.replace(t, "•••") }
+    /** Copies kept outside the app (the backup) carry "•••" where a secret was typed. Only the secret span changes:
+     *  digits and other text outside it keep their original form. */
+    fun mask(text: String): String {
+        val spans = PATTERNS.flatMap { p -> p.findAll(asciiDigits(text)).map { it.range } }.sortedBy { it.first }
+        val out = StringBuilder()
+        var pos = 0
+        for (r in spans) {
+            if (r.first < pos) continue
+            out.append(text, pos, r.first).append("•••")
+            pos = r.last + 1
+        }
+        return out.append(text.substring(pos)).toString()
+    }
+
+    /** Each digit of any script as its ASCII form, one character for one character, so match positions stay the same. */
+    private fun asciiDigits(text: String): String =
+        buildString(text.length) { for (c in text) append(if (Character.isDigit(c)) '0' + Character.digit(c, 10) else c) }
 }

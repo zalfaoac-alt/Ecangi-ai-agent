@@ -112,14 +112,20 @@ object ActionPolicy {
     }
 
     private const val NOT = "¬"
-    private val WORD = Regex("[\\p{L}\\p{N}]+")
+    // Letters, combining marks (Devanagari, Persian and Arabic vowel signs) and numbers form one word.
+    private val WORD = Regex("[\\p{L}\\p{M}\\p{N}]+")
 
     private val DIACRITICS = Regex("[ً-ْـ]")
 
     /** Lower-cased words of [text], Arabic spelling unified (ة→ه, أ/إ/آ→ا, ى→ي, diacritics and tatweel removed, "ال" dropped),
-     *  each negation word as the single token [NOT]. Single characters and digits count. */
+     *  every script's digits written as ASCII (٩ is 9), each negation word as the single token [NOT].
+     *  Single characters and digits count. Unspaced scripts (Chinese, Japanese) form whole-run words: they can only match
+     *  identically, so any difference falls back to explicit approval. */
     private fun words(text: String): List<String> =
-        WORD.findAll(text.lowercase().replace(DIACRITICS, "")).map { m -> arabicSpelling(m.value).let { if (it in NEGATION_WORDS) NOT else it } }.toList()
+        WORD.findAll(text.lowercase().replace(DIACRITICS, "").map(::asciiDigit).joinToString(""))
+            .map { m -> arabicSpelling(m.value).let { if (it in NEGATION_WORDS) NOT else it } }.toList()
+
+    private fun asciiDigit(c: Char): Char = if (Character.isDigit(c)) '0' + Character.digit(c, 10) else c
 
     private fun arabicSpelling(w: String): String {
         if (!w.all(::arabic)) return w
@@ -130,8 +136,12 @@ object ActionPolicy {
     private fun sameToken(w: String, a: String): Boolean =
         if (w == NOT || a == NOT) w == a else sameWord(w, a)
 
+    // Negation in the languages the owner may write in. A missed negation would let "is not blue" be saved as "is blue",
+    // so the list is widened by language (English, French, Arabic and Lebanese Arabizi, Spanish, Portuguese, Italian,
+    // German, Turkish, Russian, Hindi, Persian). Unspaced scripts are covered by the exact whole-run comparison instead.
     private val NEGATION_WORDS = setOf("not", "no", "never", "don", "doesn", "isn", "won", "can", "t", "لا", "لم", "لن", "ليس",
-        "ليست", "مش", "مو", "ne", "pas", "jamais", "aucun")
+        "ليست", "مش", "مو", "ne", "pas", "jamais", "aucun", "nunca", "non", "não", "nao", "mai", "nicht", "kein", "keine",
+        "nie", "değil", "yok", "не", "нет", "नहीं", "نیست", "نه", "mish", "msh", "mosh", "mush", "machi", "mesh")
     private val LABELS = setOf("note", "notes", "fact", "info", "detail", "reminder", "preference", "ملاحظة", "معلومة", "تذكير", "تفضيل",
         "rappel", "préférence")
     private val FRAMING = setOf("owner", "owners", "user", "users", "his", "her", "their", "my", "your", "name", "named",
