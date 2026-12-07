@@ -88,9 +88,10 @@ object ActionPolicy {
     /**
      * C4-AUD-01: the exact memory payload restates what the owner said, nothing more and nothing turned around:
      * - every content word of the value is one he wrote outside quotes (Arabic pronoun endings allowed; names,
-     *   numbers and Latin words exactly), in the same order (a swapped relation "Ali is Sami's brother" for
-     *   "Sami is Ali's brother" fails);
-     * - a negation he wrote is kept, and none is added;
+     *   numbers and Latin words exactly, single digits included), in the same order (a swapped relation
+     *   "Ali is Sami's brother" for "Sami is Ali's brother" fails);
+     * - every negation he wrote is kept in the value and none is added, each as its own token, so a negation that
+     *   moves to another clause ("car is not blue" → "car is blue … not red") fails;
      * - the key is a short label made of his words or plain label words ("note", "ملاحظة"…).
      * Framing words ("the owner's", "المالك", "name") may be added. Anything else goes to the dialog.
      */
@@ -98,29 +99,37 @@ object ActionPolicy {
         val key = arguments.optString("key", "").trim()
         val value = arguments.optString("value", "").trim()
         if (key.isEmpty() || key.length > 60 || value.isEmpty() || '\n' in key || arguments.length() > 2) return false
-        val said = unquoted(question)
-        // Negation words are compared separately below (his negation kept, none added), so their spelling may vary.
-        val asked = org.ecangi.agent.iaaa.deepmemory.TextIndex.tokens(said).filter { it !in NEGATION_WORDS }
-        val words = org.ecangi.agent.iaaa.deepmemory.TextIndex.tokens(value).filter { it !in FRAMING && it !in NEGATION_WORDS }
-        if (words.isEmpty()) return false
+        val asked = words(unquoted(question))
+        val content = words(value).filter { it !in FRAMING }
+        if (content.none { it != NOT }) return false
         var at = 0
-        for (w in words) {
-            val i = (at until asked.size).firstOrNull { sameWord(w, asked[it]) } ?: return false
+        for (w in content) {
+            val i = (at until asked.size).firstOrNull { sameToken(w, asked[it]) } ?: return false
             at = i + 1
         }
-        if (NEGATION.containsMatchIn(said) != NEGATION.containsMatchIn(value)) return false
-        return org.ecangi.agent.iaaa.deepmemory.TextIndex.tokens(key.replace('_', ' ').replace('-', ' '))
-            .all { k -> k in FRAMING || k in LABELS || asked.any { sameWord(k, it) } }
+        if (asked.count { it == NOT } != content.count { it == NOT }) return false
+        return words(key.replace('_', ' ').replace('-', ' ')).all { k -> k in FRAMING || k in LABELS || asked.any { sameWord(k, it) } }
     }
 
-    private val NEGATION = Regex("""(?iu)(?<!\p{L})(?:not|no|never|don'?t|doesn'?t|isn'?t|won'?t|can'?t|لا|لم|لن|ليس|ليست|ما|مش|مو|ne|pas|jamais|aucun)(?!\p{L})|n't""")
+    private const val NOT = "¬"
+    private val WORD = Regex("[\\p{L}\\p{N}]+")
+
+    /** Lower-cased words of [text], each negation word as the single token [NOT]. Single characters and digits count. */
+    private fun words(text: String): List<String> =
+        WORD.findAll(text.lowercase()).map { if (it.value in NEGATION_WORDS) NOT else it.value }.toList()
+
+    private fun sameToken(w: String, a: String): Boolean =
+        if (w == NOT || a == NOT) w == a else sameWord(w, a)
+
     private val NEGATION_WORDS = setOf("not", "no", "never", "don", "doesn", "isn", "won", "can", "t", "لا", "لم", "لن", "ليس",
         "ليست", "مش", "مو", "ne", "pas", "jamais", "aucun")
     private val LABELS = setOf("note", "notes", "fact", "info", "detail", "reminder", "preference", "ملاحظة", "معلومة", "تذكير", "تفضيل",
-        "rappel", "info", "préférence")
+        "rappel", "préférence")
     private val FRAMING = setOf("owner", "owners", "user", "users", "his", "her", "their", "my", "your", "name", "named",
         "called", "has", "have", "be", "is", "are", "s", "مالك", "مستخدم", "اسم", "اسمه", "لديه", "عنده", "يملك",
-        "propriétaire", "utilisateur", "sa", "ses", "son", "mon", "ma", "mes", "nom", "appelle", "est")
+        "propriétaire", "utilisateur", "sa", "ses", "son", "mon", "ma", "mes", "nom", "appelle", "est",
+        // Function words the owner may leave out or add ("that", "the", "I"…): they carry no value of their own.
+        "the", "a", "an", "that", "this", "i", "it", "de", "du", "des", "le", "la", "les", "un", "une", "ce", "cette", "que")
 
     /** Same word, or the same Arabic word with a pronoun ending ("موعدي" = "موعد"). Names, numbers and Latin words
      *  must match exactly ("Sami" is not "Samir", "15" is not "16"). */
@@ -130,7 +139,7 @@ object ActionPolicy {
         return arabicCore(a) == arabicCore(b)
     }
 
-    private fun arabic(c: Char) = c in '\u0621'..'\u064A'
+    private fun arabic(c: Char) = c in 'ء'..'ي'
     private val PRONOUN_ENDINGS = listOf("ها", "نا", "كم", "هم", "هن", "ي", "ك")
     private fun arabicCore(w: String): String {
         val cut = PRONOUN_ENDINGS.firstOrNull { w.endsWith(it) && w.length - it.length >= 3 }?.let { w.dropLast(it.length) } ?: w

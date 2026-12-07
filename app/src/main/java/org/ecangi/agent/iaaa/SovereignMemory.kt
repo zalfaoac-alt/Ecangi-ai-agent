@@ -24,15 +24,19 @@ class SovereignMemory(
     internal data class Snapshot(val active: List<Entry>, val trash: List<Entry>)
 
     internal suspend fun snapshotForBackup(): Snapshot = mutex.withLock {
-        val archived = trashStore.loadTrash().distinctBy { it.id }
-        val archivedIds = archived.mapTo(HashSet()) { it.id }
-        Snapshot(store.loadActiveForBackup().filterNot { it.id in archivedIds }.distinctBy { it.id }, archived)
+        val recorded = trashStore.loadTrash().distinctBy { it.id }
+        // C4-AUD-03: ids of notes the owner emptied from the trash are excluded from active notes; the record itself
+        // (id only, no content) is never exported as a note.
+        val archivedIds = recorded.mapTo(HashSet()) { it.id }
+        Snapshot(store.loadActiveForBackup().filterNot { it.id in archivedIds }.distinctBy { it.id },
+            recorded.filterNot { isTombstone(it) })
     }
 
     /** Retains local decisions for known IDs, and never imports a trashed item as active. */
     internal suspend fun mergeBackup(snapshot: Snapshot) {
         ensureLoaded()
         mutex.withLock {
+            // C4-AUD-03: a note the owner permanently deleted (its tombstone is kept) is never brought back by an older backup.
             val existing = (entries.asSequence() + trash.asSequence()).map { it.id }.toHashSet()
             // C4-AUD-02: a secret in an imported note (an old backup) is not brought back into memory.
             fun clean(e: Entry) = !holdsSecret(e)
@@ -67,13 +71,24 @@ class SovereignMemory(
     class SecretRefused : IllegalArgumentException("looks like a password, key, token or card number: never kept in memory")
 
     companion object {
-        /** A note that still holds a secret in clear (one already masked, "•••", holds none). */
-        fun holdsSecret(e: Entry): Boolean =
-            org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(e.key + "\n" + e.value) && "•••" !in e.value
+        /** C4-AUD-03: the trash record of a note emptied for good. It carries no content and is never shown or exported. */
+        internal const val TOMBSTONE = "\u0001permanently-deleted"
+        internal fun isTombstone(e: Entry) = e.key == TOMBSTONE
+
+        /**
+         * C4-AUD-02: a note that still holds a secret in clear. Masked spans ("•••") are removed before the check, so a
+         * record with a masked secret and a second clear secret in the same text is still refused, while a record whose
+         * only secret is masked is kept. Credential labels (api key, access token…) count as secrets too.
+         */
+        fun holdsSecret(e: Entry): Boolean {
+            val clear = (e.key + "\n" + e.value).replace("•••", " ")
+            return org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(clear) ||
+                org.ecangi.agent.iaaa.deepmemory.BackupSecretValues.text(clear) != clear
+        }
     }
 
     suspend fun remember(key: String, value: String): Entry {
-        if (org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(key + "\n" + value)) throw SecretRefused()
+        if (holdsSecret(Entry("", key, value))) throw SecretRefused()
         ensureLoaded()
         return mutex.withLock {
             val entry = Entry(UUID.randomUUID().toString(), key, value)
@@ -125,13 +140,13 @@ class SovereignMemory(
 
     suspend fun trashed(): List<Entry> {
         ensureLoaded()
-        return mutex.withLock { trash.toList() }
+        return mutex.withLock { trash.filterNot { isTombstone(it) } }
     }
 
     suspend fun restore(id: String): Boolean {
         ensureLoaded()
         return mutex.withLock {
-            val item = trash.firstOrNull { it.id == id } ?: return@withLock false
+            val item = trash.firstOrNull { it.id == id && !isTombstone(it) } ?: return@withLock false
             val active = entries.filterNot { it.id == item.id } + item
             val remaining = trash.filterNot { it.id == item.id }
             store.save(active)
@@ -146,13 +161,15 @@ class SovereignMemory(
     suspend fun emptyTrash(): Int {
         ensureLoaded()
         return mutex.withLock {
-            val count = trash.size
-            if (count == 0) return@withLock 0
+            val visible = trash.filterNot { isTombstone(it) }
+            if (visible.isEmpty()) return@withLock 0
             // Clean any stale active duplicates before forgetting the trash decisions that hide them.
             store.save(entries)
-            trashStore.save(emptyList())
-            trash = emptyList()
-            count
+            // C4-AUD-03: the content goes; the decision stays as an id-only tombstone so an older backup cannot revive it.
+            val tombstones = trash.filter { isTombstone(it) } + visible.map { Entry(it.id, TOMBSTONE, "", it.timestamp) }
+            trashStore.save(tombstones.distinctBy { it.id })
+            trash = tombstones.distinctBy { it.id }
+            visible.size
         }
     }
 

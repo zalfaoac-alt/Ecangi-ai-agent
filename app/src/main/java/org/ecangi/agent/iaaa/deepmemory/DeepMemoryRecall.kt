@@ -62,7 +62,8 @@ internal suspend fun DeepMemory.migrateOldNotes(context: Context, memory: Sovere
     if (!facts(context).healthy()) return   // try again when memory opens
     if (!flag.exists()) {
         // C4-AUD-03: each migrated fact keeps the stable id of the note it came from.
-        val saved = memory.recallAll().all { facts(context).add("${it.key}: ${it.value}", FactStore.Kind.FACT, source = "notes",
+        // C4-AUD-02: a note that still holds a secret in clear is never copied into facts.
+        val saved = memory.recallAll().filterNot { SovereignMemory.holdsSecret(it) }.all { facts(context).add("${it.key}: ${it.value}", FactStore.Kind.FACT, source = "notes",
             status = FactStore.Status.CONFIRMED, origin = "note:${it.id}") != null }  // notes the owner asked to remember
         if (saved) { flag.parentFile?.mkdirs(); flag.writeText("1") }   // otherwise tried again next time (duplicates are merged)
     }

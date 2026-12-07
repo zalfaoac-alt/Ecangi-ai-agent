@@ -106,7 +106,7 @@ object MemorySearch {
             var notes: List<org.ecangi.agent.iaaa.SovereignMemory.Entry>? = null
             // C4-AUD-02: an old note holding a secret is never offered to the model.
             runCatching { memory.recallAll().also { notes = it }.filterNot { org.ecangi.agent.iaaa.SovereignMemory.holdsSecret(it) }
-                .forEach { items += Item(Kind.NOTE, "${it.key}: ${it.value}", "note:${it.id}") } }
+                .forEach { items += Item(Kind.NOTE, BackupSecretValues.text("${it.key}: ${it.value}"), "note:${it.id}") } }
                 .onFailure { unreadable += "saved notes" }
             val facts = ArrayList<FactStore.Fact>()
             var resolution: KnowledgeAuthority.Resolution? = null

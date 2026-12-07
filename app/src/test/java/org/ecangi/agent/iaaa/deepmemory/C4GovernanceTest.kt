@@ -50,6 +50,41 @@ class C4GovernanceTest {
         assertFalse("a near name is not his name", silent("Remember my friend is Sami", "friend", "my friend is Samir"))
     }
 
+    /** Independent review of C4-AUD-01: a changed number or a negation moved to another clause must go to the dialog. */
+    @Test fun aNumberOrNegationThatMovedIsRefusedAgainstTheProductionPath() {
+        assertTrue(silent("Remember my meeting is at 9", "meeting", "my meeting is at 9"))
+        assertFalse("single-digit value changed", silent("Remember my meeting is at 9", "meeting", "my meeting is at 7"))
+        assertFalse("negation moved to another clause",
+            silent("Remember my car is not blue and my bike is red", "car", "my car is blue and my bike is not red"))
+        assertTrue(silent("Remember my car is not blue and my bike is red", "car", "my car is not blue"))
+        val refused = RunPolicy("Remember my meeting is at 9")
+        assertFalse(refused.autoApproves("remember", payload("meeting", "my meeting is at 7")))
+    }
+
+    /** C4-AUD-02: masked spans never hide a clear secret beside them; a fully masked record is kept. */
+    @Test fun aMixedMaskedAndClearSecretIsStillASecret() {
+        assertTrue(SovereignMemory.holdsSecret(SovereignMemory.Entry("b", "bank", "password: ••• and also password: Hunter2xyz", 1)))
+        assertTrue(SovereignMemory.holdsSecret(SovereignMemory.Entry("k", "api key: sk-abcdefghijklmnop1234", "x", 1)))
+        assertTrue(SovereignMemory.holdsSecret(SovereignMemory.Entry("t", "tokens", "access token: abc123", 1)))
+        assertFalse(SovereignMemory.holdsSecret(SovereignMemory.Entry("b", "bank", "password: •••", 1)))
+    }
+
+    /** C4-AUD-03: a note permanently deleted from the trash is not revived by an older backup; the owner's later deletion wins. */
+    @Test fun aPermanentlyDeletedNoteIsNotRevivedByAnOlderBackup() = runBlocking {
+        val memory = SovereignMemory(MemoryStore(File(dir, "notes.json")), MemoryStore(File(dir, "trash.json")))
+        val note = memory.remember("city", "Beirut")
+        val older = memory.snapshotForBackup()
+        assertEquals(listOf(note.id), older.active.map { it.id })
+        assertTrue(memory.forget(note.id))
+        assertEquals(1, memory.emptyTrash())
+        assertTrue(memory.trashed().isEmpty())
+        memory.mergeBackup(older)
+        assertTrue("older backup revived a deleted note", memory.recallAll().isEmpty())
+        assertTrue(memory.trashed().isEmpty())
+        assertTrue(memory.snapshotForBackup().active.isEmpty())
+        assertFalse(memory.restore(note.id))
+    }
+
     @Test fun negatedQuotedHypotheticalDescriptiveAndQuestionsAreNotOrders() {
         listOf(
             "Don't remember this: my car is blue",
