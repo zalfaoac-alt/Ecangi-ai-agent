@@ -1,7 +1,7 @@
-name: D1 Claude candidate acceptance (draft disposal guard)
+name: D1 Claude candidate 2 acceptance (draft guard + UiSettle)
 on:
   push:
-    branches: ["fix/d1-draft-disposal-guard"]
+    branches: ["fix/d1-candidate2-ui-settle"]
 permissions:
   contents: read
 jobs:
@@ -40,13 +40,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { role: draftloop-api34-1, api: 34, mode: draftloop, arm: "off", flavor: debug }
-          - { role: draftloop-api34-2, api: 34, mode: draftloop, arm: "off", flavor: debug }
-          - { role: draftloop-api35-1, api: 35, mode: draftloop, arm: "off", flavor: trial }
-          - { role: draftloop-api35-2, api: 35, mode: draftloop, arm: "off", flavor: trial }
-          - { role: trial-api35-full, api: 35, mode: trial, arm: "off", flavor: trial }
-          - { role: remediation-api34-full, api: 34, mode: remediation, arm: "off", flavor: debug }
-          - { role: original-trial-api35, api: 35, mode: original, arm: "off", flavor: trial }
+          - { role: draftloop-api34-1, api: 34, mode: draftloop, arm: "on", flavor: debug }
+          - { role: draftloop-api34-2, api: 34, mode: draftloop, arm: "on", flavor: debug }
+          - { role: draftloop-api35-1, api: 35, mode: draftloop, arm: "on", flavor: trial }
+          - { role: draftloop-api35-2, api: 35, mode: draftloop, arm: "on", flavor: trial }
+          - { role: trial-api35-full, api: 35, mode: trial, arm: "on", flavor: trial }
+          - { role: remediation-api34-full, api: 34, mode: remediation, arm: "on", flavor: debug }
+          - { role: remediation-api35-full, api: 35, mode: remediation, arm: "on", flavor: debug }
+          - { role: original-trial-api35, api: 35, mode: original, arm: "on", flavor: trial }
+          - { role: original-trial-api34, api: 34, mode: original, arm: "on", flavor: trial }
     steps:
       - uses: actions/checkout@v4
         with:
