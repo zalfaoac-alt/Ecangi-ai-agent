@@ -1,0 +1,95 @@
+name: D1 GPT inline question ladder A-B (diagnostic only)
+on:
+  push:
+    branches: ["diagnostics/gpt-d1-inline-question-ladder"]
+    paths: [".github/workflows/gpt-d1-inline-ab.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: gpt-d1-inline-ab
+  cancel-in-progress: false
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    name: ${{ matrix.arm }}-api${{ matrix.api }}
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        arm: [control, inline]
+        api: [34, 35]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 12
+      - name: Pin experiment driver and exact tested source
+        env:
+          ARM: ${{ matrix.arm }}
+          API: ${{ matrix.api }}
+        run: |
+          set -euo pipefail
+          base=9b153a5b39ca20a449e0f348b0f1c3b0cb0af05e
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$base" HEAD
+          test "$(git diff --name-only "$base" HEAD -- app)" = "app/src/main/java/org/ecangi/agent/cleanv2/ChatThreadNavigation.kt"
+          cp .github/scripts/gpt-d1-inline-ab.sh "$RUNNER_TEMP/gpt-d1-inline-ab.sh"
+          driver="$(git hash-object "$RUNNER_TEMP/gpt-d1-inline-ab.sh")"
+          if [[ "$ARM" == control ]]; then git checkout --detach "$base"; fi
+          tested="$(git rev-parse HEAD)"
+          expected="$GITHUB_SHA"
+          if [[ "$ARM" == control ]]; then expected="$base"; fi
+          test "$tested" = "$expected"
+          python3 .github/scripts/stage_gate_evidence.py checkout "$tested"
+          mkdir -p d1-ab-evidence
+          printf 'workflow_sha=%s\ntested_sha=%s\ntested_tree=%s\nbase=%s\narm=%s\napi=%s\ndriver_blob=%s\nrun=%s\nattempt=%s\n' "$GITHUB_SHA" "$tested" "$(git rev-parse HEAD^{tree})" "$base" "$ARM" "$API" "$driver" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > d1-ab-evidence/identity.txt
+          git diff --stat "$base" HEAD -- app >> d1-ab-evidence/identity.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/eagle-remediation-deps
+          key: "eagle-remediation-modules-v1-${{ runner.os }}-${{ runner.arch }}-jdk17-gradle8.9-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', '**/gradle.properties', '**/libs.versions.toml', '**/gradle.lockfile', '**/verification-metadata.xml', '**/dependency-locks/*.lock') }}"
+      - name: Reuse existing public dependency mirror and cache
+        run: |
+          shared="$RUNNER_TEMP/eagle-remediation-deps"
+          if [[ -d "$shared/modules-2/files-2.1" ]]; then echo "GRADLE_RO_DEP_CACHE=$shared" >> "$GITHUB_ENV"; fi
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("settings.gradle.kts")
+          s = p.read_text()
+          assert s.count("mavenCentral()") == 2
+          p.write_text(s.replace("mavenCentral()", 'maven("https://maven-central.storage-download.googleapis.com/maven2/")'))
+          PY
+          git diff -- settings.gradle.kts > d1-ab-evidence/repository-mirror.diff
+      - name: Grant KVM access
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run bounded two-arm comparison
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        env:
+          D1_AB_ARM: ${{ matrix.arm }}
+          D1_AB_API: ${{ matrix.api }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disk-size: 4096M
+          script: bash "$RUNNER_TEMP/gpt-d1-inline-ab.sh"
+      - name: Preserve original evidence, never APKs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpt-d1-inline-${{ matrix.arm }}-api${{ matrix.api }}
+          if-no-files-found: error
+          path: d1-ab-evidence/
