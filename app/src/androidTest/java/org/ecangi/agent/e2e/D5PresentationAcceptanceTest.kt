@@ -79,8 +79,8 @@ class D5PresentationAcceptanceTest {
             for (label in locale.second) compose.onNodeWithContentDescription(label).assertIsDisplayed()
                 .assertHasClickAction().performClick()
             compose.runOnIdle { assertTrue(clicks.all { it == round + 1 }); busy.value = true }
-            locale.top.take(3).forEach { compose.onNodeWithContentDescription(it).assertIsNotEnabled() }
-            locale.top.drop(3).forEach { compose.onNodeWithContentDescription(it).assertIsEnabled() }
+            locale.second.take(3).forEach { compose.onNodeWithContentDescription(it).assertIsNotEnabled() }
+            locale.second.drop(3).forEach { compose.onNodeWithContentDescription(it).assertIsEnabled() }
         }
     }
 
