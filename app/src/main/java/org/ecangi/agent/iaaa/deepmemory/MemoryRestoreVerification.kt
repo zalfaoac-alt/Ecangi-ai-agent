@@ -26,13 +26,11 @@ internal object MemoryRestoreVerification {
         val notes: SovereignMemory.Snapshot?,
         val extras: BackupExtras.Stores?
     )
-
     class Result(val restored: Int, val preserved: Int, val excluded: Int, val missing: List<String>)
-
     private fun h(vararg parts: Any?): String = MessageDigest.getInstance("SHA-256")
         .digest(parts.joinToString("\u0001") { it.toString() }.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
-
     private fun factContent(f: FactStore.Fact) = h(f.text, f.kind, f.updated, f.trashed, f.status)
+    private fun governed(f: FactStore.Fact) = h(f.source, f.origin, f.sensitive, f.slot, f.contradicts)   // C4: metadata, not text alone
     private fun factText(t: String) = h(TextIndex.normalize(t).trim())
     private fun projectContent(p: ProjectStore.Project) = h(p.name, p.objective, p.state, p.stage, p.status, p.updated)
     private fun entryContent(e: ProjectStore.Entry) = h(e.kind, e.text, e.at, e.due, e.state)
@@ -111,8 +109,9 @@ internal object MemoryRestoreVerification {
                     before == null && b.has("factTexts", factText(f.text)) ->
                         if (here.values.any { factText(it.text) == factText(f.text) }) preserved++ else miss("facts")
                     before == null || f.updated > before.substringAfterLast(':').toLong() ->
-                        if (final != null && final.text == f.text && final.kind == f.kind && final.updated == f.updated &&
-                            final.status == f.status && final.trashed == f.trashed) restored++ else miss("facts")
+                        if (final != null && final.text == f.text && final.kind == f.kind && final.updated == f.updated && final.status == f.status &&
+                            final.trashed == f.trashed && governed(final) == governed(f) && final.history.map { it.text }
+                            .containsAll(f.history.filterNot { SecretFilter.isSecret(it.text) }.map { it.text })) restored++ else miss("facts")
                     else -> if (final != null && factContent(final) == before.substringBeforeLast(':') &&
                         (TextIndex.normalize(final.text).trim() == TextIndex.normalize(f.text).trim() || final.history.any { it.text == f.text })) preserved++
                         else miss("facts")
@@ -174,6 +173,7 @@ internal object MemoryRestoreVerification {
                     if (before == null) { if (now[e.id] == w + noteContent(e)) restored++ else miss("explicit notes") }
                     else if (now[e.id] == before) preserved++ else miss("explicit notes")
                 }
+                notes.deleted.forEach { if (it in here.deleted) excluded++ else if (it in now) preserved++ else miss("explicit notes") }
             }
         }
         val extras = input.extras
@@ -269,7 +269,7 @@ internal object MemoryRestoreVerification {
             check("explicit notes") {
                 val here = a.notes ?: error("notes unreadable")
                 val ids = (here.active + here.trash).mapTo(HashSet()) { it.id }
-                (notes.active + notes.trash).count { it.id !in ids }
+                (notes.active + notes.trash).count { it.id !in ids && it.id !in here.deleted && !org.ecangi.agent.iaaa.SovereignMemory.holdsSecret(it) }
             }
         }
         val extras = input.extras

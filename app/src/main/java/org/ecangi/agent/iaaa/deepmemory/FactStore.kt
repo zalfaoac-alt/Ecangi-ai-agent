@@ -45,7 +45,17 @@ class FactStore(private val file: File) {
         if (clean.isEmpty() || SecretFilter.isSecret(clean)) return null
         val committed = load()
         // Already known on its own: it stays independent (deleting the new source later does not remove it).
-        committed.firstOrNull { !it.trashed && same(it.text, clean) }?.let { return it }
+        // C4 third audit: the same words from stronger evidence raise authority, never a repetition of inference:
+        // the owner confirming a provisional inference confirms it (with his provenance); his own independent words
+        // make a note-derived fact independent of that note. Nothing else changes.
+        committed.firstOrNull { !it.trashed && same(it.text, clean) }?.let { old ->
+            val stronger = status == Status.CONFIRMED && old.status == Status.PROVISIONAL
+            val independent = status == Status.CONFIRMED && origin.isEmpty() && old.origin.isNotEmpty()
+            if (!stronger && !independent) return old
+            val next = old.copy(updated = now, status = if (stronger) Status.CONFIRMED else old.status,
+                source = if (stronger) source else old.source, origin = if (stronger || independent) origin else old.origin)
+            return if (save(committed.map { if (it.id == old.id) next else it })) next else null
+        }
         val fact = Fact(UUID.randomUUID().toString(), clean, kind, now, now, source = source, status = status,
             sensitive = Sensitivity.isSensitive(clean), project = project, origin = origin)
         return if (save(committed + fact)) fact else null
@@ -72,8 +82,10 @@ class FactStore(private val file: File) {
                 sensitive = Sensitivity.isSensitive(clean), project = old.project, contradicts = old.id, slot = old.slot)
             list += doubt; return if (save(list)) doubt else null
         }
+        // His correction is his own statement: it no longer depends on the note it was derived from.
         list[i] = old.copy(text = clean, updated = now, history = old.history + Version(old.text, old.updated), source = source,
-            status = if (byOwner) Status.CONFIRMED else old.status, sensitive = old.sensitive || Sensitivity.isSensitive(clean))
+            status = if (byOwner) Status.CONFIRMED else old.status, sensitive = old.sensitive || Sensitivity.isSensitive(clean),
+            origin = if (byOwner) "" else old.origin)
         // His correction settles any doubt that was waiting on this fact.
         if (byOwner) list.indices.filter { list[it].contradicts == id && list[it].status == Status.CONTRADICTED }
             .forEach { list[it] = list[it].copy(status = Status.SUPERSEDED, updated = now) }
@@ -90,8 +102,9 @@ class FactStore(private val file: File) {
         if (clean.isEmpty() || SecretFilter.isSecret(clean)) return null
         val i = committed.indexOfFirst { !it.trashed && same(it.text, clean) }
         val old = committed.getOrNull(i)
-        if (old != null && old.slot == slot) return old
-        val fact = old?.copy(slot = slot) ?: Fact(UUID.randomUUID().toString(), clean, kind, now, now,
+        // His own words for the slot confirm an inference or a note-derived copy of the same words (independent of the note).
+        if (old != null && old.slot == slot && old.status == Status.CONFIRMED && old.origin.isEmpty()) return old
+        val fact = old?.copy(slot = slot, status = Status.CONFIRMED, source = "owner", origin = "", updated = now) ?: Fact(UUID.randomUUID().toString(), clean, kind, now, now,
             source = "owner", status = Status.CONFIRMED, sensitive = Sensitivity.isSensitive(clean), slot = slot)
         val staged = if (i < 0) committed + fact else committed.toMutableList().apply { this[i] = fact }
         return if (save(staged)) fact else null
@@ -221,6 +234,9 @@ class FactStore(private val file: File) {
     }
 
     /** C2 verification: the restore placed [text] here, under its own id or as the same fact already known. */
+    /** The owner deleted these words (a trashed fact): a model inference must not bring them back. */
+    @Synchronized fun deletedByOwner(text: String): Boolean = load().any { it.trashed && same(it.text, text) }
+
     @Synchronized internal fun holds(id: String, text: String): Boolean = load().any { it.id == id || same(it.text, text) }
 
     @Synchronized fun healthy(): Boolean { load(); return damaged == null && facts != null }

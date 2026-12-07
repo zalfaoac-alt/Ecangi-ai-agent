@@ -24,6 +24,8 @@ internal object ExplicitMemoryBackup {
 
     fun encode(snapshot: SovereignMemory.Snapshot): JSONObject =
         JSONObject().put("active", encodeRows(snapshot.active)).put("trash", encodeRows(snapshot.trash))
+            // C4-AUD-03: the ids (never content) of notes he permanently deleted, so the decision survives a new phone.
+            .put("deleted", JSONArray().apply { snapshot.deleted.filter(::safeId).sorted().forEach { put(it) } })
 
     private fun encodeRows(items: List<SovereignMemory.Entry>): JSONArray = JSONArray().apply {
         items.map(::sanitize).forEach { e ->
@@ -51,6 +53,12 @@ internal object ExplicitMemoryBackup {
                 sanitize(SovereignMemory.Entry(id, label, value, timestamp))
             }
         }
-        return SovereignMemory.Snapshot(rows("active"), rows("trash"))
+        val active = rows("active"); val trash = rows("trash")
+        // Optional (backups before C4 have none). An id cannot be both deleted and present.
+        val deleted = json.optJSONArray("deleted")?.let { arr -> (0 until arr.length()).mapTo(HashSet()) { i ->
+            val id = arr.get(i) as? String ?: error("invalid explicit note identifier")
+            require(id.isNotBlank() && id.length <= 80 && safeId(id) && seen.add(id)) { "invalid or conflicting explicit note identifier" }
+            id } } ?: emptySet()
+        return SovereignMemory.Snapshot(active, trash, deleted)
     }
 }

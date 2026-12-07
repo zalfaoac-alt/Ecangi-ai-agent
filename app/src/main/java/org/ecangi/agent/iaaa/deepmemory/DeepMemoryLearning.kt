@@ -34,8 +34,11 @@ internal suspend fun DeepMemory.extract(context: Context, question: String, repl
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return }
     val related = extractionRelated(store.all(), asked, notes)
     val messages = FactExtractor.messages(BackupSecretValues.text(asked), related, java.time.LocalDate.now().toString())
+    val seen = related.associate { it.id to it.updated }
+    // The network call holds no memory lock; the result is applied afterwards inside the restore fence, against the
+    // memory as it is then (C4 third audit: a delayed result never reverses a deletion, restore or correction).
     val out = ModelProviderFactory.create(context).complete(messages, JSONArray(), "none").content
-    FactExtractor.apply(store, FactExtractor.parse(out, related.map { it.id }.toSet()))
+    MemoryBackup.stableLocalMemory(context, Unit) { FactExtractor.apply(facts(context), FactExtractor.parse(out, seen.keys), seen) }
 }
 
 

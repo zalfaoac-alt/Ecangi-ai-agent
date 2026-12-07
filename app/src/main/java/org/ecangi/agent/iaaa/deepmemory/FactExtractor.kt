@@ -58,11 +58,17 @@ Return {"memory":[]} when there is nothing new."""
     }
 
     /** Applies the operations; returns the facts that were added or changed. */
-    fun apply(store: FactStore, ops: List<Op>): List<FactStore.Fact> = ops.mapNotNull { op ->
+    /** [seen]: each related fact's `updated` when the request was sent. A delayed result never reverses what changed
+     *  meanwhile (a deletion, a restore, his correction): an update to a fact that changed, was trashed or is gone is
+     *  dropped, and an addition of words he deleted is dropped. */
+    fun apply(store: FactStore, ops: List<Op>, seen: Map<String, Long>? = null): List<FactStore.Fact> = ops.mapNotNull { op ->
         when (op) {
             // Model-extracted: provisional, and never overwriting what the owner confirmed.
-            is Op.Add -> store.add(op.text, op.kind, source = "model", status = FactStore.Status.PROVISIONAL)
-            is Op.Update -> store.update(op.id, op.text, source = "model", byOwner = false)
+            is Op.Add -> if (store.deletedByOwner(op.text)) null
+                else store.add(op.text, op.kind, source = "model", status = FactStore.Status.PROVISIONAL)
+            is Op.Update -> if (seen != null && store.all(includeTrashed = true).firstOrNull { it.id == op.id }
+                    ?.let { it.trashed || it.updated != seen[op.id] } != false) null
+                else store.update(op.id, op.text, source = "model", byOwner = false)
         }
     }
 }

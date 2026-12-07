@@ -43,7 +43,9 @@ class SovereignMemory(
             val existing = (entries.asSequence() + trash.asSequence()).map { it.id }.toHashSet()
             // C4-AUD-02: a secret in an imported note (an old backup) is not brought back into memory.
             fun clean(e: Entry) = !holdsSecret(e)
-            val newTrash = trash + snapshot.trash.filter { clean(it) && existing.add(it.id) }
+            // A deletion recorded in the backup is kept here as well (id only); a note still on this phone is never removed.
+            val tombstones = snapshot.deleted.filter { existing.add(it) }.map { Entry(it, TOMBSTONE, "", System.currentTimeMillis()) }
+            val newTrash = trash + tombstones + snapshot.trash.filter { clean(it) && existing.add(it.id) }
             val newActive = entries + snapshot.active.filter { clean(it) && existing.add(it.id) }
             if (newTrash != trash) { trashStore.save(newTrash); trash = newTrash }
             if (newActive != entries) { store.save(newActive); entries = newActive }
