@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.cite
 
+import kotlinx.coroutines.asContextElement
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
@@ -55,43 +56,28 @@ object SemanticSupport {
     internal fun words(text: String): List<String> =
         WORDS.findAll(normal(text)).map { it.value }.filter { it.length >= 3 }.toList()
 
-    /** Function words that carry no claim of their own; every other token (negation, modals, numbers) is content. */
-    private val STOP = setOf("the", "a", "an", "of", "in", "on", "at", "to", "for", "by", "with", "and", "or", "from", "as",
-        "that", "this", "it", "its", "is", "was", "were", "are", "be", "been", "has", "have", "had", "which",
-        "le", "la", "les", "de", "des", "du", "un", "une", "et", "en", "dans", "par", "pour", "sur",
-        "في", "من", "على", "الى", "عن", "مع", "هذا", "هذه", "التي", "الذي")
-
-    /** Light stemming: plural "s" dropped; Arabic article "ال" and conjunction "و" dropped. */
-    private fun stem(t: String): String {
-        var w = t
-        if (w.length > 4 && w.startsWith("ال")) w = w.substring(2)
-        else if (w.length > 4 && w.startsWith("و")) w = w.substring(1)
-        if (w.length > 4 && w.endsWith("s") && !w.endsWith("ss")) w = w.dropLast(1)
-        return w
-    }
-
-    private fun content(text: String): List<String> = tokens(text).filter { it !in STOP }.map(::stem)
-
-    /** True when [small] appears in [big] in the same order, with gaps allowed. */
-    private fun inOrder(small: List<String>, big: List<String>): Boolean {
-        var i = 0
-        for (t in big) if (i < small.size && t == small[i]) i++
-        return i == small.size
-    }
+    /** A trailing attribution clause adds no fact of its own ("…, customs data show." / "…, selon les douanes."). */
+    private val ATTRIBUTION = Regex("^(?:according to [\\p{L}\\s'’.-]{1,40}|selon [\\p{L}\\s'’.-]{1,40}|" +
+        "d['’]après [\\p{L}\\s'’.-]{1,40}|(?:وفق|وفقا|بحسب|حسب) [\\p{L}\\s]{1,40}|" +
+        "(?:(?:the|les?|la|des) )?[\\p{L}'’.-]+(?: [\\p{L}'’.-]+)? (?:said|says|show|shows|showed|reported|reports|noted|found|finds|stated|states|announced|" +
+        "indique|indiquent|a indiqué|ont indiqué|a déclaré|ont déclaré)|(?:قال|قالت|أفاد|افاد|ذكر|ذكرت|اعلن|أعلن) [\\p{L}]+(?: [\\p{L}]+)?)$")
 
     /**
-     * Literal support (C5 Batch 3): every content word of [claim] is in one quoted sentence, in the same order (the
-     * quote may add words, never the claim), and the quote adds no negation the claim lacks. Roles are order-sensitive
-     * ("supplier paid customer" does not state "customer paid supplier"); modals and negations are content, so
-     * "can" never states "shall" and "not" is never dropped. Unspaced scripts are never decided here.
+     * Literal support (C5 Batch 3, conservative fast path): [claim] says, word for word, the same as one quoted sentence,
+     * or as that sentence before a trailing attribution clause ("…, customs data show."). Every word counts: no word is
+     * skipped as minor, none is stemmed and the quote may add nothing else, so roles, voice ("paid" / "was paid by"),
+     * connectives ("and" / "or"), quantifiers ("some"), tense ("is" / "was"), modality and conditions are never lost.
+     * Anything else (paraphrase, translation, summary) goes to the assessment. Unspaced scripts are never decided here.
      */
     fun literallyStated(claim: String, quotes: List<String>): Boolean {
         if (CJK.containsMatchIn(claim)) return false
-        val said = content(claim)
+        val said = tokens(claim)
         if (said.size < 2) return false
-        val claimHasNegation = NEGATION.containsMatchIn(normal(claim))
         return quotes.flatMap { SentenceSplitter.split(it) }.any { sentence ->
-            !(NEGATION.containsMatchIn(normal(sentence)) && !claimHasNegation) && inOrder(said, content(sentence))
+            if (tokens(sentence) == said) return@any true
+            val text = normal(sentence).trimEnd('.', '!', '؟', '?', ' ')
+            val comma = maxOf(text.lastIndexOf(','), text.lastIndexOf('،'))
+            comma > 0 && tokens(text.substring(0, comma)) == said && ATTRIBUTION.containsMatchIn(text.substring(comma + 1).trim())
         }
     }
 
@@ -99,20 +85,40 @@ object SemanticSupport {
     // cleared at the start of every chat turn, so no verdict outlives its turn or crosses sessions or temporary chats) --
 
     private const val MAX = 512
-    private val verdicts = object : LinkedHashMap<String, Verdict>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Verdict>?) = size > MAX
+    private const val TURNS = 16
+
+    /**
+     * C5 Batch 3 (C): the identity of the chat turn being verified. ChatTurn sets a fresh id for every turn (also in a
+     * temporary chat) for the whole turn, including review and revision; reply() passes the id the turn returned. Two
+     * turns never share a verdict, even with identical or empty tool records. Unset (tests, tools) means "".
+     */
+    val TURN: ThreadLocal<String> = ThreadLocal()
+    fun turnElement(id: String) = TURN.asContextElement(id)
+
+    /** Verdicts per scope (turn id + tool records), the most recent [TURNS] scopes only; each holds at most [MAX]. */
+    private val verdicts = object : LinkedHashMap<String, LinkedHashMap<String, Verdict>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LinkedHashMap<String, Verdict>>?) = size > TURNS
     }
 
-    internal fun key(scope: String, claim: String, quotes: List<String>): String {
-        val text = scope + "\u0003" + CitedAnswerVerifier.stripMarkers(claim).trim() + "\u0001" + quotes.joinToString("\u0002") { it.trim() }
-        return MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+    internal fun key(claim: String, quotes: List<String>): String {
+        val d = MessageDigest.getInstance("SHA-256")
+        d.update(CitedAnswerVerifier.stripMarkers(claim).trim().toByteArray())
+        quotes.forEach { d.update(0); d.update(it.trim().toByteArray()) }
+        return d.digest().joinToString("") { "%02x".format(it) }
     }
 
-    fun verdict(scope: String, claim: String, quotes: List<String>): Verdict? = synchronized(verdicts) { verdicts[key(scope, claim, quotes)] }
+    fun verdict(scope: String, claim: String, quotes: List<String>): Verdict? =
+        synchronized(verdicts) { verdicts[scope]?.get(key(claim, quotes)) }
 
     fun remember(scope: String, claim: String, quotes: List<String>, v: Verdict) {
-        synchronized(verdicts) { verdicts[key(scope, claim, quotes)] = v }
+        synchronized(verdicts) {
+            val m = verdicts.getOrPut(scope) { LinkedHashMap() }
+            if (m.size < MAX) m[key(claim, quotes)] = v
+        }
     }
+
+    /** Ends a turn: its verdicts are dropped. */
+    fun forget(turnId: String) { synchronized(verdicts) { verdicts.keys.removeAll { it.startsWith("$turnId:") } } }
 
     internal fun clear() { synchronized(verdicts) { verdicts.clear() } }
 }

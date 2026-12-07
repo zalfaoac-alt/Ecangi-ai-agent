@@ -118,7 +118,9 @@ object CitedAnswerVerifier {
         citations: List<Citation>,
         quoteCheck: QuoteCheck,
         computedNumbers: Set<String> = emptySet(),
-        currentYear: Int = java.time.Year.now().value
+        currentYear: Int = java.time.Year.now().value,
+        /** C5 Batch 3 (B): arithmetic receipts, result token -> operand tokens. A result without a receipt is unbound. */
+        calculations: Map<String, List<String>> = emptyMap()
     ): Result {
         val hasMarkers = MARKER.containsMatchIn(answer)
         val mode = if (toolsUsed || citations.isNotEmpty() || hasMarkers) Mode.RESEARCH else declaredMode
@@ -157,7 +159,15 @@ object CitedAnswerVerifier {
                 rejected[n] = group.first()
             }
         }
-        val computed = computedNumbers.mapNotNull { NumberTokens.canonical(it) }.toSet()
+        // computedNumbers without a receipt (no operands) are kept for callers but bind nothing.
+        val receipts = calculations.mapNotNull { (r, ops) -> NumberTokens.canonical(r)?.let { it to ops.mapNotNull(NumberTokens::canonical) } }
+        /** C5 Batch 3 (B): a computed result counts only where its operands are in the sentence or in [evidence]
+         *  (a small count such as "two cities" may be written in words); a bare result is never a world fact. */
+        fun computedFor(sentence: String, evidence: Collection<String>): Set<String> {
+            val present = NumberTokens.extract(NumberTokens.stripListPrefix(MARKER.replace(sentence, " "))) + evidence
+            return receipts.filter { (_, ops) -> ops.isNotEmpty() && ops.all { o -> o in present ||
+                (o.toDoubleOrNull()?.let { it == Math.floor(it) && it in 1.0..12.0 } == true) } }.map { it.first }.toSet()
+        }
         var pagesCache: Set<String>? = null
         fun allPages(): Set<String> = pagesCache ?: valid.values.mapNotNull { it.sourceId }.distinct()
             .flatMap { quoteCheck.pageNumbers(it) }.toSet().also { pagesCache = it }
@@ -167,6 +177,8 @@ object CitedAnswerVerifier {
         val segments = SentenceSplitter.split(answer).map { sentence ->
             val markers = MARKER.findAll(sentence).map { it.groupValues[1].toInt() }.distinct().toList()
             val numbers = NumberTokens.extract(NumberTokens.stripListPrefix(MARKER.replace(sentence, " ")))
+            val computed = computedFor(sentence, if (markers.isEmpty()) allQuoted
+                else markers.flatMap { n -> bound[n].orEmpty() }.flatMap { NumberTokens.extract(it.quote.orEmpty()) }.toSet())
             when {
                 markers.isNotEmpty() -> {
                     val failed = markers.firstOrNull { it in failures }
@@ -205,7 +217,12 @@ object CitedAnswerVerifier {
                     }
                 }
                 mode == Mode.RESEARCH && numbers.isNotEmpty() ->
-                    if (numbers.all { it in computed }) Segment(sentence, Status.DERIVED, markers, "derived_from_cited")
+                    // B: a shown calculation (result and its operands written in the sentence) is derived; a computed
+                    // figure inside a statement about the world still needs evidence that states that statement.
+                    if (receipts.filter { (r, ops) -> r in computed && r in numbers && ops.all { it in numbers } }
+                            .let { shown -> shown.isNotEmpty() && numbers.all { n -> shown.any { (r, ops) -> n == r || n in ops } } })
+                        Segment(sentence, Status.DERIVED, markers, "calculation")
+                    else if (numbers.all { it in computed }) derived(sentence, related(bound, sentence), markers, quoteCheck, "derived_from_cited")
                     // Batch 3: the same figure in another quote is not a derivation; that quote must state the sentence.
                     else if (numbers.all { it in computed || NumberMatch.match(it, sentence, allQuoted, 3) != null ||
                             (it in allPages() && (NumberMatch.isYearToken(it) || it in NumberMatch.dateDays(sentence))) })

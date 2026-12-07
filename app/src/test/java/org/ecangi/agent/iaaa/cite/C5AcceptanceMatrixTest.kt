@@ -58,7 +58,10 @@ class C5AcceptanceMatrixTest {
 
     // A. Valid evidence supporting the exact claim [production-path]
     @Test fun a_validEvidenceIsSupported() {
-        val seg = one("Inflation reached 15.2 percent in March 2025 [1].", "The central bank reported that inflation reached 15.2 percent in March 2025.")
+        // Batch 3 (GPT A): not word for word ("The central bank reported that …"), so the production assessment decides.
+        val q = "The central bank reported that inflation reached 15.2 percent in March 2025."
+        assertEquals("support_not_established", one("Inflation reached 15.2 percent in March 2025 [1].", q).reason)
+        val seg = assessed("Inflation reached 15.2 percent in March 2025 [1].", mapOf("s1" to q), Triple(1, "s1", q)).single()
         assertEquals(S.SUPPORTED, seg.status)
     }
 
@@ -79,7 +82,9 @@ class C5AcceptanceMatrixTest {
             Triple(1, "s1", page), verdicts = listOf("unrelated")).single().reason)
         assertEquals("partially_supported", assessed("The shipment arrived at Beirut port and was cleared by customs [1].",
             mapOf("s1" to page), Triple(1, "s1", page), verdicts = listOf("partial")).single().reason)
-        assertEquals(S.SUPPORTED, one("The shipment arrived at Beirut port [1].", page).status)
+        // Batch 3 (GPT A): the quote adds "on schedule", so the assessment, not the fast path, establishes it.
+        assertEquals(S.SUPPORTED, assessed("The shipment arrived at Beirut port [1].", mapOf("s1" to page), Triple(1, "s1", page)).single().status)
+        assertEquals(S.SUPPORTED, one("The shipment arrived at Beirut port on schedule [1].", page).status)
     }
 
     // D. Entity, ownership or attribution substitution
@@ -115,7 +120,7 @@ class C5AcceptanceMatrixTest {
     // G. Fabricated or unavailable sources
     @Test fun g_aSourceThatWasNotReadOrAQuoteNotInItIsRejected() {
         val pages = mapOf("s1" to "The bridge was completed in 1932 after six years of work.")
-        val fabricatedSource = verify("The bridge was completed in 1932 [1].", pages,
+        val fabricatedSource = verify("The bridge was completed in 1932 after six years of work [1].", pages,
             Triple(1, "never-read", "The bridge was completed in 1932 after six years of work.")).single()
         assertEquals(S.SUPPORTED, fabricatedSource.status)   // the quote is found in the page actually read (pointer repaired)
         val fabricatedQuote = verify("The bridge was completed in 1931 [1].", pages,
@@ -247,4 +252,29 @@ class C5AcceptanceMatrixTest {
             "About 52 percent of men aged 40 to 70 report some degree of erectile dysfunction, the study found.")
         assertEquals(S.SUPPORTED, seg.status)
     }
+
+    // C5 Batch 3 (GPT A): production-path regressions. Without an assessment none of these is supported; a judge that
+    // reads the meaning change (contradicted / partial / uncertain) keeps them unverified.
+    @Test fun batch3_meaningChangesAreNeverSupported() {
+        val cases = listOf(
+            "The customer paid the supplier for returned goods." to "The supplier paid the customer for returned goods.",
+            "The driver shall enter the warehouse." to "The driver can enter the warehouse.",
+            "The contract requires inspection." to "The contractor requires inspection.",
+            "The customer paid the supplier." to "The customer was paid by the supplier.",
+            "The truck carries apples and oranges." to "The truck carries apples or oranges.",
+            "Drivers can enter the warehouse." to "Some drivers can enter the warehouse.",
+            "The driver can enter the warehouse." to "The driver can enter the warehouse after inspection.",
+            "The port is closed." to "The port was closed.")
+        for ((claim, quote) in cases) {
+            val plain = one(claim.removeSuffix(".") + " [1].", quote)
+            assertEquals(claim, S.UNVERIFIED, plain.status)
+            assertEquals(claim, "support_not_established", plain.reason)
+            val judged = assessed(claim.removeSuffix(".") + " [1].", mapOf("s1" to quote), Triple(1, "s1", quote),
+                verdicts = listOf("partial")).single()
+            assertEquals(claim, S.UNVERIFIED, judged.status)
+        }
+        val exact = one("The driver can enter the warehouse [1].", "The driver can enter the warehouse.")
+        assertEquals("a word-for-word quote stays supported", S.SUPPORTED, exact.status)
+    }
 }
+

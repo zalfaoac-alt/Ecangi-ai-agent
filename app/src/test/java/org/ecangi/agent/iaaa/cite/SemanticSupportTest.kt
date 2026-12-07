@@ -10,10 +10,16 @@ import org.junit.Test
 class SemanticSupportTest {
     private fun stated(claim: String, vararg quotes: String) = SemanticSupport.literallyStated(claim, quotes.toList())
 
-    @Test fun aSentenceWhoseWordsAreInTheQuoteIsStated() {
-        assertTrue(stated("The shipment arrived at Beirut port [1].", "The shipment arrived at Beirut port on schedule."))
-        assertTrue("light stemming", stated("The ministry approved the inspection.", "The ministry has approved inspections of all ports."))
-        assertTrue("Arabic article and conjunction", stated("ارتفعت الصادرات.", "وارتفعت صادرات لبنان هذا العام."))
+    // C5 Batch 3 (GPT A): the fast path is word-for-word only (or before a trailing attribution); the former
+    // stemming / added-words positives now go to the assessment, which may still accept them as paraphrase.
+    @Test fun onlyTheSameWordsAreStated() {
+        assertTrue(stated("The shipment arrived at Beirut port [1].", "The shipment arrived at Beirut port."))
+        assertTrue("trailing attribution", stated("Exports fell 5% in 2024.", "Exports fell 5% in 2024, customs data show."))
+        assertTrue("French attribution", stated("Les exportations ont baissé en 2024.", "Les exportations ont baissé en 2024, selon les douanes."))
+        assertTrue("Arabic, same words", stated("ارتفعت الصادرات هذا العام.", "ارتفعت الصادرات هذا العام."))
+        assertFalse("quote adds words", stated("The shipment arrived at Beirut port.", "The shipment arrived at Beirut port on schedule."))
+        assertFalse("stemmed paraphrase", stated("The ministry approved the inspection.", "The ministry has approved inspections of all ports."))
+        assertFalse("a fact after the comma is not attribution", stated("Exports fell.", "Exports fell, imports rose."))
     }
 
     @Test fun aChangedPredicateOrAnAddedFactIsNotStated() {
@@ -37,7 +43,16 @@ class SemanticSupportTest {
         assertFalse("GPT case: supplier/customer reversed", stated("The customer paid the supplier for returned goods.", "The supplier paid the customer for returned goods."))
         assertFalse("GPT case: permission turned into obligation", stated("The driver shall enter the warehouse.", "The driver can enter the warehouse."))
         assertFalse("GPT case: contractor confused with contract", stated("The contract requires inspection.", "The contractor requires inspection."))
-        assertTrue("true literal positive kept", stated("The driver can enter the warehouse.", "The driver can enter the warehouse after 6 am."))
+        assertTrue("true literal positive kept", stated("The driver can enter the warehouse.", "The driver can enter the warehouse."))
+    }
+
+    // C5 Batch 3 (GPT A, second audit): five more meaning changes the earlier subsequence rule accepted.
+    @Test fun voiceConnectiveQuantifierConditionAndTenseAreNeverStated() {
+        assertFalse("passive reverses the payer", stated("The customer paid the supplier.", "The customer was paid by the supplier."))
+        assertFalse("or is not and", stated("The truck carries apples and oranges.", "The truck carries apples or oranges."))
+        assertFalse("some drivers are not drivers", stated("Drivers can enter the warehouse.", "Some drivers can enter the warehouse."))
+        assertFalse("a condition is not dropped", stated("The driver can enter the warehouse.", "The driver can enter the warehouse after inspection."))
+        assertFalse("past is not present", stated("The port is closed.", "The port was closed."))
     }
 
     @Test fun verdictsAreKeptPerSentenceQuotesAndScope() {

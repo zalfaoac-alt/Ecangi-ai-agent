@@ -173,8 +173,10 @@ class ChatTurnTest {
 
     @Test fun reviewerAcceptsChatAndComputedNumbers() {
         assertNull(ChatTurn.review("""{"mode":"chat","answer":"Hello","citations":[]}""", emptyList()))
-        val arithmetic = ToolExecutionRecord("a1", "arithmetic", true, """{"result":900}""")
-        assertNull(ChatTurn.review("""{"mode":"research","answer":"The total is 900 units.","citations":[]}""", listOf(arithmetic)))
+        // C5 Batch 3 (GPT B): a shown calculation with its receipt is accepted; a bare result stated as a world fact is not.
+        val arithmetic = ToolExecutionRecord("a1", "arithmetic", true, """{"operation":"add","a":400,"b":500,"result":900}""")
+        assertNull(ChatTurn.review("""{"mode":"research","answer":"400 + 500 = 900 units.","citations":[]}""", listOf(arithmetic)))
+        assertNotNull(ChatTurn.review("""{"mode":"research","answer":"The warehouse holds 900 units.","citations":[]}""", listOf(arithmetic)))
     }
 
     @Test fun shortVerbatimQuoteExpandsToOriginalPageLine() {

@@ -19,6 +19,8 @@ class ArithmeticNativeTool : NativeTool {
             else -> error("Unsupported arithmetic operation")
         }
         require(value.isFinite())
-        return JSONObject().put("result", value).toString()
+        // C5 Batch 3 (B): the receipt names its operation and operands, so a result is bound to what was computed.
+        return JSONObject().put("operation", arguments.getString("operation")).put("a", a).put("b", b)
+            .put("result", value).toString()
     }
 }

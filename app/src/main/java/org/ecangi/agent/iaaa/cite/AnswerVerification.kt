@@ -10,14 +10,21 @@ internal object AnswerVerification {
     private val YEAR = Regex("(?<!\\d)(?:18|19|20)\\d{2}(?!\\d)")
 
     fun assemble(text: String, records: List<ToolExecutionRecord>,
-                         sources: Map<String, String>, expectResearch: Boolean = false): ChatAnswerAssembler.Outcome {
+                         sources: Map<String, String>, expectResearch: Boolean = false,
+                         turn: String? = null): ChatAnswerAssembler.Outcome {
         val toolsUsed = expectResearch || records.any {
             it.success && (it.name == "read_web_page" || it.name == "web_search")
         }
         val computed = records.filter { it.name == "arithmetic" && it.success }
             .mapNotNull { runCatching { JSONObject(it.output).get("result").toString() }.getOrNull() }
             .toSet()
-        val scope = SemanticJudge.scopeOf(records)
+        val scope = SemanticJudge.scopeOf(records, turn)
+        // C5 Batch 3 (B): arithmetic receipts (result -> operands) from this turn's arithmetic tool.
+        val calculations = records.filter { it.name == "arithmetic" && it.success }.mapNotNull { r ->
+            runCatching { JSONObject(r.output) }.getOrNull()?.takeIf { it.has("a") && it.has("b") }?.let { o ->
+                o.get("result").toString() to listOf(o.get("a").toString(), o.get("b").toString())
+            }
+        }.toMap()
         val checker = SourceSupportChecker()
         // C5.6: the dates a page declares for itself (read_web_page "page"), by sourceId; self-declared, not proof.
         val declared = records.filter { it.success && it.name == "read_web_page" }.mapNotNull { r ->
@@ -63,6 +70,6 @@ internal object AnswerVerification {
         }
         return if (text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER)
             ChatAnswerAssembler.Outcome.Legacy(text)
-        else ChatAnswerAssembler.assemble(text, toolsUsed, quoteCheck, computed)
+        else ChatAnswerAssembler.assemble(text, toolsUsed, quoteCheck, computed, calculations)
     }
 }

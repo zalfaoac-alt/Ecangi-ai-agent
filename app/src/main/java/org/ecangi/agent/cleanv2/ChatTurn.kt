@@ -77,9 +77,10 @@ object ChatTurn {
             val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(
                 ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty())
             val ownerScope = if (approvals is SessionToolApproval) owner + org.ecangi.agent.iaaa.photos.PhotoVisionApproval(approvals) else owner
-            kotlinx.coroutines.withContext(ownerScope) {
+            val turn = java.util.UUID.randomUUID().toString()   // C5 Batch 3 (C): verdicts of this turn only
+            kotlinx.coroutines.withContext(ownerScope + org.ecangi.agent.iaaa.cite.SemanticSupport.turnElement(turn)) {
                 val prepared = prepare()
-                runTurn(context, memory, approvals, prepared, previous).also {
+                runTurn(context, memory, approvals, prepared, previous).copy(turn = turn).also {
                     if (!ScreenPolicy.stopped.get() && kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null)
                         org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prepared, previous, it)
                 }
@@ -282,8 +283,7 @@ object ChatTurn {
                 rawReply = raw, unverifiedLabel = label), null, result)
         }
         val sources = sourceFlow.sessionSources(response.toolResults)
-        val outcome = assemble(response.text, response.toolResults, sources)
-        return when (outcome) {
+        return when (val outcome = assemble(response.text, response.toolResults, sources, turn = response.turn)) {
             is ChatAnswerAssembler.Outcome.Legacy -> {
                 val examined = sourceFlow.verifyClaims(outcome.raw, sources, ensureRunning)
                 // Legacy lines live only in screen memory; the marker shows "verification details unavailable" after a rebuild.
