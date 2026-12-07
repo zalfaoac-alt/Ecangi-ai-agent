@@ -5,7 +5,7 @@ base=org.ecangi.agent.e2e
 result=0
 gradle --no-daemon :app:connectedDebugAndroidTest \
   -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true \
-  "-Pandroid.testInstrumentationRunnerArguments.class=$base.D5PresentationAcceptanceTest,$base.EagleVisualHomeAcceptanceTest,$base.ChatNavigationAcceptanceTest" \
+  "-Pandroid.testInstrumentationRunnerArguments.class=$base.D5PresentationAcceptanceTest,$base.D5HistoryLocaleAcceptanceTest,$base.EagleVisualHomeAcceptanceTest,$base.ChatNavigationAcceptanceTest" \
   --stacktrace || result=$?
 adb logcat -d -b crash -v threadtime > d5-evidence/crash.log || true
 mkdir -p d5-evidence/screenshots
