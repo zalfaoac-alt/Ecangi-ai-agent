@@ -1,4 +1,4 @@
-name: D1 Claude IME-settle controlled comparison
+name: D1 Claude repeated original-sequence capture
 on:
   push:
     branches: ["diagnostics/d1-claude-shared-context"]
@@ -13,10 +13,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { role: trial-api35-baseline, api: 35, mode: trial, arm: "off" }
-          - { role: trial-api35-settle, api: 35, mode: trial, arm: "on" }
-          - { role: remediation-api34-baseline, api: 34, mode: remediation, arm: "off" }
-          - { role: remediation-api34-settle, api: 34, mode: remediation, arm: "on" }
+          - { role: trial-api35-r1, api: 35, mode: trial, arm: "off" }
+          - { role: trial-api35-r2, api: 35, mode: trial, arm: "off" }
+          - { role: trial-api35-r3, api: 35, mode: trial, arm: "off" }
+          - { role: trial-api35-r4, api: 35, mode: trial, arm: "off" }
+          - { role: remediation-api34-r1, api: 34, mode: remediation, arm: "off" }
+          - { role: remediation-api34-r2, api: 34, mode: remediation, arm: "off" }
     steps:
       - uses: actions/checkout@v4
         with:

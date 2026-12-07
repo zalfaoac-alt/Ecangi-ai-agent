@@ -33,7 +33,9 @@ internal object UiSettle {
         var bottom = -1
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val decor = compose.activity.window.decorView
-            bottom = ViewCompat.getRootWindowInsets(decor)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: -1
+            val insets = ViewCompat.getRootWindowInsets(decor)
+            bottom = (insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: -1) +
+                (if (insets?.isVisible(WindowInsetsCompat.Type.ime()) == true) 100_000 else 0)
         }
         return bottom
     }
