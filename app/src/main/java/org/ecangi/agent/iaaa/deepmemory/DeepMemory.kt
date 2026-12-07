@@ -254,7 +254,7 @@ object DeepMemory {
             ?.let { projects[it].let { p -> org.ecangi.agent.iaaa.projects.ProjectStore.brief(p) + " [project:${p.id}]" } }
     }
 
-    private fun key(previous: List<ChatMessage>) = previous.first().timestamp.toString()
+    internal fun key(previous: List<ChatMessage>) = previous.first().timestamp.toString()
 
     /** Runs after an answer: extract facts, update the summary, rewrite the backup. Never blocks the reply. */
     fun afterTurn(context: Context, prompt: String, previous: List<ChatMessage>, answer: AgentAnswer) {
@@ -275,52 +275,7 @@ object DeepMemory {
         }
     }
 
-    /** The owner's own words, read by fixed rules on the phone: confirmed facts, slots corrected with history. */
-    fun learnLocally(context: Context, question: String): Int =
-        MemoryBackup.stableLocalMemory(context, 0) {
-            val store = facts(context)
-            // C4-AUD-04: only his own words become confirmed facts; quoted text (a forwarded message) is someone else's.
-            // C4-AUD-07: an order to remember is saved (or refused) by the memory tool, never learned here as well.
-            LocalExtractor.extract(ActionPolicy.unquoted(question), rememberOrders = false).count { item ->
-                (if (item.slot != null) store.upsertSlot(item.slot, item.text, item.kind) else store.add(item.text, item.kind, source = "owner", status = FactStore.Status.CONFIRMED)) != null
-            }
-        }
-
-    private suspend fun extract(context: Context, question: String, reply: String) {
-        // C4-AUD-07: a question, or words he quoted, is not a statement to learn from.
-        val asked = ActionPolicy.unquoted(question).trim()
-        if (asked.endsWith("?") || asked.endsWith("؟")) return
-        val store = facts(context)
-        // C4-AUD-08: the provider receives only what this question may disclose, after the secrets are removed; if the
-        // notes cannot be read, the deleted-knowledge check cannot run, so nothing is sent.
-        val notes = try {
-            MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }.recallAll().mapTo(HashSet()) { it.id }
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return }
-        val related = extractionRelated(store.all(), asked, notes)
-        val messages = FactExtractor.messages(BackupSecretValues.text(asked), related, java.time.LocalDate.now().toString())
-        val out = ModelProviderFactory.create(context).complete(messages, JSONArray(), "none").content
-        FactExtractor.apply(store, FactExtractor.parse(out, related.map { it.id }.toSet()))
-    }
-
     /** What the next summary update covers (null = nothing to do yet). Pure apart from reading [store]. */
     data class SummaryPlan(val key: String, val covered: Int, val before: String?, val newer: List<Pair<String, String>>)
 
-    fun summaryPlan(conversation: List<ChatMessage>, question: String, reply: String, store: SessionSummaries): SummaryPlan? {
-        val all = conversation.map { it.role to it.content } + listOf("user" to question, "assistant" to reply)
-        if (conversation.isEmpty() || all.size <= RECENT) return null
-        val older = all.dropLast(RECENT)
-        val k = key(conversation)
-        if (!store.needsUpdate(k, older.size)) return null
-        val before = store.get(k)
-        return SummaryPlan(k, older.size, before?.text, older.drop(before?.covered ?: 0))
-    }
-
-    private suspend fun summarize(context: Context, previous: List<ChatMessage>, question: String, reply: String) {
-        val store = summaries(context)
-        val plan = summaryPlan(previous, question, reply, store) ?: return
-        val out = if (cloudExtraction(context)) ModelProviderFactory.create(context)
-            .complete(outboundSummary(plan.before, plan.newer), JSONArray(), "none").content
-            else LocalSummary.summarize(plan.before, plan.newer)   // on the phone: the owner's own sentences, nothing invented
-        if (!out.isNullOrBlank()) store.put(plan.key, plan.covered, out)
-    }
 }

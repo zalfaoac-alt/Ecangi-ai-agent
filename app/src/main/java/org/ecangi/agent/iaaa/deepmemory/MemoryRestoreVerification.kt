@@ -122,16 +122,14 @@ internal object MemoryRestoreVerification {
         section("summaries") {
             input.summaries.keys().forEach { k ->
                 val inc = input.summaries.getJSONObject(k)
-                val fin = a.summaries.optJSONObject(k)
                 val before = b.get("summaries", k)
-                // C4-AUD-08: the policy copy (secrets masked) is what must be here; a masked copy is an intentional exclusion.
+                // C4-AUD-08: the policy copy (secrets masked) must be here; a masked copy is an intentional exclusion.
                 val policy = BackupSecretValues.text(inc.getString("text"))
-                val incoming = inc.getInt("covered").toString() + ":" + h(policy)
-                val now = fin?.let { it.optInt("covered").toString() + ":" + h(it.optString("text")) }
+                val now = a.summaries.optJSONObject(k)?.let { it.optInt("covered").toString() + ":" + h(it.optString("text")) }
                 if (before == null || before.substringBefore(':').toInt() < inc.getInt("covered")) {
-                    if (now == incoming) { if (policy != inc.getString("text")) excluded++ else restored++ } else miss("summaries")
-                }
-                else if (now == before) preserved++ else miss("summaries")
+                    if (now != inc.getInt("covered").toString() + ":" + h(policy)) miss("summaries")
+                    else if (policy != inc.getString("text")) excluded++ else restored++
+                } else if (now == before) preserved++ else miss("summaries")
             }
         }
         section("conversations") {
@@ -292,12 +290,10 @@ internal object MemoryRestoreVerification {
         }
         return out
     }
-
     /** Sections the backup itself does not carry: told to the owner, never presented as restored. */
     fun notInBackup(input: MemoryRestoreInput): List<String> = buildList {
         if (input.explicit == null) add("explicit notes")
         if (input.extras == null) add("usage, sources, improvement records and settings")
         else if (input.extras.sourcesMissing) add("sources (unreadable when this backup was made)")
     }
-
 }
