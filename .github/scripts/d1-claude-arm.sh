@@ -13,7 +13,7 @@ if [ "$mode" = familyloop ]; then
   for i in 1 2 3 4 5; do
     adb shell log -t EagleDraftLoop "iteration $i begin arm=$arm" || true
     gradle --no-daemon :app:connectedDebugAndroidTest $flavor "-Pandroid.testInstrumentationRunnerArguments.class=$classes" \
-      "-Pandroid.testInstrumentationRunnerArguments.eagleArm=$arm" --stacktrace || result=$?
+      "-Pandroid.testInstrumentationRunnerArguments.eagleArm=$arm" "-Pandroid.testInstrumentationRunnerArguments.eagleSettle=off" --stacktrace || result=$?
     mkdir -p "loop-xml/$i" && cp app/build/outputs/androidTest-results/connected/*/*.xml "loop-xml/$i/" 2>/dev/null || true
   done
 elif [ "$mode" = original ]; then
@@ -36,7 +36,7 @@ else
   gradle --no-daemon :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$classes" \
     "-Pandroid.testInstrumentationRunnerArguments.eagleSettle=$arm" --stacktrace || result=$?
 fi
-adb logcat -d -v threadtime -s EagleExp EagleD0Stop EagleDraftLoop EagleDraftGuard EagleFirstFailure EagleDraftWipe EagleUiAction EagleClickSettle EagleMuteApprovalProbe EagleApprovalProbe EagleD0Approval EagleD0Stop ActivityTaskManager TestRunner AndroidRuntime > blocker-probe.log || true
+adb logcat -d -v threadtime -s EagleExp EagleClickSettle EagleD0Stop EagleDraftLoop EagleDraftGuard EagleFirstFailure EagleDraftWipe EagleUiAction EagleClickSettle EagleMuteApprovalProbe EagleApprovalProbe EagleD0Approval EagleD0Stop ActivityTaskManager TestRunner AndroidRuntime > blocker-probe.log || true
 adb logcat -d -b main -b system -b crash -v threadtime > full-logcat.log || true
 gzip -9 -f full-logcat.log || true
 echo "instrumentation_status=$result" > arm-result.txt

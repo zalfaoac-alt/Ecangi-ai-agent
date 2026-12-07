@@ -136,9 +136,10 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
         permissionSession = null; talkAfterPermission = false
     }
     fun sendMessage(retry: SendPlan.Failed? = null) {
+        D1Arm.log("send entry inputLen=${input.length} busy=$busy retry=${retry != null}")
         if (busy) return
         val plan = if (retry != null) SendPlan.retry(messages, retry)
-            else SendPlan.fresh(messages, input, selectedAttachment) ?: return
+            else SendPlan.fresh(messages, input, selectedAttachment) ?: run { D1Arm.log("send plan null"); return }
         val prompt = plan.prompt
         val previous = plan.previous
         val attachment = plan.attachment
@@ -229,7 +230,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
                 OutputFilesRow(context, export) { error = it }
                 BackgroundTaskInputs(
                     input = input, onInputChange = (LocalContext.current as? androidx.lifecycle.LifecycleOwner)?.lifecycle.let { host -> fun(next: String) { if (acceptsEditorWrite(host?.currentState)) input = next else if (org.ecangi.agent.BuildConfig.DEBUG) android.util.Log.i("EagleDraftGuard", "ignored editor write during destruction ${input.length}->${next.length}") } }, busy = busy,
-                    onSend = { keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
+                    onSend = { D1Arm.log("send handler"); keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
                     auxiliaryBusy = speaking, listening = voiceActive, allowTaskPersistence = TemporaryChat.saved(currentSessionId, temporaryId),
                     onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
                     onVoice = {
