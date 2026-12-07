@@ -1,7 +1,7 @@
-name: D1 Claude repeated original-sequence capture
+name: D1 Claude main-thread effect dispatcher comparison
 on:
   push:
-    branches: ["diagnostics/d1-claude-shared-context"]
+    branches: ["diagnostics/d1-claude-standard-dispatcher"]
 permissions:
   contents: read
 jobs:
@@ -83,7 +83,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: d1-claude-shared-${{ matrix.role }}
+          name: d1-claude-stddisp-${{ matrix.role }}
           if-no-files-found: error
           path: |
             probe-identity.txt

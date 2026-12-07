@@ -28,7 +28,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
-    @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+    @get:Rule(order = 2) val compose = eagleComposeRule()
 
     @Test fun opensOnNavyWorkspaceWithRealVoiceAndPhotoEntryPoints() {
         compose.onNodeWithTag("eagle-navy-gradient").assertIsDisplayed()

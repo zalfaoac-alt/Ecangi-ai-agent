@@ -22,7 +22,7 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class RemediationStartupStopTest : InstrumentationBase() {
-    @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+    @get:Rule(order = 2) val compose = eagleComposeRule()
 
     @Test fun actualLauncherShowsAChatControl() {
         compose.onNodeWithText("Message Eagle...").assertIsDisplayed()

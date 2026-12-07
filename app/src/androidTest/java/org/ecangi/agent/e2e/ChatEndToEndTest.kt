@@ -43,7 +43,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ChatEndToEndTest : InstrumentationBase() {
-    @get:org.junit.Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+    @get:org.junit.Rule(order = 2) val compose = eagleComposeRule()
 
     private fun awaitText(text: String, timeout: Long = 45_000L) {
         compose.waitUntil(timeout) {

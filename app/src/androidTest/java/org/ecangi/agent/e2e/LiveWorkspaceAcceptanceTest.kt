@@ -45,7 +45,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Only the model's routing is scripted. UI decision, storage, bytes and verification are production code. */
 @RunWith(AndroidJUnit4::class)
 class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
-    @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+    @get:Rule(order = 2) val compose = eagleComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val sample = "Local execution acceptance sample.\nمحتوى اختبار محلي\n"
 

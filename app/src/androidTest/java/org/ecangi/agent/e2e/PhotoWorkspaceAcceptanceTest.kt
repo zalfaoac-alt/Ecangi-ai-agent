@@ -47,7 +47,7 @@ import java.util.concurrent.atomic.AtomicReference
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(minSdkVersion = 29)
 class PhotoWorkspaceAcceptanceTest : InstrumentationBase() {
-    @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+    @get:Rule(order = 2) val compose = eagleComposeRule()
     private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     private fun injectPickerResult(selection: () -> List<Uri>) {

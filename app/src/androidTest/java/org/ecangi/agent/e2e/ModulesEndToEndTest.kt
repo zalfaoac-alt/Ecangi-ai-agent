@@ -26,7 +26,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ModulesEndToEndTest : InstrumentationBase() {
-    @get:org.junit.Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+    @get:org.junit.Rule(order = 2) val compose = eagleComposeRule()
 
     private fun lastToggle(): androidx.compose.ui.test.SemanticsNodeInteraction {
         val all = compose.onAllNodes(isToggleable())

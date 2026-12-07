@@ -35,7 +35,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ChatNavigationAcceptanceTest : InstrumentationBase() {
-    @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+    @get:Rule(order = 2) val compose = eagleComposeRule()
     private val target get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     private fun seed() {

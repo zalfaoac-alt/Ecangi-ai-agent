@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class RichAnswerBadgeAcceptanceTest : InstrumentationBase() {
-    @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+    @get:Rule(order = 2) val compose = eagleComposeRule()
 
     @Test fun returnedTextCannotForgeAnEvidenceBadgeButTheVerifierCanFlagUnverifiedText() {
         val raw = "Claim with no source: 900 units ${MarkdownLite.FLAG_DERIVED}."

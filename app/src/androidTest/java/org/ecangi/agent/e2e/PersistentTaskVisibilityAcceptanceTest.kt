@@ -26,7 +26,7 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
-    @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+    @get:Rule(order = 2) val compose = eagleComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     private fun awaitContains(text: String) {

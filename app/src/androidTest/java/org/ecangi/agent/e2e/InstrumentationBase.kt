@@ -7,6 +7,10 @@ import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.junit.After
 import org.junit.Rule
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import kotlinx.coroutines.test.StandardTestDispatcher
+import org.ecangi.agent.cleanv2.CleanChatActivity
 
 /** Test-only hooks must be cleared even after a failing assertion or screenshot. */
 abstract class InstrumentationBase {
@@ -57,3 +61,12 @@ class ResetAppStateRule : org.junit.rules.ExternalResource() {
         }
     }
 }
+
+/**
+ * Compose's v1 test rule runs effects on UnconfinedTestDispatcher: a LaunchedEffect or collectAsState
+ * resumes on whichever worker thread completed it (an approval published on Dispatchers.IO), unlike the
+ * app, where effects run on the main thread. Queue them so Compose's test clock runs them on the main
+ * thread, as BackgroundTaskEndToEndTest already does and as the v2 test APIs do by default.
+ */
+@OptIn(ExperimentalTestApi::class)
+fun eagleComposeRule() = createAndroidComposeRule<CleanChatActivity>(effectContext = StandardTestDispatcher())

@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
 /** Tests the actual composer dock and Android TTS adapter's muted admission path, not acoustic performance. */
 @RunWith(AndroidJUnit4::class)
 class VoiceOutputMuteAcceptanceTest : InstrumentationBase() {
-    @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+    @get:Rule(order = 2) val compose = eagleComposeRule()
     private fun muteControl() = compose.onNodeWithTag("eagle-dock-mute")
 
     @Test fun realApprovalDialogOffersMuteWithoutApprovingDismissingOrWriting() {

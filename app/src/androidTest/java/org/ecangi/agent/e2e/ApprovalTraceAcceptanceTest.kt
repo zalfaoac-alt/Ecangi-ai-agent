@@ -44,7 +44,7 @@ import kotlin.coroutines.coroutineContext
 /** A synthetic provider drives the existing app; navigation, journal and file guard are unmodified. */
 @RunWith(AndroidJUnit4::class)
 class ApprovalTraceAcceptanceTest : InstrumentationBase() {
-    @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+    @get:Rule(order = 2) val compose = eagleComposeRule()
 
     @Test fun nativeApprovalWaitIsVisibleAndDenialHasNoWrite() = exercise(background = false)
 
