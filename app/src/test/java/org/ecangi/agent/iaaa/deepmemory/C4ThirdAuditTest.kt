@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 
 import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.MemoryStore
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.json.JSONArray
 import org.json.JSONObject
