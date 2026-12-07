@@ -596,6 +596,21 @@ class IAAACoreTest {
         assertEquals("APPROVAL_REQUIRED_OR_DENIED", denied.toolResults.single().output)
     }
 
+    /** C4 third audit, production ChatTurn path: an altered subject, estimate or sign is denied and nothing is saved. */
+    @Test fun anAlteredMeaningIsDeniedAndNeverPersisted() = runBlocking {
+        val calls = mutableListOf<String>()
+        val remember = recordingTool("remember", """{"status":"saved"}""", calls)
+        val perms = mapOf("remember" to ToolPermission.APPROVAL_REQUIRED)
+        listOf("Remember my sister has a car" to """{"key":"car","value":"my car"}""",
+            "Remember estimated budget of 100 USD" to """{"key":"budget","value":"budget of 100 USD"}""",
+            "Remember negative balance of 5 USD" to """{"key":"balance","value":"positive balance of 5 USD"}""").forEach { (q, args) ->
+            val result = core(ScriptedProvider(listOf(ModelTurn(null, listOf(NativeToolCall("m1", "remember", args))), ModelTurn("ok"))),
+                listOf(remember), perms).run(q)
+            assertEquals(q, "APPROVAL_REQUIRED_OR_DENIED", result.toolResults.single().output)
+        }
+        assertTrue("nothing reached the memory tool", calls.isEmpty())
+    }
+
     @Test fun reviewerRequestsAtMostOneRevision() = runBlocking {
         val first = """{"mode":"chat","answer":"First","citations":[]}"""
         val second = """{"mode":"chat","answer":"Second","citations":[]}"""

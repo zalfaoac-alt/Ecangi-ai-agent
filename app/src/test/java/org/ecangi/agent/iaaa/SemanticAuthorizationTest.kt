@@ -27,6 +27,18 @@ class SemanticAuthorizationTest {
         assertFalse(silent("Remember my sister has a car", "car", "my car"))
     }
 
+    @Test fun theAuditorsExactProbesAreRefused() {
+        assertFalse(silent("Remember estimated budget of 100 USD", "budget", "budget of 100 USD"))
+        assertFalse(silent("Remember negative balance of 5 USD", "balance", "positive balance of 5 USD"))
+        assertFalse(silent("Remember my sister has a car", "car", "my car"))
+        assertFalse("a time is not cut", silent("Remember the meeting is at 9:30", "meeting", "meeting at 9"))
+    }
+
+    @Test fun oneWholeClauseOfSeveralMaySaveAlone() {
+        assertTrue(silent("Remember my car is blue and my bike is red", "bike", "my bike is red"))
+        assertFalse("a clause cut in half", silent("Remember my car is dark blue and my bike is red", "car", "my car is blue"))
+    }
+
     @Test fun aNegationStillBlocksSilentSaving() {
         assertFalse(silent("Remember that my car is not blue", "car", "my car is blue"))
     }

@@ -102,20 +102,43 @@ object ActionPolicy {
         if (value.any(::unspaced)) return unspacedPayload(question, key, value)
         // Only what the owner said after the remember order is compared; the order itself is not part of the payload.
         val text = unquoted(question)
-        val asked = words(REMEMBER.find(text)?.let { text.substring(it.range.last + 1) } ?: text)
-        val content = words(value).filter { it !in FRAMING }
+        val asked = clauses(REMEMBER.find(text)?.let { text.substring(it.range.last + 1) } ?: text)
+        val content = words(value).filter { it !in FRAMING && it !in CONJUNCTIONS }
         if (content.none { it != NOT }) return false
-        // Symmetric: every meaningful word the owner said must be restated ("estimated", "sister", "negative" cannot be dropped),
-        // and every restated word must have been said.
-        if (asked.any { it != NOT && it !in FRAMING && content.none { c -> sameToken(c, it) } }) return false
+        val keyWords = words(key.replace('_', ' ').replace('-', ' '))
+        // Every restated word must have been said, in order (a number, a name, a negation cannot move or change).
         var at = 0
+        val touched = HashSet<Int>()
         for (w in content) {
-            val i = (at until asked.size).firstOrNull { sameToken(w, asked[it]) } ?: return false
+            val i = (at until asked.size).firstOrNull { sameToken(w, asked[it].first) } ?: return false
+            touched += asked[i].second
             at = i + 1
         }
-        if (asked.count { it == NOT } != content.count { it == NOT }) return false
-        return words(key.replace('_', ' ').replace('-', ' ')).all { k -> k in FRAMING || k in LABELS || asked.any { sameWord(k, it) } }
+        // C4 third audit: in each clause the payload draws on, every meaningful word he said is restated (in the key or
+        // the value): an estimate, a sign or another person cannot be dropped; and its negations are exactly kept. Saving
+        // one whole clause of several stays possible. Any doubt goes to the approval dialog.
+        val said = asked.filter { it.second in touched }.map { it.first }
+        val restated = content + keyWords
+        if (said.any { it != NOT && it !in FRAMING && restated.none { r -> sameToken(r, it) } }) return false
+        if (said.count { it == NOT } != content.count { it == NOT }) return false
+        return keyWords.all { k -> k in FRAMING || k in LABELS || asked.any { sameWord(k, it.first) } }
     }
+
+    /** Words with the index of the clause they belong to. Clauses end at punctuation followed by a space (so 9:30, 3.5
+     *  and 1,000 stay whole) or at a coordinating conjunction. */
+    private fun clauses(text: String): List<Pair<String, Int>> {
+        val out = ArrayList<Pair<String, Int>>()
+        var c = 0
+        for (part in CLAUSE_BREAK.split(text)) {
+            for (w in words(part)) if (w in CONJUNCTIONS) c++ else out += w to c
+            c++
+        }
+        return out
+    }
+
+    private val CLAUSE_BREAK = Regex("[,;.!?؟،؛]+(?=\\s|$)")
+    private val CONJUNCTIONS = setOf("and", "but", "or", "و", "او", "لكن", "بس", "et", "mais", "ou", "y", "pero", "und", "aber",
+        "e", "ma", "и", "но", "ve", "ama", "और", "لیکن")
 
     private const val NOT = "¬"
     // Letters, combining marks (Devanagari, Persian and Arabic vowel signs) and numbers form one word.
