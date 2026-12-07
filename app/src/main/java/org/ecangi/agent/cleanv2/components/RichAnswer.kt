@@ -200,13 +200,13 @@ private fun TableView(table: MarkdownLite.Table, text: (List<MarkdownLite.Inline
 internal fun CitedAnswerView(cited: CitedAnswerVerifier.Result, urls: Map<String, String>) {
     val research = cited.mode == CitedAnswerVerifier.Mode.RESEARCH
     val groups = remember(cited, urls) { SourceGroups.fromResult(cited, urls) }
-    var open by remember(cited) { mutableStateOf<SourceGroups.Group?>(null) }
+    var open by remember(cited, urls) { mutableStateOf<List<SourceGroups.Group>>(emptyList()) }
     val markdown = remember(cited) {
         if (research && cited.answer.isNotBlank()) AnswerAnnotator.annotate(cited) else cited.plainText
     }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column {
-        RichMarkdown(markdown, cited.validCitations.keys) { n -> open = groups.firstOrNull { n in it.numbers } }
+        RichMarkdown(markdown, cited.validCitations.keys) { n -> open = SourceGroups.groupsForMarker(groups, n) }
         val label = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Content)
         if (!research) Text(stringResource(R.string.label_general_answer), color = muted, style = label)
         else {
@@ -218,21 +218,24 @@ internal fun CitedAnswerView(cited: CitedAnswerVerifier.Result, urls: Map<String
                 groups.forEach { g ->
                     Text(sourceLineText(g), style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { open = g }.padding(vertical = 4.dp))
+                        modifier = Modifier.clickable { open = listOf(g) }.padding(vertical = 4.dp))
                 }
             }
         }
     }
-    open?.let { g ->
-        AlertDialog(onDismissRequest = { open = null },
+    if (open.isNotEmpty()) {
+        AlertDialog(onDismissRequest = { open = emptyList() },
             title = { Text(stringResource(R.string.quote_dialog_title)) },
             text = { Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                g.numbers.forEach { n ->
-                    Text("[$n] " + cited.validCitations[n]?.quote.orEmpty())
+                open.forEach { g ->
+                    SourceGroups.quotesForGroup(cited, g, urls).forEach { (n, citation) ->
+                        Text("[$n] " + citation.quote.orEmpty())
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Text(g.url, style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(8.dp))
                 }
-                Text(g.url, style = MaterialTheme.typography.bodySmall)
             } },
-            confirmButton = { TextButton(onClick = { open = null }) { Text(stringResource(R.string.action_close)) } })
+            confirmButton = { TextButton(onClick = { open = emptyList() }) { Text(stringResource(R.string.action_close)) } })
     }
 }
