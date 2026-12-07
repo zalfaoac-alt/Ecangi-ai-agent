@@ -55,18 +55,43 @@ object SemanticSupport {
     internal fun words(text: String): List<String> =
         WORDS.findAll(normal(text)).map { it.value }.filter { it.length >= 3 }.toList()
 
+    /** Function words that carry no claim of their own; every other token (negation, modals, numbers) is content. */
+    private val STOP = setOf("the", "a", "an", "of", "in", "on", "at", "to", "for", "by", "with", "and", "or", "from", "as",
+        "that", "this", "it", "its", "is", "was", "were", "are", "be", "been", "has", "have", "had", "which",
+        "le", "la", "les", "de", "des", "du", "un", "une", "et", "en", "dans", "par", "pour", "sur",
+        "في", "من", "على", "الى", "عن", "مع", "هذا", "هذه", "التي", "الذي")
+
+    /** Light stemming: plural "s" dropped; Arabic article "ال" and conjunction "و" dropped. */
+    private fun stem(t: String): String {
+        var w = t
+        if (w.length > 4 && w.startsWith("ال")) w = w.substring(2)
+        else if (w.length > 4 && w.startsWith("و")) w = w.substring(1)
+        if (w.length > 4 && w.endsWith("s") && !w.endsWith("ss")) w = w.dropLast(1)
+        return w
+    }
+
+    private fun content(text: String): List<String> = tokens(text).filter { it !in STOP }.map(::stem)
+
+    /** True when [small] appears in [big] in the same order, with gaps allowed. */
+    private fun inOrder(small: List<String>, big: List<String>): Boolean {
+        var i = 0
+        for (t in big) if (i < small.size && t == small[i]) i++
+        return i == small.size
+    }
+
     /**
-     * Literal support: [claim] is, token for token, the start of one sentence of one quote, and that quoted sentence
-     * adds no negation after it. Unspaced scripts are never decided here (the assessment reads them).
+     * Literal support (C5 Batch 3): every content word of [claim] is in one quoted sentence, in the same order (the
+     * quote may add words, never the claim), and the quote adds no negation the claim lacks. Roles are order-sensitive
+     * ("supplier paid customer" does not state "customer paid supplier"); modals and negations are content, so
+     * "can" never states "shall" and "not" is never dropped. Unspaced scripts are never decided here.
      */
     fun literallyStated(claim: String, quotes: List<String>): Boolean {
         if (CJK.containsMatchIn(claim)) return false
-        val said = tokens(claim)
+        val said = content(claim)
         if (said.size < 2) return false
+        val claimHasNegation = NEGATION.containsMatchIn(normal(claim))
         return quotes.flatMap { SentenceSplitter.split(it) }.any { sentence ->
-            val given = tokens(sentence)
-            given.size >= said.size && given.subList(0, said.size) == said &&
-                !NEGATION.containsMatchIn(given.drop(said.size).joinToString(" "))
+            !(NEGATION.containsMatchIn(normal(sentence)) && !claimHasNegation) && inOrder(said, content(sentence))
         }
     }
 
