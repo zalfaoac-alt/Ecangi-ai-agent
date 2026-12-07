@@ -17,4 +17,29 @@
     <string name="eagle_chat_long_verify">Need verification: %1$d</string>
     <string name="eagle_chat_long_active">Running or queued: %1$d</string>
     <string name="eagle_chat_long_finished">Finished: %1$d</string>
+    <string name="eagle_top_history">History</string>
+    <string name="eagle_top_new">New Chat</string>
+    <string name="eagle_top_temporary">Start a temporary chat (not saved)</string>
+    <string name="eagle_top_memory">Memory</string>
+    <string name="eagle_top_settings">Settings</string>
+    <string name="eagle_history_title">Chat history</string>
+    <string name="eagle_history_trash_title">Chat trash</string>
+    <string name="eagle_history_search">Search chats</string>
+    <string name="eagle_history_empty">No conversations.</string>
+    <string name="eagle_history_trash_empty">The trash is empty.</string>
+    <string name="eagle_history_save">Save</string>
+    <string name="eagle_history_cancel">Cancel</string>
+    <string name="eagle_history_rename">Rename</string>
+    <string name="eagle_history_trash_move">Move to trash</string>
+    <string name="eagle_history_restore">Restore</string>
+    <string name="eagle_history_close">Close</string>
+    <string name="eagle_history_tab_chats">Chats</string>
+    <string name="eagle_history_tab_trash">Trash</string>
+    <string name="eagle_history_name">Conversation name</string>
+    <string name="eagle_history_trash_error">Could not confirm the change to the trash. Reopen chat history and try again.</string>
+    <string name="eagle_history_rename_error">The new name was not saved. Try again or cancel editing.</string>
+    <plurals name="eagle_history_messages">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
+    </plurals>
 </resources>

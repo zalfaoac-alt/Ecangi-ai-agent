@@ -17,4 +17,29 @@
     <string name="eagle_chat_long_verify">À vérifier : %1$d</string>
     <string name="eagle_chat_long_active">En cours ou en attente : %1$d</string>
     <string name="eagle_chat_long_finished">Terminées : %1$d</string>
+    <string name="eagle_top_history">Historique</string>
+    <string name="eagle_top_new">Nouvelle conversation</string>
+    <string name="eagle_top_temporary">Démarrer une conversation temporaire (non enregistrée)</string>
+    <string name="eagle_top_memory">Mémoire</string>
+    <string name="eagle_top_settings">Paramètres</string>
+    <string name="eagle_history_title">Historique des conversations</string>
+    <string name="eagle_history_trash_title">Corbeille des conversations</string>
+    <string name="eagle_history_search">Rechercher dans les conversations</string>
+    <string name="eagle_history_empty">Aucune conversation.</string>
+    <string name="eagle_history_trash_empty">La corbeille est vide.</string>
+    <string name="eagle_history_save">Enregistrer</string>
+    <string name="eagle_history_cancel">Annuler</string>
+    <string name="eagle_history_rename">Renommer</string>
+    <string name="eagle_history_trash_move">Déplacer vers la corbeille</string>
+    <string name="eagle_history_restore">Restaurer</string>
+    <string name="eagle_history_close">Fermer</string>
+    <string name="eagle_history_tab_chats">Conversations</string>
+    <string name="eagle_history_tab_trash">Corbeille</string>
+    <string name="eagle_history_name">Nom de la conversation</string>
+    <string name="eagle_history_trash_error">Impossible de confirmer la modification de la corbeille. Rouvrez l’historique et réessayez.</string>
+    <string name="eagle_history_rename_error">Le nouveau nom n’a pas été enregistré. Réessayez ou annulez la modification.</string>
+    <plurals name="eagle_history_messages">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
+    </plurals>
 </resources>

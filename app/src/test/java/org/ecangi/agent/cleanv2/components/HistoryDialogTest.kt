@@ -5,10 +5,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HistoryDialogTest {
-    @Test fun subtitleReflectsMessageCount() {
+    @Test fun messageCountReflectsSessionContents() {
         val session = ChatSession("id", "Example",
             listOf(ChatMessage("user", "Hello"), ChatMessage("assistant", "Hi")), 12L)
-        assertEquals("2 رسالة", historySubtitle(session))
+        assertEquals(2, historyMessageCount(session))
+        assertEquals(0, historyMessageCount(session.copy(messages = emptyList())))
     }
 
     @Test fun searchFindsWordsInsideMessagesAndTrashIsSeparate() {

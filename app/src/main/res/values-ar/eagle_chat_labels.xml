@@ -17,4 +17,33 @@
     <string name="eagle_chat_long_verify">تحتاج إلى تحقق: %1$d</string>
     <string name="eagle_chat_long_active">جارية أو في قائمة الانتظار: %1$d</string>
     <string name="eagle_chat_long_finished">انتهت: %1$d</string>
+    <string name="eagle_top_history">سجل المحادثات</string>
+    <string name="eagle_top_new">محادثة جديدة</string>
+    <string name="eagle_top_temporary">بدء محادثة مؤقتة (لا تُحفظ)</string>
+    <string name="eagle_top_memory">الذاكرة</string>
+    <string name="eagle_top_settings">الإعدادات</string>
+    <string name="eagle_history_title">المحادثات السابقة</string>
+    <string name="eagle_history_trash_title">سلة المحادثات</string>
+    <string name="eagle_history_search">ابحث في المحادثات</string>
+    <string name="eagle_history_empty">لا توجد محادثات.</string>
+    <string name="eagle_history_trash_empty">السلة فارغة.</string>
+    <string name="eagle_history_save">حفظ</string>
+    <string name="eagle_history_cancel">إلغاء</string>
+    <string name="eagle_history_rename">إعادة تسمية</string>
+    <string name="eagle_history_trash_move">نقل إلى السلة</string>
+    <string name="eagle_history_restore">استرجاع</string>
+    <string name="eagle_history_close">إغلاق</string>
+    <string name="eagle_history_tab_chats">المحادثات</string>
+    <string name="eagle_history_tab_trash">السلة</string>
+    <string name="eagle_history_name">اسم المحادثة</string>
+    <string name="eagle_history_trash_error">تعذّر تأكيد حفظ قرار السلة. افتح السجل مجددًا وحاول مرة أخرى.</string>
+    <string name="eagle_history_rename_error">لم يُحفظ الاسم الجديد. يمكنك إعادة المحاولة أو إلغاء التعديل.</string>
+    <plurals name="eagle_history_messages">
+        <item quantity="zero">لا رسائل</item>
+        <item quantity="one">رسالة واحدة</item>
+        <item quantity="two">رسالتان</item>
+        <item quantity="few">%1$d رسائل</item>
+        <item quantity="many">%1$d رسالة</item>
+        <item quantity="other">%1$d رسالة</item>
+    </plurals>
 </resources>

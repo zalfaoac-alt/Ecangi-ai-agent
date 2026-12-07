@@ -9,11 +9,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.iaaa.deepmemory.TextIndex
 
-internal fun historySubtitle(session: ChatSession): String = "${session.messages.size} رسالة"
+internal fun historyMessageCount(session: ChatSession): Int = session.messages.size
 
 /** A word typed in the search box matches a chat's title or any of its messages (Arabic letters normalised). */
 internal fun historyMatches(session: ChatSession, query: String): Boolean {
@@ -59,32 +62,35 @@ fun HistoryDialog(
     val shown = visibleSessions(sessions, query, trash)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (trash) "سلة المحادثات" else "المحادثات السابقة") },
+        title = { Text(if (trash) stringResource(R.string.eagle_history_trash_title) else stringResource(R.string.eagle_history_title)) },
         text = {
             Column {
-                if (saveError) Text("تعذّر تأكيد حفظ قرار السلة. افتح السجل مجددًا وحاول مرة أخرى.", color = MaterialTheme.colorScheme.error)
+                if (saveError) Text(stringResource(R.string.eagle_history_trash_error), color = MaterialTheme.colorScheme.error)
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("ابحث في المحادثات / Search") })
+                    label = { Text(stringResource(R.string.eagle_history_search)) })
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
-                    if (shown.isEmpty()) item { Text(if (trash) "السلة فارغة." else "لا توجد محادثات.") }
+                    if (shown.isEmpty()) item { Text(if (trash) stringResource(R.string.eagle_history_trash_empty) else stringResource(R.string.eagle_history_empty)) }
                     items(shown, key = { it.id }) { session ->
                         Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable(enabled = !trash) { onSelect(session) }) {
                             Column(Modifier.padding(12.dp)) {
                                 if (renaming == session.id) {
-                                    OutlinedTextField(newTitle, { newTitle = it }, Modifier.fillMaxWidth(), singleLine = true)
+                                    OutlinedTextField(newTitle, { newTitle = it }, Modifier.fillMaxWidth(), singleLine = true,
+                                        label = { Text(stringResource(R.string.eagle_history_name)) })
                                     Row {
-                                        TextButton(enabled = newTitle.isNotBlank(), onClick = { rename(session) }) { Text("حفظ") }
-                                        TextButton(onClick = { renaming = null; renameError = false }) { Text("إلغاء") }
+                                        TextButton(enabled = newTitle.isNotBlank(), onClick = { rename(session) }) { Text(stringResource(R.string.eagle_history_save)) }
+                                        TextButton(onClick = { renaming = null; renameError = false }) { Text(stringResource(R.string.eagle_history_cancel)) }
                                     }
-                                    if (renameError) Text("لم يُحفظ الاسم الجديد. يمكنك إعادة المحاولة أو إلغاء التعديل.",
+                                    if (renameError) Text(stringResource(R.string.eagle_history_rename_error),
                                         color = MaterialTheme.colorScheme.error)
                                 } else {
                                     Text(session.title, style = MaterialTheme.typography.titleMedium)
-                                    Text(historySubtitle(session), style = MaterialTheme.typography.bodySmall)
+                                    val count = historyMessageCount(session)
+                                    Text(pluralStringResource(R.plurals.eagle_history_messages, count, count),
+                                        style = MaterialTheme.typography.bodySmall)
                                     Row {
-                                        if (!trash) TextButton(onClick = { renaming = session.id; newTitle = session.title; renameError = false }) { Text("إعادة تسمية") }
+                                        if (!trash) TextButton(onClick = { renaming = session.id; newTitle = session.title; renameError = false }) { Text(stringResource(R.string.eagle_history_rename)) }
                                         TextButton(enabled = session.id != activeRequest, onClick = { moveToTrash(session, !trash) }) {
-                                            Text(if (trash) "استرجاع" else "إلى السلة")
+                                            Text(if (trash) stringResource(R.string.eagle_history_restore) else stringResource(R.string.eagle_history_trash_move))
                                         }
                                     }
                                 }
@@ -94,7 +100,7 @@ fun HistoryDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } },
-        dismissButton = { TextButton(onClick = { trash = !trash }) { Text(if (trash) "المحادثات" else "السلة") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.eagle_history_close)) } },
+        dismissButton = { TextButton(onClick = { trash = !trash }) { Text(if (trash) stringResource(R.string.eagle_history_tab_chats) else stringResource(R.string.eagle_history_tab_trash)) } }
     )
 }

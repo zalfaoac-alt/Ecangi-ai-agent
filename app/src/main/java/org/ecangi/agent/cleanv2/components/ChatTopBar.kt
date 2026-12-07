@@ -10,7 +10,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import org.ecangi.agent.R
 import androidx.compose.ui.text.style.TextOverflow
 
 internal const val CHAT_TOP_BAR_TITLE = "Eagle"
@@ -26,10 +31,11 @@ fun ChatTopBar(
     busy: Boolean = false,
     extraAction: @Composable () -> Unit = {}
 ) {
+    val temporaryChatLabel = stringResource(R.string.eagle_top_temporary)
     TopAppBar(
         navigationIcon = {
             IconButton(onClick = onShowHistory, enabled = !busy) {
-                Icon(Icons.Default.Menu, contentDescription = "History")
+                Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.eagle_top_history))
             }
         },
         title = {
@@ -42,14 +48,17 @@ fun ChatTopBar(
         actions = {
             extraAction()
             IconButton(onClick = onNewChat, enabled = !busy) {
-                Icon(Icons.Default.Add, contentDescription = "New Chat")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.eagle_top_new))
             }
-            IconButton(onClick = onTemporaryChat, enabled = !busy) { Text("🕶") }  // temporary chat: not saved
+            IconButton(onClick = onTemporaryChat, enabled = !busy,
+                modifier = Modifier.semantics { contentDescription = temporaryChatLabel }) {
+                Text("🕶")
+            }
             IconButton(onClick = onShowMemory) {
-                Icon(Icons.Default.Info, contentDescription = "Memory")
+                Icon(Icons.Default.Info, contentDescription = stringResource(R.string.eagle_top_memory))
             }
             IconButton(onClick = onShowSettings) {
-                Icon(Icons.Default.Settings, contentDescription = "Settings")
+                Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.eagle_top_settings))
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
