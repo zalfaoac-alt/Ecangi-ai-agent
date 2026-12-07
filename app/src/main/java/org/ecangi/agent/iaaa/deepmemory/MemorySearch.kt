@@ -104,7 +104,9 @@ object MemorySearch {
         // check and a restore that starts after it).
         return MemoryBackup.stableLocalMemory(context, Corpus(emptyList(), unreadable, true, emptyList(), KnowledgeAuthority.Health(restorePending = true))) {
             var notes: List<org.ecangi.agent.iaaa.SovereignMemory.Entry>? = null
-            runCatching { memory.recallAll().also { notes = it }.forEach { items += Item(Kind.NOTE, "${it.key}: ${it.value}", "note:${it.id}") } }
+            // C4-AUD-02: an old note holding a secret is never offered to the model.
+            runCatching { memory.recallAll().also { notes = it }.filterNot { SecretFilter.isSecret(it.key + "\n" + it.value) }
+                .forEach { items += Item(Kind.NOTE, "${it.key}: ${it.value}", "note:${it.id}") } }
                 .onFailure { unreadable += "saved notes" }
             val facts = ArrayList<FactStore.Fact>()
             var resolution: KnowledgeAuthority.Resolution? = null
@@ -117,7 +119,8 @@ object MemorySearch {
                     // C3: each subject's Latest Confirmed State, with doubts and unverified records labelled; history and
                     // sensitive records are not offered for search.
                     // History is searchable too; a hit on it resolves to the current record (rank()).
-                    val res = KnowledgeAuthority.resolve(all).also { resolution = it }
+                    // C4-AUD-03: facts derived from a note that is no longer in memory are not searched.
+                    val res = KnowledgeAuthority.resolve(DeepMemory.withoutOrphans(all, notes?.mapTo(HashSet()) { it.id })).also { resolution = it }
                     res.searchable.filter { !it.sensitive }.forEach { f ->
                         facts += f
                         items += Item(Kind.FACT, f.text, "fact:${f.id}")
@@ -140,7 +143,7 @@ object MemorySearch {
             runCatching {
                 org.ecangi.agent.iaaa.SourceLedger(context.filesDir).list().forEach {
                     val day = java.time.Instant.ofEpochSecond(it.fetchedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                    items += Item(Kind.SOURCE, "${it.url} (read $day)", "source:${it.sourceId}")
+                    items += Item(Kind.SOURCE, "${SecretFilter.mask(it.url)} (read $day)", "source:${it.sourceId}")
                 }
             }.onFailure { unreadable += "sources" }
             Corpus(items, unreadable, false, facts, KnowledgeAuthority.Health(

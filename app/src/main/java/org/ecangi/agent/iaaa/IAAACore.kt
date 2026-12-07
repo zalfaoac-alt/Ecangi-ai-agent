@@ -281,7 +281,7 @@ class NativeToolOrchestrator(
             return ToolExecutionRecord(call.id, call.name, false, "FORBIDDEN")
         val args = try { JSONObject(call.arguments) }
                    catch (_: Exception) { return ToolExecutionRecord(call.id, call.name, false, "INVALID_ARGUMENT_JSON") }
-        if (permission == ToolPermission.APPROVAL_REQUIRED && !policy.autoApproves(call.name))
+        if (permission == ToolPermission.APPROVAL_REQUIRED && !policy.autoApproves(call.name, args))
             observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name, false, it) }
         // After reading private material, a derived address or search query could carry that data out.
         if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name)) observedApproval(call, args, journal)?.let {

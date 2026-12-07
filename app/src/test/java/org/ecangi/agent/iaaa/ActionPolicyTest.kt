@@ -44,9 +44,9 @@ class ActionPolicyTest {
     }
 
     @Test fun rememberIsSilentOnlyWhenTheOwnerAskedAndNothingUntrustedWasRead() {
-        assertTrue(RunPolicy("Remember that my car is blue").autoApproves("remember"))
-        assertTrue(RunPolicy("تذكّر أن سيارتي زرقاء").autoApproves("remember"))
-        assertTrue(RunPolicy("Retiens que ma voiture est bleue").autoApproves("remember"))
+        assertTrue(RunPolicy("Remember that my car is blue").autoApproves("remember", JSONObject().put("key", "car").put("value", "The owner's car is blue")))
+        assertTrue(RunPolicy("تذكّر أن سيارتي زرقاء").autoApproves("remember", JSONObject().put("key", "سيارة").put("value", "سيارة المالك زرقاء")))
+        assertTrue(RunPolicy("Retiens que ma voiture est bleue").autoApproves("remember", JSONObject().put("key", "voiture").put("value", "sa voiture est bleue")))
         assertFalse(RunPolicy("Book a train ticket (تذكرة)").autoApproves("remember"))
         assertFalse(RunPolicy("What is the capital of France?").autoApproves("remember"))
         val searched = RunPolicy("Remember the population figure you find")
@@ -58,7 +58,7 @@ class ActionPolicyTest {
     @Test fun failedToolResultsChangeNothing() {
         val p = RunPolicy("remember my plan")
         p.observe("recall", ToolExecutionRecord("x", "recall", false, "TOOL_FAILED"))
-        assertTrue(p.autoApproves("remember"))
+        assertTrue(p.autoApproves("remember", JSONObject().put("key", "plan").put("value", "my plan")))
     }
 
     @Test fun normalizeIgnoresOnlyCosmeticDifferences() {

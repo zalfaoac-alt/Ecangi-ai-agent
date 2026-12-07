@@ -30,7 +30,13 @@ class RunPolicy(prompt: String) {
         if (record.success) allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)
     }
 
-    fun autoApproves(name: String): Boolean = name == "remember" && askedToRemember && !untrusted
+    /**
+     * C4-AUD-01: a memory write is saved without the dialog only when the owner's own words in this question order it
+     * AND the exact payload restates what he said (ActionPolicy.ownPayload); nothing untrusted was read before. Any
+     * other payload, or any doubt, goes to the approval dialog, where he sees the exact key and value.
+     */
+    fun autoApproves(name: String, arguments: JSONObject = JSONObject()): Boolean =
+        name == "remember" && askedToRemember && !untrusted && ActionPolicy.ownPayload(question, arguments)
 
     fun searchNeedsApproval(name: String): Boolean = name == "web_search" && privateData
 
@@ -57,7 +63,76 @@ object ActionPolicy {
         if (prompt.startsWith("User question: ")) prompt.removePrefix("User question: ").substringBefore('\n')
         else prompt
 
-    fun asksToRemember(question: String): Boolean = REMEMBER.containsMatchIn(question)
+    /**
+     * C4-AUD-01: an order to remember is the owner's own imperative: outside quotes, at the start of what he wrote
+     * (after an optional "Eagle,"/"please"), and not a question. A quoted, negated ("don't remember"), hypothetical
+     * ("if I said remember…"), descriptive ("he told me to remember…") or questioning use is not an order. The same
+     * rule as Dot's D1 ActionPolicy.asksToRemember (e484e2d3), with the quote rule of PhoneIntents.unquotedOwnerWords
+     * kept here until integration.
+     */
+    fun asksToRemember(question: String): Boolean {
+        val words = unquoted(question)
+        val imperative = REMEMBER.find(words) ?: return false
+        return !words.trimEnd().endsWith("?") && !words.trimEnd().endsWith("؟") &&
+            DIRECT_MEMORY_PREFIX.matches(words.substring(0, imperative.range.first))
+    }
+
+    private val DIRECT_MEMORY_PREFIX = Regex(
+        """(?iu)\s*(?:(?:eagle|إيجل|ايجل)\s*[,،:]\s*|(?:please|من فضلك|لو سمحت|s['’]il (?:te|vous) plaît)\s+)*""")
+    private val QUOTED_WORDS = Regex(
+        """(?s)\x22(?:\\.|[^\x22\\])*(?:\x22|$)|«[^»]*(?:»|$)|“[^”]*(?:”|$)|‘[^’]*(?:’|$)|\x60[^\x60]*(?:\x60|$)|(?<![\p{L}\p{N}])'[^'\r\n]+'""")
+
+    /** The owner's own words: anything he quotes (a forwarded message, someone else's words) is removed. */
+    fun unquoted(text: String): String = QUOTED_WORDS.replace(text, " ")
+
+    /**
+     * C4-AUD-01: the exact memory payload restates what the owner said, nothing more and nothing turned around:
+     * - every content word of the value is one he wrote outside quotes (Arabic pronoun endings allowed; names,
+     *   numbers and Latin words exactly), in the same order (a swapped relation "Ali is Sami's brother" for
+     *   "Sami is Ali's brother" fails);
+     * - a negation he wrote is kept, and none is added;
+     * - the key is a short label made of his words or plain label words ("note", "ملاحظة"…).
+     * Framing words ("the owner's", "المالك", "name") may be added. Anything else goes to the dialog.
+     */
+    fun ownPayload(question: String, arguments: JSONObject): Boolean {
+        val key = arguments.optString("key", "").trim()
+        val value = arguments.optString("value", "").trim()
+        if (key.isEmpty() || key.length > 60 || value.isEmpty() || '\n' in key || arguments.length() > 2) return false
+        val said = unquoted(question)
+        val asked = org.ecangi.agent.iaaa.deepmemory.TextIndex.tokens(said)
+        val words = org.ecangi.agent.iaaa.deepmemory.TextIndex.tokens(value).filter { it !in FRAMING }
+        if (words.isEmpty()) return false
+        var at = 0
+        for (w in words) {
+            val i = (at until asked.size).firstOrNull { sameWord(w, asked[it]) } ?: return false
+            at = i + 1
+        }
+        if (NEGATION.containsMatchIn(said) != NEGATION.containsMatchIn(value)) return false
+        return org.ecangi.agent.iaaa.deepmemory.TextIndex.tokens(key.replace('_', ' ').replace('-', ' '))
+            .all { k -> k in FRAMING || k in LABELS || asked.any { sameWord(k, it) } }
+    }
+
+    private val NEGATION = Regex("""(?iu)(?<!\p{L})(?:not|no|never|don'?t|doesn'?t|isn'?t|won'?t|can'?t|لا|لم|لن|ليس|ليست|ما|مش|مو|ne|pas|jamais|aucun)(?!\p{L})|n't""")
+    private val LABELS = setOf("note", "notes", "fact", "info", "detail", "reminder", "preference", "ملاحظة", "معلومة", "تذكير", "تفضيل",
+        "rappel", "info", "préférence")
+    private val FRAMING = setOf("owner", "owners", "user", "users", "his", "her", "their", "my", "your", "name", "named",
+        "called", "has", "have", "be", "is", "are", "s", "مالك", "مستخدم", "اسم", "اسمه", "لديه", "عنده", "يملك",
+        "propriétaire", "utilisateur", "sa", "ses", "son", "mon", "ma", "mes", "nom", "appelle", "est")
+
+    /** Same word, or the same Arabic word with a pronoun ending ("موعدي" = "موعد"). Names, numbers and Latin words
+     *  must match exactly ("Sami" is not "Samir", "15" is not "16"). */
+    private fun sameWord(a: String, b: String): Boolean {
+        if (a == b) return true
+        if (!a.all(::arabic) || !b.all(::arabic)) return false
+        return arabicCore(a) == arabicCore(b)
+    }
+
+    private fun arabic(c: Char) = c in '\u0621'..'\u064A'
+    private val PRONOUN_ENDINGS = listOf("ها", "نا", "كم", "هم", "هن", "ي", "ك")
+    private fun arabicCore(w: String): String {
+        val cut = PRONOUN_ENDINGS.firstOrNull { w.endsWith(it) && w.length - it.length >= 3 }?.let { w.dropLast(it.length) } ?: w
+        return if ((cut.endsWith('ت') || cut.endsWith('ه')) && cut.length > 3) cut.dropLast(1) else cut
+    }
 
     fun urlsIn(text: String): List<String> = URL.findAll(text).map { it.value.trimEnd('.', ',', ';', ':', '!', '?') }.toList()
 

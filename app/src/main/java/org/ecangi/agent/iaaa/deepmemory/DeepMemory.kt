@@ -108,7 +108,10 @@ object DeepMemory {
                 val store = facts(context)
                 val all = store.all(includeTrashed = true)
                 if (store.damaged != null || SecureJson.vaultDamaged) return@stableLocalMemory unchecked(KnowledgeAuthority.Outcome.CORRUPTED)
-                val res = KnowledgeAuthority.resolve(all)
+                val notes = runCatching { kotlinx.coroutines.runBlocking {
+                    org.ecangi.agent.iaaa.MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }.recallAll() } }
+                    .getOrNull()?.mapTo(HashSet()) { it.id }
+                val res = KnowledgeAuthority.resolve(withoutOrphans(all, notes))
                 Confirmed(res.current.filter { it.status == FactStore.Status.CONFIRMED && !it.sensitive }, res, KnowledgeAuthority.Outcome.FOUND)
             } catch (_: Exception) { unchecked(KnowledgeAuthority.Outcome.UNAVAILABLE) }
         }
@@ -147,14 +150,16 @@ object DeepMemory {
                     catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { unreadable += "projects"; null }
                 // Step 4: notes saved with "remember" are searched every turn, not only once at their first migration.
                 // C3 provenance: a note is ranked on its own words and shown with its record id and date.
+                var activeNotes: Set<String>? = null
                 val notes = runCatching {
                     val saved = memory.recallAll()
+                    activeNotes = saved.mapTo(HashSet()) { it.id }
                     val byText = saved.associateBy { "${it.key}: ${it.value}" }
                     contextNotes(question, byText.keys.toList()).map { t -> byText[t]?.let { e ->
                         "$t [note:${e.id} · saved by the owner · ${java.time.Instant.ofEpochMilli(e.timestamp).atZone(java.time.ZoneOffset.UTC).toLocalDate()}]" } ?: t }
                 }.onFailure { unreadable += "saved notes" }.getOrDefault(emptyList())
                 SecureJson.recordsAwaitingOwner().filter { it != "deepmemory/facts.json" }.forEach { unreadable += it }
-                val (outcome, text) = compose(question, all, notes, summary, past, project, health)
+                val (outcome, text) = compose(question, withoutOrphans(all, activeNotes), notes, summary, past, project, health)
                 with(text.ifBlank { statusOnly(outcome, health) })
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -271,18 +276,39 @@ object DeepMemory {
                 .map { pair ->
                     val date = java.time.Instant.ofEpochMilli(pair[0].timestamp).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
                     val reply = pair.getOrNull(1)?.takeIf { it.role == "assistant" }?.content.orEmpty()
-                    "chat:${session.id}:${pair[0].timestamp}" to "[$date] Owner: ${pair[0].content.take(300)} | Eagle: ${reply.take(300)}"
+                    // C4-AUD-02: a secret the owner typed in a chat is never quoted back to the model.
+                    "chat:${session.id}:${pair[0].timestamp}" to "[$date] Owner: ${SecretFilter.mask(pair[0].content).take(300)} | Eagle: ${SecretFilter.mask(reply).take(300)}"
                 }
         }
 
     private suspend fun migrateOldNotes(context: Context, memory: SovereignMemory) {
         val flag = File(context.filesDir, "deepmemory/migrated")
-        if (flag.exists()) return
         if (!facts(context).healthy()) return   // try again when memory opens
-        val saved = memory.recallAll().all { facts(context).add("${it.key}: ${it.value}", FactStore.Kind.FACT, source = "notes",
-            status = FactStore.Status.CONFIRMED) != null }  // notes the owner asked to remember
-        if (saved) { flag.parentFile?.mkdirs(); flag.writeText("1") }   // otherwise tried again next time (duplicates are merged)
+        if (!flag.exists()) {
+            // C4-AUD-03: each migrated fact keeps the stable id of the note it came from.
+            val saved = memory.recallAll().all { facts(context).add("${it.key}: ${it.value}", FactStore.Kind.FACT, source = "notes",
+                status = FactStore.Status.CONFIRMED, origin = "note:${it.id}") != null }  // notes the owner asked to remember
+            if (saved) { flag.parentFile?.mkdirs(); flag.writeText("1") }   // otherwise tried again next time (duplicates are merged)
+        }
+        // Facts migrated before origins existed get their note's id once (matched on the exact migrated text).
+        val linked = File(context.filesDir, "deepmemory/origins-linked")
+        if (flag.exists() && !linked.exists()) {
+            val notes = memory.recallAll() + memory.trashed()
+            val byText = notes.associateBy { "${it.key}: ${it.value}" }
+            val store = facts(context)
+            store.linkOrigins(store.all(includeTrashed = true).mapNotNull { f -> byText[f.text]?.let { f.id to "note:${it.id}" } }.toMap())
+            linked.writeText("1")
+        }
     }
+
+    /**
+     * C4-AUD-03: a fact derived from a note is used only while that note is in memory. Trashed (or deleted) notes take
+     * their derived facts out of every read — the turn, search, the turn brief — whatever a backup, a stale write or a
+     * cache brings back; restoring the note from the trash brings them back. Independent facts are untouched.
+     * [activeNotes] null = the notes could not be read: derived facts are left out.
+     */
+    fun withoutOrphans(facts: List<FactStore.Fact>, activeNotes: Set<String>?): List<FactStore.Fact> =
+        facts.filter { f -> !f.origin.startsWith("note:") || (activeNotes != null && f.origin.removePrefix("note:") in activeNotes) }
 
     /** Runs after an answer: extract facts, update the summary, rewrite the backup. Never blocks the reply. */
     fun afterTurn(context: Context, prompt: String, previous: List<ChatMessage>, answer: AgentAnswer) {
@@ -307,7 +333,8 @@ object DeepMemory {
     fun learnLocally(context: Context, question: String): Int =
         MemoryBackup.stableLocalMemory(context, 0) {
             val store = facts(context)
-            LocalExtractor.extract(question).count { item ->
+            // C4-AUD-04: only his own words become confirmed facts; quoted text (a forwarded message) is someone else's.
+            LocalExtractor.extract(ActionPolicy.unquoted(question)).count { item ->
                 (if (item.slot != null) store.upsertSlot(item.slot, item.text, item.kind) else store.add(item.text, item.kind, source = "owner", status = FactStore.Status.CONFIRMED)) != null
             }
         }

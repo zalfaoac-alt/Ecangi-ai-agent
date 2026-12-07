@@ -25,7 +25,9 @@ class FactStore(private val file: File) {
                     val status: Status = Status.CONFIRMED, val sensitive: Boolean = false, val project: String = "",
                     val contradicts: String = "",
                     /** One current value per slot (name, residence, work, job, family:…); a new value is a correction. */
-                    val slot: String = "")
+                    val slot: String = "",
+                    /** C4-AUD-03: the record this one was derived from ("note:<id>"); empty when it stands on its own. */
+                    val origin: String = "")
 
     /** Set when the file could not be opened (its copy is kept as .damaged-…); shown on the memory screen. */
     @Volatile var damaged: String? = null
@@ -38,13 +40,14 @@ class FactStore(private val file: File) {
 
     /** Adds a fact unless it is a secret or already known (same words); returns the stored fact. */
     @Synchronized fun add(text: String, kind: Kind, source: String = "chat", now: Long = System.currentTimeMillis(),
-                          status: Status = Status.PROVISIONAL, project: String = ""): Fact? {
+                          status: Status = Status.PROVISIONAL, project: String = "", origin: String = ""): Fact? {
         val clean = text.trim()
         if (clean.isEmpty() || SecretFilter.isSecret(clean)) return null
         val committed = load()
+        // Already known on its own: it stays independent (deleting the new source later does not remove it).
         committed.firstOrNull { !it.trashed && same(it.text, clean) }?.let { return it }
         val fact = Fact(UUID.randomUUID().toString(), clean, kind, now, now, source = source, status = status,
-            sensitive = Sensitivity.isSensitive(clean), project = project)
+            sensitive = Sensitivity.isSensitive(clean), project = project, origin = origin)
         return if (save(committed + fact)) fact else null
     }
 
@@ -201,6 +204,14 @@ class FactStore(private val file: File) {
         return if (save(list)) list[k] else null
     }
 
+    /** C4-AUD-03: records the note a fact was migrated from (only for a migrated fact that has no origin yet). */
+    @Synchronized fun linkOrigins(origins: Map<String, String>): Int {
+        val list = load()
+        var n = 0
+        val next = list.map { f -> origins[f.id]?.takeIf { f.origin.isEmpty() && f.source == "notes" }?.let { n++; f.copy(origin = it) } ?: f }
+        return if (n > 0 && save(next)) n else 0
+    }
+
     /** C2 verification: the restore placed [text] here, under its own id or as the same fact already known. */
     @Synchronized internal fun holds(id: String, text: String): Boolean = load().any { it.id == id || same(it.text, text) }
 
@@ -211,6 +222,7 @@ class FactStore(private val file: File) {
         fun encode(f: Fact): JSONObject = JSONObject().put("id", f.id).put("text", f.text).put("kind", f.kind.name)
             .put("created", f.created).put("updated", f.updated).put("trashed", f.trashed).put("source", f.source)
             .put("status", f.status.name).put("sensitive", f.sensitive).put("project", f.project).put("contradicts", f.contradicts).put("slot", f.slot)
+            .put("origin", f.origin)
             .put("history", JSONArray().apply { f.history.forEach { put(JSONObject().put("text", it.text).put("at", it.at)) } })
 
         fun decode(o: JSONObject): Fact = decode(o, legacyLocalFile = false)
@@ -229,7 +241,7 @@ class FactStore(private val file: File) {
                 (0 until h.length()).map { Version(h.getJSONObject(it).getString("text"), h.getJSONObject(it).optLong("at")) },
                 o.optBoolean("trashed"), o.optString("source", "chat"),
                 status,
-                o.optBoolean("sensitive"), o.optString("project"), o.optString("contradicts"), o.optString("slot"))
+                o.optBoolean("sensitive"), o.optString("project"), o.optString("contradicts"), o.optString("slot"), o.optString("origin"))
         }
     }
 }

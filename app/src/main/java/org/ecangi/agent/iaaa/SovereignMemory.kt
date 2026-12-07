@@ -34,8 +34,10 @@ class SovereignMemory(
         ensureLoaded()
         mutex.withLock {
             val existing = (entries.asSequence() + trash.asSequence()).map { it.id }.toHashSet()
-            val newTrash = trash + snapshot.trash.filter { existing.add(it.id) }
-            val newActive = entries + snapshot.active.filter { existing.add(it.id) }
+            // C4-AUD-02: a secret in an imported note (an old backup) is not brought back into memory.
+            fun clean(e: Entry) = !org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(e.key + "\n" + e.value)
+            val newTrash = trash + snapshot.trash.filter { clean(it) && existing.add(it.id) }
+            val newActive = entries + snapshot.active.filter { clean(it) && existing.add(it.id) }
             if (newTrash != trash) { trashStore.save(newTrash); trash = newTrash }
             if (newActive != entries) { store.save(newActive); entries = newActive }
         }
@@ -61,7 +63,11 @@ class SovereignMemory(
         }
     }
 
+    /** C4-AUD-02: a password, key, token or card number is never kept in memory (it belongs in the credential store). */
+    class SecretRefused : IllegalArgumentException("looks like a password, key, token or card number: never kept in memory")
+
     suspend fun remember(key: String, value: String): Entry {
+        if (org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(key + "\n" + value)) throw SecretRefused()
         ensureLoaded()
         return mutex.withLock {
             val entry = Entry(UUID.randomUUID().toString(), key, value)

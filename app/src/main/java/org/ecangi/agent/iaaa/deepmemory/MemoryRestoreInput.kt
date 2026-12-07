@@ -113,7 +113,7 @@ internal object Strict {
         r.opt("status") { named(it, FactStore.Status.values(), "fact status") }
         r.opt("created") { integral(it, "fact created time") }; r.opt("updated") { integral(it, "fact updated time") }
         r.opt("trashed") { flag(it, "fact trashed") }; r.opt("sensitive") { flag(it, "fact sensitive") }
-        listOf("source", "project", "contradicts", "slot").forEach { r.optText(it, "fact $it") }
+        listOf("source", "project", "contradicts", "slot", "origin").forEach { r.optText(it, "fact $it") }
         r.opt("history") { objects(arr(it, "fact history"), "fact version").forEach { v -> text(v.opt("text"), "fact version text"); v.opt("at") { a -> integral(a, "fact version time") } } }
     }
 

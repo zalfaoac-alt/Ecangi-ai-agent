@@ -33,6 +33,8 @@ class RememberNativeTool(private val memory: SovereignMemory) : NativeTool {
         if (kotlin.coroutines.coroutineContext[org.ecangi.agent.cleanv2.TemporaryChat.Key] != null)
             return errorJson("temporary chat: nothing is saved to memory; tell the owner to ask again in a normal chat")
         val value = arguments.optString("value", "")
+        if (org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(key + "\n" + value))
+            return errorJson("not saved: it looks like a password, key, token or card number, which is never kept in memory")
         val entry = memory.remember(key, value)
         return JSONObject().apply {
             put("status", "saved")
@@ -90,7 +92,8 @@ class RecallNativeTool(
         entries.forEach { e ->
             arr.put(JSONObject().apply {
                 put("id", e.id); put("key", e.key)
-                put("value", e.value); put("timestamp", e.timestamp)
+                // C4-AUD-02: an old note that holds a secret never reaches the model in clear.
+                put("value", org.ecangi.agent.iaaa.deepmemory.SecretFilter.mask(e.value)); put("timestamp", e.timestamp)
             })
         }
         return JSONObject().apply {

@@ -34,7 +34,8 @@ class SessionSummaries(private val file: File) {
 
     @Synchronized fun put(key: String, covered: Int, text: String) {
         val all = read()
-        all.put(key, JSONObject().put("covered", covered).put("text", text.trim().take(MAX_CHARS)))
+        // C4-AUD-02: a summary is written by the model from the conversation; a secret in it is never kept.
+        all.put(key, JSONObject().put("covered", covered).put("text", SecretFilter.mask(text.trim()).take(MAX_CHARS)))
         write(all)
     }
 
