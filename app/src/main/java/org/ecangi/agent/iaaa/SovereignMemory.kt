@@ -21,7 +21,9 @@ class SovereignMemory(
         val timestamp: Long = System.currentTimeMillis()
     )
 
-    internal data class Snapshot(val active: List<Entry>, val trash: List<Entry>)
+    /** [deleted]: ids the owner permanently deleted here. They are intentionally absent from every backup, so a restore
+     *  verifies them as deliberate exclusions, and never as missing records. */
+    internal data class Snapshot(val active: List<Entry>, val trash: List<Entry>, val deleted: Set<String> = emptySet())
 
     internal suspend fun snapshotForBackup(): Snapshot = mutex.withLock {
         val recorded = trashStore.loadTrash().distinctBy { it.id }
@@ -29,7 +31,8 @@ class SovereignMemory(
         // (id only, no content) is never exported as a note.
         val archivedIds = recorded.mapTo(HashSet()) { it.id }
         Snapshot(store.loadActiveForBackup().filterNot { it.id in archivedIds }.distinctBy { it.id },
-            recorded.filterNot { isTombstone(it) })
+            recorded.filterNot { isTombstone(it) },
+            recorded.filter { isTombstone(it) }.mapTo(HashSet()) { it.id })
     }
 
     /** Retains local decisions for known IDs, and never imports a trashed item as active. */
