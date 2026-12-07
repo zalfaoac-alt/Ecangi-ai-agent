@@ -118,7 +118,9 @@ class FactStore(private val file: File) {
         val list = load().toMutableList()
         var changed = 0
         for (i in 0 until array.length()) {
-            val incoming = runCatching { decode(array.getJSONObject(i)) }.getOrNull() ?: continue
+            // C4-AUD-08: a version of the wording that holds a secret (an older backup) is not restored either.
+            val incoming = runCatching { decode(array.getJSONObject(i)) }.getOrNull()
+                ?.let { f -> f.copy(history = f.history.filterNot { SecretFilter.isSecret(it.text) }) } ?: continue
             if (SecretFilter.isSecret(incoming.text)) continue
             val at = list.indexOfFirst { it.id == incoming.id }
             if (at < 0) {
@@ -205,11 +207,17 @@ class FactStore(private val file: File) {
     }
 
     /** C4-AUD-03: records the note a fact was migrated from (only for a migrated fact that has no origin yet). */
-    @Synchronized fun linkOrigins(origins: Map<String, String>): Int {
+    /**
+     * C4-AUD-09: returns how many facts were linked; 0 = nothing needed linking (durable, complete); null = the store could
+     * not be read or written, so nothing is known to be linked and the caller must not treat the migration as complete.
+     */
+    @Synchronized fun linkOrigins(origins: Map<String, String>): Int? {
         val list = load()
+        if (facts == null) return null
         var n = 0
         val next = list.map { f -> origins[f.id]?.takeIf { f.origin.isEmpty() && f.source == "notes" }?.let { n++; f.copy(origin = it) } ?: f }
-        return if (n > 0 && save(next)) n else 0
+        if (n == 0) return 0
+        return if (save(next)) n else null
     }
 
     /** C2 verification: the restore placed [text] here, under its own id or as the same fact already known. */

@@ -73,10 +73,39 @@ internal suspend fun DeepMemory.migrateOldNotes(context: Context, memory: Sovere
         val notes = memory.recallAll() + memory.trashed()
         val byText = notes.associateBy { "${it.key}: ${it.value}" }
         val store = facts(context)
-        store.linkOrigins(store.all(includeTrashed = true).mapNotNull { f -> byText[f.text]?.let { f.id to "note:${it.id}" } }.toMap())
-        linked.writeText("1")
+        linkOnce(store, store.all(includeTrashed = true).mapNotNull { f -> byText[f.text]?.let { f.id to "note:${it.id}" } }.toMap(), linked)
     }
 }
+
+/**
+ * C4-AUD-09: links the facts to their notes and records the migration as complete only when that is durable: a failed
+ * write (or an unreadable store) returns null and writes no marker, so the next start retries; an unchanged store
+ * (nothing left to link) is complete. Returns the number of facts linked, or null when not durable.
+ */
+internal fun linkOnce(store: FactStore, origins: Map<String, String>, marker: File): Int? {
+    val linked = store.linkOrigins(origins) ?: return null
+    marker.parentFile?.mkdirs()
+    marker.writeText("1")
+    return linked
+}
+
+/**
+ * C4-AUD-06/08: the facts a model may see for [question] when it extracts memory: never a secret, never a trashed or
+ * superseded record, never a fact whose note is gone (DeepMemory.withoutOrphans), never a restricted record unless the
+ * question ranks it.
+ */
+internal fun extractionRelated(all: List<FactStore.Fact>, question: String, activeNotes: Set<String>?): List<FactStore.Fact> {
+    val live = DeepMemory.withoutOrphans(all, activeNotes).filter {
+        !it.trashed && it.status != FactStore.Status.SUPERSEDED && !SecretFilter.isSecret(it.text)
+    }
+    val open = DeepMemory.disclosableIds(live, question)
+    val usable = live.filter { it.id in open }
+    return TextIndex.rank(question, usable.map { it.text }, 15).map { usable[it.first] }
+}
+
+/** C4-AUD-08: the summary input sent to a provider, with the secrets removed from the earlier summary and each message. */
+internal fun outboundSummary(before: String?, newer: List<Pair<String, String>>): org.json.JSONArray =
+    SessionSummaries.messages(before?.let { BackupSecretValues.text(it) }, newer.map { (role, text) -> role to BackupSecretValues.text(text) })
 
 /**
  * C4-AUD-03: a fact derived from a note is used only while that note is in memory. Trashed (or deleted) notes take

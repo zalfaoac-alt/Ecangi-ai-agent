@@ -28,14 +28,15 @@ class SessionSummaries(private val file: File) {
         }
     }
 
-    @Synchronized fun get(key: String): Summary? = read().optJSONObject(key)?.let { Summary(it.optInt("covered"), it.optString("text")) }
+    /** C4-AUD-08: a summary is read with its secrets masked, also one stored before the secret rule existed. */
+    @Synchronized fun get(key: String): Summary? = read().optJSONObject(key)?.let { Summary(it.optInt("covered"), BackupSecretValues.text(it.optString("text"))) }
 
     @Synchronized fun needsUpdate(key: String, olderCount: Int): Boolean = olderCount - (get(key)?.covered ?: 0) >= STEP
 
     @Synchronized fun put(key: String, covered: Int, text: String) {
         val all = read()
         // C4-AUD-02: a summary is written by the model from the conversation; a secret in it is never kept.
-        all.put(key, JSONObject().put("covered", covered).put("text", SecretFilter.mask(text.trim()).take(MAX_CHARS)))
+        all.put(key, JSONObject().put("covered", covered).put("text", BackupSecretValues.text(text.trim()).take(MAX_CHARS)))
         write(all)
     }
 
@@ -48,7 +49,11 @@ class SessionSummaries(private val file: File) {
         other.keys().forEach { key ->
             val incoming = other.optJSONObject(key) ?: return@forEach
             val mine = all.optJSONObject(key)
-            if (mine == null || incoming.optInt("covered") > mine.optInt("covered")) { all.put(key, incoming); changed++ }
+            // C4-AUD-08: a restored summary is stored with its secrets masked, as a summary written on this phone is.
+            if (mine == null || incoming.optInt("covered") > mine.optInt("covered")) {
+                all.put(key, JSONObject().put("covered", incoming.optInt("covered")).put("text", BackupSecretValues.text(incoming.optString("text"))))
+                changed++
+            }
         }
         if (damaged || changed > 0 && !write(all)) throw SecureJson.Damaged("summary restore not saved")
         return changed

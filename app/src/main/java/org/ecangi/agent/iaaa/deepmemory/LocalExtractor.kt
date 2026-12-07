@@ -56,12 +56,23 @@ object LocalExtractor {
     private val VERB_NEXT = Regex("^(?:[اأإ](?!ل)\\p{L}{2,}|to\\s)")
     private val NAME_STOP = Regex("^(?:بال|لل|في|على|عن|من|to|the|in|is)", RegexOption.IGNORE_CASE)
 
-    /** Pure: the facts in one message of the owner. */
-    fun extract(message: String): List<Item> {
+    /**
+     * The text of an order to remember ("remember …", at the start of his message), or null. Such an order is saved as a
+     * note by the memory tool, which asks first unless the exact payload is his own words (ActionPolicy).
+     */
+    fun rememberOrder(message: String): String? =
+        REMEMBER.find(message.trim())?.groupValues?.get(1)?.trim()?.trimEnd('.', '!')
+
+    /**
+     * Pure: the facts in one message of the owner. [rememberOrders] false (automatic learning): an order to remember is
+     * not learned here; a saved note, if the owner approved it, becomes a fact through the note migration only (C4-AUD-07).
+     */
+    fun extract(message: String, rememberOrders: Boolean = true): List<Item> {
         val text = message.trim()
         if (text.isEmpty() || SecretFilter.isSecret(text)) return emptyList()
-        REMEMBER.find(text)?.let { m -> return listOf(Item(null, m.groupValues[1].trim().trimEnd('.', '!'), F)) }
+        // C4-AUD-07: questions, quoted or task words are checked BEFORE any remember order is read from them.
         if (QUESTION.containsMatchIn(text) || NOT_ABOUT_HIM.containsMatchIn(text) || COMMAND_START.containsMatchIn(text)) return emptyList()
+        if (rememberOrders) rememberOrder(text)?.let { return listOf(Item(null, it, F)) }
         val out = mutableListOf<Item>()
         RULES.forEach { rule ->
             rule.regex.findAll(text).forEach { m ->

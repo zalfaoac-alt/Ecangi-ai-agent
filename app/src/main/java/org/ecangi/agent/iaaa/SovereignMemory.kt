@@ -81,7 +81,8 @@ class SovereignMemory(
          * only secret is masked is kept. Credential labels (api key, access token…) count as secrets too.
          */
         fun holdsSecret(e: Entry): Boolean {
-            val clear = (e.key + "\n" + e.value).replace("•••", " ")
+            // A masked span is removed together with the separator before it, so "password: •••" leaves no label value behind.
+            val clear = (e.key + "\n" + e.value).replace(Regex("[:=،,]?\\s*•••"), " ")
             return org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(clear) ||
                 org.ecangi.agent.iaaa.deepmemory.BackupSecretValues.text(clear) != clear
         }

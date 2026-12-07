@@ -85,6 +85,108 @@ class C4GovernanceTest {
         assertFalse(memory.restore(note.id))
     }
 
+    // ---- C4-AUD-06 .. 09 (second independent audit): privacy after resolution, learning, providers, migration -----
+
+    private fun fact(id: String, text: String, slot: String = "", sensitive: Boolean = false,
+                     status: FactStore.Status = FactStore.Status.CONFIRMED, origin: String = "") =
+        FactStore.Fact(id, text, FactStore.Kind.FACT, 1, 1, source = "owner", status = status, sensitive = sensitive, slot = slot, origin = origin)
+
+    /** C4-AUD-06: a restricted alternative of the same subject is never shown, and never makes the visible one authoritative. */
+    @Test fun aRestrictedAlternativeNeverMakesTheVisibleOneAuthoritative() {
+        val eligible = fact("a", "city: Beirut", slot = "city")
+        val restricted = fact("b", "city: Tripoli", slot = "city", sensitive = true)
+        val (outcome, text) = DeepMemory.compose("I live in Beirut", listOf(eligible, restricted), emptyList(), null, emptyList(), null, KnowledgeAuthority.Health())
+        assertTrue(text, text.contains("Beirut"))
+        assertTrue("the visible alternative is marked as conflicting", text.contains("CONFLICT"))
+        assertFalse(text, text.contains("Tripoli"))
+        assertEquals(KnowledgeAuthority.Outcome.CONFLICT, outcome)
+    }
+
+    /** C4-AUD-06: a superseded record whose replacement is restricted says so, and names neither record. */
+    @Test fun aSupersededRecordWithARestrictedReplacementNamesNothing() {
+        val old = fact("o", "city: Sidon", slot = "city", status = FactStore.Status.SUPERSEDED)
+        val restricted = fact("r", "city: Tripoli", slot = "city", sensitive = true)
+        val (outcome, text) = DeepMemory.compose("Sidon", listOf(old, restricted), emptyList(), null, emptyList(), null, KnowledgeAuthority.Health())
+        assertFalse(text, text.contains("Tripoli"))
+        assertFalse(text, text.contains("Sidon"))
+        assertEquals(KnowledgeAuthority.Outcome.PARTIAL, outcome)
+    }
+
+    /** C4-AUD-06: the search's record map never references a restricted replacement (the MemorySearch path). */
+    @Test fun theSearchNeverReferencesARestrictedReplacement() {
+        val old = fact("o", "city: Sidon", slot = "city", status = FactStore.Status.SUPERSEDED)
+        val restricted = fact("r", "city: Tripoli", slot = "city", sensitive = true)
+        val res = KnowledgeAuthority.resolve(listOf(old, restricted))
+        val visible = listOf(old)
+        val items = visible.map { MemorySearch.Item(MemorySearch.Kind.FACT, it.text, "fact:${it.id}") }
+        val r = MemorySearch.rank("Sidon", items, visible, res, KnowledgeAuthority.Health())
+        assertTrue(r.hits.none { it.text.contains("Tripoli") || it.ref == "fact:r" })
+        assertEquals(KnowledgeAuthority.Outcome.PARTIAL, r.outcome)
+    }
+
+    /** C4-AUD-07: a question or a remember order is never learned as a fact by the automatic path. */
+    @Test fun aQuestionOrAnOrderIsNotLearnedAutomatically() {
+        assertTrue(LocalExtractor.extract("Remember my car is blue?").isEmpty())
+        assertTrue(LocalExtractor.extract("Remember my car is blue", rememberOrders = false).isEmpty())
+        assertEquals("my car is blue", LocalExtractor.rememberOrder("Remember my car is blue"))
+        assertTrue(LocalExtractor.extract("Remember my car is blue").isNotEmpty())
+        assertEquals("Ali", LocalExtractor.extract("my name is Ali").single { it.slot == "name" }.text.removePrefix("Name: "))
+    }
+
+    /** C4-AUD-08: the provider is sent only what the question may disclose: no secret, trashed, superseded, orphaned or unrelated restricted record. */
+    @Test fun theProviderSeesOnlyWhatThisQuestionMayDisclose() {
+        val live = fact("e", "works as an engineer")
+        val secretFact = fact("s", "password: Hunter2xyz")
+        val restrictedUnrelated = fact("h", "has diabetes type 2", sensitive = true)
+        val trashed = FactStore.Fact("t", "works as a cook", FactStore.Kind.FACT, 1, 1, source = "owner", trashed = true)
+        val superseded = fact("p", "works as a driver", status = FactStore.Status.SUPERSEDED)
+        val orphan = fact("n", "works as a nurse", origin = "note:gone")
+        val related = extractionRelated(listOf(live, secretFact, restrictedUnrelated, trashed, superseded, orphan), "what is my job engineer", setOf("kept"))
+        assertEquals(listOf("e"), related.map { it.id })
+    }
+
+    /** C4-AUD-08: the summary input is masked before it leaves the phone; the provider never receives the clear secret. */
+    @Test fun aSummarySentToAProviderHasNoSecret() {
+        val out = outboundSummary("earlier password: Hunter2xyz", listOf("user" to "my password: Hunter2xyz", "assistant" to "ok")).toString()
+        assertFalse(out, out.contains("Hunter2xyz"))
+    }
+
+    /** C4-AUD-08: a restored summary and the wording history of a restored fact carry no secret. */
+    @Test fun aRestoredSummaryAndFactHistoryCarryNoSecret() {
+        val summaries = SessionSummaries(File(dir, "s.json"))
+        summaries.mergeFrom(JSONObject().put("k", JSONObject().put("covered", 3).put("text", "password: Hunter2xyz")))
+        assertFalse(summaries.toJson().toString().contains("Hunter2xyz"))
+        assertFalse(summaries.get("k")!!.text.contains("Hunter2xyz"))
+        val obj = FactStore.encode(fact("f1", "city: Beirut"))
+            .put("history", org.json.JSONArray().put(JSONObject().put("text", "password: Hunter2xyz").put("at", 1)))
+        val store = FactStore(File(dir, "deepmemory/facts.json"))
+        store.mergeFrom(org.json.JSONArray().put(obj))
+        assertFalse(store.all().single().history.any { it.text.contains("Hunter2xyz") })
+    }
+
+    /**
+     * C4-AUD-09: the migration marker is written only after a durable link. A failed write (the database refused now)
+     * writes no marker; a retry links; a restart reads the durable link and a further run changes nothing.
+     */
+    @Test fun theMigrationMarkerIsWrittenOnlyWhenTheLinkIsDurable() {
+        val store = FactStore(File(dir, "deepmemory/facts.json"))
+        val f = store.add("city: Beirut", FactStore.Kind.FACT, source = "notes", status = FactStore.Status.CONFIRMED)!!
+        val origins = mapOf(f.id to "note:n1")
+        val marker = File(dir, "origins-linked")
+        SecureJson.unavailableRoot = dir
+        try {
+            assertEquals(null, linkOnce(store, origins, marker))
+            assertFalse("no marker after a failed write", marker.exists())
+        } finally { SecureJson.unavailableRoot = null }
+        assertEquals(1, linkOnce(store, origins, marker))
+        assertTrue(marker.exists())
+        val restarted = FactStore(File(dir, "deepmemory/facts.json"))
+        assertEquals(0, linkOnce(restarted, origins, marker))
+        assertEquals("note:n1", restarted.all().single().origin)
+        // The note is gone: its fact is no longer used, the independent facts are (C4-AUD-03).
+        assertTrue(DeepMemory.withoutOrphans(restarted.all(), emptySet()).isEmpty())
+    }
+
     @Test fun negatedQuotedHypotheticalDescriptiveAndQuestionsAreNotOrders() {
         listOf(
             "Don't remember this: my car is blue",

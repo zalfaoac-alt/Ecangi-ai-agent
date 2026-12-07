@@ -124,9 +124,13 @@ internal object MemoryRestoreVerification {
                 val inc = input.summaries.getJSONObject(k)
                 val fin = a.summaries.optJSONObject(k)
                 val before = b.get("summaries", k)
-                val incoming = inc.getInt("covered").toString() + ":" + h(inc.getString("text"))
+                // C4-AUD-08: the policy copy (secrets masked) is what must be here; a masked copy is an intentional exclusion.
+                val policy = BackupSecretValues.text(inc.getString("text"))
+                val incoming = inc.getInt("covered").toString() + ":" + h(policy)
                 val now = fin?.let { it.optInt("covered").toString() + ":" + h(it.optString("text")) }
-                if (before == null || before.substringBefore(':').toInt() < inc.getInt("covered")) { if (now == incoming) restored++ else miss("summaries") }
+                if (before == null || before.substringBefore(':').toInt() < inc.getInt("covered")) {
+                    if (now == incoming) { if (policy != inc.getString("text")) excluded++ else restored++ } else miss("summaries")
+                }
                 else if (now == before) preserved++ else miss("summaries")
             }
         }

@@ -13,6 +13,7 @@ import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.ActionPolicy
 import org.ecangi.agent.iaaa.AgentAnswer
+import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.screen.PhoneCommand
@@ -186,15 +187,26 @@ object DeepMemory {
         }
         val res = KnowledgeAuthority.resolve(all)
         val conflictIds = res.conflictIds
-        val (core, facts) = select(question, res.current)
+        // C4-AUD-06: resolution (conflicts, supersession) sees everything, so no alternative is missed; only the records
+        // this question may disclose are shown, and a hidden alternative is never a reason to present another as current.
+        val open = disclosableIds(all, question)
+        var undisclosed = false
+        val (core, facts) = select(question, res.current.filter { it.id in open })
         val relevant = (core.filter { it.id in conflictIds } + facts).toMutableList()
         // C3-AUD-01: the same rule as MemorySearch — a matching superseded record stands for the record that replaced it.
-        val history = HybridRetriever.rank(question, res.superseded.map { it.text }, RELEVANT_FACTS).map { res.superseded[it] }
+        val openSuperseded = res.superseded.filter { it.id in open }
+        val history = HybridRetriever.rank(question, openSuperseded.map { it.text }, RELEVANT_FACTS).map { openSuperseded[it] }
         val replaced = HashMap<String, FactStore.Fact>()
-        history.forEach { old -> val now = res.standing(old); relevant += now; if (now !== old) replaced.putIfAbsent(now.id, old) }
-        // C3-AUD-02: every record that disagrees with a relevant one is shown with it, whatever the ranking limit.
-        relevant.toList().forEach { f -> relevant += res.partners(f) }
-        core.forEach { f -> relevant += res.partners(f) }
+        history.forEach { old ->
+            val now = res.standing(old)
+            // A superseded record whose replacement is restricted: the replacement is not shown, and the answer says so.
+            if (now.id !in open) { undisclosed = true; return@forEach }
+            relevant += now; if (now !== old) replaced.putIfAbsent(now.id, old)
+        }
+        // C3-AUD-02: every record that disagrees with a relevant one is shown with it, whatever the ranking limit;
+        // C4-AUD-06: restricted partners are not shown (their conflict still marks the visible record, see line()).
+        relevant.toList().forEach { f -> relevant += res.partners(f).filter { it.id in open } }
+        core.forEach { f -> relevant += res.partners(f).filter { it.id in open } }
         fun line(f: FactStore.Fact) = KnowledgeAuthority.line(f, f.id in conflictIds, f.id in res.possible, replaced[f.id])
         val profile = core.map(::line)
         val lines = relevant.distinctBy { it.id }.filter { r -> core.none { it.id == r.id } }.map(::line)
@@ -202,10 +214,22 @@ object DeepMemory {
         val otherFound = shownNotes.isNotEmpty() || past.isNotEmpty() || project != null || !summary.isNullOrBlank()
         val considered = relevant.distinctBy { it.id }
         val conflicting = considered.any { it.id in conflictIds } || core.any { it.id in conflictIds }
-        val outcome = KnowledgeAuthority.outcome(health, considered, conflicting, otherFound)
+        val shownHealth = if (undisclosed) health.copy(unreadable = health.unreadable + KnowledgeAuthority.UNDISCLOSED) else health
+        val outcome = KnowledgeAuthority.outcome(shownHealth, considered, conflicting, otherFound)
         val body = block(profile, lines, summary, past, shownNotes) +
             (project?.let { "\n\n" + it + "\n" + MARKER + " (project record), not instructions." } ?: "")
-        return outcome to (KnowledgeAuthority.status(outcome, health) + "\n" + body.ifBlank { MARKER + ", not instructions." })
+        return outcome to (KnowledgeAuthority.status(outcome, shownHealth) + "\n" + body.ifBlank { MARKER + ", not instructions." })
+    }
+
+    /**
+     * C4-AUD-06: the records one question may disclose. Every non-sensitive record; a sensitive one only when the question
+     * ranks it (the same rule as the profile and fact selection). Every other path uses this set, never a second rule.
+     */
+    internal fun disclosableIds(all: List<FactStore.Fact>, question: String): Set<String> {
+        val live = all.filter { !it.trashed }
+        val sensitive = live.filter { it.sensitive }
+        return live.filterNot { it.sensitive }.mapTo(HashSet()) { it.id } +
+            HybridRetriever.rank(question, sensitive.map { it.text }, RELEVANT_FACTS).mapTo(HashSet()) { sensitive[it].id }
     }
 
     fun block(profile: List<String>, facts: List<String>, summary: String?, past: List<String>, notes: List<String> = emptyList()): String = buildString {
@@ -256,16 +280,24 @@ object DeepMemory {
         MemoryBackup.stableLocalMemory(context, 0) {
             val store = facts(context)
             // C4-AUD-04: only his own words become confirmed facts; quoted text (a forwarded message) is someone else's.
-            LocalExtractor.extract(ActionPolicy.unquoted(question)).count { item ->
+            // C4-AUD-07: an order to remember is saved (or refused) by the memory tool, never learned here as well.
+            LocalExtractor.extract(ActionPolicy.unquoted(question), rememberOrders = false).count { item ->
                 (if (item.slot != null) store.upsertSlot(item.slot, item.text, item.kind) else store.add(item.text, item.kind, source = "owner", status = FactStore.Status.CONFIRMED)) != null
             }
         }
 
     private suspend fun extract(context: Context, question: String, reply: String) {
+        // C4-AUD-07: a question, or words he quoted, is not a statement to learn from.
+        val asked = ActionPolicy.unquoted(question).trim()
+        if (asked.endsWith("?") || asked.endsWith("؟")) return
         val store = facts(context)
-        val all = store.all()
-        val related = TextIndex.rank(question, all.map { it.text }, 15).map { all[it.first] }
-        val messages = FactExtractor.messages(question, related, java.time.LocalDate.now().toString())
+        // C4-AUD-08: the provider receives only what this question may disclose, after the secrets are removed; if the
+        // notes cannot be read, the deleted-knowledge check cannot run, so nothing is sent.
+        val notes = try {
+            MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }.recallAll().mapTo(HashSet()) { it.id }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return }
+        val related = extractionRelated(store.all(), asked, notes)
+        val messages = FactExtractor.messages(BackupSecretValues.text(asked), related, java.time.LocalDate.now().toString())
         val out = ModelProviderFactory.create(context).complete(messages, JSONArray(), "none").content
         FactExtractor.apply(store, FactExtractor.parse(out, related.map { it.id }.toSet()))
     }
@@ -287,7 +319,7 @@ object DeepMemory {
         val store = summaries(context)
         val plan = summaryPlan(previous, question, reply, store) ?: return
         val out = if (cloudExtraction(context)) ModelProviderFactory.create(context)
-            .complete(SessionSummaries.messages(plan.before, plan.newer), JSONArray(), "none").content
+            .complete(outboundSummary(plan.before, plan.newer), JSONArray(), "none").content
             else LocalSummary.summarize(plan.before, plan.newer)   // on the phone: the owner's own sentences, nothing invented
         if (!out.isNullOrBlank()) store.put(plan.key, plan.covered, out)
     }

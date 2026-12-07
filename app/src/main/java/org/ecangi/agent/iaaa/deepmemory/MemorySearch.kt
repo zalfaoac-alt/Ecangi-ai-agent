@@ -41,7 +41,8 @@ object MemorySearch {
     fun summaryItems(all: org.json.JSONObject, sessions: List<org.ecangi.agent.cleanv2.ChatSession>): List<Item> {
         val live = sessions.filterNot { it.trashed }.flatMap { s -> s.messages.map { it.timestamp.toString() } }.toSet()
         return all.keys().asSequence().filter { it in live }.mapNotNull { k ->
-            all.optJSONObject(k)?.optString("text")?.takeIf { it.isNotBlank() }?.let { Item(Kind.SUMMARY, it, "summary:$k") }
+            // C4-AUD-08: a summary (also one written before the secret rule) shows no secret in clear.
+            all.optJSONObject(k)?.optString("text")?.takeIf { it.isNotBlank() }?.let { Item(Kind.SUMMARY, BackupSecretValues.text(it), "summary:$k") }
         }.toList()
     }
 
@@ -76,24 +77,30 @@ object MemorySearch {
         fun factHit(f: FactStore.Fact, rank: Int, replaced: FactStore.Fact? = null) = Hit(Kind.FACT,
             KnowledgeAuthority.line(f, f.id in res.conflictIds, f.id in res.possible, replaced), "fact:${f.id}", rank)
         val out = ArrayList<Hit>()
+        // C4-AUD-06: [facts] are the records this search may disclose; a replacement or a conflict partner outside them
+        // is never shown, and its absence is said (UNDISCLOSED), so no other record is taken as the current one.
+        val open = facts.mapTo(HashSet()) { it.id }
+        var undisclosed = false
         // The replaced record is noted whatever the order of the hits (as DeepMemory.compose does): a current record
         // ranked before its own obsolete value still says which record it replaces.
         val replaced = HashMap<String, FactStore.Fact>()
         search(query, items, limit).forEach { h ->
             val f = byRef[h.ref] ?: run { out += h; return@forEach }
             val now = res.standing(f)
+            if (now.id !in open) { undisclosed = true; return@forEach }
             if (now !== f) replaced.putIfAbsent(now.id, f)
             if (out.none { it.ref == "fact:${now.id}" }) out += factHit(now, h.rank)
         }
         out.replaceAll { h -> replaced[h.ref.removePrefix("fact:")]?.takeIf { h.kind == Kind.FACT }
             ?.let { old -> factHit(byRef.getValue(h.ref), h.rank, old) } ?: h }
-        out.filter { it.kind == Kind.FACT }.mapNotNull { byRef[it.ref] }.flatMap { res.partners(it) }.forEach { p ->
+        out.filter { it.kind == Kind.FACT }.mapNotNull { byRef[it.ref] }.flatMap { res.partners(it) }.filter { it.id in open }.forEach { p ->
             if (out.none { it.ref == "fact:${p.id}" }) out += factHit(p, out.size + 1)
         }
+        val shownHealth = if (undisclosed) health.copy(unreadable = health.unreadable + KnowledgeAuthority.UNDISCLOSED) else health
         val shown = out.mapNotNull { byRef[it.ref] }
         val conflicting = shown.any { it.id in res.conflictIds }
-        val outcome = KnowledgeAuthority.outcome(health, shown, conflicting, out.any { it.kind != Kind.FACT })
-        return Retrieval(outcome, out, health.unreadable)
+        val outcome = KnowledgeAuthority.outcome(shownHealth, shown, conflicting, out.any { it.kind != Kind.FACT })
+        return Retrieval(outcome, out, shownHealth.unreadable)
     }
 
     private suspend fun gather(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory): Corpus {

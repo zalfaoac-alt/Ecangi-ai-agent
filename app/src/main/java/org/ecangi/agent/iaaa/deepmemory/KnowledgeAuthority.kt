@@ -16,6 +16,9 @@ object KnowledgeAuthority {
 
     private val OWNER_SOURCES = setOf("owner", "owner-words", "notes")
 
+    /** C4-AUD-06: a record exists that this answer does not show (a restricted one): said, never named. */
+    const val UNDISCLOSED = "records not shown here"
+
     /** Who stands behind a record: the owner's confirmed words first, model inference last. Time only breaks ties. */
     fun authority(f: FactStore.Fact): Int {
         val status = when (f.status) {

@@ -114,9 +114,18 @@ object ActionPolicy {
     private const val NOT = "¬"
     private val WORD = Regex("[\\p{L}\\p{N}]+")
 
-    /** Lower-cased words of [text], each negation word as the single token [NOT]. Single characters and digits count. */
+    private val DIACRITICS = Regex("[ً-ْـ]")
+
+    /** Lower-cased words of [text], Arabic spelling unified (ة→ه, أ/إ/آ→ا, ى→ي, diacritics and tatweel removed, "ال" dropped),
+     *  each negation word as the single token [NOT]. Single characters and digits count. */
     private fun words(text: String): List<String> =
-        WORD.findAll(text.lowercase()).map { if (it.value in NEGATION_WORDS) NOT else it.value }.toList()
+        WORD.findAll(text.lowercase().replace(DIACRITICS, "")).map { m -> arabicSpelling(m.value).let { if (it in NEGATION_WORDS) NOT else it } }.toList()
+
+    private fun arabicSpelling(w: String): String {
+        if (!w.all(::arabic)) return w
+        val s = w.replace('ة', 'ه').replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي')
+        return if (s.startsWith("ال") && s.length >= 4) s.drop(2) else s
+    }
 
     private fun sameToken(w: String, a: String): Boolean =
         if (w == NOT || a == NOT) w == a else sameWord(w, a)
