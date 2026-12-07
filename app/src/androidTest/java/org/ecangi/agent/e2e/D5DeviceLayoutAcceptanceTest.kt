@@ -43,7 +43,7 @@ class D5DeviceLayoutAcceptanceTest : InstrumentationBase() {
                     ActivityInfo.SCREEN_ORIENTATION_PORTRAIT to Configuration.ORIENTATION_PORTRAIT
                 )) {
                     runOnUiThread { checkNotNull(activity).requestedOrientation = request }
-                    waitUntil(10_000) {
+                    waitUntil(timeoutMillis = 10_000) {
                         activity?.resources?.configuration?.let {
                             it.orientation == expected && it.fontScale >= 1.59f &&
                                 it.locales[0].language == locale
