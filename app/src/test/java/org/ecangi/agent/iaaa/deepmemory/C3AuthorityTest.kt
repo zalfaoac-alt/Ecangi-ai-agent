@@ -287,4 +287,33 @@ class C3AuthorityTest {
             assertEquals(o, b.memoryUnchecked)
         }
     }
+
+    @Test fun anInferredRecordJoinsAnExplicitSlotConflictAsAPossibleAlternativeInEveryPath() {
+        val a = fact("slot-a", "يسكن في بيروت", slot = "residence", updated = 1)
+        val b = fact("slot-b", "يسكن في صور", slot = "residence", updated = 2, source = "notes")
+        val c = fact("inferred-c", "أنا ساكن بصيدا", source = "notes", updated = 3)        // no slot; same inferred subject
+        val all = listOf(a, b, c)
+        val res = KnowledgeAuthority.resolve(all)
+        assertEquals("one conflict, all three in it", listOf(setOf("slot-a", "slot-b", "inferred-c")), res.conflicts.map { g -> g.map { it.id }.toSet() })
+        assertEquals("only the inferred record is possible", setOf("inferred-c"), res.possible)
+        assertTrue("nothing merged or superseded", res.current.containsAll(all) && res.superseded.isEmpty())
+        // MemorySearch: a hit on one brings all three; confirmed vs possible kept apart.
+        val search = MemorySearch.rank("بيروت", items(*all.toTypedArray()), all, res, ok, limit = 1)
+        assertEquals(KnowledgeAuthority.Outcome.CONFLICT, search.outcome)
+        val byRef = search.hits.associateBy { it.ref }
+        assertTrue(byRef.getValue("fact:slot-a").text.contains("· CONFLICT:") && byRef.getValue("fact:slot-b").text.contains("· CONFLICT:"))
+        assertTrue(byRef.getValue("fact:inferred-c").text.contains("POSSIBLE CONFLICT"))
+        // DeepMemory: the same three lines with the same standings.
+        val (o, text) = DeepMemory.compose("بيروت", all, emptyList(), null, emptyList(), null, ok)
+        assertEquals(KnowledgeAuthority.Outcome.CONFLICT, o)
+        assertTrue(text, text.contains("يسكن في بيروت [fact:slot-a · CONFLICT:") && text.contains("يسكن في صور [fact:slot-b · CONFLICT:") &&
+            text.contains("أنا ساكن بصيدا [fact:inferred-c · POSSIBLE CONFLICT"))
+        // TurnBrief: the confirmed disagreement stays confirmed and the inferred value is named beside it.
+        val contradiction = org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", all).contradictions.single()
+        assertFalse(contradiction.possible)
+        assertEquals(setOf("يسكن في بيروت", "يسكن في صور"), (listOf(contradiction.stored) + contradiction.alternatives).toSet())
+        assertEquals(listOf("أنا ساكن بصيدا"), contradiction.possibleAlternatives)
+        val rendered = org.ecangi.agent.iaaa.cognitive.TurnBrief.render(org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", all))
+        assertTrue(rendered, rendered.contains("possibly also") && rendered.contains("أنا ساكن بصيدا") && rendered.contains("Do not choose one yourself"))
+    }
 }

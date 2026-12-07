@@ -22,7 +22,9 @@ object TurnBrief {
     /** said = what he says now; stored = what he confirmed before (same slot, different value). */
     data class Contradiction(val said: String, val stored: String, val alternatives: List<String> = emptyList(),
                              /** The disagreement involves a record whose subject is only inferred (uncertain). */
-                             val possible: Boolean = false)
+                             val possible: Boolean = false,
+                             /** Values that may also be about this subject (inferred), beside a confirmed disagreement. */
+                             val possibleAlternatives: List<String> = emptyList())
     data class Brief(val register: Register, val format: Format, val contradictions: List<Contradiction>, val refersBack: Boolean,
                      /** C3-AUD-06: memory could not be (fully) read; his words were not checked against it. */
                      val memoryUnchecked: org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.Outcome? = null)
@@ -97,8 +99,14 @@ object TurnBrief {
                 authority.subject(it)?.first == slot }
             if (standing.isEmpty()) return@mapNotNull null
             val disputed = standing.filter { it.id in res.conflictIds }
-            if (disputed.size > 1) return@mapNotNull Contradiction(item.text, disputed.first().text, disputed.drop(1).map { it.text },
-                possible = disputed.any { it.id in res.possible })
+            if (disputed.size > 1) {
+                // A confirmed disagreement stays confirmed; inferred records that may belong to it are named beside it.
+                val definite = disputed.filter { it.id !in res.possible }
+                val maybe = disputed.filter { it.id in res.possible }
+                return@mapNotNull if (definite.size > 1) Contradiction(item.text, definite.first().text, definite.drop(1).map { it.text },
+                    possible = false, possibleAlternatives = maybe.map { it.text })
+                else Contradiction(item.text, disputed.first().text, disputed.drop(1).map { it.text }, possible = true)
+            }
             // No dispute: the record that stands for the subject (an explicit slot before an inferred one).
             val top = standing.firstOrNull { it.slot == slot } ?: standing.first()
             if (same(top.text, item.text)) null else Contradiction(item.text, top.text)
@@ -134,8 +142,9 @@ object TurnBrief {
         b.contradictions.forEach {
             if (it.alternatives.isNotEmpty()) appendLine("- He now says \"${it.said}\", and his memory holds confirmed values that " +
                 (if (it.possible) "may be about the same subject and may disagree: " else "disagree: ") +
-                "\"" + (listOf(it.stored) + it.alternatives).joinToString("\" / \"") + "\". Do not choose one yourself; " +
-                "if it matters for this answer, ask him which is right.")
+                "\"" + (listOf(it.stored) + it.alternatives).joinToString("\" / \"") + "\"" +
+                (if (it.possibleAlternatives.isEmpty()) "" else ", and possibly also \"" + it.possibleAlternatives.joinToString("\" / \"") +
+                    "\" (may be about the same subject)") + ". Do not choose one yourself; if it matters for this answer, ask him which is right.")
             else appendLine("- He now says \"${it.said}\" but earlier confirmed \"${it.stored}\". Memory takes his new words as a correction " +
                 "(the old value stays in its history). If it matters for this answer, mention the change in one short sentence; " +
                 "if it looks like a slip, ask which is right.")

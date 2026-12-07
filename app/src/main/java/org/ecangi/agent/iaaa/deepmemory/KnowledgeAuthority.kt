@@ -117,12 +117,23 @@ object KnowledgeAuthority {
         // C3-AUD-02: confirmed records with no shared slot can still be about one subject. They are never merged or
         // superseded on a guess; when they disagree, both are kept and marked as a possible conflict.
         val possible = HashSet<String>()
-        val known = conflicts.flatten().mapTo(HashSet()) { it.id }
-        current.filter { it.status == FactStore.Status.CONFIRMED && it.id !in known }
+        // Records already in a confirmed (explicit-slot) conflict take part in the grouping too, so an inferred record of
+        // the same subject joins that conflict as a POSSIBLE alternative instead of being left out; the confirmed
+        // members keep their confirmed standing.
+        current.filter { it.status == FactStore.Status.CONFIRMED }
             .mapNotNull { f -> subject(f)?.let { (s, reliable) -> Triple(s, reliable, f) } }
             .groupBy { it.first }.values.forEach { group ->
-                // Compared by value, as the owner's words are read: "أنا ساكن ببيروت" and "يسكن في بيروت" agree.
-                val distinct = group.map { it.third }.fold(emptyList<FactStore.Fact>()) { acc, f -> if (acc.any { same(value(it), value(f)) }) acc else acc + f }
+                val members = group.map { it.third }
+                val existing = conflicts.indexOfFirst { g -> g.any { c -> members.any { it.id == c.id } } }
+                if (existing >= 0) {
+                    val g = conflicts[existing]
+                    // Compared by value, as the owner's words are read: "أنا ساكن ببيروت" and "يسكن في بيروت" agree.
+                    val joining = members.filter { m -> g.none { it.id == m.id } }
+                        .fold(emptyList<FactStore.Fact>()) { acc, f -> if ((g + acc).any { same(value(it), value(f)) }) acc else acc + f }
+                    if (joining.isNotEmpty()) { conflicts[existing] = g + joining; joining.forEach { possible += it.id } }
+                    return@forEach
+                }
+                val distinct = members.fold(emptyList<FactStore.Fact>()) { acc, f -> if (acc.any { same(value(it), value(f)) }) acc else acc + f }
                 if (distinct.size > 1) {
                     conflicts += distinct
                     if (group.any { !it.second }) distinct.forEach { possible += it.id }
