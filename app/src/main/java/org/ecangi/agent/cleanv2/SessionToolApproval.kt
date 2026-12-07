@@ -127,6 +127,7 @@ class SessionToolApproval internal constructor(
                 .also {
                     waiting.set(it)
                     mutablePending.value = description
+                    D1Arm.log("approval published id=${description.id}")
                     if (closed.get()) it.decision.complete(false)
                 }
         }
@@ -137,7 +138,7 @@ class SessionToolApproval internal constructor(
             request.decision.cancel()
             withContext(NonCancellable) {
                 mutex.withLock {
-                    if (waiting.compareAndSet(request, null)) mutablePending.value = null
+                    if (waiting.compareAndSet(request, null)) { mutablePending.value = null; D1Arm.log("approval cleared") }
                 }
             }
         }

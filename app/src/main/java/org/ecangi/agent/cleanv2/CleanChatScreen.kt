@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.onEach
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
@@ -83,7 +84,9 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
     val memory = remember(context) { MemoryProvider.getOrInit {
         File(context.filesDir, "sovereign_memory.json") } }
     val approvals = remember { SessionToolApproval.forChat(ownerAvailable) }
-    val pending by approvals.pending.collectAsState()
+    val pending by approvals.pending.onEach { D1Arm.log("approval collected id=${it?.id}") }
+        .collectAsState(approvals.pending.value, if (D1Arm.mainCollector) Dispatchers.Main.immediate else kotlin.coroutines.EmptyCoroutineContext)
+    SideEffect { D1Arm.log("ui rendered pending=${pending?.id} busy=$busy error=${error.take(24)} session=$currentSessionId") }
     val ttsManager = remember(context) { TtsManager(context) }
     val outputMuted by ttsManager.outputMuted.collectAsState(); val voicePlaying by ttsManager.playing.collectAsState()
     DisposableEffect(ttsManager) { onDispose { approvals.close(); stopController.stopAll(); TemporaryChat.clear(context); ttsManager.shutdown() } }
@@ -147,6 +150,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
         val sessionId = currentSessionId; val temporary = !TemporaryChat.saved(sessionId, temporaryId)
         val journal = LiveExecutionJournal(UUID.randomUUID().toString()); liveJournal = journal
         val firstSnapshot = upsertMessages(plan.messages)
+        D1Arm.log("req start session=$sessionId")
         runningJob = scope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -171,6 +175,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {
+                D1Arm.log("req cancelled session=$sessionId current=$currentSessionId stopFlag=${org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()}")
                 if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
                 error = if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) "الخدمة متوقفة. قل فعّل الخدمة قبل إعادة المحاولة." else "تم إيقاف الطلب"
             } catch (e: Exception) {
@@ -178,12 +183,15 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
                 if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
                 error = ChatErrorText.forError(e, prompt)
             } finally {
+                D1Arm.log("req finally session=$sessionId error=${error.take(24)}")
                 journal.endObservation(); stopController.remove("chat")
                 runningJob = null
                 busy = false
             }
         }
-        stopController.register("chat") { runningJob?.cancel() }
+        D1Arm.log("req job assigned active=${runningJob?.isActive} completed=${runningJob?.isCompleted}")
+        stopController.register("chat") { D1Arm.log("stop cancels chat job=${runningJob != null}"); runningJob?.cancel() }
+        D1Arm.log("req chat registered")
     }
     sendFromVoice = { sendMessage() }
     val toggleTalk: () -> Unit = { when {
