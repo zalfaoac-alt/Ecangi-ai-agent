@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasSetTextAction
@@ -53,7 +55,10 @@ class ChatEndToEndTest : InstrumentationBase() {
     private fun send(question: String) {
         compose.onNodeWithText("Message Eagle...").performTextInput(question)
         compose.onNodeWithText(question).assertTextContains(question)
-        val send = compose.onNodeWithContentDescription("Send").assertIsDisplayed()
+        val send = compose.onNodeWithContentDescription("Send")
+        // The original displayed assertion is kept; it runs once the keyboard movement has settled.
+        UiSettle.settle(compose, send, "send-pre", expectKeyboard = true)
+        send.assertIsDisplayed()
         // Capture the app window rather than starting device-wide UiAutomation mid-IME edit.
         // This still records real pixels, but does not switch accessibility sessions during typing.
         if (Build.VERSION.SDK_INT >= 26) {
@@ -412,12 +417,22 @@ class ChatEndToEndTest : InstrumentationBase() {
         compose.onNodeWithText("json_parse_failed", substring = true).assertDoesNotExist()
     }
 
-    @Test fun stopDuringPendingModelRequestNeverShowsLaterAnswer() {
+    @Test fun stopDuringPendingModelRequestNeverShowsLaterAnswer() = stopScenario(immediate = false)
+
+    /**
+     * Separate regression: Stop is invoked while the composer is still moving (keyboard dismissal in
+     * progress), without waiting for the UI to settle. The click is delivered through the node's semantics
+     * OnClick action so that a moving touch target cannot hide a real product cancellation race.
+     */
+    @Test fun immediateStopDuringUiTransitionNeverShowsLaterAnswer() = stopScenario(immediate = true)
+
+    private fun stopScenario(immediate: Boolean) {
         useFake(FakeModelProvider.Mode.WAIT_FOR_STOP)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val entered = CompletableDeferred<Unit>()
         val lateReply = CompletableDeferred<Unit>()
         val finished = CompletableDeferred<Unit>()
+        val phase = java.util.concurrent.atomic.AtomicReference("before-stop")
         val prompt = "Start a long processing task"
         val answer = FakeReadWebTool.TEXT_A
         val provider = object : LLMProvider {
@@ -426,6 +441,9 @@ class ChatEndToEndTest : InstrumentationBase() {
                 return try {
                     awaitCancellation()
                 } catch (_: CancellationException) {
+                    // Provenance: which test phase was active when cancellation reached the provider.
+                    android.util.Log.i("EagleD0Stop", "provider-cancelled phase=${phase.get()} " +
+                        "thread=${Thread.currentThread().name} t=${android.os.SystemClock.uptimeMillis()}")
                     // A provider that returns a final value after cancellation must not publish it.
                     lateReply.complete(Unit)
                     ModelTurn(answer)
@@ -439,17 +457,20 @@ class ChatEndToEndTest : InstrumentationBase() {
         compose.activityRule.scenario.onActivity { touches.attach(it.window) }
         try {
             send(prompt)
-            awaitText("Thinking...")
+            if (!immediate) awaitText("Thinking...")
             compose.waitUntil(45_000) { entered.isCompleted }
-            EmulatorEvidence.capture("03_processing_in_progress")
+            if (!immediate) EmulatorEvidence.capture("03_processing_in_progress")
             touches.markSend()
-            UiSettle.click(
-                compose,
-                compose.onNodeWithContentDescription("Stop response").assertIsDisplayed(),
-                "stop",
-                expectKeyboard = false,
-            )
+            val stop = compose.onNodeWithContentDescription("Stop response")
+            phase.set("stop-invoked")
+            android.util.Log.i("EagleD0Stop", "stop-invoked immediate=$immediate t=${android.os.SystemClock.uptimeMillis()}")
+            if (immediate) {
+                stop.assertExists().performSemanticsAction(SemanticsActions.OnClick)
+            } else {
+                UiSettle.click(compose, stop, "stop", expectKeyboard = false, assertDisplayed = true)
+            }
             awaitText("تم إيقاف الطلب")
+            phase.set("after-stop-message")
             assertTrue("Stop cancellation must reach the waiting provider", lateReply.isCompleted)
             assertTrue("Stop must finish the model call", finished.isCompleted)
             EmulatorEvidence.capture("04_stop_confirmed")
@@ -460,8 +481,9 @@ class ChatEndToEndTest : InstrumentationBase() {
             assertFalse("no cancelled assistant reply may be persisted", turns.any { it.role == "assistant" })
             EmulatorEvidence.capture("05_no_late_response")
         } finally {
-            android.util.Log.i("EagleD0Stop", "providerEntered=${entered.isCompleted} " +
+            android.util.Log.i("EagleD0Stop", "immediate=$immediate phase=${phase.get()} providerEntered=${entered.isCompleted} " +
                 "cancellationReachedProvider=${lateReply.isCompleted} providerFinished=${finished.isCompleted}; ${touches.summary()}")
+            phase.set("teardown")
             InstrumentationRegistry.getInstrumentation().runOnMainSync { touches.detach() }
         }
     }

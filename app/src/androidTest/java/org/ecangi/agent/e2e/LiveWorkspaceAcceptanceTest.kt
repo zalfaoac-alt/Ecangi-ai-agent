@@ -100,9 +100,10 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         touches?.markSend()
         UiSettle.click(
             compose,
-            compose.onNodeWithContentDescription("Send").assertIsDisplayed(),
+            compose.onNodeWithContentDescription("Send"),
             "send",
             expectKeyboard = true,
+            assertDisplayed = true,
         )
         awaitText("Approve saving a file?")
     }
