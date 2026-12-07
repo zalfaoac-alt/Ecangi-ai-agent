@@ -82,7 +82,7 @@ class SemanticJudgeTest {
         val text = envelope("Exports fell 5% in 2024 [1]. The customs office was moved to Tripoli last spring. " +
             "Inference: a weaker euro may explain part of the fall.", "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
         val judge = Script { p ->
-            val n = Regex("\\[(\\d+)] SENTENCE: (.*)").findAll(p).map { it.groupValues[1] to it.groupValues[2] }.toList()
+            val n = Regex("\\[(\\d+)] SENTENCE: <<<(.*)>>>").findAll(p).map { it.groupValues[1] to it.groupValues[2] }.toList()
             JSONObject().put("items", JSONArray(n.map { (i, s) -> JSONObject().put("i", i.toInt()).put("verdict", when {
                 s.startsWith("Exports") -> "supported"; s.startsWith("The customs") -> "fact"; else -> "analysis" }) })).toString()
         }

@@ -16,7 +16,9 @@ internal fun CitedAnswerVerifier.QuoteCheck.withAssessment(
         override fun pageNumbers(sourceId: String) = base.pageNumbers(sourceId)
         override fun pageText(sourceId: String) = base.pageText(sourceId)
         override fun declaredYears(sourceId: String) = base.declaredYears(sourceId)
-        override fun assessment(claim: String, quotes: List<String>) = verdict
+        // As the judge answers: uncited prose is analysis or fact, never "supported"; cited sentences take the verdict.
+        override fun assessment(claim: String, quotes: List<String>) =
+            if (quotes.isEmpty() && verdict == SemanticSupport.Verdict.SUPPORTED) SemanticSupport.Verdict.ANALYSIS else verdict
     }
 }
 

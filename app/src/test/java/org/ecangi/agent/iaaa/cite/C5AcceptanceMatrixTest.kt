@@ -138,7 +138,8 @@ class C5AcceptanceMatrixTest {
             "b" to "The finance ministry puts growth at 2.7 percent for 2024 in its report.")
         val sentence = "The agency puts growth at 3.1 percent [1], the ministry at 2.7 percent [2]."
         // Each value is cited to its own source; every word of the sentence is in its two quotes (lexical support).
-        val both = verify(sentence, pages, Triple(1, "a", pages.getValue("a")), Triple(2, "b", pages.getValue("b")))
+        // Batch 3: a sentence joined by two sources is stated only when the judge reads both quotes together.
+        val both = assessed(sentence, pages, Triple(1, "a", pages.getValue("a")), Triple(2, "b", pages.getValue("b")))
         assertEquals(S.SUPPORTED, both.single().status)
         val wrong = verify("Growth was 3.1 percent in 2024 [1].", pages, Triple(1, "b", pages.getValue("b"))).single()
         assertEquals(S.UNVERIFIED, wrong.status)
@@ -206,8 +207,9 @@ class C5AcceptanceMatrixTest {
 
     // P. Legitimate analytical inference, clearly labelled, is neither suppressed nor passed off as documented
     @Test fun p_labelledInferenceStaysAndIsNotDocumented() {
-        val segs = verify("Exports fell 5% in 2024 [1]. Inference: weaker demand in Europe is a likely cause.",
-            mapOf("s1" to "Exports fell 5% in 2024, customs data show."), Triple(1, "s1", "Exports fell 5% in 2024, customs data show."))
+        val segs = assessed("Exports fell 5% in 2024 [1]. Inference: weaker demand in Europe is a likely cause.",
+            mapOf("s1" to "Exports fell 5% in 2024, customs data show."), Triple(1, "s1", "Exports fell 5% in 2024, customs data show."),
+            verdicts = listOf("analysis"))
         assertEquals(S.SUPPORTED, segs[0].status)
         assertEquals(S.PLAIN, segs[1].status)   // shown as written, never marked supported
     }

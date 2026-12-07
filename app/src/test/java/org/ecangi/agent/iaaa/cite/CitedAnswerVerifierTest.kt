@@ -192,9 +192,9 @@ class CitedAnswerVerifierTest {
         val ok = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
             "In 2019 Beirut had 433,249 residents and 2.4 million in the metro area [1].",
             listOf(Citation(1, sourceA, quoteA)), pageCheck.withAssessment())
-        // C5 Batch 2 (AUD-02): a long figure found elsewhere on the page, not in the quote, is no longer direct support:
-        // it may belong to something else on the page. It stays backed by the page, as DERIVED (stricter than before).
-        assertEquals(Status.DERIVED, ok.segments.single().status)
+        // C5 Batch 2 (AUD-02): a long figure found elsewhere on the page, not in the quote, is no longer direct support.
+        // Batch 3 (GPT): it was DERIVED on number membership alone, a bypass; it is now not established.
+        assertEquals(Status.UNVERIFIED, ok.segments.single().status)
         assertEquals("figure_outside_quote", ok.segments.single().reason)
         val small = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
             "Greater Beirut has 2.4 million people in 7 districts [1].",

@@ -97,7 +97,7 @@ object CitedAnswerVerifier {
 
     /** C5.4: the sentence passed every check; it is SUPPORTED only when its quotes are shown to state it. */
     private fun positive(sentence: String, quotes: List<String>, markers: List<Int>, check: QuoteCheck): Segment {
-        if (SemanticSupport.literallyStated(sentence, quotes)) return Segment(sentence, Status.SUPPORTED, markers, null, "literal")
+        if (SemanticSupport.literallyStated(sentence, quotes)) return Segment(sentence, Status.SUPPORTED, markers, null, "lexical")
         val v = check.assessment(sentence, quotes) ?: return Segment(sentence, Status.UNVERIFIED, markers, "support_not_established")
         return if (v == SemanticSupport.Verdict.SUPPORTED) Segment(sentence, Status.SUPPORTED, markers, null, "semantic_assessment")
             else Segment(sentence, Status.UNVERIFIED, markers, SemanticSupport.reasonFor(v))
