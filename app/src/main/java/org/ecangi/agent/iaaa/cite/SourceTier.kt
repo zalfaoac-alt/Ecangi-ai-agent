@@ -53,5 +53,6 @@ object SourceTier {
     }
 
     const val NOTE = "Each result has a source tier: prefer 'official' and 'news' pages that answer the question; a 'social_or_forum' " +
-        "page is never evidence for a fact; cite the strongest page that states the fact."
+        "page is never evidence for a fact; cite the strongest page that states the fact. The tier is only a starting " +
+        "point: authority depends on the claim (the original document, the body concerned, its jurisdiction and date)."
 }
