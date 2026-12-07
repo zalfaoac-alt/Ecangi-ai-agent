@@ -16,6 +16,7 @@ import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
+import org.ecangi.agent.iaaa.deepmemory.learnLocally
 import org.ecangi.agent.iaaa.deepmemory.FactStore
 import org.json.JSONArray
 import org.json.JSONObject
