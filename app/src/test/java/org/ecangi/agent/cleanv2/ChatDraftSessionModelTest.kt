@@ -39,4 +39,12 @@ class ChatDraftSessionModelTest {
         assertTrue(draft.draftText.isEmpty())
         assertNull(draft.attachmentName)
     }
+
+    @Test fun onlyADestroyedScreenCannotWriteTheRetainedDraft() {
+        assertFalse(acceptsEditorWrite(androidx.lifecycle.Lifecycle.State.DESTROYED))
+        listOf(androidx.lifecycle.Lifecycle.State.INITIALIZED, androidx.lifecycle.Lifecycle.State.CREATED,
+            androidx.lifecycle.Lifecycle.State.STARTED, androidx.lifecycle.Lifecycle.State.RESUMED)
+            .forEach { assertTrue("live screen $it keeps owner edits", acceptsEditorWrite(it)) }
+        assertTrue("a host without a lifecycle is not blocked", acceptsEditorWrite(null))
+    }
 }

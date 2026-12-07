@@ -220,7 +220,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
                 OutputFilesRow(context, export) { error = it }
                 BackgroundTaskInputs(
-                    input = input, onInputChange = { input = it }, busy = busy,
+                    input = input, onInputChange = (LocalContext.current as? androidx.lifecycle.LifecycleOwner)?.lifecycle.let { host -> fun(next: String) { if (acceptsEditorWrite(host?.currentState)) input = next else if (org.ecangi.agent.BuildConfig.DEBUG) android.util.Log.i("EagleDraftGuard", "ignored editor write during destruction ${input.length}->${next.length}") } }, busy = busy,
                     onSend = { keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
                     auxiliaryBusy = speaking, listening = voiceActive, allowTaskPersistence = TemporaryChat.saved(currentSessionId, temporaryId),
                     onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
