@@ -30,6 +30,9 @@ abstract class InstrumentationBase {
             // Cancel WorkManager first so a worker never outlives its fake provider.
             WorkManager.getInstance(app).cancelAllWork().result.get()
             ModuleRegistry.activeOrNull()?.stopAll()
+        } catch (failure: Throwable) {
+            FirstFailureEvidence.record("junit-after-cancel-work-stop", failure)
+            throw failure
         } finally {
             ModelProviderFactory.modelOverride = null
             ModelProviderFactory.readWebToolOverride = null

@@ -39,14 +39,34 @@ object EmulatorEvidence {
     }
 }
 
+/** Diagnostic instrumentation only: emit each frame before screenshot or teardown can fail. */
+internal object FirstFailureEvidence {
+    private val next = java.util.concurrent.atomic.AtomicInteger()
+
+    fun record(phase: String, error: Throwable) {
+        val id = next.incrementAndGet()
+        val writer = java.io.StringWriter()
+        java.io.PrintWriter(writer).use { error.printStackTrace(it) }
+        android.util.Log.e("EagleFirstFailure", "error=$id phase=$phase BEGIN")
+        writer.toString().lineSequence().forEach { line ->
+            line.chunked(2500).forEach { chunk ->
+                android.util.Log.e("EagleFirstFailure", "error=$id $chunk")
+            }
+        }
+        android.util.Log.e("EagleFirstFailure", "error=$id phase=$phase END")
+    }
+}
+
 class ScreenshotOnFailure : TestWatcher() {
     override fun starting(description: Description) { EmulatorEvidence.begin(description.methodName) }
     override fun failed(e: Throwable, description: Description) {
+        FirstFailureEvidence.record("watcher-before-screenshot:${description.methodName}", e)
         runCatching {
             val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
             // Do not wait for a busy UI to become idle after a timeout.
             EmulatorEvidence.capturePixels("99_failure", checkNotNull(automation.takeScreenshot()))
         }.onFailure {
+            FirstFailureEvidence.record("screenshot-capture:${description.methodName}", it)
             android.util.Log.w("EagleTestEvidence", "Failure frame unavailable: ${it.javaClass.simpleName}")
         }
     }

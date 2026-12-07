@@ -53,6 +53,7 @@ class CleanChatActivity : ComponentActivity() {
 @Composable
 internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -> Boolean = { true }) {
     val context = LocalContext.current.applicationContext
+    val diagHost = LocalContext.current as? androidx.activity.ComponentActivity  // D1 diagnostic only
     val scope = rememberCoroutineScope(); val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val initialSessions = remember(context) { ChatHistoryManager.loadSessions(context) }
     var sessions by remember(context) { mutableStateOf(initialSessions) }
@@ -220,7 +221,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
                 OutputFilesRow(context, export) { error = it }
                 BackgroundTaskInputs(
-                    input = input, onInputChange = { input = it }, busy = busy,
+                    input = input, onInputChange = { next -> if (next.isEmpty() && input.isNotEmpty()) android.util.Log.w("EagleDraftWipe", "length=${input.length}->0 state=${diagHost?.lifecycle?.currentState} finishing=${diagHost?.isFinishing} changing=${diagHost?.isChangingConfigurations}", Throwable("draft-wipe provenance")); input = next }, busy = busy,
                     onSend = { keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
                     auxiliaryBusy = speaking, listening = voiceActive, allowTaskPersistence = TemporaryChat.saved(currentSessionId, temporaryId),
                     onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
