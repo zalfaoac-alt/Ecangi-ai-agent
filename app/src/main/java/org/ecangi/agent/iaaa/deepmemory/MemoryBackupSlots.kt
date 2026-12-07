@@ -56,4 +56,37 @@ internal object MemoryBackupSlots {
         val actual = read(target) ?: return false
         return actual.contentEquals(sealed) && try { verifiedExport(actual, key, salt).second.contentEquals(plain) } catch (_: Exception) { false }
     }
+
+    /** Writes [json] into the other backup slot of the owner's folder and verifies it (split from MemoryBackup). */
+    fun writeVerified(context: android.content.Context, tree: android.net.Uri, key: javax.crypto.SecretKey, salt: ByteArray, json: String): Boolean {
+        val resolver = context.contentResolver
+        val parentId = android.provider.DocumentsContract.getTreeDocumentId(tree)
+        val children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+        val names = names(salt)
+        val slots = mutableMapOf<String, android.net.Uri>()
+        val cursor = resolver.query(children, arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null) ?: return false
+        cursor.use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(1)
+                if (name in names) {
+                    val uri = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
+                    if (slots.put(name, uri) != null) return false
+                }
+            }
+        }
+        if (slots.values.toSet().size != slots.size) return false
+        fun read(name: String): ByteArray? = slots[name]?.let { uri ->
+            val input = resolver.openInputStream(uri) ?: error("backup slot cannot be opened")
+            input.use(::boundedRead)
+        }
+        return save(key, salt, json, ::read) { name, body ->
+            val uri = slots[name] ?: android.provider.DocumentsContract.createDocument(resolver,
+                android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, parentId), "application/octet-stream", name)
+                ?: error("cannot create a backup slot")
+            check(slots.none { (otherName, otherUri) -> otherName != name && otherUri == uri }) { "backup provider reused a slot" }
+            slots[name] = uri
+            resolver.openOutputStream(uri, "wt")?.use { it.write(body) } ?: error("cannot write backup slot")
+        }
+    }
 }

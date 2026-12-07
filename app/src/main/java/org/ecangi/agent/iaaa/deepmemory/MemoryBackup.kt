@@ -136,7 +136,7 @@ object MemoryBackup {
             .put("projects", JSONArray().apply { org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
                 .forEach { put(BackupSecretValues.objectCopy(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it))) } })
             .put(BackupExtras.FIELD, BackupExtras.export(BackupExtras.Stores.forApp(context))).toString()
-        writeVerified(context, tree, key, salt, json)
+        MemoryBackupSlots.writeVerified(context, tree, key, salt, json)
     }
 
     private fun restoreJournal(context: Context, stages: Int = 4, baselined: Boolean = false) =
@@ -250,7 +250,6 @@ object MemoryBackup {
         }
     }
 
-
     /**
      * C2 (11): the owner merges a kept record (set aside, conflict or unreadable copy) into his memory through the same
      * checkpointed, verified restore path. Nothing here is replaced; the kept copy stays until he deletes it.
@@ -275,37 +274,5 @@ object MemoryBackup {
                 if (runCatching { DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))) }.getOrDefault(false)) n++
         }
         return n
-    }
-
-    private fun writeVerified(context: Context, tree: Uri, key: javax.crypto.SecretKey, salt: ByteArray, json: String): Boolean {
-        val resolver = context.contentResolver
-        val parentId = DocumentsContract.getTreeDocumentId(tree)
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
-        val names = MemoryBackupSlots.names(salt)
-        val slots = mutableMapOf<String, Uri>()
-        val cursor = resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-            DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null) ?: return false
-        cursor.use { c ->
-            while (c.moveToNext()) {
-                val name = c.getString(1)
-                if (name in names) {
-                    val uri = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
-                    if (slots.put(name, uri) != null) return false
-                }
-            }
-        }
-        if (slots.values.toSet().size != slots.size) return false
-        fun read(name: String): ByteArray? = slots[name]?.let { uri ->
-            val input = resolver.openInputStream(uri) ?: error("backup slot cannot be opened")
-            input.use(MemoryBackupSlots::boundedRead)
-        }
-        return MemoryBackupSlots.save(key, salt, json, ::read) { name, body ->
-            val uri = slots[name] ?: DocumentsContract.createDocument(resolver,
-                DocumentsContract.buildDocumentUriUsingTree(tree, parentId), "application/octet-stream", name)
-                ?: error("cannot create a backup slot")
-            check(slots.none { (otherName, otherUri) -> otherName != name && otherUri == uri }) { "backup provider reused a slot" }
-            slots[name] = uri
-            resolver.openOutputStream(uri, "wt")?.use { it.write(body) } ?: error("cannot write backup slot")
-        }
     }
 }
