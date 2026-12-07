@@ -51,9 +51,11 @@ class MultilingualAuthorizationTest {
         assertFalse("the subject changed", exact("Remember that my bike is red", "car", "my car is red"))
     }
 
-    @Test fun unspacedScriptsFallBackToExplicitApprovalNeverToSilentSaving() {
-        // Whole-run tokens: an unspaced sentence is accepted only when the run is identical, so these must not save silently.
-        assertFalse("zh", exact("记住我的车是蓝色的", "车", "我的车是蓝色的"))
-        assertFalse("ja", exact("覚えて、私の車は青くない", "車", "私の車は青い"))
+    @Test fun unspacedScriptsAreSavedWhenTheOwnersWordsAppearAndNegationsMatch() {
+        assertTrue("zh", exact("记住我的车是蓝色的", "车", "我的车是蓝色的"))
+        assertTrue("ja", exact("覚えて、私の車は青い", "車", "私の車は青い"))
+        assertFalse("zh negation dropped", exact("记住我的车不是蓝色的", "车", "我的车是蓝色的"))
+        assertFalse("ja negation dropped", exact("覚えて、私の車は青くない", "車", "私の車は青い"))
+        assertFalse("zh changed meaning", exact("记住我的车是红色的", "车", "我的车是蓝色的"))
     }
 }

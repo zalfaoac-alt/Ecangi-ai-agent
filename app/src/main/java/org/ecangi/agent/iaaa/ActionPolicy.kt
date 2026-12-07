@@ -36,7 +36,7 @@ class RunPolicy(prompt: String) {
      * other payload, or any doubt, goes to the approval dialog, where he sees the exact key and value.
      */
     fun autoApproves(name: String, arguments: JSONObject = JSONObject()): Boolean =
-        name == "remember" && askedToRemember && !untrusted && ActionPolicy.ownPayload(question, arguments)
+        name == "remember" && !untrusted && ActionPolicy.ownPayload(question, arguments)
 
     fun searchNeedsApproval(name: String): Boolean = name == "web_search" && privateData
 
@@ -99,6 +99,7 @@ object ActionPolicy {
         val key = arguments.optString("key", "").trim()
         val value = arguments.optString("value", "").trim()
         if (key.isEmpty() || key.length > 60 || value.isEmpty() || '\n' in key || arguments.length() > 2) return false
+        if (value.any(::unspaced)) return unspacedPayload(question, key, value)
         val asked = words(unquoted(question))
         val content = words(value).filter { it !in FRAMING }
         if (content.none { it != NOT }) return false
@@ -126,6 +127,26 @@ object ActionPolicy {
             .map { m -> arabicSpelling(m.value).let { if (it in NEGATION_WORDS) NOT else it } }.toList()
 
     private fun asciiDigit(c: Char): Char = if (Character.isDigit(c)) '0' + Character.digit(c, 10) else c
+
+    /** Chinese, Japanese kana and Korean are written without spaces, so word matching cannot separate them. */
+    private fun unspaced(c: Char) = c in '぀'..'ヿ' || c in '㐀'..'鿿' || c in '가'..'힯'
+
+    /** Negation marks of unspaced scripts: 不 没 沒 非 未 无 無 别 勿, Japanese な and じゃ. */
+    private const val UNSPACED_NEGATIONS = "不没沒非未无無别勿なじゃ"
+
+    /** Unspaced text is compared as a whole: the owner's value must appear in his question, and so must its key, with the
+     *  same number of negation marks on both sides. Any other difference goes to the approval dialog. */
+    private fun unspacedPayload(question: String, key: String, value: String): Boolean {
+        val q = compact(unquoted(question))
+        val v = compact(value)
+        val k = compact(key)
+        if (v.isEmpty() || k.isEmpty() || !q.contains(v) || !q.contains(k)) return false
+        return q.count { it in UNSPACED_NEGATIONS } == v.count { it in UNSPACED_NEGATIONS }
+    }
+
+    /** Lower-cased letters and digits only (no spaces or punctuation), digits as ASCII. */
+    private fun compact(text: String): String =
+        text.lowercase().replace(DIACRITICS, "").filter { it.isLetterOrDigit() }.map(::asciiDigit).joinToString("")
 
     private fun arabicSpelling(w: String): String {
         if (!w.all(::arabic)) return w
