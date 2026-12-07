@@ -1,7 +1,7 @@
-name: D1 Claude repeated original-sequence capture
+name: D1 Claude Compose 1.9 dependency comparison
 on:
   push:
-    branches: ["diagnostics/d1-claude-shared-context"]
+    branches: ["diagnostics/d1-claude-compose19"]
 permissions:
   contents: read
 jobs:
@@ -83,7 +83,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: d1-claude-shared-${{ matrix.role }}
+          name: d1-claude-compose19-${{ matrix.role }}
           if-no-files-found: error
           path: |
             probe-identity.txt
@@ -91,6 +91,7 @@ jobs:
             blocker-probe.log
             full-logcat.log.gz
             arm-result.txt
+            resolved-classpath.txt
             app/build/outputs/androidTest-results/connected/**/TEST-*.xml
             ui-evidence/*.log
             trial-output/instrumentation-*.log

@@ -5,6 +5,7 @@ mode="${1:?}"; arm="${2:?}"
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 adb logcat -G 16M || true
 adb logcat -c || true
+gradle --no-daemon -q :app:dependencies --configuration debugAndroidTestRuntimeClasspath > resolved-classpath.txt 2>&1 || true
 result=0
 if [ "$mode" = trial ]; then
   gradle --no-daemon :app:connectedDebugAndroidTest -PeagleTrial=true \
