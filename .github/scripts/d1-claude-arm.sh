@@ -13,7 +13,7 @@ if [ "$mode" = familyloop ]; then
   for i in 1 2 3 4 5; do
     adb shell log -t EagleDraftLoop "iteration $i begin arm=$arm" || true
     gradle --no-daemon :app:connectedDebugAndroidTest $flavor "-Pandroid.testInstrumentationRunnerArguments.class=$classes" \
-      "-Pandroid.testInstrumentationRunnerArguments.eagleArm=$arm" "-Pandroid.testInstrumentationRunnerArguments.eagleSettle=off" --stacktrace || result=$?
+      "-Pandroid.testInstrumentationRunnerArguments.eagleArm=$arm" "-Pandroid.testInstrumentationRunnerArguments.eagleSettle=${SETTLE:-off}" --stacktrace || result=$?
     mkdir -p "loop-xml/$i" && cp app/build/outputs/androidTest-results/connected/*/*.xml "loop-xml/$i/" 2>/dev/null || true
   done
 elif [ "$mode" = original ]; then

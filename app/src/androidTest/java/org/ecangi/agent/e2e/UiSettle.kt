@@ -2,7 +2,10 @@ package org.ecangi.agent.e2e
 
 import android.view.Choreographer
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.performClick
 import androidx.core.view.ViewCompat
@@ -46,11 +49,24 @@ internal object UiSettle {
     }
 
     fun click(compose: AndroidComposeTestRule<*, *>, node: SemanticsNodeInteraction, name: String,
-              stableFrames: Int = 3, maxFrames: Int = 120) {
+              stableFrames: Int = 3, maxFrames: Int = 120, maxImeFrames: Int = 150) {
         var last = sample(compose, node)
         val first = last
         var stable = 0
         var frames = 0
+        // A focused editor has asked for the soft keyboard; on API 35 it can appear after Compose reports
+        // idle and move the composer while the click is delivered (run 47866540201: click at y=1704 with
+        // the IME hidden, button at y=884 with the IME shown right after, Send handler never ran).
+        val editorFocused = runCatching {
+            compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
+                .any { it.config.getOrNull(SemanticsProperties.Focused) == true }
+        }.getOrDefault(false)
+        var imeFrames = 0
+        if (enabled && editorFocused) while (last.second < 100_000) {
+            check(imeFrames++ < maxImeFrames) { "$name: focused editor but the soft keyboard never appeared; last=$last" }
+            nextRealFrame()
+            last = sample(compose, node)
+        }
         if (enabled) while (stable < stableFrames) {
             check(frames++ < maxFrames) { "$name never settled within $maxFrames frames; last=$last" }
             nextRealFrame()
@@ -60,6 +76,6 @@ internal object UiSettle {
         }
         node.performClick()
         val after = runCatching { sample(compose, node) }.getOrNull()
-        android.util.Log.i("EagleClickSettle", "name=$name settle=$enabled frames=$frames first=$first clicked=$last after=$after")
+        android.util.Log.i("EagleClickSettle", "name=$name settle=$enabled focused=$editorFocused imeFrames=$imeFrames frames=$frames first=$first clicked=$last after=$after")
     }
 }

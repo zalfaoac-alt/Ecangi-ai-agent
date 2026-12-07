@@ -1,7 +1,7 @@
-name: D1 Experiment 1b lost-send provenance capture
+name: D1 Experiment 2 IME-await before Send vs control
 on:
   push:
-    branches: ["diagnostics/d1-claude-exp1b-send"]
+    branches: ["diagnostics/d1-claude-exp2-ime-await"]
 permissions:
   contents: read
 jobs:
@@ -13,12 +13,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { role: capture-api35-1, api: 35, mode: familyloop, arm: "control", flavor: trial }
-          - { role: capture-api35-2, api: 35, mode: familyloop, arm: "control", flavor: trial }
-          - { role: capture-api35-3, api: 35, mode: familyloop, arm: "control", flavor: trial }
-          - { role: capture-api35-4, api: 35, mode: familyloop, arm: "control", flavor: trial }
-          - { role: capture-api35-5, api: 35, mode: familyloop, arm: "control", flavor: trial }
-          - { role: capture-api35-6, api: 35, mode: familyloop, arm: "control", flavor: trial }
+          - { role: control-api35-1, api: 35, mode: familyloop, arm: "control", flavor: trial, settle: "off" }
+          - { role: control-api35-2, api: 35, mode: familyloop, arm: "control", flavor: trial, settle: "off" }
+          - { role: control-api35-3, api: 35, mode: familyloop, arm: "control", flavor: trial, settle: "off" }
+          - { role: control-api35-4, api: 35, mode: familyloop, arm: "control", flavor: trial, settle: "off" }
+          - { role: imeawait-api35-1, api: 35, mode: familyloop, arm: "control", flavor: trial, settle: "on" }
+          - { role: imeawait-api35-2, api: 35, mode: familyloop, arm: "control", flavor: trial, settle: "on" }
+          - { role: imeawait-api35-3, api: 35, mode: familyloop, arm: "control", flavor: trial, settle: "on" }
+          - { role: imeawait-api35-4, api: 35, mode: familyloop, arm: "control", flavor: trial, settle: "on" }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -78,12 +80,12 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           disk-size: 4096M
-          script: bash .github/scripts/d1-claude-arm.sh ${{ matrix.mode }} ${{ matrix.arm }} ${{ matrix.flavor }}
+          script: SETTLE=${{ matrix.settle }} bash .github/scripts/d1-claude-arm.sh ${{ matrix.mode }} ${{ matrix.arm }} ${{ matrix.flavor }}
       - name: Preserve XML, scoped diagnostics and source identity only (never APKs)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: d1-exp1b-${{ matrix.role }}
+          name: d1-exp2-${{ matrix.role }}
           if-no-files-found: error
           path: |
             probe-identity.txt
