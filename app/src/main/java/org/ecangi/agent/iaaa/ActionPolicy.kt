@@ -100,9 +100,14 @@ object ActionPolicy {
         val value = arguments.optString("value", "").trim()
         if (key.isEmpty() || key.length > 60 || value.isEmpty() || '\n' in key || arguments.length() > 2) return false
         if (value.any(::unspaced)) return unspacedPayload(question, key, value)
-        val asked = words(unquoted(question))
+        // Only what the owner said after the remember order is compared; the order itself is not part of the payload.
+        val text = unquoted(question)
+        val asked = words(REMEMBER.find(text)?.let { text.substring(it.range.last + 1) } ?: text)
         val content = words(value).filter { it !in FRAMING }
         if (content.none { it != NOT }) return false
+        // Symmetric: every meaningful word the owner said must be restated ("estimated", "sister", "negative" cannot be dropped),
+        // and every restated word must have been said.
+        if (asked.any { it != NOT && it !in FRAMING && content.none { c -> sameToken(c, it) } }) return false
         var at = 0
         for (w in content) {
             val i = (at until asked.size).firstOrNull { sameToken(w, asked[it]) } ?: return false
@@ -169,7 +174,8 @@ object ActionPolicy {
         "called", "has", "have", "be", "is", "are", "s", "مالك", "مستخدم", "اسم", "اسمه", "لديه", "عنده", "يملك",
         "propriétaire", "utilisateur", "sa", "ses", "son", "mon", "ma", "mes", "nom", "appelle", "est",
         // Function words the owner may leave out or add ("that", "the", "I"…): they carry no value of their own.
-        "the", "a", "an", "that", "this", "i", "it", "de", "du", "des", "le", "la", "les", "un", "une", "ce", "cette", "que")
+        "the", "a", "an", "that", "this", "i", "it", "de", "du", "des", "le", "la", "les", "un", "une", "ce", "cette", "que",
+        "ان", "dass", "che")
 
     /** Same word, or the same Arabic word with a pronoun ending ("موعدي" = "موعد"). Names, numbers and Latin words
      *  must match exactly ("Sami" is not "Samir", "15" is not "16"). */
