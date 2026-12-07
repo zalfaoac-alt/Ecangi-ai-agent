@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.onEach
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
@@ -83,7 +84,16 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
     val memory = remember(context) { MemoryProvider.getOrInit {
         File(context.filesDir, "sovereign_memory.json") } }
     val approvals = remember { SessionToolApproval.forChat(ownerAvailable) }
-    val pending by approvals.pending.collectAsState()
+    val publishedApprovals = remember(approvals) {
+        approvals.pending.onEach { request ->
+            android.util.Log.i("EagleApprovalD1", "actual collector gate=${System.identityHashCode(approvals)} event=${request?.id?.hashCode()} main=${android.os.Looper.myLooper() == android.os.Looper.getMainLooper()}")
+        }
+    }
+    val pending by publishedApprovals.collectAsState(initial = approvals.pending.value)
+    DisposableEffect(approvals) {
+        android.util.Log.i("EagleApprovalD1", "approval collector surface entered gate=${System.identityHashCode(approvals)}")
+        onDispose { android.util.Log.i("EagleApprovalD1", "approval collector surface left gate=${System.identityHashCode(approvals)}") }
+    }
     val ttsManager = remember(context) { TtsManager(context) }
     val outputMuted by ttsManager.outputMuted.collectAsState(); val voicePlaying by ttsManager.playing.collectAsState()
     DisposableEffect(ttsManager) { onDispose { approvals.close(); stopController.stopAll(); TemporaryChat.clear(context); ttsManager.shutdown() } }
@@ -92,6 +102,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
     fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history
         stopController.stopAll(); TemporaryChat.clear(context); currentSessionId = id; messages = msgs; sourceLines.clear(); citedAnswers.clear()
         input = ""; selectedAttachment = null; failedSend = null; error = ""; followUps = emptyList()
+        android.util.Log.i("EagleDraftProbe", "openChat private=${temporaryId == id} model=${System.identityHashCode(drafts)}")
     }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
         messages = next
@@ -133,9 +144,11 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
         permissionSession = null; talkAfterPermission = false
     }
     fun sendMessage(retry: SendPlan.Failed? = null) {
+        android.util.Log.i("EagleApprovalD1", "send entry busy=$busy inputLength=${input.length}")
         if (busy) return
         val plan = if (retry != null) SendPlan.retry(messages, retry)
             else SendPlan.fresh(messages, input, selectedAttachment) ?: return
+        android.util.Log.i("EagleApprovalD1", "send plan created")
         val prompt = plan.prompt
         val previous = plan.previous
         val attachment = plan.attachment
@@ -155,6 +168,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = talk.active, channel = "chat-talk"))?.let { ChatMessage("assistant", it) } ?: run {
                 val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                    android.util.Log.i("EagleApprovalD1", "chat turn entry")
                     ChatTurn.run(context, memory, approvals, prompt, previous) { if (temporary) prompt else FilePickerHelper.preparePrompt(context, prompt, attachment) }
                 }
                 val reply = withContext(Dispatchers.Default) {
@@ -220,7 +234,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
                 OutputFilesRow(context, export) { error = it }
                 BackgroundTaskInputs(
-                    input = input, onInputChange = { input = it }, busy = busy,
+                    input = input, onInputChange = { input = it; android.util.Log.i("EagleDraftProbe", "editor length=${it.length} private=${temporaryId == currentSessionId} model=${System.identityHashCode(drafts)} main=${android.os.Looper.myLooper() == android.os.Looper.getMainLooper()}") }, busy = busy,
                     onSend = { keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
                     auxiliaryBusy = speaking, listening = voiceActive, allowTaskPersistence = TemporaryChat.saved(currentSessionId, temporaryId),
                     onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
@@ -274,6 +288,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
         onDismiss = { showHistory = false }
     )
     pending?.let { request ->
+        SideEffect { if (request.tool == "save_to_file") android.util.Log.i("EagleApprovalD1", "screen committed pending save event=${request.id.hashCode()}") }
         ToolApprovalDialog(request, approvals::decide, stopController::stopAll,
             outputMuted = outputMuted, onToggleOutputMute = ttsManager::toggleOutputMuted)
     }

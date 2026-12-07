@@ -15,6 +15,7 @@ internal class ChatDraftSessionModel : ViewModel() {
 
     /** Reopen the exact selected conversation, never another conversation with the retained draft. */
     fun reopen(sessions: List<ChatSession>): ChatSession? {
+        android.util.Log.i("EagleDraftProbe", "reopen length=${draftText.length} private=${temporaryId == sessionId} model=${System.identityHashCode(this)}")
         if (sessionId.isEmpty()) {
             val previous = ChatHistoryManager.startupSession(sessions)
             sessionId = previous?.id ?: UUID.randomUUID().toString()

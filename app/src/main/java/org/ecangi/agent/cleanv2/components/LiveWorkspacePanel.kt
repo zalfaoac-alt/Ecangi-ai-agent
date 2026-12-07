@@ -126,6 +126,9 @@ internal fun LiveWorkspacePanel(
     val approvalPending = approvalDialogOpen || events.any { it.phase == LivePhase.WAITING_APPROVAL }
     // Closing/switching the turn or showing a real approval discards expanded state.
     var showDetails by remember(latest.turnId, approvalPending) { mutableStateOf(false) }
+    androidx.compose.runtime.SideEffect {
+        android.util.Log.i("EagleApprovalD1", "workspace committed pending=$approvalPending details=$showDetails phase=${latest.phase}")
+    }
     Card(
         modifier = modifier.fillMaxWidth().testTag("eagle-live-workspace"),
         colors = CardDefaults.cardColors(containerColor = workSurface, contentColor = workTitle),
