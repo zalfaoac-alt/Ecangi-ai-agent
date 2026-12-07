@@ -5,10 +5,10 @@ object SourceGroups {
     data class Group(val url: String, val numbers: List<Int>)
 
     fun build(valid: Map<Int, CitedAnswerVerifier.Citation>, urlsBySourceId: Map<String, String>): List<Group> =
-        build(valid.mapValues { listOf(it.value) }, urlsBySourceId)
+        buildBound(valid.mapValues { listOf(it.value) }, urlsBySourceId)
 
     /** D2 (Batch 3): every (marker, source) pair; a marker with two sources appears under both pages. */
-    fun build(bound: Map<Int, List<CitedAnswerVerifier.Citation>>, urlsBySourceId: Map<String, String>): List<Group> =
+    fun buildBound(bound: Map<Int, List<CitedAnswerVerifier.Citation>>, urlsBySourceId: Map<String, String>): List<Group> =
         pairsOf(bound)
             .groupBy { (_, c) -> c.sourceId?.let { urlsBySourceId[it] } ?: c.sourceId.orEmpty() }
             .map { (url, entries) -> Group(url, entries.map { it.first }.distinct().sorted()) }
@@ -21,7 +21,7 @@ object SourceGroups {
         bound.toSortedMap().flatMap { (n, cs) -> cs.map { n to it } }
 
     fun fromResult(result: CitedAnswerVerifier.Result, urlsBySourceId: Map<String, String>): List<Group> =
-        build(result.bound.ifEmpty { result.validCitations.mapValues { listOf(it.value) } }, urlsBySourceId)
+        buildBound(result.bound.ifEmpty { result.validCitations.mapValues { listOf(it.value) } }, urlsBySourceId)
 
     fun display(url: String): String =
         url.removePrefix("https://").removePrefix("http://").removePrefix("www.").trimEnd('/')
