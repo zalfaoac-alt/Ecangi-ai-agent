@@ -36,8 +36,7 @@ class ReadWebPageNativeTool(
             append(",\"sourceId\":").append(sourceId?.let(JSONObject::quote) ?: "null")
             // C5.1: retrievedAt is this read; firstRecordedAt is when this exact text was first recorded (same text,
             // same source). "declared" is what the page says about itself: self-declared, not verified.
-            append(",\"retrievedAt\":").append(now())
-            if (entry != null) append(",\"firstRecordedAt\":").append(entry.fetchedAt)
+            if (entry != null) append(",\"retrievedAt\":").append(now()).append(",\"firstRecordedAt\":").append(entry.fetchedAt)
             if (page.meta.isNotEmpty()) append(",\"declared\":").append(JSONObject(page.meta).toString())
                 .append(",\"declaredNote\":\"self-declared by the page, not independently verified\"")
             append(",\"text\":").append(JSONObject.quote(page.text))

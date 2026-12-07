@@ -12,6 +12,13 @@ class FakeModelProvider(private val mode: Mode) : LLMProvider {
     enum class Mode { FACT, MIXED, ANALYSIS, INVALID, TRUNCATED, WAIT_FOR_STOP, ENVELOPE_CHAT, ENVELOPE_RESEARCH, PLAIN_PROSE, ENVELOPE_RICH }
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+        // C5 Batch 2: the semantic assessment of a real turn (SemanticJudge); this fake model agrees that each cited
+        // sentence is stated by its quotes and that uncited prose is analysis, as a model that agrees would.
+        val last = messages.optJSONObject(messages.length() - 1)?.optString("content").orEmpty()
+        if (last.startsWith("For each numbered item")) return ModelTurn(JSONObject().put("items", JSONArray(
+            Regex("\\[(\\d+)] SENTENCE: .*\\n\\s+(WITHOUT evidence|EVIDENCE)").findAll(last).map {
+                JSONObject().put("i", it.groupValues[1].toInt()).put("verdict", if (it.groupValues[2] == "EVIDENCE") "supported" else "analysis")
+            }.toList())).toString(), finishReason = "stop")
         when (mode) {
             Mode.ENVELOPE_CHAT -> return ModelTurn(JSONObject().put("mode", "chat")
                 .put("answer", "Hello! I can search the web, read pages and verify quotes for you.")
