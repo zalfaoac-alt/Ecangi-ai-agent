@@ -1,0 +1,106 @@
+name: D1 approval teardown controlled comparison
+on:
+  push:
+    branches: ["diagnostics/d1-approval-teardown-ab"]
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-24.04
+    name: ${{ matrix.role }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: teardown-mute-api35
+            api: 35
+            mode: mute
+          - role: teardown-control-api35
+            api: 35
+            mode: control
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Verify exact checkout and parent
+        run: |
+          python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "e484e2d3d9aa0680ecf2b928d9df361d8fa36dbc"
+          test "$(git rev-parse 'HEAD^1^{tree}')" = "320997a5a2ea92857198b2dc96714286e2d72d74"
+          printf '%s\n' "$GITHUB_SHA" "$(git rev-parse HEAD^)" "$(git rev-parse 'HEAD^1^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${{ matrix.mode }}" > probe-identity.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Restore shared Gradle modules
+        id: modules
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/eagle-remediation-deps
+          key: "eagle-remediation-modules-v1-${{ runner.os }}-${{ runner.arch }}-jdk17-gradle8.9-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', '**/gradle.properties', '**/libs.versions.toml', '**/gradle.lockfile', '**/verification-metadata.xml', '**/dependency-locks/*.lockfile') }}"
+      - name: Use the shared cache only if accessible
+        run: |
+          shared="$RUNNER_TEMP/eagle-remediation-deps"
+          if [[ -d "$shared/modules-2/files-2.1" ]]; then echo "GRADLE_RO_DEP_CACHE=$shared" >> "$GITHUB_ENV"; fi
+      - name: Use GCS mirror for public Maven Central dependencies on this diagnostic runner
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("settings.gradle.kts")
+          s = p.read_text()
+          assert s.count("mavenCentral()") == 2
+          p.write_text(s.replace("mavenCentral()", 'maven("https://maven-central.storage-download.googleapis.com/maven2/")'))
+          PY
+          git diff -- settings.gradle.kts > diagnostic-repository.diff
+      - name: Prepare the trial verification tools and lineage
+        if: matrix.api == 35
+        run: |
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || sdkmanager "build-tools;35.0.0"
+          mkdir -p app/src/main/assets
+          { echo "ref=$GITHUB_REF"; git rev-list --max-count=500 HEAD | cut -c1-12; } > app/src/main/assets/eagle-lineage.txt
+      - name: Grant KVM access
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Check that the diagnostic wrapper propagates success and failure
+        run: |
+          tmp="$(mktemp -d)"
+          printf 'exit 0\n' > "$tmp/pass"
+          printf 'exit 17\n' > "$tmp/fail"
+          printf '#!/bin/sh\nexit 9\n' > "$tmp/adb"
+          chmod +x "$tmp/adb"
+          wrapper="$PWD/.github/scripts/d1-diagnostic-runner.sh"
+          (cd "$tmp"; PATH="$tmp:$PATH" bash "$wrapper" pass)
+          status=0
+          (cd "$tmp"; PATH="$tmp:$PATH" bash "$wrapper" fail) || status=$?
+          test "$status" -eq 17
+      - name: Run controlled teardown case with unchanged approval and denial assertions
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disk-size: 4096M
+          script: |
+            EAGLE_TEARDOWN_MODE=${{ matrix.mode }} bash .github/scripts/d1-diagnostic-runner.sh .github/scripts/d1-teardown-target.sh
+      - name: Preserve XML, scoped diagnostics and source identity only (never APKs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d1-blocker-probe-${{ matrix.role }}
+          if-no-files-found: error
+          path: |
+            probe-identity.txt
+            diagnostic-repository.diff
+            blocker-probe.log
+            app/build/outputs/androidTest-results/connected/**/TEST-*.xml
+            ui-evidence/*.log
+            teardown-crash.log
