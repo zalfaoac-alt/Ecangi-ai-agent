@@ -1,6 +1,8 @@
 package org.ecangi.agent.e2e
 
 import android.os.Build
+import androidx.lifecycle.ViewModelProvider
+import org.ecangi.agent.cleanv2.ChatDraftSessionModel
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
@@ -89,9 +91,33 @@ class ChatEndToEndTest : InstrumentationBase() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val background = ctx.getString(R.string.eagle_chat_background_create)
         val editor = compose.onNode(hasSetTextAction())
+        // Diagnostic only: establish exactly where ownership or text changes. The original UI and
+        // persistence assertions below remain in place. Only synthetic text is used.
+        var retained: ChatDraftSessionModel? = null
+        var retainedSession: String? = null
+        fun inspect(stage: String, expected: String, temporary: Boolean, before: Boolean) {
+            compose.activityRule.scenario.onActivity { activity ->
+                val model = ViewModelProvider(activity)[ChatDraftSessionModel::class.java]
+                android.util.Log.i("EagleDraftProbe", "stage=$stage activity=${System.identityHashCode(activity)} " +
+                    "model=${System.identityHashCode(model)} length=${model.draftText.length} " +
+                    "expectedLength=${expected.length} temporary=${model.temporaryId == model.sessionId} " +
+                    "sameModel=${retained === model} sameSession=${retainedSession == model.sessionId} " +
+                    "lifecycle=${activity.lifecycle.currentState}")
+                assertEquals("$stage: retained text", expected, model.draftText)
+                assertEquals("$stage: temporary identity", temporary, model.temporaryId == model.sessionId)
+                if (before) { retained = model; retainedSession = model.sessionId }
+                else {
+                    assertTrue("$stage: Activity recreation must retain the same ViewModel", retained === model)
+                    assertEquals("$stage: selected conversation changed", retainedSession, model.sessionId)
+                }
+            }
+        }
         val ordinary = "Unsent ordinary fixture"
         editor.performTextReplacement(ordinary)
+        editor.assertTextContains(ordinary)
+        inspect("ordinary-before", ordinary, temporary = false, before = true)
         compose.activityRule.scenario.recreate()
+        inspect("ordinary-after", ordinary, temporary = false, before = false)
         editor.assertTextContains(ordinary)
         compose.onNodeWithText(background).assertIsDisplayed()
 
@@ -99,7 +125,10 @@ class ChatEndToEndTest : InstrumentationBase() {
         awaitText("محادثة مؤقتة")
         val hidden = "Unsent private fixture"
         editor.performTextReplacement(hidden)
+        editor.assertTextContains(hidden)
+        inspect("private-before", hidden, temporary = true, before = true)
         compose.activityRule.scenario.recreate()
+        inspect("private-after", hidden, temporary = true, before = false)
         awaitText("محادثة مؤقتة")
         editor.assertTextContains(hidden)
         compose.onNodeWithText(background).assertDoesNotExist()
