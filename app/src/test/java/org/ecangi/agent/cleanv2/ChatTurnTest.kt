@@ -62,7 +62,8 @@ class ChatTurnTest {
         val cited = r.cited!!
         assertEquals(listOf(CitedAnswerVerifier.Status.SUPPORTED, CitedAnswerVerifier.Status.UNVERIFIED),
             cited.segments.map { it.status })
-        assertEquals("The report counts 500 units. Another says 900 units.", r.message.content)
+        // C5 Batch 2 (AUD-05): the unverified sentence keeps its label in the saved, copied and spoken text.
+        assertEquals("The report counts 500 units. Another says 900 units. (not verified)", r.message.content)
     }
 
     @Test fun citationWithoutSourceIdIsMatchedToThePageReadInThisRequest() {
