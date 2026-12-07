@@ -85,6 +85,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
         File(context.filesDir, "sovereign_memory.json") } }
     val approvals = remember { SessionToolApproval.forChat(ownerAvailable) }
     val pending by approvals.pending.collectAsState()
+    SideEffect { if (pending != null) android.util.Log.i("EagleUiAction", "composed pending=${pending?.id}") }
     val ttsManager = remember(context) { TtsManager(context) }
     val outputMuted by ttsManager.outputMuted.collectAsState(); val voicePlaying by ttsManager.playing.collectAsState()
     DisposableEffect(ttsManager) { onDispose { approvals.close(); stopController.stopAll(); TemporaryChat.clear(context); ttsManager.shutdown() } }
@@ -172,6 +173,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {
+                android.util.Log.i("EagleUiAction", "chat cancelled ownerStopFlag=${org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()} thread=${Thread.currentThread().name}")
                 if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
                 error = if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) "الخدمة متوقفة. قل فعّل الخدمة قبل إعادة المحاولة." else "تم إيقاف الطلب"
             } catch (e: Exception) {
@@ -222,7 +224,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
                 OutputFilesRow(context, export) { error = it }
                 BackgroundTaskInputs(
                     input = input, onInputChange = { next -> if (next.isEmpty() && input.isNotEmpty()) android.util.Log.w("EagleDraftWipe", "length=${input.length}->0 state=${diagHost?.lifecycle?.currentState} finishing=${diagHost?.isFinishing} changing=${diagHost?.isChangingConfigurations}", Throwable("draft-wipe provenance")); input = next }, busy = busy,
-                    onSend = { keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
+                    onSend = { android.util.Log.i("EagleUiAction", "send handler"); keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { android.util.Log.i("EagleUiAction", "stop handler busy=$busy"); stopController.stopAll() },
                     auxiliaryBusy = speaking, listening = voiceActive, allowTaskPersistence = TemporaryChat.saved(currentSessionId, temporaryId),
                     onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
                     onVoice = {

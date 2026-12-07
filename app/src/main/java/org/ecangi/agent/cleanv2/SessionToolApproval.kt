@@ -127,6 +127,7 @@ class SessionToolApproval internal constructor(
                 .also {
                     waiting.set(it)
                     mutablePending.value = description
+                    android.util.Log.i("EagleUiAction", "pending published id=${description.id} thread=${Thread.currentThread().name}")
                     if (closed.get()) it.decision.complete(false)
                 }
         }

@@ -64,7 +64,7 @@ class VoiceOutputMuteAcceptanceTest : InstrumentationBase() {
         try {
             compose.runOnIdle { if (originalMute) owner.toggleOutputMuted() }
             compose.onNodeWithText("Message Eagle...").performTextInput(prompt)
-            compose.onNodeWithContentDescription("Send").performClick()
+            UiSettle.click(compose, compose.onNodeWithContentDescription("Send"), "send")
             val title = "Approve saving a file?"
             awaitText(title)
             assertFalse("no write before a decision", output.exists())

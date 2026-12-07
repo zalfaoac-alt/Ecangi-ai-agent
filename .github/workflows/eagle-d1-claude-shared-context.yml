@@ -1,4 +1,4 @@
-name: D1 Claude shared-context first-failure diagnostics
+name: D1 Claude IME-settle controlled comparison
 on:
   push:
     branches: ["diagnostics/d1-claude-shared-context"]
@@ -13,22 +13,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - role: draft-api34
-            api: 34
-            script: run-remediation-emulator.sh
-          - role: approval-isolated-api35
-            api: 35
-            script: eagle-trial-emulator.sh
+          - { role: trial-api35-baseline, api: 35, mode: trial, arm: "off" }
+          - { role: trial-api35-settle, api: 35, mode: trial, arm: "on" }
+          - { role: remediation-api34-baseline, api: 34, mode: remediation, arm: "off" }
+          - { role: remediation-api34-settle, api: 34, mode: remediation, arm: "on" }
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 4
       - name: Verify exact checkout and parent
         run: |
           python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "e484e2d3d9aa0680ecf2b928d9df361d8fa36dbc"
-          test "$(git rev-parse 'HEAD^1^{tree}')" = "320997a5a2ea92857198b2dc96714286e2d72d74"
-          printf '%s\n' "$GITHUB_SHA" "$(git rev-parse HEAD^)" "$(git rev-parse 'HEAD^1^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > probe-identity.txt
+          git merge-base --is-ancestor e484e2d3d9aa0680ecf2b928d9df361d8fa36dbc HEAD
+          test "$(git rev-parse 'e484e2d3d9aa0680ecf2b928d9df361d8fa36dbc^{tree}')" = "320997a5a2ea92857198b2dc96714286e2d72d74"
+          printf '%s\n' "$GITHUB_SHA" "baseline=e484e2d3d9aa0680ecf2b928d9df361d8fa36dbc" "arm=${{ matrix.arm }}" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > probe-identity.txt
+          git diff --stat e484e2d3d9aa0680ecf2b928d9df361d8fa36dbc HEAD >> probe-identity.txt
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -77,14 +76,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           disk-size: 4096M
-          script: |
-            adb logcat -G 16M || true
-            result=0
-            bash ".github/scripts/${{ matrix.script }}" || result=$?
-            adb logcat -d -v threadtime -s EagleFirstFailure EagleDraftWipe EagleMuteApprovalProbe EagleDraftProbe EagleApprovalD1 EagleD0Approval EagleApprovalProbe ActivityTaskManager TestRunner AndroidRuntime > blocker-probe.log || true
-            adb logcat -d -b main -b system -b crash -v threadtime > full-logcat.log || true
-            gzip -9 full-logcat.log || true
-            exit "$result"
+          script: bash .github/scripts/d1-claude-arm.sh ${{ matrix.mode }} ${{ matrix.arm }}
       - name: Preserve XML, scoped diagnostics and source identity only (never APKs)
         if: always()
         uses: actions/upload-artifact@v4
@@ -96,6 +88,7 @@ jobs:
             diagnostic-repository.diff
             blocker-probe.log
             full-logcat.log.gz
+            arm-result.txt
             app/build/outputs/androidTest-results/connected/**/TEST-*.xml
             ui-evidence/*.log
             trial-output/instrumentation-*.log
