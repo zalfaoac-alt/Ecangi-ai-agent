@@ -72,16 +72,26 @@ internal fun ChatEmptyState(
             style = MaterialTheme.typography.titleMedium)
         val fontScale = LocalDensity.current.fontScale
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            FlowRow(Modifier.fillMaxWidth().testTag("eagle-quick-actions"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-                maxItemsInEachRow = homeTileColumnCount(maxWidth.value, fontScale)) {
-                photo(Modifier.weight(1f))
+            val columns = homeTileColumnCount(maxWidth.value, fontScale)
+            val tiles: @Composable (Modifier) -> Unit = { tileModifier ->
+                photo(tileModifier)
                 EagleActionTile(R.string.eagle_action_search, Icons.Default.Search, EaglePalette.Violet,
-                    Modifier.weight(1f), enabled = !approvalOpen) { onDraft(search) }
+                    tileModifier, enabled = !approvalOpen) { onDraft(search) }
                 EagleActionTile(R.string.eagle_action_jobs, Icons.Default.WorkOutline, EaglePalette.Amber,
-                    Modifier.weight(1f), enabled = !approvalOpen) { onDraft(jobs) }
+                    tileModifier, enabled = !approvalOpen) { onDraft(jobs) }
                 EagleActionTile(R.string.eagle_action_quiz, Icons.Default.Checklist, EaglePalette.Cyan,
-                    Modifier.weight(1f), enabled = !approvalOpen) { onDraft(quiz) }
+                    tileModifier, enabled = !approvalOpen) { onDraft(quiz) }
+            }
+            val actions = Modifier.fillMaxWidth().testTag("eagle-quick-actions")
+            if (columns == 1) {
+                Column(actions, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    tiles(Modifier.fillMaxWidth())
+                }
+            } else {
+                FlowRow(actions, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = columns) {
+                    tiles(Modifier.weight(1f))
+                }
             }
         }
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = EaglePalette.Panel,
@@ -124,7 +134,8 @@ internal fun EagleActionTile(label: Int, icon: ImageVector, tint: androidx.compo
         contentPadding = PaddingValues(horizontal = 5.dp, vertical = 7.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
-            Text(stringResource(label), color = EaglePalette.Ink, style = MaterialTheme.typography.labelMedium, maxLines = 2)
+            Text(stringResource(label), color = EaglePalette.Ink, style = MaterialTheme.typography.labelMedium,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }

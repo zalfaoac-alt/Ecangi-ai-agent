@@ -40,6 +40,7 @@
     <string name="eagle_history_rename_error">Le nouveau nom n’a pas été enregistré. Réessayez ou annulez la modification.</string>
     <plurals name="eagle_history_messages">
         <item quantity="one">%1$d message</item>
+        <item quantity="many">%1$d de messages</item>
         <item quantity="other">%1$d messages</item>
     </plurals>
     <string name="eagle_message_copy">Copier</string>

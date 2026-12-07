@@ -42,7 +42,8 @@ import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
 class D5PresentationAcceptanceTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 1) val compose = createComposeRule()
+    @get:Rule(order = 2) val failedFrames = ScreenshotOnFailure()
 
     private data class LocaleCase(
         val code: String, val top: List<String>, val history: String, val search: String,
@@ -64,11 +65,11 @@ class D5PresentationAcceptanceTest {
     )
 
     @androidx.compose.runtime.Composable
-    private fun environment(code: String, fontScale: Float, content: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun Environment(code: String, fontScale: Float, content: @androidx.compose.runtime.Composable () -> Unit) {
         val context = LocalContext.current
         val locale = Locale.forLanguageTag(code)
         val config = Configuration(context.resources.configuration).apply {
-            setLocale(locale); setLayoutDirection(locale)
+            setLocale(locale); setLayoutDirection(locale); this.fontScale = fontScale
         }
         CompositionLocalProvider(
             LocalContext provides context.createConfigurationContext(config),
@@ -83,7 +84,7 @@ class D5PresentationAcceptanceTest {
         val busy = androidx.compose.runtime.mutableStateOf(false)
         val clicks = IntArray(5)
         compose.setContent {
-            environment(sample.value.code, 1f) {
+            Environment(sample.value.code, 1f) {
                 ChatTopBar({ clicks[0]++ }, { clicks[1]++ }, { clicks[2]++ },
                     { clicks[3]++ }, { clicks[4]++ }, busy = busy.value)
             }
@@ -100,19 +101,21 @@ class D5PresentationAcceptanceTest {
 
     @Test fun historyShowsLocalizedPluralAndPreservesSearchTrashAndActiveRequestGuard() {
         val sample = androidx.compose.runtime.mutableStateOf(locales.first())
-        val open = androidx.compose.runtime.mutableStateOf(true)
+        val open = androidx.compose.runtime.mutableStateOf(false)
         val sessions = listOf(
             ChatSession("active", "Fixture active", listOf(ChatMessage("user", "One"), ChatMessage("assistant", "Two")), 2),
             ChatSession("trash", "Fixture trashed", emptyList(), 1, trashed = true)
         )
         compose.setContent {
-            environment(sample.value.code, 1f) {
+            Environment(sample.value.code, 1f) {
+                ChatTopBar({ open.value = true }, {}, onShowMemory = {}, onShowSettings = {})
                 if (open.value) HistoryDialog(sessions, onSelect = {}, onDismiss = { open.value = false }, activeRequest = "active")
             }
         }
         for (locale in locales) {
-            compose.runOnIdle { sample.value = locale; open.value = true }
-            compose.onNodeWithText(locale.history).assertIsDisplayed()
+            compose.runOnIdle { sample.value = locale }
+            compose.onNodeWithContentDescription(locale.top.first()).assertIsDisplayed().performClick()
+            compose.onNode(hasText(locale.history) and hasAnyAncestor(isDialog())).assertIsDisplayed()
             compose.onNodeWithText(locale.messages, useUnmergedTree = true).assertIsDisplayed()
             val search = compose.onNode(hasSetTextAction())
             compose.onNodeWithText(locale.search, useUnmergedTree = true).assertIsDisplayed()
@@ -124,7 +127,7 @@ class D5PresentationAcceptanceTest {
             compose.onNodeWithText(locale.name).assertExists()
             compose.onNodeWithText(locale.cancel).performClick()
             compose.onNode(hasText(locale.trash) and hasClickAction()).performClick()
-            compose.onNodeWithText(locale.trashTitle).assertIsDisplayed()
+            compose.onNode(hasText(locale.trashTitle) and hasAnyAncestor(isDialog())).assertIsDisplayed()
             compose.onNodeWithText(locale.restore).assertIsEnabled()
             compose.onNodeWithText(locale.close).performClick()
         }
@@ -137,7 +140,7 @@ class D5PresentationAcceptanceTest {
         val current = androidx.compose.runtime.mutableStateOf(cases.first())
         compose.setContent {
             val c = current.value
-            environment(c.locale, c.scale) {
+            Environment(c.locale, c.scale) {
                 Box(Modifier.size(c.width.dp, 220.dp)) {
                     HomeVoiceClusterLayout(portrait = { m -> Box(m.size(98.dp).testTag("portrait-footprint")) }) {
                         Box(Modifier.size(100.dp).testTag("microphone-footprint"))
@@ -164,7 +167,7 @@ class D5PresentationAcceptanceTest {
         val selected = androidx.compose.runtime.mutableStateOf(examples.first())
         val actions = mutableListOf<String>()
         compose.setContent {
-            environment(selected.value.first, 1f) {
+            Environment(selected.value.first, 1f) {
                 Column {
                     ChatMessageItem(ChatMessage("user", "Fixture question"), {}, showTimestamp = false,
                         onEdit = { actions.add("edit") })
@@ -194,7 +197,7 @@ class D5PresentationAcceptanceTest {
     @Test fun narrowLargeTextHomeScrollsToFullTranslatedActions() {
         lateinit var labels: List<String>
         compose.setContent {
-            environment("fr", 1.65f) {
+            Environment("fr", 1.65f) {
                 val context = LocalContext.current
                 labels = listOf(R.string.eagle_action_search, R.string.eagle_action_jobs,
                     R.string.eagle_action_quiz).map(context::getString)
@@ -214,7 +217,10 @@ class D5PresentationAcceptanceTest {
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(label, useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
-            assertTrue("clipped localized tile: $label", layouts.single().hasVisualOverflow.not())
+            val layout = layouts.single()
+            assertTrue("clipped localized tile: $label; size=${layout.size}, lines=${layout.lineCount}, " +
+                "widthOverflow=${layout.didOverflowWidth}, heightOverflow=${layout.didOverflowHeight}, target=$bounds",
+                !layout.hasVisualOverflow)
         }
         EmulatorEvidence.begin("d5_narrow_large_text")
         EmulatorEvidence.capturePixels("french_home", compose.onRoot().captureToImage().asAndroidBitmap())
