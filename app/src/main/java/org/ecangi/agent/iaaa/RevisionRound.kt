@@ -6,15 +6,21 @@ import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Status
 
 object RevisionRound {
     const val MAX_LISTED = 12
+    val SEVERE = setOf("contradicted_by_source", "translation_polarity_conflict", "quote_polarity_conflict",
+        "quote_financial_metric_conflict", "entity_not_in_source", "unit_mismatch", "magnitude_mismatch", "period_mismatch",
+        "date_association_mismatch", "entity_association_mismatch", "allegation_in_source", "condition_in_source",
+        "possibly_superseded", "quote_does_not_support")
 
     /** null = no revision needed. */
     fun request(result: CitedAnswerVerifier.Result): String? {
         if (result.mode != Mode.RESEARCH || result.factualCount == 0) return null
         val failing = result.segments.filter {
             it.status != Status.PLAIN && it.status != Status.SUPPORTED && it.status != Status.DERIVED
-        }
+        }.sortedByDescending { it.reason in SEVERE }
         // W2: revise when more than 10% of the factual sentences are not backed (target 90% verified).
-        if (failing.size.toLong() * 10 <= result.factualCount) return null
+        // C5 (AUD-05): one severe error (a contradiction, another entity, unit, magnitude, period or year, an
+        // allegation or condition stated as fact) is always revised, whatever the share.
+        if (failing.size.toLong() * 10 <= result.factualCount && failing.none { it.reason in SEVERE }) return null
         return buildString {
             appendLine("Revise these unsupported factual sentences:")
             failing.take(MAX_LISTED).forEach {

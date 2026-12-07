@@ -77,20 +77,40 @@ object NumberMatch {
             if (finer && meaningful && roundsTo(v, target)) return Kind.ROUNDED
         }
         if (precision(target) < minCalcPrecision || isYear(target)) return null
-        val operands = values.filter { it.signum() != 0 && !isYear(it) }.distinct().take(MAX_OPERANDS)
+        // C5.5 (AUD-02): operands the sentence itself names (two or more quoted figures it repeats) are the operands.
+        val named = NumberTokens.extract(sentence).filter { it != shown }.mapNotNull { it.toBigDecimalOrNull() }
+            .filter { v -> !isYear(v) && values.any { it.compareTo(v) == 0 } }
+        val operands = (if (named.size >= 2) named else values).filter { it.signum() != 0 && !isYear(it) }.distinct().take(MAX_OPERANDS)
         val hundred = BigDecimal(100)
         // C5.5: a calculation counts only when the sentence states that operation (a difference, a total, a ratio or
         // a percentage); a figure that merely equals some combination of two quoted numbers stays unverified.
         // A percentage in the sentence is only a percentage calculation; a plain figure is never one.
         val said = operations(sentence).let { ops -> if (isPercent(shown, sentence)) ops.intersect(setOf(Op.PERCENT)) else ops - Op.PERCENT }
         if (said.isEmpty()) return null
+        // A change (rise, fall, more, less) is relative change; otherwise a percentage is a share. Its direction binds
+        // the sign: "grew 25%" needs a rise, "fell 20%" a fall; a figure written with its sign must match it exactly.
+        val change = DIFFERENCE.containsMatchIn(sentence)
+        val dir = ClaimEvidence.direction(sentence)
+        fun signed(v: BigDecimal): BigDecimal? = when {
+            target.signum() < 0 -> v
+            dir > 0 -> v.takeIf { it.signum() > 0 }
+            dir < 0 -> v.takeIf { it.signum() < 0 }?.negate()
+            else -> v.abs()
+        }
         for (i in operands.indices) for (j in operands.indices) {
             if (i == j) continue
             val a = operands[i]
             val b = operands[j]
-            val candidates = listOf(Op.DIFFERENCE to a.subtract(b), Op.SUM to a.add(b), Op.RATIO to a.divide(b, MC),
-                Op.PERCENT to a.divide(b, MC).multiply(hundred), Op.PERCENT to a.subtract(b).divide(b, MC).multiply(hundred))
-            for ((op, c) in candidates) if (op in said) for (m in scales)
+            val candidates = buildList {
+                if (Op.DIFFERENCE in said) signed(a.subtract(b))?.let { add(it) }
+                if (Op.SUM in said) add(a.add(b))
+                if (Op.RATIO in said) add(a.divide(b, MC))
+                if (Op.PERCENT in said) {
+                    if (change) signed(a.subtract(b).divide(b, MC).multiply(hundred))?.let { add(it) }
+                    else add(a.divide(b, MC).multiply(hundred))
+                }
+            }
+            for (c in candidates) for (m in scales)
                 if (roundsTo(c.divide(m, MC), target)) return Kind.CALCULATED
         }
         return null

@@ -21,7 +21,8 @@ class CitedAnswerVerifierTest {
 
     private fun verify(answer: String, citations: List<Citation>, tools: Boolean = true,
                        mode: Mode = Mode.RESEARCH, computed: Set<String> = emptySet()) =
-        CitedAnswerVerifier.verify(mode, tools, answer, citations, check, computed)
+        // C5 Batch 2: these tests check the citation and number layers; the semantic assessment is stated explicitly.
+        CitedAnswerVerifier.verify(mode, tools, answer, citations, check.withAssessment(), computed)
 
     @Test fun translatedSentenceWithMatchingNumbersIsSupported() {
         val r = verify("يبلغ عدد سكان بيروت الكبرى 2.4 مليون عام 2025 [1].",
@@ -77,7 +78,7 @@ class CitedAnswerVerifierTest {
 
     @Test fun missingSourceIdIsResolvedFromTheVerbatimQuote() {
         val r = CitedAnswerVerifier.verify(Mode.RESEARCH, true, "Greater Beirut has 2.4 million people [1].",
-            listOf(Citation(1, null, quoteA)), resolving)
+            listOf(Citation(1, null, quoteA)), resolving.withAssessment())
         assertEquals(Status.SUPPORTED, r.segments.single().status)
         assertEquals(sourceA, r.validCitations.getValue(1).sourceId)
         assertTrue(r.rejected.isEmpty())
@@ -179,7 +180,7 @@ class CitedAnswerVerifierTest {
         val accepting = CitedAnswerVerifier.QuoteCheck { _, _ -> null }
         val r = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
             "Lebanon has about 5.9 million people [1].",
-            listOf(Citation(1, sourceA, "Lebanon 2026 population is estimated at 5,897,467 people.")), accepting)
+            listOf(Citation(1, sourceA, "Lebanon 2026 population is estimated at 5,897,467 people.")), accepting.withAssessment())
         assertEquals(Status.SUPPORTED, r.segments.single().status)
     }
 
@@ -190,8 +191,11 @@ class CitedAnswerVerifierTest {
         }
         val ok = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
             "In 2019 Beirut had 433,249 residents and 2.4 million in the metro area [1].",
-            listOf(Citation(1, sourceA, quoteA)), pageCheck)
-        assertEquals(Status.SUPPORTED, ok.segments.single().status)
+            listOf(Citation(1, sourceA, quoteA)), pageCheck.withAssessment())
+        // C5 Batch 2 (AUD-02): a long figure found elsewhere on the page, not in the quote, is no longer direct support:
+        // it may belong to something else on the page. It stays backed by the page, as DERIVED (stricter than before).
+        assertEquals(Status.DERIVED, ok.segments.single().status)
+        assertEquals("figure_outside_quote", ok.segments.single().reason)
         val small = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
             "Greater Beirut has 2.4 million people in 7 districts [1].",
             listOf(Citation(1, sourceA, quoteA)), pageCheck)
@@ -205,7 +209,7 @@ class CitedAnswerVerifierTest {
         }
         val r = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
             "On 16 September 2026 Greater Beirut had 2.4 million people [1]. The figure dates from 2026.",
-            listOf(Citation(1, sourceA, quoteA)), pageCheck)
+            listOf(Citation(1, sourceA, quoteA)), pageCheck.withAssessment())
         assertEquals(listOf(Status.SUPPORTED, Status.DERIVED), r.segments.map { it.status })
     }
 

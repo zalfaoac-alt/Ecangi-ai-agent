@@ -11,7 +11,9 @@ import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.SourceSupportChecker
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.ReturnedToolResult
+import org.ecangi.agent.iaaa.cite.ClaimEvidence
 import org.ecangi.agent.iaaa.cite.DeepAnalysis
+import org.ecangi.agent.iaaa.cite.SemanticSupport
 import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import org.json.JSONArray
 import org.json.JSONObject
@@ -42,7 +44,8 @@ class DeepResearchEngine(
     /** Exa search with page text (owner's key); without a key the keyless search + page reads are used. */
     private val exa: ExaPages? = null
 ) {
-    data class Learning(val text: String, val sourceId: String, val url: String, val quote: String)
+    /** [stated]: the learning's own wording is in its quote; otherwise only the quote is evidence (C5, AUD-04). */
+    data class Learning(val text: String, val sourceId: String, val url: String, val quote: String, val stated: Boolean = true)
 
     private val records = mutableListOf<ToolExecutionRecord>()
     private val learnings = mutableListOf<Learning>()
@@ -104,13 +107,22 @@ class DeepResearchEngine(
         val verified = found.mapNotNull { l ->
             val page = byId[l.sourceId] ?: return@mapNotNull null
             val r = checker.checkLiteralQuote(l.sourceId, l.quote, mapOf(l.sourceId to page.text))
-            if (r.status == "SUPPORTED") l.copy(url = page.url, quote = r.quote ?: l.quote) else null
+            if (r.status != "SUPPORTED") return@mapNotNull null
+            val quote = r.quote ?: l.quote
+            // A quote that exists is not a learning that is verified: a learning its own quote contradicts is dropped,
+            // and one whose wording the quote does not contain is kept only as "the quote says…" (stated = false).
+            if (ClaimEvidence.veto(l.text, listOf(quote), listOf(page.text), java.time.Year.now().value) != null) null
+            else l.copy(url = page.url, quote = quote, stated = SemanticSupport.lexicallyStated(l.text, listOf(quote)))
         }
         synchronized(learnings) { learnings += verified }
-        // C5.3: a branch that found nothing verifiable is not deepened: more of the same is unlikely to help.
         if (level > 1 && followUps.isNotEmpty() && verified.isNotEmpty()) {
             val next = "Previous goal: $goal\nFollow-up directions:\n" + followUps.joinToString("\n") { "- $it" }
             research(question, next, (width + 1) / 2, level - 1)
+        } else if (level > 1 && verified.isEmpty()) {
+            // C5.3 (AUD-04): nothing verifiable here: one narrower recovery in another direction, not the same again.
+            research(question, "Nothing verifiable was found for: $goal (query: $query). Try a different angle: another " +
+                "language (that of the country, institution or original document), the primary or official source, or " +
+                "evidence against the expected answer.", 1, level - 1)
         }
     }
 
@@ -143,7 +155,7 @@ class DeepResearchEngine(
             val id = o.optString("sourceId")
             if (!o.optBoolean("success") || id.isBlank() || id == "null") null
             else Page(id, o.optString("url", url), o.optString("text"),
-                o.optJSONObject("page")?.let { m -> m.keys().asSequence().joinToString("; ") { "$it: ${m.optString(it)}" } }.orEmpty())
+                o.optJSONObject("declared")?.let { m -> m.keys().asSequence().joinToString("; ") { "$it: ${m.optString(it)}" } }.orEmpty())
         }
     }
 

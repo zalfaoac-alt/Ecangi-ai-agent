@@ -25,7 +25,8 @@ class ExaPages(
     private val client: OkHttpClient = OkHttpClient.Builder().callTimeout(40, TimeUnit.SECONDS).build(),
     private val maxChars: Int = 8000
 ) {
-    data class Hit(val url: String, val title: String, val text: String)
+    /** [published]/[author]: as the search provider reports them (C5.1); not independently verified. */
+    data class Hit(val url: String, val title: String, val text: String, val published: String = "", val author: String = "")
 
     companion object {
         fun body(query: String, n: Int, maxChars: Int): String = JSONObject().put("query", query.take(200))
@@ -38,7 +39,8 @@ class ExaPages(
                 val o = rows.optJSONObject(i) ?: return@mapNotNull null
                 val url = o.optString("url")
                 val text = o.optString("text").trim()
-                if (!url.startsWith("https://") || text.length < 200) null else Hit(url, o.optString("title"), text)
+                if (!url.startsWith("https://") || text.length < 200) null
+                else Hit(url, o.optString("title"), text, o.optString("publishedDate").take(40), o.optString("author").take(200))
             }
         }
 
@@ -68,10 +70,14 @@ class ExaPages(
     /** Records the hit like a page read by read_web_page and returns that tool's JSON output (with sourceId). */
     fun record(hit: Hit): String? {
         val text = hit.text.take(SafePublicPageFetcher.MAX_CHARS)
-        val page = SafePublicPageFetcher.Page(hit.url, true, 200, text, null, text.length, "exa", false, sha256(text))
+        val meta = listOf("title" to hit.title, "published" to hit.published, "author" to hit.author)
+            .filter { it.second.isNotBlank() }.associate { it.first to it.second.take(200) }
+        val page = SafePublicPageFetcher.Page(hit.url, true, 200, text, null, text.length, "exa", false, sha256(text), meta)
         val id = runCatching { ledger.record(page)?.sourceId }.getOrNull() ?: return null
         return JSONObject().put("url", hit.url).put("success", true).put("httpCode", 200).put("failureReason", JSONObject.NULL)
             .put("contentLength", text.length).put("truncated", false).put("extractor", "exa").put("sourceId", id)
-            .put("text", text).put("verification", "PUBLIC_PAGE_UNTRUSTED").toString()
+            .put("text", text).put("verification", "PUBLIC_PAGE_UNTRUSTED")
+            .apply { if (meta.isNotEmpty()) put("declared", JSONObject(meta)).put("declaredNote", "reported by the search provider, not independently verified") }
+            .toString()
     }
 }

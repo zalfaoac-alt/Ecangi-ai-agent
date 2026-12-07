@@ -14,7 +14,7 @@ class QuoteFinancialMetricTest {
             if (candidate == id && source.contains(quote)) null else "no_matching_quote"
         }
         return CitedAnswerVerifier.verify(Mode.RESEARCH, true, claim,
-            excerpts.mapIndexed { n, quote -> Citation(n + 1, id, quote) }, check, emptySet()).segments.single()
+            excerpts.mapIndexed { n, quote -> Citation(n + 1, id, quote) }, check.withAssessment(), emptySet()).segments.single()
     }
 
     @Test fun arabicProfitCannotBorrowAnIdenticalRevenueAmount() {

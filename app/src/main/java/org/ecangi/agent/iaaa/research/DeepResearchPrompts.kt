@@ -1,6 +1,10 @@
 package org.ecangi.agent.iaaa.research
 
 import org.ecangi.agent.iaaa.cite.DeepAnalysis
+import org.ecangi.agent.iaaa.cite.NumberMatch
+import org.ecangi.agent.iaaa.cite.NumberTokens
+import org.ecangi.agent.iaaa.cite.SemanticSupport
+import org.ecangi.agent.iaaa.cite.SourceTier
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -50,9 +54,14 @@ object DeepResearchPrompts {
         appendLine()
         appendLine("Verified learnings (each quote is verbatim from its page; cite them with these sourceIds and quotes):")
         val copies = repeatedWording(found)
+        val conflicts = conflicts(found)
+        val sameSite = sameSite(found)
         found.forEachIndexed { i, l ->
-            appendLine("[L${i + 1}] ${l.text}\n  sourceId: ${l.sourceId}\n  url: ${l.url}\n  quote: \"${l.quote}\"")
-            copies[i]?.let { appendLine("  note: the same wording is on ${it}: one original statement, not independent corroboration") }
+            appendLine("[L${i + 1}] ${l.text}\n  sourceId: ${l.sourceId}\n  url: ${l.url} (tier: ${SourceTier.of(l.url)})\n  quote: \"${l.quote}\"")
+            if (!l.stated) appendLine("  note: the quote is verbatim, but this learning's wording is not in it: state only what the quote says")
+            copies[i]?.let { appendLine("  note: identical wording also on $it: possible duplication (common origin not established); not independent corroboration") }
+            sameSite[i]?.let { appendLine("  note: same site as $it: not an independent source") }
+            conflicts[i]?.let { appendLine("  note: possible conflict with $it: different figures for a similar statement; report both, do not reconcile") }
         }
         appendLine()
         appendLine("Write the final report in the language of the owner's request, as the research JSON envelope:")
@@ -69,15 +78,44 @@ object DeepResearchPrompts {
             "figure; when the newest figure is more than two years old, say so beside it.")
     }
 
-    /** C5.6: learnings whose quotes carry the same wording on different pages (one statement republished). */
+    /** C5.6: learnings whose quotes carry the same wording on different pages (possibly one statement republished).
+     *  Signs, decimal marks and percent signs are kept, so "-5" and "5" are never the same wording. */
     fun repeatedWording(found: List<DeepResearchEngine.Learning>): Map<Int, String> {
-        fun key(q: String) = q.lowercase().filter { it.isLetterOrDigit() }
+        fun key(q: String) = q.lowercase().replace('\u2212', '-').replace(Regex("\\s+"), " ")
+            .filter { it.isLetterOrDigit() || it in " -+.,%" }.trim()
         val byWording = found.withIndex().groupBy { key(it.value.quote) }.filterKeys { it.length >= 20 }
         return found.indices.mapNotNull { i ->
             val others = byWording[key(found[i].quote)].orEmpty()
                 .filter { it.index != i && it.value.url != found[i].url }.map { it.value.url.ifEmpty { it.value.sourceId } }.distinct()
             if (others.isEmpty()) null else i to others.joinToString(", ")
         }.toMap()
+    }
+
+    private fun host(url: String) = runCatching { java.net.URI(url).host.orEmpty().lowercase().removePrefix("www.") }.getOrDefault("")
+
+    /** C5.6: learnings from the same site as an earlier one (not independent of each other). */
+    fun sameSite(found: List<DeepResearchEngine.Learning>): Map<Int, String> = found.indices.mapNotNull { i ->
+        val h = host(found[i].url)
+        val first = found.indices.firstOrNull { j -> j < i && h.isNotEmpty() && host(found[j].url) == h }
+        first?.let { i to "[L${it + 1}]" }
+    }.toMap()
+
+    /** C5.6 (AUD-04): similar statements (most words shared) that give different figures: a contradiction to report. */
+    fun conflicts(found: List<DeepResearchEngine.Learning>): Map<Int, String> {
+        fun figures(l: DeepResearchEngine.Learning) = NumberTokens.extract(l.quote).filterNot(NumberMatch::isYearToken).toSet()
+        fun words(l: DeepResearchEngine.Learning) = SemanticSupport.words(l.text).toSet()
+        val out = mutableMapOf<Int, MutableList<String>>()
+        for (i in found.indices) for (j in found.indices) {
+            if (i >= j) continue
+            val a = words(found[i]); val b = words(found[j])
+            if (a.isEmpty() || b.isEmpty()) continue
+            val overlap = a.intersect(b).size.toDouble() / minOf(a.size, b.size)
+            val fa = figures(found[i]); val fb = figures(found[j])
+            if (overlap >= 0.6 && fa.isNotEmpty() && fb.isNotEmpty() && fa.intersect(fb).isEmpty()) {
+                out.getOrPut(i) { mutableListOf() } += "[L${j + 1}]"; out.getOrPut(j) { mutableListOf() } += "[L${i + 1}]"
+            }
+        }
+        return out.mapValues { it.value.joinToString(", ") }
     }
 
     private fun json(raw: String?): JSONObject? {

@@ -5,7 +5,8 @@ import org.json.JSONObject
 /** Reads one public web page chosen from search results. Read-only; page text is untrusted data. */
 class ReadWebPageNativeTool(
     private val ledger: SourceLedger,
-    private val fetcher: SafePublicPageFetcher = SafePublicPageFetcher()
+    private val fetcher: SafePublicPageFetcher = SafePublicPageFetcher(),
+    private val now: () -> Long = { System.currentTimeMillis() / 1000L }
 ) : NativeTool {
     override val definition = ToolDefinition(
         "read_web_page",
@@ -33,9 +34,12 @@ class ReadWebPageNativeTool(
             append(",\"truncated\":").append(page.truncated)
             append(",\"extractor\":").append(JSONObject.quote(page.extractor))
             append(",\"sourceId\":").append(sourceId?.let(JSONObject::quote) ?: "null")
-            // C5.1: identity for citing (publisher, author, dates, language); retrievedAt is when Eagle read it.
-            if (entry != null) append(",\"retrievedAt\":").append(entry.fetchedAt)
-            if (page.meta.isNotEmpty()) append(",\"page\":").append(JSONObject(page.meta).toString())
+            // C5.1: retrievedAt is this read; firstRecordedAt is when this exact text was first recorded (same text,
+            // same source). "declared" is what the page says about itself: self-declared, not verified.
+            append(",\"retrievedAt\":").append(now())
+            if (entry != null) append(",\"firstRecordedAt\":").append(entry.fetchedAt)
+            if (page.meta.isNotEmpty()) append(",\"declared\":").append(JSONObject(page.meta).toString())
+                .append(",\"declaredNote\":\"self-declared by the page, not independently verified\"")
             append(",\"text\":").append(JSONObject.quote(page.text))
             append(",\"verification\":\"PUBLIC_PAGE_UNTRUSTED\"")
             append('}')

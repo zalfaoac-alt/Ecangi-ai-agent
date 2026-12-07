@@ -118,6 +118,7 @@ object ChatTurn {
                 exa = ExaPages({ GroqKeyStore(context, "exa").read() }, ledger)).run(question, system) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             if (deep != null) {
+                org.ecangi.agent.iaaa.cite.SemanticJudge.assessSafely(provider, deep.text, deep.toolResults)   // C5.4
                 SelfObservation.observe(improvementLog, question, deep, observedResearchShare(deep, question), prompt)
                 return deep
             }
@@ -147,6 +148,7 @@ object ChatTurn {
             if (e !is kotlinx.coroutines.CancellationException) SelfObservation.observeError(improvementLog, question, e)
             throw e
         }
+        org.ecangi.agent.iaaa.cite.SemanticJudge.assessSafely(provider, answer.text, answer.toolResults)   // C5.4: verdicts reach reply()
         SelfObservation.observe(improvementLog, question, answer, observedResearchShare(answer, question, prompt.startsWith("User question: ")), prompt)
         ProviderFailure.unavailableOrNull(answer, prompt)?.let { throw it }
         return answer
@@ -185,9 +187,9 @@ object ChatTurn {
         return "\nPages read in this request (cite them with these sourceIds):\n" +
             pages.joinToString("\n") { "- sourceId ${it.first}: ${it.second}" }
     }
-
     /** The app's reviewer: citation revision, plus the independent critic for long research reports (R1). */
     fun reviewerFor(provider: LLMProvider, question: String): suspend (String, List<ToolExecutionRecord>) -> String? = { text, records ->
+        org.ecangi.agent.iaaa.cite.SemanticJudge.assessSafely(provider, text, records)   // C5.4: revision sees what quotes do not state
         listOfNotNull(org.ecangi.agent.iaaa.cite.TranslationRequest.let { t -> if (t.isRequest(question) && t.target(question) != null) t.review(question, text) else review(text, records) },
             if (DeepAnalysis.isDeep(question)) deepCritique(provider, text, records) else null, org.ecangi.agent.iaaa.cognitive.AnswerQuality.review(question, text))
             .takeIf { it.isNotEmpty() }?.joinToString("\n\n")
@@ -289,7 +291,7 @@ object ChatTurn {
                     verification = if (examined.lines != null) LEGACY_VERIFICATION else null), examined.lines, null)
             }
             is ChatAnswerAssembler.Outcome.Verified ->
-                Reply(ChatMessage("assistant", outcome.result.plainText,
+                Reply(ChatMessage("assistant", org.ecangi.agent.iaaa.cite.AnswerAnnotator.labelled(outcome.result, question),   // C5: labels kept
                     verification = VerificationCodec.encode(outcome.result)), null, outcome.result)
             is ChatAnswerAssembler.Outcome.Failed ->
                 Reply(ChatMessage("assistant", failedText(outcome.code)), null, null)

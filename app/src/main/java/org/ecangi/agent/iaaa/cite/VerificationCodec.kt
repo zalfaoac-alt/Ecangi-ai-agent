@@ -24,12 +24,15 @@ object VerificationCodec {
             result.segments.forEach { s ->
                 put(JSONObject().put("t", s.text).put("s", s.status.name)
                     .put("m", JSONArray().apply { s.markers.forEach { put(it) } })
-                    .put("r", s.reason ?: JSONObject.NULL))
+                    .put("r", s.reason ?: JSONObject.NULL).apply { s.basis?.let { put("b", it) } })
             }
         })
         .put("valid", citations(result.validCitations))
         .put("failures", JSONObject().apply { result.citationFailures.forEach { (n, r) -> put(n.toString(), r) } })
         .put("rejected", citations(result.rejected))
+        // C5.1: each marker's (source, quote) pairs; absent in results saved before C5 (decoded as empty).
+        .put("bound", JSONArray().apply { result.bound.forEach { (_, list) -> list.forEach { c ->
+            put(JSONObject().put("n", c.n).put("id", c.sourceId ?: JSONObject.NULL).put("q", c.quote ?: JSONObject.NULL)) } } })
         .toString()
 
     fun decode(raw: String?): Result? {
@@ -42,13 +45,14 @@ object VerificationCodec {
                 val s = segs.getJSONObject(i)
                 val m = s.getJSONArray("m")
                 Segment(s.getString("t"), Status.valueOf(s.getString("s")),
-                    (0 until m.length()).map { m.getInt(it) }, if (s.isNull("r")) null else s.getString("r"))
+                    (0 until m.length()).map { m.getInt(it) }, if (s.isNull("r")) null else s.getString("r"),
+                    s.optString("b").takeIf { it.isNotEmpty() })
             }
             val failuresJson = o.getJSONObject("failures")
             val failures = linkedMapOf<Int, String>()
             failuresJson.keys().forEach { k -> failures[k.toInt()] = failuresJson.getString(k) }
             Result(Mode.valueOf(o.getString("mode")), segments, citationsOf(o.getJSONArray("valid")),
-                failures, o.getString("answer"), citationsOf(o.getJSONArray("rejected")))
+                failures, o.getString("answer"), citationsOf(o.getJSONArray("rejected")), boundOf(o.optJSONArray("bound")))
         } catch (_: Exception) {
             null
         }
@@ -59,6 +63,18 @@ object VerificationCodec {
             put(JSONObject().put("n", c.n).put("id", c.sourceId ?: JSONObject.NULL)
                 .put("q", c.quote ?: JSONObject.NULL))
         }
+    }
+
+    private fun boundOf(arr: JSONArray?): Map<Int, List<Citation>> {
+        if (arr == null) return emptyMap()
+        val out = linkedMapOf<Int, MutableList<Citation>>()
+        for (i in 0 until arr.length()) {
+            val c = arr.getJSONObject(i)
+            val n = c.getInt("n")
+            out.getOrPut(n) { mutableListOf() } += Citation(n, if (c.isNull("id")) null else c.getString("id"),
+                if (c.isNull("q")) null else c.getString("q"))
+        }
+        return out
     }
 
     private fun citationsOf(arr: JSONArray): Map<Int, Citation> {

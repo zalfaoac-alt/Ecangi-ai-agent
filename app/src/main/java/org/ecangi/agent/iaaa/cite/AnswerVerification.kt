@@ -7,6 +7,8 @@ import org.json.JSONObject
 
 /** Uses only current-turn page text when verifying an answer. */
 internal object AnswerVerification {
+    private val YEAR = Regex("(?<!\\d)(?:18|19|20)\\d{2}(?!\\d)")
+
     fun assemble(text: String, records: List<ToolExecutionRecord>,
                          sources: Map<String, String>, expectResearch: Boolean = false): ChatAnswerAssembler.Outcome {
         val toolsUsed = expectResearch || records.any {
@@ -16,6 +18,15 @@ internal object AnswerVerification {
             .mapNotNull { runCatching { JSONObject(it.output).get("result").toString() }.getOrNull() }
             .toSet()
         val checker = SourceSupportChecker()
+        // C5.6: the dates a page declares for itself (read_web_page "page"), by sourceId; self-declared, not proof.
+        val declared = records.filter { it.success && it.name == "read_web_page" }.mapNotNull { r ->
+            runCatching { JSONObject(r.output) }.getOrNull()?.let { o ->
+                val page = o.optJSONObject("declared") ?: o.optJSONObject("page") ?: return@let null
+                o.optString("sourceId").takeIf { it.isNotBlank() && it != "null" }?.let { id ->
+                    id to listOf("published", "modified").mapNotNull { k -> YEAR.find(page.optString(k))?.value?.toInt() }
+                }
+            }
+        }.toMap()
         val quoteCheck = object : CitedAnswerVerifier.QuoteCheck {
             override fun reasonOrNull(sourceId: String, quote: String): String? {
                 val r = checker.checkLiteralQuote(sourceId, quote, sources)
@@ -43,6 +54,8 @@ internal object AnswerVerification {
                 numbersByPage.getOrPut(sourceId) { sources[sourceId]?.let { NumberTokens.extract(it) } ?: emptySet() }
 
             override fun pageText(sourceId: String): String = sources[sourceId].orEmpty()
+
+            override fun declaredYears(sourceId: String): List<Int> = declared[sourceId].orEmpty()
         }
         return if (text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER)
             ChatAnswerAssembler.Outcome.Legacy(text)

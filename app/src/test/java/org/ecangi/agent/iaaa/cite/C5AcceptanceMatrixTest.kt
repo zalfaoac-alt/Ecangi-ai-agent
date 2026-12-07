@@ -35,6 +35,27 @@ class C5AcceptanceMatrixTest {
     private fun one(answer: String, page: String, quote: String = page) =
         verify(answer, mapOf("s1" to page), Triple(1, "s1", quote)).single()
 
+    /** Batch 2: the production assessment (SemanticJudge) with a scripted provider answering [verdicts] in order. */
+    private fun assessed(answer: String, pages: Map<String, String>, vararg cites: Triple<Int, String, String>,
+                         verdicts: List<String> = listOf("supported")): List<CitedAnswerVerifier.Segment> {
+        val raw = JSONObject().put("mode", "research").put("answer", answer)
+            .put("citations", JSONArray(cites.map { JSONObject().put("n", it.first).put("sourceId", it.second).put("quote", it.third) }))
+        val records = pages.keys.map { ToolExecutionRecord(it, "read_web_page", true, "{}") }
+        val provider = object : org.ecangi.agent.iaaa.LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) = org.ecangi.agent.iaaa.ModelTurn(
+                JSONObject().put("items", JSONArray(verdicts.mapIndexed { i, v -> JSONObject().put("i", i + 1).put("verdict", v) })).toString())
+        }
+        SemanticSupport.clear()
+        // AnswerVerification reads sources from the map given to assemble; the judge rebuilds them from records, so it
+        // is given the same verification directly through its pending items.
+        val first = (AnswerVerification.assemble(raw.toString(), records, pages) as ChatAnswerAssembler.Outcome.Verified).result
+        val items = SemanticJudge.pending(first)
+        val reply = kotlinx.coroutines.runBlocking { provider.complete(JSONArray(), JSONArray(), "none").content }
+        SemanticJudge.parse(reply, items).forEach { (item, v) -> SemanticSupport.remember(item.claim, item.quotes, v) }
+        return (AnswerVerification.assemble(raw.toString(), records, pages) as ChatAnswerAssembler.Outcome.Verified).result.segments
+            .also { SemanticSupport.clear() }
+    }
+
     // A. Valid evidence supporting the exact claim [production-path]
     @Test fun a_validEvidenceIsSupported() {
         val seg = one("Inflation reached 15.2 percent in March 2025 [1].", "The central bank reported that inflation reached 15.2 percent in March 2025.")
@@ -50,11 +71,24 @@ class C5AcceptanceMatrixTest {
         assertEquals("contradicted_by_source", factory.reason)
     }
 
+    // B, C, F (Batch 2). Non-numeric: a changed predicate or a compound claim is not supported by a real quote
+    @Test fun b_c_f_nonNumericClaimsNeedPositiveSupport() {
+        val page = "The shipment arrived at Beirut port on schedule, the port authority said."
+        assertEquals("support_not_established", one("The shipment was inspected at Beirut port [1].", page).reason)
+        assertEquals("quote_does_not_support", assessed("The shipment was inspected at Beirut port [1].", mapOf("s1" to page),
+            Triple(1, "s1", page), verdicts = listOf("unrelated")).single().reason)
+        assertEquals("partially_supported", assessed("The shipment arrived at Beirut port and was cleared by customs [1].",
+            mapOf("s1" to page), Triple(1, "s1", page), verdicts = listOf("partial")).single().reason)
+        assertEquals(S.SUPPORTED, one("The shipment arrived at Beirut port [1].", page).status)
+    }
+
     // D. Entity, ownership or attribution substitution
     @Test fun d_anotherEntityIsNotSupport() {
         val page = "In fiscal 2024, Microsoft reported revenue of 245 billion dollars, the company said."
         assertEquals("entity_not_in_source", one("In fiscal 2024, Apple reported revenue of 245 billion dollars [1].", page).reason)
         assertEquals(S.SUPPORTED, one("In fiscal 2024, Microsoft reported revenue of 245 billion dollars [1].", page).status)
+        // Batch 2: a first-word entity is not decided by its absence alone; it is never supported without positive support.
+        assertTrue(one("Apple reported revenue of 245 billion dollars in fiscal 2024 [1].", page).status != S.SUPPORTED)
     }
 
     // E. Negation, conditionality and uncertainty changes
@@ -102,8 +136,11 @@ class C5AcceptanceMatrixTest {
     @Test fun i_conflictingSourcesStayDistinct() {
         val pages = mapOf("a" to "The statistics agency estimates growth at 3.1 percent for 2024.",
             "b" to "The finance ministry puts growth at 2.7 percent for 2024 in its report.")
-        val both = verify("The agency puts growth at 3.1 percent [1], the ministry at 2.7 percent [2].", pages,
-            Triple(1, "a", pages.getValue("a")), Triple(2, "b", pages.getValue("b")))
+        val sentence = "The agency puts growth at 3.1 percent [1], the ministry at 2.7 percent [2]."
+        // Batch 2: a paraphrase is not supported until assessed; with the assessment it is.
+        assertEquals("support_not_established", verify(sentence, pages,
+            Triple(1, "a", pages.getValue("a")), Triple(2, "b", pages.getValue("b"))).single().reason)
+        val both = assessed(sentence, pages, Triple(1, "a", pages.getValue("a")), Triple(2, "b", pages.getValue("b")))
         assertEquals(S.SUPPORTED, both.single().status)
         val wrong = verify("Growth was 3.1 percent in 2024 [1].", pages, Triple(1, "b", pages.getValue("b"))).single()
         assertEquals(S.UNVERIFIED, wrong.status)
@@ -146,8 +183,11 @@ class C5AcceptanceMatrixTest {
     @Test fun m_aCalculationMustBeTheOneTheSentenceStates() {
         val page = "Revenue was 120 million in 2023 and 150 million in 2024, the annual report shows."
         assertEquals("a sum presented as a level", S.UNVERIFIED, one("Revenue reached 270 million in 2024 [1].", page).status)
-        assertEquals(S.SUPPORTED, one("Total revenue over the two years was 270 million [1].", page).status)
-        assertEquals(S.SUPPORTED, one("Revenue grew by 25 percent in 2024 [1].", page).status)
+        val pages = mapOf("s1" to page)
+        assertEquals(S.SUPPORTED, assessed("Total revenue over the two years was 270 million [1].", pages, Triple(1, "s1", page)).single().status)
+        assertEquals(S.SUPPORTED, assessed("Revenue grew by 25 percent in 2024 [1].", pages, Triple(1, "s1", page)).single().status)
+        assertEquals("Batch 2 (AUD-02): 125% is the ratio, not the growth", S.UNVERIFIED,
+            assessed("Revenue grew by 125 percent in 2024 [1].", pages, Triple(1, "s1", page)).single().status)
         assertEquals(S.UNVERIFIED, one("Revenue grew by 30 percent in 2024 [1].", page).status)
     }
 
@@ -161,7 +201,9 @@ class C5AcceptanceMatrixTest {
     @Test fun o_aTranslationThatReversesTheSourceIsRejected() {
         assertEquals("contradicted_by_source", one("Exports rose 5% in 2024 [1].", "Les exportations ont baissé de 5 % en 2024, selon les douanes.").reason)
         assertEquals("contradicted_by_source", one("Exports increased 5% in 2024 [1].", "根据海关总署的数据，中国出口在2024年下降了5%。").reason)
-        assertEquals(S.SUPPORTED, one("Exports fell 5% in 2024 [1].", "Les exportations ont baissé de 5 % en 2024, selon les douanes.").status)
+        val fr = "Les exportations ont baissé de 5 % en 2024, selon les douanes."
+        assertEquals("not supported before the assessment", "support_not_established", one("Exports fell 5% in 2024 [1].", fr).reason)
+        assertEquals(S.SUPPORTED, assessed("Exports fell 5% in 2024 [1].", mapOf("s1" to fr), Triple(1, "s1", fr)).single().status)
     }
 
     // P. Legitimate analytical inference, clearly labelled, is neither suppressed nor passed off as documented

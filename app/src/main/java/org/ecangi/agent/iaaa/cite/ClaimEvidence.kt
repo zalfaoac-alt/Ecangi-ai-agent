@@ -120,7 +120,7 @@ internal object ClaimEvidence {
 
     /** Capitalised Latin names in the sentence (not its first word, not months or common sentence words). */
     private val NAME = Regex("(?<=[\\s(\"'«“])[A-Z][\\p{L}&.-]+")
-    private val NOT_NAMES = setOf("The", "This", "That", "These", "In", "On", "At", "By", "For", "And", "But", "It", "Its",
+    internal val NOT_NAMES = setOf("The", "This", "That", "These", "In", "On", "At", "By", "For", "And", "But", "It", "Its",
         "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
         "December", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "According", "I", "A", "An")
     private val WORD = Regex("[\\p{L}\\p{N}]{3,}")
@@ -129,7 +129,7 @@ internal object ClaimEvidence {
      * [quotes]: the verified quotes cited by the sentence; [pages]: the full text of the cited pages (may be empty);
      * [currentYear]: for "now" versus an old source. Returns a reason code, or null when no veto applies.
      */
-    fun veto(claim: String, quotes: List<String>, pages: List<String>, currentYear: Int): String? {
+    fun veto(claim: String, quotes: List<String>, pages: List<String>, currentYear: Int, declaredYears: List<Int> = emptyList()): String? {
         if (quotes.isEmpty()) return null
         val c = norm(claim)
         val q = norm(quotes.joinToString(" … "))
@@ -146,13 +146,10 @@ internal object ClaimEvidence {
             if (ESTIMATE_BEFORE_NUMBER.containsMatchIn(NumberTokens.normalizeDigits(q)) && !ESTIMATE.containsMatchIn(c) &&
                 !hedged(c)) return "estimate_in_source"
             if (ranged(q) && !ranged(c) && !ESTIMATE.containsMatchIn(c)) return "range_in_source"
-            if (unitMismatch(c, q)) return "unit_mismatch"
+            NumberContext.mismatch(c, quotes.map(::norm))?.let { return it }
+            NumberContext.association(CitedAnswerVerifier.stripMarkers(claim), quotes)?.let { return it }
         }
-        if (PRESENT.containsMatchIn(c)) {
-            val years = NumberTokens.extract(q).filter(NumberMatch::isYearToken).map { it.toInt() }
-            val claimYears = claimNumbers.filter(NumberMatch::isYearToken).map { it.toInt() }
-            if (years.isNotEmpty() && years.max() <= currentYear - 2 && claimYears.none { it >= currentYear - 1 }) return "possibly_outdated"
-        }
+        chronology(c, q, pages, claimNumbers, currentYear, declaredYears)?.let { return it }
         // Another named entity: a close paraphrase of the quote whose name is nowhere in the cited pages or quotes.
         val raw = CitedAnswerVerifier.stripMarkers(claim)
         val names = NAME.findAll(raw).map { it.value.trimEnd('.', '-') }.filter { it.length >= 2 && it !in NOT_NAMES }.toSet()
@@ -166,48 +163,46 @@ internal object ClaimEvidence {
         return null
     }
 
-    private val UNIT = Regex("^\\s*(?:(?:thousand|million|billion|trillion|mn|bn|mille|millions?|milliards?|مليون|مليار|" +
-        "ألف|آلاف|ملايين|مليارات)\\s*)?(%|٪|percentage points?|points? de pourcentage|pp|نقطة مئوية|نقاط مئوية|percent|" +
-        "per cent|pourcent|بالمئة|بالمائة|في المئة|في المائة|usd|us\\$|dollars?|دولار\\p{L}*|eur|euros?|يورو|€|£|gbp|" +
-        "pounds?|sterling|¥|jpy|yen|cny|yuan|rmb|lbp|l\\.l|ل\\.ل|ليرة|ليرات|km|kg|tonnes?|tons?|mw|gw|kwh)(?![\\p{L}])")
-    private val UNIT_BEFORE = Regex("(\\$|us\\$|€|£|¥|usd|eur|gbp|lbp)\\s*$")
-    private val OCCURRENCE = Regex("(?<![\\p{L}\\p{N}.,])[-\u2212+]?\\d+(?:[.,]\\d+)*(?:[ \u00A0\u202F]\\d{3}(?!\\d))*")
+    /** Said in a page about the quoted text: it was later amended, replaced or repealed. */
+    private val SUPERSEDED = Regex("(?<![\\p{L}])(?:amended|repealed|replaced|superseded|abrogated|revoked|abrogé\\p{L}*|" +
+        "modifié\\p{L}*|remplacé\\p{L}*|derogad\\p{L}*|modificad\\p{L}*|aufgehoben|geändert|ersetzt|abrogat\\p{L}*|" +
+        "отменен\\p{L}*|изменен\\p{L}*|ألغي|الغي|ملغى|ملغاة|عدل|معدل\\p{L}*|استبدل\\p{L}*)(?![\\p{L}])")
 
-    private fun unitCode(u: String): String = when (u) {
-        "%", "٪", "percent", "per cent", "pourcent", "بالمئة", "بالمائة", "في المئة", "في المائة" -> "PCT"
-        "pp", "percentage point", "percentage points", "point de pourcentage", "points de pourcentage", "نقطة مئوية",
-        "نقاط مئوية" -> "PP"
-        "$", "us$", "usd", "dollar", "dollars" -> "USD"
-        "€", "eur", "euro", "euros", "يورو" -> "EUR"
-        "£", "gbp", "pound", "pounds", "sterling" -> "GBP"
-        "jpy", "yen" -> "JPY"; "cny", "yuan", "rmb" -> "CNY"; "¥" -> "YEN_OR_YUAN"
-        "lbp", "l.l", "ل.ل", "ليرة", "ليرات" -> "LBP"
-        "tonne", "tonnes", "ton", "tons" -> "T"
-        else -> if (u.startsWith("دولار")) "USD" else u.uppercase(Locale.ROOT)
-    }
-
-    private fun compatible(a: String, b: String) =
-        a == b || (setOf(a, b) - "YEN_OR_YUAN").let { it.size == 1 && it.single() in setOf("JPY", "CNY") }
-
-    /** Each number of [t] with its unit (null when none is written beside it). */
-    private fun units(t: String): List<Pair<String, String?>> {
-        val text = NumberTokens.normalizeDigits(t)
-        return OCCURRENCE.findAll(text).mapNotNull { m ->
-            val value = NumberTokens.canonical(m.value.filterNot { it == ' ' || it == '\u00A0' || it == '\u202F' }) ?: return@mapNotNull null
-            val after = UNIT.find(text.substring(m.range.last + 1))?.groupValues?.get(1)
-            val before = UNIT_BEFORE.find(text.substring(0, m.range.first))?.groupValues?.get(1)
-            value to (after ?: before)?.let(::unitCode)
-        }.toList()
-    }
-
-    /** A figure the sentence gives with a unit, found in the quotes only with other units. */
-    private fun unitMismatch(claim: String, quote: String): Boolean {
-        val quoted = units(quote)
-        return units(claim).any { (value, unit) ->
-            if (unit == null) return@any false
-            val same = quoted.filter { it.first == value }
-            same.isNotEmpty() && same.all { it.second != null && !compatible(it.second!!, unit) }
+    /**
+     * C5.6 claim-relevant chronology. Only a sentence that says "now" is tested. A dated figure (the quote gives its year)
+     * presented as current must be from this or last year; an undated figure presented as current, from a page that
+     * declares no date, is "currentness_unknown"; a page that declares only an old date dates its figure. A rule or fact
+     * without a figure (an older law still in force) is not judged by age. A page that says the text was later amended,
+     * repealed or replaced (with a later year) makes it "possibly_superseded". Declared page dates are self-declared and
+     * used only when the quote itself gives no year.
+     */
+    private fun chronology(c: String, q: String, pages: List<String>, claimNumbers: Set<String>, currentYear: Int,
+                           declared: List<Int>): String? {
+        if (!PRESENT.containsMatchIn(c)) return null
+        val claimYears = claimNumbers.filter(NumberMatch::isYearToken).map { it.toInt() }
+        if (claimYears.any { it >= currentYear - 1 }) return null
+        val years = NumberTokens.extract(q).filter(NumberMatch::isYearToken).map { it.toInt() }
+        val latest = years.maxOrNull()
+        if (latest != null) {
+            val later = pages.flatMap { NumberTokens.extract(it) }.filter(NumberMatch::isYearToken).map { it.toInt() }.filter { it > latest }
+            if (later.isNotEmpty() && pages.any { SUPERSEDED.containsMatchIn(norm(it)) }) return "possibly_superseded"
         }
+        val figures = claimNumbers.filterNot(NumberMatch::isYearToken)
+        if (figures.isEmpty()) return null
+        return when {
+            latest != null -> if (latest <= currentYear - 2) "possibly_outdated" else null
+            declared.isEmpty() -> "currentness_unknown"
+            declared.max() <= currentYear - 2 -> "possibly_outdated"
+            else -> null
+        }
+    }
+
+    /** +1 when [text] says a rise, -1 a fall, 0 neither or both (used to bind a change to its direction). */
+    internal fun direction(text: String): Int {
+        val t = norm(text)
+        val up = OPPOSITES[0].first.containsMatchIn(t) || CJK_UP.containsMatchIn(t)
+        val down = OPPOSITES[0].second.containsMatchIn(t) || CJK_DOWN.containsMatchIn(t)
+        return if (up == down) 0 else if (up) 1 else -1
     }
 
     /** Revision guidance for each reason, used by RevisionRound. */
@@ -220,7 +215,17 @@ internal object ClaimEvidence {
         "estimate_in_source" to "the source gives an estimate or bound: keep 'about', 'more than' or the like",
         "range_in_source" to "the source gives a range: keep the range",
         "unit_mismatch" to "the quoted figure is in another unit, currency or percentage kind",
-        "possibly_outdated" to "the source is at least two years old: give its year instead of 'now', or find a current source",
+        "possibly_outdated" to "the figure is dated two or more years ago: give its year instead of 'now', or find a current source",
+        "possibly_superseded" to "the page says this text was later amended, replaced or repealed: find the version in force",
+        "currentness_unknown" to "no date is known for this figure: give the source's date or do not call it current",
+        "magnitude_mismatch" to "the quoted figure is in another magnitude (thousand, million, billion)",
+        "period_mismatch" to "the quoted figure is for another period (per month, per year, per day)",
+        "date_association_mismatch" to "in the quote, this figure belongs to another year",
+        "entity_association_mismatch" to "in the quote, this figure belongs to another named entity",
+        "quote_does_not_support" to "the quote does not address this sentence: cite a quote that states it",
+        "support_not_established" to "the quote's words do not state this sentence: quote the passage that says it",
+        "uncited_fact" to "this specific fact has no citation: cite a verbatim quote or present it as your inference",
+        "figure_outside_quote" to "the figure is elsewhere on the page, not in the quote: quote the passage with the figure",
         "entity_not_in_source" to "the name in the sentence is not in the cited page: the quote is about something else",
         "partially_supported" to "only some figures are in the quotes: cite each figure or remove it"
     )
