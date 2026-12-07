@@ -19,9 +19,11 @@ object CitedExport {
             if (tag.isNotEmpty()) out.append(' ').append(tag)
             out.append('\n')
         }
-        if (result.validCitations.isNotEmpty()) {
+        // D2 (Batch 3): every accepted (source, quote) pair of a marker is listed, not only the first source's.
+        val pairs = SourceGroups.pairs(result)
+        if (pairs.isNotEmpty()) {
             out.append("\nSources:\n")
-            result.validCitations.toSortedMap().forEach { (n, c) ->
+            pairs.forEach { (n, c) ->
                 out.append("[$n] \"").append(c.quote).append("\"")
                 urlsBySourceId[c.sourceId]?.let { out.append(" - ").append(it) }
                 out.append('\n')

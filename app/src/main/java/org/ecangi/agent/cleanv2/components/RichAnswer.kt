@@ -199,7 +199,7 @@ private fun TableView(table: MarkdownLite.Table, text: (List<MarkdownLite.Inline
 @Composable
 internal fun CitedAnswerView(cited: CitedAnswerVerifier.Result, urls: Map<String, String>) {
     val research = cited.mode == CitedAnswerVerifier.Mode.RESEARCH
-    val groups = remember(cited, urls) { SourceGroups.build(cited.validCitations, urls) }
+    val groups = remember(cited, urls) { SourceGroups.fromResult(cited, urls) }
     var open by remember(cited) { mutableStateOf<SourceGroups.Group?>(null) }
     val markdown = remember(cited) {
         if (research && cited.answer.isNotBlank()) AnswerAnnotator.annotate(cited) else cited.plainText

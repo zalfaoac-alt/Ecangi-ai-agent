@@ -14,17 +14,23 @@ object AnswerAnnotator {
         val label = when (org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question.ifBlank { plain })) {
             "ar" -> "(غير موثّق)"; "fr" -> "(non vérifié)"; else -> "(not verified)"
         }
-        var out = plain
+        // D1 (Batch 3): segments are placed in answer order, every segment advancing the cursor (not only the failing
+        // ones), so a repeated sentence is labelled where its own occurrence is; an unplaceable one is never dropped.
+        val inserts = ArrayList<Pair<Int, String>>()
         var cursor = 0
-        for (seg in failing) {
+        var missed = false
+        for (seg in result.segments) {
             val text = CitedAnswerVerifier.stripMarkers(seg.text).trimEnd()
-            val at = out.indexOf(text, cursor)
-            if (at < 0) continue
-            val end = at + text.length
-            out = out.substring(0, end) + " " + label + out.substring(end)
-            cursor = end + label.length + 1
+            if (text.isEmpty()) continue
+            val at = plain.indexOf(text, cursor)
+            if (at < 0) { if (seg.status == CitedAnswerVerifier.Status.UNVERIFIED) missed = true; continue }
+            cursor = at + text.length
+            if (seg.status == CitedAnswerVerifier.Status.UNVERIFIED) inserts += cursor to " $label"
         }
-        return out
+        val out = StringBuilder(plain)
+        inserts.sortedByDescending { it.first }.forEach { (pos, lab) -> out.insert(pos, lab) }
+        if (missed) out.append("\n\n").append(label)
+        return out.toString()
     }
 
     fun annotate(result: CitedAnswerVerifier.Result): String {

@@ -42,7 +42,7 @@ object SemanticJudge {
     /** A sentence that may state something: two words or more, not a heading, a question or a label. */
     fun candidate(text: String): Boolean {
         val t = CitedAnswerVerifier.stripMarkers(text).trim()
-        return t.split(Regex("\\s+")).count { w -> w.any(Char::isLetter) } >= 2 && t.count(Char::isLetter) >= 8 &&
+        return t.split(Regex("\\s+")).count { w -> w.any(Char::isLetter) } >= 1 && t.count(Char::isLetter) >= 3 &&
             !t.endsWith("?") && !t.endsWith("؟") && !t.endsWith(":") && !t.startsWith("#")
     }
 

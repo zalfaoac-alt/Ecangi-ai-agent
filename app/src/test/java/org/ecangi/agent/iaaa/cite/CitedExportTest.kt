@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.cite
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CitedExportTest {
@@ -34,4 +35,16 @@ class CitedExportTest {
         val r = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.CHAT, false, "Hello!", emptyList(), check)
         assertEquals("Type: general answer (no sources)\n\nHello!", CitedExport.build(r, emptyMap()))
     }
+
+    // D2 (Batch 3): a marker backed by two sources lists both, each with its own quote and address.
+    @Test fun everyBoundSourceOfAMarkerIsListed() {
+        val a = CitedAnswerVerifier.Citation(1, "s1", "First page quote.")
+        val b = CitedAnswerVerifier.Citation(1, "s2", "Second page quote.")
+        val result = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.RESEARCH, emptyList(), mapOf(1 to a), emptyMap(),
+            "", emptyMap(), mapOf(1 to listOf(a, b)))
+        val out = CitedExport.build(result, mapOf("s1" to "https://one.example/a", "s2" to "https://two.example/b"))
+        assertTrue(out.contains("[1] \"First page quote.\" - https://one.example/a"))
+        assertTrue(out.contains("[1] \"Second page quote.\" - https://two.example/b"))
+    }
 }
+

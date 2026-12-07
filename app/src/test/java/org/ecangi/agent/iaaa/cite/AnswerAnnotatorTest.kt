@@ -61,4 +61,13 @@ class AnswerAnnotatorTest {
         val r = CitedAnswerVerifier.verify(Mode.CHAT, false, "**Hello!** I can help.", emptyList(), check)
         assertEquals("**Hello!** I can help.", AnswerAnnotator.annotate(r))
     }
+
+    // D1 (Batch 3): a repeated sentence is labelled at its own occurrence, not at the first one.
+    @Test fun repeatedSentenceIsLabelledWhereItOccurs() {
+        val segs = listOf(
+            CitedAnswerVerifier.Segment("Exports rose.", CitedAnswerVerifier.Status.SUPPORTED, listOf(1), null, "literal"),
+            CitedAnswerVerifier.Segment("Exports rose.", CitedAnswerVerifier.Status.UNVERIFIED, emptyList(), "not_assessed"))
+        val result = CitedAnswerVerifier.Result(Mode.RESEARCH, segs, emptyMap(), emptyMap(), "Exports rose. [1]\n\nExports rose.")
+        assertEquals("Exports rose.\n\nExports rose. (not verified)", AnswerAnnotator.labelled(result, "Exports rose?"))
+    }
 }
