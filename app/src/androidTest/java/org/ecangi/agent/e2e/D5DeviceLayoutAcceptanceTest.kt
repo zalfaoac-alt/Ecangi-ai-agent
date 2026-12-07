@@ -7,9 +7,13 @@ import android.os.Build
 import android.os.LocaleList
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.ResolvedTextDirection
+import kotlin.math.abs
 import androidx.compose.ui.unit.DpRect
 import java.io.File
 import androidx.compose.ui.unit.dp
@@ -42,6 +46,7 @@ class D5DeviceLayoutAcceptanceTest : InstrumentationBase() {
             shell("settings put system font_scale 1.6")
             val measurements = mutableListOf<String>()
             val clipped = mutableListOf<String>()
+            val portraitInk = mutableMapOf<String, InkExtent>()
             fun saveMeasurements() {
                 val dir = checkNotNull(instrumentation.targetContext.getExternalFilesDir("ignacio-ui-screenshots"))
                 check(dir.isDirectory || dir.mkdirs())
@@ -91,20 +96,38 @@ class D5DeviceLayoutAcceptanceTest : InstrumentationBase() {
                             val layout = textLayouts.single()
                             val lastOffset = layout.layoutInput.text.length - 1
                             val lastGlyph = layout.getBoundingBox(lastOffset)
+                            // RTL start-aligned paragraph lines are reported in the paragraph's
+                            // full width, not the narrower semantics node drawn on screen.
+                            fun lineOrigin(line: Int): Float =
+                                if (layout.getParagraphDirection(layout.getLineStart(line)) == ResolvedTextDirection.Rtl)
+                                    (layout.multiParagraph.width - layout.size.width).coerceAtLeast(0f)
+                                else 0f
+                            val lastOrigin = lineOrigin(layout.lineCount - 1)
+                            val ink = renderedInk(title.captureToImage())
+                            val control = portraitInk[name]
+                            if (control == null && expected == Configuration.ORIENTATION_PORTRAIT) {
+                                portraitInk[name] = ink
+                            }
+                            val rasterMatches = ink.count > 0 && (control == null ||
+                                abs(ink.width - control.width) <= 2 && abs(ink.height - control.height) <= 2 &&
+                                abs(ink.count - control.count) <= control.count / 10 + 2)
                             val textFits = !layout.didOverflowHeight &&
                                 layout.getLineEnd(layout.lineCount - 1, visibleEnd = true) == lastOffset + 1 &&
-                                lastGlyph.bottom <= layout.size.height + 1f &&
+                                lastGlyph.left - lastOrigin >= -1f && lastGlyph.right - lastOrigin <= layout.size.width + 1f &&
+                                lastGlyph.top >= -1f && lastGlyph.bottom <= layout.size.height + 1f &&
                                 (0 until layout.lineCount).all { line ->
-                                    !layout.isLineEllipsized(line) && layout.getLineLeft(line) >= -1f &&
-                                        layout.getLineRight(line) <= layout.size.width + 1f
+                                    val origin = lineOrigin(line)
+                                    !layout.isLineEllipsized(line) && layout.getLineLeft(line) - origin >= -1f &&
+                                        layout.getLineRight(line) - origin <= layout.size.width + 1f
                                 }
                             val sample = "$locale $suffix ${configuration.screenWidthDp}x${configuration.screenHeightDp}dp " +
                                 "font=${configuration.fontScale} $name viewport=$viewport " +
                                 "cardFull=$cardFull cardVisible=$cardVisible titleFull=$titleFull titleVisible=$titleVisible textFits=$textFits rawOverflow=${layout.hasVisualOverflow} " +
-                                "layoutSize=${layout.size} lastGlyph=$lastGlyph"
+                                "layoutSize=${layout.size} lastGlyph=$lastGlyph paragraphWidth=${layout.multiParagraph.width} " +
+                                "glyphOrigin=$lastOrigin rasterMatches=$rasterMatches ink=$ink control=$control"
                             measurements += sample
                             if (!sameBounds(cardFull, cardVisible) || !containsBounds(viewport, cardFull) ||
-                                !sameBounds(titleFull, titleVisible) || !containsBounds(viewport, titleFull) || !textFits
+                                !sameBounds(titleFull, titleVisible) || !containsBounds(viewport, titleFull) || !textFits || !rasterMatches
                             ) clipped += sample
                             if (expected == Configuration.ORIENTATION_LANDSCAPE) {
                                 EmulatorEvidence.begin("d5_${locale}_landscape")
@@ -150,6 +173,29 @@ class D5DeviceLayoutAcceptanceTest : InstrumentationBase() {
             else shell("settings put system font_scale ${previousScale.toFloat()}")
         }
     }
+    private data class InkExtent(val width: Int, val height: Int, val count: Int)
+
+    private fun renderedInk(bitmap: ImageBitmap): InkExtent {
+        val pixels = bitmap.toPixelMap()
+        var left = pixels.width
+        var right = -1
+        var top = pixels.height
+        var bottom = -1
+        var count = 0
+        for (y in 0 until pixels.height) for (x in 0 until pixels.width) {
+            val color = pixels[x, y]
+            // The light label is isolated by its own screenshot, against the dark tile.
+            if (color.red >= .55f && color.green >= .55f && color.blue >= .55f) {
+                left = minOf(left, x)
+                right = maxOf(right, x)
+                top = minOf(top, y)
+                bottom = maxOf(bottom, y)
+                count++
+            }
+        }
+        return if (count == 0) InkExtent(0, 0, 0) else InkExtent(right - left + 1, bottom - top + 1, count)
+    }
+
     // Sub-dp rounding is tolerated, but a clipped line or touch area is not.
     private fun containsBounds(outer: DpRect, inner: DpRect): Boolean {
         val tolerance = 0.5.dp
