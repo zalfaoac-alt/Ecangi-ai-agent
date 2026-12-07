@@ -2,6 +2,7 @@ package org.ecangi.agent.e2e
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -9,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -26,6 +28,8 @@ import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.components.ChatEmptyState
 import org.ecangi.agent.cleanv2.components.ChatMessage
+import org.ecangi.agent.cleanv2.components.ChatMessageItem
+import org.ecangi.agent.cleanv2.components.EaglePalette
 import org.ecangi.agent.cleanv2.components.ChatTopBar
 import org.ecangi.agent.cleanv2.components.HistoryDialog
 import org.ecangi.agent.cleanv2.components.HomeVoiceClusterLayout
@@ -151,6 +155,42 @@ class D5PresentationAcceptanceTest {
         }
     }
 
+    @Test fun messageControlsExposeTranslatedAccessibilityActionsWithoutChangingTheirCallbacks() {
+        val examples = listOf(
+            "en" to listOf("Copy", "Edit and resend", "Listen", "Share", "Answer again"),
+            "ar" to listOf("نسخ", "تعديل وإعادة إرسال", "استماع", "مشاركة", "إجابة مجددًا"),
+            "fr" to listOf("Copier", "Modifier et renvoyer", "Écouter", "Partager", "Répondre à nouveau")
+        )
+        val selected = androidx.compose.runtime.mutableStateOf(examples.first())
+        val actions = mutableListOf<String>()
+        compose.setContent {
+            environment(selected.value.first, 1f) {
+                Column {
+                    ChatMessageItem(ChatMessage("user", "Fixture question"), {}, showTimestamp = false,
+                        onEdit = { actions.add("edit") })
+                    ChatMessageItem(ChatMessage("assistant", "Fixture reply"), { actions.add(it) }, showTimestamp = false,
+                        onRegenerate = { actions.add("regenerate") })
+                }
+            }
+        }
+        for ((code, expected) in examples) {
+            compose.runOnIdle { selected.value = code to expected; actions.clear() }
+            compose.onAllNodesWithContentDescription(expected.first()).assertCountEquals(2)
+            expected.drop(1).forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed().assertHasClickAction() }
+            listOf(expected[1], expected[2], expected[4]).forEach { compose.onNodeWithContentDescription(it).performClick() }
+            compose.runOnIdle { assertEquals(listOf("edit", "Fixture reply", "regenerate"), actions) }
+        }
+    }
+
+    @Test fun existingHomeTextColorsKeepContrastAcrossBothTileBackgroundStops() {
+        for (background in listOf(EaglePalette.Navy, EaglePalette.Panel, EaglePalette.Raised, EaglePalette.WorkspaceGlow)) {
+            for (foreground in listOf(EaglePalette.Ink, EaglePalette.Subtle, EaglePalette.Cyan)) {
+                val ratio = (foreground.luminance() + .05f) / (background.luminance() + .05f)
+                assertTrue("palette contrast $ratio for $foreground on $background", ratio >= 4.5f)
+            }
+        }
+    }
+
     @Test fun narrowLargeTextHomeScrollsToFullTranslatedActions() {
         lateinit var labels: List<String>
         compose.setContent {
@@ -170,7 +210,7 @@ class D5PresentationAcceptanceTest {
         for (label in labels) {
             compose.onNode(hasText(label) and hasClickAction()).performScrollTo().assertIsDisplayed()
             val bounds = compose.onNode(hasText(label) and hasClickAction()).getUnclippedBoundsInRoot()
-            assertTrue(bounds.width >= 48.dp && bounds.height >= 48.dp)
+            assertTrue(bounds.right - bounds.left >= 48.dp && bounds.bottom - bounds.top >= 48.dp)
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(label, useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }

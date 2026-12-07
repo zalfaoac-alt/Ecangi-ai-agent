@@ -42,4 +42,9 @@
         <item quantity="one">%1$d message</item>
         <item quantity="other">%1$d messages</item>
     </plurals>
+    <string name="eagle_message_copy">Copy</string>
+    <string name="eagle_message_edit_resend">Edit and resend</string>
+    <string name="eagle_message_listen">Listen</string>
+    <string name="eagle_message_share">Share</string>
+    <string name="eagle_message_regenerate">Answer again</string>
 </resources>

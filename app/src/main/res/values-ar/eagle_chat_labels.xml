@@ -46,4 +46,9 @@
         <item quantity="many">%1$d رسالة</item>
         <item quantity="other">%1$d رسالة</item>
     </plurals>
+    <string name="eagle_message_copy">نسخ</string>
+    <string name="eagle_message_edit_resend">تعديل وإعادة إرسال</string>
+    <string name="eagle_message_listen">استماع</string>
+    <string name="eagle_message_share">مشاركة</string>
+    <string name="eagle_message_regenerate">إجابة مجددًا</string>
 </resources>

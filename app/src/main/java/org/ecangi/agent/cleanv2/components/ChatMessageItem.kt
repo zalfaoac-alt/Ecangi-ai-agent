@@ -140,11 +140,11 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(16.dp), tint = EaglePalette.Subtle)
+                    Icon(Icons.Default.ContentCopy, stringResource(R.string.eagle_message_copy), Modifier.size(16.dp), tint = EaglePalette.Subtle)
                 }
                 // Edit: the text (and its file) go back into the message box; the earlier exchange stays.
                 if (onEdit != null) IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.Edit, "Edit and resend", Modifier.size(16.dp), tint = EaglePalette.Subtle)
+                    Icon(Icons.Default.Edit, stringResource(R.string.eagle_message_edit_resend), Modifier.size(16.dp), tint = EaglePalette.Subtle)
                 }
             }
         }
@@ -197,17 +197,17 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(16.dp), tint = EaglePalette.Subtle)
+                    Icon(Icons.Default.ContentCopy, stringResource(R.string.eagle_message_copy), Modifier.size(16.dp), tint = EaglePalette.Subtle)
                 }
                 TextButton(onClick = copyEvidence) { Text("نسخ مع المصادر") }
                 IconButton(onClick = { onSpeak(visibleContent) }, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.VolumeUp, "Listen", Modifier.size(18.dp), tint = EaglePalette.Subtle)
+                    Icon(Icons.Default.VolumeUp, stringResource(R.string.eagle_message_listen), Modifier.size(18.dp), tint = EaglePalette.Subtle)
                 }
                 IconButton(onClick = { shareText(context, visibleContent) }, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.Share, "Share", Modifier.size(18.dp), tint = EaglePalette.Subtle)
+                    Icon(Icons.Default.Share, stringResource(R.string.eagle_message_share), Modifier.size(18.dp), tint = EaglePalette.Subtle)
                 }
                 if (onRegenerate != null) IconButton(onClick = onRegenerate, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.Refresh, "Answer again", Modifier.size(18.dp), tint = EaglePalette.Subtle)
+                    Icon(Icons.Default.Refresh, stringResource(R.string.eagle_message_regenerate), Modifier.size(18.dp), tint = EaglePalette.Subtle)
                 }
                 if (shouldShowTimestamp(showTimestamp)) Text(time,
                     style = MaterialTheme.typography.labelSmall,
