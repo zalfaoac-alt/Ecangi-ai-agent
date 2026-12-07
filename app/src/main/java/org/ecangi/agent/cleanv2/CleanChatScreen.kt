@@ -33,7 +33,7 @@ class CleanChatActivity : ComponentActivity() {
         if (AppLock.awaySince != AppLock.PROMPTING && AppLock.shouldLock(on, AppLock.phoneSecure(this), AppLock.awaySince, System.currentTimeMillis()))
             AppLock.intent(this)?.let { AppLock.awaySince = AppLock.PROMPTING; window.decorView.alpha = 0f; unlock.launch(it) }
     }
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations && AppLock.awaySince != AppLock.PROMPTING) AppLock.awaySince = System.currentTimeMillis() }
+    override fun onStop() { android.util.Log.i("EagleDraftProbe", "activity onStop changing=$isChangingConfigurations"); super.onStop(); if (!isChangingConfigurations && AppLock.awaySince != AppLock.PROMPTING) AppLock.awaySince = System.currentTimeMillis() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext) }; org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(this)  // storage fails closed from here on
@@ -45,6 +45,7 @@ class CleanChatActivity : ComponentActivity() {
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false
         }
+        android.util.Log.i("EagleDraftProbe", "activity onCreate restored=${savedInstanceState != null}")
         val drafts = androidx.lifecycle.ViewModelProvider(this)[ChatDraftSessionModel::class.java]; setContent { EagleVisualTheme { CleanChatScreen(drafts) { lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
             getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked == false && window.decorView.alpha == 1f } } }
     }
@@ -92,6 +93,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
     fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history
         stopController.stopAll(); TemporaryChat.clear(context); currentSessionId = id; messages = msgs; sourceLines.clear(); citedAnswers.clear()
         input = ""; selectedAttachment = null; failedSend = null; error = ""; followUps = emptyList()
+        android.util.Log.i("EagleDraftProbe", "openChat private=${temporaryId == id} model=${System.identityHashCode(drafts)}")
     }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
         messages = next
@@ -133,9 +135,11 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
         permissionSession = null; talkAfterPermission = false
     }
     fun sendMessage(retry: SendPlan.Failed? = null) {
+        android.util.Log.i("EagleApprovalD1", "send entry busy=$busy inputLength=${input.length}")
         if (busy) return
         val plan = if (retry != null) SendPlan.retry(messages, retry)
             else SendPlan.fresh(messages, input, selectedAttachment) ?: return
+        android.util.Log.i("EagleApprovalD1", "send plan created")
         val prompt = plan.prompt
         val previous = plan.previous
         val attachment = plan.attachment
@@ -155,6 +159,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = talk.active, channel = "chat-talk"))?.let { ChatMessage("assistant", it) } ?: run {
                 val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                    android.util.Log.i("EagleApprovalD1", "chat turn entry")
                     ChatTurn.run(context, memory, approvals, prompt, previous) { if (temporary) prompt else FilePickerHelper.preparePrompt(context, prompt, attachment) }
                 }
                 val reply = withContext(Dispatchers.Default) {
@@ -220,7 +225,11 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
                 OutputFilesRow(context, export) { error = it }
                 BackgroundTaskInputs(
-                    input = input, onInputChange = { input = it }, busy = busy,
+                    input = input, onInputChange = {
+                        if (input.isNotEmpty() && it.isEmpty()) {
+                            android.util.Log.i("EagleDraftProbe", "draft overwritten by empty editor callback previousLength=${input.length}", Throwable("editor callback origin"))
+                        }
+                        input = it; android.util.Log.i("EagleDraftProbe", "editor length=${it.length} private=${temporaryId == currentSessionId} model=${System.identityHashCode(drafts)} main=${android.os.Looper.myLooper() == android.os.Looper.getMainLooper()}") }, busy = busy,
                     onSend = { keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
                     auxiliaryBusy = speaking, listening = voiceActive, allowTaskPersistence = TemporaryChat.saved(currentSessionId, temporaryId),
                     onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
@@ -274,6 +283,7 @@ internal fun CleanChatScreen(drafts: ChatDraftSessionModel, ownerAvailable: () -
         onDismiss = { showHistory = false }
     )
     pending?.let { request ->
+        SideEffect { if (request.tool == "save_to_file") android.util.Log.i("EagleApprovalD1", "screen committed pending save") }
         ToolApprovalDialog(request, approvals::decide, stopController::stopAll,
             outputMuted = outputMuted, onToggleOutputMute = ttsManager::toggleOutputMuted)
     }

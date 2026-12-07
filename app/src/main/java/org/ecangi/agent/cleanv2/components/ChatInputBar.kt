@@ -60,23 +60,25 @@ internal fun ChatInputBar(
                 )
             ) { Icon(Icons.Default.AttachFile, contentDescription = stringResource(R.string.eagle_chat_attach)) }
 
-            OutlinedTextField(
-                value = input,
-                onValueChange = onInputChange,
-                modifier = Modifier.weight(1f).focusRequester(editorFocus),
-                placeholder = { Text(stringResource(R.string.eagle_chat_hint)) },
-                // What you type follows its own language: Arabic from the right, other languages from the left.
-                textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
-                maxLines = 5,
-                shape = RoundedCornerShape(24.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.outline,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface
+            TraceDraftInputConnection {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = onInputChange,
+                    modifier = Modifier.weight(1f).focusRequester(editorFocus),
+                    placeholder = { Text(stringResource(R.string.eagle_chat_hint)) },
+                    // What you type follows its own language: Arabic from the right, other languages from the left.
+                    textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+                    maxLines = 5,
+                    shape = RoundedCornerShape(24.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.outline,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                    )
                 )
-            )
-            Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(8.dp))
+            }
             if (busy) {
                 IconButton(onClick = onStop, modifier = Modifier.padding(bottom = 4.dp)) {
                     Icon(Icons.Default.Stop, contentDescription = stringResource(R.string.eagle_chat_stop))
