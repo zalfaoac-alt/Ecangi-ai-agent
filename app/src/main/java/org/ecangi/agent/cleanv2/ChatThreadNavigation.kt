@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -98,6 +99,7 @@ internal fun ChatThreadNavigation(
     var manualScroll by remember { mutableStateOf(false) }
     var ladderOpen by remember { mutableStateOf(false) }
     LaunchedEffect(approvalDialogOpen) { if (approvalDialogOpen) ladderOpen = false }
+    BackHandler(enabled = ladderOpen && !approvalDialogOpen) { ladderOpen = false }
 
     val gestures = remember(scroll) {
         object : NestedScrollConnection {
@@ -147,8 +149,9 @@ internal fun ChatThreadNavigation(
         }
     }
 
+    Column(modifier.fillMaxSize()) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     if (!hasThread) emptyContent()
@@ -197,11 +200,22 @@ internal fun ChatThreadNavigation(
         }
     }
 
+    // Diagnostic alternative: the read-only ladder is in the Activity composition, not a second Window.
+    // Approval retains its real modal dialog and original authorization callbacks.
     if (ladderOpen && !approvalDialogOpen) {
-        AlertDialog(onDismissRequest = { ladderOpen = false },
-            title = { Text(stringResource(R.string.chat_nav_questions)) },
-            text = {
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 340.dp).testTag("eagle-chat-question-list")) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().weight(0.75f),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(stringResource(R.string.chat_nav_questions),
+                        modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { ladderOpen = false }) {
+                        Text(stringResource(R.string.action_close))
+                    }
+                }
+                LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("eagle-chat-question-list")) {
                     if (anchors.isEmpty()) item(key = "empty") { Text(stringResource(R.string.chat_nav_empty)) }
                     items(anchors.asReversed(), key = { it.number }) { anchor ->
                         TextButton(
@@ -216,10 +230,8 @@ internal fun ChatThreadNavigation(
                         }
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { ladderOpen = false }) {
-                Text(stringResource(R.string.action_close))
-            } }
-        )
+            }
+        }
+    }
     }
 }
