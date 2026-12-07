@@ -49,6 +49,9 @@ object CitedAnswerVerifier {
 
         /** Numbers present anywhere in that page (canonical tokens); used only for years and long figures. */
         fun pageNumbers(sourceId: String): Set<String> = emptySet()
+
+        /** C5.4: the full text of that page read in this request ("" when unknown: the name check is then skipped). */
+        fun pageText(sourceId: String): String = ""
     }
 
     private val MARKER = Regex("\\[(\\d{1,2})]")
@@ -69,7 +72,8 @@ object CitedAnswerVerifier {
         answer: String,
         citations: List<Citation>,
         quoteCheck: QuoteCheck,
-        computedNumbers: Set<String> = emptySet()
+        computedNumbers: Set<String> = emptySet(),
+        currentYear: Int = java.time.Year.now().value
     ): Result {
         val hasMarkers = MARKER.containsMatchIn(answer)
         val mode = if (toolsUsed || citations.isNotEmpty() || hasMarkers) Mode.RESEARCH else declaredMode
@@ -123,7 +127,9 @@ object CitedAnswerVerifier {
                             Segment(sentence, Status.UNVERIFIED, markers, "quote_polarity_conflict")
                         QuoteFinancialMetric.conflicts(sentence, numbers, markers.map { valid.getValue(it).quote.orEmpty() }) ->
                             Segment(sentence, Status.UNVERIFIED, markers, "quote_financial_metric_conflict")
-                        else -> {
+                        else -> ClaimEvidence.veto(sentence, markers.map { valid.getValue(it).quote.orEmpty() },
+                            markers.mapNotNull { valid.getValue(it).sourceId }.distinct().map { quoteCheck.pageText(it) }, currentYear)
+                            ?.let { Segment(sentence, Status.UNVERIFIED, markers, it) } ?: run {
                             val quoted = markers.flatMap { NumberTokens.extract(valid.getValue(it).quote.orEmpty()) }.toSet()
                             val pages = markers.mapNotNull { valid.getValue(it).sourceId }.distinct()
                                 .flatMap { quoteCheck.pageNumbers(it) }.toSet()
@@ -136,6 +142,9 @@ object CitedAnswerVerifier {
                             else if (numbers.all { it in computed || it in quoted || it in allQuoted ||
                                     (it in pages && (NumberMatch.isContextFigure(it) || it in days)) })
                                 Segment(sentence, Status.DERIVED, markers, "number_in_other_citation")
+                            // C5.4: some figures are backed and some are not: partially supported, still not established.
+                            else if (numbers.any { it in quoted || it in computed })
+                                Segment(sentence, Status.UNVERIFIED, markers, "partially_supported")
                             else Segment(sentence, Status.UNVERIFIED, markers, "number_not_in_quote")
                         }
                     }

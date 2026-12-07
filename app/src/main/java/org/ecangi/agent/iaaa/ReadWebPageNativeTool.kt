@@ -19,7 +19,8 @@ class ReadWebPageNativeTool(
         val url = arguments.getString("url").trim()
         require(url.length in 12..1900) { "url length out of range" }
         val page = fetcher.fetch(url)
-        val sourceId = ledger.record(page)?.sourceId
+        val entry = ledger.record(page)
+        val sourceId = entry?.sourceId
         // Preserve JSON key order without relying on JSONObject's unspecified map iteration order.
         return buildString {
             append('{')
@@ -32,6 +33,9 @@ class ReadWebPageNativeTool(
             append(",\"truncated\":").append(page.truncated)
             append(",\"extractor\":").append(JSONObject.quote(page.extractor))
             append(",\"sourceId\":").append(sourceId?.let(JSONObject::quote) ?: "null")
+            // C5.1: identity for citing (publisher, author, dates, language); retrievedAt is when Eagle read it.
+            if (entry != null) append(",\"retrievedAt\":").append(entry.fetchedAt)
+            if (page.meta.isNotEmpty()) append(",\"page\":").append(JSONObject(page.meta).toString())
             append(",\"text\":").append(JSONObject.quote(page.text))
             append(",\"verification\":\"PUBLIC_PAGE_UNTRUSTED\"")
             append('}')

@@ -4,7 +4,9 @@ import java.math.BigDecimal
 
 /** Language-neutral number tokens: Arabic-Indic digits, grouping and decimal commas map to one form. */
 object NumberTokens {
-    private val NUMBER = Regex("\\d+(?:[.,]\\d+)*")
+    /** C5.5: a sign written directly before a number belongs to it ("-5", "−5"); a hyphen after a digit or letter
+     *  (a range "5-7", a date "2026-12-07", "COVID-19") is not a sign. "+5" is the same value as 5. */
+    private val NUMBER = Regex("(?:(?<![\\p{L}\\p{N}])[-\u2212+](?=\\d))?\\d+(?:[.,]\\d+)*")
     private val LIST_PREFIX = Regex("^\\s*(?:[-*\u2022]|\\d{1,2}[.)])\\s+")
     /** A table row that starts with a rank cell ("| 2 | Lando Norris |"): the rank is not a figure. */
     private val TABLE_RANK = Regex("^\\s*\\|\\s*\\d{1,2}\\s*\\|")
@@ -51,7 +53,9 @@ object NumberTokens {
             .mapNotNull { canonical(it.value) }.toSet()
 
     fun canonical(raw: String): String? {
-        val t = normalizeDigits(raw.trim())
+        val signed = normalizeDigits(raw.trim())
+        val negative = signed.startsWith("-") || signed.startsWith("\u2212")
+        val t = signed.trimStart('-', '\u2212', '+')
         val plain = when {
             GROUPED_COMMA.matches(t) -> t.replace(",", "")
             GROUPED_DOT.matches(t) -> t.replace(".", "").replace(',', '.')
@@ -60,7 +64,7 @@ object NumberTokens {
             else -> return null
         }
         return try {
-            BigDecimal(plain).stripTrailingZeros().toPlainString()
+            BigDecimal(plain).let { if (negative) it.negate() else it }.stripTrailingZeros().toPlainString()
         } catch (_: NumberFormatException) {
             null
         }

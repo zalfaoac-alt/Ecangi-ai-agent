@@ -56,7 +56,8 @@ object NumberMatch {
 
     private fun roundsTo(value: BigDecimal, shown: BigDecimal): Boolean {
         val digits = maxOf(0, shown.stripTrailingZeros().scale())
-        return value.abs().setScale(digits, RoundingMode.HALF_UP).compareTo(shown) == 0
+        // C5.5: signed: -5.3 rounds to -5, never to 5.
+        return value.setScale(digits, RoundingMode.HALF_UP).compareTo(shown) == 0
     }
 
     /**
@@ -78,15 +79,55 @@ object NumberMatch {
         if (precision(target) < minCalcPrecision || isYear(target)) return null
         val operands = values.filter { it.signum() != 0 && !isYear(it) }.distinct().take(MAX_OPERANDS)
         val hundred = BigDecimal(100)
+        // C5.5: a calculation counts only when the sentence states that operation (a difference, a total, a ratio or
+        // a percentage); a figure that merely equals some combination of two quoted numbers stays unverified.
+        // A percentage in the sentence is only a percentage calculation; a plain figure is never one.
+        val said = operations(sentence).let { ops -> if (isPercent(shown, sentence)) ops.intersect(setOf(Op.PERCENT)) else ops - Op.PERCENT }
+        if (said.isEmpty()) return null
         for (i in operands.indices) for (j in operands.indices) {
             if (i == j) continue
             val a = operands[i]
             val b = operands[j]
-            val candidates = listOf(a.subtract(b), a.add(b), a.divide(b, MC), a.divide(b, MC).multiply(hundred),
-                a.subtract(b).divide(b, MC).multiply(hundred))
-            for (c in candidates) for (m in scales)
+            val candidates = listOf(Op.DIFFERENCE to a.subtract(b), Op.SUM to a.add(b), Op.RATIO to a.divide(b, MC),
+                Op.PERCENT to a.divide(b, MC).multiply(hundred), Op.PERCENT to a.subtract(b).divide(b, MC).multiply(hundred))
+            for ((op, c) in candidates) if (op in said) for (m in scales)
                 if (roundsTo(c.divide(m, MC), target)) return Kind.CALCULATED
         }
         return null
+    }
+
+    private enum class Op { DIFFERENCE, SUM, RATIO, PERCENT }
+
+    private val DIFFERENCE = Regex("(?i)\\b(?:increase[ds]?|decrease[ds]?|rose|rise|risen|fell|fall|fallen|grew|grow[ns]?|growth|" +
+        "dropp?ed|drop|decline[ds]?|gain(?:ed)?|loss|lost|more|less|fewer|higher|lower|larger|bigger|smaller|greater|" +
+        "difference|gap|change[ds]?|up|down|hausse|baisse|augment\\w*|diminu\\w*|écart|ecart|plus|moins|aumento|" +
+        "subió|bajó|diferencia|más|menos|anstieg|gestiegen|gesunken|differenz|unterschied|mehr|weniger|aumentat\\w*|" +
+        "diminuit\\w*|differenza|рост|снижение|больше|меньше|разница|artış|düşüş|fark)\\b|زياد|ارتفع|ارتفاع|انخفض|" +
+        "انخفاض|تراجع|فرق|الفارق|أكثر|اكثر|أقل|اقل|نمو|增长|下降|增加|减少|差|増加|減少|증가|감소|बढ़|घट|افزایش|کاهش")
+    private val SUM = Regex("(?i)\\b(?:total|totals|combined|sum|together|altogether|overall|ensemble|cumul\\w*|suma|" +
+        "insgesamt|zusammen|summe|totale|complessiv\\w*|всего|итого|toplam)\\b|مجموع|إجمالي|اجمالي|معا|总计|合计|合計|" +
+        "총|कुल|مجموعا|جمعا")
+    private val RATIO = Regex("(?i)\\b(?:times|fold|ratio|twice|thrice|fois|veces|mal|volte|vezes|раза?|kat)\\b|" +
+        "\\d\\s*[x×]\\b|مرة|مرات|أضعاف|اضعاف|ضعف|倍|배|गुना|برابر")
+    private val PERCENT = Regex("(?i)%|٪|\\b(?:percent|per cent|pourcent|por ciento|prozent|per cento|por cento|" +
+        "процент\\w*|yüzde)\\b|بالمئة|بالمائة|في المئة|في المائة|المئة|百分|퍼센트|प्रतिशत|درصد")
+
+    private val FIGURE = Regex("(?<![\\p{L}\\p{N}])[-\u2212+]?\\d+(?:[.,]\\d+)*")
+    private val PERCENT_AFTER = Regex("(?i)^\\s*(?:%|٪|percent|per cent|pourcent|por ciento|prozent|per cento|por cento|" +
+        "процент|yüzde|بالمئة|بالمائة|في المئة|في المائة)")
+
+    /** [shown] is written as a percentage in [sentence]. */
+    private fun isPercent(shown: String, sentence: String): Boolean {
+        val text = NumberTokens.normalizeDigits(sentence)
+        return FIGURE.findAll(text).any { m ->
+            NumberTokens.canonical(m.value) == shown && PERCENT_AFTER.containsMatchIn(text.substring(m.range.last + 1))
+        }
+    }
+
+    private fun operations(sentence: String): Set<Op> = buildSet {
+        if (DIFFERENCE.containsMatchIn(sentence)) add(Op.DIFFERENCE)
+        if (SUM.containsMatchIn(sentence)) add(Op.SUM)
+        if (RATIO.containsMatchIn(sentence)) add(Op.RATIO)
+        if (PERCENT.containsMatchIn(sentence)) add(Op.PERCENT)
     }
 }

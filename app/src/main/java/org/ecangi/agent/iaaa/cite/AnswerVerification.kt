@@ -41,6 +41,8 @@ internal object AnswerVerification {
             private val numbersByPage = mutableMapOf<String, Set<String>>()
             override fun pageNumbers(sourceId: String): Set<String> =
                 numbersByPage.getOrPut(sourceId) { sources[sourceId]?.let { NumberTokens.extract(it) } ?: emptySet() }
+
+            override fun pageText(sourceId: String): String = sources[sourceId].orEmpty()
         }
         return if (text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER)
             ChatAnswerAssembler.Outcome.Legacy(text)

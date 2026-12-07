@@ -21,7 +21,9 @@ class SourceLedger(
         val fetchedAt: Long,
         val httpCode: Int,
         val contentHash: String,
-        val contentLength: Int
+        val contentLength: Int,
+        /** C5.1: the page's declared title, language, dates, author, publisher and canonical address (local only). */
+        val meta: Map<String, String> = emptyMap()
     )
 
     private val directory = privateFilesDir.canonicalFile
@@ -58,7 +60,7 @@ class SourceLedger(
             }
             var id = UUID.randomUUID().toString()
             while (records.any { it.sourceId == id }) id = UUID.randomUUID().toString()
-            val entry = Entry(id, page.url, epochSeconds(), page.httpCode, hash, page.contentLength)
+            val entry = Entry(id, page.url, epochSeconds(), page.httpCode, hash, page.contentLength, page.meta)
             records.add(entry)
             writeEntries(records)
             entry
@@ -100,7 +102,8 @@ class SourceLedger(
             val row = json.getJSONObject(index)
             Entry(
                 row.getString("sourceId"), row.getString("url"), row.getLong("fetchedAt"),
-                row.getInt("httpCode"), row.getString("contentHash"), row.getInt("contentLength")
+                row.getInt("httpCode"), row.getString("contentHash"), row.getInt("contentLength"),
+                row.optJSONObject("meta")?.let { m -> m.keys().asSequence().associateWith { m.optString(it) } } ?: emptyMap()
             )
         }
     }
@@ -116,7 +119,8 @@ class SourceLedger(
                 .put("fetchedAt", entry.fetchedAt)
                 .put("httpCode", entry.httpCode)
                 .put("contentHash", entry.contentHash)
-                .put("contentLength", entry.contentLength))
+                .put("contentLength", entry.contentLength)
+                .apply { if (entry.meta.isNotEmpty()) put("meta", JSONObject(entry.meta)) })
         }
         if (org.ecangi.agent.iaaa.deepmemory.SecureJson.storeSealed(file, org.ecangi.agent.iaaa.deepmemory.SecureJson.encode(json.toString()))) return   // unified vault
         check(directory.isDirectory) { "App private directory unavailable" }

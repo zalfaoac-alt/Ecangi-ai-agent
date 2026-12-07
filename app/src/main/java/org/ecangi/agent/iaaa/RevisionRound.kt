@@ -20,7 +20,7 @@ object RevisionRound {
             failing.take(MAX_LISTED).forEach {
                 val reason = when (it.reason) {
                     "quote_too_short" -> "quote too short: copy the whole sentence or table row that contains the figure"
-                    else -> it.reason
+                    else -> org.ecangi.agent.iaaa.cite.ClaimEvidence.GUIDANCE[it.reason] ?: it.reason
                 }
                 appendLine("- ${it.text} (reason: $reason)")
             }

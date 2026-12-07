@@ -12,7 +12,8 @@ import org.jsoup.select.NodeVisitor
  * Never fetches linked resources or executes scripts.
  */
 internal object HtmlTextExtractor {
-    data class Result(val text: String, val contentLength: Int, val truncated: Boolean, val contentHash: String)
+    data class Result(val text: String, val contentLength: Int, val truncated: Boolean, val contentHash: String,
+                      val meta: Map<String, String> = emptyMap())
 
     private val blockTags = setOf(
         "address", "article", "aside", "blockquote", "dd", "div", "dl", "dt",
@@ -25,13 +26,15 @@ internal object HtmlTextExtractor {
     )
 
     fun extract(source: String, isHtml: Boolean): Result {
-        val fullText = if (isHtml) readHtml(source) else normalize(source)
+        val document = if (isHtml) Jsoup.parse(source) else null
+        // C5.1: what the page says about itself, read before its head is removed. The content hash covers the text only.
+        val meta = document?.let(PageMeta::read) ?: emptyMap()
+        val fullText = if (document != null) readHtml(document) else normalize(source)
         val limit = SafePublicPageFetcher.MAX_CHARS
-        return Result(fullText.take(limit), fullText.length, fullText.length > limit, SourceLedger.sha256(fullText))
+        return Result(fullText.take(limit), fullText.length, fullText.length > limit, SourceLedger.sha256(fullText), meta)
     }
 
-    private fun readHtml(html: String): String {
-        val document = Jsoup.parse(html)
+    private fun readHtml(document: org.jsoup.nodes.Document): String {
         document.select(
             "script, style, noscript, template, head, nav, footer, header, " +
                 "[hidden], [aria-hidden=true], [role=navigation], " +

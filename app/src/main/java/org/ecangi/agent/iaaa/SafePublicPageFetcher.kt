@@ -40,7 +40,9 @@ class SafePublicPageFetcher(
         val contentLength: Int = 0,
         val extractor: String = "jsoup",
         val truncated: Boolean = false,
-        val contentHash: String? = null
+        val contentHash: String? = null,
+        /** C5.1: what the page declares about itself (PageMeta); empty for plain text. */
+        val meta: Map<String, String> = emptyMap()
     )
 
     companion object {
@@ -134,7 +136,7 @@ class SafePublicPageFetcher(
                 Hop(Page(
                     original, extracted.text.isNotBlank(), code, extracted.text,
                     if (extracted.text.isBlank()) "empty_body" else null,
-                    extracted.contentLength, "jsoup", extracted.truncated, extracted.contentHash
+                    extracted.contentLength, "jsoup", extracted.truncated, extracted.contentHash, extracted.meta
                 ), null)
             }
         } catch (e: CancellationException) {

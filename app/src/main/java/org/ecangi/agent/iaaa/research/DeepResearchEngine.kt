@@ -107,13 +107,15 @@ class DeepResearchEngine(
             if (r.status == "SUPPORTED") l.copy(url = page.url, quote = r.quote ?: l.quote) else null
         }
         synchronized(learnings) { learnings += verified }
-        if (level > 1 && followUps.isNotEmpty()) {
+        // C5.3: a branch that found nothing verifiable is not deepened: more of the same is unlikely to help.
+        if (level > 1 && followUps.isNotEmpty() && verified.isNotEmpty()) {
             val next = "Previous goal: $goal\nFollow-up directions:\n" + followUps.joinToString("\n") { "- $it" }
             research(question, next, (width + 1) / 2, level - 1)
         }
     }
 
-    data class Page(val sourceId: String, val url: String, val text: String)
+    /** [about]: the page's declared publisher, author, dates and language (C5.1), shown to the model beside the text. */
+    data class Page(val sourceId: String, val url: String, val text: String, val about: String = "")
 
     private suspend fun readTopResults(query: String): List<Page> {
         exa?.takeIf { it.enabled }?.search(query, pagesPerQuery + 1)?.let { hits ->
@@ -140,7 +142,8 @@ class DeepResearchEngine(
             val o = runCatching { JSONObject(out) }.getOrNull() ?: return@mapNotNull null
             val id = o.optString("sourceId")
             if (!o.optBoolean("success") || id.isBlank() || id == "null") null
-            else Page(id, o.optString("url", url), o.optString("text"))
+            else Page(id, o.optString("url", url), o.optString("text"),
+                o.optJSONObject("page")?.let { m -> m.keys().asSequence().joinToString("; ") { "$it: ${m.optString(it)}" } }.orEmpty())
         }
     }
 
