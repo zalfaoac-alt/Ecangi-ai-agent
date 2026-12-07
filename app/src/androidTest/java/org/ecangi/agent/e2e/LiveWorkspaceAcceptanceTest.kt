@@ -197,8 +197,10 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
             compose.onNode(hasTestTag("eagle-live-workspace-log") and hasAnyAncestor(isDialog())).assertDoesNotExist()
 
             val second = nextOutput(first)
+            android.util.Log.i("EagleApprovalD1", "details visible; releasing second request")
             nextCall.complete(Unit)
             awaitText("Approve saving a file?")
+            android.util.Log.i("EagleApprovalD1", "second approval title present in semantics")
             compose.onNodeWithTag("eagle-live-workspace-log").assertDoesNotExist()
             compose.onNode(hasText(second.name) and hasAnyAncestor(isDialog())).assertIsDisplayed()
             assertFalse("approval for the first file never approves the second", second.exists())

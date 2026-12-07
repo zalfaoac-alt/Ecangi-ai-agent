@@ -101,6 +101,7 @@ class SessionToolApproval internal constructor(
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean = refusalCode(call, arguments) == null
 
     override suspend fun refusalCode(call: NativeToolCall, arguments: JSONObject): String? {
+        if (call.name == "save_to_file") android.util.Log.i("EagleApprovalD1", "save authorization entry closed=${closed.get()} waiting=${waiting.get() != null}")
         val preview = toolLookup(call.name)
         if (call.name !in APPROVABLE && preview == null) return "APPROVAL_REQUIRED_OR_DENIED"
         if (call.name == "web_search" && (arguments.length() != 1 ||
@@ -127,6 +128,30 @@ class SessionToolApproval internal constructor(
                 .also {
                     waiting.set(it)
                     mutablePending.value = description
+                    if (call.name == "save_to_file") {
+                        val diagnosticId = description.id.hashCode()
+                        android.util.Log.i("EagleApprovalD1", "save pending published gate=${System.identityHashCode(this)} event=$diagnosticId")
+                        val uiLooper = android.os.Looper.getMainLooper()
+                        val queueReached = java.util.concurrent.atomic.AtomicBoolean()
+                        val frameReached = java.util.concurrent.atomic.AtomicBoolean()
+                        android.os.Handler(uiLooper).post {
+                            queueReached.set(true)
+                            android.util.Log.i("EagleApprovalD1", "main queue check event=$diagnosticId retained=${pending.value?.id == description.id}")
+                            android.view.Choreographer.getInstance().postFrameCallback {
+                                frameReached.set(true)
+                                android.util.Log.i("EagleApprovalD1", "frame check event=$diagnosticId retained=${pending.value?.id == description.id}")
+                            }
+                        }
+                        // Read-only observation from outside the main queue; never gates approval.
+                        kotlin.concurrent.thread(name = "d1-approval-observer", isDaemon = true) {
+                            for (delayMillis in listOf(1500L, 4500L)) {
+                                Thread.sleep(delayMillis)
+                                if (pending.value?.id != description.id) break
+                                val frames = uiLooper.thread.stackTrace.take(18).joinToString(" <- ")
+                                android.util.Log.i("EagleApprovalD1", "observer event=$diagnosticId queue=${queueReached.get()} frame=${frameReached.get()} mainState=${uiLooper.thread.state} stack=$frames")
+                            }
+                        }
+                    }
                     if (closed.get()) it.decision.complete(false)
                 }
         }
@@ -137,7 +162,7 @@ class SessionToolApproval internal constructor(
             request.decision.cancel()
             withContext(NonCancellable) {
                 mutex.withLock {
-                    if (waiting.compareAndSet(request, null)) mutablePending.value = null
+                    if (waiting.compareAndSet(request, null)) { mutablePending.value = null; if (call.name == "save_to_file") android.util.Log.i("EagleApprovalD1", "save pending cleared event=${description.id.hashCode()}") }
                 }
             }
         }
