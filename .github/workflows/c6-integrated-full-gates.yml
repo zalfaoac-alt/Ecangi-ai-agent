@@ -11,14 +11,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify run head and unchanged production/test tree
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "65b2c3af98662b6b3fe6e9a8b8a11e492d3b8a41"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "a0778cbf759ba9e16a11d3a592f13ddde077c31c"
+          test "$(git rev-parse HEAD^)" = "7ba792f67662c844551a2fa132b5a61aede7ae57"
+          test "$(git rev-parse HEAD~2)" = "65b2c3af98662b6b3fe6e9a8b8a11e492d3b8a41"
+          test "$(git rev-parse 'HEAD~2^{tree}')" = "a0778cbf759ba9e16a11d3a592f13ddde077c31c"
           test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
+          test "$(git diff --name-only HEAD~2 HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
           mkdir -p c6-audit-evidence
           printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" > c6-audit-evidence/identity.txt
       - uses: actions/setup-java@v4
@@ -75,14 +77,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify run head and unchanged production/test tree
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "65b2c3af98662b6b3fe6e9a8b8a11e492d3b8a41"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "a0778cbf759ba9e16a11d3a592f13ddde077c31c"
+          test "$(git rev-parse HEAD^)" = "7ba792f67662c844551a2fa132b5a61aede7ae57"
+          test "$(git rev-parse HEAD~2)" = "65b2c3af98662b6b3fe6e9a8b8a11e492d3b8a41"
+          test "$(git rev-parse 'HEAD~2^{tree}')" = "a0778cbf759ba9e16a11d3a592f13ddde077c31c"
           test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
+          test "$(git diff --name-only HEAD~2 HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
           mkdir -p c6-audit-evidence
           printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" > c6-audit-evidence/identity.txt
       - uses: actions/setup-java@v4
@@ -116,18 +120,25 @@ jobs:
             c6-audit-evidence/
             app/build/reports/lint-results-debug.*
   quality:
+    needs: jvm
+    if: always()
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify run head and unchanged production/test tree
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "65b2c3af98662b6b3fe6e9a8b8a11e492d3b8a41"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "a0778cbf759ba9e16a11d3a592f13ddde077c31c"
+          test "$(git rev-parse HEAD^)" = "7ba792f67662c844551a2fa132b5a61aede7ae57"
+          test "$(git rev-parse HEAD~2)" = "65b2c3af98662b6b3fe6e9a8b8a11e492d3b8a41"
+          test "$(git rev-parse 'HEAD~2^{tree}')" = "a0778cbf759ba9e16a11d3a592f13ddde077c31c"
           test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
+          test "$(git diff --name-only HEAD~2 HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
           mkdir -p c6-audit-evidence
           printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" > c6-audit-evidence/identity.txt
       - name: Check 1 — new production .kt must have a matching test
@@ -180,21 +191,76 @@ jobs:
           fi
           echo "OK: all production files <= 300 lines"
 
-      - name: Check 3 — test count must not decrease
+      - name: Download candidate JVM evidence from this run
+        uses: actions/download-artifact@v4
+        with:
+          name: c6-integrated-jvm
+          path: candidate-jvm
+      - name: Check 3 — exact JVM identities and outcomes against accepted C5
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "=== Check 3: test count must not decrease ==="
-          # Baseline: 44 tests at commit c7203ae
-          # This check is a manual reminder; it can be skipped if the branch diverges.
-          # We trust the developer not to delete tests; a full check requires
-          # comparing to a previous state which is complex in CI.
-          # For now: just count and print.
-          COUNT=$(grep -r "@Test" app/src/test --include="*.kt" | wc -l)
-          echo "Current @Test count: $COUNT"
-          if [ "$COUNT" -lt 44 ]; then
-            echo "::error::Quality Gate failed: test count dropped below baseline (44). Current: $COUNT"
-            exit 1
-          fi
-          echo "OK: test count = $COUNT (>= baseline 44)"
+          set -euo pipefail
+          # Immutable, previously accepted C5 run 48049827244; pin the original ZIP.
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16160899657/zip" > "$RUNNER_TEMP/c5-jvm.zip"
+          echo "e38d91e84b05c31e365209dadfafa68d4d0f5f5307b5f1e3d16692e65186f657  $RUNNER_TEMP/c5-jvm.zip" | sha256sum --check
+          python3 - <<'PY'
+          import json, os, sys, tempfile, zipfile
+          from collections import Counter
+          from pathlib import Path
+          sys.path.insert(0, '.github/scripts')
+          from check_junit_evidence import read_result
+          expected = {
+              ('org.ecangi.agent.iaaa.projects.C6ProjectIntegrityTest', 'malformedProjectCannotBeSilentlyDiscardedByAnUpdate'),
+              ('org.ecangi.agent.iaaa.projects.C6ProjectIntegrityTest', 'aValidProjectCollectionStillAcceptsAndPersistsUpdates'),
+              ('org.ecangi.agent.iaaa.documents.C6DocumentContentIntegrityTest', 'csvWithWrongQuantityButSameRowCountIsRejected'),
+              ('org.ecangi.agent.iaaa.documents.C6DocumentContentIntegrityTest', 'jsonWithMissingBlocksButCorrectTitleIsRejected'),
+              ('org.ecangi.agent.iaaa.documents.C6DocumentContentIntegrityTest', 'genuineCsvAndJsonIncludingArabicAndEscapingRemainAccepted'),
+              ('org.ecangi.agent.iaaa.documents.C6OoxmlIntegrityTest', 'wordWithMissingParagraphButValidXmlIsRejected'),
+              ('org.ecangi.agent.iaaa.documents.C6OoxmlIntegrityTest', 'excelWithIncorrectQuantityButValidXmlIsRejected'),
+              ('org.ecangi.agent.iaaa.documents.C6OoxmlIntegrityTest', 'genuineWordAndExcelRetainArabicAndLiteralFormulaText'),
+          }
+          with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(Path(os.environ['RUNNER_TEMP']) / 'c5-jvm.zip') as z:
+              assert z.testzip() is None, 'C5 archive CRC failure'
+              names = [n for n in z.namelist() if Path(n).name.startswith('TEST-') and n.endswith('.xml')]
+              assert names and len(names) == len(set(names)), 'Missing/duplicate baseline XML'
+              for i, name in enumerate(names):
+                  folder = Path(tmp) / str(i)
+                  folder.mkdir()
+                  (folder / Path(name).name).write_bytes(z.read(name))
+              baseline, base_issues = read_result(Path(tmp))
+          candidate_root = Path('candidate-jvm')
+          identities = list(candidate_root.rglob('identity.txt'))
+          assert len(identities) == 1, 'Missing/duplicate candidate identity'
+          identity = identities[0].read_text().splitlines()
+          own = Path('c6-audit-evidence/identity.txt').read_text().splitlines()
+          assert identity[:5] == own[:5] and identity[5] == 'jvm', 'Wrong run/commit/tree/attempt evidence'
+          candidate, issues = read_result(candidate_root)
+          missing = sorted(baseline.keys() - candidate.keys())
+          added = set(candidate) - set(baseline)
+          changes = [(k, baseline[k], candidate[k]) for k in sorted(baseline.keys() & candidate.keys()) if baseline[k] != candidate[k]]
+          report = {
+              'baseline_sha': '3faa3d70f7c238daa3af88d6d70392ab85e49e3a',
+              'baseline_run': 48049827244,
+              'baseline_artifact': 16160899657,
+              'baseline_zip_sha256': 'e38d91e84b05c31e365209dadfafa68d4d0f5f5307b5f1e3d16692e65186f657',
+              'candidate_sha': own[0], 'candidate_tree': own[1], 'run': own[3], 'attempt': own[4],
+              'baseline_counts': dict(Counter(baseline.values())),
+              'candidate_counts': dict(Counter(candidate.values())),
+              'missing': missing, 'added': sorted(added), 'changed_outcomes': changes,
+              'unexpected_added': sorted(added - expected), 'missing_expected': sorted(expected - added),
+              'baseline_issues': base_issues, 'candidate_issues': issues,
+              'baseline_cases': [[*k, v] for k, v in sorted(baseline.items())],
+              'candidate_cases': [[*k, v] for k, v in sorted(candidate.items())],
+          }
+          (Path('c6-audit-evidence') / 'jvm-identity-comparison.json').write_text(json.dumps(report, indent=2) + '\n')
+          print(json.dumps({k:v for k,v in report.items() if k not in ('baseline_cases','candidate_cases')}, indent=2))
+          assert not base_issues and not issues, 'Invalid JUnit evidence'
+          assert Counter(baseline.values()) == {'passed': 1619, 'skipped': 1}, 'Wrong baseline count'
+          assert not missing and not changes and added == expected, 'JVM identity or outcome regression'
+          assert all(candidate[k] == 'passed' for k in expected), 'New C6 case failed or skipped'
+          assert Counter(candidate.values()) == {'passed': 1627, 'skipped': 1}, 'Wrong candidate count'
+          PY
 
       - name: Check 4 — keep Android platform backups disabled
         run: python3 .github/scripts/check-private-backup-policy.py
@@ -216,14 +282,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify run head and unchanged production/test tree
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "65b2c3af98662b6b3fe6e9a8b8a11e492d3b8a41"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "a0778cbf759ba9e16a11d3a592f13ddde077c31c"
+          test "$(git rev-parse HEAD^)" = "7ba792f67662c844551a2fa132b5a61aede7ae57"
+          test "$(git rev-parse HEAD~2)" = "65b2c3af98662b6b3fe6e9a8b8a11e492d3b8a41"
+          test "$(git rev-parse 'HEAD~2^{tree}')" = "a0778cbf759ba9e16a11d3a592f13ddde077c31c"
           test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
+          test "$(git diff --name-only HEAD~2 HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
           mkdir -p c6-audit-evidence
           printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" > c6-audit-evidence/identity.txt
       - uses: actions/setup-java@v4
