@@ -66,9 +66,17 @@ class ProjectStore(private val file: File) {
 
     /** Restore from a backup: projects not here are added; ones here keep the newer version. */
     fun mergeFrom(array: JSONArray): Int = synchronized(LOCK) {
+        // Reject an undecodable incoming record before reading or writing local storage.
+        // A successful merge count must never conceal the omission of part of a backup.
+        val incoming = (0 until array.length()).map { index ->
+            try {
+                decode(array.getJSONObject(index))
+            } catch (e: Exception) {
+                throw SecureJson.Damaged("A backup project record cannot be read; project merge refused", e)
+            }
+        }
         val mine = read().associateBy { it.id }.toMutableMap(); var n = 0
-        for (i in 0 until array.length()) {
-            val p = runCatching { decode(array.getJSONObject(i)) }.getOrNull() ?: continue
+        for (p in incoming) {
             val own = mine[p.id]
             if (own == null) { mine[p.id] = p; n++; continue }
             val (newer, older) = if (p.updated > own.updated) p to own else own to p

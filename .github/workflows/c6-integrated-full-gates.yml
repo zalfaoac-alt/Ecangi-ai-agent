@@ -11,15 +11,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
-      - name: Verify exact run head and RED test-only scope
+      - name: Verify exact run head and GREEN scope with unchanged RED tests
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "cc0af71ffe3048930079a7dd1d493714131fd79a"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "221b5927fb683e8fb107cad825f8811f45d424a9"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "7bd224c163fd3421be9322ac94d121a22c38de53"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "d1f3ca011266751aaa45f4eb50e0217c28727bfa"
+          test "$(git rev-parse HEAD~2)" = "cc0af71ffe3048930079a7dd1d493714131fd79a"
+          test "$(git rev-parse 'HEAD~2^{tree}')" = "221b5927fb683e8fb107cad825f8811f45d424a9"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/projects/ProjectStore.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
+          diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/projects/ProjectStore.kt" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          git diff --name-only HEAD~2 HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
           mkdir -p c6-audit-evidence
           printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" > c6-audit-evidence/identity.txt
@@ -78,15 +84,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
-      - name: Verify exact run head and RED test-only scope
+      - name: Verify exact run head and GREEN scope with unchanged RED tests
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "cc0af71ffe3048930079a7dd1d493714131fd79a"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "221b5927fb683e8fb107cad825f8811f45d424a9"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "7bd224c163fd3421be9322ac94d121a22c38de53"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "d1f3ca011266751aaa45f4eb50e0217c28727bfa"
+          test "$(git rev-parse HEAD~2)" = "cc0af71ffe3048930079a7dd1d493714131fd79a"
+          test "$(git rev-parse 'HEAD~2^{tree}')" = "221b5927fb683e8fb107cad825f8811f45d424a9"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/projects/ProjectStore.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
+          diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/projects/ProjectStore.kt" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          git diff --name-only HEAD~2 HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
           mkdir -p c6-audit-evidence
           printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" > c6-audit-evidence/identity.txt
@@ -130,15 +142,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
-      - name: Verify exact run head and RED test-only scope
+      - name: Verify exact run head and GREEN scope with unchanged RED tests
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "cc0af71ffe3048930079a7dd1d493714131fd79a"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "221b5927fb683e8fb107cad825f8811f45d424a9"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "7bd224c163fd3421be9322ac94d121a22c38de53"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "d1f3ca011266751aaa45f4eb50e0217c28727bfa"
+          test "$(git rev-parse HEAD~2)" = "cc0af71ffe3048930079a7dd1d493714131fd79a"
+          test "$(git rev-parse 'HEAD~2^{tree}')" = "221b5927fb683e8fb107cad825f8811f45d424a9"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/projects/ProjectStore.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
+          diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/projects/ProjectStore.kt" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          git diff --name-only HEAD~2 HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
           mkdir -p c6-audit-evidence
           printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" > c6-audit-evidence/identity.txt
@@ -287,15 +305,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
-      - name: Verify exact run head and RED test-only scope
+      - name: Verify exact run head and GREEN scope with unchanged RED tests
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "cc0af71ffe3048930079a7dd1d493714131fd79a"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "221b5927fb683e8fb107cad825f8811f45d424a9"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "7bd224c163fd3421be9322ac94d121a22c38de53"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "d1f3ca011266751aaa45f4eb50e0217c28727bfa"
+          test "$(git rev-parse HEAD~2)" = "cc0af71ffe3048930079a7dd1d493714131fd79a"
+          test "$(git rev-parse 'HEAD~2^{tree}')" = "221b5927fb683e8fb107cad825f8811f45d424a9"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/projects/ProjectStore.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
+          diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/projects/ProjectStore.kt" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          git diff --name-only HEAD~2 HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
           mkdir -p c6-audit-evidence
           printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" > c6-audit-evidence/identity.txt
