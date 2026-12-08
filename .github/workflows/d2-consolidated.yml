@@ -1,0 +1,366 @@
+name: D2 consolidated candidate gates
+on:
+  push:
+    branches: ["diagnostics/d2-consolidated-dot"]
+permissions:
+  contents: read
+jobs:
+  jvm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Pin source and prepare Maven mirror
+        run: |
+          python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
+          mkdir -p d2-evidence
+          printf '%s\n' "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > d2-evidence/identity.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("settings.gradle.kts")
+          s = p.read_text()
+          assert s.count("mavenCentral()") == 2
+          p.write_text(s.replace("mavenCentral()", 'maven("https://maven-central.storage-download.googleapis.com/maven2/")'))
+          PY
+          git diff -- settings.gradle.kts > d2-evidence/repository-mirror.diff
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Run JVM tests and verify D2 regressions executed
+        run: |
+          gradle --no-daemon :app:testDebugUnitTest --stacktrace
+          python3 .github/scripts/check_junit_evidence.py unit app/build/test-results/testDebugUnitTest
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as E
+          p = Path("app/build/test-results/testDebugUnitTest/TEST-org.ecangi.agent.iaaa.execution.D2ArithmeticReceiptTest.xml")
+          names = {t.attrib["name"] for t in E.parse(p).iter("testcase")
+                   if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
+          assert names == {
+              "aFiniteButWrongReceiptIsNeverVerifiedAfterReopeningTheStore",
+              "aCorrectResultFromTheRealToolRemainsVerified",
+              "verificationRequiresOperandsAndAFiniteNumericalReceipt",
+          }, names
+          g = p.with_name("TEST-org.ecangi.agent.iaaa.execution.D2OriginalGoalReceiptTest.xml")
+          goals = {t.attrib["name"] for t in E.parse(g).iter("testcase")
+                   if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
+          assert goals == {"correctReceiptForTheWrongPlanStillRequiresOwnerReview",
+                           "largerGoalIsNotAutomaticallyDoneEvenWithAValidWrongPlanReceipt"}, goals
+          d = p.with_name("TEST-org.ecangi.agent.iaaa.execution.D2PrerequisiteEvidenceTest.xml")
+          dep = {t.attrib["name"] for t in E.parse(d).iter("testcase")
+                 if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
+          assert dep == {"sharedPlanApprovalCannotSubstituteForMissingPrerequisiteProofAfterReopen",
+                         "newApprovalOfLaterChangeDoesNotProveEarlierStep",
+                         "aReadInTheSamePlanStillRunsAfterAnUnverifiedStep",
+                         "verifiedPrerequisiteAndExplicitApprovalStillAllowConsequentialStep"}, dep
+          w = p.with_name("TEST-org.ecangi.agent.iaaa.execution.D2MissingDispatchEvidenceTest.xml")
+          witness = {t.attrib["name"] for t in E.parse(w).iter("testcase")
+                     if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
+          assert witness == {"losingAllLedgerCopiesCannotReplayAnOlderApprovedSnapshot",
+                             "legacyLedgerKeepsItsMarksWhenInitializationWitnessIsAdded",
+                             "crashBetweenWitnessAndLedgerCannotMakeTheNextDispatchLookNew",
+                             "fullLedgerNeverEvictsExistingProtectionForANewDispatch"}, witness
+          c = p.with_name("TEST-org.ecangi.agent.iaaa.execution.D2ProcessDeathRecoveryTest.xml")
+          crash = {t.attrib["name"] for t in E.parse(c).iter("testcase")
+                   if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
+          assert crash == {"realChildDeathAfterEffectAndBeforeReceiptDoesNotReplay",
+                           "concurrentRunnerAndLateReceiptCannotOverrideAnUncertainEffect"}, crash
+          w = p.with_name("TEST-org.ecangi.agent.iaaa.execution.D2WebReceiptStatusTest.xml")
+          web = {t.attrib["name"] for t in E.parse(w).iter("testcase")
+                 if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
+          assert web == {"failedSearchWithPartialHitsCannotBecomeADurablyVerifiedStep",
+                         "explicitPageFailureOrIncompleteEnvelopeCannotBeVerified"}, web
+          n = p.with_name("TEST-org.ecangi.agent.iaaa.execution.D2ArithmeticPrecisionBoundaryTest.xml")
+          numeric = {t.attrib["name"] for t in E.parse(n).iter("testcase")
+                     if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
+          assert numeric == {"anIntegerThatRoundsDuringConversionCannotProduceAVerifiedReceipt",
+                             "safeOperandsMustNotProduceAnUnsafeIntegerResult",
+                             "exactBoundaryAndOrdinaryNegativeFractionRemainVerified",
+                             "nonFiniteOverflowAndMalformedRequestsDoNotReturnAReceipt"}, numeric
+          s = p.with_name("TEST-org.ecangi.agent.iaaa.schedule.D2ScheduleCurrentStateTest.xml")
+          schedule_state = {t.attrib["name"] for t in E.parse(s).iter("testcase")
+                            if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
+          assert schedule_state == {"corruptPrimaryCannotMakeACancelledReminderRunnableFromAPreviousCopy",
+                                    "missingPrimaryWithAPreviousCopyCannotBecomeTheBasisOfANewWrite",
+                                    "validPrimaryAndNewStoreKeepNormalSchedulingBehavior"}, schedule_state
+          r = p.with_name("TEST-org.ecangi.agent.iaaa.schedule.D2ScheduleRetryClaimTest.xml")
+          retries = {t.attrib["name"] for t in E.parse(r).iter("testcase")
+                     if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
+          assert retries == {"overdueUnstartedRetryIsReplannedFromActualDiskButLegacyIsNotReplayed",
+                             "twoWorkersAndAReopenedStoreCanClaimTheSameRetryOnlyOnce",
+                             "wrongTokenEarlyArrivalAndCancellationCannotConsumeThePendingRetry"}, retries
+          PY
+      - name: Verify lint, build, digest and existing certificate
+        run: |
+          gradle --no-daemon :app:lintDebug :app:assembleDebug --stacktrace
+          sha256sum app/build/outputs/apk/debug/app-debug.apk > d2-evidence/apk-sha256.txt
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || sdkmanager "build-tools;35.0.0"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk > d2-evidence/apk-signature.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d2-arithmetic-junit-evidence
+          if-no-files-found: error
+          path: |
+            d2-evidence/
+            app/build/reports/lint-results-debug.*
+            app/build/test-results/testDebugUnitTest/TEST-*.xml
+
+  quality-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Verify exact event checkout
+        run: python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
+
+      - name: Check 1 — new production .kt must have a matching test
+        run: |
+          echo "=== Check 1: new production files must have tests ==="
+          MISSING=0
+          BASELINE=".quality-gate-baseline.txt"
+          BASE_COUNT=$( [ -f "$BASELINE" ] && wc -l < "$BASELINE" || echo 0 )
+          echo "Baseline: $BASE_COUNT grandfathered files"
+          for f in $(find app/src/main -name "*.kt" -type f); do
+            # Grandfathered debt
+            if [ -f "$BASELINE" ] && grep -qxF "$f" "$BASELINE"; then
+              continue
+            fi
+            # Trivial files (no test needed)
+            NAME=$(basename "$f" .kt)
+            case "$NAME" in
+              IgnacioApplication|Theme|Color|MainActivity) continue ;;
+            esac
+            # Require a test
+            if ! find app/src/test -name "${NAME}Test.kt" -type f | grep -q .; then
+              # Allow tools/ to have a shared test
+              if [[ "$f" == *"/tools/"* ]] && find app/src/test -path "*tools*" -name "*ToolsTest.kt" | grep -q .; then
+                continue
+              fi
+              echo "MISSING TEST: $f (NEW file, no matching test)"
+              MISSING=$((MISSING+1))
+            fi
+          done
+          if [ "$MISSING" -gt 0 ]; then
+            echo "::error::Quality Gate failed: $MISSING NEW files have no test. Add tests, or add to $BASELINE (not recommended)."
+            exit 1
+          fi
+          echo "OK: all NEW production files have tests"
+
+      - name: Check 2 — no production file exceeds 300 lines
+        run: |
+          echo "=== Check 2: production files must be <= 300 lines ==="
+          VIOLATIONS=0
+          for f in $(find app/src/main -name "*.kt" -type f); do
+            LINES=$(wc -l < "$f")
+            if [ "$LINES" -gt 300 ]; then
+              echo "TOO LARGE: $f ($LINES lines, max 300)"
+              VIOLATIONS=$((VIOLATIONS+1))
+            fi
+          done
+          if [ "$VIOLATIONS" -gt 0 ]; then
+            echo "::error::Quality Gate failed: $VIOLATIONS files exceed 300 lines"
+            exit 1
+          fi
+          echo "OK: all production files <= 300 lines"
+
+      - name: Check 3 — test count must not decrease
+        run: |
+          echo "=== Check 3: test count must not decrease ==="
+          # Baseline: 44 tests at commit c7203ae
+          # This check is a manual reminder; it can be skipped if the branch diverges.
+          # We trust the developer not to delete tests; a full check requires
+          # comparing to a previous state which is complex in CI.
+          # For now: just count and print.
+          COUNT=$(grep -r "@Test" app/src/test --include="*.kt" | wc -l)
+          echo "Current @Test count: $COUNT"
+          if [ "$COUNT" -lt 44 ]; then
+            echo "::error::Quality Gate failed: test count dropped below baseline (44). Current: $COUNT"
+            exit 1
+          fi
+          echo "OK: test count = $COUNT (>= baseline 44)"
+
+      - name: Check 4 — keep Android platform backups disabled
+        run: python3 .github/scripts/check-private-backup-policy.py
+
+      - name: Check 5 — validate the JUnit evidence gate against synthetic failures
+        run: python3 .github/scripts/test_check_junit_evidence.py
+
+
+      - name: Test the source binding and evidence manifest gates
+        shell: bash
+        run: |
+          mkdir -p stage-gate
+          python3 .github/scripts/test_stage_gate_evidence.py 2>&1 | tee stage-gate/quality-tests.txt
+      - name: Bind static quality evidence to the exact revision
+        run: python3 .github/scripts/stage_gate_evidence.py collect quality stage-gate/quality.json
+      - name: Upload quality evidence manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: eagle-gate-quality
+          path: |
+            stage-gate/quality.json
+            stage-gate/quality-tests.txt
+          if-no-files-found: error
+
+  android:
+    name: D2 Android regression / API ${{ matrix.api }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Bind source and use the established artifact mirror
+        run: |
+          python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
+          mkdir -p d2-android-evidence
+          printf '%s\n' "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > d2-android-evidence/identity.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("settings.gradle.kts")
+          s = p.read_text()
+          assert s.count("mavenCentral()") == 2
+          p.write_text(s.replace("mavenCentral()", 'maven("https://maven-central.storage-download.googleapis.com/maven2/")'))
+          PY
+          git diff -- settings.gradle.kts > d2-android-evidence/repository-mirror.diff
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Grant emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disk-size: 4096M
+          script: bash .github/scripts/d2-consolidated-android.sh
+      - name: Validate native acceptance XML
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check_junit_evidence.py android d2-android-evidence/native-junit
+      - name: Require the six acceptance screenshots
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+
+          required = (
+              "actualLauncherShowsAChatControl_remediation_launcher_ready.png",
+              "opensOnNavyWorkspaceWithRealVoiceAndPhotoEntryPoints_eagle_navy_home_and_actions.png",
+              "referenceDockShowsTheFiveNativeControlsAndFocussesTheComposer_reference_action_dock.png",
+              "realSavedBytesAppearAsVerifiedOnlyAfterExplicitApproval_workspace_verified_real_text.png",
+              "durableTaskCompletionAndActualToolResultAppearWithoutNotification_home_task_verified_progress.png",
+              "durableTaskCompletionAndActualToolResultAppearWithoutNotification_persistent_task_real_receipt.png",
+          )
+          base = Path("ui-evidence/ignacio-ui-screenshots")
+          signature = b"\x89PNG\r\n\x1a\n"
+          problems = []
+          for name in required:
+              try:
+                  data = (base / name).read_bytes()
+              except OSError:
+                  problems.append(f"{name}: missing or unreadable")
+                  continue
+              valid = (
+                  len(data) >= 45
+                  and data[:8] == signature
+                  and data[8:16] == b"\x00\x00\x00\x0dIHDR"
+                  and all(struct.unpack(">II", data[16:24]))
+                  and data[-12:] == b"\x00\x00\x00\x00IEND\xae\x42\x60\x82"
+              )
+              if not valid:
+                  problems.append(f"{name}: incomplete or invalid PNG framing")
+          if problems:
+              raise SystemExit("\n".join(problems))
+          print(f"Required acceptance screenshots present: {len(required)}")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d2-consolidated-api-${{ matrix.api }}
+          if-no-files-found: error
+          path: |
+            d2-android-evidence/
+            ui-evidence/
+
+  trial:
+    name: D2 isolated Android 15 trial
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Bind source and use the established artifact mirror
+        run: |
+          python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
+          mkdir -p d2-android-evidence
+          printf '%s\n' "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > d2-android-evidence/identity.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("settings.gradle.kts")
+          s = p.read_text()
+          assert s.count("mavenCentral()") == 2
+          p.write_text(s.replace("mavenCentral()", 'maven("https://maven-central.storage-download.googleapis.com/maven2/")'))
+          PY
+          git diff -- settings.gradle.kts > d2-android-evidence/repository-mirror.diff
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Grant emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Ensure the official signature verifier is installed
+        run: test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || sdkmanager "build-tools;35.0.0"
+      - uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disk-size: 4096M
+          script: bash .github/scripts/d2-consolidated-trial.sh
+      - name: Check original acceptance results and private-asset exclusion
+        run: |
+          python3 .github/scripts/check_junit_evidence.py android app/build/outputs/androidTest-results/connected
+          unzip -Z1 trial-output/Eagle-Trial.apk > trial-output/asset-entries.txt
+          if grep -Eq '^assets/approved-appearance/' trial-output/asset-entries.txt; then exit 1; fi
+          python3 .github/scripts/stage_gate_evidence.py collect trial stage-gate/trial.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d2-consolidated-isolated-trial-evidence
+          if-no-files-found: error
+          path: |
+            d2-android-evidence/
+            trial-output/*.txt
+            trial-output/*.log
+            stage-gate/trial.json
+            app/build/outputs/androidTest-results/connected/**/TEST-*.xml
