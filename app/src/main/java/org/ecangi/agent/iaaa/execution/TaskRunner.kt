@@ -42,6 +42,22 @@ object TaskRunner {
         if (!env.attended && !ExecutionPolicy.backgroundAllowed(step.tool))
             return store.apply(id, Event.NEEDS_APPROVAL, "${step.tool}: runs only while you are using the phone")?.let { Outcome.WAITING_APPROVAL } ?: Outcome.NOTHING
 
+        // The existing linear plan carries no intra-task independence declaration. Its earlier
+        // steps are prerequisites for a later change, even when the whole plan was approved.
+        // Read-only steps may still run; independent changes belong in a separate task.
+        if (ExecutionPolicy.consequential(step.tool)) {
+            val missingProof = task.steps.take(task.next).indexOfFirst { previous ->
+                !(previous.state == StepState.DONE && previous.verified == true) &&
+                    !(previous.state == StepState.EXECUTED && previous.ownerConfirmed)
+            }
+            if (missingProof >= 0) {
+                val paused = store.apply(id, Event.PAUSE,
+                    "Next change not run: step ${missingProof + 1} lacks verified or owner-confirmed evidence",
+                    guard = { it == task })
+                return if (paused != null) Outcome.PAUSED else Outcome.NOTHING
+            }
+        }
+
         val started = store.apply(id, Event.START, step.title, guard = { it == task }) { t ->
             t.copy(lease = workerId, leaseAt = env.now, steps = t.steps.mapIndexed { i, s -> if (i == t.next) s.copy(state = StepState.RUNNING, attempts = s.attempts + 1, startedAt = env.now) else s })
         } ?: return Outcome.NOTHING
