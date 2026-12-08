@@ -1,0 +1,279 @@
+name: C6 integrated full gates (exact run head, no APK publication)
+on:
+  push:
+    branches: ["audit/c6-integrated-full-gates"]
+permissions:
+  contents: read
+jobs:
+  jvm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify run head and unchanged production/test tree
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "65b2c3af98662b6b3fe6e9a8b8a11e492d3b8a41"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "a0778cbf759ba9e16a11d3a592f13ddde077c31c"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
+          mkdir -p c6-audit-evidence
+          printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" > c6-audit-evidence/identity.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: true
+      - name: Existing CI mirror and SDK configuration
+        run: |
+          mkdir -p ~/.gradle/init.d
+          printf '%s\n' \
+            "def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
+            "def first = { repos -> def r = repos.maven { name = 'GoogleCentralMirror'; url = mirror }; repos.remove(r); repos.add(0, r) }" \
+            "beforeSettings { s -> first(s.pluginManagement.repositories) }" \
+            "settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }" \
+            > ~/.gradle/init.d/central-mirror.gradle
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Run full JVM suite without filtering
+        run: gradle --no-daemon :app:testDebugUnitTest --continue --stacktrace
+      - name: Mandatory evidence gate and all eight C6 cases
+        if: always()
+        run: |
+          python3 .github/scripts/check_junit_evidence.py unit app/build/test-results/testDebugUnitTest
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as E
+          root = Path('app/build/test-results/testDebugUnitTest')
+          expected = {
+              'C6ProjectIntegrityTest': {'malformedProjectCannotBeSilentlyDiscardedByAnUpdate', 'aValidProjectCollectionStillAcceptsAndPersistsUpdates'},
+              'C6DocumentContentIntegrityTest': {'csvWithWrongQuantityButSameRowCountIsRejected', 'jsonWithMissingBlocksButCorrectTitleIsRejected', 'genuineCsvAndJsonIncludingArabicAndEscapingRemainAccepted'},
+              'C6OoxmlIntegrityTest': {'wordWithMissingParagraphButValidXmlIsRejected', 'excelWithIncorrectQuantityButValidXmlIsRejected', 'genuineWordAndExcelRetainArabicAndLiteralFormulaText'},
+          }
+          for cls, names in expected.items():
+              files = list(root.rglob('TEST-*.' + cls + '.xml'))
+              assert len(files) == 1, cls
+              cases = list(E.parse(files[0]).iter('testcase'))
+              assert len(cases) == len(names) and {t.attrib['name'] for t in cases} == names, cls
+              assert all(not {'failure','error','skipped'}.intersection(c.tag for c in t) for t in cases), cls
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c6-integrated-jvm
+          if-no-files-found: error
+          path: |
+            c6-audit-evidence/
+            app/build/test-results/testDebugUnitTest/
+  lint-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify run head and unchanged production/test tree
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "65b2c3af98662b6b3fe6e9a8b8a11e492d3b8a41"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "a0778cbf759ba9e16a11d3a592f13ddde077c31c"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
+          mkdir -p c6-audit-evidence
+          printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" > c6-audit-evidence/identity.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: true
+      - name: Existing CI mirror and SDK configuration
+        run: |
+          mkdir -p ~/.gradle/init.d
+          printf '%s\n' \
+            "def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
+            "def first = { repos -> def r = repos.maven { name = 'GoogleCentralMirror'; url = mirror }; repos.remove(r); repos.add(0, r) }" \
+            "beforeSettings { s -> first(s.pluginManagement.repositories) }" \
+            "settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }" \
+            > ~/.gradle/init.d/central-mirror.gradle
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Android Lint
+        run: gradle --no-daemon :app:lintDebug --stacktrace
+      - name: Build debug for verification only
+        run: gradle --no-daemon :app:assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c6-integrated-lint
+          if-no-files-found: error
+          path: |
+            c6-audit-evidence/
+            app/build/reports/lint-results-debug.*
+  quality:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify run head and unchanged production/test tree
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "65b2c3af98662b6b3fe6e9a8b8a11e492d3b8a41"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "a0778cbf759ba9e16a11d3a592f13ddde077c31c"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
+          mkdir -p c6-audit-evidence
+          printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" > c6-audit-evidence/identity.txt
+      - name: Check 1 — new production .kt must have a matching test
+        run: |
+          echo "=== Check 1: new production files must have tests ==="
+          MISSING=0
+          BASELINE=".quality-gate-baseline.txt"
+          BASE_COUNT=$( [ -f "$BASELINE" ] && wc -l < "$BASELINE" || echo 0 )
+          echo "Baseline: $BASE_COUNT grandfathered files"
+          for f in $(find app/src/main -name "*.kt" -type f); do
+            # Grandfathered debt
+            if [ -f "$BASELINE" ] && grep -qxF "$f" "$BASELINE"; then
+              continue
+            fi
+            # Trivial files (no test needed)
+            NAME=$(basename "$f" .kt)
+            case "$NAME" in
+              IgnacioApplication|Theme|Color|MainActivity) continue ;;
+            esac
+            # Require a test
+            if ! find app/src/test -name "${NAME}Test.kt" -type f | grep -q .; then
+              # Allow tools/ to have a shared test
+              if [[ "$f" == *"/tools/"* ]] && find app/src/test -path "*tools*" -name "*ToolsTest.kt" | grep -q .; then
+                continue
+              fi
+              echo "MISSING TEST: $f (NEW file, no matching test)"
+              MISSING=$((MISSING+1))
+            fi
+          done
+          if [ "$MISSING" -gt 0 ]; then
+            echo "::error::Quality Gate failed: $MISSING NEW files have no test. Add tests, or add to $BASELINE (not recommended)."
+            exit 1
+          fi
+          echo "OK: all NEW production files have tests"
+
+      - name: Check 2 — no production file exceeds 300 lines
+        run: |
+          echo "=== Check 2: production files must be <= 300 lines ==="
+          VIOLATIONS=0
+          for f in $(find app/src/main -name "*.kt" -type f); do
+            LINES=$(wc -l < "$f")
+            if [ "$LINES" -gt 300 ]; then
+              echo "TOO LARGE: $f ($LINES lines, max 300)"
+              VIOLATIONS=$((VIOLATIONS+1))
+            fi
+          done
+          if [ "$VIOLATIONS" -gt 0 ]; then
+            echo "::error::Quality Gate failed: $VIOLATIONS files exceed 300 lines"
+            exit 1
+          fi
+          echo "OK: all production files <= 300 lines"
+
+      - name: Check 3 — test count must not decrease
+        run: |
+          echo "=== Check 3: test count must not decrease ==="
+          # Baseline: 44 tests at commit c7203ae
+          # This check is a manual reminder; it can be skipped if the branch diverges.
+          # We trust the developer not to delete tests; a full check requires
+          # comparing to a previous state which is complex in CI.
+          # For now: just count and print.
+          COUNT=$(grep -r "@Test" app/src/test --include="*.kt" | wc -l)
+          echo "Current @Test count: $COUNT"
+          if [ "$COUNT" -lt 44 ]; then
+            echo "::error::Quality Gate failed: test count dropped below baseline (44). Current: $COUNT"
+            exit 1
+          fi
+          echo "OK: test count = $COUNT (>= baseline 44)"
+
+      - name: Check 4 — keep Android platform backups disabled
+        run: python3 .github/scripts/check-private-backup-policy.py
+
+      - name: Check 5 — validate the JUnit evidence gate against synthetic failures
+        run: python3 .github/scripts/test_check_junit_evidence.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c6-integrated-quality-identity
+          path: c6-audit-evidence/
+  android:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify run head and unchanged production/test tree
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "65b2c3af98662b6b3fe6e9a8b8a11e492d3b8a41"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "a0778cbf759ba9e16a11d3a592f13ddde077c31c"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
+          mkdir -p c6-audit-evidence
+          printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" > c6-audit-evidence/identity.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: true
+      - name: Existing CI mirror and SDK configuration
+        run: |
+          mkdir -p ~/.gradle/init.d
+          printf '%s\n' \
+            "def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
+            "def first = { repos -> def r = repos.maven { name = 'GoogleCentralMirror'; url = mirror }; repos.remove(r); repos.add(0, r) }" \
+            "beforeSettings { s -> first(s.pluginManagement.repositories) }" \
+            "settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }" \
+            > ~/.gradle/init.d/central-mirror.gradle
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Grant KVM access
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Full Android suite using original repository runner
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          disk-size: 4096M
+          emulator-boot-timeout: 900
+          script: |
+            adb shell cmd connectivity airplane-mode enable
+            adb shell svc wifi disable
+            test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1 || exit 1
+            bash .github/scripts/emulator-run.sh
+      - name: Mandatory Android evidence gate
+        if: always()
+        run: python3 .github/scripts/check_junit_evidence.py android app/build/outputs/androidTest-results/connected
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c6-integrated-android-api-${{ matrix.api }}
+          if-no-files-found: error
+          path: |
+            c6-audit-evidence/
+            app/build/outputs/androidTest-results/connected/
+            emulator-evidence/
