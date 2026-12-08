@@ -4,6 +4,7 @@ on:
     branches: ["diagnostics/d2-aud01-android-operation", "fix/d2-arithmetic-evidence-dot"]
     paths:
       - ".github/workflows/d2-original-goal-android.yml"
+      - ".github/scripts/d2-original-goal-android.sh"
       - "app/src/androidTest/java/org/ecangi/agent/e2e/D2OriginalGoalOperationAcceptanceTest.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/components/LongTasksPanel.kt"
 permissions:
@@ -54,12 +55,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           disk-size: 4096M
-          script: |
-            rc=0
-            gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.D2OriginalGoalOperationAcceptanceTest --stacktrace || rc=$?
-            adb logcat -d -b crash -v threadtime > d2-android-evidence/crash.log || true
-            adb pull /sdcard/Android/data/org.ignacio.aiagent/files/ignacio-ui-screenshots/. d2-android-evidence/screenshots || true
-            exit "$rc"
+          script: bash .github/scripts/d2-original-goal-android.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
