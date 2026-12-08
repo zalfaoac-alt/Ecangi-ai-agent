@@ -30,8 +30,10 @@ jobs:
             "settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }" \
             > ~/.gradle/init.d/central-mirror.gradle
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-      - name: Run focused regression and positive control
-        run: gradle --no-daemon :app:testDebugUnitTest --tests 'org.ecangi.agent.iaaa.projects.C6ProjectIntegrityTest' --stacktrace
+      - name: Run complete JVM suite including unchanged regression and control
+        run: gradle --no-daemon :app:testDebugUnitTest --stacktrace
+      - name: Require complete JVM evidence
+        run: python3 .github/scripts/check_junit_evidence.py unit app/build/test-results/testDebugUnitTest
       - name: Require both expected tests to have passed
         run: |
           python3 - <<'PY'
