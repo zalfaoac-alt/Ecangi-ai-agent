@@ -254,4 +254,24 @@ class ChatTurnTest {
         assertTrue(text.contains("sourceId abc-1: https://www.insee.fr/x"))
         assertEquals("", ChatTurn.pagesRead(emptyList()))
     }
+
+    // C5 final closure (C): the production reply reads the verdicts of its own turn (AgentAnswer.turn) inside the
+    // owner, and they are gone once the owned turn ends, including when it is cancelled before the reply.
+    @Test fun replyReadsItsOwnTurnsVerdictsAndTheOwnerEndsThem() = kotlinx.coroutines.runBlocking {
+        org.ecangi.agent.iaaa.cite.SemanticSupport.clear()
+        val text = """{"mode":"research","answer":"The report counts 500 units [1].","citations":[{"n":1,"sourceId":"$id","quote":"$quote"}]}"""
+        val records = listOf(readRecord)
+        var turn = ""
+        val status = org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { t ->
+            turn = t
+            org.ecangi.agent.iaaa.cite.assessAllAsStatedNow(text, records)   // the assessment of this turn, in its context
+            ChatTurn.reply(AgentAnswer(text, records, 1, t), AnswerSourceFlow(), { "FAILED:$it" }).cited!!.segments.single().status
+        }
+        assertEquals(CitedAnswerVerifier.Status.SUPPORTED, status)
+        val after = ChatTurn.reply(AgentAnswer(text, records, 1, turn), AnswerSourceFlow(), { "FAILED:$it" }).cited!!.segments.single()
+        assertEquals("support_not_established", after.reason)
+        assertEquals("another turn never sees it", CitedAnswerVerifier.Status.UNVERIFIED,
+            ChatTurn.reply(AgentAnswer(text, records, 1, "other"), AnswerSourceFlow(), { "FAILED:$it" }).cited!!.segments.single().status)
+    }
 }
+

@@ -28,7 +28,11 @@ internal fun CitedAnswerVerifier.QuoteCheck.withAssessment(
  * agrees would. Used by tests of other layers (reply, history, review, telemetry) that predate positive support.
  */
 internal fun assessAllAsStated(text: String, records: List<org.ecangi.agent.iaaa.ToolExecutionRecord>): Int =
-    kotlinx.coroutines.runBlocking {
+    kotlinx.coroutines.runBlocking { assessAllAsStatedNow(text, records) }
+
+/** The same, inside the caller's coroutine (keeps its turn context element). */
+internal suspend fun assessAllAsStatedNow(text: String, records: List<org.ecangi.agent.iaaa.ToolExecutionRecord>): Int =
+    run {
         SemanticJudge.assess(object : org.ecangi.agent.iaaa.LLMProvider {
             override suspend fun complete(messages: org.json.JSONArray, tools: org.json.JSONArray, toolChoice: String): org.ecangi.agent.iaaa.ModelTurn {
                 val prompt = messages.getJSONObject(messages.length() - 1).getString("content")

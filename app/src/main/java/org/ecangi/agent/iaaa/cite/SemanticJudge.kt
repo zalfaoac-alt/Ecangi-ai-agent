@@ -7,6 +7,8 @@ import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.security.MessageDigest
 
 /**
@@ -137,6 +139,8 @@ object SemanticJudge {
             calls++
             val reply = try { primary.complete(messages, JSONArray(), "none").content }
                 catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: break
+            // C: a provider that returns although the turn was cancelled publishes nothing.
+            currentCoroutineContext().ensureActive()
             parse(reply, batch).forEach { (item, v) -> SemanticSupport.remember(scope, item.claim, item.quotes, v) }
         }
         return calls

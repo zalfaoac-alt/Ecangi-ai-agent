@@ -14,8 +14,13 @@ class SemanticSupportTest {
     // stemming / added-words positives now go to the assessment, which may still accept them as paraphrase.
     @Test fun onlyTheSameWordsAreStated() {
         assertTrue(stated("The shipment arrived at Beirut port [1].", "The shipment arrived at Beirut port."))
-        assertTrue("trailing attribution", stated("Exports fell 5% in 2024.", "Exports fell 5% in 2024, customs data show."))
-        assertTrue("French attribution", stated("Les exportations ont baissé en 2024.", "Les exportations ont baissé en 2024, selon les douanes."))
+        // C5 final closure (GPT A): attribution is kept (it changes who asserts it), so these go to the assessment.
+        assertFalse("trailing attribution", stated("Exports fell 5% in 2024.", "Exports fell 5% in 2024, customs data show."))
+        assertFalse("French attribution", stated("Les exportations ont baissé en 2024.", "Les exportations ont baissé en 2024, selon les douanes."))
+        assertTrue("canonical Unicode (NFC)", stated("Le café a ouvert en 2024.", "Le cafe\u0301 a ouvert en 2024."))
+        assertFalse("a question is not an assertion", stated("The port is closed today.", "The port is closed today?"))
+        assertFalse("vocalization is meaning", stated("عَلِمَ الطالب الدرس.", "عُلِّمَ الطالب الدرس."))
+        assertFalse("case is kept", stated("the Port Is Closed.", "The port is closed."))
         assertTrue("Arabic, same words", stated("ارتفعت الصادرات هذا العام.", "ارتفعت الصادرات هذا العام."))
         assertFalse("quote adds words", stated("The shipment arrived at Beirut port.", "The shipment arrived at Beirut port on schedule."))
         assertFalse("stemmed paraphrase", stated("The ministry approved the inspection.", "The ministry has approved inspections of all ports."))

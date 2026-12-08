@@ -20,10 +20,12 @@ class CitedAnswerVerifierTest {
     }
 
     private fun verify(answer: String, citations: List<Citation>, tools: Boolean = true,
-                       mode: Mode = Mode.RESEARCH, calculations: Map<String, List<String>> = emptyMap()) =
+                       mode: Mode = Mode.RESEARCH, receipts: List<ArithmeticReceipts.Receipt> = emptyList()) =
         // C5 Batch 2: these tests check the citation and number layers; the semantic assessment is stated explicitly.
-        CitedAnswerVerifier.verify(mode, tools, answer, citations, check.withAssessment(), calculations.keys,
-            calculations = calculations)
+        CitedAnswerVerifier.verify(mode, tools, answer, citations, check.withAssessment(), receipts = receipts)
+
+    private fun receipt(op: String, a: String, b: String, r: String) =
+        ArithmeticReceipts.Receipt(op, java.math.BigDecimal(a), java.math.BigDecimal(b), java.math.BigDecimal(r))
 
     @Test fun translatedSentenceWithMatchingNumbersIsSupported() {
         val r = verify("يبلغ عدد سكان بيروت الكبرى 2.4 مليون عام 2025 [1].",
@@ -115,25 +117,26 @@ class CitedAnswerVerifierTest {
         assertEquals(listOf(Status.PLAIN, Status.SUPPORTED, Status.UNVERIFIED), r.segments.map { it.status })
     }
 
-    @Test fun arithmeticResultMayAppearWithoutQuote() {
-        // C5 Batch 3 (B): the receipt 2.4 x 2 = 4.8 binds the result to the quoted 2.4 and the count "two".
+    // C5 final closure (GPT B): the former 1-12 exemption accepted "two" in words as the operand 2; removed. A computed
+    // result now counts only when both operands are figures of the cited quote, so this sentence is not supported.
+    @Test fun arithmeticResultNeedsBothOperandsInTheEvidence() {
         val r = verify("That is 4.8 million for two such cities [1].", listOf(Citation(1, sourceA, quoteA)),
-            calculations = mapOf("4.8" to listOf("2.4", "2")))
-        assertEquals(Status.SUPPORTED, r.segments.single().status)
+            receipts = listOf(receipt("multiply", "2.4", "2", "4.8")))
+        assertEquals(Status.UNVERIFIED, r.segments.single().status)
     }
 
     // C5 Batch 3 (GPT B): an arithmetic result does not establish a statement about the world.
     @Test fun aComputedResultIsBoundToItsOperandsAndNeverMakesAWorldFact() {
-        val calc = mapOf("500" to listOf("250", "250"))
-        val world = verify("The port handled 500 containers.", listOf(Citation(1, sourceA, quoteA)), calculations = calc)
+        val calc = listOf(receipt("add", "250", "250", "500"))
+        val world = verify("The port handled 500 containers.", listOf(Citation(1, sourceA, quoteA)), receipts = calc)
         assertEquals(Status.UNVERIFIED, world.segments.single().status)
-        val cited = verify("The port handled 500 containers [1].", listOf(Citation(1, sourceA, quoteA)), calculations = calc)
+        val cited = verify("The port handled 500 containers [1].", listOf(Citation(1, sourceA, quoteA)), receipts = calc)
         assertEquals("operands not in the quote", Status.UNVERIFIED, cited.segments.single().status)
-        val shown = verify("250 + 250 = 500.", listOf(Citation(1, sourceA, quoteA)), calculations = calc)
+        val shown = verify("250 + 250 = 500.", listOf(Citation(1, sourceA, quoteA)), receipts = calc)
         assertEquals("a shown calculation is derived", Status.DERIVED, shown.segments.single().status)
         assertEquals("calculation", shown.segments.single().reason)
         val noReceipt = CitedAnswerVerifier.verify(Mode.RESEARCH, true, "The port handled 500 containers.",
-            listOf(Citation(1, sourceA, quoteA)), check.withAssessment(), setOf("500"))
+            listOf(Citation(1, sourceA, quoteA)), check.withAssessment(), setOf("500"))   // computedNumbers alone
         assertEquals("a result without a receipt binds nothing", Status.UNVERIFIED, noReceipt.segments.single().status)
     }
 

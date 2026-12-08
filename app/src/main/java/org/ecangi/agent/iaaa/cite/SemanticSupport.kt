@@ -56,29 +56,29 @@ object SemanticSupport {
     internal fun words(text: String): List<String> =
         WORDS.findAll(normal(text)).map { it.value }.filter { it.length >= 3 }.toList()
 
-    /** A trailing attribution clause adds no fact of its own ("…, customs data show." / "…, selon les douanes."). */
-    private val ATTRIBUTION = Regex("^(?:according to [\\p{L}\\s'’.-]{1,40}|selon [\\p{L}\\s'’.-]{1,40}|" +
-        "d['’]après [\\p{L}\\s'’.-]{1,40}|(?:وفق|وفقا|بحسب|حسب) [\\p{L}\\s]{1,40}|" +
-        "(?:(?:the|les?|la|des) )?[\\p{L}'’.-]+(?: [\\p{L}'’.-]+)? (?:said|says|show|shows|showed|reported|reports|noted|found|finds|stated|states|announced|" +
-        "indique|indiquent|a indiqué|ont indiqué|a déclaré|ont déclaré)|(?:قال|قالت|أفاد|افاد|ذكر|ذكرت|اعلن|أعلن) [\\p{L}]+(?: [\\p{L}]+)?)$")
+    /**
+     * Conservative evidence form (C5 final closure, A): canonical Unicode (NFC) after citation markers are removed, with
+     * only layout normalized (runs of white space, the space a removed marker leaves before punctuation, one final
+     * full stop). Case, diacritics and vocalization, punctuation, signs, word order and every word are kept. This is
+     * separate from [normal] / [tokens], the approximate form used only to find related or conflicting wording.
+     */
+    private fun evidenceForm(s: String): String =
+        Normalizer.normalize(CitedAnswerVerifier.stripMarkers(s), Normalizer.Form.NFC)
+            .replace(Regex("\\s+"), " ").replace(Regex(" ([.,;:!?؟،])"), "$1").trim()
+            .let { if (it.endsWith(".") && !it.endsWith("..")) it.dropLast(1).trimEnd() else it }
+
+    private fun question(s: String) = s.endsWith("?") || s.endsWith("؟")
 
     /**
-     * Literal support (C5 Batch 3, conservative fast path): [claim] says, word for word, the same as one quoted sentence,
-     * or as that sentence before a trailing attribution clause ("…, customs data show."). Every word counts: no word is
-     * skipped as minor, none is stemmed and the quote may add nothing else, so roles, voice ("paid" / "was paid by"),
-     * connectives ("and" / "or"), quantifiers ("some"), tense ("is" / "was"), modality and conditions are never lost.
-     * Anything else (paraphrase, translation, summary) goes to the assessment. Unspaced scripts are never decided here.
+     * Literal support: [claim] is, in its evidence form, the same text as one quoted sentence. A question never
+     * establishes an assertion, an attribution is never dropped, and any other difference (paraphrase, translation,
+     * a dropped condition or source) is left to the assessment. Unspaced scripts are never decided here.
      */
     fun literallyStated(claim: String, quotes: List<String>): Boolean {
         if (CJK.containsMatchIn(claim)) return false
-        val said = tokens(claim)
-        if (said.size < 2) return false
-        return quotes.flatMap { SentenceSplitter.split(it) }.any { sentence ->
-            if (tokens(sentence) == said) return@any true
-            val text = normal(sentence).trimEnd('.', '!', '؟', '?', ' ')
-            val comma = maxOf(text.lastIndexOf(','), text.lastIndexOf('،'))
-            comma > 0 && tokens(text.substring(0, comma)) == said && ATTRIBUTION.containsMatchIn(text.substring(comma + 1).trim())
-        }
+        val c = evidenceForm(claim)
+        if (question(c) || c.split(' ').count { w -> w.any(Char::isLetterOrDigit) } < 2) return false
+        return quotes.flatMap { SentenceSplitter.split(it) }.any { q -> evidenceForm(q).let { !question(it) && it == c } }
     }
 
     // ---- assessment verdicts, per turn scope, kept for the reply built after the assessment (memory only, hashed keys;
@@ -112,13 +112,28 @@ object SemanticSupport {
 
     fun remember(scope: String, claim: String, quotes: List<String>, v: Verdict) {
         synchronized(verdicts) {
+            if (scope.substringBefore(':') in ended) return   // a finished turn never receives a late verdict
             val m = verdicts.getOrPut(scope) { LinkedHashMap() }
             if (m.size < MAX) m[key(claim, quotes)] = v
         }
     }
 
-    /** Ends a turn: its verdicts are dropped. */
-    fun forget(turnId: String) { synchronized(verdicts) { verdicts.keys.removeAll { it.startsWith("$turnId:") } } }
+    /** Recently ended turns (bounded): a verdict arriving after its turn ended is discarded. */
+    private val ended = object : LinkedHashSet<String>() {}
+    private const val ENDED = 256
 
-    internal fun clear() { synchronized(verdicts) { verdicts.clear() } }
+    /** Ends a turn (C5 final closure, C): its verdicts are dropped and later ones refused. Not suspending; idempotent. */
+    fun forget(turnId: String) {
+        if (turnId.isEmpty()) return
+        synchronized(verdicts) {
+            verdicts.keys.removeAll { it.startsWith("$turnId:") }
+            ended.add(turnId)
+            if (ended.size > ENDED) ended.remove(ended.first())
+        }
+    }
+
+    /** Number of turns holding verdicts (lifecycle tests). */
+    internal fun liveScopes(): Int = synchronized(verdicts) { verdicts.size }
+
+    internal fun clear() { synchronized(verdicts) { verdicts.clear(); ended.clear() } }
 }

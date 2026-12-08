@@ -65,8 +65,8 @@ class HeldOutSemanticFixturesTest {
             .filter { (_, s) -> s.status != Status.SUPPORTED && s.reason != "support_not_established" }
         assertEquals("vetoed positives: ${vetoed.map { it.first.claim + " -> " + it.second.reason }}", 0, vetoed.size)
         val decided = cases.filter { it.positive }.count { verify(it).status == Status.SUPPORTED }
-        // C5 Batch 3 (GPT A): the fast path is now word-for-word only, so only the restatement before an attribution
-        // ("…, the ministry said") is decided without a model; every other positive goes to the assessment.
-        assertTrue("the word-for-word restatement is decided without a model", decided >= 1)
+        // C5 final closure (GPT A): the fast path accepts only the identical sentence (attribution kept), and no held-out
+        // positive is identical to its quote, so every one goes to the assessment; none is vetoed (asserted above).
+        assertEquals("no held-out positive is word for word", 0, decided)
     }
 }

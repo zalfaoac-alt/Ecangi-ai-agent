@@ -263,8 +263,8 @@ class EagleOverlay(private val context: Context) {
             val text = EnableService.reply(command, voice = true, channel = "overlay") ?: try {
                 val memory = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
                 val previous = withContext(Dispatchers.IO) { VoiceCommandLog.recent(context.applicationContext) }
-                val answer = withContext(Dispatchers.IO) { ChatTurn.run(context.applicationContext, memory, DenyAllAuthorizations(), command, previous) }
-                ChatTurn.reply(answer, AnswerSourceFlow(), { code -> "تعذّر الرد ($code)" }, question = command).message.content
+                org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn -> ChatTurn.reply(withContext(Dispatchers.IO) { ChatTurn.run(context.applicationContext, memory, DenyAllAuthorizations(), command, previous, turn) },
+                    AnswerSourceFlow(), { code -> "تعذّر الرد ($code)" }, question = command).message.content }   // C5: verdicts owned run..reply
             } catch (e: CancellationException) { if (!alive) return@launch; "تم إيقاف Eagle." }
             catch (e: Exception) { ChatErrorText.forError(e, command) }
             withContext(Dispatchers.IO) { VoiceCommandLog.save(context.applicationContext, command, text) }

@@ -14,7 +14,7 @@ object ChatAnswerAssembler {
         toolsUsed: Boolean,
         quoteCheck: CitedAnswerVerifier.QuoteCheck,
         computedNumbers: Set<String> = emptySet(),
-        calculations: Map<String, List<String>> = emptyMap()
+        receipts: List<ArithmeticReceipts.Receipt> = emptyList()
     ): Outcome {
         val text = raw.trim()
         if (text.isEmpty()) return Outcome.Failed("empty_response")
@@ -22,12 +22,12 @@ object ChatAnswerAssembler {
         return when (val parsed = AnswerEnvelopeParser.parse(text)) {
             is AnswerEnvelopeParser.Parsed.Ok -> Outcome.Verified(CitedAnswerVerifier.verify(
                 parsed.envelope.mode, toolsUsed, parsed.envelope.answer, parsed.envelope.citations,
-                quoteCheck, computedNumbers, calculations = calculations))
+                quoteCheck, computedNumbers, receipts = receipts))
             is AnswerEnvelopeParser.Parsed.Invalid ->
                 if (AnswerEnvelopeParser.looksLikeEnvelope(text)) Outcome.Failed(parsed.reason)
                 // Plain prose: shown like any assistant reply; research rules still flag uncited numbers.
                 else Outcome.Verified(CitedAnswerVerifier.verify(
-                    CitedAnswerVerifier.Mode.CHAT, toolsUsed, text, emptyList(), quoteCheck, computedNumbers, calculations = calculations))
+                    CitedAnswerVerifier.Mode.CHAT, toolsUsed, text, emptyList(), quoteCheck, computedNumbers, receipts = receipts))
         }
     }
 }

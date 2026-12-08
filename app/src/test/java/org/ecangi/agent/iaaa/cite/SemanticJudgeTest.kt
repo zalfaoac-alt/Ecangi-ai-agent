@@ -99,7 +99,12 @@ class SemanticJudgeTest {
         assertEquals(0, SemanticJudge.assess(judge, chat, emptyList()))
         val literal = envelope("Exports fell 5 % in 2024 [1].", "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
         assertEquals(1, SemanticJudge.assess(Script { """{"items":[{"i":1,"verdict":"supported"}]}""" }, literal, records))
-        val french = envelope("Les exportations ont baissé de 5 % en 2024 [1].", "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
+        // C5 final closure (GPT A): an attribution ("…, selon les douanes") is never dropped by the fast path, so only
+        // the identical sentence is decided without the model; the attributed one is assessed.
+        val attributed = envelope("Les exportations ont baissé de 5 % en 2024 [1].", "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
+        assertEquals(1, SemanticJudge.assess(Script { """{"items":[{"i":1,"verdict":"supported"}]}""" }, attributed, records))
+        SemanticSupport.clear()
+        val french = envelope("Les exportations ont baissé de 5 % en 2024, selon les douanes [1].", "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
         assertEquals("same wording: decided without the model", 0, SemanticJudge.assess(judge, french, records))
         assertEquals("lexical", segments(french).single().basis)
         assertNull(segments(french).single().reason)

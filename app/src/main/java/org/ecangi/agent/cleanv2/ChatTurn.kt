@@ -70,14 +70,14 @@ object ChatTurn {
     /** One request; the owner's floating Stop cancels it wherever it is. */
     suspend fun run(
         context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String,
-        previous: List<ChatMessage>, prepare: suspend () -> String = { prompt }
+        previous: List<ChatMessage>, turn: String = org.ecangi.agent.iaaa.cite.AssessmentTurns.newId(),
+        prepare: suspend () -> String = { prompt }
     ): AgentAnswer {
         ScreenPolicy.attach(context)
         return ScreenPolicy.stoppable {
             val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(
                 ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty())
             val ownerScope = if (approvals is SessionToolApproval) owner + org.ecangi.agent.iaaa.photos.PhotoVisionApproval(approvals) else owner
-            val turn = java.util.UUID.randomUUID().toString()   // C5 Batch 3 (C): verdicts of this turn only
             kotlinx.coroutines.withContext(ownerScope + org.ecangi.agent.iaaa.cite.SemanticSupport.turnElement(turn)) {
                 val prepared = prepare()
                 runTurn(context, memory, approvals, prepared, previous).copy(turn = turn).also {

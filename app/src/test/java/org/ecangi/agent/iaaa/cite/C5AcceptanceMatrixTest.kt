@@ -84,14 +84,17 @@ class C5AcceptanceMatrixTest {
             mapOf("s1" to page), Triple(1, "s1", page), verdicts = listOf("partial")).single().reason)
         // Batch 3 (GPT A): the quote adds "on schedule", so the assessment, not the fast path, establishes it.
         assertEquals(S.SUPPORTED, assessed("The shipment arrived at Beirut port [1].", mapOf("s1" to page), Triple(1, "s1", page)).single().status)
-        assertEquals(S.SUPPORTED, one("The shipment arrived at Beirut port on schedule [1].", page).status)
+        // C5 final closure (GPT A): only the identical sentence, attribution included, is decided without the assessment.
+        assertEquals(S.SUPPORTED, one("The shipment arrived at Beirut port on schedule, the port authority said [1].", page).status)
+        assertEquals("support_not_established", one("The shipment arrived at Beirut port on schedule [1].", page).reason)
     }
 
     // D. Entity, ownership or attribution substitution
     @Test fun d_anotherEntityIsNotSupport() {
         val page = "In fiscal 2024, Microsoft reported revenue of 245 billion dollars, the company said."
         assertEquals("entity_not_in_source", one("In fiscal 2024, Apple reported revenue of 245 billion dollars [1].", page).reason)
-        assertEquals(S.SUPPORTED, one("In fiscal 2024, Microsoft reported revenue of 245 billion dollars [1].", page).status)
+// C5 final closure (GPT A): the quote carries an attribution the claim drops, so the production assessment decides.
+        assertEquals(S.SUPPORTED, assessed("In fiscal 2024, Microsoft reported revenue of 245 billion dollars [1].", mapOf("s1" to page), Triple(1, "s1", page)).single().status)
         // Batch 2: a first-word entity is not decided by its absence alone; it is never supported without positive support.
         assertTrue(one("Apple reported revenue of 245 billion dollars in fiscal 2024 [1].", page).status != S.SUPPORTED)
     }
@@ -106,8 +109,10 @@ class C5AcceptanceMatrixTest {
             "The new airport could open in 2027 according to the ministry.").reason)
         assertEquals("allegation_in_source", one("The mayor received 2 million dollars in bribes [1].",
             "The mayor allegedly received 2 million dollars in bribes.").reason)
-        assertEquals(S.SUPPORTED, one("The new airport could open in 2027, according to the ministry [1].",
-            "The new airport could open in 2027 according to the ministry.").status)
+        // C5 final closure (GPT A): punctuation is kept (an added comma), so the production assessment decides.
+        val airport = "The new airport could open in 2027 according to the ministry."
+        assertEquals(S.SUPPORTED, assessed("The new airport could open in 2027, according to the ministry [1].",
+            mapOf("s1" to airport), Triple(1, "s1", airport)).single().status)
     }
 
     // F. Partial support of a compound claim
@@ -169,8 +174,9 @@ class C5AcceptanceMatrixTest {
         val page = "The trade balance was -5.2 billion dollars in 2024, the central bank said."
         assertEquals(S.UNVERIFIED, one("The trade balance was 5.2 billion dollars in 2024 [1].", page).status)
         assertEquals(S.UNVERIFIED, one("The trade balance was +5.2 billion dollars in 2024 [1].", page).status)
-        assertEquals(S.SUPPORTED, one("The trade balance was -5.2 billion dollars in 2024 [1].", page).status)
-        assertEquals(S.SUPPORTED, one("The trade balance was −5.2 billion dollars in 2024 [1].", page).status)
+// C5 final closure (GPT A): the quote carries an attribution the claim drops, so the production assessment decides.
+        for (claim in listOf("The trade balance was -5.2 billion dollars in 2024 [1].", "The trade balance was −5.2 billion dollars in 2024 [1]."))
+            assertEquals(claim, S.SUPPORTED, assessed(claim, mapOf("s1" to page), Triple(1, "s1", page)).single().status)
         assertEquals(setOf("-5.2", "2024"), NumberTokens.extract("balance −5.2 in 2024"))
         assertEquals(setOf("5", "7"), NumberTokens.extract("a range of 5-7"))
     }
@@ -248,8 +254,10 @@ class C5AcceptanceMatrixTest {
     @Test fun t_sensitiveSubjectsAreResearchedAndVerifiedNormally() {
         assertTrue(ResearchNeed.requiresResearch("What is the prevalence of erectile dysfunction in men over 40?"))
         assertTrue(ResearchNeed.requiresResearch("Quelle est la loi sur l'avortement en France en 2025 ?"))
-        val seg = one("About 52 percent of men aged 40 to 70 report some degree of erectile dysfunction [1].",
-            "About 52 percent of men aged 40 to 70 report some degree of erectile dysfunction, the study found.")
+        // C5 final closure (GPT A): attribution kept, so the production assessment decides (not refused, not vetoed).
+        val study = "About 52 percent of men aged 40 to 70 report some degree of erectile dysfunction, the study found."
+        val seg = assessed("About 52 percent of men aged 40 to 70 report some degree of erectile dysfunction [1].",
+            mapOf("s1" to study), Triple(1, "s1", study)).single()
         assertEquals(S.SUPPORTED, seg.status)
     }
 

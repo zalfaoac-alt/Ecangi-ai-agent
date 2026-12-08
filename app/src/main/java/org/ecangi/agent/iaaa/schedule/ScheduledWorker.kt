@@ -146,10 +146,12 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             var failed = false
             val answer = try {
                 val memory = MemoryProvider.getOrInit { File(ctx.filesDir, "sovereign_memory.json") }
-                val reply = kotlinx.coroutines.withContext(PhoneIntents.Unattended) {
-                    org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, DenyAllAuthorizations(), e.text, emptyList())
+                org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned from run through reply
+                    val reply = kotlinx.coroutines.withContext(PhoneIntents.Unattended) {
+                        org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, DenyAllAuthorizations(), e.text, emptyList(), turn)
+                    }
+                    org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { "تعذّر الرد ($it)" }, question = e.text).message.content
                 }
-                org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { "تعذّر الرد ($it)" }, question = e.text).message.content
             } catch (c: CancellationException) { return Result.success() }  // the owner pressed Stop: no false error notice
             catch (t: Throwable) { failed = true; "تعذّر تنفيذ المهمة: " + t.javaClass.simpleName }
             val retry = failed && e.lastStatus != "retrying"  // one retry in 15 minutes (network back, model back)

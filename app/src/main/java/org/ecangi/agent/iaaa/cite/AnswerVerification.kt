@@ -19,12 +19,8 @@ internal object AnswerVerification {
             .mapNotNull { runCatching { JSONObject(it.output).get("result").toString() }.getOrNull() }
             .toSet()
         val scope = SemanticJudge.scopeOf(records, turn)
-        // C5 Batch 3 (B): arithmetic receipts (result -> operands) from this turn's arithmetic tool.
-        val calculations = records.filter { it.name == "arithmetic" && it.success }.mapNotNull { r ->
-            runCatching { JSONObject(r.output) }.getOrNull()?.takeIf { it.has("a") && it.has("b") }?.let { o ->
-                o.get("result").toString() to listOf(o.get("a").toString(), o.get("b").toString())
-            }
-        }.toMap()
+        // C5 final closure (B): every complete, consistent receipt of this turn's calculator, in order.
+        val receipts = records.filter { it.name == "arithmetic" && it.success }.mapNotNull { ArithmeticReceipts.parse(it.output) }
         val checker = SourceSupportChecker()
         // C5.6: the dates a page declares for itself (read_web_page "page"), by sourceId; self-declared, not proof.
         val declared = records.filter { it.success && it.name == "read_web_page" }.mapNotNull { r ->
@@ -70,6 +66,6 @@ internal object AnswerVerification {
         }
         return if (text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER)
             ChatAnswerAssembler.Outcome.Legacy(text)
-        else ChatAnswerAssembler.assemble(text, toolsUsed, quoteCheck, computed, calculations)
+        else ChatAnswerAssembler.assemble(text, toolsUsed, quoteCheck, computed, receipts)
     }
 }
