@@ -1,0 +1,8 @@
+# D2-AUD-01 Android addendum — operation actually executed
+Pinned original candidate `f32dd86bfdb11d31b1b7ac604bed8779685e4a62` and its original JVM evidence remain intact.
+
+A test-only child `8d22ae285fa362a810928d782640b550d6c51be5` [run 48118283957](https://github.com/zalfaoac-alt/Ecangi-ai-agent/actions/runs/48118283957) exercised the real Android panel, persisted task, and native arithmetic tool using identical owner and plan labels “Multiply 17 by 21” but actual operation **addition**. Both original JUnit archives reproduced the expected RED after the raw result 38 was visible: the UI lacked `17 + 21 = 38`. API 35 screenshot shows the model title and raw receipt without operation; API 34 failure screenshot was obscured by a Pixel Launcher ANR dialog, so use its original semantics/JUnit rather than treating its screenshot as visual proof. API34 artifact 16193912605; API35 16192758815; both archive digests, CRC and exact identities matched.
+
+The result panel now presents the persisted dispatched operands and operation with the verified receipt value. It does not take the operation from the model title, does not give unknown attempts a verified row, does not replace the raw evidence and does not auto-confirm the owner's goal. The presentation revalidates the receipt. If the receipt includes the C5-style invocation identity, every identity field must match the persisted dispatch before rendering the equation. This is a presentation compatibility check, not a branch integration or a general precision acceptance claim.
+
+No D1/D5/C5 production branch change, APK publication, merge, or release. Final Android proof must come from the exact candidate on both APIs and be reviewed independently.

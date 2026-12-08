@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -272,6 +273,9 @@ fun LongTasksDialog(onClose: () -> Unit) {
                                 val status = if (step.verified == true) "نتيجة متحقّق منها"
                                     else "مخرجات الأداة، لا تثبت اكتمال الخطوة"
                                 Text("${step.title} · $status", style = MaterialTheme.typography.labelMedium)
+                                verifiedArithmeticEquation(step)?.let { equation ->
+                                    Text(equation, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr))
+                                }
                                 Text(step.output, style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.testTag("eagle-long-task-receipt"))
                             }
