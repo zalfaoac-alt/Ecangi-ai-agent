@@ -22,6 +22,11 @@ jobs:
           python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
           mkdir -p d2-evidence
           printf '%s\n' "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > d2-evidence/identity.txt
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          install -m 0644 .github/scripts/d2-gradle-repository-mirror.init.gradle "$init_dir/eagle-d2-mirror.gradle"
+          sha256sum .github/scripts/d2-gradle-repository-mirror.init.gradle > d2-evidence/gradle-mirror-init-sha256.txt
+          python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
           echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: Run JVM tests and verify D2 regressions executed
         run: |
@@ -223,6 +228,11 @@ jobs:
           python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
           mkdir -p d2-android-evidence
           printf '%s\n' "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > d2-android-evidence/identity.txt
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          install -m 0644 .github/scripts/d2-gradle-repository-mirror.init.gradle "$init_dir/eagle-d2-mirror.gradle"
+          sha256sum .github/scripts/d2-gradle-repository-mirror.init.gradle > d2-android-evidence/gradle-mirror-init-sha256.txt
+          python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
           echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: Grant emulator acceleration
         run: |
@@ -305,6 +315,11 @@ jobs:
           python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
           mkdir -p d2-android-evidence
           printf '%s\n' "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > d2-android-evidence/identity.txt
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          install -m 0644 .github/scripts/d2-gradle-repository-mirror.init.gradle "$init_dir/eagle-d2-mirror.gradle"
+          sha256sum .github/scripts/d2-gradle-repository-mirror.init.gradle > d2-android-evidence/gradle-mirror-init-sha256.txt
+          python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
           echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: Grant emulator acceleration
         run: |
