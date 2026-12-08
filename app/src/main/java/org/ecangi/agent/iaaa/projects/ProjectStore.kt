@@ -116,9 +116,18 @@ class ProjectStore(private val file: File) {
     }
 
     private fun read(): List<Project> {
-        var out = emptyList<Project>()
-        SecureJson.read(file) { t -> val a = JSONArray(t); out = (0 until a.length()).mapNotNull { runCatching { decode(a.getJSONObject(it)) }.getOrNull() } }
-        return out
+        var collection: JSONArray? = null
+        SecureJson.read(file) { collection = JSONArray(it) }
+        val rows = collection ?: return emptyList()
+        // Decode outside SecureJson's recovery callback: a malformed project is not a missing project,
+        // and must not trigger fallback to an older snapshot or a rewrite of only the readable rows.
+        return (0 until rows.length()).map { index ->
+            try {
+                decode(rows.getJSONObject(index))
+            } catch (e: Exception) {
+                throw SecureJson.Damaged("A project record cannot be read; project access refused to preserve data", e)
+            }
+        }
     }
 
     private fun write(list: List<Project>) = SecureJson.write(file, JSONArray().apply { list.forEach { put(encode(it)) } }.toString())
