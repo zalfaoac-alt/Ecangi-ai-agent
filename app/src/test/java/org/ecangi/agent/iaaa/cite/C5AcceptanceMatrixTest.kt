@@ -220,7 +220,8 @@ class C5AcceptanceMatrixTest {
     @Test fun p_labelledInferenceStaysAndIsNotDocumented() {
         val segs = assessed("Exports fell 5% in 2024 [1]. Inference: weaker demand in Europe is a likely cause.",
             mapOf("s1" to "Exports fell 5% in 2024, customs data show."), Triple(1, "s1", "Exports fell 5% in 2024, customs data show."),
-            verdicts = listOf("analysis"))
+            // C5 final closure (GPT A): the attributed quote is no longer literal, so the judge assesses both items.
+            verdicts = listOf("supported", "analysis"))
         assertEquals(S.SUPPORTED, segs[0].status)
         assertEquals(S.PLAIN, segs[1].status)   // shown as written, never marked supported
     }
