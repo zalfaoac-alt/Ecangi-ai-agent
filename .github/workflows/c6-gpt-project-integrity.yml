@@ -1,0 +1,53 @@
+name: C6 GPT project integrity evidence (JVM only)
+on:
+  push:
+    branches: ["fix/c6-gpt-project-integrity"]
+permissions:
+  contents: read
+jobs:
+  project-integrity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: true
+      - name: Record identity and configure existing CI mirror
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p c6-evidence ~/.gradle/init.d
+          printf '%s\n' "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > c6-evidence/identity.txt
+          printf '%s\n' \
+            "def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
+            "def first = { repos -> def r = repos.maven { name = 'GoogleCentralMirror'; url = mirror }; repos.remove(r); repos.add(0, r) }" \
+            "beforeSettings { s -> first(s.pluginManagement.repositories) }" \
+            "settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }" \
+            > ~/.gradle/init.d/central-mirror.gradle
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Run focused regression and positive control
+        run: gradle --no-daemon :app:testDebugUnitTest --tests 'org.ecangi.agent.iaaa.projects.C6ProjectIntegrityTest' --stacktrace
+      - name: Require both expected tests to have passed
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as E
+          p = Path('app/build/test-results/testDebugUnitTest/TEST-org.ecangi.agent.iaaa.projects.C6ProjectIntegrityTest.xml')
+          cases = list(E.parse(p).iter('testcase'))
+          assert len(cases) == 2
+          assert {t.attrib['name'] for t in cases} == {'malformedProjectCannotBeSilentlyDiscardedByAnUpdate', 'aValidProjectCollectionStillAcceptsAndPersistsUpdates'}
+          assert all(not {'failure','error','skipped'}.intersection(c.tag for c in t) for t in cases)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c6-project-integrity-junit
+          if-no-files-found: error
+          path: |
+            c6-evidence/
+            app/build/test-results/testDebugUnitTest/TEST-*.xml
