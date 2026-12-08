@@ -58,6 +58,13 @@ jobs:
                          "newApprovalOfLaterChangeDoesNotProveEarlierStep",
                          "aReadInTheSamePlanStillRunsAfterAnUnverifiedStep",
                          "verifiedPrerequisiteAndExplicitApprovalStillAllowConsequentialStep"}, dep
+          w = p.with_name("TEST-org.ecangi.agent.iaaa.execution.D2MissingDispatchEvidenceTest.xml")
+          witness = {t.attrib["name"] for t in E.parse(w).iter("testcase")
+                     if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
+          assert witness == {"losingAllLedgerCopiesCannotReplayAnOlderApprovedSnapshot",
+                             "legacyLedgerKeepsItsMarksWhenInitializationWitnessIsAdded",
+                             "crashBetweenWitnessAndLedgerCannotMakeTheNextDispatchLookNew",
+                             "fullLedgerNeverEvictsExistingProtectionForANewDispatch"}, witness
           PY
       - uses: actions/upload-artifact@v4
         if: always()
