@@ -46,6 +46,11 @@ jobs:
               "aCorrectResultFromTheRealToolRemainsVerified",
               "verificationRequiresOperandsAndAFiniteNumericalReceipt",
           }, names
+          g = p.with_name("TEST-org.ecangi.agent.iaaa.execution.D2OriginalGoalReceiptTest.xml")
+          goals = {t.attrib["name"] for t in E.parse(g).iter("testcase")
+                   if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
+          assert goals == {"correctReceiptForTheWrongPlanStillRequiresOwnerReview",
+                           "largerGoalIsNotAutomaticallyDoneEvenWithAValidWrongPlanReceipt"}, goals
           PY
       - uses: actions/upload-artifact@v4
         if: always()

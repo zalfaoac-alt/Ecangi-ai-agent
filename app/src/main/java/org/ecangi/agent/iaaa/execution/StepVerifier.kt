@@ -172,5 +172,13 @@ object StepVerifier {
                 ExecutionStore.StepState.OUTCOME_UNKNOWN -> " (انقطع أثناء التنفيذ: تحقّق إن حصل)"; else -> "" }
             appendLine("$mark ${i + 1}. ${s.title}$note")
         }
+        if (task.goalId.isBlank() && allDone(task)) {
+            appendLine(when {
+                task.resultConfirmed && task.ownerText.isNotBlank() -> "أكّد المالك تحقق الهدف الأصلي."
+                task.resultConfirmed -> "أكّد المالك النتيجة المعروضة."
+                task.ownerText.isBlank() -> "الطلب الأصلي غير متاح؛ نتائج الخطوات لا تثبت تحققه."
+                else -> "نتائج الخطوات لا تثبت تحقق الهدف الأصلي؛ تأكيد المالك مطلوب."
+            })
+        }
     }.trim()
 }

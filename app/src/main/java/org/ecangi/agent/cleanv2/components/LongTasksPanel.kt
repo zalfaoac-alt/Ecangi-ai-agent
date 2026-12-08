@@ -277,7 +277,10 @@ fun LongTasksDialog(onClose: () -> Unit) {
                             }
                         }
                         t.audit.lastOrNull()?.detail?.takeIf { it.isNotBlank() }?.let { Text("آخر حدث: $it", style = MaterialTheme.typography.bodySmall) }
-                        Row { longTaskActions(t.state, t.state == State.COMPLETED && !StepVerifier.allVerified(t) && !t.resultConfirmed).forEach { a -> TextButton(enabled = !busy && !readIssue, onClick = { act(t, a) }) { Text(a.label) } } }
+                        val canConfirm = TaskRunner.canConfirmShownResult(t)
+                        if (canConfirm && t.goalId.isBlank() && t.ownerText.isNotBlank() && t.ownerText != t.goal)
+                            Text("الطلب الأصلي: ${t.ownerText}", style = MaterialTheme.typography.bodySmall)
+                        Row { longTaskActions(t.state, canConfirm).forEach { a -> TextButton(enabled = !busy && !readIssue, onClick = { act(t, a) }) { Text(a.label) } } }
                     }
                 }
             }

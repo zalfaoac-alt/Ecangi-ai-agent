@@ -189,11 +189,16 @@ object TaskRunner {
             })
     } != null
 
-    /** Manual result confirmation can only acknowledge the exact terminal report shown on the card. */
+    /** For standalone tasks, validating every step does not validate the owner's original goal. */
+    fun canConfirmShownResult(task: ExecutionStore.Task): Boolean =
+        task.state == State.COMPLETED && StepVerifier.allDone(task) && !task.resultConfirmed &&
+            (!StepVerifier.allVerified(task) || (task.goalId.isBlank() && task.ownerText.isNotBlank()))
+
+    /** Manual confirmation can only acknowledge the exact terminal result shown on the card. */
     fun confirmShownResult(store: ExecutionStore, shown: ExecutionStore.Task): Boolean =
-        store.note(shown.id, "result confirmed by the owner", guard = {
-            it == shown && it.state == State.COMPLETED && StepVerifier.allDone(it) && !StepVerifier.allVerified(it) && !it.resultConfirmed
-        }) { it.copy(resultConfirmed = true) } != null
+        store.note(shown.id, "result confirmed by the owner", guard = { it == shown && canConfirmShownResult(it) }) {
+            it.copy(resultConfirmed = true).let { confirmed -> confirmed.copy(report = StepVerifier.report(confirmed)) }
+        } != null
 
     /**
      * He approved what he was shown: a reversible step approves the task's reversible steps (once per task); any
