@@ -104,10 +104,15 @@ class ProjectStore(private val file: File) {
     }
 
     /** An action moves forward only: PLANNED → EXECUTED → VERIFIED (or CANCELLED); "discussed" never counts as done. */
-    fun markAction(id: String, entryId: String, state: ActionState, now: Long = System.currentTimeMillis()): Project? {
-        val e = all().firstOrNull { it.id == id }?.entries?.firstOrNull { it.id == entryId && it.kind == "action" } ?: return null
-        if (state.ordinal <= e.state.ordinal) return null   // unknown, unchanged or backwards: nothing done
-        return change(id) { p -> p.copy(entries = p.entries.map { if (it.id == entryId) it.copy(state = state) else it }, updated = now) }
+    fun markAction(id: String, entryId: String, state: ActionState, now: Long = System.currentTimeMillis()): Project? = synchronized(LOCK) {
+        // Validate and commit against the same snapshot under the shared store lock.
+        val list = read()
+        val p = list.firstOrNull { it.id == id } ?: return@synchronized null
+        val e = p.entries.firstOrNull { it.id == entryId && it.kind == "action" } ?: return@synchronized null
+        if (state.ordinal <= e.state.ordinal) return@synchronized null
+        val changed = p.copy(entries = p.entries.map { if (it.id == entryId) it.copy(state = state) else it }, updated = now)
+        write(list.map { if (it.id == id) changed else it })
+        changed
     }
 
     private fun change(id: String, edit: (Project) -> Project): Project? = synchronized(LOCK) {

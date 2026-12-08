@@ -45,6 +45,17 @@ jobs:
           assert {t.attrib['name'] for t in cases} == {'malformedProjectCannotBeSilentlyDiscardedByAnUpdate', 'aValidProjectCollectionStillAcceptsAndPersistsUpdates'}
           assert all(not {'failure','error','skipped'}.intersection(c.tag for c in t) for t in cases)
           PY
+      - name: Require both concurrency regressions to pass without skips
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as E
+          p = Path('app/build/test-results/testDebugUnitTest/TEST-org.ecangi.agent.iaaa.projects.C6ProjectConcurrencyTest.xml')
+          cases = list(E.parse(p).iter('testcase'))
+          assert len(cases) == 2
+          assert {t.attrib['name'] for t in cases} == {'simultaneousIdenticalTransitionsCanSucceedOnlyOnce', 'competingExecutedAndVerifiedTransitionsNeverLeaveAnOlderState'}
+          assert all(not {'failure','error','skipped'}.intersection(c.tag for c in t) for t in cases)
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
