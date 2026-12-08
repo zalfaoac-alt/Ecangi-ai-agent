@@ -50,7 +50,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           disk-size: 4096M
-          script: bash .github/scripts/d2-schedule-android.sh
+          script: bash .github/scripts/d2-schedule-android.sh && bash .github/scripts/d2-schedule-reboot.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
