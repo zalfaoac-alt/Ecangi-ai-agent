@@ -16,14 +16,23 @@ internal object DocumentChecks {
         require(file.length() in 1..20L * 1024 * 1024) { "ملف فارغ أو يتجاوز 20 ميغابايت" }
         return when (request.format) {
             DocumentFormat.CSV -> {
-                val rows = csvRows(file.readText())
+                val bytes = file.readBytes()
+                val rows = csvRows(bytes.toString(Charsets.UTF_8))
                 require(rows == request.table!!.allRows.size) { "عدد صفوف CSV لا يطابق الطلب" }
+                require(bytes.contentEquals(TextDocuments.content(request).toByteArray(Charsets.UTF_8))) {
+                    "محتوى CSV لا يطابق الطلب"
+                }
                 listOf("CSV: $rows rows")
             }
             DocumentFormat.JSON -> {
-                val parsed = JSONObject(file.readText())
+                val bytes = file.readBytes()
+                val parsed = JSONObject(bytes.toString(Charsets.UTF_8))
                 require(parsed.getString("title") == request.title && parsed.getJSONObject("content").has("blocks")) {
                     "محتوى JSON غير مكتمل"
+                }
+                // This verifies our own newly authored canonical output, not arbitrary imported JSON.
+                require(bytes.contentEquals(TextDocuments.content(request).toByteArray(Charsets.UTF_8))) {
+                    "محتوى JSON لا يطابق الطلب"
                 }
                 listOf("JSON parsed")
             }
