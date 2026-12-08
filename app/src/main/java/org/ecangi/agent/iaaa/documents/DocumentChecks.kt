@@ -40,8 +40,8 @@ internal object DocumentChecks {
                 require(file.readText() == TextDocuments.content(request)) { "النص المكتوب لا يطابق الطلب" }
                 listOf("UTF-8 text read back")
             }
-            DocumentFormat.DOCX -> checkZip(file, OoxmlDocuments.wordParts)
-            DocumentFormat.XLSX -> checkZip(file, OoxmlDocuments.sheetParts)
+            DocumentFormat.DOCX -> checkZip(file, OoxmlDocuments.wordParts, OoxmlDocuments.authoredParts(request))
+            DocumentFormat.XLSX -> checkZip(file, OoxmlDocuments.sheetParts, OoxmlDocuments.authoredParts(request))
             DocumentFormat.PDF -> {
                 val header = ByteArray(4).also { bytes ->
                     DataInputStream(file.inputStream()).use { it.readFully(bytes) }
@@ -53,8 +53,10 @@ internal object DocumentChecks {
         }
     }
 
-    private fun checkZip(file: File, parts: Map<String, String>): List<String> {
+    private fun checkZip(file: File, parts: Map<String, String>, expected: Map<String, String>): List<String> {
         ZipFile(file).use { zip ->
+            val names = zip.entries().asSequence().map { it.name }.toList()
+            require(names.size == expected.size && names.toSet() == expected.keys) { "أجزاء Office لا تطابق الطلب" }
             val parser = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder()
             parser.setErrorHandler(object : DefaultHandler() {
                 override fun error(e: SAXParseException) { throw e }
@@ -63,7 +65,17 @@ internal object DocumentChecks {
             for ((name, root) in parts) {
                 val entry = requireNotNull(zip.getEntry(name)) { "جزء Office مفقود: $name" }
                 require(entry.size in 1..8_000_000) { "حجم جزء Office غير صالح: $name" }
-                val xml = zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val expectedBytes = expected.getValue(name).toByteArray(Charsets.UTF_8)
+                require(entry.size == expectedBytes.size.toLong()) { "محتوى Office لا يطابق الطلب: $name" }
+                // Bound the read by the expected size; reject any excess or changed byte.
+                val bytes = zip.getInputStream(entry).use { stream ->
+                    val actual = ByteArray(expectedBytes.size)
+                    DataInputStream(stream).readFully(actual)
+                    require(stream.read() == -1) { "محتوى Office لا يطابق الطلب: $name" }
+                    actual
+                }
+                require(bytes.contentEquals(expectedBytes)) { "محتوى Office لا يطابق الطلب: $name" }
+                val xml = bytes.toString(Charsets.UTF_8)
                 require("<!DOCTYPE" !in xml) { "جزء Office يحتوي تعريفًا خارجيًا" }
                 val parsed = parser.parse(InputSource(StringReader(xml)))
                 require(parsed.documentElement.localName == root) { "عنصر Office غير صالح: $name" }

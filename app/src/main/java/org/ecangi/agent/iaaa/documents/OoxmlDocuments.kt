@@ -17,16 +17,22 @@ internal object OoxmlDocuments {
     val sheetParts = mapOf("[Content_Types].xml" to "Types", "_rels/.rels" to "Relationships",
         "xl/workbook.xml" to "workbook", "xl/_rels/workbook.xml.rels" to "Relationships", "xl/worksheets/sheet1.xml" to "worksheet")
 
-    fun write(request: DocumentRequest, file: File) {
+    /** Canonical XML for our own authored packages, shared by writer and read-back check. */
+    internal fun authoredParts(request: DocumentRequest): Map<String, String> {
         val parts = when (request.format) {
             DocumentFormat.DOCX -> wordParts(request)
             DocumentFormat.XLSX -> sheetParts(request.table!!)
             else -> error("Not an Office format")
         }
+        return parts.mapValues { (_, body) -> "<?xml version=\"1.0\" encoding=\"UTF-8\"?>$body" }
+    }
+
+    fun write(request: DocumentRequest, file: File) {
+        val parts = authoredParts(request)
         ZipOutputStream(file.outputStream().buffered()).use { output ->
             parts.forEach { (name, body) ->
                 output.putNextEntry(ZipEntry(name))
-                output.write(("<?xml version=\"1.0\" encoding=\"UTF-8\"?>$body").toByteArray(Charsets.UTF_8))
+                output.write(body.toByteArray(Charsets.UTF_8))
                 output.closeEntry()
             }
         }
