@@ -88,6 +88,12 @@ jobs:
           assert schedule_state == {"corruptPrimaryCannotMakeACancelledReminderRunnableFromAPreviousCopy",
                                     "missingPrimaryWithAPreviousCopyCannotBecomeTheBasisOfANewWrite",
                                     "validPrimaryAndNewStoreKeepNormalSchedulingBehavior"}, schedule_state
+          r = p.with_name("TEST-org.ecangi.agent.iaaa.schedule.D2ScheduleRetryClaimTest.xml")
+          retries = {t.attrib["name"] for t in E.parse(r).iter("testcase")
+                     if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
+          assert retries == {"overdueUnstartedRetryIsReplannedFromActualDiskButLegacyIsNotReplayed",
+                             "twoWorkersAndAReopenedStoreCanClaimTheSameRetryOnlyOnce",
+                             "wrongTokenEarlyArrivalAndCancellationCannotConsumeThePendingRetry"}, retries
           PY
       - uses: actions/upload-artifact@v4
         if: always()

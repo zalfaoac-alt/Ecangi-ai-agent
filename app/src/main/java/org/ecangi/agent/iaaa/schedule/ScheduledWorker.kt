@@ -21,11 +21,13 @@ import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.DenyAllAuthorizations
 import org.ecangi.agent.iaaa.MemoryProvider
+import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.UUID
 
 /**
  * The phone's alarm clock wakes Eagle at the planned minute (exact when Android allows it, otherwise as close as
@@ -40,12 +42,15 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 planAll(context); return
             }
             val id = intent.getStringExtra(ID) ?: return
+            val retry = intent.getStringExtra(RETRY).orEmpty()
             // Memory key unavailable right now: never a crash — the background job retries until the reminder can be read.
             val e = runCatching { store(context).get(id, requireCurrent = true) }.getOrElse { WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id",
-                ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id)).build()); return }
+                ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id, RETRY to retry)).build()); return }
                 ?.takeIf { it.enabled } ?: return
+            // A delayed broadcast must never acquire the current retry's authority by schedule ID alone.
+            if (retry != e.retryToken) return
             if (!e.daily) { runCatching { remind(context, e) }; return }  // a reminder shows at once, no waiting for a background job
-            val work = OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id))
+            val work = OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id, RETRY to retry))
             if (android.os.Build.VERSION.SDK_INT >= 31) work.setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id", ExistingWorkPolicy.KEEP, work.build())
         }
@@ -53,6 +58,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
     companion object {
         private const val ID = "schedule_id"
+        private const val RETRY = "schedule_retry_token"
         private const val CHANNEL = "eagle_reminders"
 
         fun store(context: Context) = ScheduleStore(File(context.filesDir, "schedules.json")).also { org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(context) }
@@ -75,26 +81,39 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         fun acknowledge(context: Context, ids: List<String>) = runCatching { store(context).let { s -> ids.forEach { id -> s.update(id) { it.copy(missed = false) } } } }
 
         /** Pure: when an entry should run next (null = switched off or unreadable). */
-        fun nextRun(e: ScheduleStore.Entry, now: LocalDateTime): LocalDateTime? = when {
-            !e.enabled -> null
-            e.retryAt.isNotEmpty() && runCatching { LocalDateTime.parse(e.retryAt) }.getOrNull()?.isAfter(now) == true -> LocalDateTime.parse(e.retryAt)
-            e.daily -> ScheduleStore.timeOfDay(e.time)?.let { ScheduleStore.nextOn(now, it, ScheduleStore.daySet(e.days)) }
-            else -> runCatching { LocalDateTime.parse(e.time) }.getOrNull()
+        fun nextRun(e: ScheduleStore.Entry, now: LocalDateTime): LocalDateTime? {
+            if (!e.enabled) return null
+            return retryDue(e, now) ?: if (e.daily)
+                ScheduleStore.timeOfDay(e.time)?.let { ScheduleStore.nextOn(now, it, ScheduleStore.daySet(e.days)) }
+            else runCatching { LocalDateTime.parse(e.time) }.getOrNull()
+        }
+
+        private fun retryDue(e: ScheduleStore.Entry, now: LocalDateTime): LocalDateTime? {
+            val at = runCatching { LocalDateTime.parse(e.retryAt) }.getOrNull() ?: return null
+            if (e.daily && e.lastStatus == "retrying" && e.retryToken.isNotBlank()) return maxOf(at, now)
+            return at.takeIf { it.isAfter(now) && e.retryToken.isBlank() } // preserve legacy future alarms only
         }
 
         /** Pure: a stable alarm number per entry (its 8-hex id), so two entries never replace each other's alarm. */
         fun requestCode(id: String): Int = runCatching { id.toLong(16).toInt() }.getOrElse { id.hashCode() }
 
-        private fun pending(context: Context, id: String) = PendingIntent.getBroadcast(context, requestCode(id),
-            Intent(context, Alarm::class.java).putExtra(ID, id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        private fun pending(context: Context, id: String, retry: String, flags: Int): PendingIntent? =
+            PendingIntent.getBroadcast(context, requestCode(id),
+                Intent(context, Alarm::class.java).putExtra(ID, id).putExtra(RETRY, retry), PendingIntent.FLAG_IMMUTABLE or flags)
 
         fun plan(context: Context, e: ScheduleStore.Entry, now: LocalDateTime = LocalDateTime.now()) {
             val alarms = context.getSystemService(AlarmManager::class.java) ?: return
-            val at = nextRun(e, now) ?: run { alarms.cancel(pending(context, e.id)); return }
+            val at = nextRun(e, now) ?: run {
+                pending(context, e.id, "", PendingIntent.FLAG_NO_CREATE)?.let { alarms.cancel(it) }
+                return
+            }
             val millis = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()  // daylight saving included
             val exact = android.os.Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
-            if (exact) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending(context, e.id))
-            else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending(context, e.id))
+            // UPDATE_CURRENT would give old PendingIntent holders the new retry token.
+            val token = e.retryToken.takeIf { retryDue(e, now) != null }.orEmpty()
+            val target = requireNotNull(pending(context, e.id, token, PendingIntent.FLAG_CANCEL_CURRENT))
+            if (exact) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, target)
+            else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, target)
         }
 
         /** Re-plans every switched-on entry; a one-time reminder whose minute passed while the phone was off fires now. */
@@ -131,16 +150,18 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
     override suspend fun doWork(): Result {
         val id = inputData.getString(ID) ?: return Result.success()
+        val retryToken = inputData.getString(RETRY).orEmpty()
         val ctx = applicationContext
         ScreenPolicy.attach(ctx)  // the owner's saved Stop counts here too
         val s = store(ctx)
         // Key unavailable right now: try again later (WorkManager back-off); the reminder is kept, not dropped.
         val e = try { s.get(id, requireCurrent = true) } catch (d: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { return Result.retry() }
             ?.takeIf { it.enabled } ?: return Result.success()
+        if (retryToken != e.retryToken) return Result.success()
         val stamp = LocalDateTime.now().toString().take(16)
         if (!e.daily) { remind(ctx, e); return Result.success() }
         if (ScreenPolicy.stopped.get()) {  // the owner's Stop holds until he resumes
-            s.update(e.id) { it.copy(lastRun = stamp, lastStatus = "skipped_stopped", retryAt = "") }
+            s.update(e.id) { it.copy(lastRun = stamp, lastStatus = "skipped_stopped", retryAt = "", retryToken = "") }
             notify(ctx, e.id, "Eagle — " + e.text.take(60), "لم تُنفَّذ المهمة اليوم لأن Eagle موقوف (Stop). ليعود: اكتب له «فعّل الخدمة» أو اضغط مطولاً على ▶.\n" +
                 "Not run today: Eagle is stopped. To resume, write «فعّل الخدمة» to Eagle or long-press ▶.")
             s.get(e.id, requireCurrent = true)?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }
@@ -148,7 +169,15 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         }
         try {
             ScreenPolicy.stoppable {
+                currentCoroutineContext().ensureActive()
+                if (retryToken.isNotEmpty()) {
+                    val claimed = s.claimRetry(id, retryToken, LocalDateTime.now()) ?: return@stoppable
+                    // Register the next ordinary run as soon as the retry can no longer be replayed.
+                    plan(ctx, claimed, LocalDateTime.now().plusMinutes(1))
+                    currentCoroutineContext().ensureActive()
+                }
                 var failed = false
+                var knownProviderFailure = false
                 val answer = try {
                     val memory = MemoryProvider.getOrInit { File(ctx.filesDir, "sovereign_memory.json") }
                     val reply = kotlinx.coroutines.withContext(PhoneIntents.Unattended) {
@@ -156,13 +185,19 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     }
                     org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { "تعذّر الرد ($it)" }, question = e.text).message.content
                 } catch (c: CancellationException) { throw c }
-                catch (t: Throwable) { failed = true; "تعذّر تنفيذ المهمة: " + t.javaClass.simpleName }
-                val retry = failed && e.lastStatus != "retrying"  // one retry in 15 minutes (network back, model back)
+                catch (t: Throwable) {
+                    failed = true
+                    knownProviderFailure = t is ProviderFailure.Unavailable
+                    "تعذّر تنفيذ المهمة: " + t.javaClass.simpleName
+                }
+                // Do not convert an unknown failure after an effect into a new execution.
+                val retry = knownProviderFailure && retryToken.isEmpty() && e.lastStatus != "retrying"
                 currentCoroutineContext().ensureActive()
                 val shown = if (retry) true else notify(ctx, e.id, "Eagle — " + e.text.take(60), answer)
                 s.update(e.id) { it.copy(lastRun = stamp, lastResult = answer.take(4000), missed = it.missed || !shown,
                     lastStatus = when { retry -> "retrying"; failed -> "failed"; !shown -> "not_shown"; else -> "ok" },
-                    retryAt = if (retry) LocalDateTime.now().plusMinutes(15).toString().take(16) else "") }
+                    retryAt = if (retry) LocalDateTime.now().plusMinutes(15).toString().take(16) else "",
+                    retryToken = if (retry) UUID.randomUUID().toString() else "") }
             }
         } catch (_: ScreenPolicy.OwnerStopped) {
             // Owner Stop is not a failed research run. The usual reschedule still runs below.

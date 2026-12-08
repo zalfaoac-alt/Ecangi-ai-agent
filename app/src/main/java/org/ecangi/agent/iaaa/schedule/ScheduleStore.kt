@@ -22,7 +22,9 @@ class ScheduleStore(private val file: File) {
                      /** ok · not_shown · skipped_stopped · retrying · failed — what really happened at the last run. */
                      val lastStatus: String = "",
                      /** One retry 15 minutes after a failed daily run (no network, model error). */
-                     val retryAt: String = "")
+                     val retryAt: String = "",
+                     /** Empty in legacy records; non-empty only for a positively identified retry. */
+                     val retryToken: String = "")
 
     companion object {
         private val LOCK = Any()
@@ -55,11 +57,11 @@ class ScheduleStore(private val file: File) {
 
         fun encode(e: Entry): JSONObject = JSONObject().put("id", e.id).put("daily", e.daily).put("time", e.time).put("text", e.text)
             .put("enabled", e.enabled).put("lastRun", e.lastRun).put("lastResult", e.lastResult).put("missed", e.missed)
-            .put("days", e.days).put("lastStatus", e.lastStatus).put("retryAt", e.retryAt)
+            .put("days", e.days).put("lastStatus", e.lastStatus).put("retryAt", e.retryAt).put("retryToken", e.retryToken)
 
         fun decode(o: JSONObject) = Entry(o.getString("id"), o.optBoolean("daily"), o.optString("time"), o.optString("text"),
             o.optBoolean("enabled", true), o.optString("lastRun"), o.optString("lastResult"), o.optBoolean("missed"),
-            o.optString("days"), o.optString("lastStatus"), o.optString("retryAt"))
+            o.optString("days"), o.optString("lastStatus"), o.optString("retryAt"), o.optString("retryToken"))
     }
 
     /** A fallback copy is useful for inspection, but it may predate a cancellation. */
@@ -79,6 +81,20 @@ class ScheduleStore(private val file: File) {
         val n = change(e)
         write(list.map { if (it.id == id) n else it })
         n
+    }
+
+    /** Consume exactly one due retry before any effects. An interrupted claim remains outcome-unknown. */
+    internal fun claimRetry(id: String, token: String, now: LocalDateTime): Entry? = synchronized(LOCK) {
+        if (token.isBlank()) return@synchronized null
+        val entries = read(requireCurrent = true)
+        val current = entries.firstOrNull { it.id == id } ?: return@synchronized null
+        if (!current.enabled || !current.daily || current.lastStatus != "retrying" || current.retryToken != token)
+            return@synchronized null
+        val due = runCatching { LocalDateTime.parse(current.retryAt) }.getOrNull() ?: return@synchronized null
+        if (due.isAfter(now)) return@synchronized null
+        val claimed = current.copy(retryAt = "", retryToken = "", lastStatus = "retry_outcome_unknown")
+        write(entries.map { if (it.id == id) claimed else it })
+        claimed
     }
 
     /** Check the current file itself, not recovery from an earlier version. Keep concurrent edits out while registering. */

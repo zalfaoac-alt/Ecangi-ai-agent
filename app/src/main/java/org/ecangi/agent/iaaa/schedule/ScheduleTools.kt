@@ -53,7 +53,7 @@ class ScheduleTools(private val context: Context) {
         },
         tool("list_schedules", false, "List the owner's reminders and daily tasks (with the last result of each daily task).",
             """{"type":"object","properties":{}}""") { _ ->
-            JSONObject().put("schedules", JSONArray().apply { store.all().forEach { put(ScheduleStore.encode(it).apply { put("lastResult", optString("lastResult").take(300)) }) } }).toString()
+            JSONObject().put("schedules", JSONArray().apply { store.all().forEach { put(ScheduleStore.encode(it).apply { remove("retryToken"); put("lastResult", optString("lastResult").take(300)) }) } }).toString()
         },
         tool("cancel_schedule", true, "Switch off one reminder or daily task by its id (it is kept, not deleted).",
             """{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}""") { a ->
