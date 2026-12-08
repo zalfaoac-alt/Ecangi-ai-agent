@@ -1,0 +1,35 @@
+name: C6 checkpoint tag (no release)
+on:
+  push:
+    branches: ["audit/tag-c6-checkpoint-96a053a8"]
+permissions:
+  contents: read
+jobs:
+  checkpoint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create and verify only the owner-authorized lightweight checkpoint tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "zalfaoac-alt/Ecangi-ai-agent"
+          test "$GITHUB_REF" = "refs/heads/audit/tag-c6-checkpoint-96a053a8"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.parents[0].sha')" = "96a053a8f99f6a796ccb04373ec773b0389a0138"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/96a053a8f99f6a796ccb04373ec773b0389a0138" --jq '.commit.tree.sha')" = "52765fa18048d11ec033e15c02da36889f512685"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/audit/c6-integrated-full-gates" --jq '.object.sha')" = "96a053a8f99f6a796ccb04373ec773b0389a0138"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/c6-checkpoint-96a053a8 -f sha=96a053a8f99f6a796ccb04373ec773b0389a0138 > "$RUNNER_TEMP/created-tag.json"
+          mkdir -p checkpoint-evidence
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/c6-checkpoint-96a053a8" > checkpoint-evidence/tag.json
+          jq -e '.ref == "refs/tags/c6-checkpoint-96a053a8" and .object.type == "commit" and .object.sha == "96a053a8f99f6a796ccb04373ec773b0389a0138"' checkpoint-evidence/tag.json
+          cp "$RUNNER_TEMP/created-tag.json" checkpoint-evidence/created-tag.json
+          printf '%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "96a053a8f99f6a796ccb04373ec773b0389a0138" "52765fa18048d11ec033e15c02da36889f512685" > checkpoint-evidence/identity.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c6-checkpoint-tag-evidence
+          path: checkpoint-evidence/
+          if-no-files-found: error
