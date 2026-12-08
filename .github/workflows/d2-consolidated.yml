@@ -17,19 +17,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Pin source and prepare Maven mirror
+      - name: Pin source and preserve declared repositories
         run: |
           python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
           mkdir -p d2-evidence
           printf '%s\n' "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > d2-evidence/identity.txt
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("settings.gradle.kts")
-          s = p.read_text()
-          assert s.count("mavenCentral()") == 2
-          p.write_text(s.replace("mavenCentral()", 'maven("https://maven-central.storage-download.googleapis.com/maven2/")'))
-          PY
-          git diff -- settings.gradle.kts > d2-evidence/repository-mirror.diff
           echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: Run JVM tests and verify D2 regressions executed
         run: |
@@ -226,19 +218,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Bind source and use the established artifact mirror
+      - name: Bind source without altering tracked build inputs
         run: |
           python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
           mkdir -p d2-android-evidence
           printf '%s\n' "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > d2-android-evidence/identity.txt
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("settings.gradle.kts")
-          s = p.read_text()
-          assert s.count("mavenCentral()") == 2
-          p.write_text(s.replace("mavenCentral()", 'maven("https://maven-central.storage-download.googleapis.com/maven2/")'))
-          PY
-          git diff -- settings.gradle.kts > d2-android-evidence/repository-mirror.diff
           echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: Grant emulator acceleration
         run: |
@@ -316,19 +300,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Bind source and use the established artifact mirror
+      - name: Bind source without altering tracked build inputs
         run: |
           python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
           mkdir -p d2-android-evidence
           printf '%s\n' "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > d2-android-evidence/identity.txt
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("settings.gradle.kts")
-          s = p.read_text()
-          assert s.count("mavenCentral()") == 2
-          p.write_text(s.replace("mavenCentral()", 'maven("https://maven-central.storage-download.googleapis.com/maven2/")'))
-          PY
-          git diff -- settings.gradle.kts > d2-android-evidence/repository-mirror.diff
           echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: Grant emulator acceleration
         run: |
