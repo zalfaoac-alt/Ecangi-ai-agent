@@ -1,0 +1,16 @@
+# D1 full original acceptance matrix — verified checkpoint
+2026-12-08. Candidate 53947af6872cef3623e63b2fc71ef311f5cc2f4a, tree 9187e5ea76bbe696fde7242a61b238981a1bf1aa from all 10 original identity receipts. Run48089414356 all 10 jobs success. Compared to bounded inline candidate23a67cffd300deb58c4d53b5a5d9dae4ea811283: only added workflow .github/workflows/gpt-d1-final-acceptance.yml, no app changes. Recovery restore/gpt-d1-full-matrix-53947af6 compared identical.
+Downloaded all 10 original archives, locally recomputed SHA256 and CRC (all match GitHub metadata, clean), parsed TEST XML and logs. No duplicates within each execution. Four draftloop jobs each contain 5 x17 cases plus byte-identical final duplicate of fifth iteration, excluded. Total Android606/606, JVM1444 pass +1 skip (EagleExamTest.realAgentAgainstTheSpecification), 2050 pass overall, 0 failures/errors. Lint 0 errors,27 warnings,2 informational.
+Artifact / job / counts / sorted XML concatenation SHA256:
+16180624127 /147558634418 / JVM1444+1skip /17bdba80d443b3cfb1a5e19c3d04c536386e6aecf8b5934892029304afa143d9
+16180669707 /147558635506 / remediation34 37/37 /382d6c82bffdee58510b6fa2bfaeae0042775909deb9c8f9c8f4e0a89420ce9f
+16179324791 /147558635322 / remediation35 37/37 /ce8bdaef5da9d37a3d22282da3acf39afaa2fad16ccbc0b439950ad7f1c6f7a0
+16180159179 /147558635398 / trial35 64/64 /6ff3ea6447e754bf272999dacc1cd1e24fed223dc851875e9095e4bc3bac26d2
+16182690242 /147558635725 / original trial34 64/64 /0820b603f5b8ad25d7cab689bc9b8d0883badd8e57cf34c21055b674ac58c51e
+16179919828 /147558635674 / original trial35 64/64 /81e3554722591b09e4efd9b828265cee5895381c4ff949b60fddf63cc195461a
+16181643916 /147558634883 / draft34-1 85/85 /40fdc5de93ad9062a71b48d58a85bc41e8e286a35dd17e5272af1af8a8790ac0
+16182775248 /147558635518 / draft34-2 85/85 /e0a692d82868d028d65a76632617f2f5a50e1fd71722afad50f5245290a6291b
+16181886222 /147558635487 / draft35-1 85/85 /8849dc90a3cbe64c06fe899ef29a3f2f2b79a4af63ccff5688ea7fd29f93cc63
+16181597397 /147558635568 / draft35-2 85/85 /9898d5f54526e2770c84e3e9d497228897835152f371f345ed5ad4be2a6db4b3
+All 9 instrumentation_status=0. Draft recreation 25/25, second approval 5/5, existing-file no overwrite 5/5, normal Stop25/25, immediate semantics Stop23/23. Full logcat: 48 provider-cancelled phase=stop-invoked; no target measure/layout, SnapshotStateObserver multithread or ComposeNotIdleException pattern found. One FATAL EXCEPTION in artifact16181886222 belongs to com.google.android.apps.wallpaper (ConcurrentModificationException in RecentWallpaperUtils), not EAGLE; no other FATAL EXCEPTION found in the nine retained logs. Both original Trial receipts confirm original_file_unchanged=true, trial_sandbox_isolated=true, installed_apk_matches=true; debug signing evidence only, no APK uploaded in these ten archives. No live provider or actual handset. No universal zero-flake claim.
+Decision: ORIGINAL MATRIX PASSED, preserve candidate. Final D1 closure not yet issued: official quality gate exact revision not demonstrated in this run, actual moving-target touch coverage not established by immediate semantics OnClick, independent review of GPT inline change outstanding. No new CI or production changes in this refresh, no merge/release. C5 accepted3faa3d70, D5 scoped accepted f40b2890 unchanged; D2-D4 locked.
