@@ -54,24 +54,8 @@ jobs:
           disable-animations: true
           disk-size: 4096M
           emulator-boot-timeout: 900
-          script: |
-            set -euo pipefail
-            echo "sdk.dir=$ANDROID_HOME" > local.properties
-            adb shell cmd connectivity airplane-mode enable
-            adb shell svc wifi disable
-            test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-            test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
-            adb shell ime list -s | tr -d '\r' > stability-evidence/enabled-ime.txt
-            adb shell settings get secure default_input_method | tr -d '\r' > stability-evidence/default-ime.txt
-            test -s stability-evidence/enabled-ime.txt
-            grep -Fx "$(cat stability-evidence/default-ime.txt)" stability-evidence/enabled-ime.txt
-            adb shell getprop ro.build.fingerprint > stability-evidence/emulator-build.txt
-            adb logcat -c
-            status=0
-            GITHUB_SHA=96a053a8f99f6a796ccb04373ec773b0389a0138 gradle --no-daemon :app:connectedDebugAndroidTest -PeagleTrial=true "-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.LiveWorkspaceAcceptanceTest#refusingTheApprovalDoesNotCreateAFileOrShowVerified" --stacktrace || status=$?
-            adb logcat -d -b main -b system -b crash -v threadtime > stability-evidence/logcat.txt
-            printf '%s\n' "$status" > stability-evidence/gradle-exit.txt
-            exit "$status"
+          script: >-
+            bash -euo pipefail -c 'echo "sdk.dir=$ANDROID_HOME" > local.properties; adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; test "$(adb shell settings get global airplane_mode_on | tr -d '\''\r'\'')" = 1; test "$(adb shell getprop ro.build.version.sdk | tr -d '\''\r'\'')" = 35; adb shell ime list -s | tr -d '\''\r'\'' > stability-evidence/enabled-ime.txt; adb shell settings get secure default_input_method | tr -d '\''\r'\'' > stability-evidence/default-ime.txt; test -s stability-evidence/enabled-ime.txt; grep -Fx "$(cat stability-evidence/default-ime.txt)" stability-evidence/enabled-ime.txt; adb shell getprop ro.build.fingerprint > stability-evidence/emulator-build.txt; adb logcat -c; status=0; GITHUB_SHA=96a053a8f99f6a796ccb04373ec773b0389a0138 gradle --no-daemon :app:connectedDebugAndroidTest -PeagleTrial=true "-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.LiveWorkspaceAcceptanceTest#refusingTheApprovalDoesNotCreateAFileOrShowVerified" --stacktrace || status=$?; adb logcat -d -b main -b system -b crash -v threadtime > stability-evidence/logcat.txt; printf '\''%s\n'\'' "$status" > stability-evidence/gradle-exit.txt; exit "$status"'
       - name: Require the one exact test without failures or skips
         if: always()
         run: |
@@ -145,24 +129,8 @@ jobs:
           disable-animations: true
           disk-size: 4096M
           emulator-boot-timeout: 900
-          script: |
-            set -euo pipefail
-            echo "sdk.dir=$ANDROID_HOME" > local.properties
-            adb shell cmd connectivity airplane-mode enable
-            adb shell svc wifi disable
-            test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-            test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
-            adb shell ime list -s | tr -d '\r' > stability-evidence/enabled-ime.txt
-            adb shell settings get secure default_input_method | tr -d '\r' > stability-evidence/default-ime.txt
-            test -s stability-evidence/enabled-ime.txt
-            grep -Fx "$(cat stability-evidence/default-ime.txt)" stability-evidence/enabled-ime.txt
-            adb shell getprop ro.build.fingerprint > stability-evidence/emulator-build.txt
-            adb logcat -c
-            status=0
-            GITHUB_SHA=96a053a8f99f6a796ccb04373ec773b0389a0138 gradle --no-daemon :app:connectedDebugAndroidTest -PeagleTrial=true "-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.LiveWorkspaceAcceptanceTest#refusingTheApprovalDoesNotCreateAFileOrShowVerified" --stacktrace || status=$?
-            adb logcat -d -b main -b system -b crash -v threadtime > stability-evidence/logcat.txt
-            printf '%s\n' "$status" > stability-evidence/gradle-exit.txt
-            exit "$status"
+          script: >-
+            bash -euo pipefail -c 'echo "sdk.dir=$ANDROID_HOME" > local.properties; adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; test "$(adb shell settings get global airplane_mode_on | tr -d '\''\r'\'')" = 1; test "$(adb shell getprop ro.build.version.sdk | tr -d '\''\r'\'')" = 35; adb shell ime list -s | tr -d '\''\r'\'' > stability-evidence/enabled-ime.txt; adb shell settings get secure default_input_method | tr -d '\''\r'\'' > stability-evidence/default-ime.txt; test -s stability-evidence/enabled-ime.txt; grep -Fx "$(cat stability-evidence/default-ime.txt)" stability-evidence/enabled-ime.txt; adb shell getprop ro.build.fingerprint > stability-evidence/emulator-build.txt; adb logcat -c; status=0; GITHUB_SHA=96a053a8f99f6a796ccb04373ec773b0389a0138 gradle --no-daemon :app:connectedDebugAndroidTest -PeagleTrial=true "-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.LiveWorkspaceAcceptanceTest#refusingTheApprovalDoesNotCreateAFileOrShowVerified" --stacktrace || status=$?; adb logcat -d -b main -b system -b crash -v threadtime > stability-evidence/logcat.txt; printf '\''%s\n'\'' "$status" > stability-evidence/gradle-exit.txt; exit "$status"'
       - name: Require the one exact test without failures or skips
         if: always()
         run: |
@@ -236,24 +204,8 @@ jobs:
           disable-animations: true
           disk-size: 4096M
           emulator-boot-timeout: 900
-          script: |
-            set -euo pipefail
-            echo "sdk.dir=$ANDROID_HOME" > local.properties
-            adb shell cmd connectivity airplane-mode enable
-            adb shell svc wifi disable
-            test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-            test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
-            adb shell ime list -s | tr -d '\r' > stability-evidence/enabled-ime.txt
-            adb shell settings get secure default_input_method | tr -d '\r' > stability-evidence/default-ime.txt
-            test -s stability-evidence/enabled-ime.txt
-            grep -Fx "$(cat stability-evidence/default-ime.txt)" stability-evidence/enabled-ime.txt
-            adb shell getprop ro.build.fingerprint > stability-evidence/emulator-build.txt
-            adb logcat -c
-            status=0
-            GITHUB_SHA=96a053a8f99f6a796ccb04373ec773b0389a0138 gradle --no-daemon :app:connectedDebugAndroidTest -PeagleTrial=true "-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.LiveWorkspaceAcceptanceTest#refusingTheApprovalDoesNotCreateAFileOrShowVerified" --stacktrace || status=$?
-            adb logcat -d -b main -b system -b crash -v threadtime > stability-evidence/logcat.txt
-            printf '%s\n' "$status" > stability-evidence/gradle-exit.txt
-            exit "$status"
+          script: >-
+            bash -euo pipefail -c 'echo "sdk.dir=$ANDROID_HOME" > local.properties; adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; test "$(adb shell settings get global airplane_mode_on | tr -d '\''\r'\'')" = 1; test "$(adb shell getprop ro.build.version.sdk | tr -d '\''\r'\'')" = 35; adb shell ime list -s | tr -d '\''\r'\'' > stability-evidence/enabled-ime.txt; adb shell settings get secure default_input_method | tr -d '\''\r'\'' > stability-evidence/default-ime.txt; test -s stability-evidence/enabled-ime.txt; grep -Fx "$(cat stability-evidence/default-ime.txt)" stability-evidence/enabled-ime.txt; adb shell getprop ro.build.fingerprint > stability-evidence/emulator-build.txt; adb logcat -c; status=0; GITHUB_SHA=96a053a8f99f6a796ccb04373ec773b0389a0138 gradle --no-daemon :app:connectedDebugAndroidTest -PeagleTrial=true "-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.LiveWorkspaceAcceptanceTest#refusingTheApprovalDoesNotCreateAFileOrShowVerified" --stacktrace || status=$?; adb logcat -d -b main -b system -b crash -v threadtime > stability-evidence/logcat.txt; printf '\''%s\n'\'' "$status" > stability-evidence/gradle-exit.txt; exit "$status"'
       - name: Require the one exact test without failures or skips
         if: always()
         run: |
