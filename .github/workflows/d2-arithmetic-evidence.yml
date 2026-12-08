@@ -75,6 +75,13 @@ jobs:
                  if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
           assert web == {"failedSearchWithPartialHitsCannotBecomeADurablyVerifiedStep",
                          "explicitPageFailureOrIncompleteEnvelopeCannotBeVerified"}, web
+          n = p.with_name("TEST-org.ecangi.agent.iaaa.execution.D2ArithmeticPrecisionBoundaryTest.xml")
+          numeric = {t.attrib["name"] for t in E.parse(n).iter("testcase")
+                     if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
+          assert numeric == {"anIntegerThatRoundsDuringConversionCannotProduceAVerifiedReceipt",
+                             "safeOperandsMustNotProduceAnUnsafeIntegerResult",
+                             "exactBoundaryAndOrdinaryNegativeFractionRemainVerified",
+                             "nonFiniteOverflowAndMalformedRequestsDoNotReturnAReceipt"}, numeric
           PY
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1,0 +1,7 @@
+# D2-AUD-06 — bounded numerical integrity
+
+Baseline `9f91b3ab167d3a3e597a1859df4d26d744970af4`. RED: 2 failures in a 93-case focused local Kotlin/JVM suite. The production arithmetic tool converted integer 9007199254740993 to a different Double and issued a receipt for 9007199254740992. Adding 2 to 9007199254740991 produced that same wrong value even though both operands were individually in range. The verifier shared the unchecked computation.
+
+Correction: retain one existing arithmetic implementation and exact comparison. Require finite operands and a finite result with magnitude no greater than 2^53 − 1 (9007199254740991), the range in which neighboring integers are distinguishable in IEEE-754 binary64. Outside that published range, no affirmative result is emitted or verified. This intentionally refuses some individually representable larger values; it does not promise arbitrary decimal precision or introduce a competing arithmetic engine. Ordinary negative/fractional results, the safe upper boundary, invalid inputs, divide-by-zero and overflow protections remain tested.
+
+GREEN: 93/93 in the focused JVM suite including four D2ArithmeticPrecisionBoundaryTest cases, actual native tool receipts and StepVerifier. GitHub original full-suite evidence is separate. The C5 receipt producer still belongs to its frozen branch; no integration is attempted here. This is not device/UI proof or D2 closure. No live providers, signing, APK publication or release.
