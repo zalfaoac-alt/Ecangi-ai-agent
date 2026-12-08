@@ -41,7 +41,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             }
             val id = intent.getStringExtra(ID) ?: return
             // Memory key unavailable right now: never a crash — the background job retries until the reminder can be read.
-            val e = runCatching { store(context).get(id) }.getOrElse { WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id",
+            val e = runCatching { store(context).get(id, requireCurrent = true) }.getOrElse { WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id",
                 ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id)).build()); return }
                 ?.takeIf { it.enabled } ?: return
             if (!e.daily) { runCatching { remind(context, e) }; return }  // a reminder shows at once, no waiting for a background job
@@ -100,9 +100,10 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         /** Re-plans every switched-on entry; a one-time reminder whose minute passed while the phone was off fires now. */
         fun planAll(context: Context) = runCatching {
             val now = LocalDateTime.now()
+            val entries = store(context).all(requireCurrent = true)
             val wm = WorkManager.getInstance(context)
-            store(context).all().forEach { wm.cancelUniqueWork("eagle-schedule-" + it.id) }  // jobs of the first version
-            store(context).all().filter { it.enabled }.forEach { plan(context, it, now) }
+            entries.forEach { wm.cancelUniqueWork("eagle-schedule-" + it.id) }  // jobs of the first version
+            entries.filter { it.enabled }.forEach { plan(context, it, now) }
         }
 
         fun notificationsAllowed(context: Context): Boolean =
@@ -134,7 +135,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         ScreenPolicy.attach(ctx)  // the owner's saved Stop counts here too
         val s = store(ctx)
         // Key unavailable right now: try again later (WorkManager back-off); the reminder is kept, not dropped.
-        val e = try { s.get(id) } catch (d: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { return Result.retry() }
+        val e = try { s.get(id, requireCurrent = true) } catch (d: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { return Result.retry() }
             ?.takeIf { it.enabled } ?: return Result.success()
         val stamp = LocalDateTime.now().toString().take(16)
         if (!e.daily) { remind(ctx, e); return Result.success() }
@@ -142,7 +143,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             s.update(e.id) { it.copy(lastRun = stamp, lastStatus = "skipped_stopped", retryAt = "") }
             notify(ctx, e.id, "Eagle — " + e.text.take(60), "لم تُنفَّذ المهمة اليوم لأن Eagle موقوف (Stop). ليعود: اكتب له «فعّل الخدمة» أو اضغط مطولاً على ▶.\n" +
                 "Not run today: Eagle is stopped. To resume, write «فعّل الخدمة» to Eagle or long-press ▶.")
-            s.get(e.id)?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }
+            s.get(e.id, requireCurrent = true)?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }
             return Result.success()
         }
         try {
@@ -167,7 +168,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             // Owner Stop is not a failed research run. The usual reschedule still runs below.
             currentCoroutineContext().ensureActive()
         } finally {
-            runCatching { s.get(e.id) }.getOrNull()?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }  // tomorrow's run, whatever happened today
+            runCatching { s.get(e.id, requireCurrent = true) }.getOrNull()?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }  // tomorrow's run, whatever happened today
         }
         return Result.success()
     }
