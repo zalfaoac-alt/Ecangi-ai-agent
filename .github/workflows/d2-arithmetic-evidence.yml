@@ -70,6 +70,11 @@ jobs:
                    if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
           assert crash == {"realChildDeathAfterEffectAndBeforeReceiptDoesNotReplay",
                            "concurrentRunnerAndLateReceiptCannotOverrideAnUncertainEffect"}, crash
+          w = p.with_name("TEST-org.ecangi.agent.iaaa.execution.D2WebReceiptStatusTest.xml")
+          web = {t.attrib["name"] for t in E.parse(w).iter("testcase")
+                 if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
+          assert web == {"failedSearchWithPartialHitsCannotBecomeADurablyVerifiedStep",
+                         "explicitPageFailureOrIncompleteEnvelopeCannotBeVerified"}, web
           PY
       - uses: actions/upload-artifact@v4
         if: always()

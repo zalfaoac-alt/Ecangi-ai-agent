@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.execution
 
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
+import org.ecangi.agent.iaaa.ReturnedToolResult
 import org.ecangi.agent.iaaa.governance.ActionGate
 import org.json.JSONObject
 import org.ecangi.agent.iaaa.schedule.ScheduleReceipt
@@ -29,10 +30,14 @@ object StepVerifier {
         if (!success || FAILURE_CODES.containsMatchIn(out)) return Verdict(false, "the tool reported a failure: ${out.take(80)}")
         if (out.isEmpty()) return Verdict(false, "the tool returned nothing")
         if (ActionGate.isRefusal(out)) return Verdict(false, "refused by the safety gate")
-        val json = runCatching { JSONObject(out) }.getOrNull()
+        // A caller's transport-success flag does not override an explicitly failed web receipt.
+        val json = if (tool == "web_search" || tool == "read_web_page") {
+            ReturnedToolResult.acceptedReceipt(tool, out)
+                ?: return Verdict(false, "the web tool did not return an affirmative receipt")
+        } else runCatching { JSONObject(out) }.getOrNull()
         return when (tool) {
             "web_search" -> if ((json?.optJSONArray("results")?.length() ?: 0) > 0) ok("results found") else Verdict(false, "no search results")
-            "read_web_page" -> if (json == null || json.isNull("sourceId") || json.optString("sourceId").isBlank()) Verdict(false, "page not read") else ok("page read")
+            "read_web_page" -> if ((json?.opt("sourceId") as? String).isNullOrBlank()) Verdict(false, "page not read") else ok("page read")
             "arithmetic" -> arithmeticReceipt(json, arguments)
             "save_to_file" -> savedFile(json, arguments)
             "remind_at", "schedule_daily", "cancel_schedule" -> when {

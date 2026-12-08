@@ -12,14 +12,17 @@ data class ToolExecutionRecord(
 
 /** Interpret native receipt fields only. A returned success flag alone is not proof of a user goal. */
 internal object ReturnedToolResult {
-    fun record(call: NativeToolCall, output: String): ToolExecutionRecord {
+    fun record(call: NativeToolCall, output: String): ToolExecutionRecord =
+        ToolExecutionRecord(call.id, call.name, acceptedReceipt(call.name, output) != null, output, transportSuccess = true)
+
+    /** Shared affirmative receipt gate; acceptance is not evidence that the plan goal was fulfilled. */
+    fun acceptedReceipt(tool: String, output: String): JSONObject? {
         val receipt = if ('\u0000' in output) null else runCatching {
             val tokener = JSONTokener(output)
             val obj = tokener.nextValue() as? JSONObject
             obj?.takeIf { tokener.nextClean() == '\u0000' && it.length() > 0 }
         }.getOrNull()
-        val success = receipt != null && accepts(call.name, receipt, output)
-        return ToolExecutionRecord(call.id, call.name, success, output, transportSuccess = true)
+        return receipt?.takeIf { accepts(tool, it, output) }
     }
 
     private fun accepts(name: String, receipt: JSONObject, output: String): Boolean {
