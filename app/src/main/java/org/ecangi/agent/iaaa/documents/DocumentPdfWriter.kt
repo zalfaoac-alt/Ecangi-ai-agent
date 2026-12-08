@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.documents
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
@@ -103,15 +105,67 @@ internal object DocumentPdfWriter {
         return count
     }
 
-    fun pageCount(file: File): Int {
+    fun pageCount(file: File): Int = openRenderer(file).use { it.pageCount }
+
+    /**
+     * Check the visible content of our own authored PDF against a fresh reference from the request.
+     * Pixel equality at a fixed resolution is not semantic proof of the user's original goal.
+     * The reference stays outside the shareable authored directory. No OCR or network access.
+     */
+    fun verifyVisibleContent(file: File, request: DocumentRequest, privateDir: File, checkActive: () -> Unit) {
+        checkActive()
+        val reference = File.createTempFile(".pending-reference-", ".tmp", privateDir)
+        try {
+            val expectedPages = write(reference, request, checkActive)
+            require(reference.length() in 1..20L * 1024 * 1024) { "حجم مرجع PDF غير صالح" }
+            openRenderer(reference).use { expected ->
+                openRenderer(file).use { actual ->
+                    require(expectedPages in 1..MAX_PAGES && expected.pageCount == expectedPages &&
+                        actual.pageCount == expectedPages) { "عدد صفحات PDF لا يطابق الطلب" }
+                    // Reuse two bounded A4 buffers instead of retaining one bitmap per page.
+                    val expectedBitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+                    try {
+                        val actualBitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+                        try {
+                            for (index in 0 until expectedPages) {
+                                checkActive()
+                                renderForComparison(expected, index, expectedBitmap)
+                                checkActive()
+                                renderForComparison(actual, index, actualBitmap)
+                                require(actualBitmap.sameAs(expectedBitmap)) {
+                                    "محتوى صفحة PDF لا يطابق الطلب: ${index + 1}"
+                                }
+                            }
+                        } finally {
+                            actualBitmap.recycle()
+                        }
+                    } finally {
+                        expectedBitmap.recycle()
+                    }
+                }
+            }
+            checkActive()
+        } finally {
+            reference.delete()
+        }
+    }
+
+    private fun renderForComparison(renderer: PdfRenderer, index: Int, bitmap: Bitmap) {
+        renderer.openPage(index).use { page ->
+            require(page.width == WIDTH && page.height == HEIGHT) { "أبعاد صفحة PDF لا تطابق الطلب" }
+            bitmap.eraseColor(Color.WHITE)
+            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+        }
+    }
+
+    private fun openRenderer(file: File): PdfRenderer {
         // PdfRenderer owns the descriptor after construction succeeds.
         val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-        val renderer = try {
+        return try {
             PdfRenderer(descriptor)
         } catch (e: Exception) {
             descriptor.close()
             throw e
         }
-        return renderer.use { it.pageCount }
     }
 }

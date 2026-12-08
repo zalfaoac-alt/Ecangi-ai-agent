@@ -26,7 +26,11 @@ internal class DocumentFiles(
                 DocumentFormat.PDF -> pdfWriter(staging, request, checkActive)
                 else -> { staging.writeText(TextDocuments.content(request)); null }
             }
-            val checks = DocumentChecks.verify(request, staging, pages, pdfPages)
+            val structuralChecks = DocumentChecks.verify(request, staging, pages, pdfPages)
+            val checks = if (request.format == DocumentFormat.PDF) {
+                DocumentPdfWriter.verifyVisibleContent(staging, request, root, checkActive)
+                structuralChecks + "PDF: all rendered pages match reference"
+            } else structuralChecks
             val bytes = staging.length()
             checkActive()
             val name = publish(dir, staging, stem(request.title), request.format.extension, checkActive)
