@@ -39,7 +39,11 @@ class TaskRunnerTest {
         return { tool, _ -> calls += tool; queue.removeFirst() }
     }
     private fun step(tool: String) = ExecutionStore.Step("id-$tool", "do $tool", tool,
-        if (tool == "save_to_file") """{"filename":"a.txt","content":"Test content"}""" else "{}", "works")
+        when (tool) {
+            "save_to_file" -> """{"filename":"a.txt","content":"Test content"}"""
+            "arithmetic" -> """{"operation":"multiply","a":6,"b":7}"""
+            else -> "{}"
+        }, "works")
     private fun queued(vararg tools: String): String {
         val t = store.create("goal", "owner words", tools.map(::step))
         store.apply(t.id, TaskMachine.Event.QUEUE); return t.id

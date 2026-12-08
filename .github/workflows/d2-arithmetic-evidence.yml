@@ -1,0 +1,57 @@
+name: D2 arithmetic evidence only
+on:
+  push:
+    branches: ["fix/d2-arithmetic-evidence-dot"]
+permissions:
+  contents: read
+jobs:
+  jvm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Pin source and prepare Maven mirror
+        run: |
+          python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
+          mkdir -p d2-evidence
+          printf '%s\n' "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > d2-evidence/identity.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("settings.gradle.kts")
+          s = p.read_text()
+          assert s.count("mavenCentral()") == 2
+          p.write_text(s.replace("mavenCentral()", 'maven("https://maven-central.storage-download.googleapis.com/maven2/")'))
+          PY
+          git diff -- settings.gradle.kts > d2-evidence/repository-mirror.diff
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Run JVM tests and verify D2 regressions executed
+        run: |
+          gradle --no-daemon :app:testDebugUnitTest --stacktrace
+          python3 .github/scripts/check_junit_evidence.py unit app/build/test-results/testDebugUnitTest
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as E
+          p = Path("app/build/test-results/testDebugUnitTest/TEST-org.ecangi.agent.iaaa.execution.D2ArithmeticReceiptTest.xml")
+          names = {t.attrib["name"] for t in E.parse(p).iter("testcase")
+                   if not {"failure", "error", "skipped"}.intersection(k.tag for k in t)}
+          assert names == {
+              "aFiniteButWrongReceiptIsNeverVerifiedAfterReopeningTheStore",
+              "aCorrectResultFromTheRealToolRemainsVerified",
+              "verificationRequiresOperandsAndAFiniteNumericalReceipt",
+          }, names
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d2-arithmetic-junit-evidence
+          if-no-files-found: error
+          path: |
+            d2-evidence/
+            app/build/test-results/testDebugUnitTest/TEST-*.xml

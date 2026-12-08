@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.execution
 
+import org.ecangi.agent.iaaa.ArithmeticNativeTool
 import org.ecangi.agent.iaaa.governance.ActionGate
 import org.json.JSONObject
 import org.ecangi.agent.iaaa.schedule.ScheduleReceipt
@@ -32,9 +33,7 @@ object StepVerifier {
         return when (tool) {
             "web_search" -> if ((json?.optJSONArray("results")?.length() ?: 0) > 0) ok("results found") else Verdict(false, "no search results")
             "read_web_page" -> if (json == null || json.isNull("sourceId") || json.optString("sourceId").isBlank()) Verdict(false, "page not read") else ok("page read")
-            // Audit T5-003: the number must be the tool's own "result" field, not any digit in the text.
-            "arithmetic" -> if (json != null && !json.has("error") && json.opt("result").let { it is Number || it?.toString()?.toDoubleOrNull() != null })
-                ok("computed") else Verdict(false, "no computed result")
+            "arithmetic" -> arithmeticReceipt(json, arguments)
             "save_to_file" -> savedFile(json, arguments)
             "remind_at", "schedule_daily", "cancel_schedule" -> when {
                 json?.has("error") == true || json?.opt("ok") == false -> Verdict(false, "the schedule tool reported a failure")
@@ -55,6 +54,23 @@ object StepVerifier {
                 else -> Verdict(Status.EXECUTED, "ran without an error; no independent proof of the result")
             }
         }
+    }
+
+    private fun arithmeticReceipt(receipt: JSONObject?, arguments: JSONObject?): Verdict {
+        if (receipt == null || receipt.has("error") || receipt.opt("ok") == false || receipt.opt("success") == false)
+            return Verdict(false, "the arithmetic tool did not report a usable result")
+        val raw = receipt.opt("result")
+        val reported = when (raw) {
+            is Number -> raw.toDouble()
+            is String -> if (arguments == null) raw.toDoubleOrNull() else null
+            else -> null
+        }?.takeIf { it.isFinite() } ?: return Verdict(false, "no finite computed result")
+        if (arguments == null)
+            return Verdict(Status.EXECUTED, "arithmetic result reported; original operands unavailable")
+        val expected = runCatching { ArithmeticNativeTool.compute(arguments) }.getOrNull()
+            ?: return Verdict(false, "invalid or unsupported arithmetic arguments")
+        return if (reported == expected) ok("result matches the requested operation and operands")
+            else Verdict(false, "result does not match the requested operation and operands")
     }
 
     /** A successful forget is a move to memory trash, never proof of permanent deletion. */
