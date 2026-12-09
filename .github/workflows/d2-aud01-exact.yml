@@ -1,0 +1,186 @@
+name: AUD-01 exact f32dd86 acceptance
+on:
+  push:
+    branches: ["diagnostics/d2-aud01-exact-dot"]
+permissions:
+  contents: read
+env:
+  CANDIDATE_SHA: f32dd86bfdb11d31b1b7ac604bed8779685e4a62
+  CANDIDATE_TREE: e2113984196a330e08b44555861bc71fbf4d6db1
+jobs:
+  jvm-lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          path: candidate
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Execute original JVM and Lint gates
+        run: bash .github/aud01/audit.sh jvm
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aud01-jvm-lint
+          path: evidence/
+          if-no-files-found: error
+  android:
+    name: AUD-01 Android ${{ matrix.api }} / ${{ matrix.mode }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 34
+            mode: native
+          - api: 35
+            mode: native
+          - api: 35
+            mode: ime
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          path: candidate
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disk-size: 4096M
+          script: bash .github/aud01/audit.sh ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aud01-android-${{ matrix.api }}-${{ matrix.mode }}
+          path: evidence/
+          if-no-files-found: error
+  quality-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: candidate
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          path: candidate
+          fetch-depth: 2
+      - name: Verify exact candidate checkout
+        run: |
+          python3 .github/scripts/stage_gate_evidence.py checkout "$CANDIDATE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+
+      - name: Check 1 — new production .kt must have a matching test
+        run: |
+          echo "=== Check 1: new production files must have tests ==="
+          MISSING=0
+          BASELINE=".quality-gate-baseline.txt"
+          BASE_COUNT=$( [ -f "$BASELINE" ] && wc -l < "$BASELINE" || echo 0 )
+          echo "Baseline: $BASE_COUNT grandfathered files"
+          for f in $(find app/src/main -name "*.kt" -type f); do
+            # Grandfathered debt
+            if [ -f "$BASELINE" ] && grep -qxF "$f" "$BASELINE"; then
+              continue
+            fi
+            # Trivial files (no test needed)
+            NAME=$(basename "$f" .kt)
+            case "$NAME" in
+              IgnacioApplication|Theme|Color|MainActivity) continue ;;
+            esac
+            # Require a test
+            if ! find app/src/test -name "${NAME}Test.kt" -type f | grep -q .; then
+              # Allow tools/ to have a shared test
+              if [[ "$f" == *"/tools/"* ]] && find app/src/test -path "*tools*" -name "*ToolsTest.kt" | grep -q .; then
+                continue
+              fi
+              echo "MISSING TEST: $f (NEW file, no matching test)"
+              MISSING=$((MISSING+1))
+            fi
+          done
+          if [ "$MISSING" -gt 0 ]; then
+            echo "::error::Quality Gate failed: $MISSING NEW files have no test. Add tests, or add to $BASELINE (not recommended)."
+            exit 1
+          fi
+          echo "OK: all NEW production files have tests"
+
+      - name: Check 2 — no production file exceeds 300 lines
+        run: |
+          echo "=== Check 2: production files must be <= 300 lines ==="
+          VIOLATIONS=0
+          for f in $(find app/src/main -name "*.kt" -type f); do
+            LINES=$(wc -l < "$f")
+            if [ "$LINES" -gt 300 ]; then
+              echo "TOO LARGE: $f ($LINES lines, max 300)"
+              VIOLATIONS=$((VIOLATIONS+1))
+            fi
+          done
+          if [ "$VIOLATIONS" -gt 0 ]; then
+            echo "::error::Quality Gate failed: $VIOLATIONS files exceed 300 lines"
+            exit 1
+          fi
+          echo "OK: all production files <= 300 lines"
+
+      - name: Check 3 — test count must not decrease
+        run: |
+          echo "=== Check 3: test count must not decrease ==="
+          # Baseline: 44 tests at commit c7203ae
+          # This check is a manual reminder; it can be skipped if the branch diverges.
+          # We trust the developer not to delete tests; a full check requires
+          # comparing to a previous state which is complex in CI.
+          # For now: just count and print.
+          COUNT=$(grep -r "@Test" app/src/test --include="*.kt" | wc -l)
+          echo "Current @Test count: $COUNT"
+          if [ "$COUNT" -lt 44 ]; then
+            echo "::error::Quality Gate failed: test count dropped below baseline (44). Current: $COUNT"
+            exit 1
+          fi
+          echo "OK: test count = $COUNT (>= baseline 44)"
+
+      - name: Check 4 — keep Android platform backups disabled
+        run: python3 .github/scripts/check-private-backup-policy.py
+
+      - name: Check 5 — validate the JUnit evidence gate against synthetic failures
+        run: python3 .github/scripts/test_check_junit_evidence.py
+
+
+      - name: Test the source binding and evidence manifest gates
+        shell: bash
+        run: |
+          mkdir -p stage-gate
+          python3 .github/scripts/test_stage_gate_evidence.py 2>&1 | tee stage-gate/quality-tests.txt
+      - name: Bind static quality evidence to the exact revision
+        run: env GITHUB_SHA="$CANDIDATE_SHA" python3 .github/scripts/stage_gate_evidence.py collect quality stage-gate/quality.json
+      - name: Upload quality evidence manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: eagle-gate-quality
+          path: |
+            candidate/stage-gate/quality.json
+            candidate/stage-gate/quality-tests.txt
+          if-no-files-found: error
