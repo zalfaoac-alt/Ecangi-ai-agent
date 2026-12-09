@@ -93,15 +93,31 @@ class ChatEndToEndTest : InstrumentationBase() {
         compose.onNodeWithText("🕶").performClick()
         awaitText("محادثة مؤقتة")
         val hidden = "Unsent private fixture"
-        editor.performTextReplacement(hidden)
-        compose.activityRule.scenario.recreate()
-        awaitText("محادثة مؤقتة")
-        editor.assertTextContains(hidden)
-        compose.onNodeWithText(background).assertDoesNotExist()
-        val history = org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(ctx)
-        org.junit.Assert.assertFalse(history.any { row ->
-            row.messages.any { hidden in it.content || ordinary in it.content }
-        })
+        var lifecycleFailure: Throwable? = null
+        try {
+            editor.performTextReplacement(hidden)
+            compose.activityRule.scenario.recreate()
+            awaitText("محادثة مؤقتة")
+            editor.assertTextContains(hidden)
+            compose.onNodeWithText(background).assertDoesNotExist()
+        } catch (failure: Throwable) {
+            lifecycleFailure = failure
+            throw failure
+        } finally {
+            try {
+                // Check the persisted stores even when the lifecycle assertion fails.
+                val history = ChatHistoryManager.loadSessions(ctx)
+                assertFalse("No unsent draft may reach persisted chat history", history.any { row ->
+                    row.messages.any { hidden in it.content || ordinary in it.content }
+                })
+                val tasks = org.ecangi.agent.iaaa.BackgroundTaskStore(ctx.applicationContext.filesDir).list()
+                assertFalse("No private draft may reach persisted background tasks",
+                    tasks.any { task -> task.steps.any { hidden in it.instruction } })
+                android.util.Log.i("EagleDraftEvidence", "persisted_history_and_tasks_checked")
+            } catch (storageFailure: Throwable) {
+                lifecycleFailure?.addSuppressed(storageFailure) ?: throw storageFailure
+            }
+        }
     }
 
     @Test fun failedDeepResearchDoesNotSilentlySendOrSaveARegularAnswer() {
