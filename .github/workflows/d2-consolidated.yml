@@ -109,7 +109,7 @@ jobs:
           PY
       - name: Verify lint, build, digest and existing certificate
         run: |
-          gradle --no-daemon :app:lintDebug :app:assembleDebug --stacktrace
+          gradle --no-daemon --max-workers=2 -Dorg.gradle.jvmargs='-Xmx4096m -Dfile.encoding=UTF-8' :app:lintDebug :app:assembleDebug --stacktrace
           sha256sum app/build/outputs/apk/debug/app-debug.apk > d2-evidence/apk-sha256.txt
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || sdkmanager "build-tools;35.0.0"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk > d2-evidence/apk-signature.txt
@@ -356,6 +356,17 @@ jobs:
       - name: Check original acceptance results and private-asset exclusion
         run: |
           python3 .github/scripts/check_junit_evidence.py android app/build/outputs/androidTest-results/connected
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as E
+          reports = Path("app/build/outputs/androidTest-results/connected")
+          cases = {(t.get("classname"), t.get("name")) for xml in reports.rglob("TEST-*.xml")
+                   for t in E.parse(xml).iter("testcase")}
+          assert len(cases) == 66, len(cases)
+          assert not any("D2DailyWallClockAcceptanceTest" in (clazz or "") for clazz, _ in cases)
+          assert ("org.ecangi.agent.e2e.ApprovalTraceAcceptanceTest",
+                  "saveApprovalRemainsPendingWhileStoppedAndIsVisibleOnReturn") in cases
+          PY
           unzip -Z1 trial-output/Eagle-Trial.apk > trial-output/asset-entries.txt
           if grep -Eq '^assets/approved-appearance/' trial-output/asset-entries.txt; then exit 1; fi
           python3 .github/scripts/stage_gate_evidence.py collect trial stage-gate/trial.json

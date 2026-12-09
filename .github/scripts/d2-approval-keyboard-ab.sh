@@ -27,7 +27,7 @@ gradle --no-daemon :app:assembleDebug --stacktrace
 adb install app/build/outputs/apk/debug/app-debug.apk
 adb shell "run-as $stable sh -c 'mkdir -p files && echo nav2-isolation-fixture > files/eagle-coexistence-proof'"
 gradle --no-daemon :app:assembleDebug :app:connectedDebugAndroidTest -PeagleTrial=true \
-  -Pandroid.testInstrumentationRunnerArguments.notClass=org.ecangi.agent.e2e.D2ScheduleRebootAcceptanceTest,org.ecangi.agent.e2e.D2ScheduleTimezoneAcceptanceTest,org.ecangi.agent.e2e.D2SchedulePermissionAcceptanceTest \
+  -Pandroid.testInstrumentationRunnerArguments.notClass=org.ecangi.agent.e2e.D2ScheduleRebootAcceptanceTest,org.ecangi.agent.e2e.D2ScheduleTimezoneAcceptanceTest,org.ecangi.agent.e2e.D2SchedulePermissionAcceptanceTest,org.ecangi.agent.e2e.D2DailyWallClockAcceptanceTest \
   -Pandroid.testInstrumentationRunnerArguments.eagleD2Send="$send_mode" \
   -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --stacktrace
 apk=app/build/outputs/apk/debug/app-debug.apk

@@ -27,6 +27,7 @@ class D2DailyWallClockAcceptanceTest {
 
     @Test fun armOrdinaryDailySlot() {
         val app = app()
+        assertEquals("Dedicated standard-package clock fixture only", "org.ignacio.aiagent", app.packageName)
         assertEquals("Etc/UTC", ZoneId.systemDefault().id)
         assertTrue(ScheduledWorker.notificationsAllowed(app))
         assertTrue(app.getSystemService(AlarmManager::class.java).canScheduleExactAlarms())
