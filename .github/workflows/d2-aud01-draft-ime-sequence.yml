@@ -1,0 +1,66 @@
+name: AUD-01 one Android 14 draft IME request sequence
+on:
+  push:
+    branches: ["diagnostics/d2-aud01-draft-ime-sequence-dot"]
+permissions:
+  contents: read
+jobs:
+  schedule:
+    runs-on: ubuntu-24.04
+    name: AUD-01 draft IME request sequence / API ${{ matrix.api }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Bind source and use the established artifact mirror
+        run: |
+          python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
+          mkdir -p d2-android-evidence
+          test "$(git rev-parse HEAD~3)" = "7d3188c637f9244486714a89fe5d35a2f3c20edd"
+          git rev-parse HEAD~3 > d2-android-evidence/candidate-parent.txt
+          printf '%s\n' "$GITHUB_SHA" "$(git rev-parse 'HEAD~3{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > d2-android-evidence/identity.txt
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          install -m 0644 .github/scripts/d2-gradle-repository-mirror.init.gradle "$init_dir/eagle-d2-mirror.gradle"
+          git diff --exit-code HEAD~3 HEAD -- app/src/main app/src/androidTest/java/org/ecangi/agent/e2e/ChatEndToEndTest.kt
+          sha256sum app/src/androidTest/java/org/ecangi/agent/e2e/D2Aud01DraftImeRequestSequenceTest.kt > d2-android-evidence/sequence-test.sha256
+          sha256sum app/src/androidTest/java/org/ecangi/agent/e2e/ChatEndToEndTest.kt > d2-android-evidence/test.sha256
+          sha256sum .github/scripts/d2-gradle-repository-mirror.init.gradle > d2-android-evidence/gradle-mirror-init-sha256.txt
+          python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Grant emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disk-size: 4096M
+          script: bash .github/aud01/draft-ime-sequence.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aud01-draft-ime-sequence-api-${{ matrix.api }}
+          if-no-files-found: error
+          path: |
+            d2-android-evidence/
+            app/build/outputs/androidTest-results/connected/
+            ui-evidence/
