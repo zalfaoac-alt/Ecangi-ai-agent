@@ -13,16 +13,17 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and workflow-only change from exact reverted tree
+      - name: Verify exact run head and merge holdout test-only scope
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "e7676277fe0cae420fd0dbc4359b0d092d2803b6"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "228620fb6f986e67471035395669769fd14de5ec"
-          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
-          test ! -e app/src/androidTest/java/org/ecangi/agent/e2e/C6ImeProofListener.kt
-          test ! -e .github/scripts/check_c6_ime_proof.py
+          test "$(git rev-parse HEAD^)" = "1c40e7e2d6ad0a91cd1c952cf5b3ea0fc5ef7987"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "e04808b5ea493d6c445f3f060af5b455b6e561c7"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeHoldoutTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
+          diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifierTest.kt')" = "345fa91c2f7c91d621409f5d58193d742c923045"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6InterruptedFileRecoveryTest.kt')" = "6058f3573bb24cc797a9ee079762352492410a87"
@@ -49,7 +50,7 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: Run full JVM suite without filtering
         run: gradle --no-daemon :app:testDebugUnitTest --continue --stacktrace
-      - name: Mandatory evidence gate and all thirty-six C6 cases
+      - name: Mandatory evidence gate and all forty C6 cases
         if: always()
         run: |
           python3 .github/scripts/check_junit_evidence.py unit app/build/test-results/testDebugUnitTest
@@ -58,6 +59,7 @@ jobs:
           from xml.etree import ElementTree as E
           root = Path('app/build/test-results/testDebugUnitTest')
           expected = {
+              'C6ProjectMergeHoldoutTest': {'duplicateIncomingProjectIdsRejectEntireBatch', 'wrongNestedFieldTypeRejectsEntireBatch', 'nestedUndecodableEntryRejectsEntireBatch', 'olderBackupPreservesCurrentStateAndMergesHistoryOnlyOnce'},
               'C6ProjectIntegrityTest': {'malformedProjectCannotBeSilentlyDiscardedByAnUpdate', 'aValidProjectCollectionStillAcceptsAndPersistsUpdates'},
               'DocumentContentVerifierTest': {'csvEquivalentQuotingPreservesRequestedRowsAndValues', 'csvWrongQuantityWithCorrectShapeIsRejected', 'csvFormulaLiteralProtectionRemainsMandatory', 'jsonEquivalentSerializationRetainsTypesAndArrayOrder', 'jsonMissingContentWithCorrectTitleIsRejected', 'jsonWrongTypeOrArrayOrderIsRejected'},
               'OfficeContentVerifierTest': {'wordEquivalentEntityEncodingPreservesHeadingsParagraphsAndTable', 'wordMissingParagraphWithCorrectTitleIsRejected', 'wordChangedHeadingOrTableValueIsRejected', 'sheetEquivalentNumericEncodingPreservesAddressesTypesAndValues', 'sheetWrongCellValueWithCorrectAddressesIsRejected', 'sheetWrongAddressTypeOrFormulaIsRejected'},
@@ -90,16 +92,17 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and workflow-only change from exact reverted tree
+      - name: Verify exact run head and merge holdout test-only scope
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "e7676277fe0cae420fd0dbc4359b0d092d2803b6"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "228620fb6f986e67471035395669769fd14de5ec"
-          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
-          test ! -e app/src/androidTest/java/org/ecangi/agent/e2e/C6ImeProofListener.kt
-          test ! -e .github/scripts/check_c6_ime_proof.py
+          test "$(git rev-parse HEAD^)" = "1c40e7e2d6ad0a91cd1c952cf5b3ea0fc5ef7987"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "e04808b5ea493d6c445f3f060af5b455b6e561c7"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeHoldoutTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
+          diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifierTest.kt')" = "345fa91c2f7c91d621409f5d58193d742c923045"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6InterruptedFileRecoveryTest.kt')" = "6058f3573bb24cc797a9ee079762352492410a87"
@@ -148,16 +151,17 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and workflow-only change from exact reverted tree
+      - name: Verify exact run head and merge holdout test-only scope
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "e7676277fe0cae420fd0dbc4359b0d092d2803b6"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "228620fb6f986e67471035395669769fd14de5ec"
-          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
-          test ! -e app/src/androidTest/java/org/ecangi/agent/e2e/C6ImeProofListener.kt
-          test ! -e .github/scripts/check_c6_ime_proof.py
+          test "$(git rev-parse HEAD^)" = "1c40e7e2d6ad0a91cd1c952cf5b3ea0fc5ef7987"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "e04808b5ea493d6c445f3f060af5b455b6e561c7"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeHoldoutTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
+          diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifierTest.kt')" = "345fa91c2f7c91d621409f5d58193d742c923045"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6InterruptedFileRecoveryTest.kt')" = "6058f3573bb24cc797a9ee079762352492410a87"
@@ -236,6 +240,10 @@ jobs:
           expected = {
               ('org.ecangi.agent.iaaa.projects.C6ProjectIntegrityTest', 'malformedProjectCannotBeSilentlyDiscardedByAnUpdate'),
               ('org.ecangi.agent.iaaa.projects.C6ProjectIntegrityTest', 'aValidProjectCollectionStillAcceptsAndPersistsUpdates'),
+              ('org.ecangi.agent.iaaa.projects.C6ProjectMergeHoldoutTest', 'duplicateIncomingProjectIdsRejectEntireBatch'),
+              ('org.ecangi.agent.iaaa.projects.C6ProjectMergeHoldoutTest', 'wrongNestedFieldTypeRejectsEntireBatch'),
+              ('org.ecangi.agent.iaaa.projects.C6ProjectMergeHoldoutTest', 'nestedUndecodableEntryRejectsEntireBatch'),
+              ('org.ecangi.agent.iaaa.projects.C6ProjectMergeHoldoutTest', 'olderBackupPreservesCurrentStateAndMergesHistoryOnlyOnce'),
               ('org.ecangi.agent.iaaa.documents.DocumentContentVerifierTest', 'csvEquivalentQuotingPreservesRequestedRowsAndValues'),
               ('org.ecangi.agent.iaaa.documents.DocumentContentVerifierTest', 'csvWrongQuantityWithCorrectShapeIsRejected'),
               ('org.ecangi.agent.iaaa.documents.DocumentContentVerifierTest', 'csvFormulaLiteralProtectionRemainsMandatory'),
@@ -310,7 +318,7 @@ jobs:
           assert Counter(baseline.values()) == {'passed': 1619, 'skipped': 1}, 'Wrong baseline count'
           assert not missing and not changes and added == expected, 'JVM identity or outcome regression'
           assert all(candidate[k] == 'passed' for k in expected), 'New C6 case failed or skipped'
-          assert Counter(candidate.values()) == {'passed': 1655, 'skipped': 1}, 'Wrong candidate count'
+          assert Counter(candidate.values()) == {'passed': 1659, 'skipped': 1}, 'Wrong candidate count'
           PY
 
       - name: Check 4 — keep Android platform backups disabled
@@ -335,16 +343,17 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and workflow-only change from exact reverted tree
+      - name: Verify exact run head and merge holdout test-only scope
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "e7676277fe0cae420fd0dbc4359b0d092d2803b6"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "228620fb6f986e67471035395669769fd14de5ec"
-          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
-          test ! -e app/src/androidTest/java/org/ecangi/agent/e2e/C6ImeProofListener.kt
-          test ! -e .github/scripts/check_c6_ime_proof.py
+          test "$(git rev-parse HEAD^)" = "1c40e7e2d6ad0a91cd1c952cf5b3ea0fc5ef7987"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "e04808b5ea493d6c445f3f060af5b455b6e561c7"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeHoldoutTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
+          diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifierTest.kt')" = "345fa91c2f7c91d621409f5d58193d742c923045"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6InterruptedFileRecoveryTest.kt')" = "6058f3573bb24cc797a9ee079762352492410a87"
@@ -422,16 +431,17 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and workflow-only change from exact reverted tree
+      - name: Verify exact run head and merge holdout test-only scope
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "e7676277fe0cae420fd0dbc4359b0d092d2803b6"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "228620fb6f986e67471035395669769fd14de5ec"
-          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
-          test ! -e app/src/androidTest/java/org/ecangi/agent/e2e/C6ImeProofListener.kt
-          test ! -e .github/scripts/check_c6_ime_proof.py
+          test "$(git rev-parse HEAD^)" = "1c40e7e2d6ad0a91cd1c952cf5b3ea0fc5ef7987"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "e04808b5ea493d6c445f3f060af5b455b6e561c7"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeHoldoutTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
+          diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifierTest.kt')" = "345fa91c2f7c91d621409f5d58193d742c923045"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6InterruptedFileRecoveryTest.kt')" = "6058f3573bb24cc797a9ee079762352492410a87"
