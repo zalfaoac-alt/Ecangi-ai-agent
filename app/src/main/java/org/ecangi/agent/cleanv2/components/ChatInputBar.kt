@@ -9,10 +9,19 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +54,44 @@ internal fun ChatInputBar(
 ) {
     val editorFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+
+    // Diagnostic branch only. Identify synthetic fixtures without logging draft text.
+    val view = LocalView.current
+    val field = remember { Any() }
+    val currentText = rememberUpdatedState(input)
+    val density = LocalDensity.current
+    val imeInsets = WindowInsets.ime
+    fun trace(event: String, value: String = currentText.value) {
+        val label = when (value) {
+            "" -> "empty"
+            "Unsent ordinary fixture" -> "ordinary-fixture"
+            "Unsent private fixture" -> "private-fixture"
+            else -> "other"
+        }
+        android.util.Log.i("EagleDraftEditor",
+            "$event field=${System.identityHashCode(field)} root=${System.identityHashCode(view)} value=$label length=${value.length}")
+    }
+    DisposableEffect(view, field) {
+        val lifecycle = view.findViewTreeLifecycleOwner()?.lifecycle
+        val observer = LifecycleEventObserver { _, event -> trace("lifecycle:$event") }
+        val windowObserver = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused ->
+            trace("windowFocus:$focused")
+        }
+        val tree = view.viewTreeObserver
+        tree.addOnWindowFocusChangeListener(windowObserver)
+        trace("mount lifecycle=${lifecycle?.currentState}")
+        lifecycle?.addObserver(observer)
+        onDispose {
+            trace("dispose lifecycle=${lifecycle?.currentState}")
+            lifecycle?.removeObserver(observer)
+            if (tree.isAlive) tree.removeOnWindowFocusChangeListener(windowObserver)
+            else if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnWindowFocusChangeListener(windowObserver)
+        }
+    }
+    LaunchedEffect(input) { trace("render", input) }
+    LaunchedEffect(imeInsets, density, view) {
+        snapshotFlow { imeInsets.getBottom(density) > 0 }.collect { visible -> trace("imeVisible:$visible") }
+    }
     Column(
         modifier = Modifier.fillMaxWidth().padding(8.dp).navigationBarsPadding().imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -62,8 +109,8 @@ internal fun ChatInputBar(
 
             OutlinedTextField(
                 value = input,
-                onValueChange = onInputChange,
-                modifier = Modifier.weight(1f).focusRequester(editorFocus),
+                onValueChange = { next -> trace("editorCallback", next); onInputChange(next) },
+                modifier = Modifier.weight(1f).focusRequester(editorFocus).onFocusChanged { trace("editorFocus:${it.isFocused}") },
                 placeholder = { Text(stringResource(R.string.eagle_chat_hint)) },
                 // What you type follows its own language: Arabic from the right, other languages from the left.
                 textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
