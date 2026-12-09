@@ -90,7 +90,10 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 ScheduleStore.timeOfDay(e.time)?.let { time ->
                     val last = runCatching { LocalDate.parse(e.lastDailyDate) }.getOrNull()
                     val cutoff = last?.let { maxOf(it.atTime(time), now) } ?: now
-                    ScheduleStore.nextOn(cutoff, time, ScheduleStore.daySet(e.days))
+                    val days = ScheduleStore.daySet(e.days)
+                    val candidate = ScheduleStore.nextOn(cutoff, time, days)
+                    if (ScheduleStore.legacySlotUncertain(e, candidate)) ScheduleStore.nextOn(candidate, time, days)
+                    else candidate
                 }
             else runCatching { LocalDateTime.parse(e.time) }.getOrNull()
         }

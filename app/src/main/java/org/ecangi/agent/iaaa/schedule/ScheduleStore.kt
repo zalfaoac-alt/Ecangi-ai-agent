@@ -57,6 +57,16 @@ class ScheduleStore(private val file: File) {
                 .toSortedSet().joinToString(",")
         }
 
+        /**
+         * Old rows lack slot identity. An observed run at/after a same-day slot makes
+         * automatic replay unsafe, even though it does not prove which slot ran.
+         */
+        internal fun legacySlotUncertain(e: Entry, slot: LocalDateTime): Boolean {
+            if (e.lastDailyDate.isNotEmpty()) return false
+            val observed = runCatching { LocalDateTime.parse(e.lastRun) }.getOrNull() ?: return false
+            return observed.toLocalDate() == slot.toLocalDate() && !observed.isBefore(slot)
+        }
+
         fun encode(e: Entry): JSONObject = JSONObject().put("id", e.id).put("daily", e.daily).put("time", e.time).put("text", e.text)
             .put("enabled", e.enabled).put("lastRun", e.lastRun).put("lastResult", e.lastResult).put("missed", e.missed)
             .put("days", e.days).put("lastStatus", e.lastStatus).put("retryAt", e.retryAt).put("retryToken", e.retryToken).put("lastDailyDate", e.lastDailyDate)
@@ -94,7 +104,7 @@ class ScheduleStore(private val file: File) {
         val days = daySet(current.days)
         val date = slot.toLocalDate().toString()
         if (slot.toLocalTime() != timeOfDay(current.time) || (days.isNotEmpty() && slot.dayOfWeek.value !in days) ||
-            date <= current.lastDailyDate) return@synchronized null
+            date <= current.lastDailyDate || legacySlotUncertain(current, slot)) return@synchronized null
         val claimed = current.copy(lastDailyDate = date, lastStatus = "daily_outcome_unknown")
         write(entries.map { if (it.id == id) claimed else it })
         claimed

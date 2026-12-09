@@ -30,7 +30,7 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: Exercise the persisted daily planner at a rollback boundary
         run: |
-          gradle --no-daemon :app:testDebugUnitTest --tests '*D2DailyOccurrenceTest' --tests '*D2ScheduleRetryClaimTest' --tests '*ScheduledWorkerTest' --stacktrace
+          gradle --no-daemon :app:testDebugUnitTest --tests '*D2DailyClockRollbackTest' --tests '*D2DailyOccurrenceTest' --tests '*D2ScheduleRetryClaimTest' --tests '*ScheduledWorkerTest' --stacktrace
       - uses: actions/upload-artifact@v4
         if: always()
         with:

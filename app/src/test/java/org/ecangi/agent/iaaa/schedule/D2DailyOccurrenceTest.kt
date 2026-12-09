@@ -59,6 +59,13 @@ class D2DailyOccurrenceTest {
         assertNull(store.claimDaily(e.id, due, due))
     }
 
+    @Test fun ambiguousLegacySlotIsNotAutomaticallyDispatched() {
+        val e = store.add(true, "07:00", "synthetic")
+        store.update(e.id) { it.copy(lastRun = due.plusMinutes(5).toString(), lastStatus = "ok") }
+        assertNull(store.claimDaily(e.id, due, due.plusMinutes(10)))
+        assertNotNull(store.claimDaily(e.id, due.plusDays(1), due.plusDays(1)))
+    }
+
     @Test fun legacyRetryCompletionTimestampIsNotAnOccurrenceIdentity() {
         val e = store.add(true, "07:00", "synthetic")
         val reopened = requireNotNull(store.update(e.id) {
