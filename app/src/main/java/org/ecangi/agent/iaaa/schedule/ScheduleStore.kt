@@ -24,7 +24,9 @@ class ScheduleStore(private val file: File) {
                      /** One retry 15 minutes after a failed daily run (no network, model error). */
                      val retryAt: String = "",
                      /** Empty in legacy records; non-empty only for a positively identified retry. */
-                     val retryToken: String = "")
+                     val retryToken: String = "",
+                     /** Date of the latest ordinary slot claimed before execution; never inferred from lastRun. */
+                     val lastDailyDate: String = "")
 
     companion object {
         private val LOCK = Any()
@@ -57,11 +59,11 @@ class ScheduleStore(private val file: File) {
 
         fun encode(e: Entry): JSONObject = JSONObject().put("id", e.id).put("daily", e.daily).put("time", e.time).put("text", e.text)
             .put("enabled", e.enabled).put("lastRun", e.lastRun).put("lastResult", e.lastResult).put("missed", e.missed)
-            .put("days", e.days).put("lastStatus", e.lastStatus).put("retryAt", e.retryAt).put("retryToken", e.retryToken)
+            .put("days", e.days).put("lastStatus", e.lastStatus).put("retryAt", e.retryAt).put("retryToken", e.retryToken).put("lastDailyDate", e.lastDailyDate)
 
         fun decode(o: JSONObject) = Entry(o.getString("id"), o.optBoolean("daily"), o.optString("time"), o.optString("text"),
             o.optBoolean("enabled", true), o.optString("lastRun"), o.optString("lastResult"), o.optBoolean("missed"),
-            o.optString("days"), o.optString("lastStatus"), o.optString("retryAt"), o.optString("retryToken"))
+            o.optString("days"), o.optString("lastStatus"), o.optString("retryAt"), o.optString("retryToken"), o.optString("lastDailyDate"))
     }
 
     /** A fallback copy is useful for inspection, but it may predate a cancellation. */
@@ -81,6 +83,21 @@ class ScheduleStore(private val file: File) {
         val n = change(e)
         write(list.map { if (it.id == id) n else it })
         n
+    }
+
+    /** Claim the scheduled local slot (not its actual start date) before any ordinary daily effects. */
+    internal fun claimDaily(id: String, slot: LocalDateTime, now: LocalDateTime): Entry? = synchronized(LOCK) {
+        val entries = read(requireCurrent = true)
+        val current = entries.firstOrNull { it.id == id } ?: return@synchronized null
+        if (!current.enabled || !current.daily || current.retryToken.isNotEmpty() || slot.isAfter(now))
+            return@synchronized null
+        val days = daySet(current.days)
+        val date = slot.toLocalDate().toString()
+        if (slot.toLocalTime() != timeOfDay(current.time) || (days.isNotEmpty() && slot.dayOfWeek.value !in days) ||
+            date <= current.lastDailyDate) return@synchronized null
+        val claimed = current.copy(lastDailyDate = date, lastStatus = "daily_outcome_unknown")
+        write(entries.map { if (it.id == id) claimed else it })
+        claimed
     }
 
     /** Consume exactly one due retry before any effects. An interrupted claim remains outcome-unknown. */

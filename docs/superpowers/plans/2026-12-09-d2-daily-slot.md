@@ -1,0 +1,3 @@
+## D2 daily slot
+
+Preserve original RED 48276671188. Existing records have lastRun (start time), not the authoritative date of the scheduled slot. Never infer from lastRun. For new deliveries carry scheduled local slot from AlarmManager to WorkManager and claim its date under the existing encrypted-store lock before execution. Verify rollback/reopen, midnight delayed dispatch, concurrent claims, stale/early/wrong/disabled work, and retry regressions. Legacy completed occurrences remain ambiguous; validate upgrade and actual Android delivery before consolidated acceptance. No integration or release.

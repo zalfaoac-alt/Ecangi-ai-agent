@@ -25,6 +25,7 @@ import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import java.io.File
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.UUID
@@ -43,14 +44,15 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             }
             val id = intent.getStringExtra(ID) ?: return
             val retry = intent.getStringExtra(RETRY).orEmpty()
+            val slot = intent.getStringExtra(DAILY_SLOT).orEmpty()
             // Memory key unavailable right now: never a crash — the background job retries until the reminder can be read.
             val e = runCatching { store(context).get(id, requireCurrent = true) }.getOrElse { WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id",
-                ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id, RETRY to retry)).build()); return }
+                ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id, RETRY to retry, DAILY_SLOT to slot)).build()); return }
                 ?.takeIf { it.enabled } ?: return
             // A delayed broadcast must never acquire the current retry's authority by schedule ID alone.
             if (retry != e.retryToken) return
             if (!e.daily) { runCatching { remind(context, e) }; return }  // a reminder shows at once, no waiting for a background job
-            val work = OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id, RETRY to retry))
+            val work = OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id, RETRY to retry, DAILY_SLOT to slot))
             if (android.os.Build.VERSION.SDK_INT >= 31) work.setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id", ExistingWorkPolicy.KEEP, work.build())
         }
@@ -59,6 +61,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
     companion object {
         private const val ID = "schedule_id"
         private const val RETRY = "schedule_retry_token"
+        private const val DAILY_SLOT = "schedule_daily_slot"
         private const val CHANNEL = "eagle_reminders"
 
         fun store(context: Context) = ScheduleStore(File(context.filesDir, "schedules.json")).also { org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(context) }
@@ -84,7 +87,11 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         fun nextRun(e: ScheduleStore.Entry, now: LocalDateTime): LocalDateTime? {
             if (!e.enabled) return null
             return retryDue(e, now) ?: if (e.daily)
-                ScheduleStore.timeOfDay(e.time)?.let { ScheduleStore.nextOn(now, it, ScheduleStore.daySet(e.days)) }
+                ScheduleStore.timeOfDay(e.time)?.let { time ->
+                    val last = runCatching { LocalDate.parse(e.lastDailyDate) }.getOrNull()
+                    val cutoff = last?.let { maxOf(it.atTime(time), now) } ?: now
+                    ScheduleStore.nextOn(cutoff, time, ScheduleStore.daySet(e.days))
+                }
             else runCatching { LocalDateTime.parse(e.time) }.getOrNull()
         }
 
@@ -97,21 +104,22 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         /** Pure: a stable alarm number per entry (its 8-hex id), so two entries never replace each other's alarm. */
         fun requestCode(id: String): Int = runCatching { id.toLong(16).toInt() }.getOrElse { id.hashCode() }
 
-        private fun pending(context: Context, id: String, retry: String, flags: Int): PendingIntent? =
+        private fun pending(context: Context, id: String, retry: String, slot: String, flags: Int): PendingIntent? =
             PendingIntent.getBroadcast(context, requestCode(id),
-                Intent(context, Alarm::class.java).putExtra(ID, id).putExtra(RETRY, retry), PendingIntent.FLAG_IMMUTABLE or flags)
+                Intent(context, Alarm::class.java).putExtra(ID, id).putExtra(RETRY, retry).putExtra(DAILY_SLOT, slot), PendingIntent.FLAG_IMMUTABLE or flags)
 
         fun plan(context: Context, e: ScheduleStore.Entry, now: LocalDateTime = LocalDateTime.now()) {
             val alarms = context.getSystemService(AlarmManager::class.java) ?: return
             val at = nextRun(e, now) ?: run {
-                pending(context, e.id, "", PendingIntent.FLAG_NO_CREATE)?.let { alarms.cancel(it) }
+                pending(context, e.id, "", "", PendingIntent.FLAG_NO_CREATE)?.let { alarms.cancel(it) }
                 return
             }
             val millis = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()  // daylight saving included
             val exact = android.os.Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
             // UPDATE_CURRENT would give old PendingIntent holders the new retry token.
             val token = e.retryToken.takeIf { retryDue(e, now) != null }.orEmpty()
-            val target = requireNotNull(pending(context, e.id, token, PendingIntent.FLAG_CANCEL_CURRENT))
+            val slot = at.toString().takeIf { e.daily && retryDue(e, now) == null }.orEmpty()
+            val target = requireNotNull(pending(context, e.id, token, slot, PendingIntent.FLAG_CANCEL_CURRENT))
             if (exact) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, target)
             else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, target)
         }
@@ -160,6 +168,18 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         if (retryToken != e.retryToken) return Result.success()
         val stamp = LocalDateTime.now().toString().take(16)
         if (!e.daily) { remind(ctx, e); return Result.success() }
+        if (retryToken.isEmpty()) {
+            val now = LocalDateTime.now()
+            val slot = runCatching { LocalDateTime.parse(inputData.getString(DAILY_SLOT).orEmpty()) }.getOrNull()
+            val claimed = try {
+                slot?.let { s.claimDaily(id, it, now) }
+            } catch (_: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { return Result.retry() }
+            // A stale or pre-upgrade delivery lacks a live claim. Register the next slot, never infer identity.
+            if (claimed == null) {
+                s.get(e.id, requireCurrent = true)?.let { plan(ctx, it, now) }
+                return Result.success()
+            }
+        }
         if (ScreenPolicy.stopped.get()) {  // the owner's Stop holds until he resumes
             s.update(e.id) { it.copy(lastRun = stamp, lastStatus = "skipped_stopped", retryAt = "", retryToken = "") }
             notify(ctx, e.id, "Eagle — " + e.text.take(60), "لم تُنفَّذ المهمة اليوم لأن Eagle موقوف (Stop). ليعود: اكتب له «فعّل الخدمة» أو اضغط مطولاً على ▶.\n" +
