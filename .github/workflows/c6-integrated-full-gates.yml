@@ -11,17 +11,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and independent document GREEN scope
+      - name: Verify exact run head and IME evidence-only scope
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "9bbc40183b4f7ae2876f155f5756d2277fa16d54"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "ac827326f14a1950a83147796270c6731e27211a"
-          test "$(git rev-parse HEAD~2)" = "c1112d9f615bff1b096638fe84b03c8d6034fb7d"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentChecks.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifier.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifier.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "28673ac441d248376bcf02df21b5406091ccdf23"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "228620fb6f986e67471035395669769fd14de5ec"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" ".github/scripts/check_c6_ime_proof.py" "app/src/androidTest/java/org/ecangi/agent/e2e/C6ImeProofListener.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
@@ -89,17 +88,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and independent document GREEN scope
+      - name: Verify exact run head and IME evidence-only scope
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "9bbc40183b4f7ae2876f155f5756d2277fa16d54"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "ac827326f14a1950a83147796270c6731e27211a"
-          test "$(git rev-parse HEAD~2)" = "c1112d9f615bff1b096638fe84b03c8d6034fb7d"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentChecks.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifier.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifier.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "28673ac441d248376bcf02df21b5406091ccdf23"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "228620fb6f986e67471035395669769fd14de5ec"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" ".github/scripts/check_c6_ime_proof.py" "app/src/androidTest/java/org/ecangi/agent/e2e/C6ImeProofListener.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
@@ -148,17 +146,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and independent document GREEN scope
+      - name: Verify exact run head and IME evidence-only scope
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "9bbc40183b4f7ae2876f155f5756d2277fa16d54"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "ac827326f14a1950a83147796270c6731e27211a"
-          test "$(git rev-parse HEAD~2)" = "c1112d9f615bff1b096638fe84b03c8d6034fb7d"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentChecks.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifier.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifier.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "28673ac441d248376bcf02df21b5406091ccdf23"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "228620fb6f986e67471035395669769fd14de5ec"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" ".github/scripts/check_c6_ime_proof.py" "app/src/androidTest/java/org/ecangi/agent/e2e/C6ImeProofListener.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
@@ -336,17 +333,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and independent document GREEN scope
+      - name: Verify exact run head and IME evidence-only scope
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "9bbc40183b4f7ae2876f155f5756d2277fa16d54"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "ac827326f14a1950a83147796270c6731e27211a"
-          test "$(git rev-parse HEAD~2)" = "c1112d9f615bff1b096638fe84b03c8d6034fb7d"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentChecks.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifier.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifier.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "28673ac441d248376bcf02df21b5406091ccdf23"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "228620fb6f986e67471035395669769fd14de5ec"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" ".github/scripts/check_c6_ime_proof.py" "app/src/androidTest/java/org/ecangi/agent/e2e/C6ImeProofListener.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
@@ -421,20 +417,22 @@ jobs:
     name: Android API35 denial with IME enabled
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and independent document GREEN scope
+      - name: Verify exact run head and IME evidence-only scope
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "9bbc40183b4f7ae2876f155f5756d2277fa16d54"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "ac827326f14a1950a83147796270c6731e27211a"
-          test "$(git rev-parse HEAD~2)" = "c1112d9f615bff1b096638fe84b03c8d6034fb7d"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentChecks.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifier.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifier.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "28673ac441d248376bcf02df21b5406091ccdf23"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "228620fb6f986e67471035395669769fd14de5ec"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" ".github/scripts/check_c6_ime_proof.py" "app/src/androidTest/java/org/ecangi/agent/e2e/C6ImeProofListener.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
@@ -443,6 +441,24 @@ jobs:
           test "$(git rev-parse 'HEAD:app/src/androidTest/java/org/ecangi/agent/e2e/LiveWorkspaceAcceptanceTest.kt')" = "4e6094f6e68aa92ecdb4745fbcd14832066ca231"
           mkdir -p stability-evidence
           printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" > stability-evidence/identity.txt
+      - name: RED on immutable original API35 artifact (actual previous CI run)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16270511221/zip" > "$RUNNER_TEMP/c6-ime-red.zip"
+          echo "4203555f2fd5c33a4a4f4c507f63b40fec6b41d0acea610b18a40d00a8ae473c  $RUNNER_TEMP/c6-ime-red.zip" | sha256sum --check
+          python3 - <<'PY'
+          import os, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile(Path(os.environ['RUNNER_TEMP']) / 'c6-ime-red.zip') as z:
+              assert z.testzip() is None
+              assert z.read('stability-evidence/identity.txt').decode().splitlines()[:5] == [
+                  '28673ac441d248376bcf02df21b5406091ccdf23', '228620fb6f986e67471035395669769fd14de5ec', '28673ac441d248376bcf02df21b5406091ccdf23', '48275149712', '1']
+              Path(os.environ['RUNNER_TEMP'], 'c6-ime-red.log').write_bytes(z.read('stability-evidence/logcat.txt'))
+          PY
+          python3 .github/scripts/check_c6_ime_proof.py "$RUNNER_TEMP/c6-ime-red.log" stability-evidence/historical-red.json --expect-rejected NO_ON_SHOWN
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -476,7 +492,7 @@ jobs:
           disk-size: 4096M
           emulator-boot-timeout: 900
           script: >-
-            bash -euo pipefail -c 'echo "sdk.dir=$ANDROID_HOME" > local.properties; adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; test "$(adb shell settings get global airplane_mode_on | tr -d '\''\r'\'')" = 1; test "$(adb shell getprop ro.build.version.sdk | tr -d '\''\r'\'')" = 35; adb shell ime list -s | tr -d '\''\r'\'' > stability-evidence/enabled-ime.txt; adb shell settings get secure default_input_method | tr -d '\''\r'\'' > stability-evidence/default-ime.txt; test -s stability-evidence/enabled-ime.txt; grep -Fx "$(cat stability-evidence/default-ime.txt)" stability-evidence/enabled-ime.txt; adb shell getprop ro.build.fingerprint > stability-evidence/emulator-build.txt; adb logcat -c; status=0; gradle --no-daemon :app:connectedDebugAndroidTest -PeagleTrial=true "-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.LiveWorkspaceAcceptanceTest#refusingTheApprovalDoesNotCreateAFileOrShowVerified" --stacktrace || status=$?; adb logcat -d -b main -b system -b crash -v threadtime > stability-evidence/logcat.txt; printf '\''%s\n'\'' "$status" > stability-evidence/gradle-exit.txt; exit "$status"'
+            bash -euo pipefail -c 'echo "sdk.dir=$ANDROID_HOME" > local.properties; adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; test "$(adb shell settings get global airplane_mode_on | tr -d '\''\r'\'')" = 1; test "$(adb shell getprop ro.build.version.sdk | tr -d '\''\r'\'')" = 35; adb shell ime list -s | tr -d '\''\r'\'' > stability-evidence/enabled-ime.txt; adb shell settings get secure default_input_method | tr -d '\''\r'\'' > stability-evidence/default-ime.txt; test -s stability-evidence/enabled-ime.txt; grep -Fx "$(cat stability-evidence/default-ime.txt)" stability-evidence/enabled-ime.txt; adb shell getprop ro.build.fingerprint > stability-evidence/emulator-build.txt; adb logcat -c; status=0; gradle --no-daemon :app:connectedDebugAndroidTest -PeagleTrial=true "-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.LiveWorkspaceAcceptanceTest#refusingTheApprovalDoesNotCreateAFileOrShowVerified" "-Pandroid.testInstrumentationRunnerArguments.listener=org.ecangi.agent.e2e.C6ImeProofListener" --stacktrace || status=$?; adb logcat -d -b main -b system -b crash -v threadtime > stability-evidence/logcat.txt; printf '\''%s\n'\'' "$status" > stability-evidence/gradle-exit.txt; exit "$status"'
       - name: Require the one exact test without failures or skips
         if: always()
         run: |
@@ -492,6 +508,10 @@ jobs:
           assert Path('stability-evidence/gradle-exit.txt').read_text().strip() == '0'
           print('PASS: one exact unchanged test on API35 with enabled IME')
           PY
+      - name: Require actual onShown before first chat touch and visible IME at dispatch
+        if: always()
+        shell: bash
+        run: python3 .github/scripts/check_c6_ime_proof.py stability-evidence/logcat.txt stability-evidence/ime-proof.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
