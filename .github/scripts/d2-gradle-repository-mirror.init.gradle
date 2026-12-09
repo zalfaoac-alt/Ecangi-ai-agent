@@ -1,0 +1,19 @@
+// CI-only transport override; no tracked settings or coordinates are changed.
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+import org.gradle.api.initialization.Settings
+
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+gradle.settingsEvaluated { Settings settings ->
+    if (settings.rootProject.name != 'Ignacio AI agent') return
+    def handlers = [plugins: settings.pluginManagement.repositories,
+                    dependencies: settings.dependencyResolutionManagement.repositories]
+    handlers.each { scope, handler ->
+        def central = handler.withType(MavenArtifactRepository).findAll { repo ->
+            repo.url?.host == 'repo.maven.apache.org' &&
+                (repo.url.path == '/maven2' || repo.url.path == '/maven2/')
+        }
+        if (central.size() != 1) throw new GradleException("Expected one Maven Central repository for ${scope}")
+        central.first().setUrl(mirror)
+        println("EAGLE_CI_MIRROR ${scope}=${central.first().url}")
+    }
+}
