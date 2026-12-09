@@ -1,0 +1,41 @@
+name: D2 daily schedule clock diagnostic
+on:
+  push:
+    branches: ["diagnostics/d2-daily-clock-red-dot"]
+permissions:
+  contents: read
+jobs:
+  jvm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Pin source and preserve declared repositories
+        run: |
+          python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
+          mkdir -p d2-evidence
+          printf '%s\n' "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > d2-evidence/identity.txt
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          install -m 0644 .github/scripts/d2-gradle-repository-mirror.init.gradle "$init_dir/eagle-d2-mirror.gradle"
+          sha256sum .github/scripts/d2-gradle-repository-mirror.init.gradle > d2-evidence/gradle-mirror-init-sha256.txt
+          python3 .github/scripts/stage_gate_evidence.py checkout "$GITHUB_SHA"
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Exercise the persisted daily planner at a rollback boundary
+        run: |
+          gradle --no-daemon :app:testDebugUnitTest --tests '*D2DailyClockRollbackTest' --tests '*D2ScheduleRetryClaimTest' --tests '*ScheduledWorkerTest' --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d2-daily-clock-junit
+          if-no-files-found: error
+          path: |
+            d2-evidence/
+            app/build/test-results/testDebugUnitTest/TEST-*.xml
