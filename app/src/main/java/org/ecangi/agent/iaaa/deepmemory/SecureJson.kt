@@ -77,12 +77,13 @@ object SecureJson {
         file.parentFile?.mkdirs()
         // Never overwrite something that cannot be read right now (key unavailable or lost, damaged bytes).
         if (DeviceKey.lost) throw Damaged("the phone's memory key is gone: restore from the passphrase backup")
-        if (file.exists() && file.length() > 0) {
+        if (file.exists()) {
             val old = file.readBytes()
-            if (MemoryCrypto.isSealed(old) && runCatching { decode(old) }.isFailure) {
-                // Key unavailable right now: never overwrite. Key fine but these bytes are broken: set them aside, go on.
+            // Decryption alone is insufficient: malformed JSON must never become the last good previous copy.
+            if (!runCatching { VaultMigration.wellFormed(decode(old)) }.getOrDefault(false)) {
                 if (DeviceKey.get() == null) throw Damaged("refusing to overwrite unreadable ${file.name}")
                 moveAside(file, ".damaged-" + System.currentTimeMillis())
+                setAside = file.name  // report the damage; preserve the existing .prev instead of rotating the broken body
             }
         }
         if (file.exists()) runCatching {   // keep the previous good version, never in plain text once a key exists

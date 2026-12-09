@@ -11,18 +11,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
-      - name: Verify exact run head and RED test-only scope
+      - name: Verify exact run head and GREEN recovery-only scope with unchanged RED tests
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "e898c6b3bc0331774b095a5d88cd702f68e16f58"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "fcce4b8915abf063c4f6c450aff268a4d0447002"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6SecureJsonRecoveryTest.kt" "app/src/androidTest/java/org/ecangi/agent/e2e/C6VaultRecoveryDeviceTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "7a67f100e5a02bc8c277f8a7e2f6962c65e610b0"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "35d4b1adbdbba77e4379a7ed40eacedab8f4491b"
+          test "$(git rev-parse HEAD~2)" = "e898c6b3bc0331774b095a5d88cd702f68e16f58"
+          test "$(git rev-parse 'HEAD~2^{tree}')" = "fcce4b8915abf063c4f6c450aff268a4d0447002"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/SecureJson.kt" "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/VaultMigration.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6SecureJsonRecoveryTest.kt')" = "0935fdcbfb9a83f8a70fbf407b8cf2b6b07098fb"
+          test "$(git rev-parse 'HEAD:app/src/androidTest/java/org/ecangi/agent/e2e/C6VaultRecoveryDeviceTest.kt')" = "cb2b198d6251fc2073cac22d7e274c55a6ae84ef"
           test "$(git rev-parse 'HEAD:app/src/androidTest/java/org/ecangi/agent/e2e/LiveWorkspaceAcceptanceTest.kt')" = "4e6094f6e68aa92ecdb4745fbcd14832066ca231"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
           mkdir -p c6-audit-evidence
@@ -83,18 +87,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
-      - name: Verify exact run head and RED test-only scope
+      - name: Verify exact run head and GREEN recovery-only scope with unchanged RED tests
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "e898c6b3bc0331774b095a5d88cd702f68e16f58"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "fcce4b8915abf063c4f6c450aff268a4d0447002"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6SecureJsonRecoveryTest.kt" "app/src/androidTest/java/org/ecangi/agent/e2e/C6VaultRecoveryDeviceTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "7a67f100e5a02bc8c277f8a7e2f6962c65e610b0"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "35d4b1adbdbba77e4379a7ed40eacedab8f4491b"
+          test "$(git rev-parse HEAD~2)" = "e898c6b3bc0331774b095a5d88cd702f68e16f58"
+          test "$(git rev-parse 'HEAD~2^{tree}')" = "fcce4b8915abf063c4f6c450aff268a4d0447002"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/SecureJson.kt" "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/VaultMigration.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6SecureJsonRecoveryTest.kt')" = "0935fdcbfb9a83f8a70fbf407b8cf2b6b07098fb"
+          test "$(git rev-parse 'HEAD:app/src/androidTest/java/org/ecangi/agent/e2e/C6VaultRecoveryDeviceTest.kt')" = "cb2b198d6251fc2073cac22d7e274c55a6ae84ef"
           test "$(git rev-parse 'HEAD:app/src/androidTest/java/org/ecangi/agent/e2e/LiveWorkspaceAcceptanceTest.kt')" = "4e6094f6e68aa92ecdb4745fbcd14832066ca231"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
           mkdir -p c6-audit-evidence
@@ -139,18 +147,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
-      - name: Verify exact run head and RED test-only scope
+      - name: Verify exact run head and GREEN recovery-only scope with unchanged RED tests
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "e898c6b3bc0331774b095a5d88cd702f68e16f58"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "fcce4b8915abf063c4f6c450aff268a4d0447002"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6SecureJsonRecoveryTest.kt" "app/src/androidTest/java/org/ecangi/agent/e2e/C6VaultRecoveryDeviceTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "7a67f100e5a02bc8c277f8a7e2f6962c65e610b0"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "35d4b1adbdbba77e4379a7ed40eacedab8f4491b"
+          test "$(git rev-parse HEAD~2)" = "e898c6b3bc0331774b095a5d88cd702f68e16f58"
+          test "$(git rev-parse 'HEAD~2^{tree}')" = "fcce4b8915abf063c4f6c450aff268a4d0447002"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/SecureJson.kt" "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/VaultMigration.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6SecureJsonRecoveryTest.kt')" = "0935fdcbfb9a83f8a70fbf407b8cf2b6b07098fb"
+          test "$(git rev-parse 'HEAD:app/src/androidTest/java/org/ecangi/agent/e2e/C6VaultRecoveryDeviceTest.kt')" = "cb2b198d6251fc2073cac22d7e274c55a6ae84ef"
           test "$(git rev-parse 'HEAD:app/src/androidTest/java/org/ecangi/agent/e2e/LiveWorkspaceAcceptanceTest.kt')" = "4e6094f6e68aa92ecdb4745fbcd14832066ca231"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
           mkdir -p c6-audit-evidence
@@ -310,18 +322,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
-      - name: Verify exact run head and RED test-only scope
+      - name: Verify exact run head and GREEN recovery-only scope with unchanged RED tests
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "e898c6b3bc0331774b095a5d88cd702f68e16f58"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "fcce4b8915abf063c4f6c450aff268a4d0447002"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6SecureJsonRecoveryTest.kt" "app/src/androidTest/java/org/ecangi/agent/e2e/C6VaultRecoveryDeviceTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "7a67f100e5a02bc8c277f8a7e2f6962c65e610b0"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "35d4b1adbdbba77e4379a7ed40eacedab8f4491b"
+          test "$(git rev-parse HEAD~2)" = "e898c6b3bc0331774b095a5d88cd702f68e16f58"
+          test "$(git rev-parse 'HEAD~2^{tree}')" = "fcce4b8915abf063c4f6c450aff268a4d0447002"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/SecureJson.kt" "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/VaultMigration.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6SecureJsonRecoveryTest.kt')" = "0935fdcbfb9a83f8a70fbf407b8cf2b6b07098fb"
+          test "$(git rev-parse 'HEAD:app/src/androidTest/java/org/ecangi/agent/e2e/C6VaultRecoveryDeviceTest.kt')" = "cb2b198d6251fc2073cac22d7e274c55a6ae84ef"
           test "$(git rev-parse 'HEAD:app/src/androidTest/java/org/ecangi/agent/e2e/LiveWorkspaceAcceptanceTest.kt')" = "4e6094f6e68aa92ecdb4745fbcd14832066ca231"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
           mkdir -p c6-audit-evidence
@@ -395,18 +411,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
-      - name: Verify exact run head and RED test-only scope
+      - name: Verify exact run head and GREEN recovery-only scope with unchanged RED tests
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "e898c6b3bc0331774b095a5d88cd702f68e16f58"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "fcce4b8915abf063c4f6c450aff268a4d0447002"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6SecureJsonRecoveryTest.kt" "app/src/androidTest/java/org/ecangi/agent/e2e/C6VaultRecoveryDeviceTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "7a67f100e5a02bc8c277f8a7e2f6962c65e610b0"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "35d4b1adbdbba77e4379a7ed40eacedab8f4491b"
+          test "$(git rev-parse HEAD~2)" = "e898c6b3bc0331774b095a5d88cd702f68e16f58"
+          test "$(git rev-parse 'HEAD~2^{tree}')" = "fcce4b8915abf063c4f6c450aff268a4d0447002"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/SecureJson.kt" "app/src/main/java/org/ecangi/agent/iaaa/deepmemory/VaultMigration.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6SecureJsonRecoveryTest.kt')" = "0935fdcbfb9a83f8a70fbf407b8cf2b6b07098fb"
+          test "$(git rev-parse 'HEAD:app/src/androidTest/java/org/ecangi/agent/e2e/C6VaultRecoveryDeviceTest.kt')" = "cb2b198d6251fc2073cac22d7e274c55a6ae84ef"
           test "$(git rev-parse 'HEAD:app/src/androidTest/java/org/ecangi/agent/e2e/LiveWorkspaceAcceptanceTest.kt')" = "4e6094f6e68aa92ecdb4745fbcd14832066ca231"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
           mkdir -p stability-evidence

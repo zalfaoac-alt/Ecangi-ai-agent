@@ -34,7 +34,9 @@ object VaultMigration {
             if (vault.load(name) != null) continue
             val file = File(vault.root, name)
             if (VaultRouting.companions(file).none { it.exists() }) continue
-            val text = candidates(file).firstNotNullOfOrNull { f ->
+            // A .prev is an older snapshot, not a current authority. Keep both for an explicit recovery decision.
+            // The existing .bak rule remains: it is the last complete AtomicFile write, not a history snapshot.
+            val text = candidates(file).filterNot { it.path == file.path + ".prev" }.firstNotNullOfOrNull { f ->
                 if (!f.isFile) null else runCatching { SecureJson.decode(f.readBytes()) }.getOrNull()?.takeIf(::wellFormed)
             }
             if (text == null) { unresolved += name; continue }
