@@ -11,19 +11,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and independent document GREEN scope
+      - name: Verify exact run head and workflow-only change from exact reverted tree
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "9bbc40183b4f7ae2876f155f5756d2277fa16d54"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "ac827326f14a1950a83147796270c6731e27211a"
-          test "$(git rev-parse HEAD~2)" = "c1112d9f615bff1b096638fe84b03c8d6034fb7d"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentChecks.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifier.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifier.kt" | sort > "$RUNNER_TEMP/expected-changes"
-          git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
-          diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse HEAD^)" = "e7676277fe0cae420fd0dbc4359b0d092d2803b6"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "228620fb6f986e67471035395669769fd14de5ec"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
+          test ! -e app/src/androidTest/java/org/ecangi/agent/e2e/C6ImeProofListener.kt
+          test ! -e .github/scripts/check_c6_ime_proof.py
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifierTest.kt')" = "345fa91c2f7c91d621409f5d58193d742c923045"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6InterruptedFileRecoveryTest.kt')" = "6058f3573bb24cc797a9ee079762352492410a87"
@@ -89,19 +88,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and independent document GREEN scope
+      - name: Verify exact run head and workflow-only change from exact reverted tree
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "9bbc40183b4f7ae2876f155f5756d2277fa16d54"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "ac827326f14a1950a83147796270c6731e27211a"
-          test "$(git rev-parse HEAD~2)" = "c1112d9f615bff1b096638fe84b03c8d6034fb7d"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentChecks.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifier.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifier.kt" | sort > "$RUNNER_TEMP/expected-changes"
-          git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
-          diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse HEAD^)" = "e7676277fe0cae420fd0dbc4359b0d092d2803b6"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "228620fb6f986e67471035395669769fd14de5ec"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
+          test ! -e app/src/androidTest/java/org/ecangi/agent/e2e/C6ImeProofListener.kt
+          test ! -e .github/scripts/check_c6_ime_proof.py
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifierTest.kt')" = "345fa91c2f7c91d621409f5d58193d742c923045"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6InterruptedFileRecoveryTest.kt')" = "6058f3573bb24cc797a9ee079762352492410a87"
@@ -148,19 +146,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and independent document GREEN scope
+      - name: Verify exact run head and workflow-only change from exact reverted tree
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "9bbc40183b4f7ae2876f155f5756d2277fa16d54"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "ac827326f14a1950a83147796270c6731e27211a"
-          test "$(git rev-parse HEAD~2)" = "c1112d9f615bff1b096638fe84b03c8d6034fb7d"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentChecks.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifier.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifier.kt" | sort > "$RUNNER_TEMP/expected-changes"
-          git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
-          diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse HEAD^)" = "e7676277fe0cae420fd0dbc4359b0d092d2803b6"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "228620fb6f986e67471035395669769fd14de5ec"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
+          test ! -e app/src/androidTest/java/org/ecangi/agent/e2e/C6ImeProofListener.kt
+          test ! -e .github/scripts/check_c6_ime_proof.py
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifierTest.kt')" = "345fa91c2f7c91d621409f5d58193d742c923045"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6InterruptedFileRecoveryTest.kt')" = "6058f3573bb24cc797a9ee079762352492410a87"
@@ -336,19 +333,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and independent document GREEN scope
+      - name: Verify exact run head and workflow-only change from exact reverted tree
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "9bbc40183b4f7ae2876f155f5756d2277fa16d54"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "ac827326f14a1950a83147796270c6731e27211a"
-          test "$(git rev-parse HEAD~2)" = "c1112d9f615bff1b096638fe84b03c8d6034fb7d"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentChecks.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifier.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifier.kt" | sort > "$RUNNER_TEMP/expected-changes"
-          git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
-          diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse HEAD^)" = "e7676277fe0cae420fd0dbc4359b0d092d2803b6"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "228620fb6f986e67471035395669769fd14de5ec"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
+          test ! -e app/src/androidTest/java/org/ecangi/agent/e2e/C6ImeProofListener.kt
+          test ! -e .github/scripts/check_c6_ime_proof.py
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifierTest.kt')" = "345fa91c2f7c91d621409f5d58193d742c923045"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6InterruptedFileRecoveryTest.kt')" = "6058f3573bb24cc797a9ee079762352492410a87"
@@ -424,19 +420,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and independent document GREEN scope
+      - name: Verify exact run head and workflow-only change from exact reverted tree
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "9bbc40183b4f7ae2876f155f5756d2277fa16d54"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "ac827326f14a1950a83147796270c6731e27211a"
-          test "$(git rev-parse HEAD~2)" = "c1112d9f615bff1b096638fe84b03c8d6034fb7d"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentChecks.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifier.kt" "app/src/main/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifier.kt" | sort > "$RUNNER_TEMP/expected-changes"
-          git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
-          diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse HEAD^)" = "e7676277fe0cae420fd0dbc4359b0d092d2803b6"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "228620fb6f986e67471035395669769fd14de5ec"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/c6-integrated-full-gates.yml"
+          test ! -e app/src/androidTest/java/org/ecangi/agent/e2e/C6ImeProofListener.kt
+          test ! -e .github/scripts/check_c6_ime_proof.py
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifierTest.kt')" = "345fa91c2f7c91d621409f5d58193d742c923045"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/deepmemory/C6InterruptedFileRecoveryTest.kt')" = "6058f3573bb24cc797a9ee079762352492410a87"
