@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.projects
 
 import org.ecangi.agent.iaaa.deepmemory.SecretFilter
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
+import org.ecangi.agent.iaaa.deepmemory.Strict
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -68,12 +69,17 @@ class ProjectStore(private val file: File) {
     fun mergeFrom(array: JSONArray): Int = synchronized(LOCK) {
         // Reject an undecodable incoming record before reading or writing local storage.
         // A successful merge count must never conceal the omission of part of a backup.
-        val incoming = (0 until array.length()).map { index ->
-            try {
-                decode(array.getJSONObject(index))
-            } catch (e: Exception) {
-                throw SecureJson.Damaged("A backup project record cannot be read; project merge refused", e)
+        val incoming = try {
+            // Apply the same strict preflight as C2 before permissive decoding or touching local storage.
+            Strict.backup(JSONObject().put("projects", array))
+            val seen = HashSet<String>()
+            (0 until array.length()).map { index ->
+                decode(array.getJSONObject(index)).also {
+                    require(it.id.isNotBlank() && seen.add(it.id)) { "duplicate or empty project identifier" }
+                }
             }
+        } catch (e: Exception) {
+            throw SecureJson.Damaged("A backup project record cannot be read; project merge refused", e)
         }
         val mine = read().associateBy { it.id }.toMutableMap(); var n = 0
         for (p in incoming) {

@@ -13,16 +13,17 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and merge holdout test-only scope
+      - name: Verify exact run head and merge holdout GREEN scope with unchanged tests
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "1c40e7e2d6ad0a91cd1c952cf5b3ea0fc5ef7987"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "e04808b5ea493d6c445f3f060af5b455b6e561c7"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeHoldoutTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "1ac4dcbfe59e4376f5d4027bac20d096935ffb49"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "cd6b0d27da1e518f4bcb6e0edf8e446be5f579ed"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/projects/ProjectStore.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeHoldoutTest.kt')" = "5caa07cf4a2ead477e645e2cb180d31b308705e7"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifierTest.kt')" = "345fa91c2f7c91d621409f5d58193d742c923045"
@@ -92,16 +93,17 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and merge holdout test-only scope
+      - name: Verify exact run head and merge holdout GREEN scope with unchanged tests
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "1c40e7e2d6ad0a91cd1c952cf5b3ea0fc5ef7987"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "e04808b5ea493d6c445f3f060af5b455b6e561c7"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeHoldoutTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "1ac4dcbfe59e4376f5d4027bac20d096935ffb49"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "cd6b0d27da1e518f4bcb6e0edf8e446be5f579ed"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/projects/ProjectStore.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeHoldoutTest.kt')" = "5caa07cf4a2ead477e645e2cb180d31b308705e7"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifierTest.kt')" = "345fa91c2f7c91d621409f5d58193d742c923045"
@@ -151,16 +153,17 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and merge holdout test-only scope
+      - name: Verify exact run head and merge holdout GREEN scope with unchanged tests
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "1c40e7e2d6ad0a91cd1c952cf5b3ea0fc5ef7987"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "e04808b5ea493d6c445f3f060af5b455b6e561c7"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeHoldoutTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "1ac4dcbfe59e4376f5d4027bac20d096935ffb49"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "cd6b0d27da1e518f4bcb6e0edf8e446be5f579ed"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/projects/ProjectStore.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeHoldoutTest.kt')" = "5caa07cf4a2ead477e645e2cb180d31b308705e7"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifierTest.kt')" = "345fa91c2f7c91d621409f5d58193d742c923045"
@@ -343,16 +346,17 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and merge holdout test-only scope
+      - name: Verify exact run head and merge holdout GREEN scope with unchanged tests
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "1c40e7e2d6ad0a91cd1c952cf5b3ea0fc5ef7987"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "e04808b5ea493d6c445f3f060af5b455b6e561c7"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeHoldoutTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "1ac4dcbfe59e4376f5d4027bac20d096935ffb49"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "cd6b0d27da1e518f4bcb6e0edf8e446be5f579ed"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/projects/ProjectStore.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeHoldoutTest.kt')" = "5caa07cf4a2ead477e645e2cb180d31b308705e7"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifierTest.kt')" = "345fa91c2f7c91d621409f5d58193d742c923045"
@@ -431,16 +435,17 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Verify exact run head and merge holdout test-only scope
+      - name: Verify exact run head and merge holdout GREEN scope with unchanged tests
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "1c40e7e2d6ad0a91cd1c952cf5b3ea0fc5ef7987"
-          test "$(git rev-parse 'HEAD^^{tree}')" = "e04808b5ea493d6c445f3f060af5b455b6e561c7"
-          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeHoldoutTest.kt" | sort > "$RUNNER_TEMP/expected-changes"
+          test "$(git rev-parse HEAD^)" = "1ac4dcbfe59e4376f5d4027bac20d096935ffb49"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "cd6b0d27da1e518f4bcb6e0edf8e446be5f579ed"
+          printf '%s\n' ".github/workflows/c6-integrated-full-gates.yml" "app/src/main/java/org/ecangi/agent/iaaa/projects/ProjectStore.kt" | sort > "$RUNNER_TEMP/expected-changes"
           git diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-changes"
           diff -u "$RUNNER_TEMP/expected-changes" "$RUNNER_TEMP/actual-changes"
+          test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeHoldoutTest.kt')" = "5caa07cf4a2ead477e645e2cb180d31b308705e7"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/projects/C6ProjectMergeIntegrityTest.kt')" = "1c6afc1c7b8a91638b86e1cfc3b324dc37f76e72"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/DocumentContentVerifierTest.kt')" = "e246a008d7eac6fa59749ec7804e3805fb2a8281"
           test "$(git rev-parse 'HEAD:app/src/test/java/org/ecangi/agent/iaaa/documents/OfficeContentVerifierTest.kt')" = "345fa91c2f7c91d621409f5d58193d742c923045"
