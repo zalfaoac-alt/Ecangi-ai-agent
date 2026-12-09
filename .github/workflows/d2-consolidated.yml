@@ -1,7 +1,7 @@
-name: D2 consolidated candidate gates
+name: D2 consolidated gates with approval-stage evidence
 on:
   push:
-    branches: ["diagnostics/d2-consolidated-dot"]
+    branches: ["diagnostics/d2-consolidated-traced-dot"]
 permissions:
   contents: read
 jobs:
@@ -337,7 +337,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           disk-size: 4096M
-          script: bash .github/scripts/d2-consolidated-trial.sh
+          script: bash .github/scripts/d2-approval-keyboard-ab.sh original
       - name: Check original acceptance results and private-asset exclusion
         run: |
           python3 .github/scripts/check_junit_evidence.py android app/build/outputs/androidTest-results/connected
