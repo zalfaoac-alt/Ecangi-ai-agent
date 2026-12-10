@@ -70,4 +70,13 @@ class ChatPromptsTest {
         val p = ChatPrompts.system("CAPS", "2026-11-26", "Asia/Beirut")
         assertTrue(p.contains("Prefer official and primary sources"))
     }
+
+    /** Owner phone test Dec 10 2026: ids, status blocks and copied app lines must not come from the model. */
+    @Test fun ownerGetsShortPlainRepliesWithoutIdsOrCopiedStatusLines() {
+        val p = ChatPrompts.system("CAPS", "2026-12-10", "Asia/Beirut")
+        assertTrue(p.contains("Never show internal identifiers"))
+        assertTrue(p.contains("never claim an action unless you called its tool in THIS reply"))
+        assertTrue(p.contains("exact clock time from the tool result"))
+        assertTrue(p.contains("Records marked unconfirmed or model inference are not his words"))
+    }
 }

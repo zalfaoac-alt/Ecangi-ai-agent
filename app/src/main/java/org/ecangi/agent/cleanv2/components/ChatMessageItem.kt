@@ -45,7 +45,9 @@ data class ChatMessage(val role: String, val content: String, val timestamp: Lon
                        val verification: String? = null, val rawReply: String? = null,
                        val unverifiedLabel: String? = null,
                        /** The file the owner attached to this message (shown as a picture or a file chip). */
-                       val attachment: String? = null)
+                       val attachment: String? = null,
+                       /** Files Eagle saved while making this reply, shown as cards inside it (owner's choice, Dec 10 2026). */
+                       val outputs: List<String> = emptyList())
 
 internal fun isUserMessage(message: ChatMessage): Boolean = message.role == "user"
 
@@ -156,7 +158,7 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
             // Envelope answers and plain replies are drawn as Markdown: tables, lists, bold, inline [n].
             if (message.unverifiedLabel != null) {
                 RichMarkdown(message.content)
-                Text(message.unverifiedLabel, color = MaterialTheme.colorScheme.error,
+                Text(message.unverifiedLabel, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Content))
             } else if (shown != null) CitedAnswerView(shown, urls)
             else if (sourceLines == null) {
@@ -195,6 +197,7 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                     }
                 }
             }
+            message.outputs.forEach { OutputFileCard(it) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(16.dp))

@@ -188,6 +188,6 @@ class OwnerProtocolTest {
             .put("claimed_actions", JSONArray()).toString()
         val shown = org.ecangi.agent.iaaa.ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 1),
             listOf(record), listOf(record), "اتصل بسامي", true)
-        assertEquals("حالة التنفيذ: رفضتَ، فلم يُنفَّذ شيء.", JSONObject(shown.text).getString("answer").lineSequence().first())
+        assertEquals("✋ رفضتَ، فلم يُنفَّذ شيء.", JSONObject(shown.text).getString("answer").lineSequence().first())
     }
 }

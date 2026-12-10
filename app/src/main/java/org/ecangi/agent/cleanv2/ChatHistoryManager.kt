@@ -48,6 +48,7 @@ object ChatHistoryManager {
                             msg.rawReply?.let { put("rawReply", it) }
                             msg.unverifiedLabel?.let { put("unverifiedLabel", it) }
                             msg.attachment?.let { put("attachment", it) }
+                            if (msg.outputs.isNotEmpty()) put("outputs", JSONArray(msg.outputs))
                         })
                 }
             }
@@ -69,7 +70,8 @@ object ChatHistoryManager {
                     if (msg.isNull("verification")) null else msg.getString("verification"),
                     if (msg.isNull("rawReply")) null else msg.getString("rawReply"),
                     if (msg.isNull("unverifiedLabel")) null else msg.getString("unverifiedLabel"),
-                    if (msg.isNull("attachment")) null else msg.getString("attachment"))
+                    if (msg.isNull("attachment")) null else msg.getString("attachment"),
+                    msg.optJSONArray("outputs")?.let { o -> (0 until o.length()).map { o.getString(it) } }.orEmpty())
             }.filter { it.role == "user" || it.role == "assistant" }
             ChatSession(row.getString("id"), row.getString("title"),
                 messages, row.optLong("updatedAt", System.currentTimeMillis()), row.optBoolean("trashed"),

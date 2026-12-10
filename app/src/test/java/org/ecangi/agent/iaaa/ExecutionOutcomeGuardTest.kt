@@ -45,7 +45,7 @@ class ExecutionOutcomeGuardTest {
         assertFalse(result.toolResults.single().success)
         val display = visible(result)
         assertFalse("The model's false claim reached the answer", display.contains(successClaim))
-        assertEquals("حالة التنفيذ: فشل.", display.lineSequence().first())
+        assertEquals("⚠️ فشل التنفيذ.", display.lineSequence().first())
     }
 
     @Test fun structuredFailureCannotBecomeSuccessfulCreation() = runBlocking {
@@ -53,24 +53,24 @@ class ExecutionOutcomeGuardTest {
         assertFalse(result.toolResults.single().success)
         val display = visible(result)
         assertFalse(display.contains(successClaim))
-        assertEquals("حالة التنفيذ: فشل.", display.lineSequence().first())
+        assertEquals("⚠️ فشل التنفيذ.", display.lineSequence().first())
     }
 
     @Test fun noToolCallCannotBecomeCompletedFileCreation() = runBlocking {
         val result = run(emptyList()) { error("No tool should run in this fixture") }
         assertTrue(result.toolResults.isEmpty())
         val display = visible(result)
-        assertEquals("حالة التنفيذ: لم يُنفَّذ أي إجراء.", display.lineSequence().first())
-        assertFalse(display.substringBefore("— ما كتبه إيجل قبل التحقق").contains(successClaim))
-        assertTrue(display.endsWith(successClaim))
+        // Owner's rule (Dec 10 2026): a claim of something that never ran is not shown at all.
+        assertEquals("⚠️ لم يُنفَّذ شيء مما طُلب.", display.lineSequence().first())
+        assertFalse(display.contains(successClaim))
     }
 
     @Test fun savedFileWithoutReadBackCannotBeCalledVerified() = runBlocking {
         val result = run(listOf(call())) { """{"saved":true,"filename":"Report.pdf","bytes":123,"readBack":false}""" }
         val display = visible(result)
         assertFalse(display.contains(successClaim))
-        assertEquals("حالة التنفيذ: غير مكتمل.", display.lineSequence().first())
-        assertEquals("حفظ ملف — Report.pdf: حُفظ الملف؛ لم يثبت التحقق من القراءة.", display.lineSequence().drop(1).first())
+        assertEquals("⚠️ لم يكتمل التنفيذ.", display.lineSequence().first())
+        assertEquals("حفظ ملف: حُفظ «Report.pdf» لكن لم أتمكن من إعادة فتحه.", display.lineSequence().drop(1).first())
     }
 
     @Test fun oneFailedWriteCannotBecomeAllFilesCompleted() = runBlocking {
@@ -82,17 +82,17 @@ class ExecutionOutcomeGuardTest {
         assertEquals(listOf(true, false), result.toolResults.map { it.success })
         val display = visible(result)
         assertFalse(display.contains(claim))
-        assertEquals("حالة التنفيذ: غير مكتمل.", display.lineSequence().first())
-        assertEquals("حفظ ملف — Report.pdf: حُفظ الملف وأعيد فتح بنيته؛ لم يُتحقق من مطابقة المحتوى.", display.lineSequence().drop(1).first())
-        assertEquals("حفظ ملف: أبلغت الأداة عن فشل أو لم تُثبت النتيجة.", display.lineSequence().drop(2).first())
+        assertEquals("⚠️ لم يكتمل التنفيذ.", display.lineSequence().first())
+        assertEquals("حفظ ملف: حُفظ «Report.pdf» وأُعيد فتحه؛ لم أطابق محتواه.", display.lineSequence().drop(1).first())
+        assertEquals("حفظ ملف: فشل ولم يُنفَّذ.", display.lineSequence().drop(2).first())
     }
 
     @Test fun genuineSavedAndReadBackReceiptAllowsTruthfulConfirmation() = runBlocking {
         val result = run(listOf(call())) { """{"saved":true,"filename":"Report.pdf","bytes":123,"readBack":true}""" }
         assertTrue(result.toolResults.single().success)
         val display = visible(result)
-        assertEquals("حالة التنفيذ: نُفّذ دون إثبات.", display.lineSequence().first())
-        assertEquals("حفظ ملف — Report.pdf: حُفظ الملف وأعيد فتح بنيته؛ لم يُتحقق من مطابقة المحتوى.", display.lineSequence().drop(1).first())
+        assertEquals("حفظ ملف: حُفظ «Report.pdf» وأُعيد فتحه؛ لم أطابق محتواه.", display.lineSequence().first())
+        assertTrue(display.endsWith(successClaim))
     }
 
     @Test fun oneNativeStatusSurvivesActualChatRenderingWithoutDuplicateWarning() = runBlocking {
@@ -100,7 +100,7 @@ class ExecutionOutcomeGuardTest {
         val display = visible(result)
         val reply = org.ecangi.agent.cleanv2.ChatTurn.reply(result, AnswerSourceFlow(), { it }, question)
         assertEquals(display, reply.message.content)
-        assertEquals(1, reply.message.content.lineSequence().count { it == "حالة التنفيذ: فشل." })
+        assertEquals(1, reply.message.content.lineSequence().count { it == "⚠️ فشل التنفيذ." })
         assertFalse(reply.message.content.contains(successClaim))
     }
 
@@ -109,8 +109,8 @@ class ExecutionOutcomeGuardTest {
         val original = AgentAnswer("Unrelated model prose", listOf(record), 1)
         val en = ExecutionOutcomeGuard.apply(original, listOf(record), listOf(record), "Write the file", true)
         val fr = ExecutionOutcomeGuard.apply(original, listOf(record), listOf(record), "Écris le fichier", true)
-        assertEquals("Execution status: failed.", visible(en).lineSequence().first())
-        assertEquals("État de l’exécution : échec.", visible(fr).lineSequence().first())
+        assertEquals("⚠️ Execution failed.", visible(en).lineSequence().first())
+        assertEquals("⚠️ L’exécution a échoué.", visible(fr).lineSequence().first())
     }
 
     @Test fun reminderAnswerUsesThePersistedTimeInsteadOfModelTime() {
@@ -126,9 +126,7 @@ class ExecutionOutcomeGuardTest {
         val original = AgentAnswer(raw, listOf(record), 2)
         val result = ExecutionOutcomeGuard.apply(original, listOf(record), listOf(record), "ذكرني بعد 5 دقائق", true)
         val display = visible(result)
-        assertEquals("حالة التنفيذ: نتائج الأدوات الفعلية.", display.lineSequence().first())
-        assertEquals("تسجيل تذكير: سُجّل التذكير محلياً في 2026-12-10T17:04 (Asia/Beirut)؛ وصول الإشعار غير متحقق.",
-            display.lineSequence().drop(1).first())
+        assertEquals("⏰ سجّلت التذكير الساعة 17:04 (2026-12-10).", display)
         assertFalse(display.contains("17:16"))
     }
 
@@ -155,10 +153,9 @@ class ExecutionOutcomeGuardTest {
         assertEquals(org.ecangi.agent.iaaa.live.LivePhase.UNVERIFIED, event.phase)
         assertEquals(org.ecangi.agent.iaaa.live.LiveReason.RECEIPT_MISSING, event.reason)
         val display = org.ecangi.agent.cleanv2.ChatTurn.reply(result, AnswerSourceFlow(), { it }, prompt).message.content
-        assertEquals("حالة التنفيذ: غير مؤكدة.", display.lineSequence().first())
-        assertEquals(1, display.lineSequence().count { it == "حالة التنفيذ: غير مؤكدة." })
-        assertEquals(1, display.lineSequence().count { it == "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):" })
-        assertTrue(display.endsWith(claim))
+        // The unconfirmed claim («تحقّقتُ من صحته») is replaced by one plain line.
+        assertEquals("إنشاء مستند: لم أتأكد من النتيجة؛ تحقّق قبل إعادة المحاولة.", display)
+        assertFalse(display.contains(claim))
         assertEquals(org.ecangi.agent.iaaa.execution.StepVerifier.Status.UNCONFIRMED,
             ExecutionOutcomeGuard.assess(result.toolResults).single().status)
     }
@@ -170,18 +167,16 @@ class ExecutionOutcomeGuardTest {
         val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(rec), 2),
             listOf(rec), listOf(rec), "جهّز رسالة واتساب", true)
         val display = visible(result)
-        assertEquals("حالة التنفيذ: نُفّذ دون إثبات.", display.lineSequence().first())
-        assertEquals(1, display.lineSequence().count { it == "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):" })
-        assertTrue(display.endsWith(claim))
+        // Owner's rule: an action that ran with nothing for him to check adds no status block.
+        assertEquals(claim, display)
     }
 
     @Test fun missingDocumentKeepsTheOriginalAnswerOnlyBelowTheNoExecutionStatus() = runBlocking {
         val result = run(emptyList()) { error("No action may be dispatched") }
         assertTrue(result.toolResults.isEmpty())
         val display = visible(result)
-        assertEquals("حالة التنفيذ: لم يُنفَّذ أي إجراء.", display.lineSequence().first())
-        assertEquals(1, display.lineSequence().count { it == "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):" })
-        assertTrue(display.endsWith(successClaim))
+        assertEquals("⚠️ لم يُنفَّذ شيء مما طُلب.", display.lineSequence().first())
+        assertFalse(display.contains(successClaim))
     }
 
     @Test fun nativeActionStatusUsesOwnerLanguageDisplayNamesRatherThanToolIds() {
@@ -210,9 +205,9 @@ class ExecutionOutcomeGuardTest {
             allowModules = false).run(prompt, envelopeMode = true)
         assertTrue(result.toolResults.isEmpty())
         val display = visible(result)
-        assertEquals("حالة التنفيذ: لم يُنفَّذ أي إجراء.", display.lineSequence().first())
-        assertEquals(1, display.lineSequence().count { it == "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):" })
-        assertTrue(display.endsWith(claim))
+        assertEquals("⚠️ لم يُنفَّذ شيء مما طُلب.", display.lineSequence().first())
+        assertEquals("إنشاء مستند: لم يُنفَّذ.", display.lineSequence().drop(1).first())
+        assertFalse(display.contains(claim))
     }
 
     @Test fun structuredEmptyClaimsDoNotInventAMissingActionFromOwnerWords() {
@@ -230,9 +225,7 @@ class ExecutionOutcomeGuardTest {
         val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 1),
             listOf(record), listOf(record), "جهّز رسالة واتساب", true)
         val display = visible(result)
-        assertEquals("حالة التنفيذ: نُفّذ دون إثبات.", display.lineSequence().first())
-        assertEquals(1, display.lineSequence().count { it == "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):" })
-        assertTrue(display.endsWith(claim))
+        assertEquals(claim, display)   // it ran; a malformed claim field adds no false failure
     }
 
     /** P11: a successful Android request is not evidence that WhatsApp appeared or sent anything. */
@@ -246,11 +239,8 @@ class ExecutionOutcomeGuardTest {
         val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2),
             listOf(record), listOf(record), "جهّز رسالة واتساب", true)
         val display = visible(result)
-        assertEquals("حالة التنفيذ: غير مؤكدة.", display.lineSequence().first())
-        assertEquals("تجهيز رسالة: أُرسل طلب فتح التطبيق إلى Android؛ ظهور التطبيق غير مؤكد ولم يرسل إيجل الرسالة.",
-            display.lineSequence().drop(1).first())
-        assertTrue(display.endsWith(claim))
-        assertEquals(1, display.lineSequence().count { it == "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):" })
+        assertEquals("تجهيز رسالة: طلبت فتح التطبيق لكنه لم يظهر على الشاشة؛ لم يُرسل شيء.", display)
+        assertFalse(display.contains(claim))   // «أرسلت الرسالة» never reaches the owner
         assertEquals(org.ecangi.agent.iaaa.execution.StepVerifier.Status.UNCONFIRMED,
             ExecutionOutcomeGuard.assess(listOf(record)).single().status)
     }
@@ -264,11 +254,10 @@ class ExecutionOutcomeGuardTest {
         val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2),
             listOf(record), listOf(record), "جهّز رسالة واتساب", true)
         val display = visible(result)
-        assertEquals("تجهيز رسالة: ظهر التطبيق على الشاشة؛ لم يثبت محتوى المسودة ولم يرسل إيجل الرسالة.",
-            display.lineSequence().drop(1).first())
+        assertEquals("تجهيز رسالة: ظهر التطبيق والرسالة جاهزة؛ الإرسال عليك، ولم يرسل إيجل شيئاً.", display)
         assertEquals(org.ecangi.agent.iaaa.execution.StepVerifier.Status.EXECUTED,
             ExecutionOutcomeGuard.assess(listOf(record)).single().status)
-        assertTrue(display.substringAfter("— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):").contains("تم إرسال الرسالة."))
+        assertFalse(display.contains("تم إرسال الرسالة."))
     }
 
     @Test fun openAppRequiresWindowEvidenceInsteadOfGenericExecution() {
@@ -281,6 +270,6 @@ class ExecutionOutcomeGuardTest {
             ExecutionOutcomeGuard.assess(listOf(record)).single().status)
         val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2),
             listOf(record), listOf(record), "افتح التطبيق", true)
-        assertEquals("حالة التنفيذ: غير مؤكدة.", visible(result).lineSequence().first())
+        assertEquals("فتح تطبيق: طلبت فتح التطبيق لكنه لم يظهر على الشاشة.", visible(result))
     }
 }

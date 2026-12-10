@@ -158,7 +158,16 @@ object ActionHonesty {
     }
 
     /** Actual chat rendering uses only the native report, never the legacy wording heuristics. */
-    fun attach(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply {
+    fun attach(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply =
+        guard(withOutputs(reply, records), records, question)
+
+    /** Files saved by this reply travel with it, so the chat shows them as cards inside the reply. */
+    internal fun withOutputs(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>): ChatTurn.Reply {
+        val files = ExecutionOutcomeGuard.savedFiles(records)
+        return if (files.isEmpty()) reply else reply.copy(message = reply.message.copy(outputs = files))
+    }
+
+    private fun guard(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply {
         if (ExecutionOutcomeGuard.alreadyRendered(records)) return reply
         if (ExecutionOutcomeGuard.assess(records).isEmpty()) return reply
         val body = reply.message.content

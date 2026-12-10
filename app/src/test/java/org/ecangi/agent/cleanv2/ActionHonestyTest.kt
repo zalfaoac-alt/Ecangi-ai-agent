@@ -83,14 +83,14 @@ class ActionHonestyTest {
     @Test fun theStatusIsAddedToPlainAndCitedAnswers() {
         val plain = ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "تمّ"), null, null)
         val out = ActionHonesty.attach(plain, listOf(savedFailed), "احفظ الملف")
-        assertEquals("حالة التنفيذ: فشل.", out.message.content.lineSequence().first())
+        assertEquals("⚠️ فشل التنفيذ.", out.message.content.lineSequence().first())
         assertFalse(out.message.content.contains("تمّ"))
         val cited = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.CHAT,
             listOf(CitedAnswerVerifier.Segment("Saved.", CitedAnswerVerifier.Status.PLAIN, emptyList(), null)), emptyMap(), emptyMap())
         val withCited = ActionHonesty.attach(ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "Saved."), null, cited),
             listOf(savedFailed), "save it")
         assertEquals(1, withCited.cited!!.segments.size)
-        assertEquals("Execution status: failed.", withCited.cited!!.segments.first().text.lineSequence().first())
+        assertEquals("⚠️ Execution failed.", withCited.cited!!.segments.first().text.lineSequence().first())
         assertFalse(withCited.message.content.contains("Saved."))
         assertTrue(withCited.message.verification != null)
         assertTrue(ActionHonesty.attach(plain, listOf(savedOk), "q") === plain)
