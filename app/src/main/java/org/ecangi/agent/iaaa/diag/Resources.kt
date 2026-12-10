@@ -47,7 +47,9 @@ object Resources {
         fun v(name: String, unit: String, pick: (UsageLedger.Day) -> Long) = day.fold(
             { Value(name, it?.let(pick) ?: 0, unit, Basis.MEASURED) }, { Value(name, null, unit, Basis.UNAVAILABLE) })
         return listOf(v("model calls today (DeepSeek)", "calls") { it.calls }, v("input tokens today", "tokens") { it.input },
-            v("output tokens today", "tokens") { it.output })
+            v("output tokens today", "tokens") { it.output },
+            // P8: the share DeepSeek served from its prefix cache (billed far cheaper); a stable prompt start raises it.
+            v("cached input tokens today", "tokens") { it.cached })
     }
 
     /**

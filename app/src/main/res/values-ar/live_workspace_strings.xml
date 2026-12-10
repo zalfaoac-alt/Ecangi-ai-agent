@@ -44,4 +44,5 @@
     <string name="live_workspace_photos_move">نقل الصور</string>
     <string name="live_workspace_photo_destination">أُعيد التحقق من موضع الصور في الوجهة، لا من النسخ أو الحذف.</string>
     <string name="live_workspace_photo_counts">نُقلت: %1$d · موجودة أصلًا: %2$d · غير مؤكدة: %3$d</string>
+    <string name="live_workspace_hide">إخفاء</string>
 </resources>

@@ -44,4 +44,5 @@
     <string name="live_workspace_photos_move">Déplacer des photos</string>
     <string name="live_workspace_photo_destination">Emplacement de destination contrôlé, sans copie ni suppression.</string>
     <string name="live_workspace_photo_counts">Déplacées : %1$d · Déjà présentes : %2$d · Non confirmées : %3$d</string>
+    <string name="live_workspace_hide">Masquer</string>
 </resources>
