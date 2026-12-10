@@ -81,4 +81,30 @@ class ScheduleReceiptTest {
         assertNull(days("monopoly"))
         assertNull(days("mon,"))
     }
+
+    /** P3: a relative request is bound to the device clock and the exact persisted minute, not model arithmetic. */
+    @Test fun relativeReminderReceiptBindsDeviceTimeAndPersistedMinute() {
+        val store = ScheduleStore(File(tmp.root, "relative.json"))
+        val entry = store.add(false, "2026-12-10T17:04", "Test reminder")
+        val receipt = ScheduleReceipt.persisted("remind_at", store, entry) { assertEquals(entry, it) }
+            .put("requested_in_minutes", 5).put("device_time", "2026-12-10T16:59+02:00[Asia/Beirut]")
+        val args = JSONObject().put("in_minutes", 5).put("text", "Test reminder")
+        assertTrue("the relative request must match the persisted device-derived time",
+            StepVerifier.verify("remind_at", true, receipt.toString(), args).verified)
+        assertFalse(receipt.getBoolean("delivery_verified"))
+    }
+
+    @Test fun relativeReminderRejectsWrongMinuteOrDurationAndAmbiguousArguments() {
+        val store = ScheduleStore(File(tmp.root, "relative.json"))
+        val entry = store.add(false, "2026-12-10T17:04", "Test reminder")
+        val receipt = ScheduleReceipt.persisted("remind_at", store, entry) {}
+            .put("requested_in_minutes", 5).put("device_time", "2026-12-10T16:59+02:00[Asia/Beirut]")
+        val args = JSONObject().put("in_minutes", 5).put("text", "Test reminder")
+        fun verified(r: JSONObject, a: JSONObject) = StepVerifier.verify("remind_at", true, r.toString(), a).verified
+        assertFalse(verified(JSONObject(receipt.toString()).put("time", "2026-12-10T17:16"), args))
+        assertFalse(verified(JSONObject(receipt.toString()).put("requested_in_minutes", 17), args))
+        assertFalse(verified(receipt, JSONObject(args.toString()).put("in_minutes", 17)))
+        assertFalse(verified(receipt, JSONObject(args.toString()).put("when", "2026-12-10T17:04")))
+        assertFalse(verified(receipt, JSONObject(args.toString()).put("in_minutes", "5")))
+    }
 }

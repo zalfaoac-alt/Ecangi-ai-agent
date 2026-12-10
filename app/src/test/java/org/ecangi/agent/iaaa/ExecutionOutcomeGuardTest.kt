@@ -110,4 +110,21 @@ class ExecutionOutcomeGuardTest {
         assertEquals("Execution status: failed.", visible(en).lineSequence().first())
         assertEquals("État de l’exécution : échec.", visible(fr).lineSequence().first())
     }
+
+    @Test fun reminderAnswerUsesThePersistedTimeInsteadOfModelTime() {
+        val receipt = JSONObject().put("receipt", "schedule-local-state-v1").put("operation", "remind_at")
+            .put("id", "fixture-reminder").put("enabled", true).put("daily", false)
+            .put("time", "2026-12-10T17:04").put("days", "")
+            .put("instruction_hash", FileWriteProof.digest("Test reminder".toByteArray(Charsets.UTF_8)))
+            .put("delivery_verified", false).put("requested_in_minutes", 5)
+            .put("device_time", "2026-12-10T16:59+02:00[Asia/Beirut]")
+        val record = ToolExecutionRecord("reminder", "remind_at", true, receipt.toString())
+        val original = AgentAnswer(envelope("سجّلت التذكير الساعة 17:16."), listOf(record), 2)
+        val result = ExecutionOutcomeGuard.apply(original, listOf(record), listOf(record), "ذكرني بعد 5 دقائق", true)
+        val display = visible(result)
+        assertEquals("حالة التنفيذ: نتائج الأدوات الفعلية.", display.lineSequence().first())
+        assertEquals("remind_at: سُجّل التذكير محلياً في 2026-12-10T17:04 (Asia/Beirut)؛ وصول الإشعار غير متحقق.",
+            display.lineSequence().drop(1).first())
+        assertFalse(display.contains("17:16"))
+    }
 }
