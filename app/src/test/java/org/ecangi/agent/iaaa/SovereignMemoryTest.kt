@@ -65,7 +65,10 @@ class SovereignMemoryTest {
     fun forgetKeyRemovesAllMatching() = runBlocking {
         memory.remember("key", "v1")
         memory.remember("key", "v2")
-        assertEquals(2, memory.forgetKey("key"))
+        // P5: the second value already replaced the first (moved to the trash), so one active entry is forgotten.
+        assertEquals(1, memory.forgetKey("key"))
+        assertEquals(2, memory.trashed().size)
+        assertTrue(memory.recall("key").isEmpty())
     }
 
     @Test
