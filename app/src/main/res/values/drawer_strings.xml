@@ -12,4 +12,8 @@
     <string name="drawer_service_enable">Enable the service</string>
     <string name="drawer_service_stop">Stop the service</string>
     <string name="drawer_floating_buttons">Floating buttons</string>
+    <string name="drawer_language">Language</string>
+    <string name="chat_input_hint">Message Eagle...</string>
+    <string name="chat_thinking">Thinking...</string>
+    <string name="chat_disclaimer">Eagle can make mistakes. Check important info.</string>
 </resources>

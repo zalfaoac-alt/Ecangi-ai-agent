@@ -213,7 +213,7 @@ fun CleanChatScreen() {
                 if (error.isNotBlank()) Text(error,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 12.dp))
-                ServiceStoppedBar()
+                ServiceStoppedBar(); VoiceOrb(listening = voiceActive || talk.active, speaking = speaking)
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
                 BackgroundTaskInputs(tasksRequest = tasksRequest, longTasksRequest = longTasksRequest,
                     input = input, onInputChange = { input = it }, busy = busy,
@@ -238,7 +238,7 @@ fun CleanChatScreen() {
                 emptyContent = { ChatEmptyState(toggleTalk, { input = it }, voiceActive, talk.active, pending != null, showSavedTasks = TemporaryChat.saved(currentSessionId, temporaryId)) { tile ->
                     PhotoWorkspacePanel(tile, approvalDialogOpen = pending != null, asTile = true)
                 } }, footer = {
-                    if (busy) Text("Thinking...", color = MaterialTheme.colorScheme.primary)
+                    if (busy) Text(androidx.compose.ui.res.stringResource(R.string.chat_thinking), color = MaterialTheme.colorScheme.primary)
                     else FollowUpChips(followUps) { input = it; followUps = emptyList() }
                 }
             ) { msg ->

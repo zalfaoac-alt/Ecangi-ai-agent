@@ -20,6 +20,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -134,22 +139,30 @@ internal fun LiveWorkspacePanel(
     // own for a new turn or a pending approval, so nothing that needs him is ever hidden.
     var hidden by remember(latest.turnId, approvalPending) { mutableStateOf(false) }
     if (hidden && !approvalPending) return
+    val phase = liveDisplayPhase(latest)
+    val active = phase == LivePhase.RUNNING || approvalPending
+    // Owner's choice (Dec 10 2026): one small live line while Eagle works; it fades away a few seconds after the step ends.
+    androidx.compose.runtime.LaunchedEffect(latest.turnId, latest.callId, phase, showDetails) {
+        if (!active && !showDetails) { kotlinx.coroutines.delay(LIVE_LINE_LINGER_MS); hidden = true }
+    }
     Card(
-        modifier = modifier.fillMaxWidth().testTag("eagle-live-workspace"),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("eagle-live-workspace"),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = workSurface, contentColor = workTitle),
         border = BorderStroke(1.dp, workOutline)
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.live_workspace_title),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                PulseDot(phase.tint(), pulsing = active)
+                androidx.compose.foundation.layout.Spacer(Modifier.padding(start = 8.dp))
+                Row(Modifier.weight(1f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(stringResource(latest.tool.title()) + " · ", Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(phase.label()), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.labelLarge, color = phase.tint(), maxLines = 1)
+                }
                 TextButton(
-                    onClick = { showDetails = true },
+                    onClick = { showDetails = !showDetails },
                     enabled = !approvalPending,
                     modifier = Modifier.testTag("eagle-live-workspace-details")
                 ) {
@@ -163,28 +176,32 @@ internal fun LiveWorkspacePanel(
                     Text(stringResource(R.string.live_workspace_hide), color = if (approvalPending) workDetails else workAction)
                 }
             }
-            WorkspaceEventRow(latest, announce = true)
             // Read-only details are inline, so an approval never replaces a second Android dialog.
             if (showDetails && !approvalPending) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp).testTag("eagle-live-workspace-log"),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).testTag("eagle-live-workspace-log"),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(events.asReversed(), key = { "${it.turnId}:${it.callId}" }) { event ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = workSurface, contentColor = workTitle),
-                            border = BorderStroke(1.dp, workOutline)
-                        ) {
-                            WorkspaceEventRow(event, Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
-                        }
+                        WorkspaceEventRow(event, Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
                     }
-                }
-                TextButton(onClick = { showDetails = false }) {
-                    Text(stringResource(R.string.live_workspace_close), color = workAction)
                 }
             }
         }
     }
+}
+
+internal const val LIVE_LINE_LINGER_MS = 4_000L
+
+/** A small dot that breathes while Eagle is working and stays still once the step is over. */
+@Composable
+private fun PulseDot(color: Color, pulsing: Boolean) {
+    val alpha = if (pulsing) {
+        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "pulse")
+        t.animateFloat(0.3f, 1f, androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "alpha").value
+    } else 1f
+    androidx.compose.foundation.layout.Box(Modifier.padding(4.dp).size(10.dp).alpha(alpha).clip(CircleShape).background(color))
 }
 
 @Composable

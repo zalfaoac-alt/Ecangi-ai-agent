@@ -12,4 +12,8 @@
     <string name="drawer_service_enable">تفعيل الخدمة</string>
     <string name="drawer_service_stop">إيقاف الخدمة</string>
     <string name="drawer_floating_buttons">الأزرار العائمة</string>
+    <string name="drawer_language">اللغة</string>
+    <string name="chat_input_hint">اكتب لإيجل…</string>
+    <string name="chat_thinking">يفكّر…</string>
+    <string name="chat_disclaimer">قد يخطئ إيجل. تحقّق من المعلومات المهمة.</string>
 </resources>

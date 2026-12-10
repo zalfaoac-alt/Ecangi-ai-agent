@@ -22,6 +22,7 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Button
@@ -133,6 +134,13 @@ private fun ServiceControls() {
         badge = { Switch(checked = floating, onCheckedChange = null) },
         selected = false, modifier = Modifier.testTag("drawer-floating"),
         onClick = { floating = !floating; FloatingButtons.set(context, floating) })
+    var language by remember { mutableStateOf(org.ecangi.agent.cleanv2.AppLanguage.current(context)) }
+    NavigationDrawerItem(
+        label = { Text(stringResource(R.string.drawer_language) + ": " + org.ecangi.agent.cleanv2.AppLanguage.label(language)) },
+        icon = { Icon(Icons.Default.Language, contentDescription = null) },
+        selected = false, modifier = Modifier.testTag("drawer-language"),
+        onClick = { val next = org.ecangi.agent.cleanv2.AppLanguage.next(language)
+            if (org.ecangi.agent.cleanv2.AppLanguage.set(context, next)) language = next })
 }
 
 /** Shown above the message box only while the service is stopped: one tap enables it again. */

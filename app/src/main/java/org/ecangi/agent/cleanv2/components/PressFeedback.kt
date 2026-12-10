@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonColors
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,11 +48,12 @@ fun Modifier.pressable(enabled: Boolean = true, onClick: () -> Unit): Modifier =
 
 /** Material icon button with the same sink-and-tick feedback. */
 @Composable
-fun PressIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
+fun PressIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+                    colors: IconButtonColors = IconButtonDefaults.iconButtonColors(), content: @Composable () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
     val scale = pressScale(source, enabled)
     IconButton(onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() },
-        modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }, enabled = enabled, interactionSource = source,
+        modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }, enabled = enabled, colors = colors, interactionSource = source,
         content = content)
 }

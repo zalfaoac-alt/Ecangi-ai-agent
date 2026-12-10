@@ -111,11 +111,12 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         awaitText(verified)
         compose.onNodeWithTag("eagle-live-workspace").assertIsDisplayed()
         compose.onNodeWithText(verified).assertIsDisplayed()
+        // Owner's compact live line (Dec 10 2026): the receipt details are one tap away.
+        compose.onNodeWithTag("eagle-live-workspace-details").performClick()
+        compose.onNodeWithTag("eagle-live-workspace-log").assertIsDisplayed()
         compose.onNode(hasText(output.name) and hasAnyAncestor(hasTestTag("eagle-live-workspace"))).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.live_workspace_text_readback)).assertIsDisplayed()
         assertEquals("the displayed receipt reflects actual app-private bytes", sample, output.readText())
-        compose.onNodeWithTag("eagle-live-workspace-details").performClick()
-        compose.onNodeWithTag("eagle-live-workspace-log").assertIsDisplayed()
         EmulatorEvidence.capture("workspace_verified_real_text")
     }
 

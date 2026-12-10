@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -40,7 +41,7 @@ fun ChatInputBar(
     ) {
         attachment?.let { Box(Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 6.dp)) { AttachmentThumb(it, 64, onRemoveAttachment) } }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            IconButton(
+            PressIconButton(
                 onClick = onAttach,
                 enabled = !busy,
                 modifier = Modifier.padding(bottom = 4.dp),
@@ -53,7 +54,7 @@ fun ChatInputBar(
                 value = input,
                 onValueChange = onInputChange,
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Message Eagle...") },
+                placeholder = { Text(androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.chat_input_hint)) },
                 // What you type follows its own language: Arabic from the right, other languages from the left.
                 textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
                 maxLines = 5,
@@ -72,29 +73,31 @@ fun ChatInputBar(
                 }
             } else if (showVoiceInput(input) && !listening && attachment == null) {
                 // 🗣 voice conversation: speak, Eagle answers aloud and listens again (tap again to end).
-                if (onTalk != null) IconButton(onClick = onTalk, modifier = Modifier.padding(bottom = 4.dp)) {
-                    Text("🗣", color = if (talking) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (onTalk != null) PressIconButton(onClick = onTalk, modifier = Modifier.padding(bottom = 4.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (talking) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)) {
+                    Icon(Icons.Default.GraphicEq, contentDescription = "Voice conversation")
                 }
-                IconButton(
+                PressIconButton(
                     onClick = onVoice,
                     enabled = !busy,
                     modifier = Modifier.padding(bottom = 4.dp)
                 ) {
                     Icon(Icons.Default.Mic, contentDescription = "Voice input",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        tint = MaterialTheme.colorScheme.primary)
                 }
             } else {
                 // While dictating: the red microphone stops listening; nothing is sent until the owner presses Send.
                 if (listening) IconButton(onClick = onVoice, modifier = Modifier.padding(bottom = 4.dp)) {
                     Icon(Icons.Default.Mic, contentDescription = "Stop listening", tint = MaterialTheme.colorScheme.error)
                 }
-                if (input.isNotBlank() || attachment != null) IconButton(
+                if (input.isNotBlank() || attachment != null) PressIconButton(
                     onClick = onSend,
                     enabled = !busy,
                     modifier = Modifier.padding(bottom = 4.dp),
-                    colors = IconButtonDefaults.iconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.onSurface,
-                        contentColor = MaterialTheme.colorScheme.surface
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
                     if (busy) CircularProgressIndicator(
@@ -110,7 +113,7 @@ fun ChatInputBar(
             Text("مهمة خلفية")
         }
         Text(
-            "Eagle can make mistakes. Check important info.",
+            androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.chat_disclaimer),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),

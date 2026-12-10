@@ -152,7 +152,7 @@ class ContinuousRecognizer(
     private val listener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) { failures = 0; main.removeCallbacks(sourceCheck) }
         override fun onBeginningOfSpeech() { if (running) onSpeaking(true) }
-        override fun onRmsChanged(rmsdB: Float) = Unit
+        override fun onRmsChanged(rmsdB: Float) { if (running) org.ecangi.agent.cleanv2.components.VoiceLevel.mic(rmsdB) }
         override fun onBufferReceived(buffer: ByteArray?) = Unit
         override fun onEndOfSpeech() { if (running) onSpeaking(false) }
         override fun onPartialResults(partialResults: Bundle?) {
