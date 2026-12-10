@@ -103,16 +103,16 @@ private fun LiveReason.label(): Int = when (this) {
     LiveReason.OUTCOME_UNKNOWN -> R.string.live_workspace_reason_unknown
 }
 
-private val workSurface = Color(0xFF132236)
-private val workOutline = Color(0xFF416681)
-private val workTitle = Color(0xFFF1F7FF)
-private val workDetails = Color(0xFFBFD2E5)
-private val workAction = Color(0xFF50C9E9)
+private val workSurface = Color(0xFFFFFFFF)
+private val workOutline = Color(0xFFC7DDF0)
+private val workTitle = Color(0xFF0F2A44)
+private val workDetails = Color(0xFF4E6A85)
+private val workAction = Color(0xFF0369A1)
 
 private fun LivePhase.tint(): Color = when (this) {
-    LivePhase.VERIFIED -> Color(0xFF92E6BE)
-    LivePhase.FAILED, LivePhase.BLOCKED -> Color(0xFFFFBCAF)
-    LivePhase.WAITING_APPROVAL, LivePhase.UNVERIFIED -> Color(0xFFFFE09B)
+    LivePhase.VERIFIED -> Color(0xFF047857)
+    LivePhase.FAILED, LivePhase.BLOCKED -> Color(0xFFB91C1C)
+    LivePhase.WAITING_APPROVAL, LivePhase.UNVERIFIED -> Color(0xFFB45309)
     else -> workAction
 }
 

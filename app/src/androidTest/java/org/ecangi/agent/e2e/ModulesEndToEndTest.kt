@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -54,7 +55,7 @@ class ModulesEndToEndTest : InstrumentationBase() {
         }
     }
     private fun openModules() {
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithTag("eagle-menu").performClick(); compose.onNodeWithTag("drawer-settings").performClick()
         EmulatorEvidence.capture("01_settings_open")
         compose.onNodeWithText("الوحدات / Modules").performClick()
         awaitText("إيقاف كل الوحدات")
@@ -114,7 +115,7 @@ class ModulesEndToEndTest : InstrumentationBase() {
         EmulatorEvidence.capture("05_module_state_after_recreate")
         compose.onNodeWithText("إغلاق").performClick()
         compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("المهام الخلفية", substring = true).performClick()
+        compose.onNodeWithTag("eagle-menu").performClick(); compose.onNodeWithTag("drawer-background-tasks").performClick()
         awaitText(unique)
         awaitText("المهام المكتملة")
         EmulatorEvidence.capture("06_completed_task_after_recreate")

@@ -4,33 +4,38 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 
+/**
+ * Owner's choice (Dec 10 2026): a bright, restful sky-blue look on soft white, following Material 3 light-theme
+ * guidance (text contrast at least 4.5:1 on its background). Names are kept so every screen follows the new colors.
+ */
 internal object EaglePalette {
-    val Abyss = Color(0xFF03101F)
-    val Navy = Color(0xFF081B32)
-    val WorkspaceGlow = Color(0xFF082743)
-    val Panel = Color(0xFF122840)
-    val Raised = Color(0xFF203650)
-    val Ink = Color(0xFFF4F8FF)
-    val Subtle = Color(0xFFACBED6)
-    val Cyan = Color(0xFF62E7FF)
-    val Violet = Color(0xFFB596FF)
-    val Amber = Color(0xFFFFCF57)
-    val Green = Color(0xFF73F1BB)
-    val Outline = Color(0xFF3D5675)
+    val Abyss = Color(0xFFFFFFFF)          // text and icons on a filled sky-blue or green button
+    val Navy = Color(0xFFE6F4FE)           // soft sky wash at the top of the screen
+    val WorkspaceGlow = Color(0xFFF4FAFF)
+    val Panel = Color(0xFFFFFFFF)          // cards and dialogs
+    val Raised = Color(0xFFE8F3FD)         // tiles and raised chips
+    val Ink = Color(0xFF0F2A44)            // main text
+    val Subtle = Color(0xFF4E6A85)         // secondary text
+    val Cyan = Color(0xFF0369A1)           // sky blue, primary actions
+    val Violet = Color(0xFF6366F1)
+    val Amber = Color(0xFFB45309)          // warnings, readable on white
+    val Green = Color(0xFF047857)
+    val Outline = Color(0xFFC7DDF0)
+    val Background = Color(0xFFF3F9FF)
 }
 
-private val eagleThemeColors = darkColorScheme(
+private val eagleThemeColors = lightColorScheme(
     primary = EaglePalette.Cyan, onPrimary = EaglePalette.Abyss,
-    primaryContainer = Color(0xFF123D55), onPrimaryContainer = EaglePalette.Ink,
+    primaryContainer = Color(0xFFD7EEFC), onPrimaryContainer = EaglePalette.Ink,
     secondary = EaglePalette.Violet, tertiary = EaglePalette.Amber,
-    background = EaglePalette.Abyss, onBackground = EaglePalette.Ink,
+    background = EaglePalette.Background, onBackground = EaglePalette.Ink,
     surface = EaglePalette.Panel, onSurface = EaglePalette.Ink,
     surfaceVariant = EaglePalette.Raised, onSurfaceVariant = EaglePalette.Subtle,
     outline = EaglePalette.Outline, surfaceContainer = EaglePalette.Panel,
@@ -42,7 +47,7 @@ internal fun EagleVisualTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = eagleThemeColors) {
         Box(Modifier.fillMaxSize().testTag("eagle-navy-gradient")
             .background(Brush.verticalGradient(listOf(EaglePalette.Navy, EaglePalette.WorkspaceGlow,
-                Color(0xFF101A36), EaglePalette.Abyss)))) {
+                EaglePalette.Background, Color.White)))) {
             content()
         }
     }

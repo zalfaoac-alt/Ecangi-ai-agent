@@ -169,8 +169,8 @@ class ChatNavigationAcceptanceTest : InstrumentationBase() {
         compose.onNodeWithText(target.getString(org.ecangi.agent.R.string.action_close))
             .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
         compose.onNodeWithTag("eagle-chat-question-list").assertDoesNotExist()
-        compose.onNodeWithContentDescription("History")
-            .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
+        compose.onNodeWithTag("eagle-menu").performSemanticsAction(SemanticsActions.OnClick) { check(it()) }  // history is in the side menu
+        compose.onNodeWithTag("drawer-chats").performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
         // Select the clickable History card itself, not a coordinate on its nested title.
         // Handle the old and new dialogs independently; Android can still be dismissing a window.
         compose.onNode(hasText("محادثة الاختبار الثانية") and hasClickAction())

@@ -40,10 +40,10 @@ class CleanChatActivity : ComponentActivity() {
         org.ecangi.agent.iaaa.diag.Diagnostics.install(this); org.ecangi.agent.iaaa.diag.DiagnosticsWorker.schedule(this)   // Phase 5A
         Thread { org.ecangi.agent.iaaa.schedule.ScheduledWorker.planAll(applicationContext) }.start()  // reminders re-planned on every open
         if (savedInstanceState == null) IncomingShare.accept(intent)
-        window.statusBarColor = android.graphics.Color.rgb(8, 27, 50)
-        window.navigationBarColor = android.graphics.Color.rgb(3, 16, 31)
+        window.statusBarColor = android.graphics.Color.rgb(230, 244, 254)   // owner's sky-blue light theme
+        window.navigationBarColor = android.graphics.Color.WHITE
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false
+            isAppearanceLightStatusBars = true; isAppearanceLightNavigationBars = true
         }
         setContent { EagleVisualTheme { CleanChatScreen() } }
     }
@@ -191,34 +191,30 @@ fun CleanChatScreen() {
         else -> { permissionSession = currentSessionId; talkAfterPermission = true; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
     } }
     val showHome = messages.isEmpty() && !busy
+    val drawer = rememberDrawerState(DrawerValue.Closed); var tasksRequest by remember { mutableIntStateOf(0) }; var longTasksRequest by remember { mutableIntStateOf(0) }
+    val openSettings = { settingsError = ""; keyDraft = ""
+        keyPresent = try { keyStore.read().isNotBlank() } catch (_: Exception) { settingsError = "Secure storage unavailable"; false }
+        showSettings = true }
+    ModalNavigationDrawer(drawerState = drawer, drawerContent = {
+        EagleDrawerContent(temporaryId == currentSessionId, outputMuted, onEntry = { entry -> scope.launch { drawer.close() }; when (entry) {
+            DrawerEntry.CHATS -> if (!busy) showHistory = true
+            DrawerEntry.TEMPORARY -> if (!busy) UUID.randomUUID().toString().let { temporaryId = it; openChat(it, emptyList()) }
+            DrawerEntry.MEMORY -> showMemory = true
+            DrawerEntry.BACKGROUND_TASKS -> tasksRequest++
+            DrawerEntry.LONG_TASKS -> longTasksRequest++
+            DrawerEntry.VOICE -> ttsManager.toggleOutputMuted()
+            DrawerEntry.SETTINGS -> openSettings()
+        }; Unit }) { OutputFilesRow(context, export) { error = it }; PhotoWorkspacePanel(approvalDialogOpen = pending != null) }
+    }) {
     Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        topBar = {
-            ChatTopBar(
-                onShowHistory = { if (!busy) showHistory = true },
-                onNewChat = { if (!busy) openChat(UUID.randomUUID().toString(), emptyList()) },
-                onTemporaryChat = { if (!busy) UUID.randomUUID().toString().let { temporaryId = it; openChat(it, emptyList()) } },
-                onShowMemory = { showMemory = true },
-                onShowSettings = {
-                    settingsError = ""
-                    keyDraft = ""
-                    keyPresent = try { keyStore.read().isNotBlank() }
-                        catch (_: Exception) {
-                            settingsError = "Secure storage unavailable"
-                            false
-                        }
-                    showSettings = true
-                },
-                busy = busy, extraAction = { VoiceOutputMuteButton(outputMuted, ttsManager::toggleOutputMuted) }
-            )
-        },
+        topBar = { ChatTopBar(onOpenMenu = { scope.launch { drawer.open() } }, onNewChat = { if (!busy) openChat(UUID.randomUUID().toString(), emptyList()) }, busy = busy) },
         bottomBar = {
             Column {
                 if (error.isNotBlank()) Text(error,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 12.dp))
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
-                OutputFilesRow(context, export) { error = it }
-                BackgroundTaskInputs(
+                BackgroundTaskInputs(tasksRequest = tasksRequest, longTasksRequest = longTasksRequest,
                     input = input, onInputChange = { input = it }, busy = busy,
                     onSend = { keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
                     auxiliaryBusy = speaking, listening = voiceActive,
@@ -229,9 +225,8 @@ fun CleanChatScreen() {
                             startVoice()
                         else { permissionSession = currentSessionId; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
                     },
-                    taskAccessory = { if (!showHome) key(currentSessionId) { PhotoWorkspacePanel(approvalDialogOpen = pending != null) } },
                     onError = { error = it }, talking = talk.active, approvalDialogOpen = pending != null,
-                    onTalk = toggleTalk, showLongTaskEntry = !showHome)
+                    onTalk = toggleTalk, showLongTaskEntry = false)
             }
         }
     ) { padding ->
@@ -264,7 +259,7 @@ fun CleanChatScreen() {
                     onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment } } else null, temporary = temporaryId == currentSessionId)
             }
         }
-    }
+    } }
     if (showHistory) HistoryDialog(
         sessions = sessions, activeRequest = currentSessionId.takeIf { busy }, onChanged = { sessions = it; if (it.any { chat -> chat.id == currentSessionId && chat.trashed }) openChat(UUID.randomUUID().toString(), emptyList()) },
         onSelect = { chosen ->
