@@ -74,7 +74,8 @@ fun BackgroundTaskInputs(
     onTalk: (() -> Unit)? = null,
     talking: Boolean = false,
     taskAccessory: @Composable () -> Unit = {},
-    approvalDialogOpen: Boolean = false, showLongTaskEntry: Boolean = true
+    approvalDialogOpen: Boolean = false, showLongTaskEntry: Boolean = true,
+    tasksRequest: Int = 0, longTasksRequest: Int = 0   // side-menu entries open these; the chat screen shows no links
 ) {
     val context = LocalContext.current
     val app = context.applicationContext
@@ -98,6 +99,8 @@ fun BackgroundTaskInputs(
         }
     }
     var longTasksOpen by remember(approvalDialogOpen) { mutableStateOf(false) }
+    LaunchedEffect(tasksRequest) { if (tasksRequest > 0) panelOpen = true }
+    LaunchedEffect(longTasksRequest) { if (longTasksRequest > 0 && !approvalDialogOpen) longTasksOpen = true }
     fun create() {
         if (busy || input.isBlank()) return
         val instructions = try { BackgroundTaskStore.plan(input) }
@@ -118,8 +121,9 @@ fun BackgroundTaskInputs(
         }
     }
     Column {
-        FlowRow {
-            TextButton(onClick = { panelOpen = true }) { Text("المهام الخلفية (${incompleteTasks(tasks).size})") }
+        // Only running work earns a link on the chat screen; everything else is in the side menu.
+        if (showLongTaskEntry || incompleteTasks(tasks).isNotEmpty()) FlowRow {
+            if (incompleteTasks(tasks).isNotEmpty()) TextButton(onClick = { panelOpen = true }) { Text("المهام الخلفية (${incompleteTasks(tasks).size})") }
             if (showLongTaskEntry) LongTaskStatusButton(enabled = !approvalDialogOpen, onClick = { longTasksOpen = true })
             taskAccessory()
         }

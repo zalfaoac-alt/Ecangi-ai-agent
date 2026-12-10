@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_chats">المحادثات</string>
+    <string name="drawer_temporary">محادثة مؤقتة (لا تُحفظ)</string>
+    <string name="drawer_memory">الذاكرة</string>
+    <string name="drawer_files">الملفات</string>
+    <string name="drawer_background_tasks">المهام الخلفية</string>
+    <string name="drawer_long_tasks">المهام الطويلة</string>
+    <string name="drawer_voice">قراءة الردود بصوت</string>
+    <string name="drawer_settings">الإعدادات</string>
+    <string name="drawer_files_and_photos">الملفات والصور</string>
+</resources>

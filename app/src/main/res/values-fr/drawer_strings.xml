@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_chats">Conversations</string>
+    <string name="drawer_temporary">Conversation temporaire (non enregistrée)</string>
+    <string name="drawer_memory">Mémoire</string>
+    <string name="drawer_files">Fichiers</string>
+    <string name="drawer_background_tasks">Tâches en arrière-plan</string>
+    <string name="drawer_long_tasks">Tâches longues</string>
+    <string name="drawer_voice">Réponses vocales</string>
+    <string name="drawer_settings">Paramètres</string>
+    <string name="drawer_files_and_photos">Fichiers et photos</string>
+</resources>
