@@ -24,4 +24,31 @@ class ScheduledWorkerTest {
         assertNotEquals(ScheduledWorker.requestCode("0000000a"), ScheduledWorker.requestCode("0000000b"))
         assertEquals(0x1f2e3d4c, ScheduledWorker.requestCode("1f2e3d4c"))
     }
+
+    @Test fun missedOneTimeReminderNamesTheRecordedBlockReasonWithoutClaimingUserSawIt() {
+        val e = ScheduleStore.Entry("a1", false, "2026-12-10T23:09", "اشرب الماء", enabled = false,
+            lastRun = "2026-12-10T23:09", lastResult = "POST_NOTIFICATIONS_DENIED",
+            missed = true, lastStatus = "not_shown")
+        val line = ScheduledWorker.missedLine(e)
+        assertTrue(line.contains("23:09"))
+        assertTrue(line.contains("POST_NOTIFICATIONS_DENIED"))
+        assertTrue(ScheduledWorker.missedLine(e.copy(lastResult = "REMINDER_CHANNEL_DISABLED")).contains("REMINDER_CHANNEL_DISABLED"))
+    }
+
+    @Test fun newDeliveryEvidenceRoundTripsAndLegacyRecordsStayUnknown() {
+        val e = ScheduleStore.Entry("a1", false, "2026-12-10T23:09", "test")
+        val legacy = ScheduleStore.encode(e)
+        listOf("alarmRegistration", "alarmRegisteredAt", "registrationDetail", "alarmReceivedAt", "deliveryPath").forEach {
+            legacy.remove(it)
+        }
+        val evidence = org.json.JSONObject(legacy.toString())
+            .put("alarmRegistration", "exact").put("alarmRegisteredAt", "2026-12-10T21:07:25Z")
+            .put("registrationDetail", "exact").put("alarmReceivedAt", "2026-12-10T21:09:00Z")
+            .put("deliveryPath", "alarm")
+        val reread = ScheduleStore.encode(ScheduleStore.decode(evidence))
+        listOf("alarmRegistration", "alarmRegisteredAt", "registrationDetail", "alarmReceivedAt", "deliveryPath").forEach {
+            assertEquals(it, evidence.getString(it), reread.getString(it))
+            assertEquals(it, "", ScheduleStore.encode(ScheduleStore.decode(legacy)).optString(it))
+        }
+    }
 }

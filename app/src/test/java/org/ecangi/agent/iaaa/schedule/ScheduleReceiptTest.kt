@@ -156,6 +156,11 @@ class ScheduleReceiptTest {
         assertFalse(StepVerifier.verify("remind_at", true, out.toString(), args).verified)
         assertEquals("2026-12-10T23:09", store.all().single().time)
         assertEquals("registration_failed", store.all().single().lastStatus)
+        val saved = ScheduleStore.encode(store.all().single())
+        assertEquals("failed", saved.optString("alarmRegistration"))
+        assertTrue(saved.optString("alarmRegisteredAt").isNotBlank())
+        assertEquals("ALARM_REGISTRATION_FAILED:SecurityException", saved.optString("registrationDetail"))
+        assertEquals("ALARM_REGISTRATION_FAILED:SecurityException", out.optString("registration_detail"))
     }
 
     @Test fun ownersTwoMinuteExampleIsRegisteredAtExactly2309() {

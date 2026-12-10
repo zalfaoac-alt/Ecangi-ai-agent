@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.schedule
 
 import android.app.AlarmManager
+import android.app.NotificationManager
+import android.content.ContextWrapper
+import android.content.pm.PackageManager
 import android.content.Context
 import android.content.Intent
 import android.os.ParcelFileDescriptor
@@ -64,7 +67,10 @@ class ScheduleDeliveryAndroidTest {
         if (idleWasDisabled) runCatching { shell("dumpsys deviceidle disable") }
         val store = ScheduledWorker.store(ctx)
         // Switched off, alarm cancelled, and no "missed reminder" left to show in later tests' chat.
-        created.forEach { id -> store.update(id) { it.copy(enabled = false, missed = false) }?.let { ScheduledWorker.plan(ctx, it) } }
+        created.forEach { id ->
+            store.update(id) { it.copy(enabled = false, missed = false) }?.let { ScheduledWorker.plan(ctx, it) }
+            ctx.getSystemService(NotificationManager::class.java).cancel(id.hashCode() and Int.MAX_VALUE)
+        }
     }
 
     @Test fun exactAlarmsAreGrantedOnTheseAndroidVersionsAndTheEntryIsPlannedAtItsInstant() {
@@ -73,6 +79,9 @@ class ScheduleDeliveryAndroidTest {
         val e = entry(at)
         ScheduledWorker.plan(ctx, e)
         assertTrue("registered in Android at the exact instant", millis(at, ZoneId.systemDefault()) in ourAlarms())
+        val evidence = ScheduleStore.encode(ScheduledWorker.store(ctx).get(e.id)!!)
+        assertEquals("exact", evidence.optString("alarmRegistration"))
+        assertTrue(evidence.optString("alarmRegisteredAt").isNotBlank())
     }
 
     @Test fun aTimeZoneChangeReplansTheAlarmAtTheSameLocalTime() {
@@ -110,6 +119,19 @@ class ScheduleDeliveryAndroidTest {
         }
         assertTrue("Android delivered the alarm in Doze and the reminder ran (state: ${ScheduledWorker.store(ctx).get(e.id)})", fired != null)
         assertTrue("it ran at or after its minute", LocalDateTime.parse(fired!!.lastRun) >= at.withSecond(0))
+        val evidence = ScheduleStore.encode(fired!!)
+        assertTrue("alarm reception timestamp recorded", evidence.optString("alarmReceivedAt").isNotBlank())
+        assertEquals("alarm", evidence.optString("deliveryPath"))
+        assertEquals("notification_post_requested", fired!!.lastStatus)
+        assertFalse("not marked missed", fired!!.missed)
+        val manager = ctx.getSystemService(NotificationManager::class.java)
+        val notificationId = e.id.hashCode() and Int.MAX_VALUE
+        while (System.currentTimeMillis() < deadline &&
+            manager.activeNotifications.none { it.id == notificationId && it.notification.channelId == "eagle_reminders" }) Thread.sleep(250)
+        assertTrue("Android actually holds this reminder notification",
+            manager.activeNotifications.any { it.id == notificationId && it.notification.channelId == "eagle_reminders" })
+        assertTrue("normal one-time delivery did not depend on WorkManager",
+            WorkManager.getInstance(ctx).getWorkInfosForUniqueWork("eagle-schedule-run-${e.id}").get().isEmpty())
     }
 
     @Test fun aCancelledEntrysLateAlarmOrLateJobDoesNothing() = runBlocking<Unit> {
@@ -130,5 +152,24 @@ class ScheduleDeliveryAndroidTest {
         assertEquals(ListenableWorker.Result.success(), worker.doWork())
         val after = ScheduledWorker.store(ctx).get(daily.id)!!
         assertEquals("", after.lastRun); assertEquals("", after.lastResult)
+    }
+
+    @Test fun permissionBlockedDeliveryPersistsItsCauseAndDoesNotPost() {
+        val e = entry(LocalDateTime.now().minusMinutes(1))
+        val denied = object : ContextWrapper(ctx) {
+            override fun checkSelfPermission(permission: String): Int =
+                if (permission == android.Manifest.permission.POST_NOTIFICATIONS) PackageManager.PERMISSION_DENIED
+                else super.checkSelfPermission(permission)
+        }
+        ScheduledWorker.remind(denied, e)
+        val after = ScheduledWorker.store(ctx).get(e.id)!!
+        assertFalse(after.enabled)
+        assertTrue(after.missed)
+        assertEquals("not_shown", after.lastStatus)
+        assertEquals("POST_NOTIFICATIONS_DENIED", after.lastResult)
+        assertTrue(ScheduledWorker.missedLine(after).contains("POST_NOTIFICATIONS_DENIED"))
+        assertFalse(ctx.getSystemService(NotificationManager::class.java).activeNotifications.any {
+            it.id == (e.id.hashCode() and Int.MAX_VALUE)
+        })
     }
 }
