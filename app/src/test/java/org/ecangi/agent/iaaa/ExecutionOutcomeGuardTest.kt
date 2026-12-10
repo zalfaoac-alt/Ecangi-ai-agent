@@ -247,7 +247,7 @@ class ExecutionOutcomeGuardTest {
             listOf(record), listOf(record), "جهّز رسالة واتساب", true)
         val display = visible(result)
         assertEquals("حالة التنفيذ: غير مؤكدة.", display.lineSequence().first())
-        assertEquals("تجهيز رسالة: أُرسل طلب فتح التطبيق إلى Android؛ ظهور التطبيق غير مؤكد ولم تُرسل الرسالة.",
+        assertEquals("تجهيز رسالة: أُرسل طلب فتح التطبيق إلى Android؛ ظهور التطبيق غير مؤكد ولم يرسل إيجل الرسالة.",
             display.lineSequence().drop(1).first())
         assertTrue(display.endsWith(claim))
         assertEquals(1, display.lineSequence().count { it == "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):" })
@@ -264,10 +264,23 @@ class ExecutionOutcomeGuardTest {
         val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2),
             listOf(record), listOf(record), "جهّز رسالة واتساب", true)
         val display = visible(result)
-        assertEquals("تجهيز رسالة: ظهر التطبيق على الشاشة؛ لم يثبت محتوى المسودة ولم تُرسل الرسالة.",
+        assertEquals("تجهيز رسالة: ظهر التطبيق على الشاشة؛ لم يثبت محتوى المسودة ولم يرسل إيجل الرسالة.",
             display.lineSequence().drop(1).first())
         assertEquals(org.ecangi.agent.iaaa.execution.StepVerifier.Status.EXECUTED,
             ExecutionOutcomeGuard.assess(listOf(record)).single().status)
         assertTrue(display.substringAfter("— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):").contains("تم إرسال الرسالة."))
+    }
+
+    @Test fun openAppRequiresWindowEvidenceInsteadOfGenericExecution() {
+        val raw = JSONObject(envelope("فتحت التطبيق.")).put("claimed_actions", JSONArray().put("open_app")).toString()
+        val receipt = JSONObject().put("receipt", "phone-activity-handoff-v1")
+            .put("target", "app").put("launch_requested", true)
+            .put("foreground_confirmed", false).put("effect_verified", false)
+        val record = ReturnedToolResult.record("app", "open_app", receipt.toString())
+        assertEquals(org.ecangi.agent.iaaa.execution.StepVerifier.Status.UNCONFIRMED,
+            ExecutionOutcomeGuard.assess(listOf(record)).single().status)
+        val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2),
+            listOf(record), listOf(record), "افتح التطبيق", true)
+        assertEquals("حالة التنفيذ: غير مؤكدة.", visible(result).lineSequence().first())
     }
 }
