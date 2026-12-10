@@ -44,11 +44,15 @@ class RunPolicy(prompt: String) {
     /** Owner protocol: whether this call asks first is decided by its risk tier (ApprovalPolicy), not by wording. */
     fun outsideContentSeen(): Boolean = outside
 
-    /** Owner protocol: null = run now, [ASK] = ask the owner first, anything else = the refusal code to return. */
-    fun gate(name: String, declaredApproval: Boolean, arguments: JSONObject = JSONObject()): String? = when {
+    /**
+     * Owner protocol: null = run now, [ASK] = ask the owner first, anything else = the refusal code to return.
+     * [unattended] = a scheduled run with nobody watching: every lasting action asks, so it is refused there (audit
+     * CLAUDE-AUD-01: the approval that used to stop core writes in such runs is kept for them).
+     */
+    fun gate(name: String, declaredApproval: Boolean, arguments: JSONObject = JSONObject(), unattended: Boolean = false): String? = when {
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(name) -> org.ecangi.agent.iaaa.governance.ApprovalPolicy.FINANCIAL_DISABLED
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(name) != null ->
-            if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name, outside)) ASK else null
+            if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name, outside || unattended)) ASK else null
         declaredApproval && !autoApproves(name, arguments) -> ASK   // an unclassified tool keeps its declared permission
         else -> null
     }

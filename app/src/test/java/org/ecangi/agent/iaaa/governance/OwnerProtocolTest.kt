@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.governance
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -125,5 +126,58 @@ class OwnerProtocolTest {
         assertTrue("the card shows exactly what will happen", shown.preview.contains("+96170000000"))
         approval.decide(shown.id, false)
         assertEquals("DENIED_BY_OWNER", pending.await())
+    }
+
+    // Audit CLAUDE-AUD-01: in a scheduled run nobody watches, so lasting actions ask and are refused there.
+    @Test fun aScheduledRunCannotSaveOrRememberSilently() = runBlocking {
+        val auth = Recording()
+        kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Unattended) {
+            run("كل يوم احفظ ملخص الطقس", listOf(
+                call("save_to_file", "f", JSONObject().put("filename", "w.txt").put("content", "x")),
+                call("remember", "m", JSONObject().put("key", "k").put("value", "v"))),
+                mapOf("save_to_file" to ToolPermission.APPROVAL_REQUIRED, "remember" to ToolPermission.APPROVAL_REQUIRED), auth)
+        }
+        assertEquals(listOf("save_to_file", "remember"), auth.asked)
+        val denied = kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Unattended) {
+            run("كل يوم احفظ ملخص الطقس", listOf(call("remember", args = JSONObject().put("key", "k").put("value", "v"))),
+                mapOf("remember" to ToolPermission.APPROVAL_REQUIRED), org.ecangi.agent.iaaa.DenyAllAuthorizations())
+        }
+        assertFalse(denied.toolResults.single().success)
+    }
+
+    // Audit: his refusal, end to end through the real approval card, stops the call and is not asked again.
+    @Test fun hisRefusalStopsTheCallEndToEndAndIsAskedOnlyOnce() = runBlocking {
+        val approval = SessionToolApproval()
+        var dialed = 0
+        var shown = 0
+        val dial = object : NativeTool {
+            override val definition = ToolDefinition("dial", "dial", JSONObject().put("type", "object"))
+            override suspend fun execute(arguments: JSONObject): String { dialed++; return """{"opened":"dialer"}""" }
+        }
+        val watcher = launchWatcher(approval) { shown++ }
+        val answer = NativeToolOrchestrator(Script(listOf(call("dial", args = JSONObject().put("number", "+96170000000")))),
+            listOf(dial), mapOf("dial" to ToolPermission.READ_ONLY), approval, allowModules = false).run("اتصل بسامي")
+        watcher.cancel()
+        assertEquals(0, dialed)
+        assertEquals(1, shown)
+        assertEquals("DENIED_BY_OWNER", answer.toolResults.single().output)
+    }
+
+    private fun kotlinx.coroutines.CoroutineScope.launchWatcher(approval: SessionToolApproval, onShown: () -> Unit) =
+        launch(Dispatchers.Default) {
+            approval.pending.collect { p -> if (p != null) { onShown(); approval.decide(p.id, false) } }
+        }
+
+    // Audit: no action-capable module tool may run as FREE-by-default without a tier (photos_describe keeps its own
+    // native approval; screen_read only reads the screen of the app he asked for).
+    @Test fun everyActingModuleToolHasATier() {
+        val tools = listOf("set_alarm", "set_timer", "add_calendar_event", "compose_message", "dial", "navigate", "find_nearby",
+            "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home", "open_app",
+            "photos_move", "photos_copy", "photos_trash", "photos_restore", "photos_edit", "photos_share",
+            "project_update", "remind_at", "schedule_daily", "cancel_schedule", "create_document", "task_start", "goal_plan",
+            "save_to_file", "remember", "forget")
+        for (t in tools) assertTrue(t, ApprovalPolicy.tierOf(t) != null)
+        val acting = setOf(ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.Category.EXTERNAL_COMM, ActionGate.Category.DEVICE_CONTROL)
+        for (t in tools) if (ActionGate.categoryOf(t) in acting) assertTrue(t, ApprovalPolicy.tierOf(t) != null)
     }
 }
