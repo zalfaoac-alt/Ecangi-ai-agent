@@ -6,6 +6,7 @@ import android.content.Intent
 import kotlinx.coroutines.delay
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
+import org.ecangi.agent.iaaa.phone.PhoneActionTools
 import org.json.JSONObject
 
 /**
@@ -113,7 +114,7 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
             afterAction(service()!!.global(AccessibilityService.GLOBAL_ACTION_BACK), "Back") },
         tool("screen_home", "Go to the home screen.", noArgs) {
             afterAction(service()!!.global(AccessibilityService.GLOBAL_ACTION_HOME), "Home") },
-        tool("open_app", "Open an installed app by its name (for example Photos, Settings, WhatsApp).",
+        tool("open_app", "Request opening an installed app by its name (for example Photos, Settings, WhatsApp). Report foreground_confirmed; if not confirmed, ask the owner to check rather than repeat. Use screen_read separately when needed.",
             """{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":80}},"required":["name"],"additionalProperties":false}""") { a ->
             val app = AppLauncher.find(context, a.getString("name"))
                 ?: return@tool ScreenPolicy.error("NOT_FOUND", "No installed app matches that name.")
@@ -121,7 +122,7 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
                 "Banking, payment and password apps are never controlled.")
             val intent = context.packageManager.getLaunchIntentForPackage(app.second)
                 ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return@tool ScreenPolicy.error("UNAVAILABLE", "This app cannot be opened.")
-            afterAction(runCatching { context.startActivity(intent) }.isSuccess, "Opening ${app.first}")
+            PhoneActionTools.requestHandoff(context, intent, "app", "open_app") { guard() }
         }
     )
 }

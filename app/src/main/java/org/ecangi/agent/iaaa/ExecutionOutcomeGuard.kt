@@ -164,14 +164,15 @@ internal object ExecutionOutcomeGuard {
                     else l("أُرسل طلب فتح التطبيق إلى Android؛ ظهور التطبيق غير مؤكد", "Ouverture demandée à Android ; apparition non confirmée", "Launch requested from Android; app visibility unconfirmed")
                     when (o.record.name) {
                         "compose_message" -> launch + if (phone.foregroundConfirmed)
-                            l("؛ لم يثبت محتوى المسودة ولم تُرسل الرسالة.", " ; contenu du brouillon non vérifié, aucun message envoyé par Eagle.", "; draft contents unverified, no message sent by Eagle.")
-                        else l(" ولم تُرسل الرسالة.", " ; aucun message envoyé par Eagle.", "; no message sent by Eagle.")
+                            l("؛ لم يثبت محتوى المسودة ولم يرسل إيجل الرسالة.", " ; contenu du brouillon non vérifié, aucun message envoyé par Eagle.", "; draft contents unverified, no message sent by Eagle.")
+                        else l(" ولم يرسل إيجل الرسالة.", " ; aucun message envoyé par Eagle.", "; no message sent by Eagle.")
                         "set_alarm" -> launch + l("؛ الوقت المطلوب من الساعة: ${phone.target.removePrefix("alarm ")}؛ ضبط المنبه غير متحقق.",
                             " ; heure demandée : ${phone.target.removePrefix("alarm ")} ; alarme non vérifiée.",
                             "; requested clock time: ${phone.target.removePrefix("alarm ")}; alarm not verified.")
                         "set_timer" -> launch + l("؛ المدة المطلوبة: ${phone.target.removePrefix("timer ")}؛ بدء المؤقت غير متحقق.",
                             " ; durée demandée : ${phone.target.removePrefix("timer ")} ; démarrage non vérifié.",
                             "; requested duration: ${phone.target.removePrefix("timer ")}; timer start unverified.")
+                        "open_app" -> launch + l("؛ لم يُتحقق من أي إجراء داخل التطبيق.", " ; aucune action interne vérifiée.", "; no action inside the app verified.")
                         "dial" -> launch + l("؛ لم يُجرِ إيجل اتصالاً.", " ; aucun appel passé par Eagle.", "; Eagle did not place a call.")
                         "add_calendar_event" -> launch + l("؛ حفظ الموعد غير متحقق.", " ; enregistrement non vérifié.", "; event saving unverified.")
                         else -> launch + l("؛ نتيجة البحث داخل التطبيق غير متحققة.", " ; résultat dans l’application non vérifié.", "; result inside the app unverified.")
@@ -179,7 +180,7 @@ internal object ExecutionOutcomeGuard {
                 }
                 o.record.name == "compose_message" && runCatching {
                     JSONObject(o.record.output).optJSONObject("error")?.optString("code") == "WHATSAPP_NOT_INSTALLED"
-                }.getOrDefault(false) -> l("واتساب غير مثبت؛ لم يُفتح متصفح ولم تُرسل رسالة.", "WhatsApp n’est pas installé ; aucun navigateur ouvert ni message envoyé.", "WhatsApp is not installed; no browser opened or message sent.")
+                }.getOrDefault(false) -> l("واتساب غير مثبت؛ لم يُفتح متصفح ولم يرسل إيجل رسالة.", "WhatsApp n’est pas installé ; aucun navigateur ouvert ni message envoyé.", "WhatsApp is not installed; no browser opened or message sent.")
                 reminder != null -> {
                     val time = "${reminder.time} (${reminder.zone})"
                     val warning = runCatching { JSONObject(o.record.output).has("warning") }.getOrDefault(false)

@@ -27,8 +27,58 @@ import org.json.JSONObject
  * to press send / call / save. An alarm or timer is usually set at once by the clock app (Android decides this);
  * it runs only when his own words asked for it, and it is reversible in the clock app. Nothing is sent by Eagle.
  */
-class PhoneActionTools(private val context: Context) {
-    private companion object { val launchMutex = Mutex() }
+class PhoneActionTools internal constructor(private val context: Context,
+                                              private val packageInstalled: (String) -> Boolean) {
+    constructor(context: Context) : this(context, { name -> installed(context, name) })
+
+    companion object {
+        private val launchMutex = Mutex()
+
+        @Suppress("DEPRECATION")
+        private fun installed(context: Context, name: String): Boolean =
+            try { context.packageManager.getPackageInfo(name, 0); true }
+            catch (_: PackageManager.NameNotFoundException) { false }
+
+        /** Shared observation-only handoff. Callers keep their original action and screen gates. */
+        internal suspend fun requestHandoff(context: Context, intent: Intent, what: String, toolName: String,
+                                            preflight: () -> String? = { null }): String =
+            launchMutex.withLock {
+                withContext(Dispatchers.Main.immediate) {
+                    if (ScreenPolicy.stopped.get())
+                        return@withContext ScreenPolicy.error("STOPPED_BY_OWNER", "Stopped by the owner.")
+                    if (!PhoneIntents.allowed(toolName))
+                        return@withContext ScreenPolicy.error("PERMISSION_DENIED", "The owner must be present.")
+                    preflight()?.let { return@withContext it }
+                    val owner = kotlin.coroutines.coroutineContext[PhoneIntents.Owner]
+                    if (owner?.claimPhoneHandoff(toolName) != true)
+                        return@withContext ScreenPolicy.error("PHONE_HANDOFF_ALREADY_REQUESTED",
+                            "A launch was already attempted in this request. Check the app; do not retry automatically.")
+                    val expected = intent.`package` ?: intent.component?.packageName ?: runCatching {
+                        intent.resolveActivity(context.packageManager)?.packageName
+                    }.getOrNull()
+                    val service = EagleAccessibilityService.instance?.takeIf {
+                        ModuleRegistry.activeOrNull()?.isEnabled(ScreenModule.ID) == true
+                    }
+                    val ticket = expected?.takeIf { it != "android" && it != context.packageName &&
+                        !ScreenPolicy.isBlockedPackage(it) }?.let {
+                        service?.phoneLaunchProbe?.begin(it, SystemClock.uptimeMillis())
+                    }
+                    try {
+                        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        val seen = ticket?.let {
+                            withTimeoutOrNull(WindowLaunchProbe.WAIT_MS) { it.observed.await() } == true
+                        } == true
+                        PhoneLaunchReceipt.create(what, seen)
+                    } catch (_: ActivityNotFoundException) {
+                        ScreenPolicy.error("UNAVAILABLE", "No app on this phone can do this ($what).")
+                    } catch (_: SecurityException) {
+                        ScreenPolicy.error("UNAVAILABLE", "Android did not allow this activity to start.")
+                    } finally {
+                        if (ticket != null) service?.phoneLaunchProbe?.end(ticket)
+                    }
+                }
+            }
+    }
     private fun tool(name: String, description: String, schema: String, run: suspend (JSONObject) -> String) = object : NativeTool {
         override val definition = ToolDefinition(name, description, JSONObject(schema))
         override suspend fun execute(arguments: JSONObject): String {
@@ -49,45 +99,10 @@ class PhoneActionTools(private val context: Context) {
     }
 
     private suspend fun open(intent: Intent, what: String, toolName: String): String =
-        launchMutex.withLock {
-            withContext(Dispatchers.Main.immediate) {
-                if (ScreenPolicy.stopped.get())
-                    return@withContext ScreenPolicy.error("STOPPED_BY_OWNER", "Stopped by the owner.")
-                val owner = kotlin.coroutines.coroutineContext[PhoneIntents.Owner]
-                if (owner?.claimPhoneHandoff(toolName) != true)
-                    return@withContext ScreenPolicy.error("PHONE_HANDOFF_ALREADY_REQUESTED",
-                        "A launch was already attempted in this request. Check the app; do not retry automatically.")
-                val expected = intent.`package` ?: runCatching {
-                    intent.resolveActivity(context.packageManager)?.packageName
-                }.getOrNull()
-                val service = EagleAccessibilityService.instance?.takeIf {
-                    ModuleRegistry.activeOrNull()?.isEnabled(ScreenModule.ID) == true
-                }
-                val ticket = expected?.takeIf { it != "android" && it != context.packageName &&
-                    !ScreenPolicy.isBlockedPackage(it) }?.let {
-                    service?.phoneLaunchProbe?.begin(it, SystemClock.uptimeMillis())
-                }
-                try {
-                    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    val seen = ticket?.let {
-                        withTimeoutOrNull(WindowLaunchProbe.WAIT_MS) { it.observed.await() } == true
-                    } == true
-                    PhoneLaunchReceipt.create(what, seen)
-                } catch (_: ActivityNotFoundException) {
-                    ScreenPolicy.error("UNAVAILABLE", "No app on this phone can do this ($what).")
-                } catch (_: SecurityException) {
-                    ScreenPolicy.error("UNAVAILABLE", "Android did not allow this activity to start.")
-                } finally {
-                    if (ticket != null) service?.phoneLaunchProbe?.end(ticket)
-                }
-            }
-        }
+        requestHandoff(context, intent, what, toolName)
 
-    @Suppress("DEPRECATION")
-    private fun whatsappPackage(): String? = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { name ->
-        try { context.packageManager.getPackageInfo(name, 0); true }
-        catch (_: PackageManager.NameNotFoundException) { false }
-    }
+    private fun whatsappPackage(): String? =
+        listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull(packageInstalled)
 
     private fun bad(msg: String) = ScreenPolicy.error("INVALID_ARGUMENT", msg)
 

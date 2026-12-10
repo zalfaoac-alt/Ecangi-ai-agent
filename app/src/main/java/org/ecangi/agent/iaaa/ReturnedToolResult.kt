@@ -33,5 +33,36 @@ internal object ReturnedToolResult {
     /** For engines that call a tool without a model call id (deep research). */
     fun record(id: String, name: String, output: String): ToolExecutionRecord = record(NativeToolCall(id, name, "{}"), output)
 
+    /** Keep the original receipt for native verification. Only the copy sent to the model is bounded.
+     * A long saved-file result must remain JSON and explicitly disclose model-side text truncation. */
+    fun modelOutput(record: ToolExecutionRecord): String {
+        val limit = if (record.name == "read_web_page") 64_000 else 8_000
+        val raw = record.output
+        if (raw.length <= limit || record.name != "read_saved_file") return raw.take(limit)
+        val json = runCatching { JSONObject(raw) }.getOrNull()
+        val content = json?.opt("content") as? String
+        if (json == null || content == null)
+            return JSONObject().put("status", "error").put("reason", "Saved-file receipt exceeds the model budget and cannot be represented safely.").toString()
+        json.put("model_text_truncated", true).put("original_text_chars", content.length)
+            .put("model_coverage_note", "Page coverage describes native extraction, not the full text available to the model. Only a prefix is included here; do not claim to have read omitted text.")
+        fun prefix(n: Int): String {
+            val end = if (n > 0 && n < content.length && Character.isHighSurrogate(content[n - 1])) n - 1 else n
+            return json.put("content", content.substring(0, end)).toString()
+        }
+        var best = prefix(0)
+        if (best.length > limit) return JSONObject().put("status", "error")
+            .put("reason", "Saved-file receipt metadata exceeds model budget; no extracted text supplied.")
+            .put("model_text_truncated", true).toString()
+        var low = 1
+        var high = minOf(content.length, limit)
+        while (low <= high) {
+            val mid = low + (high - low) / 2
+            val candidate = prefix(mid)
+            if (candidate.length <= limit) { best = candidate; low = mid + 1 }
+            else high = mid - 1
+        }
+        return best
+    }
+
     private val FILE_WRITES = setOf("save_to_file", "create_document")
 }

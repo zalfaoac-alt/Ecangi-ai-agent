@@ -14,4 +14,13 @@ class PhoneLaunchReceiptTest {
         assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("compose_message", true, raw.toString()).status)
     }
 
+
+    @Test fun openAppUsesTheSameObservedWindowReceiptWithoutVerifyingOtherEffects() {
+        assertEquals(StepVerifier.Status.UNCONFIRMED,
+            StepVerifier.verify("open_app", true, PhoneLaunchReceipt.create("app", false)).status)
+        assertEquals(StepVerifier.Status.EXECUTED,
+            StepVerifier.verify("open_app", true, PhoneLaunchReceipt.create("app", true)).status)
+        assertEquals(StepVerifier.Status.UNCONFIRMED,
+            StepVerifier.verify("open_app", true, PhoneLaunchReceipt.create("WhatsApp message", true)).status)
+    }
 }

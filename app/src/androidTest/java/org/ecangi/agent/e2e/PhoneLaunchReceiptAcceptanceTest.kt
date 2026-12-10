@@ -56,4 +56,32 @@ class PhoneLaunchReceiptAcceptanceTest {
         assertEquals("UNAVAILABLE", receipt.getJSONObject("error").getString("code"))
         assertFalse(receipt.has("opened"))
     }
+
+    @Test fun whatsappPackageSelectionNeverFallsBackToABrowser() = runBlocking {
+        val sent = mutableListOf<Intent>()
+        val context = object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
+            override fun startActivity(intent: Intent) { sent.add(Intent(intent)) }
+        }
+        val both = setOf("com.whatsapp", "com.whatsapp.w4b")
+        val cases = listOf(both to "com.whatsapp", setOf("com.whatsapp.w4b") to "com.whatsapp.w4b",
+            emptySet<String>() to null)
+        for ((installed, expected) in cases) {
+            sent.clear()
+            val tool = PhoneActionTools(context) { it in installed }.all.single { it.definition.name == "compose_message" }
+            val receipt = withContext(PhoneIntents.Owner("Prepare a WhatsApp draft")) {
+                JSONObject(tool.execute(JSONObject().put("channel", "whatsapp").put("text", "Draft only")))
+            }
+            if (expected == null) {
+                assertFalse(receipt.getBoolean("ok"))
+                assertEquals("WHATSAPP_NOT_INSTALLED", receipt.getJSONObject("error").getString("code"))
+                assertTrue(sent.isEmpty())
+            } else {
+                assertEquals(1, sent.size)
+                assertEquals(expected, sent.single().`package`)
+                assertTrue(receipt.getBoolean("launch_requested"))
+                assertFalse(receipt.getBoolean("effect_verified"))
+                assertFalse(receipt.has("opened"))
+            }
+        }
+    }
 }
