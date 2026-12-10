@@ -6,6 +6,12 @@ import org.json.JSONObject
 import org.junit.Test
 
 class StepVerifierTest {
+    @Test fun aMemorySaveIsProvenOnlyByTheStoredEntryId() {
+        assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("remember", true, """{"status":"saved","id":"e1","key":"car"}""").status)
+        assertEquals(StepVerifier.Status.EXECUTED, StepVerifier.verify("remember", true, """{"status":"saved"}""").status)
+        assertFalse(StepVerifier.verify("remember", true, """{"status":"error","reason":"temporary chat"}""").ok)
+    }
+
     @Test fun failuresRefusalsAndEmptyOutputAreNeverDone() {
         assertFalse(StepVerifier.verify("web_search", false, "boom").ok)
         assertFalse(StepVerifier.verify("web_search", true, "TOOL_FAILED:IOException").ok)

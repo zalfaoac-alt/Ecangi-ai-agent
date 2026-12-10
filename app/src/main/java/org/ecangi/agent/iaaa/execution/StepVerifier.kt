@@ -43,6 +43,12 @@ object StepVerifier {
                     Verdict(Status.EXECUTED, "local schedule recorded; requested arguments and delivery not independently verified")
                 else -> Verdict(Status.UNCONFIRMED, "the requested schedule change was not confirmed on disk")
             }
+            // The memory store returns the new entry id only after writing it; its refusals carry status "error".
+            "remember" -> when {
+                json?.optString("status") == "saved" && json.optString("id").isNotBlank() -> ok("memory entry stored")
+                json?.optString("status") == "error" -> Verdict(false, "memory not saved: " + json.optString("reason").take(80))
+                else -> Verdict(Status.EXECUTED, "ran without an error; no stored entry id")
+            }
             "photos_move" -> photoMove(json, arguments)
             "create_document" -> org.ecangi.agent.iaaa.documents.DocumentProof.verdict(json, arguments?.opt("format") as? String)
             else -> when {

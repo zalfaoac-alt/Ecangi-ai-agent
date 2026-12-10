@@ -46,7 +46,7 @@ class IAAACoreTest {
 
     @Test fun rememberRequestCorrectsMissingToolAndExecutesRemember() = runBlocking {
         val calls = mutableListOf<String>()
-        val remember = recordingTool("remember", """{"status":"saved"}""", calls)
+        val remember = recordingTool("remember", """{"status":"saved","id":"e1","key":"son"}""", calls)   // the real tool's receipt
         val chat = """{"mode":"chat","answer":"Got it, I will remember.","citations":[]}"""
         val saved = """{"mode":"chat","answer":"Saved.","citations":[]}"""
         val provider = ScriptedProvider(listOf(ModelTurn(chat),
