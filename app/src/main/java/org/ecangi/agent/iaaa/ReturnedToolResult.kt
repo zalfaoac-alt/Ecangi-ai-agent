@@ -6,7 +6,9 @@ import org.json.JSONTokener
 
 data class ToolExecutionRecord(
     val id: String, val name: String, val success: Boolean, val output: String,
-    val transportSuccess: Boolean = success
+    val transportSuccess: Boolean = success,
+    val actionVerdict: org.ecangi.agent.iaaa.execution.StepVerifier.Verdict? = null,
+    val actionReportRendered: Boolean = false
 )
 
 /** Interpret native receipt fields only. A returned success flag alone is not proof of a user goal. */

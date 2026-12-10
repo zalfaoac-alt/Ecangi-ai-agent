@@ -63,6 +63,18 @@ object AnswerEnvelopeParser {
         return Parsed.Ok(AnswerEnvelope(mode, answer, citations))
     }
 
+    /** Missing/malformed is null, distinct from an explicit empty list. Legacy envelopes remain readable. */
+    internal fun actionClaims(raw: String): List<String>? {
+        val obj = runCatching { JSONObject(unfence(raw)) }.getOrNull() ?: return null
+        val claims = obj.optJSONArray("claimed_actions") ?: return null
+        if (claims.length() > 48) return null
+        return (0 until claims.length()).map { i ->
+            val id = claims.opt(i) as? String ?: return null
+            if (id.length !in 1..80 || id.any { it !in 'a'..'z' && it !in '0'..'9' && it != '_' }) return null
+            id
+        }
+    }
+
     private fun unfence(raw: String): String {
         var t = raw.trim()
         if (t.startsWith("```")) {

@@ -9,7 +9,6 @@ import org.ecangi.agent.iaaa.cite.VerificationCodec
 import org.ecangi.agent.iaaa.execution.ExecutionPolicy
 import org.ecangi.agent.iaaa.execution.StepVerifier
 import org.ecangi.agent.iaaa.execution.StepVerifier.Status
-import org.ecangi.agent.iaaa.phone.PhoneIntents
 
 /**
  * Stage 3 T5 (execution verification on the chat path): what happened is decided from the tools' own outputs
@@ -154,21 +153,20 @@ object ActionHonesty {
         }
     }
 
-    /** Adds the status where the answer is drawn (plain text, cited view, legacy lines): first when it contradicts. */
+    /** Actual chat rendering uses only the native report, never the legacy wording heuristics. */
     fun attach(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply {
-        // The core already rendered this exact receipt-derived status. Do not add a second warning.
-        if (ExecutionOutcomeGuard.alreadyRendered(reply.message.content, records, question)) return reply
-        val lang = ToolLimitEnding.languageOf(question.ifBlank { reply.message.content })
-        val c = check(records, reply.message.content, lang, asked = PhoneIntents.anyAction(question)) ?: return reply
-        val seg = CitedAnswerVerifier.Segment(c.text, CitedAnswerVerifier.Status.PLAIN, emptyList(), null)
-        val label = CitedAnswerVerifier.Segment(before(lang, c.outcomeUnconfirmed), CitedAnswerVerifier.Status.PLAIN, emptyList(), null)
-        val cited = reply.cited?.let { it.copy(segments = if (c.contradicts) listOf(seg, label) + it.segments else it.segments + seg) }
-        val line = AnswerSourceFlow.Line(c.text, AnswerSourceFlow.Status.UNVERIFIED, type = "action")
-        val body = reply.message.content.trim()
+        if (ExecutionOutcomeGuard.alreadyRendered(records)) return reply
+        if (ExecutionOutcomeGuard.assess(records).isEmpty()) return reply
+        val body = reply.message.content
+        val guarded = ExecutionOutcomeGuard.apply(org.ecangi.agent.iaaa.AgentAnswer(body, records, 0),
+            records, records, question.ifBlank { body }, false).text
+        if (guarded == body) return reply
+        val segment = CitedAnswerVerifier.Segment(guarded, CitedAnswerVerifier.Status.PLAIN, emptyList(), null)
+        val cited = reply.cited?.copy(segments = listOf(segment), answer = guarded)
         return reply.copy(
-            message = reply.message.copy(content = if (c.contradicts) c.text + "\n\n" + before(lang, c.outcomeUnconfirmed) + "\n" + body else body + "\n\n" + c.text,
+            message = reply.message.copy(content = guarded,
                 verification = if (cited != null) VerificationCodec.encode(cited) else reply.message.verification),
-            lines = reply.lines?.let { if (c.contradicts) listOf(line) + it else it + line },
+            lines = reply.lines?.let { listOf(AnswerSourceFlow.Line(guarded, AnswerSourceFlow.Status.UNVERIFIED, type = "action")) },
             cited = cited)
     }
 }

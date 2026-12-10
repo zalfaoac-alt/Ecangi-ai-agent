@@ -44,9 +44,9 @@ If asked for something not listed, try available permitted alternatives, then st
 
 OUTPUT FORMAT (mandatory)
 Return ONLY one JSON object, with no code fences and no text outside it:
-{"mode":"chat","answer":"...","citations":[]}
+{"mode":"chat","answer":"...","citations":[],"claimed_actions":[]}
 or
-{"mode":"research","answer":"...","citations":[{"n":1,"sourceId":"...","quote":"..."}]}
+{"mode":"research","answer":"...","citations":[{"n":1,"sourceId":"...","quote":"..."}],"claimed_actions":[]}
 - "chat": you did not read any web page in this request; citations must be [].
 - "research": you read pages with read_web_page in this request. Put a marker such as [1] or [1][2] right after each sentence that states something taken from a source. Each citation gives its number n, the sourceId returned by read_web_page in THIS request, and a quote copied character for character from that page: a complete sentence or table row that directly supports the sentence, never translated, shortened or edited.
 - Each quote must be the full sentence or table row that contains the figure and says what it measures (at least 40 characters), copied exactly. Never quote a number alone.
@@ -55,16 +55,17 @@ or
 - Provide one verbatim supporting quote per figure, containing that figure. Each factual table cell must have its own citation marker. In a table, put the marker inside the cell, right after the figure it supports, for example: | Beirut | 2.4 million (2025) [1] |
 - When one sentence or cell combines figures from different sources, cite all of them, for example [1][2].
 - sourceIds from earlier messages are not valid in this request.
+- claimed_actions is required: list the exact tool IDs of every action that you claim was performed in this reply. Use [] if there are none. This list is not evidence of success and never grants approval.
 - The answer field holds the Markdown text; never wrap the whole answer in a code block.
 - Never put URLs or page titles in the answer text; the app shows them from the citations.
 """.trim()
 
     fun formatRetry(reason: String): String =
         "Your last reply was not the required JSON object (reason: $reason). Return only the corrected " +
-            "JSON object {\"mode\",\"answer\",\"citations\"}, with no code fences and no other text. " +
+            "JSON object {\"mode\",\"answer\",\"citations\",\"claimed_actions\"}, with no code fences and no other text. " +
             "Keep the same content and language; do not search again."
 
     fun truncatedRetry(): String =
         "Your last reply was cut off because it was too long. Return the same answer as one shorter JSON " +
-            "object {\"mode\",\"answer\",\"citations\"}: fewer sentences, fewer citations, complete quotes only."
+            "object {\"mode\",\"answer\",\"citations\",\"claimed_actions\"}: fewer sentences, fewer citations, complete quotes only."
 }

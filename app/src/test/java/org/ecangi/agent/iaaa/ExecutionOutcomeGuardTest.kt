@@ -11,7 +11,8 @@ class ExecutionOutcomeGuardTest {
     private val question = "اكتب ملف PDF باسم Report.pdf"
     private val successClaim = "أُنشئ الملف بنجاح وجرى التحقق من قراءته."
     private fun envelope(answer: String) = JSONObject().put("mode", "chat")
-        .put("answer", answer).put("citations", JSONArray()).toString()
+        .put("answer", answer).put("citations", JSONArray())
+        .put("claimed_actions", JSONArray().put("save_to_file")).toString()
 
     private class Script(private val calls: List<NativeToolCall>, private val answer: String) : LLMProvider {
         private var rounds = 0
@@ -59,8 +60,9 @@ class ExecutionOutcomeGuardTest {
         val result = run(emptyList()) { error("No tool should run in this fixture") }
         assertTrue(result.toolResults.isEmpty())
         val display = visible(result)
-        assertFalse(display.contains(successClaim))
-        assertEquals("حالة التنفيذ: لم يُنفَّذ أي إجراء.", display)
+        assertEquals("حالة التنفيذ: لم يُنفَّذ أي إجراء.", display.lineSequence().first())
+        assertFalse(display.substringBefore("— ما كتبه إيجل قبل التحقق").contains(successClaim))
+        assertTrue(display.endsWith(successClaim))
     }
 
     @Test fun savedFileWithoutReadBackCannotBeCalledVerified() = runBlocking {
@@ -68,7 +70,7 @@ class ExecutionOutcomeGuardTest {
         val display = visible(result)
         assertFalse(display.contains(successClaim))
         assertEquals("حالة التنفيذ: غير مكتمل.", display.lineSequence().first())
-        assertEquals("save_to_file — Report.pdf: حُفظ الملف؛ لم يثبت التحقق من القراءة.", display.lineSequence().drop(1).first())
+        assertEquals("حفظ ملف — Report.pdf: حُفظ الملف؛ لم يثبت التحقق من القراءة.", display.lineSequence().drop(1).first())
     }
 
     @Test fun oneFailedWriteCannotBecomeAllFilesCompleted() = runBlocking {
@@ -81,16 +83,16 @@ class ExecutionOutcomeGuardTest {
         val display = visible(result)
         assertFalse(display.contains(claim))
         assertEquals("حالة التنفيذ: غير مكتمل.", display.lineSequence().first())
-        assertEquals("save_to_file — Report.pdf: حُفظ الملف وأعيد فتح بنيته؛ لم يُتحقق من مطابقة المحتوى.", display.lineSequence().drop(1).first())
-        assertEquals("save_to_file: أبلغت الأداة عن فشل أو لم تُثبت النتيجة.", display.lineSequence().drop(2).first())
+        assertEquals("حفظ ملف — Report.pdf: حُفظ الملف وأعيد فتح بنيته؛ لم يُتحقق من مطابقة المحتوى.", display.lineSequence().drop(1).first())
+        assertEquals("حفظ ملف: أبلغت الأداة عن فشل أو لم تُثبت النتيجة.", display.lineSequence().drop(2).first())
     }
 
     @Test fun genuineSavedAndReadBackReceiptAllowsTruthfulConfirmation() = runBlocking {
         val result = run(listOf(call())) { """{"saved":true,"filename":"Report.pdf","bytes":123,"readBack":true}""" }
         assertTrue(result.toolResults.single().success)
         val display = visible(result)
-        assertEquals("حالة التنفيذ: نتائج الأدوات الفعلية.", display.lineSequence().first())
-        assertEquals("save_to_file — Report.pdf: حُفظ الملف وأعيد فتح بنيته؛ لم يُتحقق من مطابقة المحتوى.", display.lineSequence().drop(1).first())
+        assertEquals("حالة التنفيذ: نُفّذ دون إثبات.", display.lineSequence().first())
+        assertEquals("حفظ ملف — Report.pdf: حُفظ الملف وأعيد فتح بنيته؛ لم يُتحقق من مطابقة المحتوى.", display.lineSequence().drop(1).first())
     }
 
     @Test fun oneNativeStatusSurvivesActualChatRenderingWithoutDuplicateWarning() = runBlocking {
@@ -142,7 +144,8 @@ class ExecutionOutcomeGuardTest {
         }
         val journal = org.ecangi.agent.iaaa.live.LiveExecutionJournal("p1-doc-fixture")
         val result = kotlinx.coroutines.withContext(journal) {
-            NativeToolOrchestrator(Script(listOf(NativeToolCall("doc1", "create_document", args.toString())), envelope(claim)),
+            NativeToolOrchestrator(Script(listOf(NativeToolCall("doc1", "create_document", args.toString())),
+                JSONObject(envelope(claim)).put("claimed_actions", JSONArray().put("create_document")).toString()),
                 listOf(tool), mapOf("create_document" to ToolPermission.APPROVAL_REQUIRED), approval, allowModules = false)
                 .run(prompt, envelopeMode = true)
         }
@@ -161,7 +164,8 @@ class ExecutionOutcomeGuardTest {
     @Test fun executedWithoutIndependentProofKeepsModelProseOnlyBelowExplicitStatus() {
         val claim = "جهّزت لك الرسالة."
         val rec = ToolExecutionRecord("msg", "compose_message", true, """{"opened":"WhatsApp"}""")
-        val result = ExecutionOutcomeGuard.apply(AgentAnswer(envelope(claim), listOf(rec), 2),
+        val raw = JSONObject(envelope(claim)).put("claimed_actions", JSONArray().put("compose_message")).toString()
+        val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(rec), 2),
             listOf(rec), listOf(rec), "جهّز رسالة واتساب", true)
         val display = visible(result)
         assertEquals("حالة التنفيذ: نُفّذ دون إثبات.", display.lineSequence().first())

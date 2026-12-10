@@ -52,6 +52,7 @@ object EnvelopeReplyGuard {
         val candidate = AnswerEnvelopeParser.parse(repaired.text) as? AnswerEnvelopeParser.Parsed.Ok
         val accepted = candidate != null && candidate.envelope.mode == parsed.envelope.mode &&
             candidate.envelope.citations == parsed.envelope.citations &&
+            AnswerEnvelopeParser.actionClaims(repaired.text) == AnswerEnvelopeParser.actionClaims(kept.text) &&
             AnswerLanguage.correction(question, candidate.envelope.answer) == null
         return Kept(if (accepted) repaired.text else kept.text, kept.extraRounds + 1 + repaired.extraRounds)
     }

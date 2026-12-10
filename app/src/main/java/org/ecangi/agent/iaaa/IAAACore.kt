@@ -68,7 +68,7 @@ class NativeToolOrchestrator(
                     envelopeMode: Boolean = false): AgentAnswer {
         val observations = mutableListOf<ToolExecutionRecord>()
         val result = runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations)
-        val actions = observations.filter { permissionFor(it.name) != ToolPermission.READ_ONLY }
+        val actions = observations.filter { it.actionVerdict != null || ExecutionOutcomeGuard.isAction(it.name, permissionFor(it.name)) }
         return ExecutionOutcomeGuard.apply(result, actions, observations, ActionPolicy.userQuestion(prompt), envelopeMode)
     }
 
@@ -213,7 +213,7 @@ class NativeToolOrchestrator(
             messages.put(assistant)
             for (call in reply.toolCalls) {
                 check(call.id.isNotBlank() && seenCallIds.add(call.id)) { "Missing or duplicate tool_call id" }
-                val record = when {
+                val rawRecord = when {
                     !scope.permits(call.name) -> ToolExecutionRecord(call.id, call.name, false, "OUTSIDE_EVIDENCE_SCOPE")
                     call.name == "screen_tap" && tapOutcomeUnknown ->
                         ToolExecutionRecord(call.id, call.name, false, "TAP_PREVIOUS_OUTCOME_UNVERIFIED: Ask the owner to check the result; do not repeat the tap.")
@@ -221,8 +221,12 @@ class NativeToolOrchestrator(
                         ToolExecutionRecord(call.id, call.name, false, "DUPLICATE_READ_CALL")
                     else -> executeOne(call, policy)
                 }
+                val record = if (ExecutionOutcomeGuard.isAction(call.name, permissionFor(call.name))) {
+                    val arguments = runCatching { JSONObject(call.arguments) }.getOrNull()
+                    rawRecord.copy(actionVerdict = ExecutionOutcomeGuard.verdict(rawRecord, arguments))
+                } else rawRecord
                 totalToolCalls++
-                observations.add(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output)
+                observations.add(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output, record.actionVerdict?.status)
                 policy.observe(call.name, record)
                 if (call.name == "screen_tap" && ScreenTap.isUnverified(record.output)) tapOutcomeUnknown = true
                 if (call.name == requireTool && record.success) requiredSucceeded = true

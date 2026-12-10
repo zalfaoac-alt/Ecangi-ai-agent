@@ -95,13 +95,27 @@ class LiveExecutionJournal(
         put(callId, tool, LivePhase.RUNNING, target = LiveToolReceipts.target(tool, arguments))
     }
 
-    @Synchronized fun finished(callId: String, toolName: String, transportSuccess: Boolean, output: String) {
+    @Synchronized fun finished(callId: String, toolName: String, transportSuccess: Boolean, output: String,
+                               actionStatus: org.ecangi.agent.iaaa.execution.StepVerifier.Status? = null) {
         val tool = tracked(callId, toolName) ?: return
         val old = rows[callId]
         if (old != null && old.event.phase !in setOf(LivePhase.RUNNING, LivePhase.WAITING_APPROVAL)) return
         val decision = LiveToolReceipts.classify(tool, old?.event?.phase == LivePhase.RUNNING, old?.receiptTarget,
             transportSuccess, output)
-        put(callId, tool, decision.phase, evidence = decision.evidence, reason = decision.reason)
+        val finalDecision = if (!tool.writes || actionStatus == null || decision.phase == LivePhase.BLOCKED) decision else {
+            when (actionStatus) {
+                org.ecangi.agent.iaaa.execution.StepVerifier.Status.VERIFIED -> decision
+                org.ecangi.agent.iaaa.execution.StepVerifier.Status.FAILED ->
+                    LiveToolReceipts.Decision(LivePhase.FAILED, reason = LiveReason.TOOL_ERROR)
+                org.ecangi.agent.iaaa.execution.StepVerifier.Status.PARTIAL,
+                org.ecangi.agent.iaaa.execution.StepVerifier.Status.EXECUTED ->
+                    decision.copy(phase = if (decision.evidence != null) LivePhase.OBSERVED else LivePhase.UNVERIFIED,
+                        reason = decision.reason ?: LiveReason.OUTCOME_UNKNOWN)
+                org.ecangi.agent.iaaa.execution.StepVerifier.Status.UNCONFIRMED ->
+                    decision.copy(phase = LivePhase.UNVERIFIED, reason = decision.reason ?: LiveReason.RECEIPT_MISSING)
+            }
+        }
+        put(callId, tool, finalDecision.phase, evidence = finalDecision.evidence, reason = finalDecision.reason)
     }
 
     /** An indexed page arrived with search results; Eagle never directly fetched it. */
