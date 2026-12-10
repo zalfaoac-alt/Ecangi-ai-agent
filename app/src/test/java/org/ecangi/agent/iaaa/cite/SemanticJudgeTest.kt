@@ -151,8 +151,11 @@ class SemanticJudgeTest {
         val fetched = listOf(ToolExecutionRecord("fx", "read_web_page", true,
             JSONObject().put("success", true).put("sourceId", id).put("text", quote).toString()))
         val raw = envelope("سعر صرف الدولار في لبنان هو 89,500 ليرة لبنانية.")
-        val judge = Script { """{"items":[{"i":1,"verdict":"unrelated"}]}""" }
-        SemanticJudge.assess(judge, raw, fetched)
+        val judge = Script { prompt ->
+            assertTrue(prompt.contains(quote))
+            """{"items":[{"i":1,"verdict":"unrelated"}]}"""
+        }
+        assertEquals(1, SemanticJudge.assess(judge, raw, fetched))
         val result = (AnswerVerification.assemble(raw, fetched, mapOf(id to quote)) as ChatAnswerAssembler.Outcome.Verified).result
         assertEquals(Status.UNVERIFIED, result.segments.single().status)
     }

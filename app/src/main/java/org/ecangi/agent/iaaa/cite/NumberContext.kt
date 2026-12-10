@@ -23,6 +23,8 @@ internal object NumberContext {
     private val UNIT = Regex("^\\s*(?:\\p{L}+\\s+)?(%|٪|percentage points?|points? de pourcentage|pp|نقطة مئوية|نقاط مئوية|percent|" +
         "per cent|pourcent|بالمئة|بالمائة|في المئة|في المائة|usd|us\\$|dollars?|دولار\\p{L}*|eur|euros?|يورو|€|£|gbp|" +
         "pounds?|sterling|¥|jpy|yen|cny|yuan|rmb|lbp|l\\.l|ل\\.ل|ليرة|ليرات|km|kg|tonnes?|tons?|mw|gw|kwh)(?![\\p{L}])")
+    // A qualified pound is not necessarily GBP. Match the explicit Lebanese currency before the generic unit.
+    private val LEBANESE_POUND = Regex("^\\s*(?:lebanese\\s+pounds?|livres?\\s+libanaises?)(?![\\p{L}])")
     private val UNIT_BEFORE = Regex("(\\$|us\\$|€|£|¥|usd|eur|gbp|lbp)\\s*$")
     private val PERIODS = listOf(
         "month" to Regex("(?<![\\p{L}])(?:per month|a month|monthly|/month|par mois|mensuel\\p{L}*|شهري\\p{L}*|في الشهر|al mes|" +
@@ -57,7 +59,8 @@ internal object NumberContext {
             val value = NumberTokens.canonical(m.value.filterNot { it == ' ' || it == ' ' || it == ' ' }) ?: return@mapNotNull null
             val rest = text.substring(m.range.last + 1)
             val scale = SCALE.firstOrNull { it.first.containsMatchIn(rest) }?.second
-            val unit = UNIT.find(rest)?.groupValues?.get(1) ?: UNIT_BEFORE.find(text.substring(0, m.range.first))?.groupValues?.get(1)
+            val unit = if (LEBANESE_POUND.containsMatchIn(rest)) "lbp" else
+                UNIT.find(rest)?.groupValues?.get(1) ?: UNIT_BEFORE.find(text.substring(0, m.range.first))?.groupValues?.get(1)
             val window = text.substring(maxOf(0, m.range.first - 25), minOf(text.length, m.range.last + 45))
             val period = PERIODS.filter { it.second.containsMatchIn(window) }.map { it.first }.singleOrNull()
             Figure(value, scale, unit?.let(::unitCode), period, m.range.first)

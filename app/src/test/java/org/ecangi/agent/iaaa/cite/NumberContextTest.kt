@@ -27,6 +27,14 @@ class NumberContextTest {
         assertEquals("unit_mismatch", mismatch("The deficit was 3.5 billion dollars.", "The deficit was 3.5 billion euros."))
     }
 
+    @Test fun qualifiedLebanesePoundsAreNotBritishPounds() {
+        assertNull(mismatch("سعر الصرف 89,500 ليرة لبنانية.", "One US dollar buys 89,500 Lebanese pounds."))
+        assertNull(mismatch("سعر الصرف 89,500 ليرة لبنانية.", "Le dollar vaut 89 500 livres libanaises."))
+        assertEquals("unit_mismatch", mismatch("سعر الصرف 89,500 ليرة لبنانية.", "The price is 89,500 British pounds."))
+        assertEquals("unit_mismatch", mismatch("The price is 89,500 GBP.", "The price is 89,500 Lebanese pounds."))
+        assertEquals("unit_mismatch", mismatch("The price is 89,500 USD.", "The price is 89,500 Lebanese pounds."))
+    }
+
     @Test fun dateAssociation() {
         val quote = "Revenue was 120 million in 2023 and 150 million in 2024, the report shows."
         assertEquals("date_association_mismatch", association("Revenue was 150 million in 2023.", quote))
