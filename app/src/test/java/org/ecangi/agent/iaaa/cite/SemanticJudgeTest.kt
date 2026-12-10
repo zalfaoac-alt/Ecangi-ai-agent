@@ -120,4 +120,40 @@ class SemanticJudgeTest {
         val after = (AnswerVerification.assemble(text, records, mapOf(id to page)) as ChatAnswerAssembler.Outcome.Verified).result
         assertEquals("Exports fell 5% in 2024. The port reopened in March.", AnswerAnnotator.labelled(after))
     }
+
+    @Test fun lebanonDollarRateQuestionRecoversMissingMarkerFromFetchedPageAndNamesSite() = runBlocking {
+        val question = "ما هو سعر صرف الدولار في لبنان اليوم؟"
+        // Synthetic offline fixture, not a live quote or a claim about today's actual exchange rate.
+        val quote = "On December 10, 2026, one US dollar buys 89,500 Lebanese pounds."
+        val url = "https://rates.example.test/lebanon"
+        val fetched = listOf(ToolExecutionRecord("fx", "read_web_page", true,
+            JSONObject().put("success", true).put("sourceId", id).put("url", url).put("text", quote).toString()))
+        val raw = envelope("سعر صرف الدولار في لبنان هو 89,500 ليرة لبنانية.")
+        val judge = Script { prompt ->
+            assertTrue(prompt.contains(quote))
+            """{"items":[{"i":1,"verdict":"supported"}]}"""
+        }
+        assertTrue(question.contains("اليوم"))
+        assertEquals(1, SemanticJudge.assess(judge, raw, fetched))
+        val result = (AnswerVerification.assemble(raw, fetched, mapOf(id to quote)) as ChatAnswerAssembler.Outcome.Verified).result
+        val segment = result.segments.single()
+        assertEquals(Status.SUPPORTED, segment.status)
+        assertTrue(segment.markers.isNotEmpty())
+        val groups = SourceGroups.fromResult(result, mapOf(id to url))
+        assertEquals(url, groups.single().url)
+        assertEquals(segment.markers, groups.single().numbers)
+        assertTrue(CitedExport.build(result, mapOf(id to url)).contains(url))
+        assertTrue(CitedExport.build(result, mapOf(id to url)).contains(quote))
+    }
+
+    @Test fun equalFigureFromFetchedPageAloneDoesNotEstablishAnUnrelatedClaim() = runBlocking {
+        val quote = "The port reported 89,500 containers during the year."
+        val fetched = listOf(ToolExecutionRecord("fx", "read_web_page", true,
+            JSONObject().put("success", true).put("sourceId", id).put("text", quote).toString()))
+        val raw = envelope("سعر صرف الدولار في لبنان هو 89,500 ليرة لبنانية.")
+        val judge = Script { """{"items":[{"i":1,"verdict":"unrelated"}]}""" }
+        SemanticJudge.assess(judge, raw, fetched)
+        val result = (AnswerVerification.assemble(raw, fetched, mapOf(id to quote)) as ChatAnswerAssembler.Outcome.Verified).result
+        assertEquals(Status.UNVERIFIED, result.segments.single().status)
+    }
 }
