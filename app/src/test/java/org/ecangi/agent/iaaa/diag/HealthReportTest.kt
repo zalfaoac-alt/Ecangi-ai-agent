@@ -82,4 +82,12 @@ class HealthReportTest {
         assertEquals(1, counts.getInt("prior"))
         assertEquals(1, counts.getInt("unknown"))
     }
+
+    @Test fun unknownBuildIdentifiersAreNeverInventedAsCurrentOrPrior() {
+        val unknown = inc(Severity.P1).copy(builds = listOf("v@local#0"))
+        assertEquals(HealthReport.BuildScope.UNKNOWN, HealthReport.scopeOf(unknown, "v@local#0"))
+        assertEquals(HealthReport.BuildScope.UNKNOWN, HealthReport.scopeOf(unknown, currentBuild))
+        assertEquals(HealthReport.BuildScope.UNKNOWN, HealthReport.scopeOf(unknown.copy(builds = listOf(priorBuild, "v@local#0")), currentBuild))
+        assertEquals(HealthReport.BuildScope.CURRENT, HealthReport.scopeOf(unknown.copy(builds = listOf("v@local#0", currentBuild)), currentBuild))
+    }
 }

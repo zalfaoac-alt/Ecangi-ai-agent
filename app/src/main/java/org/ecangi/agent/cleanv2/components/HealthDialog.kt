@@ -48,7 +48,7 @@ fun HealthDialog(onClose: () -> Unit) {
     AlertDialog(onDismissRequest = onClose, title = { Text("صحة إيجل") }, text = {
         LazyColumn(Modifier.heightIn(max = 460.dp)) {
             item {
-                Text(HealthReport.label(overall), style = MaterialTheme.typography.titleSmall)
+                Text("الحالة الإجمالية للسجل: " + HealthReport.label(overall), style = MaterialTheme.typography.titleSmall)
                 Text("الإصدار: ${Diagnostics.build}", style = MaterialTheme.typography.bodySmall)
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 HealthReport.coverage(Diagnostics.exitCoverage()).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -59,13 +59,23 @@ fun HealthDialog(onClose: () -> Unit) {
                 TextButton(onClick = { share(true) }) { Text("مشاركة التقرير (لـ ChatGPT / Claude / Codex)") }
                 TextButton(onClick = { share(false) }) { Text("مشاركة بصيغة JSON") }
             }
-            val open = openFirst(incidents)
-            if (open.isEmpty()) item { Text("لا حوادث مفتوحة.") }
-            items(open, key = { it.fingerprint }) { i ->
-                Column(Modifier.padding(top = 10.dp)) {
-                    Text("${i.severity} · ${i.title}", style = MaterialTheme.typography.titleSmall)
-                    Text("${i.component} · ${i.status} · السبب: ${i.cause} · ${i.count}×", style = MaterialTheme.typography.bodySmall)
-                    if (i.observed.isNotBlank()) Text(i.observed, style = MaterialTheme.typography.bodySmall)
+            val groups = HealthReport.openGroups(incidents, Diagnostics.build)
+            if (groups.values.all { it.isEmpty() }) item { Text("لا حوادث مفتوحة.") }
+            item {
+                Text("التقسيم بحسب الإصدار الذي سُجلت فيه الحادثة، لا إثباتاً لإصدار حدوثها. الحوادث السابقة لا تُعدّ محلولة تلقائياً.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            groups.forEach { (scope, rows) ->
+                item(key = "build-scope-${scope.key}") {
+                    Text("${scope.arabic} (${rows.size})", modifier = Modifier.padding(top = 12.dp),
+                        style = MaterialTheme.typography.titleSmall)
+                }
+                items(rows, key = { it.fingerprint }) { i ->
+                    Column(Modifier.padding(top = 10.dp)) {
+                        Text("${i.severity} · ${i.title}", style = MaterialTheme.typography.titleSmall)
+                        Text("${i.component} · ${i.status} · السبب: ${i.cause} · ${i.count}×", style = MaterialTheme.typography.bodySmall)
+                        if (i.observed.isNotBlank()) Text(i.observed, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
@@ -73,5 +83,4 @@ fun HealthDialog(onClose: () -> Unit) {
 }
 
 /** Open incidents, most severe first, newest first within a severity (resolved ones are only counted in the report). */
-internal fun openFirst(incidents: List<Incident>) = incidents.filter { it.open }
-    .sortedWith(compareBy<Incident> { it.severity }.thenByDescending { it.lastSeen })
+internal fun openFirst(incidents: List<Incident>) = HealthReport.sortedOpen(incidents)

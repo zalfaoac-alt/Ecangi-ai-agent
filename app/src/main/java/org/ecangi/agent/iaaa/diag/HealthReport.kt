@@ -12,6 +12,31 @@ object HealthReport {
     enum class Overall { HEALTHY, ATTENTION, CRITICAL, UNKNOWN }
     const val STALE_MS = 26 * 3_600_000L
 
+    /** Scope is recorded build identity, not proof of the build in which a historical fault originated. */
+    enum class BuildScope(val key: String, val heading: String, val arabic: String) {
+        CURRENT("current", "Current build", "حوادث مسجلة في الإصدار الحالي"),
+        PRIOR("prior", "Prior builds", "سجل سابق"),
+        UNKNOWN("unknown", "Unknown build", "إصدار غير محدد")
+    }
+
+    private fun knownBuild(build: String): Boolean =
+        BuildLineage.shaOf(build).isNotBlank() && Incident.buildNumber(build) > 0
+
+    fun scopeOf(incident: Incident, build: String): BuildScope = when {
+        !knownBuild(build) -> BuildScope.UNKNOWN
+        build in incident.builds -> BuildScope.CURRENT
+        incident.builds.isNotEmpty() && incident.builds.all(::knownBuild) -> BuildScope.PRIOR
+        else -> BuildScope.UNKNOWN
+    }
+
+    fun sortedOpen(incidents: List<Incident>): List<Incident> = incidents.filter { it.open }
+        .sortedWith(compareBy<Incident> { it.severity }.thenByDescending { it.lastSeen })
+
+    fun openGroups(incidents: List<Incident>, build: String): Map<BuildScope, List<Incident>> {
+        val grouped = sortedOpen(incidents).groupBy { scopeOf(it, build) }
+        return BuildScope.entries.associateWith { grouped[it].orEmpty() }
+    }
+
     fun overall(incidents: List<Incident>, lastCheck: Long?, now: Long, exitCoverage: Boolean): Overall {
         val open = incidents.filter { it.open }
         return when {
@@ -38,15 +63,19 @@ object HealthReport {
         appendLine("# Eagle health report"); appendLine("Build: `$build` · overall: **$overall** · last check: ${lastCheck ?: "never"}")
         coverage(exitCoverage).forEach { appendLine("- $it") }
         if (resources.isNotBlank()) { appendLine(); appendLine("## Resources (last daily check)"); resources.lines().forEach { appendLine("- $it") } }
-        val open = incidents.filter { it.open }.sortedWith(compareBy<Incident> { it.severity }.thenByDescending { it.lastSeen })
-        appendLine(); appendLine("## Open incidents (${open.size})")
-        open.forEach { i ->
-            appendLine("### ${i.severity} · ${i.title}")
-            appendLine("- component: ${i.component} · rule: ${i.rule} · status: ${i.status} · cause: ${i.cause} · seen ${i.count}× · builds: ${i.builds.joinToString()}")
-            if (i.expected.isNotBlank()) appendLine("- expected: ${i.expected}")
-            if (i.observed.isNotBlank()) appendLine("- observed: ${i.observed}")
-            i.evidence.forEach { appendLine("  - `${Sanitize.text(it, 200)}`") }
-            appendLine("- look first at: ${Incident.FILES[i.component] ?: "unknown component"}")
+        val groups = openGroups(incidents, build)
+        appendLine(); appendLine("## Open incidents (${groups.values.sumOf { it.size }})")
+        appendLine("Overall covers all open incidents. Groups reflect recorded build identity, not proven fault origin; historical process exits may predate the build that read them. Prior incidents remain open until independently resolved.")
+        groups.forEach { (scope, rows) ->
+            appendLine(); appendLine("### ${scope.heading} (${rows.size})")
+            rows.forEach { i ->
+                appendLine("#### ${i.severity} · ${i.title}")
+                appendLine("- component: ${i.component} · rule: ${i.rule} · status: ${i.status} · cause: ${i.cause} · seen ${i.count}× · builds: ${i.builds.joinToString()}")
+                if (i.expected.isNotBlank()) appendLine("- expected: ${i.expected}")
+                if (i.observed.isNotBlank()) appendLine("- observed: ${i.observed}")
+                i.evidence.forEach { appendLine("  - `${Sanitize.text(it, 200)}`") }
+                appendLine("- look first at: ${Incident.FILES[i.component] ?: "unknown component"}")
+            }
         }
         val closed = incidents.count { !it.open }
         if (closed > 0) { appendLine(); appendLine("Resolved and verified: $closed") }
@@ -54,7 +83,13 @@ object HealthReport {
 
     fun json(incidents: List<Incident>, overall: Overall, build: String, lastCheck: Long?): String = JSONObject()
         .put("build", build).put("overall", overall.name).put("lastCheck", lastCheck)
+        .put("overall_scope", "all_open_incidents")
+        .put("build_scope_note", "Recorded build identity, not proven origin. Historical process exits may predate the observing build.")
+        .put("open_counts", JSONObject().apply {
+            openGroups(incidents, build).forEach { (scope, rows) -> put(scope.key, rows.size) }
+        })
         .put("incidents", JSONArray().apply { incidents.forEach { i -> put(JSONObject().put("fingerprint", i.fingerprint)
+            .put("build_scope", scopeOf(i, build).key)
             .put("severity", i.severity.name).put("component", i.component).put("rule", i.rule).put("title", Sanitize.text(i.title))
             .put("status", i.status.name).put("cause", i.cause.name).put("count", i.count).put("firstSeen", i.firstSeen)
             .put("lastSeen", i.lastSeen).put("builds", JSONArray(i.builds)).put("expected", Sanitize.text(i.expected))
