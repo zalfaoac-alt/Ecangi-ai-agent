@@ -32,7 +32,8 @@ class ResearchRoutingTest {
         NativeToolOrchestrator(script, emptyList(), emptyMap())
             .run("Why do birds migrate?", envelopeMode = true)
         assertEquals(listOf("auto", "auto"), script.choices)
-        assertEquals("Research now with web_search and read_web_page; if the request has no clear subject, ask ONE short clarification question instead.", script.prompts.last())
+        // P5 (owner, Dec 10 2026): his own memory is checked before any web research or clarification question.
+        assertEquals("First call recall with the question: if the owner's memory answers it, answer from it. Otherwise research now with web_search and read_web_page; if the request has no clear subject, ask ONE short clarification question instead.", script.prompts.last())
     }
     @Test fun attachmentDoesNotTriggerResearch() = runBlocking {
         val answer = envelope("The budget is 1250000.")

@@ -38,11 +38,15 @@ class SovereignMemoryTest {
         assertEquals("إينياس", entry.value)
     }
 
+    // P5 (owner, Dec 10 2026): a new value for the same key replaces the old one, which stays restorable in the trash.
     @Test
-    fun recallReturnsMatchingEntries() = runBlocking {
+    fun aNewValueForTheSameKeyReplacesTheOldOneWhichGoesToTheTrash() = runBlocking {
         memory.remember("color", "blue")
         memory.remember("color", "red")
-        assertEquals(2, memory.recall("color").size)
+        assertEquals(listOf("red"), memory.recall("color").map { it.value })
+        assertEquals(listOf("blue"), memory.trashed().map { it.value })
+        memory.remember("car", "Kia")
+        assertEquals(listOf("red"), memory.recall("color").map { it.value })   // other keys untouched
     }
 
     @Test
