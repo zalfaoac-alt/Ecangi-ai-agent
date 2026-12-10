@@ -1,7 +1,7 @@
 name: Partial remediation unit tests (JVM only, no APK)
 on:
   push:
-    branches: ["fix/partial-remediation-002-022-023"]
+    branches: ["fix/partial-remediation-002-022-023", "audit/c6-p2-work"]
   workflow_dispatch:
 jobs:
   unit:
