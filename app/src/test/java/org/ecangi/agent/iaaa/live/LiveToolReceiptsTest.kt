@@ -126,4 +126,24 @@ class LiveToolReceiptsTest {
         assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.MOVE_PHOTOS, different, target).phase)
         assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.MOVE_PHOTOS, complete.put("album", "Other"), target).phase)
     }
+
+    @Test fun savedArabicPdfReadReportsExtractedTextButNotContentVerification() {
+        val name = "تقرير الشحنة.pdf"
+        val target = LiveToolReceipts.target(LiveTool.READ_FILE, JSONObject().put("filename", name))
+        val receipt = JSONObject().put("status", "ok").put("filename", name).put("format", "pdf")
+            .put("size", 1234).put("content", "Page 1\nShipment report")
+            .put("coverage", JSONObject().put("total_pages", 1)
+                .put("text_pages", JSONArray().put(1)).put("ocr_pages", JSONArray())
+                .put("unread_pages", JSONArray()).put("text_truncated", false))
+        val result = parsed(LiveTool.READ_FILE, receipt, target)
+        assertEquals(LivePhase.OBSERVED, result.phase)
+        assertEquals(LiveEvidenceKind.DOCUMENT_EXTRACTED, result.evidence?.kind)
+        assertEquals(name, result.evidence?.displayName)
+        assertEquals(1234L, result.evidence?.bytes)
+        assertFalse(result.evidence!!.contentVerified)
+        assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.READ_FILE, receipt,
+            LiveReceiptTarget(name = "other.pdf")).phase)
+        assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.READ_FILE,
+            JSONObject(receipt.toString()).put("content", ""), target).phase)
+    }
 }
