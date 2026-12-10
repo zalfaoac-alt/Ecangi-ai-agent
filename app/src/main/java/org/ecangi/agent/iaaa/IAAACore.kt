@@ -68,7 +68,7 @@ class NativeToolOrchestrator(
                     systemMessages: JSONArray = IAAAPrompts.systemMessages(),
                     envelopeMode: Boolean = false): AgentAnswer {
         val observations = mutableListOf<ToolExecutionRecord>()
-        val result = runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations)
+        val result = kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.cognitive.DeepThinking()) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }
         val actions = observations.filter { it.actionVerdict != null || ExecutionOutcomeGuard.isAction(it.name, permissionFor(it.name)) }
         return ExecutionOutcomeGuard.apply(result, actions, observations, ActionPolicy.userQuestion(prompt), envelopeMode)
     }

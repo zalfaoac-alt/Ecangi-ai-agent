@@ -136,4 +136,39 @@ class DeepSeekNativeProviderTest {
         assertEquals(1, DeepSeekNativeProvider.startIndex(1, 1_000, 1_000 + wait - 1))
         assertEquals(0, DeepSeekNativeProvider.startIndex(1, 1_000, 1_000 + wait))
     }
+
+    /** Owner's request, Dec 11 2026: depth only when the model asked for it, on the strongest model, thinking on. */
+    @Test fun deepThinkingUsesTheStrongModelWithThinkingAndKeepsEarlierToolTurnsValid() = runBlocking {
+        val request = AtomicReference<JSONObject>()
+        val history = JSONArray().put(JSONObject().put("role", "assistant").put("content", JSONObject.NULL)
+            .put("tool_calls", JSONArray().put(JSONObject().put("id", "c1").put("type", "function")
+                .put("function", JSONObject().put("name", "think_deeply").put("arguments", "{}")))))
+        val state = org.ecangi.agent.iaaa.cognitive.DeepThinking().also { it.escalate("compare two plans") }
+        kotlinx.coroutines.withContext(state) {
+            DeepSeekNativeProvider({ "test-key" }, client = fakeResponse("stop", request)).complete(history, JSONArray(), "none")
+        }
+        assertEquals("deepseek-v4-pro", request.get().getString("model"))
+        assertEquals("enabled", request.get().getJSONObject("thinking").getString("type"))
+        assertEquals("high", request.get().getString("reasoning_effort"))
+        assertEquals("", request.get().getJSONArray("messages").getJSONObject(0).getString("reasoning_content"))
+    }
+
+    @Test fun aFailedDeepCallFallsBackToTheFastPath() = runBlocking {
+        val seen = mutableListOf<JSONObject>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val buffer = Buffer(); chain.request().body!!.writeTo(buffer); val body = JSONObject(buffer.readUtf8()); seen += body
+            val deep = body.optJSONObject("thinking")?.optString("type") == "enabled"
+            val ok = JSONObject().put("choices", JSONArray().put(JSONObject().put("finish_reason", "stop")
+                .put("message", JSONObject().put("content", "fast answer"))))
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(if (deep) 503 else 200).message("x")
+                .body((if (deep) "busy" else ok.toString()).toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        DeepSeekNativeProvider.preferred = 0
+        val state = org.ecangi.agent.iaaa.cognitive.DeepThinking().also { it.escalate("hard") }
+        val turn = kotlinx.coroutines.withContext(state) {
+            DeepSeekNativeProvider({ "test-key" }, client = client).complete(JSONArray(), JSONArray(), "none")
+        }
+        assertEquals("fast answer", turn.content)
+        assertEquals("disabled", seen.last().getJSONObject("thinking").getString("type"))
+    }
 }

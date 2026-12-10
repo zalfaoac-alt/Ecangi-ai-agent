@@ -53,6 +53,16 @@ class DeepSeekNativeProvider(
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
         require(models.isNotEmpty())
+        // Deep thinking (the model asked for it this request): strongest model, thinking on. Any failure other than a
+        // missing key falls back to the normal fast path, so depth never costs the owner his answer.
+        if (kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.cognitive.DeepThinking]?.deep == true) {
+            for (model in org.ecangi.agent.iaaa.cognitive.DeepThinking.MODELS) {
+                try { return completeWith(model, messages, tools, toolChoice, deep = true) }
+                catch (e: DeepSeekKeyMissing) { throw e }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { }
+            }
+        }
         val start = startIndex(preferred, fellBackAt, System.currentTimeMillis()).coerceIn(0, models.lastIndex)
         var lastError: IOException? = null
         for (index in start..models.lastIndex) {
@@ -71,15 +81,16 @@ class DeepSeekNativeProvider(
     private class UnknownModelException(message: String) : IOException(message)
 
     private suspend fun completeWith(model: String, messages: JSONArray, tools: JSONArray,
-                                     toolChoice: String): ModelTurn =
+                                     toolChoice: String, deep: Boolean = false): ModelTurn =
         withContext(Dispatchers.IO) {
             require(toolChoice in setOf("auto", "none", "required"))
             val key = apiKey().trim()
             if (key.isBlank()) throw DeepSeekKeyMissing()
             val body = JSONObject().put("model", model).put("messages", messages)
                 .put("max_tokens", 8192)
-            // Legacy names never think; the current name thinks by default, so it is switched off.
-            if (model != "deepseek-chat") body.put("thinking", JSONObject().put("type", "disabled"))
+            // Legacy names never think; the current name thinks by default, so it is switched off unless depth was asked.
+            if (deep) org.ecangi.agent.iaaa.cognitive.DeepThinking.decorate(body)
+            else if (model != "deepseek-chat") body.put("thinking", JSONObject().put("type", "disabled"))
             if (tools.length() > 0) {
                 body.put("tools", tools)
                 body.put("tool_choice", toolChoice)

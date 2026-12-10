@@ -10,7 +10,7 @@ object TemporaryChat : kotlin.coroutines.AbstractCoroutineContextElement(Tempora
 
     fun saved(sessionId: String, temporaryId: String?): Boolean = sessionId != temporaryId
 
-    private val allowed = setOf("arithmetic", "get_time", "web_search", "read_web_page")
+    private val allowed = setOf("arithmetic", "get_time", "web_search", "read_web_page", "think_deeply")
     internal fun permitsTool(name: String): Boolean = name in allowed
 
     private var activeLedger: SourceLedger? = null

@@ -78,6 +78,7 @@ class ChatPromptsTest {
         assertTrue(p.contains("never claim an action unless you called its tool in THIS reply"))
         assertTrue(p.contains("exact clock time from the tool result"))
         assertTrue(p.contains("never mention its size, bytes, folder or storage location"))
+        assertTrue(p.contains("call think_deeply once, first"))
         assertTrue(p.contains("Records marked unconfirmed or model inference are not his words"))
     }
 }

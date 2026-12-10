@@ -99,7 +99,7 @@ object ChatTurn {
         val ledger = if (temporary) TemporaryChat.ledger(context) else SourceLedger(context.filesDir)
         val readWeb = ModelProviderFactory.createReadWebTool(ledger)
         val clock = ClockNativeTool()
-        val individual = listOf(arithmetic, web, readWeb)
+        val individual = listOf(arithmetic, web, readWeb, org.ecangi.agent.iaaa.cognitive.DeepThinking.Tool())
         val tools = if (temporary) (individual + clock).filter { TemporaryChat.permitsTool(it.definition.name) }
             else individual + listOf(ReadFileNativeTool(context), SaveToFileNativeTool(context), RememberNativeTool(memory),
                 RecallNativeTool(memory, retrieve = { q -> org.ecangi.agent.iaaa.deepmemory.MemorySearch.retrieve(context, memory, q) }), ForgetNativeTool(memory), FilePickerHelper.documentTool(context), clock)
@@ -128,7 +128,7 @@ object ChatTurn {
             provider,
             tools,
             mapOf(
-                arithmetic.definition.name to ToolPermission.READ_ONLY,
+                arithmetic.definition.name to ToolPermission.READ_ONLY, org.ecangi.agent.iaaa.cognitive.DeepThinking.NAME to ToolPermission.READ_ONLY,
                 web.definition.name to ToolPermission.READ_ONLY,
                 "read_saved_file" to ToolPermission.READ_ONLY,
                 "save_to_file" to ToolPermission.APPROVAL_REQUIRED,
