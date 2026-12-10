@@ -21,11 +21,14 @@ class RunPolicy(prompt: String) {
     private val attachment = question.length != prompt.length
     private var untrusted = attachment
     private var privateData = attachment
+    /** Owner protocol: outside content (web, documents, other apps' screens, notifications) was read in this request. */
+    private var outside = attachment
 
     fun observe(name: String, record: ToolExecutionRecord) {
         // A tool may expose private/untrusted data even if it reports a failed or partial operation.
         if (!record.transportSuccess) return
         if (name in ActionPolicy.UNTRUSTED_TOOLS) untrusted = true
+        if (name in org.ecangi.agent.iaaa.governance.ApprovalPolicy.OUTSIDE_CONTENT_TOOLS) outside = true
         if (name in ActionPolicy.PRIVATE_TOOLS) privateData = true
         if (record.success) allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)
     }
@@ -37,6 +40,24 @@ class RunPolicy(prompt: String) {
      */
     fun autoApproves(name: String, arguments: JSONObject = JSONObject()): Boolean =
         name == "remember" && askedToRemember && !untrusted && ActionPolicy.ownPayload(question, arguments)
+
+    /** Owner protocol: whether this call asks first is decided by its risk tier (ApprovalPolicy), not by wording. */
+    fun outsideContentSeen(): Boolean = outside
+
+    /**
+     * Owner protocol: null = run now, [ASK] = ask the owner first, anything else = the refusal code to return.
+     * [unattended] = a scheduled run with nobody watching: every lasting action asks, so it is refused there (audit
+     * CLAUDE-AUD-01: the approval that used to stop core writes in such runs is kept for them).
+     */
+    fun gate(name: String, declaredApproval: Boolean, arguments: JSONObject = JSONObject(), unattended: Boolean = false): String? = when {
+        org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(name) -> org.ecangi.agent.iaaa.governance.ApprovalPolicy.FINANCIAL_DISABLED
+        org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(name) != null ->
+            if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name, outside || unattended)) ASK else null
+        declaredApproval && !autoApproves(name, arguments) -> ASK   // an unclassified tool keeps its declared permission
+        else -> null
+    }
+
+    companion object { const val ASK = "ASK_OWNER" }
 
     fun searchNeedsApproval(name: String): Boolean = name == "web_search" && privateData
 

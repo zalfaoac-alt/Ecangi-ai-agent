@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.iaaa.governance.ApprovalPolicy
+
 import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.documents.DocumentProof
 import org.ecangi.agent.iaaa.execution.ExecutionPolicy
@@ -141,6 +143,8 @@ internal object ExecutionOutcomeGuard {
         val header = when {
             outcomes.isEmpty() -> l("حالة التنفيذ: لم يُنفَّذ أي إجراء.", "État de l’exécution : aucune action exécutée.", "Execution status: no action executed.")
             nativeReminderReport -> l("حالة التنفيذ: نتائج الأدوات الفعلية.", "État de l’exécution : résultats réels des outils.", "Execution status: actual tool results.")
+            outcomes.all { it.record.output == ApprovalPolicy.DENIED_BY_OWNER } ->   // owner protocol: his refusal is not a failure
+                l("حالة التنفيذ: رفضتَ، فلم يُنفَّذ شيء.", "État de l’exécution : vous avez refusé, rien n’a été fait.", "Execution status: you declined, so nothing was done.")
             outcomes.all { it.status == Status.FAILED } -> l("حالة التنفيذ: فشل.", "État de l’exécution : échec.", "Execution status: failed.")
             bad || missing.isNotEmpty() -> l("حالة التنفيذ: غير مكتمل.", "État de l’exécution : incomplet.", "Execution status: incomplete.")
             outcomes.any { it.status == Status.UNCONFIRMED } || (malformed && !uncertain) ->
@@ -164,6 +168,7 @@ internal object ExecutionOutcomeGuard {
                 o.saved && o.readBack ->
                     l("حُفظ الملف وثبتت قراءته بحسب الإيصال.", "Fichier enregistré et relu selon le reçu.", "File saved and read back according to the receipt.")
                 o.saved -> l("حُفظ الملف؛ لم يثبت التحقق من القراءة.", "Fichier enregistré ; relecture non établie.", "File saved; read-back not established.")
+                o.record.output == ApprovalPolicy.DENIED_BY_OWNER -> l("رفضتَ هذا الإجراء.", "Vous avez refusé cette action.", "You declined this action.")
                 o.status == Status.FAILED -> if (o.record.output == "APPROVAL_PREVIEW_TOO_LARGE")
                     l("لم يُنفَّذ الإجراء: المعاينة الكاملة تتجاوز حدّ العرض الآمن. اطلب محتوى أقصر أو نطاقاً أضيق.", "Action non exécutée : l’aperçu complet dépasse la limite.", "Action not executed: the full preview is too large.")
                 else l("أبلغت الأداة عن فشل أو لم تُثبت النتيجة.", "L’outil a signalé un échec ou n’a pas établi le résultat.", "The tool reported failure or did not establish the result.")

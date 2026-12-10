@@ -32,7 +32,10 @@ class RememberNativeTool(private val memory: SovereignMemory) : NativeTool {
         if (key.isBlank()) return errorJson("missing key")
         if (kotlin.coroutines.coroutineContext[org.ecangi.agent.cleanv2.TemporaryChat.Key] != null)
             return errorJson("temporary chat: nothing is saved to memory; tell the owner to ask again in a normal chat")
-        val value = arguments.optString("value", "")
+        // P5 / audit CLAUDE-AUD-05: no dialog any more, so the owner's own sentence is kept with the fact; a paraphrase
+        // that changed his meaning stays visible and correctable, and recall shows what he actually said.
+        val said = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text?.trim().orEmpty().take(300)
+        val value = arguments.optString("value", "").let { v -> if (said.isEmpty() || v.contains(said)) v else "$v\n[owner said: «$said»]" }
         if (SovereignMemory.holdsSecret(SovereignMemory.Entry("", key, value)))
             return errorJson("not saved: it looks like a password, key, token or card number, which is never kept in memory")
         val entry = memory.remember(key, value)

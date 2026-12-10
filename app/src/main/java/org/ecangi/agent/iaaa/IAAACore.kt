@@ -162,8 +162,8 @@ class NativeToolOrchestrator(
                         messages.put(JSONObject().put("role", "assistant").put("content", text))
                         messages.put(JSONObject().put("role", "user").put("content",
                             if (route == ResearchNeed.Route.RESEARCH_WEAK)
-                                "Research now with web_search and read_web_page; if the request has no clear subject, ask ONE short clarification question instead."
-                            else "This factual request requires research. Use web_search and read_web_page now; " +
+                                "First call recall with the question: if the owner's memory answers it, answer from it. Otherwise research now with web_search and read_web_page; if the request has no clear subject, ask ONE short clarification question instead."
+                            else "This factual request requires research. First call recall with the question: if the owner's memory answers it, answer from it. Otherwise use web_search and read_web_page now; " +
                                 "return sourced research in the original question's language. Do not invent evidence."))
                         continue
                     }
@@ -244,31 +244,8 @@ class NativeToolOrchestrator(
         return finishAtLimit(messages, observations, maxRounds, "Research reached its tool-round limit", prompt, requireTool == null || requiredSucceeded)
     }
     private suspend fun finishAtLimit(messages: JSONArray, observations: List<ToolExecutionRecord>, rounds: Int,
-        reason: String, prompt: String, requiredSatisfied: Boolean): AgentAnswer {
-        if (prompt.startsWith("User question: ")) return ProviderFailure.answer(prompt, rounds, ProviderFailure.Kind.INCOMPLETE)
-        val finalMessages = JSONArray(messages.toString()).put(JSONObject().put("role", "user")
-            .put("content", ToolLimitEnding.FINAL_INSTRUCTION))
-        val reply = try { provider.complete(finalMessages, JSONArray(), "none") }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { null }
-        val text = reply?.content?.trim().orEmpty()
-        if (requiredSatisfied && reply != null && reply.finishReason != "length" &&
-            reply.toolCalls.isEmpty() && text.isNotEmpty()) {
-            val kept = try {
-                val repaired = EnvelopeReplyGuard.finalize(provider, finalMessages, ActionPolicy.userQuestion(prompt), text, failClosed = true)
-                AgentAnswer(repaired.text, observations.toList(), rounds + 1 + repaired.extraRounds)
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) {
-                return ToolLimitEnding.partialAnswer(observations, rounds + 2, reason, permissions,
-                    ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt)))
-            }
-            if (AnswerEnvelopeParser.parse(kept.text) is AnswerEnvelopeParser.Parsed.Ok) return kept
-            return ToolLimitEnding.partialAnswer(observations, kept.modelRounds, reason, permissions,
-                ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt)))
-        }
-        return ToolLimitEnding.partialAnswer(observations, rounds + 1, reason, permissions,
-            ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt)))
-    }
+        reason: String, prompt: String, requiredSatisfied: Boolean): AgentAnswer =
+        CoreEndings.atLimit(provider, permissions, messages, observations, rounds, reason, prompt, requiredSatisfied)
     private suspend fun finishLanguage(messages: JSONArray, prompt: String, text: String,
         observations: List<ToolExecutionRecord>, rounds: Int): AgentAnswer {
         val kept = try { EnvelopeReplyGuard.finalize(provider, messages, ActionPolicy.userQuestion(prompt), text, failClosed = true) }
@@ -285,7 +262,7 @@ class NativeToolOrchestrator(
         }
         if (owner != null) registry.recordToolAction(owner, record.success,
             denied = record.output in setOf("FORBIDDEN", "UNKNOWN_TOOL", "MODULE_DISABLED",
-                "APPROVAL_REQUIRED_OR_DENIED", "APPROVAL_PREVIEW_TOO_LARGE", ActionPolicy.URL_NOT_ALLOWED) || org.ecangi.agent.iaaa.governance.ActionGate.isRefusal(record.output))
+                "APPROVAL_REQUIRED_OR_DENIED", "DENIED_BY_OWNER", "FINANCIAL_ACTIONS_DISABLED", "APPROVAL_PREVIEW_TOO_LARGE", ActionPolicy.URL_NOT_ALLOWED) || org.ecangi.agent.iaaa.governance.ActionGate.isRefusal(record.output))
         return record
     }
     private suspend fun observedApproval(call: NativeToolCall, args: JSONObject, journal: LiveExecutionJournal?): String? {
@@ -299,11 +276,11 @@ class NativeToolOrchestrator(
             return ToolExecutionRecord(call.id, call.name, false, "FORBIDDEN")
         val args = try { JSONObject(call.arguments) }
                    catch (_: Exception) { return ToolExecutionRecord(call.id, call.name, false, "INVALID_ARGUMENT_JSON") }
-        if (permission == ToolPermission.APPROVAL_REQUIRED && !policy.autoApproves(call.name, args))
-            observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name, false, it) }
+        when (val gate = policy.gate(call.name, permission == ToolPermission.APPROVAL_REQUIRED, args, coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.UnattendedKey] != null)) { null -> Unit
+            RunPolicy.ASK -> observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name, false, it) }; else -> return ToolExecutionRecord(call.id, call.name, false, gate) }
         // After reading private material, a derived address or search query could carry that data out.
         if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name)) observedApproval(call, args, journal)?.let {
-            return ToolExecutionRecord(call.id, call.name, false, if (call.name == "read_web_page" && it == "APPROVAL_REQUIRED_OR_DENIED") ActionPolicy.URL_NOT_ALLOWED else it) }
+            return ToolExecutionRecord(call.id, call.name, false, if (call.name == "read_web_page" && (it == "APPROVAL_REQUIRED_OR_DENIED" || it == "DENIED_BY_OWNER")) ActionPolicy.URL_NOT_ALLOWED else it) }
         return try {
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")

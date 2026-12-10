@@ -69,7 +69,9 @@ class MemoryToolsTest {
         remember.execute(JSONObject().put("key","c").put("value","red"))
         val out = JSONObject(recall.execute(JSONObject().put("key","c")))
         assertEquals("ok", out.getString("status"))
-        assertEquals(2, out.getInt("count"))
+        // P5: one value per key — the newest one.
+        assertEquals(1, out.getInt("count"))
+        assertTrue(out.toString().contains("red"))
     }
 
     @Test fun recallAllReturnsAll() = runBlocking {
@@ -91,7 +93,7 @@ class MemoryToolsTest {
         remember.execute(JSONObject().put("key","k").put("value","1"))
         remember.execute(JSONObject().put("key","k").put("value","2"))
         val out = JSONObject(forget.execute(JSONObject().put("key","k")))
-        assertEquals(2, out.getInt("removed"))
+        assertEquals(1, out.getInt("removed"))   // P5: "1" was already replaced by "2"
     }
 
     @Test fun forgetMissingParamsReturnsError() = runBlocking {

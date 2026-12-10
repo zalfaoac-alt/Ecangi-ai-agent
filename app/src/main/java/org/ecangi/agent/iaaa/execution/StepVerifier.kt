@@ -20,7 +20,7 @@ object StepVerifier {
         val verified get() = status == Status.VERIFIED
     }
 
-    private val FAILURE_CODES = Regex("^(?:UNKNOWN_TOOL|FORBIDDEN|INVALID_ARGUMENT_JSON|APPROVAL_REQUIRED_OR_DENIED|MODULE_DISABLED|TOOL_FAILED|DUPLICATE_READ_CALL)")
+    private val FAILURE_CODES = Regex("^(?:UNKNOWN_TOOL|FORBIDDEN|INVALID_ARGUMENT_JSON|APPROVAL_REQUIRED_OR_DENIED|DENIED_BY_OWNER|FINANCIAL_ACTIONS_DISABLED|MODULE_DISABLED|TOOL_FAILED|DUPLICATE_READ_CALL)")
 
     fun verify(tool: String, success: Boolean, output: String, arguments: JSONObject? = null): Verdict {
         val out = output.trim()

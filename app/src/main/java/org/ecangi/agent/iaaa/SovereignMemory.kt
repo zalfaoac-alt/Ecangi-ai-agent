@@ -97,6 +97,9 @@ class SovereignMemory(
         if (holdsSecret(Entry("", key, value))) throw SecretRefused()
         ensureLoaded()
         return mutex.withLock {
+            // P5 (owner, Dec 10 2026): a new value for the same key replaces the old one; the old one goes to the trash
+            // (restorable), so recall never returns two conflicting values for one key.
+            moveToTrash { it.key == key }
             val entry = Entry(UUID.randomUUID().toString(), key, value)
             val next = entries + entry
             store.save(next)
