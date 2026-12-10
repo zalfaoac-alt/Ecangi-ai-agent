@@ -44,9 +44,15 @@ class EagleAccessibilityService : AccessibilityService() {
         // Turning Eagle on in Android Accessibility (behind Android's own warning) is the owner's consent
         // for screen control, so the Screen module is switched on with it; the owner can still turn it off.
         runCatching { ModuleRegistry.forApp(applicationContext).setEnabled(ScreenModule.ID, true, confirmed = true) }
-        overlay = EagleOverlay(this).also { it.show() }
+        if (FloatingButtons.shown(this)) floatingButtons(true)   // owner's choice: off unless he turns them on
         activityLight = runCatching { ScreenActivityLight(this) }.getOrNull()
         org.ecangi.agent.cleanv2.FloatingMicOwnership.overlayConnected()
+    }
+
+    /** Main thread: shows or removes the floating Stop/microphone buttons (the owner's menu choice). */
+    fun floatingButtons(on: Boolean) {
+        if (on && overlay == null) { overlay = EagleOverlay(this).also { it.show() }; org.ecangi.agent.cleanv2.FloatingMicOwnership.overlayConnected() }
+        else if (!on) { overlay?.remove(); overlay = null }
     }
 
     /** Called on the main thread by the chat's dictation. */

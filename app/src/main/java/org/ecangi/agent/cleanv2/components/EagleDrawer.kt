@@ -21,7 +21,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material3.Button
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.platform.LocalContext
+import org.ecangi.agent.iaaa.screen.FloatingButtons
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -80,10 +94,54 @@ internal fun EagleDrawerContent(
                 )
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            ServiceControls()
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Text(stringResource(R.string.drawer_files_and_photos), Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.padding(horizontal = 8.dp)) { filesAndPhotos() }
             Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+/** The owner's Stop state, following every change (his Stop, his «فعّل الخدمة», the menu). */
+@Composable
+internal fun rememberServiceStopped(): Boolean {
+    var stopped by remember { mutableStateOf(ScreenPolicy.stopped.get()) }
+    DisposableEffect(Unit) {
+        val listener: (Boolean) -> Unit = { stopped = it }
+        ScreenPolicy.addStopListener(listener); stopped = ScreenPolicy.stopped.get()
+        onDispose { ScreenPolicy.removeStopListener(listener) }
+    }
+    return stopped
+}
+
+/** Stop / enable the service from inside Eagle, and the optional floating buttons (off by default). */
+@Composable
+private fun ServiceControls() {
+    val context = LocalContext.current
+    val stopped = rememberServiceStopped()
+    var floating by remember { mutableStateOf(FloatingButtons.shown(context)) }
+    NavigationDrawerItem(
+        label = { Text(stringResource(if (stopped) R.string.drawer_service_enable else R.string.drawer_service_stop)) },
+        icon = { Icon(if (stopped) Icons.Default.PlayArrow else Icons.Default.Stop, contentDescription = null) },
+        selected = false, modifier = Modifier.testTag("drawer-service"),
+        onClick = { if (stopped) ScreenPolicy.resume(byOwner = true) else ScreenPolicy.stopAll(byOwner = true) })
+    NavigationDrawerItem(
+        label = { Text(stringResource(R.string.drawer_floating_buttons)) },
+        icon = { Icon(Icons.Default.TouchApp, contentDescription = null) },
+        badge = { Switch(checked = floating, onCheckedChange = null) },
+        selected = false, modifier = Modifier.testTag("drawer-floating"),
+        onClick = { floating = !floating; FloatingButtons.set(context, floating) })
+}
+
+/** Shown above the message box only while the service is stopped: one tap enables it again. */
+@Composable
+internal fun ServiceStoppedBar() {
+    if (!rememberServiceStopped()) return
+    Button(onClick = { ScreenPolicy.resume(byOwner = true) },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("eagle-enable-service")) {
+        Icon(Icons.Default.PlayArrow, contentDescription = null)
+        Text(stringResource(R.string.drawer_service_enable))
     }
 }

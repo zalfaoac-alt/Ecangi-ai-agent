@@ -9,4 +9,7 @@
     <string name="drawer_voice">قراءة الردود بصوت</string>
     <string name="drawer_settings">الإعدادات</string>
     <string name="drawer_files_and_photos">الملفات والصور</string>
+    <string name="drawer_service_enable">تفعيل الخدمة</string>
+    <string name="drawer_service_stop">إيقاف الخدمة</string>
+    <string name="drawer_floating_buttons">الأزرار العائمة</string>
 </resources>

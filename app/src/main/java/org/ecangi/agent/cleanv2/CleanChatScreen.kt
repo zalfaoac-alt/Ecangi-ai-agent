@@ -171,7 +171,7 @@ fun CleanChatScreen() {
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {
                 if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
-                error = if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) "الخدمة متوقفة. قل فعّل الخدمة قبل إعادة المحاولة." else "تم إيقاف الطلب"
+                error = if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) "الخدمة متوقفة. اضغط «تفعيل الخدمة» ثم أعد المحاولة." else "تم إيقاف الطلب"
             } catch (e: Exception) {
                 talk.end()
                 if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
@@ -213,6 +213,7 @@ fun CleanChatScreen() {
                 if (error.isNotBlank()) Text(error,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 12.dp))
+                ServiceStoppedBar()
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
                 BackgroundTaskInputs(tasksRequest = tasksRequest, longTasksRequest = longTasksRequest,
                     input = input, onInputChange = { input = it }, busy = busy,
