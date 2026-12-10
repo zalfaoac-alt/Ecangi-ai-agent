@@ -30,6 +30,7 @@ import java.time.ZoneId
  * whenever Eagle opens, so a missed run never ends a daily task.
  */
 class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    enum class AlarmRegistration { EXACT, INEXACT, CANCELLED }
     class Alarm : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action in setOf(Intent.ACTION_BOOT_COMPLETED, "android.intent.action.MY_PACKAGE_REPLACED",
@@ -41,7 +42,13 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val e = runCatching { store(context).get(id) }.getOrElse { WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id",
                 ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id)).build()); return }
                 ?.takeIf { it.enabled } ?: return
-            if (!e.daily) { runCatching { remind(context, e) }; return }  // a reminder shows at once, no waiting for a background job
+            if (!e.daily) {
+                // Post directly; only a storage failure needs WorkManager recovery, not normal reminder delivery.
+                if (runCatching { remind(context, e) }.isFailure)
+                    WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id", ExistingWorkPolicy.KEEP,
+                        OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id)).build())
+                return
+            }
             val work = OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id))
             if (android.os.Build.VERSION.SDK_INT >= 31) work.setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id", ExistingWorkPolicy.KEEP, work.build())
@@ -55,8 +62,19 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         fun store(context: Context) = ScheduleStore(File(context.filesDir, "schedules.json")).also { org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(context) }
 
         fun remind(context: Context, e: ScheduleStore.Entry) {
-            val shown = notify(context, e.id, "تذكير / Reminder", e.text)
-            store(context).update(e.id) { it.copy(enabled = false, lastRun = LocalDateTime.now().toString().take(16), missed = !shown) }
+            // Recheck persisted state under the store lock: a cancelled or already handled reminder must not post again.
+            store(context).update(e.id) { current ->
+                if (!current.enabled || current.daily) current else {
+                    val posted = runCatching { notify(context, current.id, "تذكير / Reminder", current.text) }
+                    current.copy(enabled = false, lastRun = LocalDateTime.now().toString().take(16),
+                        missed = posted.getOrDefault(false).not(),
+                        lastStatus = when {
+                            posted.isFailure -> "notification_failed"
+                            posted.getOrDefault(false) -> "notification_post_requested"
+                            else -> "not_shown"
+                        })
+                }
+            }
         }
 
         /** Pure: the line he reads for a reminder that could not be shown. */
@@ -85,13 +103,22 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         private fun pending(context: Context, id: String) = PendingIntent.getBroadcast(context, requestCode(id),
             Intent(context, Alarm::class.java).putExtra(ID, id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-        fun plan(context: Context, e: ScheduleStore.Entry, now: LocalDateTime = LocalDateTime.now()) {
-            val alarms = context.getSystemService(AlarmManager::class.java) ?: return
-            val at = nextRun(e, now) ?: run { alarms.cancel(pending(context, e.id)); return }
-            val millis = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()  // daylight saving included
+        fun plan(context: Context, e: ScheduleStore.Entry, now: LocalDateTime = LocalDateTime.now()): AlarmRegistration {
+            val alarms = checkNotNull(context.getSystemService(AlarmManager::class.java)) { "AlarmManager unavailable" }
+            val operation = pending(context, e.id)
+            val at = nextRun(e, now) ?: run { alarms.cancel(operation); return AlarmRegistration.CANCELLED }
+            val millis = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
             val exact = android.os.Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
-            if (exact) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending(context, e.id))
-            else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending(context, e.id))
+            if (exact) {
+                try {
+                    alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, operation)
+                    return AlarmRegistration.EXACT
+                } catch (_: SecurityException) {
+                    // Permission may have been revoked between the check and registration.
+                }
+            }
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, operation)
+            return AlarmRegistration.INEXACT
         }
 
         /** Re-plans every switched-on entry; a one-time reminder whose minute passed while the phone was off fires now. */
@@ -102,15 +129,23 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             store(context).all().filter { it.enabled }.forEach { plan(context, it, now) }
         }
 
-        fun notificationsAllowed(context: Context): Boolean =
-            (android.os.Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED) && context.getSystemService(NotificationManager::class.java).let { m ->
-                m.areNotificationsEnabled() && m.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE }
+        fun notificationBlockReason(context: Context): String? {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return "NOTIFICATION_SERVICE_UNAVAILABLE"
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                return "POST_NOTIFICATIONS_DENIED"
+            if (!manager.areNotificationsEnabled()) return "NOTIFICATIONS_DISABLED"
+            if (manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE)
+                return "REMINDER_CHANNEL_DISABLED"
+            return null
+        }
+
+        fun notificationsAllowed(context: Context): Boolean = notificationBlockReason(context) == null
 
         fun notify(context: Context, id: String, title: String, text: String): Boolean {
-            if (!notificationsAllowed(context)) return false
-            val manager = context.getSystemService(NotificationManager::class.java)
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return false
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle reminders", NotificationManager.IMPORTANCE_HIGH))
+            if (!notificationsAllowed(context)) return false
             val builder = Notification.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(title).setContentText(text.take(200))
                 .setStyle(Notification.BigTextStyle().bigText(text.take(3000))).setAutoCancel(true)

@@ -140,4 +140,46 @@ class ScheduleReceiptTest {
         val overlap = java.time.ZonedDateTime.parse("2026-11-01T01:58-04:00[America/New_York]")
         assertNull(ScheduleReceipt.requestedReminder(JSONObject().put("in_minutes", 5), overlap))
     }
+
+    @Test fun reminderRegistrationFailureReturnsSpecificFailureWithoutInventingDelivery() {
+        val store = ScheduleStore(File(tmp.root, "reminder-failure.json"))
+        val now = java.time.ZonedDateTime.parse("2026-12-10T23:07:25+02:00[Asia/Beirut]")
+        val args = JSONObject().put("in_minutes", 2).put("text", "اشرب الماء")
+        val requested = ScheduleReceipt.requestedReminder(args, now)!!
+        val out = ScheduleReceipt.recordReminder(store, requested, args.getString("text")) {
+            throw SecurityException("fixture: exact alarm unavailable")
+        }
+        assertEquals("error", out.getString("status"))
+        assertEquals("ALARM_REGISTRATION_FAILED", out.getJSONObject("error").getString("code"))
+        assertEquals("2026-12-10T23:09", out.getString("time"))
+        assertFalse(out.getBoolean("delivery_verified"))
+        assertFalse(StepVerifier.verify("remind_at", true, out.toString(), args).verified)
+        assertEquals("2026-12-10T23:09", store.all().single().time)
+        assertEquals("registration_failed", store.all().single().lastStatus)
+    }
+
+    @Test fun ownersTwoMinuteExampleIsRegisteredAtExactly2309() {
+        val store = ScheduleStore(File(tmp.root, "water.json"))
+        val now = java.time.ZonedDateTime.parse("2026-12-10T23:07:25+02:00[Asia/Beirut]")
+        val args = JSONObject().put("in_minutes", 2).put("text", "اشرب الماء")
+        val requested = ScheduleReceipt.requestedReminder(args, now)!!
+        val out = ScheduleReceipt.recordReminder(store, requested, args.getString("text")) {
+            assertEquals("2026-12-10T23:09", it.time)
+        }
+        assertEquals("2026-12-10T23:09", out.getString("time"))
+        assertEquals("2026-12-10T23:09", ScheduleReceipt.recordedReminder(out)?.time)
+        assertFalse(out.getBoolean("delivery_verified"))
+    }
+
+    @Test fun relativeDeadlineUsesRequestMinuteEvenWhenModelTakesTime() {
+        val start = java.time.ZonedDateTime.parse("2026-12-10T23:07:25+02:00[Asia/Beirut]")
+        val args = JSONObject().put("in_minutes", 2).put("text", "اشرب الماء")
+        val reference = ScheduleReceipt.requestedReminder(args, start.plusMinutes(1), start)!!
+        assertEquals("2026-12-10T23:09", reference.at.toString())
+        assertEquals("2026-12-10T23:07+02:00[Asia/Beirut]", reference.deviceMinute.toString())
+        assertNull(ScheduleReceipt.requestedReminder(args, start.plusMinutes(3), start))
+        assertEquals(2L, ScheduleReceipt.explicitMinutes("ذكّرني بعد دقيقتين أن أشرب الماء"))
+        assertEquals(2L, ScheduleReceipt.explicitMinutes("ذكّرني بعد ٢ دقيقة أن أشرب الماء"))
+        assertNull(ScheduleReceipt.explicitMinutes("ذكّرني بعد دقيقتين ثم بعد 5 دقائق"))
+    }
 }

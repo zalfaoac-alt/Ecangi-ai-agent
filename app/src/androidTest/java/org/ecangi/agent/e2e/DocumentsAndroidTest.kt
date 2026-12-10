@@ -104,4 +104,25 @@ class DocumentsAndroidTest {
             file.delete()
         }
     }
+
+    @Test fun readsEagleAuthoredArabicPdfByItsLeafAndActualCreatedPath() = runBlocking<Unit> {
+        PDFBoxResourceLoader.init(app)
+        val title = "ملاحظاتي-" + UUID.randomUUID().toString().take(8)
+        val tool = ActionGate.guard(DocumentsModule(app).tools.single())
+        val args = JSONObject().put("format", "pdf").put("title", title)
+            .put("content", JSONObject("""{"blocks":[{"type":"paragraph","text":"تجربة الحفظ"}]}"""))
+        val saved = JSONObject(withContext(PhoneIntents.Owner("أنشئ مستند PDF")) { tool.execute(args) })
+        assertTrue(saved.toString(), saved.getBoolean("saved"))
+        val path = saved.getString("file")
+        val file = File(documents, path)
+        try {
+            val reader = ReadDocumentNativeTool(documents)
+            for (name in listOf(saved.getString("filename"), path)) {
+                val result = JSONObject(reader.execute(JSONObject().put("filename", name)))
+                assertEquals(result.toString(), "ok", result.getString("status"))
+                assertTrue(result.toString(), result.getString("text").contains("تجربة الحفظ"))
+                assertTrue(result.getJSONObject("coverage").getJSONArray("text_pages").length() > 0)
+            }
+        } finally { file.delete() }
+    }
 }

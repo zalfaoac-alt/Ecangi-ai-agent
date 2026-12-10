@@ -87,4 +87,47 @@ class ReadDocumentNativeToolTest {
         val out = JSONObject(tool.execute(JSONObject().put("filename", "data.xyz")))
         assertEquals("error", out.getString("status"))
     }
+
+    @Test fun authoredArabicPdfLeafResolvesInsideCreatedFolder() = runBlocking {
+        val docs = File(tempDir, "documents").apply { mkdir() }
+        val name = "ملاحظاتي.pdf"
+        val file = File(docs, "created/$name").apply { parentFile!!.mkdirs(); writeText("fixture") }
+        val adapter = object : org.ecangi.agent.iaaa.tools.formats.FileFormatAdapter {
+            override fun supports(file: File) = file.extension == "pdf"
+            override suspend fun extractText(file: File): String {
+                assertEquals(File(docs, "created/$name").canonicalFile, file)
+                return "تجربة الحفظ"
+            }
+        }
+        val reader = ReadDocumentNativeTool(docs, listOf(adapter))
+        val out = JSONObject(reader.execute(JSONObject().put("filename", name)))
+        assertEquals("ok", out.getString("status"))
+        assertEquals("تجربة الحفظ", out.getString("text"))
+        assertEquals("ok", JSONObject(reader.execute(JSONObject().put("filename", "created/$name"))).getString("status"))
+        assertTrue(file.isFile)
+    }
+
+    @Test fun authoredPdfInSavedOutputFolderCanBeReadAndAmbiguousLeafIsNotGuessed() = runBlocking {
+        val docs = File(tempDir, "documents").apply { mkdir() }
+        val name = "ملاحظاتي.pdf"
+        File(tempDir, "agent_outputs/$name").apply { parentFile!!.mkdirs(); writeText("تجربة الحفظ") }
+        val adapter = object : org.ecangi.agent.iaaa.tools.formats.FileFormatAdapter {
+            override fun supports(file: File) = file.extension == "pdf"
+            override suspend fun extractText(file: File) = file.readText()
+        }
+        val reader = ReadDocumentNativeTool(docs, listOf(adapter))
+        val args = JSONObject().put("filename", name)
+        assertEquals("تجربة الحفظ", JSONObject(reader.execute(args)).getString("text"))
+        File(docs, "created/$name").apply { parentFile!!.mkdirs(); writeText("different") }
+        val conflict = JSONObject(reader.execute(args))
+        assertEquals("error", conflict.getString("status"))
+        assertEquals("AMBIGUOUS_FILENAME", conflict.getJSONObject("error").getString("code"))
+    }
+
+    @Test fun missingDocumentReturnsNativeErrorCodeAndExplanation() = runBlocking {
+        val out = JSONObject(tool.execute(JSONObject().put("filename", "ملاحظاتي.pdf")))
+        assertEquals("FILE_NOT_FOUND", out.getJSONObject("error").getString("code"))
+        assertTrue(out.getJSONObject("error").getString("message").contains("ملاحظاتي.pdf"))
+        assertEquals(out.getString("reason"), out.getJSONObject("error").getString("message"))
+    }
 }

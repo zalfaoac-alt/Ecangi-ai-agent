@@ -33,10 +33,10 @@ internal object ScheduleReceipt {
 
     /** Device-clock arithmetic. The existing worker stores local minutes; reject a minute that cannot
      * round-trip to the same instant (a gap or the later occurrence of an overlapping DST minute). */
-    fun requestedReminder(args: JSONObject, now: ZonedDateTime): ReminderTime? {
+    fun requestedReminder(args: JSONObject, now: ZonedDateTime, reference: ZonedDateTime = now): ReminderTime? {
         if (args.has("when") == args.has("in_minutes")) return null
-        val minute = now.truncatedTo(ChronoUnit.MINUTES)
         val duration = if (args.has("in_minutes")) positiveMinutes(args.opt("in_minutes")) ?: return null else null
+        val minute = (if (duration != null) reference.withZoneSameInstant(now.zone) else now).truncatedTo(ChronoUnit.MINUTES)
         return runCatching {
             val target = if (duration != null) minute.plusMinutes(duration)
                 else (minuteTime(args.opt("when")) ?: return null).atZone(now.zone)
@@ -52,8 +52,35 @@ internal object ScheduleReceipt {
     fun recordReminder(store: ScheduleStore, requested: ReminderTime, text: String,
                        register: (ScheduleStore.Entry) -> Unit): JSONObject {
         val entry = store.add(false, requested.at.toString(), text)
-        return persisted("remind_at", store, entry, register).put("device_time", requested.deviceMinute.toString()).apply {
+        var registrationFailure: Exception? = null
+        val receipt = persisted("remind_at", store, entry) {
+            try { register(it) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { registrationFailure = e }
+        }.put("device_time", requested.deviceMinute.toString()).apply {
             requested.inMinutes?.let { put("requested_in_minutes", it) }
+        }
+        registrationFailure?.let { failure ->
+            store.update(entry.id) { it.copy(lastStatus = "registration_failed") }
+            val reason = "Reminder saved locally for " + entry.time + " but Android alarm registration failed (" +
+                failure.javaClass.simpleName + "). It may be recovered on reopening; do not create a duplicate."
+            receipt.put("status", "error").put("reason", reason)
+                .put("error", JSONObject().put("code", "ALARM_REGISTRATION_FAILED").put("message", reason))
+        }
+        return receipt
+    }
+
+    /** Bind an unambiguous relative duration in the owner's actual sentence, not an authorization word list.
+     * Other formulations still use the native tool schema. Never guess when multiple timings are present. */
+    private val explicitArabic = Regex("^\\s*(?:ذكرني|نبهني|فكرني)\\s+بعد\\s+(?:(دقيقتين|دقيقتان|دقيقة(?:\\s+واحدة)?)|([0-9]+)\\s*(?:دقائق|دقيقة))(?=\\s|[،,.!?؟]|$)")
+    fun explicitMinutes(ownerText: String): Long? {
+        val clean = org.ecangi.agent.iaaa.cite.NumberTokens.normalizeDigits(ownerText)
+            .replace(Regex("[\\p{M}ـ]"), "")
+        val m = explicitArabic.find(clean) ?: return null
+        if (Regex("(?:^|\\s)(?:بعد|كل)(?:\\s|$)").containsMatchIn(clean.substring(m.range.last + 1))) return null
+        return when {
+            m.groupValues[2].isNotEmpty() -> m.groupValues[2].toLongOrNull()?.takeIf { it > 0 }
+            m.groupValues[1].startsWith("دقيقت") -> 2L
+            else -> 1L
         }
     }
 
@@ -102,7 +129,7 @@ internal object ScheduleReceipt {
     }
 
     fun hasLocalState(tool: String, out: JSONObject?): Boolean =
-        out != null && out.opt("receipt") == SCHEMA && out.opt("operation") == tool &&
+        out != null && !out.has("error") && out.opt("status") != "error" && out.opt("receipt") == SCHEMA && out.opt("operation") == tool &&
             !(out.opt("id") as? String).isNullOrBlank() && out.opt("delivery_verified") == false &&
             out.opt("enabled") == (tool != "cancel_schedule")
 

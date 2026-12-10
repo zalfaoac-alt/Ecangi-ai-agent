@@ -41,7 +41,8 @@ object PhoneIntents {
      * and a chat answer running at once never mix them up). [earlier] supplies context for an explicit
      * time correction, never authority for an acknowledgment.
      */
-    class Owner(val text: String, val earlier: String = "") : kotlin.coroutines.AbstractCoroutineContextElement(Owner) {
+    class Owner(val text: String, val earlier: String = "",
+                val startedAt: java.time.ZonedDateTime = java.time.ZonedDateTime.now()) : kotlin.coroutines.AbstractCoroutineContextElement(Owner) {
         companion object Key : kotlin.coroutines.CoroutineContext.Key<Owner>
         private val alarmDispatched = java.util.concurrent.atomic.AtomicBoolean()
         internal fun claimAlarmDispatch(): Boolean = alarmDispatched.compareAndSet(false, true)
