@@ -78,6 +78,23 @@ internal object LiveToolReceipts {
 
     private fun created(receipt: JSONObject, target: LiveReceiptTarget?): Decision {
         if (receipt.opt("saved") == false) return failed()
+        if (receipt.has("receipt") || receipt.has("content_verified")) {
+            val proof = org.ecangi.agent.iaaa.documents.DocumentProof.parse(receipt) ?: return missing()
+            if (target?.format != proof.format) return missing()
+            val verdict = org.ecangi.agent.iaaa.documents.DocumentProof.verdict(receipt, target.format)
+            val kind = when (proof.format) {
+                "pdf" -> LiveEvidenceKind.PDF_STRUCTURE
+                "md", "html" -> LiveEvidenceKind.TEXT_READ_BACK
+                else -> LiveEvidenceKind.DOCUMENT_STRUCTURE
+            }
+            val evidence = LiveEvidence(kind, bytes = proof.bytes, displayName = proof.name,
+                contentVerified = proof.contentVerified)
+            return when (verdict.status) {
+                org.ecangi.agent.iaaa.execution.StepVerifier.Status.VERIFIED -> Decision(LivePhase.VERIFIED, evidence)
+                org.ecangi.agent.iaaa.execution.StepVerifier.Status.FAILED -> failed()
+                else -> Decision(LivePhase.UNVERIFIED, evidence, LiveReason.RECEIPT_MISSING)
+            }
+        }
         val bytes = receipt.count("bytes", maximumDocumentBytes)?.takeIf { it > 0 } ?: return missing()
         if (receipt.opt("saved") != true || receipt.opt("verified") != true) return missing()
         val path = receipt.string("file") ?: return missing()

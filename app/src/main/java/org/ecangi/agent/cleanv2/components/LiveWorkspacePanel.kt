@@ -40,8 +40,12 @@ internal fun liveDisplayPhase(event: LiveExecutionEvent): LivePhase {
     if (event.phase != LivePhase.VERIFIED) return event.phase
     val evidence = event.evidence
     val supportedReceipt = when (event.tool) {
-        LiveTool.SAVE_FILE, LiveTool.CREATE_DOCUMENT ->
+        LiveTool.SAVE_FILE ->
             evidence?.kind == LiveEvidenceKind.TEXT_READ_BACK && (evidence.bytes ?: 0) > 0
+        LiveTool.CREATE_DOCUMENT ->
+            evidence != null && (evidence.bytes ?: 0) > 0 &&
+                (evidence.kind == LiveEvidenceKind.TEXT_READ_BACK ||
+                    (evidence.kind == LiveEvidenceKind.DOCUMENT_STRUCTURE && evidence.contentVerified))
         // Reads prove retrieval only; they do not prove complete coverage or correctness.
         LiveTool.MOVE_PHOTOS -> evidence?.kind == LiveEvidenceKind.PHOTO_DESTINATION &&
             (evidence.requestedItems ?: 0) > 0 && evidence.movedItems != null && evidence.alreadyInDestination != null &&
@@ -192,7 +196,8 @@ private fun WorkspaceEventRow(
             style = MaterialTheme.typography.labelMedium,
             color = phase.tint()
         )
-        if (phase == LivePhase.VERIFIED || phase == LivePhase.OBSERVED) {
+        if (phase == LivePhase.VERIFIED || phase == LivePhase.OBSERVED ||
+            (phase == LivePhase.UNVERIFIED && event.tool == LiveTool.CREATE_DOCUMENT && event.evidence != null)) {
             event.evidence?.let { evidence ->
                 evidence.displayName?.let { name ->
                     Text(name, style = MaterialTheme.typography.bodyMedium, color = workTitle,
@@ -204,7 +209,7 @@ private fun WorkspaceEventRow(
                     Text(host, style = MaterialTheme.typography.labelSmall, color = workDetails,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("eagle-live-web-host"))
                 }
-                if (evidence.kind in setOf(LiveEvidenceKind.PDF_STRUCTURE, LiveEvidenceKind.DOCUMENT_STRUCTURE)) {
+                if (evidence.kind in setOf(LiveEvidenceKind.PDF_STRUCTURE, LiveEvidenceKind.DOCUMENT_STRUCTURE) && !evidence.contentVerified) {
                     Text(stringResource(R.string.live_workspace_file_content_unchecked), style = MaterialTheme.typography.bodySmall, color = workDetails)
                 }
                 if (evidence.kind == LiveEvidenceKind.PHOTO_DESTINATION) {

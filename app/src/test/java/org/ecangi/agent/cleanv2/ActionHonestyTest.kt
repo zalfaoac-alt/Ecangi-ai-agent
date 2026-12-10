@@ -47,7 +47,10 @@ class ActionHonestyTest {
     }
 
     @Test fun verifiedDocumentsBackSaveClaimsButDoNotBackSharingClaims() {
-        val verified = rec("create_document", true, """{"saved":true,"verified":true}""")
+        val verified = rec("create_document", true, org.ecangi.agent.iaaa.documents.DocumentProof.receipt(
+            org.ecangi.agent.iaaa.documents.DocumentFiles.Receipt("created/test.docx", 100,
+                listOf("Office ZIP opened", "Office: 4 XML parts independently verified"),
+                true, true, "a".repeat(64))).toString())
         val unverified = rec("create_document", true, """{"saved":true,"verified":false}""")
         assertNull(ActionHonesty.footer(listOf(verified), "Saved the document.", "en"))
         assertTrue(ActionHonesty.footer(listOf(verified), "Saved and sent the document.", "en")!!

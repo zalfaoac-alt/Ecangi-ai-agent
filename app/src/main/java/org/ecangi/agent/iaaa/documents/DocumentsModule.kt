@@ -37,7 +37,7 @@ class DocumentsModule internal constructor(private val files: DocumentFiles) : A
                 "For csv/xlsx, content has rows (arrays of cells) and optional header. " +
                 "For the other formats, content has blocks: heading (text, optional level 1–6), " +
                 "paragraph (text), bullets (items of text), or table (rows and optional header). " +
-                "Tell the owner it was created only if saved and verified are both true.",
+                "Report saved, readBack and content_verified separately. PDF content is not independently verified by page count.",
             JSONObject("""{"type":"object","properties":{
                 "format":{"type":"string","enum":["csv","json","md","html","docx","xlsx","pdf"]},
                 "title":{"type":"string"},"content":{"type":"object"}},"required":["format","title","content"]}""")
@@ -50,9 +50,7 @@ class DocumentsModule internal constructor(private val files: DocumentFiles) : A
                     callContext.ensureActive()
                     if (ScreenPolicy.stopped.get()) throw CancellationException("Stopped by the owner")
                 }
-                JSONObject().put("saved", true).put("file", result.file)
-                    .put("bytes", result.bytes).put("verified", true)
-                    .put("checks", JSONArray(result.checks)).toString()
+                DocumentProof.receipt(result).put("checks", JSONArray(result.checks)).toString()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

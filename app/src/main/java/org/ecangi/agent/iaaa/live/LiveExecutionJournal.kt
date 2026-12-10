@@ -43,7 +43,9 @@ data class LiveEvidence(
     val requestedItems: Int? = null,
     /** Public source host only. No path, port, user information or query is projected. */
     val webHost: String? = null,
-    val webViaIndex: Boolean = false
+    val webViaIndex: Boolean = false,
+    /** True only for a typed receipt of independently checked document content. */
+    val contentVerified: Boolean = false
 )
 
 data class LiveExecutionEvent(

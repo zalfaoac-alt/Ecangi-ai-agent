@@ -10,7 +10,8 @@ internal class DocumentFiles(
     private val pdfWriter: (File, DocumentRequest, () -> Unit) -> Int,
     private val pdfPages: (File) -> Int
 ) {
-    data class Receipt(val file: String, val bytes: Long, val checks: List<String>)
+    data class Receipt(val file: String, val bytes: Long, val checks: List<String>,
+                       val readBack: Boolean, val contentVerified: Boolean, val sha256: String)
 
     fun create(request: DocumentRequest, checkActive: () -> Unit = {}): Receipt {
         val dir = File(root, AUTHORED)
@@ -28,9 +29,19 @@ internal class DocumentFiles(
             }
             val checks = DocumentChecks.verify(request, staging, pages, pdfPages)
             val bytes = staging.length()
+            val digest = org.ecangi.agent.iaaa.FileWriteProof.digest(staging.readBytes())
             checkActive()
             val name = publish(dir, staging, stem(request.title), request.format.extension, checkActive)
-            return Receipt("$AUTHORED/$name", bytes, checks)
+            val finalFile = File(dir, name)
+            // Reopen the published file, not only the unpublished scratch file. If this read-back
+            // fails, keep the authored file but report the missing proof rather than claiming success.
+            val readBack = runCatching {
+                finalFile.isFile && finalFile.canonicalFile == File(dir.canonicalFile, name) &&
+                    finalFile.length() == bytes &&
+                    org.ecangi.agent.iaaa.FileWriteProof.digest(finalFile.readBytes()) == digest
+            }.getOrDefault(false)
+            return Receipt("$AUTHORED/$name", bytes, checks, readBack,
+                readBack && request.format != DocumentFormat.PDF, digest)
         } finally {
             // Only the unpublished scratch file created by this call can be removed.
             if (staging.exists()) staging.delete()

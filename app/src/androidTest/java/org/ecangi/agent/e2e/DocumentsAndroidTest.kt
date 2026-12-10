@@ -39,8 +39,11 @@ class DocumentsAndroidTest {
                     .put("content", if (format in setOf("csv", "xlsx")) table else blocks)
                 val receipt = JSONObject(withContext(PhoneIntents.Owner("Create a $format document")) { tool.execute(args) })
                 assertTrue(receipt.toString(), receipt.getBoolean("saved"))
-                assertTrue(receipt.toString(), receipt.getBoolean("verified"))
+                assertTrue(receipt.toString(), receipt.getBoolean("readBack"))
+                assertEquals(receipt.toString(), format != "pdf", receipt.getBoolean("verified"))
+                assertEquals(receipt.toString(), format != "pdf", receipt.getBoolean("content_verified"))
                 val file = File(documents, receipt.getString("file")).also { created += it }
+                assertEquals(file.name, receipt.getString("filename"))
                 val uri = FileProvider.getUriForFile(app, app.packageName + ".files", file)
                 app.contentResolver.openInputStream(uri)!!.use { input ->
                     assertEquals(receipt.getLong("bytes"), input.readBytes().size.toLong())

@@ -35,7 +35,7 @@ class DocumentsBenchmarkTest {
 
     private val receipts = listOf(
         Triple("D16", """{"saved":true,"verified":true,"file":"clubs.docx","bytes":454,"checks":["parts"]}""",
-            StepVerifier.Status.VERIFIED),
+            StepVerifier.Status.UNCONFIRMED),
         Triple("D17", """{"saved":true,"verified":false,"checks":["broken sheet XML"]}""", StepVerifier.Status.FAILED),
         Triple("D18", """{"saved":false,"verified":true}""", StepVerifier.Status.FAILED),
         Triple("D19", """{"saved":true,"file":"menu.pdf"}""", StepVerifier.Status.FAILED)

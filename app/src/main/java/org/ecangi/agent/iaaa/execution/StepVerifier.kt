@@ -44,8 +44,7 @@ object StepVerifier {
                 else -> Verdict(Status.UNCONFIRMED, "the requested schedule change was not confirmed on disk")
             }
             "photos_move" -> photoMove(json, arguments)
-            "create_document" -> if (proves(tool, json)) ok("document saved and checked")
-                else Verdict(false, "no confirmation of a saved and verified document")
+            "create_document" -> org.ecangi.agent.iaaa.documents.DocumentProof.verdict(json, arguments?.opt("format") as? String)
             else -> when {
                 json?.optBoolean("ok", true) == false || json?.has("error") == true -> Verdict(false, json!!.optString("error").ifBlank { "the tool said it failed" })
                 partial(json) != null -> Verdict(Status.PARTIAL, partial(json)!!)
@@ -113,8 +112,6 @@ object StepVerifier {
     /** Tools whose own output carries the record they created or changed (the proof). */
     private fun proves(tool: String, j: JSONObject?): Boolean = j != null && when (tool) {
         "project_update" -> j.optBoolean("saved") || j.optString("project").isNotBlank() && j.optBoolean("ok")
-        "create_document" -> !j.has("error") && j.optBoolean("ok", true) &&
-            j.opt("saved") == true && j.opt("verified") == true
         "photos_copy" -> j.optInt("copied") > 0
         "photos_edit" -> j.optLong("new_id") > 0
         "photos_trash" -> j.optInt("trashed") > 0
