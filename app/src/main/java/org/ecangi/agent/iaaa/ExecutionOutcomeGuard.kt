@@ -124,7 +124,9 @@ internal object ExecutionOutcomeGuard {
         if (outcomes.isEmpty() && missing.isEmpty()) return null
         val bad = outcomes.any { it.status == Status.FAILED || it.status == Status.PARTIAL }
         val uncertain = outcomes.any { it.status != Status.VERIFIED }
-        if (!uncertain && missing.isEmpty() && !malformed) return null
+        // Every action proven by its receipt and nothing claimed without a dispatch: the answer stands as written,
+        // even if the model left out claimed_actions (no false claim is possible about proven actions).
+        if (!uncertain && missing.isEmpty()) return null
         fun l(ar: String, fr: String, en: String) = localized(lang, ar, fr, en)
         val header = when {
             outcomes.isEmpty() -> l("حالة التنفيذ: لم يُنفَّذ أي إجراء.", "État de l’exécution : aucune action exécutée.", "Execution status: no action executed.")
