@@ -97,4 +97,39 @@ class DocumentsModuleTest {
         assertEquals(actual.name, receipt.getString("filename"))
         assertTrue(receipt.getBoolean("readBack"))
     }
+
+    /** A structurally readable PDF containing an empty page is not proof of the requested text. */
+    @Test fun blankPdfWithMatchingPageCountIsNeverContentVerified() = runBlocking {
+        val module = DocumentsModule(DocumentFiles(tmp.root, { file, _, _ ->
+            val body = StringBuilder("%PDF-1.4\n")
+            val objects = listOf(
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << >> /Contents 4 0 R >>",
+                "<< /Length 0 >>\nstream\nendstream"
+            )
+            val offsets = mutableListOf<Int>()
+            objects.forEachIndexed { i, obj ->
+                offsets.add(body.length)
+                body.append(i + 1).append(" 0 obj\n").append(obj).append("\nendobj\n")
+            }
+            val xref = body.length
+            body.append("xref\n0 5\n0000000000 65535 f \n")
+            offsets.forEach { body.append(it.toString().padStart(10, '0')).append(" 00000 n \n") }
+            body.append("trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n").append(xref).append("\n%%EOF\n")
+            file.writeText(body.toString(), Charsets.US_ASCII)
+            1
+        }, { 1 })) // Injected page count reader: deliberately no text extraction.
+        val args = JSONObject("""{"format":"pdf","title":"Fixture","content":{"blocks":[{"type":"paragraph","text":"Requested text must be present"}]}}""")
+        val receipt = JSONObject(module.tools.single().execute(args))
+        assertTrue(receipt.toString(), receipt.getBoolean("saved"))
+        assertTrue(receipt.getBoolean("readBack"))
+        assertEquals(false, receipt.get("content_verified"))
+        val actual = java.io.File(tmp.root, receipt.getString("file"))
+        assertTrue(actual.isFile)
+        assertEquals(actual.length(), receipt.getLong("bytes"))
+        val record = org.ecangi.agent.iaaa.ReturnedToolResult.record("pdf-fixture", "create_document", receipt.toString())
+        assertEquals(org.ecangi.agent.iaaa.execution.StepVerifier.Status.UNCONFIRMED,
+            org.ecangi.agent.iaaa.ExecutionOutcomeGuard.assess(listOf(record)).single().status)
+    }
 }

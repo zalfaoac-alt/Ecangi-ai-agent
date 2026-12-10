@@ -177,4 +177,22 @@ class ExecutionOutcomeGuardTest {
         assertEquals(1, display.lineSequence().count { it == "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):" })
         assertTrue(display.endsWith(successClaim))
     }
+
+    @Test fun nativeActionStatusUsesOwnerLanguageDisplayNamesRatherThanToolIds() {
+        val cases = listOf(
+            Triple("save_to_file", "احفظ ملفاً", "حفظ ملف"),
+            Triple("create_document", "أنشئ مستنداً", "إنشاء مستند"),
+            Triple("save_to_file", "Save the file", "Save file"),
+            Triple("create_document", "Create the document", "Create document"),
+            Triple("save_to_file", "Enregistre le fichier", "Enregistrer un fichier"),
+            Triple("create_document", "Crée le document", "Créer un document")
+        )
+        for ((tool, prompt, label) in cases) {
+            val record = ToolExecutionRecord("fixture", tool, false, "TOOL_FAILED:IllegalArgumentException")
+            val original = AgentAnswer(envelope("Untrusted prose"), listOf(record), 1)
+            val display = visible(ExecutionOutcomeGuard.apply(original, listOf(record), listOf(record), prompt, true))
+            assertEquals(prompt, label, display.lineSequence().drop(1).first().substringBefore(':'))
+            assertFalse(display.contains(tool))
+        }
+    }
 }
