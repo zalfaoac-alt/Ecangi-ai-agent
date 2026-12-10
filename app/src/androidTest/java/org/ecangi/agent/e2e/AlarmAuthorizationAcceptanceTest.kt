@@ -36,7 +36,12 @@ class AlarmAuthorizationAcceptanceTest {
         fun code(out: String) = JSONObject(out).getJSONObject("error").getString("code")
         withContext(PhoneIntents.Owner(vague) + PhoneIntents.Unattended) { assertEquals("PERMISSION_DENIED", code(alarm.execute(args))) }
         assertTrue("an unattended run sends nothing", sent.isEmpty())
-        withContext(PhoneIntents.Owner(vague)) { assertEquals("alarm 7:00", JSONObject(alarm.execute(args)).getString("opened")) }
+        withContext(PhoneIntents.Owner(vague)) {
+            val receipt = JSONObject(alarm.execute(args))
+            assertEquals("alarm 7:00", receipt.getString("target"))
+            assertTrue(receipt.getBoolean("launch_requested"))
+            assertEquals(false, receipt.getBoolean("effect_verified"))
+        }
         assertEquals(1, sent.size)
         assertEquals("الدوا", sent.single().getStringExtra(AlarmClock.EXTRA_MESSAGE))
     }
@@ -54,7 +59,7 @@ class AlarmAuthorizationAcceptanceTest {
         }
         assertTrue(sent.isEmpty())
         withContext(PhoneIntents.Owner(order)) {
-            assertEquals("alarm 7:30", JSONObject(alarm.execute(args)).getString("opened"))
+            assertEquals("alarm 7:30", JSONObject(alarm.execute(args)).getString("target"))
         }
         val intent = sent.single()
         assertEquals(AlarmClock.ACTION_SET_ALARM, intent.action)
@@ -72,7 +77,7 @@ class AlarmAuthorizationAcceptanceTest {
         val order = "حط منبه الساعة 7:30"
         val args = JSONObject().put("time", "07:30")
         withContext(PhoneIntents.Owner(order)) {
-            assertEquals("alarm 7:30", JSONObject(alarm.execute(args)).getString("opened"))
+            assertEquals("alarm 7:30", JSONObject(alarm.execute(args)).getString("target"))
             assertEquals("PERMISSION_DENIED", JSONObject(alarm.execute(args)).getJSONObject("error").getString("code"))
         }
         assertEquals(1, sent.size)

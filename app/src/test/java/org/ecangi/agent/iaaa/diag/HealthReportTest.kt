@@ -29,4 +29,65 @@ class HealthReportTest {
         assertTrue(md.contains("look first at: iaaa/execution/TaskRunner.kt")); assertTrue(md.contains("Not covered"))
         assertTrue(md.contains("memory (PSS)")); assertTrue(js.contains("\"severity\": \"P1\""))
     }
+
+    private val currentBuild = "v@123456789abc#20"
+    private val priorBuild = "v@abcdef123456#19"
+
+    private fun buildCases(): List<Incident> = listOf(
+        inc(Severity.P1).copy(fingerprint = "current", title = "Current-only incident", builds = listOf(currentBuild)),
+        inc(Severity.P0).copy(fingerprint = "prior", title = "Prior-only incident", builds = listOf(priorBuild)),
+        inc(Severity.P2).copy(fingerprint = "recurring", title = "Recurring incident", builds = listOf(priorBuild, currentBuild)),
+        inc(Severity.P3).copy(fingerprint = "unknown", title = "Unattributed incident", builds = emptyList()),
+        inc(Severity.P0, Incident.Status.VERIFIED_RESOLVED).copy(fingerprint = "resolved", title = "Resolved incident", builds = listOf(priorBuild))
+    )
+
+    @Test fun markdownSeparatesOpenIncidentsByRecordedBuildWithoutResolvingHistory() {
+        val cases = buildCases()
+        val overall = HealthReport.overall(cases, now, now, true)
+        assertEquals(Overall.CRITICAL, overall)
+        val md = HealthReport.markdown(cases, overall, currentBuild, now, true)
+        val current = "### Current build (2)"
+        val prior = "### Prior builds (1)"
+        val unknown = "### Unknown build (1)"
+        assertTrue(md.contains(current))
+        assertTrue(md.contains(prior))
+        assertTrue(md.contains(unknown))
+        val currentSection = md.substringAfter(current).substringBefore(prior)
+        val priorSection = md.substringAfter(prior).substringBefore(unknown)
+        val unknownSection = md.substringAfter(unknown)
+        assertTrue(currentSection.contains("Current-only incident"))
+        assertTrue(currentSection.contains("Recurring incident"))
+        assertFalse(currentSection.contains("Prior-only incident"))
+        assertTrue(priorSection.contains("Prior-only incident"))
+        assertFalse(priorSection.contains("Recurring incident"))
+        assertTrue(unknownSection.contains("Unattributed incident"))
+        assertTrue(md.contains("Resolved and verified: 1"))
+        assertEquals(4, cases.count { it.open })
+    }
+
+    @Test fun jsonPreservesAllIncidentsAndExplicitlyLabelsTheirBuildScope() {
+        val cases = buildCases()
+        val json = org.json.JSONObject(HealthReport.json(cases, Overall.CRITICAL, currentBuild, now))
+        val rows = json.getJSONArray("incidents")
+        assertEquals(cases.size, rows.length())
+        val byId = (0 until rows.length()).associate { i -> rows.getJSONObject(i).let { it.getString("fingerprint") to it } }
+        assertEquals("current", byId.getValue("current").getString("build_scope"))
+        assertEquals("current", byId.getValue("recurring").getString("build_scope"))
+        assertEquals("prior", byId.getValue("prior").getString("build_scope"))
+        assertEquals("DETECTED", byId.getValue("prior").getString("status"))
+        assertEquals("unknown", byId.getValue("unknown").getString("build_scope"))
+        assertEquals("VERIFIED_RESOLVED", byId.getValue("resolved").getString("status"))
+        val counts = json.getJSONObject("open_counts")
+        assertEquals(2, counts.getInt("current"))
+        assertEquals(1, counts.getInt("prior"))
+        assertEquals(1, counts.getInt("unknown"))
+    }
+
+    @Test fun unknownBuildIdentifiersAreNeverInventedAsCurrentOrPrior() {
+        val unknown = inc(Severity.P1).copy(builds = listOf("v@local#0"))
+        assertEquals(HealthReport.BuildScope.UNKNOWN, HealthReport.scopeOf(unknown, "v@local#0"))
+        assertEquals(HealthReport.BuildScope.UNKNOWN, HealthReport.scopeOf(unknown, currentBuild))
+        assertEquals(HealthReport.BuildScope.UNKNOWN, HealthReport.scopeOf(unknown.copy(builds = listOf(priorBuild, "v@local#0")), currentBuild))
+        assertEquals(HealthReport.BuildScope.CURRENT, HealthReport.scopeOf(unknown.copy(builds = listOf("v@local#0", currentBuild)), currentBuild))
+    }
 }

@@ -45,6 +45,9 @@ object PhoneIntents {
         companion object Key : kotlin.coroutines.CoroutineContext.Key<Owner>
         private val alarmDispatched = java.util.concurrent.atomic.AtomicBoolean()
         internal fun claimAlarmDispatch(): Boolean = alarmDispatched.compareAndSet(false, true)
+        // A phone handoff cannot prove its external effect; never repeat the same action automatically in a turn.
+        private val phoneHandoffs = mutableSetOf<String>()
+        @Synchronized internal fun claimPhoneHandoff(tool: String): Boolean = phoneHandoffs.add(tool)
     }
 
     /** Marks a run nobody is watching (a daily task): it may answer, never act on the phone or change schedules. */

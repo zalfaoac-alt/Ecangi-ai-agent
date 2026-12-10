@@ -3,6 +3,16 @@ package org.ecangi.agent.iaaa.phone
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.SystemClock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.screen.EagleAccessibilityService
+import org.ecangi.agent.iaaa.screen.ScreenModule
 import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.CalendarContract
@@ -18,7 +28,8 @@ import org.json.JSONObject
  * it runs only when his own words asked for it, and it is reversible in the clock app. Nothing is sent by Eagle.
  */
 class PhoneActionTools(private val context: Context) {
-    private fun tool(name: String, description: String, schema: String, run: (JSONObject) -> String) = object : NativeTool {
+    private companion object { val launchMutex = Mutex() }
+    private fun tool(name: String, description: String, schema: String, run: suspend (JSONObject) -> String) = object : NativeTool {
         override val definition = ToolDefinition(name, description, JSONObject(schema))
         override suspend fun execute(arguments: JSONObject): String {
             val owner = kotlin.coroutines.coroutineContext[PhoneIntents.Owner]
@@ -37,31 +48,62 @@ class PhoneActionTools(private val context: Context) {
         }
     }
 
-    private fun open(intent: Intent, what: String,
-                     note: String = "The app is open with the details filled in; the owner confirms there."): String = try {
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        JSONObject().put("opened", what).put("note", note).toString()
-    } catch (_: ActivityNotFoundException) {
-        ScreenPolicy.error("UNAVAILABLE", "No app on this phone can do this ($what).")
+    private suspend fun open(intent: Intent, what: String, toolName: String): String =
+        launchMutex.withLock {
+            withContext(Dispatchers.Main.immediate) {
+                if (ScreenPolicy.stopped.get())
+                    return@withContext ScreenPolicy.error("STOPPED_BY_OWNER", "Stopped by the owner.")
+                val owner = kotlin.coroutines.coroutineContext[PhoneIntents.Owner]
+                if (owner?.claimPhoneHandoff(toolName) != true)
+                    return@withContext ScreenPolicy.error("PHONE_HANDOFF_ALREADY_REQUESTED",
+                        "A launch was already attempted in this request. Check the app; do not retry automatically.")
+                val expected = intent.`package` ?: runCatching {
+                    intent.resolveActivity(context.packageManager)?.packageName
+                }.getOrNull()
+                val service = EagleAccessibilityService.instance?.takeIf {
+                    ModuleRegistry.activeOrNull()?.isEnabled(ScreenModule.ID) == true
+                }
+                val ticket = expected?.takeIf { it != "android" && it != context.packageName &&
+                    !ScreenPolicy.isBlockedPackage(it) }?.let {
+                    service?.phoneLaunchProbe?.begin(it, SystemClock.uptimeMillis())
+                }
+                try {
+                    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    val seen = ticket?.let {
+                        withTimeoutOrNull(WindowLaunchProbe.WAIT_MS) { it.observed.await() } == true
+                    } == true
+                    PhoneLaunchReceipt.create(what, seen)
+                } catch (_: ActivityNotFoundException) {
+                    ScreenPolicy.error("UNAVAILABLE", "No app on this phone can do this ($what).")
+                } catch (_: SecurityException) {
+                    ScreenPolicy.error("UNAVAILABLE", "Android did not allow this activity to start.")
+                } finally {
+                    if (ticket != null) service?.phoneLaunchProbe?.end(ticket)
+                }
+            }
+        }
+
+    @Suppress("DEPRECATION")
+    private fun whatsappPackage(): String? = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { name ->
+        try { context.packageManager.getPackageInfo(name, 0); true }
+        catch (_: PackageManager.NameNotFoundException) { false }
     }
 
     private fun bad(msg: String) = ScreenPolicy.error("INVALID_ARGUMENT", msg)
 
     val all: List<NativeTool> = listOf(
-        tool("set_alarm", "Set the exact alarm requested by the owner (24-hour time HH:MM). Use only an explicitly quoted label. The clock may save it immediately.",
+        tool("set_alarm", "Set the exact alarm requested by the owner (24-hour time HH:MM). Use only an explicitly quoted label. A launch receipt does not verify that the clock saved it.",
             """{"type":"object","properties":{"time":{"type":"string"},"label":{"type":"string"}},"required":["time"]}""") { a ->
             val (h, m) = PhoneIntents.timeOfDay(a.optString("time")) ?: return@tool bad("time must be HH:MM")
             open(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, h).putExtra(AlarmClock.EXTRA_MINUTES, m)
-                .putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label")), "alarm $h:${"%02d".format(m)}",
-                "The clock app usually saves the alarm at once; the owner can change or delete it there.")
+                .putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label")), "alarm $h:${"%02d".format(m)}", "set_alarm")
         },
         tool("set_timer", "Open the clock app with a countdown timer (seconds, optional label).",
             """{"type":"object","properties":{"seconds":{"type":"integer"},"label":{"type":"string"}},"required":["seconds"]}""") { a ->
             val s = a.optInt("seconds")
             if (s !in 1..86_400) return@tool bad("seconds must be between 1 and 86400")
             open(Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, s)
-                .putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label")), "timer ${s}s",
-                "The clock app usually starts the timer at once; the owner can stop it there.")
+                .putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label")), "timer ${s}s", "set_timer")
         },
         tool("add_calendar_event", "Open the calendar with a new event filled in (also used for reminders on a date). " +
             "start/end are local times like 2026-12-03T09:30.",
@@ -72,7 +114,7 @@ class PhoneActionTools(private val context: Context) {
                 .putExtra(CalendarContract.Events.TITLE, a.optString("title"))
                 .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start).putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)
                 .putExtra(CalendarContract.Events.EVENT_LOCATION, a.optString("location"))
-                .putExtra(CalendarContract.Events.DESCRIPTION, a.optString("notes")), "calendar event")
+                .putExtra(CalendarContract.Events.DESCRIPTION, a.optString("notes")), "calendar event", "add_calendar_event")
         },
         tool("compose_message", "Open WhatsApp, SMS or e-mail with a message written for the owner to check and send himself. " +
             "channel: whatsapp | sms | email. to: phone number or e-mail (may be empty).",
@@ -80,10 +122,16 @@ class PhoneActionTools(private val context: Context) {
             val to = a.optString("to").trim()
             val text = a.optString("text")
             when (a.optString("channel").lowercase()) {
-                "whatsapp" -> open(Intent(Intent.ACTION_VIEW, Uri.parse(PhoneIntents.whatsappUrl(to.ifBlank { null }, text))), "WhatsApp message")
-                "sms" -> open(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(to))).putExtra("sms_body", text), "SMS")
+                "whatsapp" -> {
+                    if (to.isNotBlank() && PhoneIntents.internationalDigits(to) == null)
+                        return@tool bad("A valid recipient number is required when a number is supplied.")
+                    val pkg = whatsappPackage() ?: return@tool ScreenPolicy.error("WHATSAPP_NOT_INSTALLED", "WhatsApp is not installed.")
+                    open(Intent(Intent.ACTION_VIEW, Uri.parse(PhoneIntents.whatsappUrl(to.ifBlank { null }, text)))
+                        .setPackage(pkg), "WhatsApp message", "compose_message")
+                }
+                "sms" -> open(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(to))).putExtra("sms_body", text), "SMS", "compose_message")
                 "email" -> open(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(to)))
-                    .putExtra(Intent.EXTRA_SUBJECT, a.optString("subject")).putExtra(Intent.EXTRA_TEXT, text), "e-mail")
+                    .putExtra(Intent.EXTRA_SUBJECT, a.optString("subject")).putExtra(Intent.EXTRA_TEXT, text), "e-mail", "compose_message")
                 else -> bad("channel must be whatsapp, sms or email")
             }
         },
@@ -91,21 +139,21 @@ class PhoneActionTools(private val context: Context) {
             """{"type":"object","properties":{"number":{"type":"string"}},"required":["number"]}""") { a ->
             val n = a.optString("number").filter { it.isDigit() || it == '+' }
             if (n.length < 3) return@tool bad("number is missing")
-            open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n))), "dialer")
+            open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n))), "dialer", "dial")
         },
         tool("navigate", "Open maps with directions to a place or address.",
             """{"type":"object","properties":{"destination":{"type":"string"}},"required":["destination"]}""") { a ->
             val d = a.optString("destination").trim()
             if (d.isEmpty()) return@tool bad("destination is missing")
-            open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(d))), "maps")
+            open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(d))), "maps", "navigate")
         },
         tool("find_nearby", "ALWAYS use this for 'nearest / near me / أقرب / قريب مني' questions: it opens the phone's map " +
             "searching that kind of place around where he is right now (pharmacy, ATM, restaurant, petrol station). Eagle " +
-            "does not know his location, the map does; web search cannot know what is nearest. After it, say the map is open.",
+            "does not know his location, the map does; web search cannot know what is nearest. Report only the launch receipt; never claim a map appeared unless foreground_confirmed is true.",
             """{"type":"object","properties":{"what":{"type":"string"}},"required":["what"]}""") { a ->
             val what = a.optString("what").trim()
             if (what.isEmpty()) return@tool bad("what is missing")
-            open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(what))), "maps")
+            open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(what))), "maps", "find_nearby")
         }
     )
 }

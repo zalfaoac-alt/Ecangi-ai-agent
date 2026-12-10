@@ -29,6 +29,9 @@ object StepVerifier {
         if (out.isEmpty()) return Verdict(false, "the tool returned nothing")
         if (ActionGate.isRefusal(out)) return Verdict(false, "refused by the safety gate")
         val json = runCatching { JSONObject(out) }.getOrNull()
+        if (org.ecangi.agent.iaaa.phone.PhoneLaunchReceipt.supports(tool) &&
+            json?.opt("receipt") == org.ecangi.agent.iaaa.phone.PhoneLaunchReceipt.SCHEMA)
+            return org.ecangi.agent.iaaa.phone.PhoneLaunchReceipt.verdict(tool, json)
         return when (tool) {
             "web_search" -> if ((json?.optJSONArray("results")?.length() ?: 0) > 0) ok("results found") else Verdict(false, "no search results")
             "read_web_page" -> if (json == null || json.isNull("sourceId") || json.optString("sourceId").isBlank()) Verdict(false, "page not read") else ok("page read")

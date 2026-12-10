@@ -234,4 +234,40 @@ class ExecutionOutcomeGuardTest {
         assertEquals(1, display.lineSequence().count { it == "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):" })
         assertTrue(display.endsWith(claim))
     }
+
+    /** P11: a successful Android request is not evidence that WhatsApp appeared or sent anything. */
+    @Test fun phoneLaunchRequestWithoutForegroundProofHasAnExplicitUnconfirmedStatus() {
+        val claim = "فتحت واتساب وأرسلت الرسالة."
+        val raw = JSONObject(envelope(claim)).put("claimed_actions", JSONArray().put("compose_message")).toString()
+        val receipt = JSONObject().put("receipt", "phone-activity-handoff-v1")
+            .put("target", "WhatsApp message").put("launch_requested", true)
+            .put("foreground_confirmed", false).put("effect_verified", false)
+        val record = ReturnedToolResult.record("msg", "compose_message", receipt.toString())
+        val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2),
+            listOf(record), listOf(record), "جهّز رسالة واتساب", true)
+        val display = visible(result)
+        assertEquals("حالة التنفيذ: غير مؤكدة.", display.lineSequence().first())
+        assertEquals("تجهيز رسالة: أُرسل طلب فتح التطبيق إلى Android؛ ظهور التطبيق غير مؤكد ولم تُرسل الرسالة.",
+            display.lineSequence().drop(1).first())
+        assertTrue(display.endsWith(claim))
+        assertEquals(1, display.lineSequence().count { it == "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):" })
+        assertEquals(org.ecangi.agent.iaaa.execution.StepVerifier.Status.UNCONFIRMED,
+            ExecutionOutcomeGuard.assess(listOf(record)).single().status)
+    }
+
+    @Test fun observingThePhoneAppDoesNotProveTheExternalAction() {
+        val receipt = JSONObject().put("receipt", "phone-activity-handoff-v1")
+            .put("target", "WhatsApp message").put("launch_requested", true)
+            .put("foreground_confirmed", true).put("effect_verified", false)
+        val record = ReturnedToolResult.record("msg", "compose_message", receipt.toString())
+        val raw = JSONObject(envelope("تم إرسال الرسالة.")).put("claimed_actions", JSONArray().put("compose_message")).toString()
+        val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2),
+            listOf(record), listOf(record), "جهّز رسالة واتساب", true)
+        val display = visible(result)
+        assertEquals("تجهيز رسالة: ظهر التطبيق على الشاشة؛ لم يثبت محتوى المسودة ولم تُرسل الرسالة.",
+            display.lineSequence().drop(1).first())
+        assertEquals(org.ecangi.agent.iaaa.execution.StepVerifier.Status.EXECUTED,
+            ExecutionOutcomeGuard.assess(listOf(record)).single().status)
+        assertTrue(display.substringAfter("— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):").contains("تم إرسال الرسالة."))
+    }
 }
