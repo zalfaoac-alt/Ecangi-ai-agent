@@ -19,7 +19,8 @@ internal object LiveToolReceipts {
     data class Decision(val phase: LivePhase, val evidence: LiveEvidence? = null, val reason: LiveReason? = null)
 
     fun target(tool: LiveTool, args: JSONObject?): LiveReceiptTarget? = when (tool) {
-        LiveTool.SAVE_FILE, LiveTool.READ_FILE -> args?.string("filename")?.let(::leaf)?.let { LiveReceiptTarget(name = it) }
+        LiveTool.SAVE_FILE, LiveTool.READ_FILE -> args?.string("filename")
+            ?.takeIf(org.ecangi.agent.iaaa.SavedOutputName::isValid)?.let { LiveReceiptTarget(name = it) }
         LiveTool.READ_DOCUMENT -> args?.string("filename")?.trim()?.let(::documentReadLeaf)
             ?.let { LiveReceiptTarget(name = it) }
         LiveTool.CREATE_DOCUMENT -> args?.string("format")?.takeIf(formats::contains)?.let { LiveReceiptTarget(format = it) }
@@ -121,9 +122,25 @@ internal object LiveToolReceipts {
     }
 
     private fun read(receipt: JSONObject, target: LiveReceiptTarget?): Decision {
-        val name = receipt.string("filename")?.let(::leaf)?.takeIf { it.endsWith(".txt") } ?: return missing()
-        val text = receipt.string("content")?.takeIf { it.length <= 256_000 } ?: return missing()
+        if (receipt.string("status") == "error") return failed()
+        val name = receipt.string("filename")?.takeIf(org.ecangi.agent.iaaa.SavedOutputName::isValid) ?: return missing()
         if (target?.name != null && target.name != name) return missing()
+        if (name.endsWith(".pdf")) {
+            if (target?.name != name || receipt.string("status") != "ok" || receipt.string("format") != "pdf") return missing()
+            val bytes = receipt.count("size", maximumDocumentBytes)?.takeIf { it > 0 } ?: return missing()
+            val text = receipt.string("content")?.takeIf { it.isNotBlank() && it.length <= 100_000 } ?: return missing()
+            val coverage = receipt.optJSONObject("coverage") ?: return missing()
+            val total = coverage.count("total_pages", Int.MAX_VALUE.toLong())?.takeIf { it > 0 } ?: return missing()
+            val pages = coverage.optJSONArray("text_pages") ?: return missing()
+            if (pages.length() !in 1..50 || (0 until pages.length()).any { i ->
+                    val n = pages.opt(i)
+                    n !is Int || n.toLong() !in 1..minOf(50L, total)
+                } || coverage.opt("text_truncated") !is Boolean || coverage.optJSONArray("unread_pages") == null ||
+                coverage.optJSONArray("ocr_pages")?.length() != 0) return missing()
+            return Decision(LivePhase.OBSERVED, LiveEvidence(LiveEvidenceKind.DOCUMENT_EXTRACTED,
+                bytes = bytes, textCharacters = text.length, displayName = name))
+        }
+        val text = receipt.string("content")?.takeIf { it.length <= 256_000 } ?: return missing()
         return Decision(LivePhase.OBSERVED, LiveEvidence(LiveEvidenceKind.LOCAL_TEXT_READ,
             textCharacters = text.length, displayName = target?.name))
     }

@@ -6,20 +6,32 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 
-/** Read-only access to UTF-8 text files in the agent's private output directory. */
+/** Local, read-only extraction from the agent's private output directory. No OCR or network calls. */
 class ReadFileNativeTool(context: Context) : NativeTool {
-    private val root = File(context.applicationContext.filesDir, "agent_outputs")
+    private val app = context.applicationContext
+    private val root = File(app.filesDir, "agent_outputs")
     override val definition = ToolDefinition("read_saved_file",
-        "Read an existing UTF-8 text file saved by Eagle in private app storage.",
+        "Read an existing .txt or .pdf saved by Eagle in private app storage. PDF extraction returns page coverage; " +
+            "never claim unread pages were read or that extracted text verifies the original requested content.",
         JSONObject("""{"type":"object","properties":{"filename":{"type":"string"}},"required":["filename"],"additionalProperties":false}"""))
     override suspend fun execute(arguments: JSONObject): String = withContext(Dispatchers.IO) {
         require(arguments.length() == 1 && arguments.has("filename"))
         val name = arguments.getString("filename")
-        require(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,79}\\.txt").matches(name))
+        require(SavedOutputName.isValid(name)) { "Invalid saved filename" }
         val directory = root.canonicalFile
         val target = File(directory, name).canonicalFile
-        require(target.parentFile == directory && target.isFile && !target.isDirectory)
-        require(target.length() <= 256_000)
-        JSONObject().put("filename", name).put("content", target.readText(Charsets.UTF_8)).toString()
+        require(target.parentFile == directory && target == File(directory, name) && target.isFile)
+        if (name.endsWith(".pdf")) {
+            require(target.length() in 1..20L * 1024 * 1024)
+            com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(app)
+            val reading = org.ecangi.agent.iaaa.tools.formats.PdfFormatAdapter().inspect(target, null)
+            JSONObject().put("status", "ok").put("filename", name).put("format", "pdf")
+                .put("size", target.length()).put("content", reading.text)
+                .put("coverage", reading.coverage())
+                .put("note", "Local text extraction only. Unread pages and truncation are listed in coverage; no OCR or content-match verification.").toString()
+        } else {
+            require(target.length() <= 256_000)
+            JSONObject().put("filename", name).put("content", target.readText(Charsets.UTF_8)).toString()
+        }
     }
 }
