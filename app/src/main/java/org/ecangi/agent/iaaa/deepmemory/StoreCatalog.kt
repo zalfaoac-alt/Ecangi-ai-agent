@@ -44,6 +44,7 @@ object StoreCatalog {
         Entry("background_tasks.json", Class.EXCLUDED, "background task state"),
         Entry("schedules.json", Class.EXCLUDED, "schedules could re-fire actions"),
         Entry("eagle_stop", Class.EXCLUDED, "stop state must never be restored"),
+        Entry("eagle_floating_buttons", Class.EXCLUDED, "per-device display choice"),
         Entry("eagle_diag", Class.EXCLUDED, "diagnostic counters"),
         Entry("memory-restore-progress", Class.EXCLUDED, "restore journal itself"),
         Entry("memory-restore-baseline.enc", Class.EXCLUDED, "digests of what was here before a restore (sealed); removed when it is committed"),
