@@ -64,11 +64,13 @@ class ActionGateTest {
         assertFalse(ActionGate.isRefusal("{\"ok\":true}"))
     }
 
-    @Test fun ordinaryQuestionsNeverUnlockTheScreen() {
-        for (q in listOf("what do you think?", "how do I make pancakes", "explain how to add fractions", "find me the best laptop",
-                "متى ظهر الإسلام؟", "ما هو دور الأمم المتحدة"))
-            assertFalse(q, ask("screen_tap", q).allowed)
-        for (q in listOf("نظّملي الصور", "fta7li l whatsapp", "اكتبلي رسالة لريتا", "organize my downloads"))
+    // Owner protocol (Dec 10 2026): the gate no longer judges whether his wording "orders" the screen; any message of
+    // his passes it. A web page or document read in the same request makes taps and typing ask him first.
+    @Test fun anyOfHisMessagesPassesTheGateAndOutsideContentMakesTheScreenAsk() {
+        for (q in listOf("what do you think?", "نظّملي الصور", "fta7li l whatsapp", "اكتبلي رسالة لريتا", "organize my downloads"))
             assertTrue(q, ask("screen_tap", q).allowed)
+        val p = org.ecangi.agent.iaaa.RunPolicy("find me the best laptop")
+        p.observe("web_search", org.ecangi.agent.iaaa.ToolExecutionRecord("s", "web_search", true, """{"results":[]}"""))
+        assertEquals(org.ecangi.agent.iaaa.RunPolicy.ASK, p.gate("screen_tap", declaredApproval = false))
     }
 }

@@ -281,14 +281,8 @@ class NativeToolOrchestrator(
             return ToolExecutionRecord(call.id, call.name, false, "FORBIDDEN")
         val args = try { JSONObject(call.arguments) }
                    catch (_: Exception) { return ToolExecutionRecord(call.id, call.name, false, "INVALID_ARGUMENT_JSON") }
-        // Owner protocol: a classified tool asks first only by its risk tier; an unclassified one keeps its permission.
-        val tier = org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(call.name)
-        if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(call.name))
-            return ToolExecutionRecord(call.id, call.name, false, org.ecangi.agent.iaaa.governance.ApprovalPolicy.FINANCIAL_DISABLED)
-        val asks = if (tier != null) org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(call.name, policy.outsideContentSeen())
-            else permission == ToolPermission.APPROVAL_REQUIRED && !policy.autoApproves(call.name, args)
-        if (asks)
-            observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name, false, it) }
+        when (val gate = policy.gate(call.name, permission == ToolPermission.APPROVAL_REQUIRED, args)) { null -> Unit   // owner protocol
+            RunPolicy.ASK -> observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name, false, it) }; else -> return ToolExecutionRecord(call.id, call.name, false, gate) }
         // After reading private material, a derived address or search query could carry that data out.
         if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name)) observedApproval(call, args, journal)?.let {
             return ToolExecutionRecord(call.id, call.name, false, if (call.name == "read_web_page" && (it == "APPROVAL_REQUIRED_OR_DENIED" || it == "DENIED_BY_OWNER")) ActionPolicy.URL_NOT_ALLOWED else it) }
