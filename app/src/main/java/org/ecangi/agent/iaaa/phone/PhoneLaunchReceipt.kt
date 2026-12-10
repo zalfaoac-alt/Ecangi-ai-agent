@@ -7,7 +7,7 @@ import org.json.JSONObject
 /** Proof of handoff/observed window only, never proof of a third-party effect. */
 internal object PhoneLaunchReceipt {
     const val SCHEMA = "phone-activity-handoff-v1"
-    private val tools = setOf("compose_message", "dial", "navigate", "find_nearby", "set_alarm", "set_timer", "add_calendar_event")
+    private val tools = setOf("compose_message", "dial", "navigate", "find_nearby", "set_alarm", "set_timer", "add_calendar_event", "open_app")
     fun supports(tool: String) = tool in tools
     data class Reading(val target: String, val foregroundConfirmed: Boolean)
 
@@ -22,6 +22,7 @@ internal object PhoneLaunchReceipt {
         val foreground = j.opt("foreground_confirmed") as? Boolean ?: return null
         val valid = when (tool) {
             "compose_message" -> target in setOf("WhatsApp message", "SMS", "e-mail")
+            "open_app" -> target == "app"
             "dial" -> target == "dialer"
             "navigate", "find_nearby" -> target == "maps"
             "add_calendar_event" -> target == "calendar event"

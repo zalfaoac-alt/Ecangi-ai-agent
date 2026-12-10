@@ -874,4 +874,34 @@ class IAAACoreTest {
             assertEquals(prompt, messages.getJSONObject(4).getString("content"))
         }
     }
+
+    @Test fun savedPdfToolOutputKeepsValidJsonAndCoverageWithinModelBudget() = runBlocking {
+        val contents = ("Shipment \\\"ref\\\" \n" + "بضاعة ").repeat(1000)
+        val coverage = JSONObject().put("total_pages", 3).put("text_pages", JSONArray().put(1).put(2))
+            .put("ocr_pages", JSONArray()).put("unread_pages", JSONArray().put(3)).put("text_truncated", false)
+        val output = JSONObject().put("status", "ok").put("filename", "report.pdf").put("format", "pdf")
+            .put("size", 1234).put("content", contents).put("coverage", coverage).toString()
+        val tool = object : NativeTool {
+            override val definition = ToolDefinition("read_saved_file", "Read saved file", JSONObject())
+            override suspend fun execute(arguments: JSONObject) = output
+        }
+        val provider = ScriptedProvider(listOf(
+            ModelTurn(null, listOf(NativeToolCall("pdf", "read_saved_file", """{"filename":"report.pdf"}"""))),
+            ModelTurn("Read partial document")))
+        val result = NativeToolOrchestrator(provider, listOf(tool), mapOf("read_saved_file" to ToolPermission.READ_ONLY),
+            allowModules = false).run("Read my saved PDF")
+        val messages = provider.observed[1]
+        val message = (0 until messages.length()).map { messages.getJSONObject(it) }.single { it.optString("role") == "tool" }
+        val sent = JSONObject(message.getString("content")).getString("output")
+        assertTrue(sent.length <= 8000)
+        val parsed = JSONObject(sent)
+        assertEquals("report.pdf", parsed.getString("filename"))
+        assertEquals(coverage.toString(), parsed.getJSONObject("coverage").toString())
+        assertTrue(parsed.getBoolean("model_text_truncated"))
+        assertEquals(contents.length, parsed.getInt("original_text_chars"))
+        assertTrue(parsed.getString("content").isNotBlank())
+        assertTrue(contents.startsWith(parsed.getString("content")))
+        assertTrue(parsed.getString("content").length < contents.length)
+        assertEquals(output, result.toolResults.single().output)
+    }
 }

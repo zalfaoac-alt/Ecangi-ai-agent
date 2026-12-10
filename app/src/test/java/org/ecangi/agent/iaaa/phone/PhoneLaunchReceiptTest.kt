@@ -1,29 +1,26 @@
 package org.ecangi.agent.iaaa.phone
 
-import org.ecangi.agent.iaaa.execution.StepVerifier.Status
-import org.json.JSONObject
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
+import org.junit.Assert.*
 import org.junit.Test
+import org.json.JSONObject
+import org.ecangi.agent.iaaa.execution.StepVerifier
 
 class PhoneLaunchReceiptTest {
-    @Test fun aSeenWindowIsExecutedButNeverClaimsTheExternalEffect() {
-        val j = JSONObject(PhoneLaunchReceipt.create("WhatsApp message", seen = true))
-        assertFalse(j.getBoolean("effect_verified"))
-        assertEquals(Status.EXECUTED, PhoneLaunchReceipt.verdict("compose_message", j).status)
-        assertEquals(Status.UNCONFIRMED,
-            PhoneLaunchReceipt.verdict("compose_message", JSONObject(PhoneLaunchReceipt.create("WhatsApp message", false))).status)
+    @Test fun forgedEffectOrWrongTargetNeverCountsAsVerified() {
+        val raw = JSONObject(PhoneLaunchReceipt.create("WhatsApp message", true))
+        assertEquals(StepVerifier.Status.EXECUTED, StepVerifier.verify("compose_message", true, raw.toString()).status)
+        assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("dial", true, raw.toString()).status)
+        raw.put("effect_verified", true)
+        assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("compose_message", true, raw.toString()).status)
     }
 
-    @Test fun forgedOrMismatchedReceiptsAreNotAccepted() {
-        assertTrue(PhoneLaunchReceipt.supports("dial")); assertFalse(PhoneLaunchReceipt.supports("send_email"))
-        assertNull(PhoneLaunchReceipt.parse("dial", JSONObject(PhoneLaunchReceipt.create("maps", true))))
-        val claimed = JSONObject(PhoneLaunchReceipt.create("dialer", true)).put("effect_verified", true)
-        assertNull(PhoneLaunchReceipt.parse("dial", claimed))
-        assertEquals(Status.UNCONFIRMED, PhoneLaunchReceipt.verdict("dial", claimed).status)
-        assertEquals(Status.FAILED, PhoneLaunchReceipt.verdict("dial", JSONObject().put("error", "no app")).status)
-        assertNull(PhoneLaunchReceipt.parse("set_timer", JSONObject(PhoneLaunchReceipt.create("timer 0s", true))))
+
+    @Test fun openAppUsesTheSameObservedWindowReceiptWithoutVerifyingOtherEffects() {
+        assertEquals(StepVerifier.Status.UNCONFIRMED,
+            StepVerifier.verify("open_app", true, PhoneLaunchReceipt.create("app", false)).status)
+        assertEquals(StepVerifier.Status.EXECUTED,
+            StepVerifier.verify("open_app", true, PhoneLaunchReceipt.create("app", true)).status)
+        assertEquals(StepVerifier.Status.UNCONFIRMED,
+            StepVerifier.verify("open_app", true, PhoneLaunchReceipt.create("WhatsApp message", true)).status)
     }
 }

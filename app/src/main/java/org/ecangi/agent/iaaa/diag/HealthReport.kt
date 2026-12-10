@@ -23,6 +23,9 @@ object HealthReport {
         BuildLineage.shaOf(build).isNotBlank() && Incident.buildNumber(build) > 0
 
     fun scopeOf(incident: Incident, build: String): BuildScope = when {
+        // ApplicationExitInfo identifies the time and reason of a historical process death, not its APK build.
+        // The stored builds remain intact as observation history; do not infer the originating build.
+        incident.component == "process" && incident.rule.startsWith("exit-") -> BuildScope.UNKNOWN
         !knownBuild(build) -> BuildScope.UNKNOWN
         build in incident.builds -> BuildScope.CURRENT
         incident.builds.isNotEmpty() && incident.builds.all(::knownBuild) -> BuildScope.PRIOR
@@ -65,7 +68,7 @@ object HealthReport {
         if (resources.isNotBlank()) { appendLine(); appendLine("## Resources (last daily check)"); resources.lines().forEach { appendLine("- $it") } }
         val groups = openGroups(incidents, build)
         appendLine(); appendLine("## Open incidents (${groups.values.sumOf { it.size }})")
-        appendLine("Overall covers all open incidents. Groups reflect recorded build identity, not proven fault origin; historical process exits may predate the build that read them. Prior incidents remain open until independently resolved.")
+        appendLine("Overall covers all open incidents. Groups reflect recorded build identity, not proven fault origin; historical process exits are grouped as unknown origin because Android does not report the originating APK build. Prior incidents remain open until independently resolved.")
         groups.forEach { (scope, rows) ->
             appendLine(); appendLine("### ${scope.heading} (${rows.size})")
             rows.forEach { i ->
@@ -84,7 +87,7 @@ object HealthReport {
     fun json(incidents: List<Incident>, overall: Overall, build: String, lastCheck: Long?): String = JSONObject()
         .put("build", build).put("overall", overall.name).put("lastCheck", lastCheck)
         .put("overall_scope", "all_open_incidents")
-        .put("build_scope_note", "Recorded build identity, not proven origin. Historical process exits may predate the observing build.")
+        .put("build_scope_note", "Recorded build identity, not proven origin. Historical process exits are grouped as unknown origin; the observing builds are retained.")
         .put("open_counts", JSONObject().apply {
             openGroups(incidents, build).forEach { (scope, rows) -> put(scope.key, rows.size) }
         })

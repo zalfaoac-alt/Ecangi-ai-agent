@@ -90,4 +90,13 @@ class HealthReportTest {
         assertEquals(HealthReport.BuildScope.UNKNOWN, HealthReport.scopeOf(unknown.copy(builds = listOf(priorBuild, "v@local#0")), currentBuild))
         assertEquals(HealthReport.BuildScope.CURRENT, HealthReport.scopeOf(unknown.copy(builds = listOf("v@local#0", currentBuild)), currentBuild))
     }
+
+    @Test fun historicalAndroidExitDoesNotProveTheBuildInWhichItOccurred() {
+        val exit = ExitHistory.Exit(6, 0, now - 1000, "", 100)
+        val incident = ExitHistory.incident(exit, ExitHistory.meaning(exit.reason)).copy(builds = listOf(currentBuild))
+        assertEquals(HealthReport.BuildScope.UNKNOWN, HealthReport.scopeOf(incident, currentBuild))
+        assertEquals(HealthReport.BuildScope.UNKNOWN, HealthReport.scopeOf(incident.copy(builds = listOf(priorBuild)), currentBuild))
+        assertTrue(incident.open)
+        assertEquals(Overall.ATTENTION, HealthReport.overall(listOf(incident), now, now, true))
+    }
 }
