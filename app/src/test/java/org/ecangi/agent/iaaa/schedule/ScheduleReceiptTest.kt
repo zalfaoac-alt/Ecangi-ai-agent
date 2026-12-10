@@ -170,4 +170,16 @@ class ScheduleReceiptTest {
         assertEquals("2026-12-10T23:09", ScheduleReceipt.recordedReminder(out)?.time)
         assertFalse(out.getBoolean("delivery_verified"))
     }
+
+    @Test fun relativeDeadlineUsesRequestMinuteEvenWhenModelTakesTime() {
+        val start = java.time.ZonedDateTime.parse("2026-12-10T23:07:25+02:00[Asia/Beirut]")
+        val args = JSONObject().put("in_minutes", 2).put("text", "اشرب الماء")
+        val reference = ScheduleReceipt.requestedReminder(args, start.plusMinutes(1), start)!!
+        assertEquals("2026-12-10T23:09", reference.at.toString())
+        assertEquals("2026-12-10T23:07+02:00[Asia/Beirut]", reference.deviceMinute.toString())
+        assertNull(ScheduleReceipt.requestedReminder(args, start.plusMinutes(3), start))
+        assertEquals(2L, ScheduleReceipt.explicitMinutes("ذكّرني بعد دقيقتين أن أشرب الماء"))
+        assertEquals(2L, ScheduleReceipt.explicitMinutes("ذكّرني بعد ٢ دقيقة أن أشرب الماء"))
+        assertNull(ScheduleReceipt.explicitMinutes("ذكّرني بعد دقيقتين ثم بعد 5 دقائق"))
+    }
 }

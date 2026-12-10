@@ -4,6 +4,7 @@ import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.SourceSupportChecker
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.json.JSONObject
+import org.json.JSONArray
 
 /** Uses only current-turn page text when verifying an answer. */
 internal object AnswerVerification {
@@ -64,8 +65,60 @@ internal object AnswerVerification {
             // C5.4: verdicts of this turn only (scope = the turn's own tool records).
             override fun assessment(claim: String, quotes: List<String>) = SemanticSupport.verdict(scope, claim, quotes)
         }
-        return if (text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER)
-            ChatAnswerAssembler.Outcome.Legacy(text)
-        else ChatAnswerAssembler.assemble(text, toolsUsed, quoteCheck, computed, receipts)
+        if (text == AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER)
+            return ChatAnswerAssembler.Outcome.Legacy(text)
+        val initial = ChatAnswerAssembler.assemble(text, toolsUsed, quoteCheck, computed, receipts)
+        val result = (initial as? ChatAnswerAssembler.Outcome.Verified)?.result ?: return initial
+        // Missing numeric markers can be repaired using literal passages from pages actually fetched this turn.
+        // The normal verifier still checks units, polarity, dates, and semantic support (including translations).
+        // A matching number alone never counts as positive support.
+        val fetched = AnswerSourceFlow().sessionSources(records).filter { (id, page) -> sources[id] == page }
+        val repaired = recoverNumericLinks(result, fetched, quoteCheck) ?: return initial
+        return ChatAnswerAssembler.assemble(repaired, toolsUsed, quoteCheck, computed, receipts)
+    }
+
+    private fun recoverNumericLinks(result: CitedAnswerVerifier.Result, fetched: Map<String, String>,
+                                    check: CitedAnswerVerifier.QuoteCheck): String? {
+        if (result.mode != CitedAnswerVerifier.Mode.RESEARCH || fetched.isEmpty()) return null
+        val citations = (result.bound.values.flatten() + result.rejected.values).toMutableList()
+        val used = (citations.map { it.n } + result.segments.flatMap { it.markers }).toMutableSet()
+        val inserts = mutableListOf<Pair<Int, String>>()
+        var cursor = 0
+        for (segment in result.segments) {
+            val at = result.answer.indexOf(segment.text, cursor)
+            if (at < 0) continue
+            cursor = at + segment.text.length
+            if (inserts.size >= 24 || segment.status != CitedAnswerVerifier.Status.UNVERIFIED ||
+                segment.reason !in setOf("uncited_number", "figure_outside_quote", "derivation_not_established") ||
+                segment.markers.any { it !in result.validCitations }) continue
+            val claim = CitedAnswerVerifier.stripMarkers(segment.text)
+            val numbers = NumberTokens.extract(NumberTokens.stripListPrefix(claim))
+            if (numbers.isEmpty()) continue
+            val allowed = if (segment.markers.isEmpty()) fetched.keys
+                else segment.markers.flatMap { result.bound[it].orEmpty().mapNotNull { c -> c.sourceId } }.toSet()
+            val words = SemanticSupport.words(claim).toSet()
+            val candidate = fetched.asSequence().filter { it.key in allowed }.flatMap { (id, page) ->
+                SentenceSplitter.split(page.take(100_000)).asSequence()
+                    .filter { q -> q.length in 20..700 && numbers.all { it in NumberTokens.extract(q) } &&
+                        check.reasonOrNull(id, q) == null &&
+                        !QuotePolarity.conflicts(claim, listOf(q)) &&
+                        !QuoteFinancialMetric.conflicts(claim, numbers, listOf(q)) &&
+                        ClaimEvidence.veto(claim, listOf(q), listOf(page), java.time.Year.now().value, check.declaredYears(id)) == null }
+                    .map { q -> CitedAnswerVerifier.Citation(0, id, q) }
+            }.maxWithOrNull(compareBy<CitedAnswerVerifier.Citation> {
+                if (SemanticSupport.literallyStated(claim, listOf(it.quote.orEmpty()))) 1 else 0
+            }.thenBy { SemanticSupport.words(it.quote.orEmpty()).count { w -> w in words } }
+                .thenBy { -it.quote.orEmpty().length }) ?: continue
+            val n = (1..99).firstOrNull { it !in used } ?: break
+            used += n
+            citations += candidate.copy(n = n)
+            inserts += cursor to " [$n]"
+        }
+        if (inserts.isEmpty()) return null
+        val answer = StringBuilder(result.answer)
+        inserts.asReversed().forEach { (at, marker) -> answer.insert(at, marker) }
+        return JSONObject().put("mode", "research").put("answer", answer.toString())
+            .put("citations", JSONArray(citations.map { c -> JSONObject().put("n", c.n)
+                .put("sourceId", c.sourceId ?: JSONObject.NULL).put("quote", c.quote ?: JSONObject.NULL) })).toString()
     }
 }

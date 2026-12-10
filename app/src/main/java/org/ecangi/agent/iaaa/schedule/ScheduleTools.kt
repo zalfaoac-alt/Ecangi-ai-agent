@@ -11,16 +11,18 @@ import java.time.ZonedDateTime
 
 /** Reminders and daily tasks the owner asks for in his own words; cancelling switches them off. */
 class ScheduleTools(private val context: Context) {
-    private fun tool(name: String, gate: Boolean, description: String, schema: String, run: (JSONObject) -> String) = object : NativeTool {
+    private fun tool(name: String, gate: Boolean, description: String, schema: String, run: suspend (JSONObject) -> String) = object : NativeTool {
         override val definition = ToolDefinition(name, description, JSONObject(schema))
         override suspend fun execute(arguments: JSONObject): String = when {
             ScreenPolicy.stopped.get() -> ScreenPolicy.error("STOPPED_BY_OWNER", org.ecangi.agent.iaaa.screen.EnableService.STOPPED_NOTE)
             gate && !PhoneIntents.allowed(name) -> ScreenPolicy.error("PERMISSION_DENIED",
                 "The owner's message did not ask for this. Tell him what you would do and let him ask for it.")
             else -> run(arguments).let { out ->
-                if (!gate || name == "cancel_schedule" || ScheduledWorker.notificationsAllowed(context)) out
-                else JSONObject(out).put("warning", "Eagle's notifications are off on this phone: tell the owner to allow " +
-                    "notifications for Eagle in the phone settings, otherwise he will not see it.").toString()
+                val reason = if (!gate || name == "cancel_schedule") null else ScheduledWorker.notificationBlockReason(context)
+                if (reason == null) out else JSONObject(out).apply {
+                    put("notification_block_reason", reason)
+                    put("warning", listOf(optString("warning"), "Notifications cannot be shown: $reason. Check Eagle's notification permission and reminder channel.").filter { it.isNotBlank() }.joinToString(" "))
+                }.toString()
             }
         }
     }
@@ -28,15 +30,25 @@ class ScheduleTools(private val context: Context) {
     private val store get() = ScheduledWorker.store(context)
 
     val all: List<NativeTool> = listOf(
-        tool("remind_at", true, "Remind the owner with a phone notification. For a relative request (e.g. in 5 minutes), pass the requested positive integer in in_minutes, not a calculated when. The device computes the time. For an absolute request use when (e.g. 2026-12-03T09:30). Pass exactly one. Report the actual time from the receipt; notification delivery is not verified.",
+        tool("remind_at", true, "Remind the owner with a phone notification. For a relative request (e.g. in 5 minutes), pass the requested positive integer in in_minutes, not a calculated when. The device computes the time. For an absolute request use when (e.g. 2026-12-03T09:30). Pass exactly one. Report the exact persisted minute from the receipt, never 'about' or an estimated minute. State registration and notification warnings. If registration failed do not create a duplicate. Notification delivery is not verified.",
             """{"type":"object","properties":{"when":{"type":"string","description":"Absolute local date and minute"},"in_minutes":{"type":"integer","minimum":1,"description":"Minutes from the device clock; mutually exclusive with when"},"text":{"type":"string"}},"required":["text"],"oneOf":[{"required":["when"],"not":{"required":["in_minutes"]}},{"required":["in_minutes"],"not":{"required":["when"]}}]}""") { a ->
             val now = ZonedDateTime.now()
-            val requested = ScheduleReceipt.requestedReminder(a, now)
+            val owner = kotlin.coroutines.coroutineContext[PhoneIntents.Owner]
+            val duration = owner?.text?.let(ScheduleReceipt::explicitMinutes)
+            if (duration != null && (a.has("when") || (a.opt("in_minutes") as? Number)?.toLong() != duration ||
+                    a.opt("in_minutes") !is Int && a.opt("in_minutes") !is Long))
+                return@tool ScreenPolicy.error("INVALID_ARGUMENT", "The owner explicitly requested $duration minutes. Pass in_minutes=$duration; no reminder has been saved.")
+            val requested = ScheduleReceipt.requestedReminder(a, now, owner?.startedAt ?: now)
                 ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "Use exactly one future minute-aligned when or positive integer in_minutes. The time must be representable in the device timezone.")
             val text = (a.opt("text") as? String)?.trim().orEmpty()
             if (text.isEmpty()) return@tool ScreenPolicy.error("INVALID_ARGUMENT", "reminder text is missing")
             val s = store
-            ScheduleReceipt.recordReminder(s, requested, text) { ScheduledWorker.plan(context, it) }.toString()
+            var registration: ScheduledWorker.AlarmRegistration? = null
+            ScheduleReceipt.recordReminder(s, requested, text) { registration = ScheduledWorker.plan(context, it) }.apply {
+                registration?.let { put("alarm_registration", it.name.lowercase(java.util.Locale.ROOT)) }
+                if (registration == ScheduledWorker.AlarmRegistration.INEXACT)
+                    put("warning", "Exact alarm access is unavailable. The saved target minute is ${requested.at}; Android may deliver it late. Check Alarms & reminders special access.")
+            }.toString()
         },
         tool("schedule_daily", true, "Every day (or only on some week days, e.g. days \"mon,thu\") at HH:MM, run the owner's " +
             "instruction (weather and dollar rate, job alerts) and notify him the answer.",
