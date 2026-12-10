@@ -29,6 +29,8 @@ class EagleAccessibilityService : AccessibilityService() {
         private const val TAP_CALLBACK_TIMEOUT_MS = 2_000L
     }
 
+    internal val phoneLaunchProbe = org.ecangi.agent.iaaa.phone.WindowLaunchProbe()
+
     @Volatile var currentPackage: String = ""
         private set
     private val snapshot = mutableListOf<Pair<ScreenElement, AccessibilityNodeInfo>>()
@@ -52,6 +54,14 @@ class EagleAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event?.packageName?.toString()?.let { if (it.isNotBlank()) currentPackage = it }
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            !ScreenPolicy.stopped.get() && ModuleRegistry.activeOrNull()?.isEnabled(ScreenModule.ID) == true) {
+            val pkg = event.packageName?.toString().orEmpty()
+            if (phoneLaunchProbe.expects(pkg)) {
+                val active = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+                if (active == pkg) phoneLaunchProbe.observe(pkg, event.eventTime, android.os.SystemClock.uptimeMillis())
+            }
+        }
         val light = activityLight
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && light?.observing() == true)
             light.windowChanged(runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull().orEmpty())
@@ -61,6 +71,7 @@ class EagleAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         instance = null
+        phoneLaunchProbe.clear()
         overlay?.remove()
         overlay = null
         activityLight?.remove()
