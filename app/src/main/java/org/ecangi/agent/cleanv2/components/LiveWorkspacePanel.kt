@@ -130,6 +130,10 @@ internal fun LiveWorkspacePanel(
     val approvalPending = approvalDialogOpen || events.any { it.phase == LivePhase.WAITING_APPROVAL }
     // Closing/switching the turn or showing a real approval discards expanded state.
     var showDetails by remember(latest.turnId, approvalPending) { mutableStateOf(false) }
+    // P6 (owner's phone test, build 770): the panel itself can be hidden until the next request; it comes back on its
+    // own for a new turn or a pending approval, so nothing that needs him is ever hidden.
+    var hidden by remember(latest.turnId, approvalPending) { mutableStateOf(false) }
+    if (hidden && !approvalPending) return
     Card(
         modifier = modifier.fillMaxWidth().testTag("eagle-live-workspace"),
         colors = CardDefaults.cardColors(containerColor = workSurface, contentColor = workTitle),
@@ -150,6 +154,13 @@ internal fun LiveWorkspacePanel(
                     modifier = Modifier.testTag("eagle-live-workspace-details")
                 ) {
                     Text(stringResource(R.string.live_workspace_details), color = if (approvalPending) workDetails else workAction)
+                }
+                TextButton(
+                    onClick = { hidden = true },
+                    enabled = !approvalPending,
+                    modifier = Modifier.testTag("eagle-live-workspace-hide")
+                ) {
+                    Text(stringResource(R.string.live_workspace_hide), color = if (approvalPending) workDetails else workAction)
                 }
             }
             WorkspaceEventRow(latest, announce = true)

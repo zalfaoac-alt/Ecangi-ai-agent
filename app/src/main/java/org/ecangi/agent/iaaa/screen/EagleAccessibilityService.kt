@@ -52,6 +52,8 @@ class EagleAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event?.packageName?.toString()?.let { if (it.isNotBlank()) currentPackage = it }
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)   // P6: no duplicate buttons over Eagle itself
+            event.packageName?.toString()?.takeIf { it.isNotBlank() }?.let { overlay?.ownAppInFront(it == packageName) }
         val light = activityLight
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && light?.observing() == true)
             light.windowChanged(runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull().orEmpty())

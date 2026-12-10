@@ -44,4 +44,5 @@
     <string name="live_workspace_photos_move">Move photos</string>
     <string name="live_workspace_photo_destination">Verified destination location, not a copy or deletion.</string>
     <string name="live_workspace_photo_counts">Moved: %1$d · Already there: %2$d · Unconfirmed: %3$d</string>
+    <string name="live_workspace_hide">Hide</string>
 </resources>

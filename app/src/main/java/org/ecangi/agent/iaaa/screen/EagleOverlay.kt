@@ -102,10 +102,10 @@ class EagleOverlay(private val context: Context) {
         return false
     }
     private val stopListener: (Boolean) -> Unit = { stopped -> main.post { onStopChanged(stopped) } }
-    private val density = context.resources.displayMetrics.density
-    private fun dp(v: Int) = (v * density).toInt()
+    private val density = context.resources.displayMetrics.density; private fun dp(v: Int) = (v * density).toInt()
+    fun ownAppInFront(front: Boolean) { panel?.visibility = if (front) View.GONE else View.VISIBLE }   // P6: Eagle shows its own
 
-    /** Two small round buttons at the screen edge (drag to move) and an answer card that never takes touches. */
+    /** Two small round buttons at the screen edge (drag to move), an answer card that never takes touches. */
     fun show() {
         alive = true
         if (voice == null) voice = runCatching { org.ecangi.agent.cleanv2.TtsManager(context.applicationContext) }.getOrNull()  // ready before the first answer
@@ -117,7 +117,7 @@ class EagleOverlay(private val context: Context) {
             addView(stopButton); addView(micButton, LinearLayout.LayoutParams(dp(44), dp(44)).apply { topMargin = dp(8) })
         }
         val params = overlayParams(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE).apply {
-            gravity = Gravity.TOP or Gravity.END; x = dp(4); y = context.resources.displayMetrics.heightPixels / 3
+            gravity = Gravity.TOP or Gravity.END; x = dp(4); y = context.resources.displayMetrics.heightPixels * 55 / 100   // P6: below app bars
         }
         val move = { runCatching { windows.updateViewLayout(layout, params) }; Unit }
         stopButton.setOnTouchListener(DragToMove(params, move,
