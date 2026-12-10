@@ -121,11 +121,13 @@ class ExecutionOutcomeGuardTest {
             .put("delivery_verified", false).put("requested_in_minutes", 5)
             .put("device_time", "2026-12-10T16:59+02:00[Asia/Beirut]")
         val record = ToolExecutionRecord("reminder", "remind_at", true, receipt.toString())
-        val original = AgentAnswer(envelope("سجّلت التذكير الساعة 17:16."), listOf(record), 2)
+        val raw = JSONObject(envelope("سجّلت التذكير الساعة 17:16."))
+            .put("claimed_actions", JSONArray().put("remind_at")).toString()
+        val original = AgentAnswer(raw, listOf(record), 2)
         val result = ExecutionOutcomeGuard.apply(original, listOf(record), listOf(record), "ذكرني بعد 5 دقائق", true)
         val display = visible(result)
         assertEquals("حالة التنفيذ: نتائج الأدوات الفعلية.", display.lineSequence().first())
-        assertEquals("remind_at: سُجّل التذكير محلياً في 2026-12-10T17:04 (Asia/Beirut)؛ وصول الإشعار غير متحقق.",
+        assertEquals("تسجيل تذكير: سُجّل التذكير محلياً في 2026-12-10T17:04 (Asia/Beirut)؛ وصول الإشعار غير متحقق.",
             display.lineSequence().drop(1).first())
         assertFalse(display.contains("17:16"))
     }

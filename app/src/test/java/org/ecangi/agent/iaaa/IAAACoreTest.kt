@@ -822,4 +822,35 @@ class IAAACoreTest {
         assertEquals(1, ran)
         assertEquals("{\"schedules\":[]}", result.toolResults.single().output)
     }
+
+    /** Dynamic device time belongs at the end of context, never in the cached first system message. */
+    @Test fun deviceMinuteIsSuppliedAfterHistoryWithoutChangingFirstSystemMessage() = runBlocking {
+        val stable = JSONArray().put(JSONObject().put("role", "system").put("content", "Stable system prefix"))
+        val history = listOf("user" to "Earlier question", "assistant" to "Earlier answer")
+        val prompt = "Hello"
+        val provider = ScriptedProvider(listOf(ModelTurn("Acknowledged"), ModelTurn("Acknowledged")))
+        val runner = core(provider)
+        val before = java.time.ZonedDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+        repeat(2) { runner.run(prompt, history, systemMessages = stable) }
+        val after = java.time.ZonedDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+        assertEquals(2, provider.observed.size)
+        assertEquals(provider.observed[0].getJSONObject(0).toString(), provider.observed[1].getJSONObject(0).toString())
+        for (messages in provider.observed) {
+            assertEquals(stable.getJSONObject(0).toString(), messages.getJSONObject(0).toString())
+            assertEquals("Earlier question", messages.getJSONObject(1).getString("content"))
+            assertEquals("Earlier answer", messages.getJSONObject(2).getString("content"))
+            assertEquals(5, messages.length())
+            val time = messages.getJSONObject(3)
+            assertEquals("system", time.getString("role"))
+            val content = time.getString("content")
+            assertTrue(content.startsWith("Current device time: "))
+            val value = java.time.ZonedDateTime.parse(content.removePrefix("Current device time: "))
+            assertEquals(0, value.second)
+            assertEquals(0, value.nano)
+            assertEquals(before.zone, value.zone)
+            assertFalse(value.isBefore(before))
+            assertFalse(value.isAfter(after))
+            assertEquals(prompt, messages.getJSONObject(4).getString("content"))
+        }
+    }
 }
