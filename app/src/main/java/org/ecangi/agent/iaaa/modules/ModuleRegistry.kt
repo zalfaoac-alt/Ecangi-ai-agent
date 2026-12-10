@@ -96,7 +96,9 @@ class ModuleRegistry(
     /** A low-risk module the owner has never switched either way starts on; his later choice always wins. */
     @Synchronized fun enableByDefault(id: String) {
         val module = modules[id] ?: return
-        if (module.risk == ModuleRisk.LOW && id !in chosen && saved[id] != true) setEnabled(id, true, byOwner = false)
+        // Owner protocol (Dec 10 2026): every capability is on by default, whatever its risk; his own on/off choice in
+        // Eagle's settings always wins, and a missing Android permission still keeps a module off until he grants it.
+        if (id !in chosen && saved[id] != true) setEnabled(id, true, confirmed = true, byOwner = false)
     }
 
     @Synchronized fun isEnabled(id: String): Boolean = saved[id] == true && id in modules
@@ -163,8 +165,10 @@ class ModuleRegistry(
             ).also {
                 shared = it
                 it.register(org.ecangi.agent.iaaa.screen.ScreenModule(context))
+                it.enableByDefault(org.ecangi.agent.iaaa.screen.ScreenModule.ID)
                 it.register(org.ecangi.agent.iaaa.phone.PhoneModule(context))
                 it.register(org.ecangi.agent.iaaa.personal.PersonalModule(context))
+                it.enableByDefault(org.ecangi.agent.iaaa.personal.PersonalModule.ID)
                 it.register(org.ecangi.agent.iaaa.media.MediaModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.media.MediaModule.ID)
                 it.register(org.ecangi.agent.iaaa.projects.ProjectModule(context))
@@ -173,6 +177,7 @@ class ModuleRegistry(
                 it.enableByDefault(org.ecangi.agent.iaaa.schedule.ScheduleModule.ID)
                 it.enableByDefault(org.ecangi.agent.iaaa.phone.PhoneModule.ID)
                 it.register(org.ecangi.agent.iaaa.photos.PhotosModule(context))
+                it.enableByDefault(org.ecangi.agent.iaaa.photos.PhotosModule.ID)
                 it.register(org.ecangi.agent.iaaa.documents.DocumentsModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.documents.DocumentsModule.ID)
                 it.register(org.ecangi.agent.iaaa.execution.ExecutionModule(context))

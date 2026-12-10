@@ -53,8 +53,10 @@ class SessionToolApproval(
                 "web_search" -> PendingToolApproval(call.id, call.name, "Tavily / DuckDuckGo / Wikipedia",
                     org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query").trim()))
                 "read_web_page" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), "")
-                else -> PendingToolApproval(call.id, call.name,
+                "forget" -> PendingToolApproval(call.id, call.name,
                     arguments.optString("id").ifBlank { arguments.optString("key") }, clip(forgetText))
+                // Owner protocol: any classified action shows exactly what it will do (all its arguments).
+                else -> PendingToolApproval(call.id, call.name, call.name, clip(arguments.toString(2)))
             }
     }
 
@@ -68,7 +70,7 @@ class SessionToolApproval(
 
     override suspend fun refusalCode(call: NativeToolCall, arguments: JSONObject): String? {
         val preview = toolLookup(call.name)
-        if (call.name !in APPROVABLE && preview == null) return "APPROVAL_REQUIRED_OR_DENIED"
+        if (call.name !in APPROVABLE && preview == null && !org.ecangi.agent.iaaa.governance.ApprovalPolicy.confirmable(call.name)) return "APPROVAL_REQUIRED_OR_DENIED"
         if (call.name == "web_search" && (arguments.length() != 1 ||
                 org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query").trim()).length !in 2..200))
             return "APPROVAL_REQUIRED_OR_DENIED"
@@ -94,7 +96,8 @@ class SessionToolApproval(
         return try {
             val decision = request.decision.await()
             coroutineContext.ensureActive()
-            if (decision && before == arguments.toString()) null else "APPROVAL_REQUIRED_OR_DENIED"
+            if (!decision) org.ecangi.agent.iaaa.governance.ApprovalPolicy.DENIED_BY_OWNER
+            else if (before == arguments.toString()) null else "APPROVAL_REQUIRED_OR_DENIED"
         } finally {
             // Cleanup remains mandatory even if the caller was cancelled during a decision.
             request.decision.cancel()

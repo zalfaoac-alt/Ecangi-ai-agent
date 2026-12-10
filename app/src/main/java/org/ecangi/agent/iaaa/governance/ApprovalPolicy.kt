@@ -1,0 +1,73 @@
+package org.ecangi.agent.iaaa.governance
+
+/**
+ * Owner protocol (Dec 10 2026): Eagle is a personal agent with near-absolute powers on by default. Whether an
+ * action asks first depends only on its risk tier, never on which words the owner used (no word lists decide).
+ *
+ * - [Tier.FREE]: runs at once (alarm, timer, reminder, files, memory, opening apps, screen work).
+ * - [Tier.CONFIRM]: one light confirmation, by button or voice (calling, deleting, sharing).
+ * - [Tier.STRICT]: irreversible or sent from his accounts; the card says it cannot be undone (reserved for email,
+ *   factory reset, account deletion, uninstalling with data).
+ * - [Tier.FINANCIAL]: disabled until the owner decides otherwise; never automatic, never scheduled.
+ *
+ * One protection stays for FREE actions that leave a lasting trace: when this request already read outside
+ * content (a web page, a document, the screen of another app, notifications), the action asks first, so a page or
+ * a file can never command the phone. Narrowing any capability is the owner's choice in Eagle's settings.
+ */
+object ApprovalPolicy {
+    enum class Tier { FREE, CONFIRM, STRICT, FINANCIAL }
+
+    /** FREE actions that ask first only after outside content was read in the same request. */
+    private val FREE_GUARDED = setOf(
+        "set_alarm", "set_timer", "remind_at", "schedule_daily", "cancel_schedule", "add_calendar_event",
+        "compose_message", "save_to_file", "create_document", "remember", "project_update",
+        "task_start", "goal_plan", "photos_move", "photos_copy", "photos_edit", "photos_restore",
+        // Typing or tapping in another app after a web page or document was read: a page can never order it.
+        "screen_tap", "screen_type"
+    )
+
+    /** FREE actions that never ask: they open or move around and change nothing lasting by themselves. */
+    private val FREE_OPEN = setOf(
+        "navigate", "find_nearby", "open_app", "screen_scroll", "screen_back", "screen_home"
+    )
+
+    private val CONFIRM = setOf("dial", "forget", "photos_trash", "photos_share")
+
+    private val STRICT = setOf("send_email", "factory_reset", "delete_account", "uninstall_app")
+
+    private val FINANCIAL = setOf("payment", "transfer_money", "purchase")
+
+    /**
+     * Tools whose output is outside content: after one of them, guarded FREE actions ask first. Reading the screen of
+     * the app he asked Eagle to work in is part of that work and does not count; risky steps ask by their own tier.
+     */
+    val OUTSIDE_CONTENT_TOOLS = setOf(
+        "web_search", "read_web_page", "read_document", "read_saved_file", "youtube_video", "read_notifications"
+    )
+
+    /** null = not classified here: the tool keeps its declared permission (reads, native approvals). */
+    fun tierOf(tool: String): Tier? = when (tool) {
+        in FREE_GUARDED, in FREE_OPEN -> Tier.FREE
+        in CONFIRM -> Tier.CONFIRM
+        in STRICT -> Tier.STRICT
+        in FINANCIAL -> Tier.FINANCIAL
+        else -> null
+    }
+
+    /** Pure: does this call ask the owner first? [outsideContentSeen] = this request already read outside content. */
+    fun asksFirst(tool: String, outsideContentSeen: Boolean): Boolean = when (tierOf(tool)) {
+        Tier.FREE -> outsideContentSeen && tool in FREE_GUARDED
+        Tier.CONFIRM, Tier.STRICT -> true
+        Tier.FINANCIAL -> true
+        null -> false
+    }
+
+    /** Financial actions are switched off entirely for now. */
+    fun refused(tool: String): Boolean = tierOf(tool) == Tier.FINANCIAL
+
+    /** Whether the approval card may show a generic preview of the call's arguments. */
+    fun confirmable(tool: String): Boolean = tierOf(tool).let { it == Tier.FREE || it == Tier.CONFIRM || it == Tier.STRICT }
+
+    const val FINANCIAL_DISABLED = "FINANCIAL_ACTIONS_DISABLED"
+    const val DENIED_BY_OWNER = "DENIED_BY_OWNER"
+}

@@ -52,8 +52,14 @@ object PhoneIntents {
     object UnattendedKey : kotlin.coroutines.CoroutineContext.Key<Unattended>
 
     /** The gate every phone action uses: the owner is present and his own words asked for it. */
+    /**
+     * Owner protocol (Dec 10 2026): a phone action runs when the owner is present and a message of his started this
+     * request. Which words he used no longer decides: his wording is free, and the risk tier (ApprovalPolicy) decides
+     * whether he is asked first. [ownerAsked] stays as a pure helper for suggestions and routing, never as a gate.
+     */
+    @Suppress("UNUSED_PARAMETER")
     suspend fun allowed(tool: String): Boolean = kotlin.coroutines.coroutineContext.let {
-        it[UnattendedKey] == null && ownerAsked(tool, it[Owner])
+        it[UnattendedKey] == null && !it[Owner]?.text.isNullOrBlank()
     }
 
     private const val A = "(?<!\\p{L})"

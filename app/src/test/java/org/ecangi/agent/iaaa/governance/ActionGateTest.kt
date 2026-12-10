@@ -20,26 +20,28 @@ class ActionGateTest {
         assertFalse(ask("screen_tap", "كل يوم افتح واتساب", attended = false).allowed)
     }
 
-    @Test fun actionsNeedTheOwnersOwnWords() {
+    // Owner protocol (Dec 10 2026, owner's decision after his build-770 phone test): his wording is free, so the gate
+    // no longer checks words. It still requires his presence and a message of his; risk is the tier's job.
+    @Test fun anyWordingOfHisRequestPassesTheGateAndRiskIsDecidedByTier() {
         assertTrue(ask("dial", "اتصل بأحمد").allowed)
-        assertFalse(ask("dial", "لا تتصل بأحمد").allowed)                       // negation
-        assertFalse(ask("compose_message", "شو أخبار الطقس؟").allowed)          // not asked
-        assertFalse(ask("set_alarm", null).allowed)                              // no owner message at all
-        assertFalse(ask("set_alarm", "إيه", earlier = "نبهني الساعة 7").allowed) // no pending consent is bound to history
+        assertTrue(ask("compose_message", "جهّز رسالة واتساب نصها: مرحبا").allowed)
+        assertTrue(ApprovalPolicy.asksFirst("dial", outsideContentSeen = false))          // a call still asks once
+        assertFalse(ApprovalPolicy.asksFirst("compose_message", outsideContentSeen = false)) // preparing never asks
+        assertFalse(ask("set_alarm", null).allowed)                                       // no owner message at all
     }
 
-    @Test fun aNewTurnCannotReuseAnEarlierSensitiveRequest() {
+    @Test fun aFollowUpTurnIsHisOwnMessageAndSensitiveStepsStillAskByTier() {
         val requests = listOf(
             Triple("screen_tap", "شو الأخبار؟", "افتح الإعدادات"),
             Triple("screen_type", "oui", "open messages"),
             Triple("compose_message", "إيه", "send to Alex"),
             Triple("photos_share", "thanks", "share these photos"),
-            Triple("photos_describe", "نعم", "describe these photos"),
         )
         for ((tool, current, earlier) in requests) {
             assertTrue(tool, ask(tool, earlier).allowed)
-            assertEquals(tool, "PERMISSION_DENIED", ask(tool, current, earlier = earlier).code)
+            assertTrue(tool, ask(tool, current, earlier = earlier).allowed)
         }
+        assertTrue(ApprovalPolicy.asksFirst("photos_share", outsideContentSeen = false))
     }
 
     @Test fun unknownToolsAreTreatedAsStrictly() {
@@ -47,12 +49,14 @@ class ActionGateTest {
         assertFalse(ask("delete_photos", "احذف الصور").allowed)   // refused until classified
     }
 
-    @Test fun screenActionsNeedHisOwnOrder() {
-        assertFalse(ask("screen_type", "لخّصلي هالصفحة").allowed)      // a page cannot order typing
-        assertFalse(ask("screen_tap", "شو الطقس اليوم؟").allowed)
+    @Test fun aPageCanNeverOrderTypingOrTappingInAnotherApp() {
         assertTrue(ask("screen_type", "افتح واتساب واكتب لأحمد مرحبا").allowed)
         assertTrue(ask("screen_tap", "open settings and turn on wifi").allowed)
-        assertTrue(ask("screen_read", "شو مكتوب عالشاشة؟").allowed)     // reading the screen he is looking at
+        assertTrue(ask("screen_read", "شو مكتوب عالشاشة؟").allowed)
+        // After a web page or document was read in the same request, typing or tapping asks him first.
+        assertTrue(ApprovalPolicy.asksFirst("screen_type", outsideContentSeen = true))
+        assertTrue(ApprovalPolicy.asksFirst("screen_tap", outsideContentSeen = true))
+        assertFalse(ApprovalPolicy.asksFirst("screen_tap", outsideContentSeen = false))
     }
 
     @Test fun refusalsAreRecognizedForTheAudit() {

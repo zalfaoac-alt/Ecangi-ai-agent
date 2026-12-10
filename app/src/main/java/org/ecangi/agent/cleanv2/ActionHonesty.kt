@@ -111,7 +111,11 @@ object ActionHonesty {
     }
 
     private fun line(i: Item, lang: String): String = when (i.status) {
-        Status.FAILED -> if (i.reason == "APPROVAL_PREVIEW_TOO_LARGE") when (lang) {
+        Status.FAILED -> if (i.reason.contains(org.ecangi.agent.iaaa.governance.ApprovalPolicy.DENIED_BY_OWNER)) when (lang) {
+            "ar" -> "✋ رفضتَ «${i.tool}»، فلم يُنفَّذ شيء."
+            "fr" -> "✋ Vous avez refusé « ${i.tool} » : rien n'a été fait."
+            else -> "✋ You declined «${i.tool}», so nothing was done."
+        } else if (i.reason == "APPROVAL_PREVIEW_TOO_LARGE") when (lang) {
             "ar" -> "✗ لم يُنفَّذ الإجراء: المعاينة الكاملة تتجاوز حدّ العرض الآمن. اطلب محتوى أقصر أو نطاقاً أضيق."
             "fr" -> "✗ Action non exécutée : l’aperçu complet dépasse la limite. Demandez un contenu plus court ou un périmètre plus restreint."
             else -> "✗ Action not executed: the full preview is too large. Request shorter content or a narrower scope."
