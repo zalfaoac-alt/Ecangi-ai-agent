@@ -101,7 +101,7 @@ object ChatTurn {
         val clock = ClockNativeTool()
         val individual = listOf(arithmetic, web, readWeb, org.ecangi.agent.iaaa.cognitive.DeepThinking.Tool())
         val tools = if (temporary) (individual + clock).filter { TemporaryChat.permitsTool(it.definition.name) }
-            else individual + listOf(ReadFileNativeTool(context), SaveToFileNativeTool(context), RememberNativeTool(memory),
+            else individual + listOf(ReadFileNativeTool(context), SaveToFileNativeTool(context), RememberNativeTool(memory), org.ecangi.agent.iaaa.cognitive.PersonalGraph.Tool(context, memory),
                 RecallNativeTool(memory, retrieve = { q -> org.ecangi.agent.iaaa.deepmemory.MemorySearch.retrieve(context, memory, q) }), ForgetNativeTool(memory), FilePickerHelper.documentTool(context), clock)
         val registry = if (temporary) null else ModuleRegistry.forApp(context)
         val base = DeepAnalysis.systemFor(question, systemMessages(
@@ -110,7 +110,7 @@ object ChatTurn {
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id))
         val system = if (temporary) org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, emptyList(), base)
             else org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context),
-                org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base))
+                org.ecangi.agent.iaaa.cognitive.Situation.attach(context, org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base)))
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
         // A new request never lifts the owner's Stop: only «فعّل الخدمة» or a long press on ▶ does (EnableService).
@@ -128,7 +128,7 @@ object ChatTurn {
             provider,
             tools,
             mapOf(
-                arithmetic.definition.name to ToolPermission.READ_ONLY, org.ecangi.agent.iaaa.cognitive.DeepThinking.NAME to ToolPermission.READ_ONLY,
+                arithmetic.definition.name to ToolPermission.READ_ONLY, org.ecangi.agent.iaaa.cognitive.DeepThinking.NAME to ToolPermission.READ_ONLY, "connect_dots" to ToolPermission.READ_ONLY,
                 web.definition.name to ToolPermission.READ_ONLY,
                 "read_saved_file" to ToolPermission.READ_ONLY,
                 "save_to_file" to ToolPermission.APPROVAL_REQUIRED,

@@ -36,4 +36,12 @@ class RememberOwnWordsTest {
         assertEquals("لوني المفضل أزرق", m.recall("color").single().value)
         assertEquals("123", m.recall("plate").single().value)
     }
+
+    /** Brain layer 2: the names a fact links are kept with it, so connect_dots can follow them. */
+    @Test fun theNamesAFactIsAboutAreKeptWithIt() = runBlocking {
+        val m = memory()
+        RememberNativeTool(m).execute(JSONObject().put("key", "brother").put("value", "Sami works at Acme")
+            .put("about", org.json.JSONArray().put("Sami").put("Acme").put("Sami").put(" ")))
+        assertTrue(m.recall("brother").single().value.endsWith("[about: Sami; Acme]"))
+    }
 }

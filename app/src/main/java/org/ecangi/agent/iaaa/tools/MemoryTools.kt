@@ -22,6 +22,9 @@ class RememberNativeTool(private val memory: SovereignMemory) : NativeTool {
             put("properties", JSONObject().apply {
                 put("key", JSONObject().put("type", "string").put("description", "Short label"))
                 put("value", JSONObject().put("type", "string").put("description", "Content to remember"))
+                // Brain layer 2: the names this fact links (people, projects, places, organisations), for connect_dots.
+                put("about", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string"))
+                    .put("description", "People, projects, places or organisations this fact is about"))
             })
             put("required", JSONArray().put("key").put("value"))
         }
@@ -35,7 +38,10 @@ class RememberNativeTool(private val memory: SovereignMemory) : NativeTool {
         // P5 / audit CLAUDE-AUD-05: no dialog any more, so the owner's own sentence is kept with the fact; a paraphrase
         // that changed his meaning stays visible and correctable, and recall shows what he actually said.
         val said = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text?.trim().orEmpty().take(300)
+        val about = arguments.optJSONArray("about")?.let { a -> (0 until a.length()).map { a.optString(it).trim().take(60) } }
+            .orEmpty().filter { it.length >= 2 }.distinct().take(8)
         val value = arguments.optString("value", "").let { v -> if (said.isEmpty() || v.contains(said)) v else "$v\n[owner said: «$said»]" }
+            .let { v -> if (about.isEmpty()) v else v + "\n[about: " + about.joinToString("; ") + "]" }
         if (SovereignMemory.holdsSecret(SovereignMemory.Entry("", key, value)))
             return errorJson("not saved: it looks like a password, key, token or card number, which is never kept in memory")
         val entry = memory.remember(key, value)
