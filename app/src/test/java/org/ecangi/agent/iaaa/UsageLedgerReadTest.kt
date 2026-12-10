@@ -33,4 +33,12 @@ class UsageLedgerReadTest {
         val m = UsageLedger(f).measuredDay(today, ZoneOffset.UTC)
         assertTrue(m.complete); assertEquals(2L, m.day!!.calls)
     }
+
+    @Test fun theHealthReportShowsTheCachedShareOfInput() {
+        val f = File(tmp.root, "usage.json")
+        UsageLedger(f).add(today, UsageLedger.Day(3, 9000, 6000, 300))
+        val v = Resources.usage { UsageLedger(f).day(today) }
+        assertEquals(6000L, v.single { it.name == "cached input tokens today" }.value)
+        assertEquals(9000L, v.single { it.name == "input tokens today" }.value)
+    }
 }
