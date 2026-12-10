@@ -11,7 +11,7 @@ class SavedOutputNameTest {
     @Test fun leafNamesRejectPathsHiddenControlsInvalidExtensionsAndExcessBytes() {
         listOf("", ".hidden.txt", "../private.txt", "dir/report.pdf", "dir\\report.txt",
             "تقرير\u202E.pdf", "a\u0000.txt", "a\u200D.txt", "bad..name.txt", "a .pdf",
-            "report.exe", "report.pdf.txt.exe", "界".repeat(80) + ".txt",
+            "report.exe", "report.pdf.txt.exe", "𠀀".repeat(64) + ".txt",
             "a".repeat(81) + ".pdf").forEach { assertFalse(it, SavedOutputName.isValid(it)) }
         assertTrue(SavedOutputName.isValid("a".repeat(80) + ".pdf"))
     }
