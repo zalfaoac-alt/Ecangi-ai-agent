@@ -316,4 +316,16 @@ class C3AuthorityTest {
         val rendered = org.ecangi.agent.iaaa.cognitive.TurnBrief.render(org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", all))
         assertTrue(rendered, rendered.contains("possibly also") && rendered.contains("أنا ساكن بصيدا") && rendered.contains("Do not choose one yourself"))
     }
+
+    /** Owner's phone test, Dec 11 2026: «ما هو لوني المفضل؟» must not bring up a model guess beside his own words. */
+    @Test fun aModelGuessIsNotOfferedBesideTheOwnersOwnAnswer() {
+        val owner = fact("a1", "favourite colour blue")
+        val guess = fact("g1", "no specific favourite colour", FactStore.Status.PROVISIONAL, source = "model")
+        val (o, text) = DeepMemory.compose("favourite colour", listOf(owner, guess), emptyList(), null, emptyList(), null, ok)
+        assertEquals(Outcome.FOUND, o)
+        assertTrue(text, text.contains("favourite colour blue"))
+        assertFalse(text, text.contains("no specific favourite colour"))
+        // Alone, a guess is still shown, as unverified.
+        assertEquals(Outcome.UNVERIFIED, DeepMemory.compose("favourite colour", listOf(guess), emptyList(), null, emptyList(), null, ok).first)
+    }
 }

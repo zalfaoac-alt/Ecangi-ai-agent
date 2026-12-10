@@ -207,6 +207,9 @@ object DeepMemory {
         // C4-AUD-06: restricted partners are not shown (their conflict still marks the visible record, see line()).
         relevant.toList().forEach { f -> relevant += res.partners(f).filter { it.id in open } }
         core.forEach { f -> relevant += res.partners(f).filter { it.id in open } }
+        // Owner's rule (Dec 11 2026): once his own confirmed words answer, a model guess is not offered beside them.
+        if ((core + relevant).any { it.status == FactStore.Status.CONFIRMED })
+            relevant.removeAll { it.status == FactStore.Status.PROVISIONAL && it.source == "model" }
         fun line(f: FactStore.Fact) = KnowledgeAuthority.line(f, f.id in conflictIds, f.id in res.possible, replaced[f.id])
         val profile = core.map(::line)
         val lines = relevant.distinctBy { it.id }.filter { r -> core.none { it.id == r.id } }.map(::line)

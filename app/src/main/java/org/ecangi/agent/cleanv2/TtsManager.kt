@@ -16,6 +16,8 @@ import java.util.Locale
  */
 class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     companion object {
+        /** True while Eagle's voice is audible: the voice orb pulses with it (owner's test, Dec 11 2026). */
+        val voicePlaying = kotlinx.coroutines.flow.MutableStateFlow(false)
         /** Pure: the longest a piece may take before it is treated as stuck (speech ~15 characters/second, ×2 + 4 s). */
         fun deadline(text: String): Long = 4_000L + text.length * 1000L * 2 / 15
     }
@@ -50,6 +52,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         val listener = tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String) { main.post {
                 if (!closed && !outputMuted.value && !paused && state.activeId == turn && utteranceId == current()) {
+                    voicePlaying.value = true
                     val callback = started; started = null; callback?.invoke()
                 }
             } }
@@ -96,7 +99,8 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         if (paused || index >= queue.size) { if (!paused) end(failures > 0 && failures == queue.size); return }
         val p = queue[index]
         voiceFor(p.lang)
-        main.removeCallbacks(watchdog); main.postDelayed(watchdog, deadline(p.text))
+        tts.setSpeechRate(VoiceSpeed.rate(app))
+        main.removeCallbacks(watchdog); main.postDelayed(watchdog, deadline(p.text) * 13 / 10)
         if (tts.speak(p.text, TextToSpeech.QUEUE_FLUSH, null, current()) == TextToSpeech.ERROR) pieceEnded(current(), failed = true)
     }
 
@@ -109,7 +113,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     }
 
     private fun end(failed: Boolean) {
-        main.removeCallbacks(watchdog)
+        main.removeCallbacks(watchdog); voicePlaying.value = false
         if (state.finish(turn)) {
             val c = completion; completion = null; started = null; queue = emptyList()
             c?.invoke(failed)
@@ -117,11 +121,11 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     }
 
     /** Pause keeps the place in the answer; resume continues from the piece that was playing. */
-    fun pause() { if (state.activeId == turn && !paused) { paused = true; main.removeCallbacks(watchdog); tts.stop() } }
+    fun pause() { if (state.activeId == turn && !paused) { paused = true; voicePlaying.value = false; main.removeCallbacks(watchdog); tts.stop() } }
     fun resume() { if (paused && state.activeId == turn) { paused = false; retried = false; play() } }
 
     fun stop() {
-        main.removeCallbacks(watchdog); paused = false
+        main.removeCallbacks(watchdog); paused = false; voicePlaying.value = false
         state.stop(); started = null; queue = emptyList()
         val callback = completion
         completion = null

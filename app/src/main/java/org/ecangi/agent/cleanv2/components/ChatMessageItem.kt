@@ -138,7 +138,7 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                         style = MaterialTheme.typography.labelSmall)
                     TextButton(onClick = onRetry) { Text(SendPlan.retryLabel(message.content)) }
                 }
-                if (shouldShowTimestamp(showTimestamp)) Text(time,
+                if (shouldShowTimestamp(showTimestamp)) Text(time, maxLines = 1, softWrap = false,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
@@ -212,7 +212,7 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                 if (onRegenerate != null) IconButton(onClick = onRegenerate, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.Refresh, "Answer again", Modifier.size(18.dp))
                 }
-                if (shouldShowTimestamp(showTimestamp)) Text(time,
+                if (shouldShowTimestamp(showTimestamp)) Text(time, maxLines = 1, softWrap = false,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

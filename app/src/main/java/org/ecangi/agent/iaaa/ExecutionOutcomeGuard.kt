@@ -121,7 +121,10 @@ internal object ExecutionOutcomeGuard {
     /** Owner's rule (Dec 10 2026): short plain lines, no technical status block, no unchecked text after a failure. */
     private fun clock(reminder: ScheduleReceipt.RecordedReminder): String {
         val t = reminder.time
-        return if ('T' in t) t.substringAfter('T').take(5) + " (" + t.substringBefore('T') + ")" else t
+        if ('T' !in t) return t
+        val today = runCatching { java.time.LocalDate.now(java.time.ZoneId.of(reminder.zone)).toString() }.getOrNull()
+        // The date is shown only when the reminder is not for today (owner's test, Dec 11 2026).
+        return t.substringAfter('T').take(5) + if (t.substringBefore('T') == today) "" else " (" + t.substringBefore('T') + ")"
     }
 
     private fun phoneLine(tool: String, seen: Boolean, target: String, l: (String, String, String) -> String): String = when (tool) {

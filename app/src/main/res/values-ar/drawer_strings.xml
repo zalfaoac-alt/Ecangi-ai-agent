@@ -16,4 +16,5 @@
     <string name="chat_input_hint">اكتب لإيجل…</string>
     <string name="chat_thinking">يفكّر…</string>
     <string name="chat_disclaimer">قد يخطئ إيجل. تحقّق من المعلومات المهمة.</string>
+    <string name="drawer_voice_speed">سرعة الصوت</string>
 </resources>

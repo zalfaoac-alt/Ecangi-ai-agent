@@ -52,9 +52,10 @@ internal fun orbMode(listening: Boolean, speaking: Boolean): OrbMode = when {
  */
 @Composable
 fun VoiceOrb(listening: Boolean, speaking: Boolean) {
-    val mode = orbMode(listening, speaking)
-    if (mode == OrbMode.IDLE) return
+    val eagleVoice by org.ecangi.agent.cleanv2.TtsManager.voicePlaying.collectAsState()
     val mic by VoiceLevel.level.collectAsState()
+    val mode = orbMode(listening, speaking || eagleVoice)
+    if (mode == OrbMode.IDLE) return
     val wave = rememberInfiniteTransition(label = "orb")
     val phase by wave.animateFloat(0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse), label = "phase")
     // Eagle's speech has no level from Android's voice engine: a steady speaking rhythm stands in for it.

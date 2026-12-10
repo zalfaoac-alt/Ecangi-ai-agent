@@ -130,6 +130,21 @@ class ExecutionOutcomeGuardTest {
         assertFalse(display.contains("17:16"))
     }
 
+    /** Owner's test, Dec 11 2026: a reminder for today shows the minute only, without the date. */
+    @Test fun aReminderForTodayShowsOnlyTheMinute() {
+        val today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Beirut")).toString()
+        val receipt = JSONObject().put("receipt", "schedule-local-state-v1").put("operation", "remind_at")
+            .put("id", "fixture-today").put("enabled", true).put("daily", false)
+            .put("time", "${today}T23:58").put("days", "")
+            .put("instruction_hash", FileWriteProof.digest("Water".toByteArray(Charsets.UTF_8)))
+            .put("delivery_verified", false).put("requested_in_minutes", 2)
+            .put("device_time", "${today}T23:56+02:00[Asia/Beirut]")
+        val record = ToolExecutionRecord("reminder", "remind_at", true, receipt.toString())
+        val raw = JSONObject(envelope("تم.")).put("claimed_actions", JSONArray().put("remind_at")).toString()
+        val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2), listOf(record), listOf(record), "ذكرني", true)
+        assertEquals("⏰ سجّلت التذكير الساعة 23:58.", visible(result))
+    }
+
     /** P1 reopening: flags alone do not prove a document was created or reopened. */
     @Test fun documentWithoutUsableProofShowsOneUnconfirmedStatusAboveOriginalAnswerAndMatchesWorkspace() = runBlocking {
         val claim = "أُنشئ مستند Word باسم ملاحظات.docx وتحقّقتُ من صحته وحُفظ."

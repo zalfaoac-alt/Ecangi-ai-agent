@@ -16,4 +16,5 @@
     <string name="chat_input_hint">Écrire à Eagle…</string>
     <string name="chat_thinking">Réflexion…</string>
     <string name="chat_disclaimer">Eagle peut se tromper. Vérifiez les informations importantes.</string>
+    <string name="drawer_voice_speed">Vitesse de la voix</string>
 </resources>

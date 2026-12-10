@@ -164,7 +164,22 @@ object ActionHonesty {
     /** Files saved by this reply travel with it, so the chat shows them as cards inside the reply. */
     internal fun withOutputs(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>): ChatTurn.Reply {
         val files = ExecutionOutcomeGuard.savedFiles(records)
-        return if (files.isEmpty()) reply else reply.copy(message = reply.message.copy(outputs = files))
+        val acted = ExecutionOutcomeGuard.assess(records).isNotEmpty()
+        val m = reply.message
+        // Owner's test (Dec 11 2026): no record ids in the text, and an action reply carries no "general answer" label.
+        val tidy = m.copy(content = withoutIds(m.content), outputs = files.ifEmpty { m.outputs },
+            unverifiedLabel = if (acted) null else m.unverifiedLabel)
+        return if (tidy == m) reply else reply.copy(message = tidy)
+    }
+
+    private val UUID = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
+    /** Pure: removes internal record ids (and the bracket that only held one) from text meant for the owner. */
+    fun withoutIds(text: String): String {
+        if (!UUID.containsMatchIn(text)) return text
+        return text.replace(Regex("\\s*[(（\\[][^()（）\\[\\]\\n]*?" + UUID.pattern + "[^()（）\\[\\]\\n]*?[)）\\]]"), "")
+            .replace(Regex("\\s*(fact:)?" + UUID.pattern), "")
+            .replace(Regex(" +([.،,؛])"), "$1")
     }
 
     private fun guard(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply {

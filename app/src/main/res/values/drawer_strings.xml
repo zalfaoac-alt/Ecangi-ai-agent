@@ -16,4 +16,5 @@
     <string name="chat_input_hint">Message Eagle...</string>
     <string name="chat_thinking">Thinking...</string>
     <string name="chat_disclaimer">Eagle can make mistakes. Check important info.</string>
+    <string name="drawer_voice_speed">Voice speed</string>
 </resources>

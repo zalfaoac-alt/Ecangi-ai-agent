@@ -25,4 +25,18 @@ class OutputsInReplyTest {
         val back = ChatHistoryManager.deserialize(ChatHistoryManager.serialize(listOf(ChatSession("s", "t", listOf(msg), 1L))))
         assertEquals(listOf("ملاحظاتي.pdf", "plan.docx"), back.single().messages.single().outputs)
     }
+
+    /** Owner's phone test, Dec 11 2026: record ids leaked into the answer. */
+    @Test fun recordIdsNeverReachTheOwner() {
+        val leaked = "لونك المفضّل هو الأزرق (المعرّف: 0256957f-58e6-4e42-8f50-1d69f801ad3e). وسجل آخر fact:60e7cb9c-d5c1-4470-911f-d1b267a4487a هنا."
+        val clean = ActionHonesty.withoutIds(leaked)
+        assertEquals("لونك المفضّل هو الأزرق. وسجل آخر هنا.", clean)
+        assertEquals("بلا معرّفات.", ActionHonesty.withoutIds("بلا معرّفات."))
+    }
+
+    @Test fun anActionReplyCarriesNoGeneralAnswerLabel() {
+        val reply = ChatTurn.Reply(ChatMessage("assistant", "تم.", unverifiedLabel = "إجابة عامة"), null, null)
+        assertEquals(null, ActionHonesty.withOutputs(reply, listOf(saved("a.docx"))).message.unverifiedLabel)
+        assertEquals("إجابة عامة", ActionHonesty.withOutputs(reply, emptyList()).message.unverifiedLabel)
+    }
 }
