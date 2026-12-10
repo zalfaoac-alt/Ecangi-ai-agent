@@ -46,6 +46,11 @@ class ScheduleTools(private val context: Context) {
             var registration: ScheduledWorker.AlarmRegistration? = null
             ScheduleReceipt.recordReminder(s, requested, text) { registration = ScheduledWorker.plan(context, it) }.apply {
                 registration?.let { put("alarm_registration", it.name.lowercase(java.util.Locale.ROOT)) }
+                val stored = s.get(optString("id"))
+                stored?.let {
+                    put("registration_detail", it.registrationDetail)
+                    put("notification_state_at_registration", it.notificationStateAtRegistration)
+                }
                 if (registration == ScheduledWorker.AlarmRegistration.INEXACT)
                     put("warning", "Exact alarm access is unavailable. The saved target minute is ${requested.at}; Android may deliver it late. Check Alarms & reminders special access.")
             }.toString()
@@ -61,7 +66,7 @@ class ScheduleTools(private val context: Context) {
             val e = s.add(true, time.toString(), instruction, days)
             ScheduleReceipt.persisted("schedule_daily", s, e) { ScheduledWorker.plan(context, it) }.toString()
         },
-        tool("list_schedules", false, "List the owner's reminders and daily tasks (with the last result of each daily task).",
+        tool("list_schedules", false, "List the owner's reminders and daily tasks, including registration, alarm reception, delivery path and last result. Blank evidence fields mean unknown. A notification post request is not proof the owner saw it.",
             """{"type":"object","properties":{}}""") { _ ->
             JSONObject().put("schedules", JSONArray().apply { store.all().forEach { put(ScheduleStore.encode(it).apply { put("lastResult", optString("lastResult").take(300)) }) } }).toString()
         },

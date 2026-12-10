@@ -60,10 +60,12 @@ internal object ScheduleReceipt {
             requested.inMinutes?.let { put("requested_in_minutes", it) }
         }
         registrationFailure?.let { failure ->
-            store.update(entry.id) { it.copy(lastStatus = "registration_failed") }
-            val reason = "Reminder saved locally for " + entry.time + " but Android alarm registration failed (" +
+            val detail = "ALARM_REGISTRATION_FAILED:" + failure.javaClass.simpleName
+            store.update(entry.id) { it.copy(lastStatus = "registration_failed", alarmRegistration = "failed",
+                alarmRegisteredAt = java.time.Instant.now().toString(), registrationDetail = detail) }
+            val reason = "Reminder saved locally for " + entry.time + " but Android alarm registration could not be confirmed (" +
                 failure.javaClass.simpleName + "). It may be recovered on reopening; do not create a duplicate."
-            receipt.put("status", "error").put("reason", reason)
+            receipt.put("status", "error").put("reason", reason).put("registration_detail", detail)
                 .put("error", JSONObject().put("code", "ALARM_REGISTRATION_FAILED").put("message", reason))
         }
         return receipt

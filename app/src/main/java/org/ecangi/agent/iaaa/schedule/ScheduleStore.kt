@@ -21,7 +21,15 @@ class ScheduleStore(private val file: File) {
                      /** ok · not_shown · skipped_stopped · retrying · failed — what really happened at the last run. */
                      val lastStatus: String = "",
                      /** One retry 15 minutes after a failed daily run (no network, model error). */
-                     val retryAt: String = "")
+                     val retryAt: String = "",
+                     // Optional diagnostic evidence. Legacy entries have no evidence, never an inferred outcome.
+                     val alarmRegistration: String = "",
+                     /** UTC time of the latest registration attempt, including failures. */
+                     val alarmRegisteredAt: String = "",
+                     val registrationDetail: String = "",
+                     val alarmReceivedAt: String = "",
+                     val deliveryPath: String = "",
+                     val notificationStateAtRegistration: String = "")
 
     companion object {
         private val LOCK = Any()
@@ -55,10 +63,15 @@ class ScheduleStore(private val file: File) {
         fun encode(e: Entry): JSONObject = JSONObject().put("id", e.id).put("daily", e.daily).put("time", e.time).put("text", e.text)
             .put("enabled", e.enabled).put("lastRun", e.lastRun).put("lastResult", e.lastResult).put("missed", e.missed)
             .put("days", e.days).put("lastStatus", e.lastStatus).put("retryAt", e.retryAt)
+            .put("alarmRegistration", e.alarmRegistration).put("alarmRegisteredAt", e.alarmRegisteredAt)
+            .put("registrationDetail", e.registrationDetail).put("alarmReceivedAt", e.alarmReceivedAt)
+            .put("deliveryPath", e.deliveryPath).put("notificationStateAtRegistration", e.notificationStateAtRegistration)
 
         fun decode(o: JSONObject) = Entry(o.getString("id"), o.optBoolean("daily"), o.optString("time"), o.optString("text"),
             o.optBoolean("enabled", true), o.optString("lastRun"), o.optString("lastResult"), o.optBoolean("missed"),
-            o.optString("days"), o.optString("lastStatus"), o.optString("retryAt"))
+            o.optString("days"), o.optString("lastStatus"), o.optString("retryAt"),
+            o.optString("alarmRegistration"), o.optString("alarmRegisteredAt"), o.optString("registrationDetail"),
+            o.optString("alarmReceivedAt"), o.optString("deliveryPath"), o.optString("notificationStateAtRegistration"))
     }
 
     fun all(): List<Entry> = synchronized(LOCK) { read() }
