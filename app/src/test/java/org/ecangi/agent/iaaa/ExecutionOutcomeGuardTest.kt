@@ -195,4 +195,37 @@ class ExecutionOutcomeGuardTest {
             assertFalse(display.contains(tool))
         }
     }
+
+    @Test fun structuredDocumentClaimWithoutDispatchIsReportedWithoutKeywordInference() = runBlocking {
+        val prompt = "ملاحظاتي اليوم"
+        val claim = "أُنشئ مستند Word باسم ملاحظات.docx."
+        val raw = JSONObject(envelope(claim)).put("claimed_actions", JSONArray().put("create_document")).toString()
+        val result = NativeToolOrchestrator(Script(emptyList(), raw), emptyList(), emptyMap(),
+            allowModules = false).run(prompt, envelopeMode = true)
+        assertTrue(result.toolResults.isEmpty())
+        val display = visible(result)
+        assertEquals("حالة التنفيذ: لم يُنفَّذ أي إجراء.", display.lineSequence().first())
+        assertEquals(1, display.lineSequence().count { it == "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):" })
+        assertTrue(display.endsWith(claim))
+    }
+
+    @Test fun structuredEmptyClaimsDoNotInventAMissingActionFromOwnerWords() {
+        val prose = "هذه طريقة إنشاء المستند."
+        val raw = JSONObject(envelope(prose)).put("claimed_actions", JSONArray()).toString()
+        val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, emptyList(), 1),
+            emptyList(), emptyList(), question, true)
+        assertEquals(prose, visible(result))
+    }
+
+    @Test fun malformedClaimFieldCannotHideUnconfirmedExecution() {
+        val claim = "جهّزت لك الرسالة."
+        val raw = JSONObject(envelope(claim)).put("claimed_actions", "compose_message").toString()
+        val record = ToolExecutionRecord("msg", "compose_message", true, """{"opened":"WhatsApp"}""")
+        val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 1),
+            listOf(record), listOf(record), "جهّز رسالة واتساب", true)
+        val display = visible(result)
+        assertEquals("حالة التنفيذ: نُفّذ دون إثبات.", display.lineSequence().first())
+        assertEquals(1, display.lineSequence().count { it == "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):" })
+        assertTrue(display.endsWith(claim))
+    }
 }
