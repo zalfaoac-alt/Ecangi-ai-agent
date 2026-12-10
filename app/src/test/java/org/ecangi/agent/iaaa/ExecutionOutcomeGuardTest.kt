@@ -127,4 +127,54 @@ class ExecutionOutcomeGuardTest {
             display.lineSequence().drop(1).first())
         assertFalse(display.contains("17:16"))
     }
+
+    /** P1 reopening: flags alone do not prove a document was created or reopened. */
+    @Test fun documentWithoutUsableProofShowsOneUnconfirmedStatusAboveOriginalAnswerAndMatchesWorkspace() = runBlocking {
+        val claim = "أُنشئ مستند Word باسم ملاحظات.docx وتحقّقتُ من صحته وحُفظ."
+        val prompt = "أنشئ مستند Word باسم ملاحظات"
+        val args = JSONObject("""{"format":"docx","title":"ملاحظات","content":{"blocks":[{"type":"paragraph","text":"Test"}]}}""")
+        val tool = object : NativeTool {
+            override val definition = ToolDefinition("create_document", "Create a document", JSONObject())
+            override suspend fun execute(arguments: JSONObject): String = """{"saved":true,"verified":true}"""
+        }
+        val approval = object : ToolAuthorization {
+            override suspend fun approved(call: NativeToolCall, arguments: JSONObject) = true
+        }
+        val journal = org.ecangi.agent.iaaa.live.LiveExecutionJournal("p1-doc-fixture")
+        val result = kotlinx.coroutines.withContext(journal) {
+            NativeToolOrchestrator(Script(listOf(NativeToolCall("doc1", "create_document", args.toString())), envelope(claim)),
+                listOf(tool), mapOf("create_document" to ToolPermission.APPROVAL_REQUIRED), approval, allowModules = false)
+                .run(prompt, envelopeMode = true)
+        }
+        val event = journal.events.value.single()
+        assertEquals(org.ecangi.agent.iaaa.live.LivePhase.UNVERIFIED, event.phase)
+        assertEquals(org.ecangi.agent.iaaa.live.LiveReason.RECEIPT_MISSING, event.reason)
+        val display = org.ecangi.agent.cleanv2.ChatTurn.reply(result, AnswerSourceFlow(), { it }, prompt).message.content
+        assertEquals("حالة التنفيذ: غير مؤكدة.", display.lineSequence().first())
+        assertEquals(1, display.lineSequence().count { it == "حالة التنفيذ: غير مؤكدة." })
+        assertEquals(1, display.lineSequence().count { it == "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):" })
+        assertTrue(display.endsWith(claim))
+        assertEquals(org.ecangi.agent.iaaa.execution.StepVerifier.Status.UNCONFIRMED,
+            ExecutionOutcomeGuard.assess(result.toolResults).single().status)
+    }
+
+    @Test fun executedWithoutIndependentProofKeepsModelProseOnlyBelowExplicitStatus() {
+        val claim = "جهّزت لك الرسالة."
+        val rec = ToolExecutionRecord("msg", "compose_message", true, """{"opened":"WhatsApp"}""")
+        val result = ExecutionOutcomeGuard.apply(AgentAnswer(envelope(claim), listOf(rec), 2),
+            listOf(rec), listOf(rec), "جهّز رسالة واتساب", true)
+        val display = visible(result)
+        assertEquals("حالة التنفيذ: نُفّذ دون إثبات.", display.lineSequence().first())
+        assertEquals(1, display.lineSequence().count { it == "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):" })
+        assertTrue(display.endsWith(claim))
+    }
+
+    @Test fun missingDocumentKeepsTheOriginalAnswerOnlyBelowTheNoExecutionStatus() = runBlocking {
+        val result = run(emptyList()) { error("No action may be dispatched") }
+        assertTrue(result.toolResults.isEmpty())
+        val display = visible(result)
+        assertEquals("حالة التنفيذ: لم يُنفَّذ أي إجراء.", display.lineSequence().first())
+        assertEquals(1, display.lineSequence().count { it == "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):" })
+        assertTrue(display.endsWith(successClaim))
+    }
 }

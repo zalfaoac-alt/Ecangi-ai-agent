@@ -74,4 +74,27 @@ class DocumentsModuleTest {
         assertFalse(ActionGate.decide(ActionGate.Request("create_document", asks.first(), "", false, false)).allowed)
         assertFalse(ActionGate.decide(ActionGate.Request("create_document", asks.first(), "", true, true)).allowed)
     }
+
+    /** Real local DOCX write with Arabic title: the produced receipt and live classifier must agree. */
+    @Test fun realArabicWordDocumentReturnsReopenedFileProofAcceptedByWorkspace() = runBlocking {
+        val args = JSONObject("""{"format":"docx","title":"ملاحظات","content":{"blocks":[{"type":"paragraph","text":"محتوى تجريبي مستقل"}]}}""")
+        val receipt = JSONObject(module().tools.single().execute(args))
+        assertTrue(receipt.toString(), receipt.getBoolean("saved"))
+        assertTrue(receipt.getBoolean("verified"))
+        val actual = java.io.File(tmp.root, receipt.getString("file"))
+        assertTrue(actual.isFile)
+        assertEquals("ملاحظات.docx", actual.name)
+        assertEquals(actual.length(), receipt.getLong("bytes"))
+        assertTrue(actual.length() > 0)
+        val checks = OfficeContentVerifier.verify(DocumentRequest.parse(args), actual)
+        assertTrue(checks.isNotEmpty())
+        val tool = org.ecangi.agent.iaaa.live.LiveTool.CREATE_DOCUMENT
+        val decision = org.ecangi.agent.iaaa.live.LiveToolReceipts.classify(tool, true,
+            org.ecangi.agent.iaaa.live.LiveToolReceipts.target(tool, args), true, receipt.toString())
+        assertEquals("A real independently reopened DOCX must not be reported as missing proof",
+            org.ecangi.agent.iaaa.live.LivePhase.VERIFIED, decision.phase)
+        assertEquals(actual.name, decision.evidence?.displayName)
+        assertEquals(actual.name, receipt.getString("filename"))
+        assertTrue(receipt.getBoolean("readBack"))
+    }
 }
