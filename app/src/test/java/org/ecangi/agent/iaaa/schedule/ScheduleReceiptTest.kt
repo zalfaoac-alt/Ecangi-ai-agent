@@ -107,4 +107,37 @@ class ScheduleReceiptTest {
         assertFalse(verified(receipt, JSONObject(args.toString()).put("when", "2026-12-10T17:04")))
         assertFalse(verified(receipt, JSONObject(args.toString()).put("in_minutes", "5")))
     }
+
+    @Test fun realRelativeReminderUsesDeviceMinuteAndRegistersExactlyThePersistedEntry() {
+        val store = ScheduleStore(File(tmp.root, "relative-real.json"))
+        val now = java.time.ZonedDateTime.parse("2026-12-10T23:58:34+02:00[Asia/Beirut]")
+        val args = JSONObject().put("in_minutes", 5).put("text", "Private reminder")
+        val requested = ScheduleReceipt.requestedReminder(args, now)!!
+        var registered = 0
+        val out = ScheduleReceipt.recordReminder(store, requested, args.getString("text")) {
+            assertEquals(it, store.get(it.id))
+            assertEquals("2026-12-11T00:03", it.time)
+            registered++
+        }
+        assertEquals(1, registered)
+        assertEquals("2026-12-11T00:03", out.getString("time"))
+        assertEquals("2026-12-10T23:58+02:00[Asia/Beirut]", out.getString("device_time"))
+        assertEquals(5, out.getInt("requested_in_minutes"))
+        assertFalse(out.getBoolean("delivery_verified"))
+        assertTrue(StepVerifier.verify("remind_at", true, out.toString(), args).verified)
+        assertEquals("Asia/Beirut", ScheduleReceipt.recordedReminder(out)?.zone)
+    }
+
+    @Test fun invalidOrUnrepresentableReminderArgumentsAreRejectedBeforePersistence() {
+        val now = java.time.ZonedDateTime.parse("2026-12-10T16:59:23+02:00[Asia/Beirut]")
+        fun request(a: JSONObject) = ScheduleReceipt.requestedReminder(a, now)
+        assertNull(request(JSONObject()))
+        for (v in listOf(0, -1, "5", 1.5)) assertNull(request(JSONObject().put("in_minutes", v)))
+        assertNull(request(JSONObject().put("when", "2026-12-10T17:04").put("in_minutes", 5)))
+        assertNull(request(JSONObject().put("when", "2026-12-10T16:59")))
+        assertEquals("2026-12-10T17:04", request(JSONObject().put("when", "2026-12-10T17:04"))?.at.toString())
+        // Current worker resolves a repeated local minute with the earlier offset; do not pretend it can store the later one.
+        val overlap = java.time.ZonedDateTime.parse("2026-11-01T01:58-04:00[America/New_York]")
+        assertNull(ScheduleReceipt.requestedReminder(JSONObject().put("in_minutes", 5), overlap))
+    }
 }

@@ -737,7 +737,10 @@ class IAAACoreTest {
         assertTrue(result.toolResults.single().success)
         assertEquals(final, result.text)
         val retry = provider.observed[1]
-        assertEquals(previous, retry.getJSONObject(retry.length() - 4).getString("content"))
+        assertEquals(previous, retry.getJSONObject(retry.length() - 5).getString("content"))
+        val deviceTime = retry.getJSONObject(retry.length() - 4)
+        assertEquals("system", deviceTime.getString("role"))
+        java.time.ZonedDateTime.parse(deviceTime.getString("content").removePrefix("Current device time: "))
         assertEquals(question, retry.getJSONObject(retry.length() - 3).getString("content"))
         assertEquals(chat, retry.getJSONObject(retry.length() - 2).getString("content"))
         assertTrue(retry.getJSONObject(retry.length() - 1).getString("content").contains("requires research"))
@@ -825,17 +828,23 @@ class IAAACoreTest {
 
     /** Dynamic device time belongs at the end of context, never in the cached first system message. */
     @Test fun deviceMinuteIsSuppliedAfterHistoryWithoutChangingFirstSystemMessage() = runBlocking {
-        val stable = JSONArray().put(JSONObject().put("role", "system").put("content", "Stable system prefix"))
+        val zone = java.time.ZoneId.of("Asia/Beirut")
+        val before = java.time.ZonedDateTime.parse("2026-12-10T16:59:23+02:00[Asia/Beirut]")
+        val after = before.plusMinutes(1)
+        fun system(at: java.time.ZonedDateTime) = JSONArray().put(JSONObject().put("role", "system").put("content",
+            org.ecangi.agent.iaaa.cite.ChatPrompts.system("Fixture capabilities", at.toLocalDate().toString(), at.zone.id)))
+        val stable = system(before)
         val history = listOf("user" to "Earlier question", "assistant" to "Earlier answer")
         val prompt = "Hello"
         val provider = ScriptedProvider(listOf(ModelTurn("Acknowledged"), ModelTurn("Acknowledged")))
-        val runner = core(provider)
-        val before = java.time.ZonedDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
-        repeat(2) { runner.run(prompt, history, systemMessages = stable) }
-        val after = java.time.ZonedDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+        for (at in listOf(before, after)) {
+            NativeToolOrchestrator(provider, emptyList(), emptyMap(), allowModules = false,
+                deviceClock = java.time.Clock.fixed(at.toInstant(), zone)).run(prompt, history, systemMessages = system(at))
+        }
         assertEquals(2, provider.observed.size)
         assertEquals(provider.observed[0].getJSONObject(0).toString(), provider.observed[1].getJSONObject(0).toString())
-        for (messages in provider.observed) {
+        val expectedTimes = listOf("2026-12-10T16:59+02:00[Asia/Beirut]", "2026-12-10T17:00+02:00[Asia/Beirut]")
+        for ((index, messages) in provider.observed.withIndex()) {
             assertEquals(stable.getJSONObject(0).toString(), messages.getJSONObject(0).toString())
             assertEquals("Earlier question", messages.getJSONObject(1).getString("content"))
             assertEquals("Earlier answer", messages.getJSONObject(2).getString("content"))
@@ -848,8 +857,7 @@ class IAAACoreTest {
             assertEquals(0, value.second)
             assertEquals(0, value.nano)
             assertEquals(before.zone, value.zone)
-            assertFalse(value.isBefore(before))
-            assertFalse(value.isAfter(after))
+            assertEquals(java.time.ZonedDateTime.parse(expectedTimes[index]), value)
             assertEquals(prompt, messages.getJSONObject(4).getString("content"))
         }
     }

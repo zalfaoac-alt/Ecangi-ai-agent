@@ -3,6 +3,8 @@ package org.ecangi.agent.iaaa.schedule
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.time.LocalDateTime
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 /** Local read-back is not proof that Android will wake the device or deliver a notification. */
 internal object ScheduleReceipt {
@@ -14,6 +16,67 @@ internal object ScheduleReceipt {
             .put("enabled", written.enabled).put("daily", written.daily).put("time", written.time).put("days", written.days)
             .put("instruction_hash", digest(written.text)).put("delivery_verified", false)
             .put("note", "Local state read back. Android delivery has not been verified.")
+    }
+
+    data class ReminderTime(val at: LocalDateTime, val deviceMinute: ZonedDateTime, val inMinutes: Long?)
+    data class RecordedReminder(val time: String, val zone: String)
+
+    private fun positiveMinutes(value: Any?): Long? = when (value) {
+        is Int -> value.toLong().takeIf { it > 0 }
+        is Long -> value.takeIf { it > 0 }
+        else -> null
+    }
+
+    private fun minuteTime(value: Any?): LocalDateTime? = (value as? String)?.let {
+        runCatching { LocalDateTime.parse(it.trim()) }.getOrNull()?.takeIf { t -> t.second == 0 && t.nano == 0 }
+    }
+
+    /** Device-clock arithmetic. The existing worker stores local minutes; reject a minute that cannot
+     * round-trip to the same instant (a gap or the later occurrence of an overlapping DST minute). */
+    fun requestedReminder(args: JSONObject, now: ZonedDateTime): ReminderTime? {
+        if (args.has("when") == args.has("in_minutes")) return null
+        val minute = now.truncatedTo(ChronoUnit.MINUTES)
+        val duration = if (args.has("in_minutes")) positiveMinutes(args.opt("in_minutes")) ?: return null else null
+        return runCatching {
+            val target = if (duration != null) minute.plusMinutes(duration)
+                else (minuteTime(args.opt("when")) ?: return null).atZone(now.zone)
+            val local = target.toLocalDateTime()
+            if (duration == null && local != minuteTime(args.opt("when"))) return null
+            if (!target.isAfter(now) || local.atZone(now.zone).toInstant() != target.toInstant()) return null
+            target.toInstant().toEpochMilli()
+            ReminderTime(local, minute, duration)
+        }.getOrNull()
+    }
+
+    /** Persist and read back the exact computed minute before returning the native receipt. */
+    fun recordReminder(store: ScheduleStore, requested: ReminderTime, text: String,
+                       register: (ScheduleStore.Entry) -> Unit): JSONObject {
+        val entry = store.add(false, requested.at.toString(), text)
+        return persisted("remind_at", store, entry, register).put("device_time", requested.deviceMinute.toString()).apply {
+            requested.inMinutes?.let { put("requested_in_minutes", it) }
+        }
+    }
+
+    private fun deviceMinute(out: JSONObject): ZonedDateTime? =
+        (out.opt("device_time") as? String)?.let { value ->
+            runCatching { ZonedDateTime.parse(value) }.getOrNull()?.takeIf { it.second == 0 && it.nano == 0 && it.toString() == value }
+        }
+
+    /** Local read-back can be reported even when the dispatched arguments are no longer available.
+     * This is NOT a verdict that the owner's intended request or Android delivery was verified. */
+    fun recordedReminder(out: JSONObject?): RecordedReminder? {
+        if (out == null || !hasLocalState("remind_at", out) || out.opt("daily") != false || out.opt("days") != "" ||
+            out.has("error") || out.opt("ok") == false) return null
+        val at = minuteTime(out.opt("time")) ?: return null
+        val base = deviceMinute(out) ?: return null
+        val digest = out.opt("instruction_hash") as? String ?: return null
+        if (digest.length != 64 || digest.any { it !in "0123456789abcdef" }) return null
+        val args = if (out.has("requested_in_minutes")) {
+            JSONObject().put("in_minutes", positiveMinutes(out.opt("requested_in_minutes")) ?: return null)
+        } else JSONObject().put("when", at.toString())
+        val requested = requestedReminder(args, base) ?: return null
+        if (requested.at != at || out.opt("time") != at.toString()) return null
+        return RecordedReminder(at.toString(), base.zone.id)
     }
 
     private val weekdays = listOf("mon monday lun lundi اثنين إثنين تنين", "tue tuesday mar mardi ثلاثاء تلاتا",
@@ -52,9 +115,17 @@ internal object ScheduleReceipt {
         val days: String
         when (tool) {
             "remind_at" -> {
-                val at = runCatching { LocalDateTime.parse((args.opt("when") as String).trim()) }.getOrNull() ?: return false
-                if (at.second != 0 || at.nano != 0) return false
-                time = at.toString()
+                if (args.has("when") == args.has("in_minutes")) return false
+                if (args.has("in_minutes")) {
+                    val minutes = positiveMinutes(args.opt("in_minutes")) ?: return false
+                    if (positiveMinutes(out.opt("requested_in_minutes")) != minutes) return false
+                    val base = deviceMinute(out) ?: return false
+                    time = requestedReminder(args, base)?.at?.toString() ?: return false
+                } else {
+                    if (out.has("requested_in_minutes")) return false
+                    time = minuteTime(args.opt("when"))?.toString() ?: return false
+                    if (out.has("device_time") && recordedReminder(out)?.time != time) return false
+                }
                 text = (args.opt("text") as? String)?.trim() ?: return false
                 days = ""
             }

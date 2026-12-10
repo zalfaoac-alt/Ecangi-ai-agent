@@ -45,7 +45,8 @@ class NativeToolOrchestrator(
     private val reviewer: (suspend (String, List<ToolExecutionRecord>) -> String?)? = null,
     /** W2: true when the answer before the revision round is better backed than the revised one. */
     private val preferOriginal: ((String, String, List<ToolExecutionRecord>) -> Boolean)? = null,
-    private val allowModules: Boolean = true
+    private val allowModules: Boolean = true,
+    private val deviceClock: java.time.Clock? = null
 ) {
     private val registered = tools.associateBy { it.definition.name }
     private fun activeModules(): ModuleRegistry? = if (allowModules) moduleRegistry ?: ModuleRegistry.activeOrNull() else null
@@ -86,6 +87,10 @@ class NativeToolOrchestrator(
             require(role == "user" || role == "assistant")
             messages.put(JSONObject().put("role", role).put("content", content.take(4000)))
         }
+        // Keep the first system message cacheable; only this late, trusted device context changes each minute.
+        val deviceTime = java.time.ZonedDateTime.now(deviceClock ?: java.time.Clock.systemDefaultZone())
+            .truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+        messages.put(JSONObject().put("role", "system").put("content", "Current device time: $deviceTime"))
         messages.put(JSONObject().put("role", "user").put("content", prompt))
         val journal = coroutineContext[LiveExecutionJournal]
         val policy = RunPolicy(prompt)

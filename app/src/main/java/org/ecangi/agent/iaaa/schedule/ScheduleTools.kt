@@ -7,7 +7,7 @@ import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.LocalDateTime
+import java.time.ZonedDateTime
 
 /** Reminders and daily tasks the owner asks for in his own words; cancelling switches them off. */
 class ScheduleTools(private val context: Context) {
@@ -28,17 +28,15 @@ class ScheduleTools(private val context: Context) {
     private val store get() = ScheduledWorker.store(context)
 
     val all: List<NativeTool> = listOf(
-        tool("remind_at", true, "Remind the owner with a phone notification at a local date and time (2026-12-03T09:30).",
-            """{"type":"object","properties":{"when":{"type":"string"},"text":{"type":"string"}},"required":["when","text"]}""") { a ->
-            val at = runCatching { LocalDateTime.parse(a.optString("when").trim()) }.getOrNull()
-                ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "when must look like 2026-12-03T09:30")
-            if (at.second != 0 || at.nano != 0) return@tool ScreenPolicy.error("INVALID_ARGUMENT", "use a minute-aligned reminder time")
+        tool("remind_at", true, "Remind the owner with a phone notification. For a relative request (e.g. in 5 minutes), pass the requested positive integer in in_minutes, not a calculated when. The device computes the time. For an absolute request use when (e.g. 2026-12-03T09:30). Pass exactly one. Report the actual time from the receipt; notification delivery is not verified.",
+            """{"type":"object","properties":{"when":{"type":"string","description":"Absolute local date and minute"},"in_minutes":{"type":"integer","minimum":1,"description":"Minutes from the device clock; mutually exclusive with when"},"text":{"type":"string"}},"required":["text"],"oneOf":[{"required":["when"],"not":{"required":["in_minutes"]}},{"required":["in_minutes"],"not":{"required":["when"]}}]}""") { a ->
+            val now = ZonedDateTime.now()
+            val requested = ScheduleReceipt.requestedReminder(a, now)
+                ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "Use exactly one future minute-aligned when or positive integer in_minutes. The time must be representable in the device timezone.")
             val text = (a.opt("text") as? String)?.trim().orEmpty()
             if (text.isEmpty()) return@tool ScreenPolicy.error("INVALID_ARGUMENT", "reminder text is missing")
-            if (!at.isAfter(LocalDateTime.now())) return@tool ScreenPolicy.error("INVALID_ARGUMENT", "that time has passed")
             val s = store
-            val e = s.add(false, at.toString(), text)
-            ScheduleReceipt.persisted("remind_at", s, e) { ScheduledWorker.plan(context, it) }.toString()
+            ScheduleReceipt.recordReminder(s, requested, text) { ScheduledWorker.plan(context, it) }.toString()
         },
         tool("schedule_daily", true, "Every day (or only on some week days, e.g. days \"mon,thu\") at HH:MM, run the owner's " +
             "instruction (weather and dollar rate, job alerts) and notify him the answer.",

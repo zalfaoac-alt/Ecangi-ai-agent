@@ -9,6 +9,7 @@ import org.ecangi.agent.iaaa.governance.ActionGate
 import org.ecangi.agent.iaaa.live.LivePhase
 import org.ecangi.agent.iaaa.live.LiveTool
 import org.ecangi.agent.iaaa.live.LiveToolReceipts
+import org.ecangi.agent.iaaa.schedule.ScheduleReceipt
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -124,12 +125,22 @@ internal object ExecutionOutcomeGuard {
         if (outcomes.isEmpty() && missing.isEmpty()) return null
         val bad = outcomes.any { it.status == Status.FAILED || it.status == Status.PARTIAL }
         val uncertain = outcomes.any { it.status != Status.VERIFIED }
-        // Every action proven by its receipt and nothing claimed without a dispatch: the answer stands as written,
-        // even if the model left out claimed_actions (no false claim is possible about proven actions).
-        if (!uncertain && missing.isEmpty()) return null
+        // A recorded reminder has a native time to report, even when all action verdicts are VERIFIED.
+        // An EXECUTED record without dispatched arguments may report local state, not intent or delivery proof.
+        val reminders = outcomes.mapNotNull { o ->
+            if (o.record.name != "remind_at" || !o.record.success ||
+                o.status !in setOf(Status.VERIFIED, Status.EXECUTED)) null
+            else ScheduleReceipt.recordedReminder(runCatching { JSONObject(o.record.output) }.getOrNull())
+                ?.let { o.record.id to it }
+        }.toMap()
+        val nativeReminderReport = reminders.isNotEmpty() && missing.isEmpty() &&
+            outcomes.all { it.status == Status.VERIFIED || it.record.id in reminders }
+        // Keep Claude's rule: proven actions do not trigger a warning merely because claimed_actions is absent.
+        if (!uncertain && missing.isEmpty() && reminders.isEmpty()) return null
         fun l(ar: String, fr: String, en: String) = localized(lang, ar, fr, en)
         val header = when {
             outcomes.isEmpty() -> l("حالة التنفيذ: لم يُنفَّذ أي إجراء.", "État de l’exécution : aucune action exécutée.", "Execution status: no action executed.")
+            nativeReminderReport -> l("حالة التنفيذ: نتائج الأدوات الفعلية.", "État de l’exécution : résultats réels des outils.", "Execution status: actual tool results.")
             outcomes.all { it.status == Status.FAILED } -> l("حالة التنفيذ: فشل.", "État de l’exécution : échec.", "Execution status: failed.")
             bad || missing.isNotEmpty() -> l("حالة التنفيذ: غير مكتمل.", "État de l’exécution : incomplet.", "Execution status: incomplete.")
             outcomes.any { it.status == Status.UNCONFIRMED } || (malformed && !uncertain) ->
@@ -138,7 +149,16 @@ internal object ExecutionOutcomeGuard {
         }
         val lines = outcomes.map { o ->
             val name = o.filename?.let { " — $it" }.orEmpty()
+            val reminder = reminders[o.record.id]
             val detail = when {
+                reminder != null -> {
+                    val time = "${reminder.time} (${reminder.zone})"
+                    val warning = runCatching { JSONObject(o.record.output).has("warning") }.getOrDefault(false)
+                    l("سُجّل التذكير محلياً في $time؛ وصول الإشعار غير متحقق.",
+                        "Rappel enregistré localement pour $time ; réception de la notification non vérifiée.",
+                        "Reminder recorded locally for $time; notification delivery not verified.") +
+                        if (warning) l(" تحقق من السماح بإشعارات التطبيق.", " Vérifiez les autorisations de notification.", " Check the app's notification permission.") else ""
+                }
                 o.saved && o.readBack && !o.contentVerified ->
                     l("حُفظ الملف وأعيد فتح بنيته؛ لم يُتحقق من مطابقة المحتوى.", "Fichier enregistré et structure rouverte ; conformité du contenu non vérifiée.", "File saved and structure reopened; content match not verified.")
                 o.saved && o.readBack ->
@@ -156,9 +176,9 @@ internal object ExecutionOutcomeGuard {
         }
         val notDispatched = missing.map { title(it, lang) + ": " +
             l("لم يُنفَّذ في هذا الدور.", "Non exécuté pendant ce tour.", "Not executed in this turn.") }
-        val claimNotice = if (malformed) listOf(l("بيانات ادعاءات التنفيذ غير مكتملة أو غير صالحة.",
+        val claimNotice = if (malformed && !nativeReminderReport) listOf(l("بيانات ادعاءات التنفيذ غير مكتملة أو غير صالحة.",
             "Les déclarations d’action sont absentes ou invalides.", "Action claims are missing or invalid.")) else emptyList()
-        return Report((listOf(header) + lines + notDispatched + claimNotice).joinToString("\n"), bad)
+        return Report((listOf(header) + lines + notDispatched + claimNotice).joinToString("\n"), bad || nativeReminderReport)
     }
 
     fun apply(answer: AgentAnswer, records: List<ToolExecutionRecord>, all: List<ToolExecutionRecord>,
