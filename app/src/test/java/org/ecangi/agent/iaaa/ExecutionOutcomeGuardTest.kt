@@ -44,7 +44,7 @@ class ExecutionOutcomeGuardTest {
         assertFalse(result.toolResults.single().success)
         val display = visible(result)
         assertFalse("The model's false claim reached the answer", display.contains(successClaim))
-        assertTrue("The actual failure must be reported", display.contains("فشل") || display.contains("لم"))
+        assertEquals("حالة التنفيذ: فشل.", display.lineSequence().first())
     }
 
     @Test fun structuredFailureCannotBecomeSuccessfulCreation() = runBlocking {
@@ -52,7 +52,7 @@ class ExecutionOutcomeGuardTest {
         assertFalse(result.toolResults.single().success)
         val display = visible(result)
         assertFalse(display.contains(successClaim))
-        assertTrue(display.contains("فشل") || display.contains("لم"))
+        assertEquals("حالة التنفيذ: فشل.", display.lineSequence().first())
     }
 
     @Test fun noToolCallCannotBecomeCompletedFileCreation() = runBlocking {
@@ -60,15 +60,15 @@ class ExecutionOutcomeGuardTest {
         assertTrue(result.toolResults.isEmpty())
         val display = visible(result)
         assertFalse(display.contains(successClaim))
-        assertTrue(display.contains("لم") || display.contains("غير"))
+        assertEquals("حالة التنفيذ: لم يُنفَّذ أي إجراء.", display)
     }
 
     @Test fun savedFileWithoutReadBackCannotBeCalledVerified() = runBlocking {
         val result = run(listOf(call())) { """{"saved":true,"filename":"Report.pdf","bytes":123,"readBack":false}""" }
         val display = visible(result)
         assertFalse(display.contains(successClaim))
-        assertTrue(display.contains("حفظ") || display.contains("حُفظ"))
-        assertTrue(display.contains("لم") || display.contains("غير") || display.contains("تعذ"))
+        assertEquals("حالة التنفيذ: غير مكتمل.", display.lineSequence().first())
+        assertEquals("save_to_file — Report.pdf: حُفظ الملف؛ لم يثبت التحقق من القراءة.", display.lineSequence().drop(1).first())
     }
 
     @Test fun oneFailedWriteCannotBecomeAllFilesCompleted() = runBlocking {
@@ -80,15 +80,34 @@ class ExecutionOutcomeGuardTest {
         assertEquals(listOf(true, false), result.toolResults.map { it.success })
         val display = visible(result)
         assertFalse(display.contains(claim))
-        assertTrue(display.contains("Report.pdf"))
-        assertTrue(display.contains("فشل") || display.contains("لم"))
+        assertEquals("حالة التنفيذ: غير مكتمل.", display.lineSequence().first())
+        assertEquals("save_to_file — Report.pdf: حُفظ الملف وأعيد فتح بنيته؛ لم يُتحقق من مطابقة المحتوى.", display.lineSequence().drop(1).first())
+        assertEquals("save_to_file: أبلغت الأداة عن فشل أو لم تُثبت النتيجة.", display.lineSequence().drop(2).first())
     }
 
     @Test fun genuineSavedAndReadBackReceiptAllowsTruthfulConfirmation() = runBlocking {
         val result = run(listOf(call())) { """{"saved":true,"filename":"Report.pdf","bytes":123,"readBack":true}""" }
         assertTrue(result.toolResults.single().success)
         val display = visible(result)
-        assertTrue(display.contains("حفظ") || display.contains("حُفظ") || display.contains("أُنشئ"))
-        assertTrue(display.contains("التحقق") || display.contains("القراءة") || display.contains("قراء"))
+        assertEquals("حالة التنفيذ: نتائج الأدوات الفعلية.", display.lineSequence().first())
+        assertEquals("save_to_file — Report.pdf: حُفظ الملف وأعيد فتح بنيته؛ لم يُتحقق من مطابقة المحتوى.", display.lineSequence().drop(1).first())
+    }
+
+    @Test fun oneNativeStatusSurvivesActualChatRenderingWithoutDuplicateWarning() = runBlocking {
+        val result = run(listOf(call())) { throw IllegalArgumentException("fixture failure") }
+        val display = visible(result)
+        val reply = org.ecangi.agent.cleanv2.ChatTurn.reply(result, AnswerSourceFlow(), { it }, question)
+        assertEquals(display, reply.message.content)
+        assertEquals(1, reply.message.content.lineSequence().count { it == "حالة التنفيذ: فشل." })
+        assertFalse(reply.message.content.contains(successClaim))
+    }
+
+    @Test fun actualFailureStatusIsExactInEnglishAndFrenchRegardlessOfProse() {
+        val record = ToolExecutionRecord("f", "save_to_file", false, "TOOL_FAILED:IllegalArgumentException")
+        val original = AgentAnswer("Unrelated model prose", listOf(record), 1)
+        val en = ExecutionOutcomeGuard.apply(original, listOf(record), listOf(record), "Write the file", true)
+        val fr = ExecutionOutcomeGuard.apply(original, listOf(record), listOf(record), "Écris le fichier", true)
+        assertEquals("Execution status: failed.", visible(en).lineSequence().first())
+        assertEquals("État de l’exécution : échec.", visible(fr).lineSequence().first())
     }
 }

@@ -1,6 +1,7 @@
 package org.ecangi.agent.cleanv2
 
 import org.ecangi.agent.iaaa.AnswerSourceFlow
+import org.ecangi.agent.iaaa.ExecutionOutcomeGuard
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.ToolLimitEnding
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
@@ -48,9 +49,8 @@ object ActionHonesty {
 
     fun claimedKinds(answer: String): Set<Kind> = Kind.values().filter { k -> k.words.findAll(answer).any { !negated(answer, it.range.first) } }.toSet()
 
-    fun unproven(records: List<ToolExecutionRecord>): List<Item> = records
-        .filter { ExecutionPolicy.consequential(it.name) }
-        .map { r -> StepVerifier.verify(r.name, r.success, r.output).let { Item(r.name, it.status, it.reason.take(120)) } }
+    fun unproven(records: List<ToolExecutionRecord>): List<Item> = ExecutionOutcomeGuard.assess(records)
+        .map { Item(it.record.name, it.status, it.reason.take(120)) }
         .filter { it.status != Status.VERIFIED }
         .distinctBy { it.tool to it.status }
 
@@ -62,7 +62,7 @@ object ActionHonesty {
         val actions = records.filter { ExecutionPolicy.consequential(it.name) }
         val actionContext = asked || actions.isNotEmpty()
         // Kinds of action the answer claims but that no action of that kind backs (a failed one counts as not done).
-        fun of(k: Kind) = actions.filter { k.tools.matches(it.name) }.map { StepVerifier.verify(it.name, it.success, it.output).status }
+        fun of(k: Kind) = ExecutionOutcomeGuard.assess(actions).filter { k.tools.matches(it.record.name) }.map { it.status }
         // Kinds the answer claims that no PROVEN action of that kind backs; "ran but unproven" is told apart from "none".
         val missing = if (!actionContext) emptyList() else claimedKinds(answer).filter { k -> of(k).none { it == Status.VERIFIED } }
         val lines = mutableListOf<String>()
@@ -72,7 +72,7 @@ object ActionHonesty {
         items.forEach { lines += line(it, lang) }
         if (lines.isEmpty()) return null
         return Check(lines.joinToString("\n", prefix = header(lang) + "\n"),
-            contradicts = lines.size > items.size || (claimed && items.any { it.status == Status.FAILED || it.status == Status.PARTIAL || it.status == Status.UNCONFIRMED }),
+            contradicts = lines.size > items.size || items.any { it.status == Status.FAILED || it.status == Status.PARTIAL || it.status == Status.UNCONFIRMED },
             outcomeUnconfirmed = items.any { it.status == Status.UNCONFIRMED })
     }
 
@@ -156,6 +156,8 @@ object ActionHonesty {
 
     /** Adds the status where the answer is drawn (plain text, cited view, legacy lines): first when it contradicts. */
     fun attach(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply {
+        // The core already rendered this exact receipt-derived status. Do not add a second warning.
+        if (ExecutionOutcomeGuard.alreadyRendered(reply.message.content, records, question)) return reply
         val lang = ToolLimitEnding.languageOf(question.ifBlank { reply.message.content })
         val c = check(records, reply.message.content, lang, asked = PhoneIntents.anyAction(question)) ?: return reply
         val seg = CitedAnswerVerifier.Segment(c.text, CitedAnswerVerifier.Status.PLAIN, emptyList(), null)

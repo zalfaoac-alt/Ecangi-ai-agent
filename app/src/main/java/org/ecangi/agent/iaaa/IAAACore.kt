@@ -66,6 +66,15 @@ class NativeToolOrchestrator(
                     requireTool: String? = null,
                     systemMessages: JSONArray = IAAAPrompts.systemMessages(),
                     envelopeMode: Boolean = false): AgentAnswer {
+        val observations = mutableListOf<ToolExecutionRecord>()
+        val result = runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations)
+        val actions = observations.filter { permissionFor(it.name) != ToolPermission.READ_ONLY }
+        return ExecutionOutcomeGuard.apply(result, actions, observations, ActionPolicy.userQuestion(prompt), envelopeMode)
+    }
+
+    private suspend fun runInternal(prompt: String, context: List<Pair<String, String>>,
+                                    requireTool: String?, systemMessages: JSONArray, envelopeMode: Boolean,
+                                    observations: MutableList<ToolExecutionRecord>): AgentAnswer {
         require(prompt.isNotBlank())
         require(requireTool == null || (requireTool in activeTools() && permissionFor(requireTool) == ToolPermission.READ_ONLY))
         val question = ActionPolicy.userQuestion(prompt)
@@ -78,7 +87,7 @@ class NativeToolOrchestrator(
             messages.put(JSONObject().put("role", role).put("content", content.take(4000)))
         }
         messages.put(JSONObject().put("role", "user").put("content", prompt))
-        val observations = mutableListOf<ToolExecutionRecord>(); val journal = coroutineContext[LiveExecutionJournal]
+        val journal = coroutineContext[LiveExecutionJournal]
         val policy = RunPolicy(prompt)
         val previousWasResearch = context.lastOrNull { it.first == "assistant" }?.second?.let {
             runCatching { JSONObject(it.substringBefore('\n')).optString("mode").equals("research", true) }.getOrDefault(false)
