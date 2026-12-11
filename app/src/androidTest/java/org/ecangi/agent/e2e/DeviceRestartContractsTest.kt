@@ -30,7 +30,10 @@ class DeviceRestartContractsTest {
     private val marker get() = app.getSharedPreferences("device_restart_fixture", 0)
     private val rule = "Use indigo headings in synthetic device reports"
     private val owner = "Please use indigo headings in synthetic device reports"
-    private fun memory() = MemoryProvider.getOrInit { File(app.filesDir, "sovereign_memory.json") }
+    private fun memory(): SovereignMemory {
+        org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(app)
+        return MemoryProvider.getOrInit { File(app.filesDir, "sovereign_memory.json") }
+    }
 
     @Test fun aPersistRealLessonAndOwnerStop() = runBlocking {
         ScreenPolicy.attach(app)

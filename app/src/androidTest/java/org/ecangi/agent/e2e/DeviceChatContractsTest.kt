@@ -91,7 +91,8 @@ class DeviceChatContractsTest : InstrumentationBase() {
         compose.onNodeWithContentDescription("Stop response").performClick()
         awaitText("تم إيقاف الطلب")
         compose.onNodeWithText(thinking).assertDoesNotExist()
-        compose.onNodeWithText("Retry").assertExists()
+        compose.onNodeWithTag("eagle-chat-bottom").performClick()
+        compose.onNodeWithText("Retry").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun researchWithoutReadingIsCorrectedForTheLatestMessageNotTheOldTopic() {
@@ -153,7 +154,8 @@ class DeviceChatContractsTest : InstrumentationBase() {
             compose.onNodeWithTag("drawer-temporary").performClick()
             awaitText("Temporary chat: not saved, not remembered")
             send(question)
-            awaitText("Private fixture acknowledged")
+            awaitText("Execution failed.")
+            compose.onNodeWithText("Private fixture acknowledged", substring = true).assertDoesNotExist()
             assertTrue(definitions.get().isNotEmpty())
             assertTrue(setOf("remember", "learn_lesson", "recall", "connect_dots").none { it in definitions.get() })
             assertTrue("Both attempted writes must have failed in the native runtime", refused.get())

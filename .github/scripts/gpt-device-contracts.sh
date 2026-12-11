@@ -5,8 +5,8 @@ adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable
 adb shell svc data disable
 test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-adb install -r -g device-apks/app-debug.apk
-adb install -r -g device-apks/app-debug-androidTest.apk
+adb install -r -g -t device-apks/app-debug.apk
+adb install -r -g -t device-apks/app-debug-androidTest.apk
 runner=org.ignacio.aiagent.test/androidx.test.runner.AndroidJUnitRunner
 run_tests() {
   local label="$1" classes="$2" count="$3"
