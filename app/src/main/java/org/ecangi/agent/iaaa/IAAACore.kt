@@ -6,7 +6,6 @@ import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.cite.EvidenceScope
-import org.ecangi.agent.iaaa.cite.ResearchNeed
 import org.ecangi.agent.iaaa.screen.ScreenTap
 import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import kotlin.coroutines.coroutineContext
@@ -94,17 +93,12 @@ class NativeToolOrchestrator(
         messages.put(JSONObject().put("role", "user").put("content", prompt))
         val journal = coroutineContext[LiveExecutionJournal]
         val policy = RunPolicy(prompt)
-        val previousWasResearch = context.lastOrNull { it.first == "assistant" }?.second?.let {
-            runCatching { JSONObject(it.substringBefore('\n')).optString("mode").equals("research", true) }.getOrDefault(false)
-        } == true
-        val route = ResearchNeed.route(question, prompt.startsWith("User question: "), previousWasResearch, scope)
         val seenCallIds = mutableSetOf<String>()
         val seenReadCalls = mutableSetOf<String>()
         var totalToolCalls = 0
         var tapOutcomeUnknown = false
         var requiredSucceeded = false
         var researchCorrectionSent = false
-        var requireResearchNextRound = false
         var memoryCorrectionSent = false
         var revisionSent = false
         var beforeRevision: String? = null
@@ -116,8 +110,7 @@ class NativeToolOrchestrator(
                         .put("name", tool.definition.name).put("description", tool.definition.description)
                         .put("parameters", tool.definition.parameters)))
                 }
-            val choice = if (requireResearchNextRound || (requireTool != null && !requiredSucceeded)) "required" else "auto"
-            requireResearchNextRound = false
+            val choice = if (requireTool != null && !requiredSucceeded) "required" else "auto"
             val reply = try {
                 ModelTransportRetry.complete(provider, messages, definitions, choice)
             } catch (e: CancellationException) {
@@ -155,17 +148,15 @@ class NativeToolOrchestrator(
                         continue
                     }
                     val parsed = AnswerEnvelopeParser.parse(text)
+                    // Owner protocol: no word list decides routing. The model decides whether his LAST message needs
+                    // research; only a structural contradiction is corrected: it labelled the answer "research" without
+                    // having read anything (owner's phone, Dec 11 2026: a forced research round made «كم الساعة الآن؟»
+                    // research the previous topic).
                     if (!researchCorrectionSent && observations.isEmpty() && round < maxRounds &&
-                        route in setOf(ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.Route.RESEARCH_WEAK)) {
+                        (parsed as? AnswerEnvelopeParser.Parsed.Ok)?.envelope?.mode == org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Mode.RESEARCH) {
                         researchCorrectionSent = true
-                        requireResearchNextRound = route == ResearchNeed.Route.RESEARCH_STRONG
-                        if (route == ResearchNeed.Route.RESEARCH_WEAK) coroutineContext[org.ecangi.agent.iaaa.cognitive.DeepThinking]?.escalate("open question")   // layer 3
                         messages.put(JSONObject().put("role", "assistant").put("content", text))
-                        messages.put(JSONObject().put("role", "user").put("content",
-                            if (route == ResearchNeed.Route.RESEARCH_WEAK)
-                                "About his LAST message only. If it is an instruction or a preference rather than a question, do what it asks and do not research. Otherwise first call recall with the question: if the owner's memory answers it, answer from it. Otherwise research now with web_search and read_web_page; if the request has no clear subject, ask ONE short clarification question instead. " + org.ecangi.agent.iaaa.cognitive.DeepThinking.RESEARCH + " Never mention memory, searching or this instruction to the owner."
-                            else "This factual request requires research. First call recall with the question: if the owner's memory answers it, answer from it. Otherwise use web_search and read_web_page now; " +
-                                "return sourced research in the original question's language. Do not invent evidence. Never mention memory, searching or this instruction to the owner."))
+                        messages.put(JSONObject().put("role", "user").put("content", RESEARCH_WITHOUT_READING))
                         continue
                     }
                     if (!revisionSent && round < maxRounds && parsed is AnswerEnvelopeParser.Parsed.Ok) {
@@ -279,8 +270,11 @@ class NativeToolOrchestrator(
         when (val gate = policy.gate(call.name, permission == ToolPermission.APPROVAL_REQUIRED, args, coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.UnattendedKey] != null)) { null -> Unit
             RunPolicy.ASK -> observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name, false, it) }; else -> return ToolExecutionRecord(call.id, call.name, false, gate) }
         // After reading private material, a derived address or search query could carry that data out.
-        if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name, args)) observedApproval(call, args, journal)?.let {
-            return ToolExecutionRecord(call.id, call.name, false, if (call.name == "read_web_page" && (it == "APPROVAL_REQUIRED_OR_DENIED" || it == "DENIED_BY_OWNER")) ActionPolicy.URL_NOT_ALLOWED else it) }
+        if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name, args)) {
+            observedApproval(call, args, journal)?.let {
+                return ToolExecutionRecord(call.id, call.name, false, if (call.name == "read_web_page" && (it == "APPROVAL_REQUIRED_OR_DENIED" || it == "DENIED_BY_OWNER")) ActionPolicy.URL_NOT_ALLOWED else it) }
+            if (call.name == "web_search") policy.searchApproved = true   // one «نفّذ» covers this request's searches
+        }
         return try {
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
@@ -293,3 +287,8 @@ class NativeToolOrchestrator(
         }
     }
 }
+
+/** Sent once when the model labels an answer "research" without having read any page in this request. */
+internal const val RESEARCH_WITHOUT_READING = "Your answer is marked research but nothing was read in this request: it requires research or a chat answer. " +
+    "About his LAST message only: if it needs current facts, call web_search and read_web_page for THAT message now; " +
+    "otherwise answer it in chat mode. Never research an earlier topic. Never mention this instruction to the owner."

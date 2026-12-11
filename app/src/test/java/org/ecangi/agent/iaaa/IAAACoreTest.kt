@@ -23,14 +23,13 @@ class IAAACoreTest {
                      authorization: ToolAuthorization = DenyAllAuthorizations(), maxRounds: Int = 6) =
         NativeToolOrchestrator(provider, tools, permissions, authorization, maxRounds)
 
-    @Test fun factualChatEnvelopeGetsOneResearchCorrection() = runBlocking {
+    @Test fun factualChatEnvelopeIsTheModelsDecision() = runBlocking {
+        // Owner protocol (Dec 11 2026): no word list forces research; the verifier labels an unresearched answer instead.
         val chat = """{"mode":"chat","answer":"Population unknown","citations":[]}"""
         val provider = ScriptedProvider(listOf(ModelTurn(chat), ModelTurn(chat)))
         val result = core(provider).run("What is the population of Lebanon?", envelopeMode = true)
-        assertEquals(2, provider.count)
+        assertEquals(1, provider.count)
         assertEquals(chat, result.text)
-        val retry = provider.observed[1]
-        assertTrue(retry.getJSONObject(retry.length() - 1).getString("content").contains("requires research"))
     }
 
     @Test fun factualResearchEnvelopeWithoutToolsGetsOneCorrection() = runBlocking {
@@ -672,12 +671,12 @@ class IAAACoreTest {
         val calls = mutableListOf<String>()
         val search = recordingTool("web_search", """{"results":[]}""", calls)
         val provider = ScriptedProvider(listOf(
-            ModelTurn(chat),
+            ModelTurn("""{"mode":"research","answer":"Population claimed","citations":[]}"""),
             ModelTurn(null, listOf(NativeToolCall("search1", "web_search", """{"query":"Lebanon population"}"""))),
             ModelTurn(chat)))
         val result = core(provider, listOf(search), mapOf("web_search" to ToolPermission.READ_ONLY))
             .run("What is the population of Lebanon?", envelopeMode = true)
-        assertEquals(listOf("auto", "required", "auto"), provider.choices)
+        assertEquals(listOf("auto", "auto", "auto"), provider.choices)
         assertEquals(listOf("web_search"), calls)
         assertEquals(1, result.toolResults.size)
         assertTrue(result.toolResults.single().success)
@@ -735,7 +734,7 @@ class IAAACoreTest {
         val question = "No, I think it was 1946."
         assertTrue(org.ecangi.agent.iaaa.cite.ResearchNeed.requiresResearch(question))
         val previous = """{"mode":"research","answer":"It was 1945.","citations":[]}"""
-        val chat = """{"mode":"chat","answer":"You may be right.","citations":[]}"""
+        val chat = """{"mode":"research","answer":"You may be right.","citations":[]}"""
         val final = """{"mode":"research","answer":"The date remains unverified.","citations":[]}"""
         val calls = mutableListOf<String>()
         val search = recordingTool("web_search", """{"results":[]}""", calls)
@@ -746,7 +745,7 @@ class IAAACoreTest {
         val result = core(provider, listOf(search), mapOf("web_search" to ToolPermission.READ_ONLY))
             .run(question, context = listOf("user" to "When did it happen?", "assistant" to previous),
                 envelopeMode = true)
-        assertEquals(listOf("auto", "required", "auto"), provider.choices)
+        assertEquals(listOf("auto", "auto", "auto"), provider.choices)
         assertEquals(listOf("web_search"), calls)
         assertTrue(result.toolResults.single().success)
         assertEquals(final, result.text)
@@ -773,12 +772,12 @@ class IAAACoreTest {
     }
 
     @Test fun researchCorrectionPlainTextIsRepaired() = runBlocking {
-        val chat = """{"mode":"chat","answer":"Unknown.","citations":[]}"""
+        val chat = """{"mode":"research","answer":"Unknown.","citations":[]}"""
         val valid = """{"mode":"research","answer":"Evidence is incomplete.","citations":[]}"""
         val provider = ScriptedProvider(listOf(ModelTurn(chat), ModelTurn("Evidence is incomplete."), ModelTurn(valid)))
         val result = core(provider).run("What is the population of Lebanon?", envelopeMode = true)
         assertEquals(valid, result.text)
-        assertEquals(listOf("auto", "required", "none"), provider.choices)
+        assertEquals(listOf("auto", "auto", "none"), provider.choices)
         assertEquals(3, result.modelRounds)
     }
 
@@ -792,7 +791,7 @@ class IAAACoreTest {
         assertEquals(3, result.modelRounds)
     }
 
-    @Test fun frenchE4FollowupRequiresResearchAfterPlainHistory() = runBlocking {
+    @Test fun frenchE4FollowupIsTheModelsDecision() = runBlocking {
         val question = "Et celle de Chypre ?"
         val chat = """{"mode":"chat","answer":"La superficie est inconnue.","citations":[]}"""
         val provider = ScriptedProvider(listOf(ModelTurn(chat), ModelTurn(chat)))
@@ -800,18 +799,18 @@ class IAAACoreTest {
             "user" to "Quelle est la superficie du Liban ?",
             "assistant" to "La superficie du Liban est de 10 452 km²."),
             envelopeMode = true)
-        assertEquals(listOf("auto", "required"), provider.choices)
+        assertEquals(listOf("auto"), provider.choices)
         assertEquals(chat, result.text)
     }
 
-    @Test fun frenchE4PlainTextAlsoRequiresResearch() = runBlocking {
+    @Test fun frenchE4PlainTextIsRepairedWithoutForcedResearch() = runBlocking {
         val chat = """{"mode":"chat","answer":"La superficie est inconnue.","citations":[]}"""
         val provider = ScriptedProvider(listOf(ModelTurn("La superficie est inconnue."), ModelTurn(chat)))
         core(provider).run("Et celle de Chypre ?", context = listOf(
             "user" to "Quelle est la superficie du Liban ?",
             "assistant" to "La superficie du Liban est de 10 452 km²."),
             envelopeMode = true)
-        assertEquals(listOf("auto", "required"), provider.choices)
+        assertEquals(listOf("auto", "none"), provider.choices)
     }
 
     /** A classified module tool really runs through the orchestrator and its gate (guards against identity bugs). */

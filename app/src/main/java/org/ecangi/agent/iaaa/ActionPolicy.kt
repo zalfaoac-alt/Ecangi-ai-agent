@@ -67,8 +67,11 @@ class RunPolicy(prompt: String) {
      * owner did not type himself; a general query («Lebanon generator price 2026») goes out without a card.
      * Without a query to inspect, it asks (the earlier, stricter rule).
      */
+    /** Owner's phone, Dec 11 2026: after one «نفّذ», the next searches of the same request do not ask again. */
+    var searchApproved = false
+
     fun searchNeedsApproval(name: String, arguments: JSONObject = JSONObject()): Boolean {
-        if (name != "web_search" || !privateData) return false
+        if (name != "web_search" || !privateData || searchApproved) return false
         val query = arguments.optString("query").ifBlank { return true }
         return ActionPolicy.distinctWords(query).any { it in privateWords && it !in ownWords }
     }

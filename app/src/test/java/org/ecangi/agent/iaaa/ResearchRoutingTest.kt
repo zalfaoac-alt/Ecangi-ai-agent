@@ -26,14 +26,33 @@ class ResearchRoutingTest {
         assertTrue(result.toolResults.isEmpty())
         assertEquals(listOf("auto"), script.choices)
     }
-    @Test fun weakCorrectionKeepsAuto() = runBlocking {
-        val answer = envelope("Birds migrate for food.")
-        val script = Script(listOf(answer, answer))
+    @Test fun theModelDecidesResearchNoWordListForcesIt() = runBlocking {
+        // Owner's phone, Dec 11 2026: «كم الساعة الآن؟» after a research answer was forced into research and searched
+        // the previous topic (early sleep). A chat-mode answer to his last message now stands.
+        val answer = envelope("الساعة 09:22.")
+        val script = Script(listOf(answer))
+        val result = NativeToolOrchestrator(script, emptyList(), emptyMap())
+            .run("كم الساعة الآن؟", context = listOf("user" to "لخّص لي فوائد النوم المبكر",
+                "assistant" to "{\"mode\":\"research\"}\nفوائد النوم المبكر"), envelopeMode = true)
+        assertEquals(answer, result.text)
+        assertEquals(listOf("auto"), script.choices)
+    }
+    @Test fun anInstructionIsNeverResearched() = runBlocking {
+        val answer = envelope("تمّ.")
+        val script = Script(listOf(answer))
         NativeToolOrchestrator(script, emptyList(), emptyMap())
-            .run("Why do birds migrate?", envelopeMode = true)
+            .run("من الآن فصاعداً، عندما أطلب ملخصاً أعطني ثلاث نقاط فقط", envelopeMode = true)
+        assertEquals(listOf("auto"), script.choices)
+    }
+    @Test fun aResearchLabelWithoutReadingIsCorrectedOnceAboutTheLastMessage() = runBlocking {
+        val claimed = org.json.JSONObject().put("mode", "research").put("answer", "The rate is 89,500.")
+            .put("citations", JSONArray()).toString()
+        val fixed = envelope("I could not check it.")
+        val script = Script(listOf(claimed, fixed))
+        NativeToolOrchestrator(script, emptyList(), emptyMap()).run("Dollar rate in Lebanon today?", envelopeMode = true)
         assertEquals(listOf("auto", "auto"), script.choices)
-        // P5 (owner, Dec 10 2026): his own memory is checked before any web research or clarification question.
-        assertEquals("About his LAST message only. If it is an instruction or a preference rather than a question, do what it asks and do not research. Otherwise first call recall with the question: if the owner's memory answers it, answer from it. Otherwise research now with web_search and read_web_page; if the request has no clear subject, ask ONE short clarification question instead. " + org.ecangi.agent.iaaa.cognitive.DeepThinking.RESEARCH + " Never mention memory, searching or this instruction to the owner.", script.prompts.last())
+        assertEquals(RESEARCH_WITHOUT_READING, script.prompts.last())
+        assertTrue(RESEARCH_WITHOUT_READING.contains("Never research an earlier topic"))
     }
     @Test fun attachmentDoesNotTriggerResearch() = runBlocking {
         val answer = envelope("The budget is 1250000.")
@@ -42,15 +61,6 @@ class ResearchRoutingTest {
             .run("User question: Read the file\nAttached content: budget 1250000", envelopeMode = true)
         assertEquals(listOf("auto"), script.choices)
     }
-    @Test fun researchHistoryMakesShortFollowupStrong() = runBlocking {
-        val answer = envelope("Unknown.")
-        val script = Script(listOf(answer, answer))
-        NativeToolOrchestrator(script, emptyList(), emptyMap())
-            .run("Sidon?", context = listOf("assistant" to "{\"mode\":\"research\"}\nBeirut population"),
-                envelopeMode = true)
-        assertEquals(listOf("auto", "required"), script.choices)
-    }
-
     private fun revisionRun(keepOriginal: Boolean): String = runBlocking {
         val original = envelope("Original answer.")
         val revised = envelope("Revised answer.")

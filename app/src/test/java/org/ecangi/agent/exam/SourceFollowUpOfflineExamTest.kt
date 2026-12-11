@@ -63,7 +63,8 @@ class SourceFollowUpOfflineExamTest {
             val script = Script("النتيجة لم تتأكد بعد.")
             assertNull(question, ChatTurn.savedProvenance(question, emptyList()))
             NativeToolOrchestrator(script, emptyList(), emptyMap()).run(question, envelopeMode = true)
-            assertEquals(question, listOf("auto", "required"), script.choices)
+            // Owner protocol (Dec 11 2026): the model, not a word list, decides to research his last message.
+            assertEquals(question, listOf("auto"), script.choices)
         }
     }
 
@@ -116,7 +117,10 @@ class SourceFollowUpOfflineExamTest {
         assertNull(ChatTurn.observedResearchShare(fabricated, "هل تستطيع الجواب اللهجه اللبنانيه"))
         assertNull(ChatTurn.observedResearchShare(fabricated, "What is the population today?", hasAttachment = true))
         val noSearch = AgentAnswer(envelope("The city has 900 residents."), emptyList(), 1)
-        assertEquals(0.0, requireNotNull(ChatTurn.observedResearchShare(noSearch, "What is the population today?")), 0.0)
+        // Spec change (owner protocol, health report Dec 11 2026): a word list no longer "expects" research; an answer that
+        // did not research is not measured here (the owner sees it labelled «إجابة عامة» instead).
+        assertNull(ChatTurn.observedResearchShare(noSearch, "What is the population today?"))
+        assertNull(ChatTurn.observedResearchShare(noSearch, "من الآن فصاعداً، عندما أطلب ملخصاً، أعطني ثلاث نقاط فقط"))
         val clarification = AgentAnswer(envelope("Which city do you mean?"), emptyList(), 1)
         assertNull(ChatTurn.observedResearchShare(clarification, "What is the population today?"))
     }

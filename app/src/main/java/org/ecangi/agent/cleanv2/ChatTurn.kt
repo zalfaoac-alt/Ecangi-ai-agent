@@ -17,7 +17,6 @@ import org.ecangi.agent.iaaa.selfimprove.SelfObservation
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.iaaa.cite.AnswerVerification.assemble
 import org.ecangi.agent.iaaa.cite.ReplyFollowUp
-import org.ecangi.agent.iaaa.cite.ResearchNeed
 import org.ecangi.agent.iaaa.cite.VerificationCodec
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.screen.*
@@ -159,9 +158,10 @@ object ChatTurn {
 
     /** Detect missing evidence even if a direct factual request did not reach the search tools. */
     internal fun observedResearchShare(answer: AgentAnswer, question: String, hasAttachment: Boolean = false): Double? {
-        val expected = ResearchNeed.route(question, hasAttachment, previousWasResearch = false) == ResearchNeed.Route.RESEARCH_STRONG
-        if (!expected && answer.toolResults.none { it.name == "web_search" || it.name == "read_web_page" }) return null
-        return backedShare(answer.text, answer.toolResults, expectResearch = expected)
+        // Owner's health report, Dec 11 2026: instructions and agenda questions were logged as failed research because a
+        // word list "expected" research. Only an answer that actually researched is measured.
+        if (hasAttachment || answer.toolResults.none { it.name == "web_search" || it.name == "read_web_page" }) return null
+        return backedShare(answer.text, answer.toolResults, expectResearch = true)
     }
 
     /** Share of factual sentences backed by a quote or derived from quotes; null when nothing is checkable. */
