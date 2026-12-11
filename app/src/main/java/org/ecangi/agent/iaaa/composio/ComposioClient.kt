@@ -151,7 +151,10 @@ internal class ComposioClient(
             val row = items.optJSONObject(i) ?: return@mapNotNull null
             if (row.opt("user_id") != "owner" || row.opt("status") != "ACTIVE" ||
                 row.opt("is_disabled") != false || row.optJSONObject("toolkit")?.opt("slug") != toolkit) return@mapNotNull null
-            val account = row.optString("id").takeIf { id(it) && it.startsWith("coup_") } ?: return@mapNotNull null
+            // The server account list returns ca_ IDs as well as documented coup_ IDs.
+            val account = row.optString("id").takeIf {
+                id(it) && ((it.startsWith("ca_") && it.length > 3) || (it.startsWith("coup_") && it.length > 5))
+            } ?: return@mapNotNull null
             val label = row.optString("alias").filterNot { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }.take(80)
             Account(account, label.ifBlank { account })
         }

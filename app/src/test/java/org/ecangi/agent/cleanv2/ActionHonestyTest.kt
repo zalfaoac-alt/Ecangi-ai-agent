@@ -196,4 +196,20 @@ class ActionHonestyTest {
         assertFalse(rendered.message.content.contains("اضغط ربط"))
         assertNull(rendered.message.unverifiedLabel)
     }
+
+    @Test fun nativeReadNeverRetainsTheGeneralAnswerPresentationAfterCoreRendering() {
+        val display = "من Gmail\n{"messages":[]}"
+        val cited = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.CHAT,
+            listOf(CitedAnswerVerifier.Segment(display, CitedAnswerVerifier.Status.PLAIN, emptyList(), null)),
+            emptyMap(), emptyMap(), answer = display)
+        val message = org.ecangi.agent.cleanv2.components.ChatMessage("assistant", display,
+            verification = org.ecangi.agent.iaaa.cite.VerificationCodec.encode(cited))
+        val result = rec("composio_execute", true,
+            """{"success":true,"toolkit":"gmail","slug":"GMAIL_FETCH_EMAILS","result_type":"completed","read_only":true,"data":{"messages":[]}}""")
+            .copy(actionReportRendered = true)
+        val rendered = ActionHonesty.attach(ChatTurn.Reply(message, null, cited), listOf(result), "اقرأ بريدي من Gmail")
+        assertEquals(display, rendered.message.content)
+        assertNull(rendered.message.verification)
+        assertNull(rendered.cited)
+    }
 }

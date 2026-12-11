@@ -193,17 +193,32 @@ internal class ComposioModule(
 
         fun statusNotice(output: String, arabic: Boolean): String? {
             val receipt = try { JSONObject(output) } catch (_: org.json.JSONException) { return null }
-            if (receipt.opt("success") != true || receipt.opt("connection_status") != "connected") return null
-            val slug = receipt.optString("toolkit").takeIf(ComposioClient::id) ?: return null
-            val app = if (slug == "gmail") "Gmail" else slug
-            return when {
-                receipt.optJSONArray("tools")?.length() == 0 -> if (arabic)
-                    "$app مرتبط، لكن بحث كومبوزيو لم يجد أداة مناسبة لهذا الطلب."
-                else "$app is connected, but the Composio search found no suitable tool for this request."
-                receipt.opt("status") == "already_connected" -> if (arabic)
-                    "$app مرتبط بالفعل؛ لا حاجة إلى إعادة الربط."
-                else "$app is already connected; there is no need to reconnect."
-                else -> null
+            if (receipt.opt("success") != true) return null
+            fun appName(slug: String) = if (slug.equals("gmail", ignoreCase = true)) "Gmail" else slug
+            val slug = receipt.optString("toolkit").takeIf(ComposioClient::id)
+            val tools = receipt.optJSONArray("tools")
+            if (slug != null && receipt.opt("connection_status") == "connected") {
+                val app = appName(slug)
+                return when {
+                    tools?.length() == 0 -> if (arabic)
+                        "$app مرتبط، لكن بحث كومبوزيو لم يجد أداة مناسبة لهذا الطلب."
+                    else "$app is connected, but the Composio search found no suitable tool for this request."
+                    receipt.opt("status") == "already_connected" -> if (arabic)
+                        "$app مرتبط بالفعل؛ لا حاجة إلى إعادة الربط."
+                    else "$app is already connected; there is no need to reconnect."
+                    tools != null -> if (arabic)
+                        "$app مرتبط، وعثر كومبوزيو على أدوات له."
+                    else "$app is connected and Composio found tools for it."
+                    else -> null
+                }
+            }
+            if (slug != null || tools == null) return null
+            val apps = (0 until tools.length()).mapNotNull { tools.optJSONObject(it) }
+                .filter { it.opt("connection_status") == "connected" }
+                .mapNotNull { it.optString("toolkit").takeIf(ComposioClient::id) }.distinct().map(::appName)
+            return apps.takeIf { it.isNotEmpty() }?.joinToString("\n") {
+                if (arabic) "$it مرتبط، وعثر كومبوزيو على أدوات له."
+                else "$it is connected and Composio found tools for it."
             }
         }
 

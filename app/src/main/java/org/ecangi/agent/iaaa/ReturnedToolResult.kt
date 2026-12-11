@@ -42,6 +42,14 @@ internal object ReturnedToolResult {
     fun modelOutput(record: ToolExecutionRecord): String {
         val limit = if (record.name == "read_web_page") 64_000 else 8_000
         val raw = record.output
+        if (record.name == "composio_execute") {
+            // Private provider data is rendered from the native receipt, not sent into the model loop.
+            val json = runCatching { JSONObject(raw) }.getOrNull()
+            if (json != null && json.has("data")) {
+                json.remove("data")
+                return json.put("data_not_sent_to_model", true).toString().take(limit)
+            }
+        }
         if (raw.length <= limit || record.name !in setOf("read_saved_file", "read_document")) return raw.take(limit)
         val json = runCatching { JSONObject(raw) }.getOrNull()
         val textKey = if (record.name == "read_document") "text" else "content"

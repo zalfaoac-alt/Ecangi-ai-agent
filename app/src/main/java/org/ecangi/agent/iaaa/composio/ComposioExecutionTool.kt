@@ -108,7 +108,10 @@ internal class ComposioExecutionTool(
                 val receipt = JSONObject().put("slug", slug).put("toolkit", review.toolkit)
                     .put("success", true).put("result_type", result.resultType).put("instant_charge", result.charge)
                     .put("read_only", review.tier == ComposioGate.Tier.READ_ONLY)
-                result.data?.takeIf { it.toString().length <= 6_000 }?.let { receipt.put("data", it) }
+                result.data?.let {
+                    if (it.toString().length <= 6_000) receipt.put("data", it)
+                    else receipt.put("data_omitted", true)
+                }
                 SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", result.resultType)
                     .put("instant_charge", result.charge).toString())
                 if (selected?.remember == true && review.tier.canRemember && result.charge == null)

@@ -210,9 +210,16 @@ internal object ExecutionOutcomeGuard {
                             "Résultat incertain. Vérifiez avant de réessayer.", "Outcome unknown. Check before retrying.")
                         else -> l("لم يؤكد التطبيق اكتمال الإجراء.", "L’application n’a pas confirmé l’exécution.", "The app did not report completion.")
                     }
-                    val data = receipt?.takeIf { it.opt("read_only") == true && o.status == Status.EXECUTED }
-                        ?.optJSONObject("data")?.toString()
-                    "$app ${slug.ifBlank { code.orEmpty() }}: $result$cost" + (data?.let { "\n" + it }.orEmpty())
+                    if (receipt?.opt("read_only") == true && o.status == Status.EXECUTED) {
+                        val source = if (app.equals("gmail", ignoreCase = true)) "Gmail" else app
+                        val data = receipt.optJSONObject("data")?.toString() ?: if (receipt.opt("data_omitted") == true)
+                            l("النتيجة أكبر من حدّ العرض. اطلب عدداً أقل من العناصر.",
+                                "Le résultat dépasse la limite d’affichage. Demandez moins d’éléments.",
+                                "The result exceeds the display limit. Ask for fewer items.")
+                        else l("لم يُرجع التطبيق بيانات للعرض.", "L’application n’a renvoyé aucune donnée à afficher.",
+                            "The app returned no data to display.")
+                        l("من $source", "Depuis $source", "From $source") + cost + "\n" + data
+                    } else "$app ${slug.ifBlank { code.orEmpty() }}: $result$cost"
                 }
 
                 phone != null -> phoneLine(o.record.name, phone.foregroundConfirmed, phone.target.substringAfter(' '), ::l)
