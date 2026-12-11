@@ -1,0 +1,97 @@
+name: C6 G1 and G3 Android delivery evidence (no APK publication)
+on:
+  push:
+    branches: ["audit/c6-p2-work"]
+    paths:
+      - ".github/workflows/c6-g3-delivery-evidence.yml"
+      - "app/src/main/java/org/ecangi/agent/iaaa/schedule/**"
+      - "app/src/main/java/org/ecangi/agent/iaaa/tools/ReadDocumentNativeTool.kt"
+      - "app/src/androidTest/java/org/ecangi/agent/iaaa/schedule/ScheduleDeliveryAndroidTest.kt"
+      - "app/src/androidTest/java/org/ecangi/agent/e2e/DocumentsAndroidTest.kt"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    name: G1 and G3 API ${{ matrix.api }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact candidate head
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: CI only - use the approved Maven Central mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          printf '%s\n' \
+            "def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
+            "def first = { repos -> def r = repos.maven { name = 'GoogleCentralMirror'; url = mirror }; repos.remove(r); repos.add(0, r) }" \
+            "beforeSettings { s -> first(s.pluginManagement.repositories) }" \
+            "settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }" \
+            > ~/.gradle/init.d/central-mirror.gradle
+      - name: Grant KVM access
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Run actual authored-PDF and alarm delivery acceptance tests
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disk-size: 4096M
+          script: |
+            mkdir -p reminder-evidence
+            result=0
+            gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.iaaa.schedule.ScheduleDeliveryAndroidTest,org.ecangi.agent.e2e.DocumentsAndroidTest --stacktrace || result=$?
+            adb logcat -d -s EagleReminder EAGLE_ALARM_DUMP > reminder-evidence/reminders.log || true
+            exit "$result"
+      - name: Require all targeted tests, not merely a successful Gradle exit
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          required = {
+              ("org.ecangi.agent.iaaa.schedule.ScheduleDeliveryAndroidTest", "aReminderIsDeliveredByAndroidWhileThePhoneIsInDoze"),
+              ("org.ecangi.agent.iaaa.schedule.ScheduleDeliveryAndroidTest", "permissionBlockedDeliveryPersistsItsCauseAndDoesNotPost"),
+              ("org.ecangi.agent.iaaa.schedule.ScheduleDeliveryAndroidTest", "exactAlarmsAreGrantedOnTheseAndroidVersionsAndTheEntryIsPlannedAtItsInstant"),
+              ("org.ecangi.agent.e2e.DocumentsAndroidTest", "readsEagleAuthoredArabicPdfByItsLeafAndActualCreatedPath"),
+          }
+          passed = set()
+          for filename in glob.glob("app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True):
+              for case in ET.parse(filename).iter("testcase"):
+                  if not any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):
+                      passed.add((case.get("classname"), case.get("name")))
+          missing = required - passed
+          assert not missing, f"Missing passing required tests: {sorted(missing)}"
+          print("All required G1 and G3 instrumented tests passed.")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: g1-g3-android-junit-api-${{ matrix.api }}
+          path: app/build/outputs/androidTest-results/connected/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: g3-reminder-log-api-${{ matrix.api }}
+          path: reminder-evidence/
+          if-no-files-found: warn

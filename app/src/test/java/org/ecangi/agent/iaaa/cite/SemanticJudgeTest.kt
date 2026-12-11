@@ -159,4 +159,67 @@ class SemanticJudgeTest {
         val result = (AnswerVerification.assemble(raw, fetched, mapOf(id to quote)) as ChatAnswerAssembler.Outcome.Verified).result
         assertEquals(Status.UNVERIFIED, result.segments.single().status)
     }
+
+    /** Public table snapshot retrieved 10 Dec 2026: https://arabrates.net/lb/currencies/
+     * Cells reconstructed from the displayed rows; not the historical phone response or a live price assertion.
+     * Exercise the production HTML extraction, receipt collection, semantic assessment, rendering and saved evidence. */
+    @Test fun realExchangeRateTableCellsReachTheJudgeAndTheRenderedSourceList() = runBlocking {
+        val url = "https://arabrates.net/lb/currencies/"
+        val page = org.ecangi.agent.iaaa.HtmlTextExtractor.extract("""
+            <main><h1>أسعار العملات اليوم في لبنان</h1><table>
+            <tr><th>العملة</th><th>الرمز</th><th>متوسط السعر</th></tr>
+            <tr><td>الدولار الأمريكي</td><td>USD</td><td>89,541.17 LBP</td></tr>
+            <tr><td>اليورو الأوروبي</td><td>EUR</td><td>97,444.30 LBP</td></tr>
+            <tr><td>الجنيه الإسترليني</td><td>GBP</td><td>116,817.97 LBP</td></tr>
+            </table></main>
+        """.trimIndent(), true).text
+        val fetched = listOf(
+            ToolExecutionRecord("search", "web_search", true, JSONObject().put("results",
+                JSONArray().put(JSONObject().put("url", url))).toString()),
+            ToolExecutionRecord("page", "read_web_page", true, JSONObject().put("success", true)
+                .put("sourceId", id).put("url", url).put("text", page).toString()))
+        val question = "ما هو سعر صرف الدولار في لبنان اليوم؟"
+        val answer = envelope("سعر الدولار الأمريكي 89541.17 ليرة لبنانية. اليورو 97,444.30 ليرة لبنانية والجنيه الإسترليني 116,817.97 ليرة لبنانية.")
+        val judge = Script { prompt ->
+            assertTrue(prompt.contains("EVIDENCE:"))
+            assertTrue(prompt.contains("89,541.17"))
+            assertTrue(prompt.contains("97,444.30"))
+            assertTrue(prompt.contains("116,817.97"))
+            """{"items":[{"i":1,"verdict":"supported"},{"i":2,"verdict":"supported"}]}"""
+        }
+        val sources = org.ecangi.agent.iaaa.AnswerSourceFlow().sessionSources(fetched)
+        assertEquals(page, sources[id])
+        assertEquals(1, SemanticJudge.assess(judge, answer, fetched))
+        val result = (AnswerVerification.assemble(answer, fetched, sources) as ChatAnswerAssembler.Outcome.Verified).result
+        assertEquals(listOf(Status.SUPPORTED, Status.SUPPORTED), result.segments.map { it.status })
+        val saved = requireNotNull(VerificationCodec.decode(VerificationCodec.encode(result)))
+        assertEquals(listOf(Status.SUPPORTED, Status.SUPPORTED), saved.segments.map { it.status })
+        assertTrue(!AnswerAnnotator.labelled(saved, question).contains("غير موثّق"))
+        val groups = SourceGroups.fromResult(saved, mapOf(id to url))
+        assertEquals(url, groups.single().url)
+        assertEquals(2, groups.single().numbers.size)
+    }
+
+    /** Owner-reported values, deliberately synthetic because the original fetched page was not supplied. */
+    @Test fun ownerReportedThreeRatesNeedContextAcrossCellsAndStillRejectWrongClaims() = runBlocking {
+        val url = "https://rates.example.test/lebanon"
+        val page = "Exchange rates in Lebanon (LBP)\n\nUS Dollar\n\n89,533.34 LBP\n\nEuro\n\n96,370.33 LBP\n\nBritish Pound\n\n115,601.62 LBP"
+        val fetched = listOf(ToolExecutionRecord("page", "read_web_page", true,
+            JSONObject().put("success", true).put("sourceId", id).put("url", url).put("text", page).toString()))
+        val raw = envelope("الدولار 89533.34 ليرة لبنانية. اليورو 96,370.33 ليرة لبنانية والجنيه الإسترليني 115,601.62 ليرة لبنانية.")
+        val judge = Script { prompt ->
+            assertTrue(prompt.contains("EVIDENCE:"))
+            assertTrue(prompt.contains("US Dollar"))
+            assertTrue(prompt.contains("Euro"))
+            assertTrue(prompt.contains("British Pound"))
+            """{"items":[{"i":1,"verdict":"supported"},{"i":2,"verdict":"supported"}]}"""
+        }
+        assertEquals(1, SemanticJudge.assess(judge, raw, fetched))
+        val result = (AnswerVerification.assemble(raw, fetched, mapOf(id to page)) as ChatAnswerAssembler.Outcome.Verified).result
+        assertEquals(listOf(Status.SUPPORTED, Status.SUPPORTED), result.segments.map { it.status })
+        val wrong = envelope("بلغ ربح الشركة 115,601.62 ليرة لبنانية.")
+        SemanticJudge.assess(Script { """{"items":[{"i":1,"verdict":"unrelated"}]}""" }, wrong, fetched)
+        val rejected = (AnswerVerification.assemble(wrong, fetched, mapOf(id to page)) as ChatAnswerAssembler.Outcome.Verified).result
+        assertEquals(Status.UNVERIFIED, rejected.segments.single().status)
+    }
 }
