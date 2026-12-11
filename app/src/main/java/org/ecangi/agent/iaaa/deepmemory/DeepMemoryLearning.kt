@@ -43,7 +43,8 @@ internal suspend fun DeepMemory.extract(context: Context, question: String, repl
 
 
 fun DeepMemory.summaryPlan(conversation: List<ChatMessage>, question: String, reply: String, store: SessionSummaries): DeepMemory.SummaryPlan? {
-    val all = conversation.map { it.role to it.content } + listOf("user" to question, "assistant" to reply)
+    // Mail shown from Gmail is the owner's private data, not something he told Eagle (from Dot's Gmail round, Dec 11 2026).
+    val all = conversation.map { it.role to if (it.localConnectorResult) "" else it.content } + listOf("user" to question, "assistant" to reply)
     if (conversation.isEmpty() || all.size <= RECENT) return null
     val older = all.dropLast(RECENT)
     val k = key(conversation)

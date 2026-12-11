@@ -80,7 +80,9 @@ object ChatTurn {
             kotlinx.coroutines.withContext(ownerScope + org.ecangi.agent.iaaa.cite.SemanticSupport.turnElement(turn)) {
                 val prepared = prepare()
                 runTurn(context, memory, approvals, prepared, previous).copy(turn = turn).also {
-                    if (!ScreenPolicy.stopped.get() && kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null)
+                    // A turn that read his mail is not learned from: its reply carries mail content.
+                    if (!ScreenPolicy.stopped.get() && kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null &&
+                        it.toolResults.none { r -> r.name == "composio_execute" || r.name in org.ecangi.agent.iaaa.composio.GmailTools.NAMES })
                         org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prepared, previous, it)
                 }
             }

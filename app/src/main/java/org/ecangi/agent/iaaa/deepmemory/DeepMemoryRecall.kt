@@ -51,7 +51,7 @@ fun DeepMemory.conversationRefs(sessions: List<ChatSession>, current: Set<Long>)
         session.messages.windowed(2, 1, partialWindows = true).filter { it[0].role == "user" && it[0].timestamp !in current }
             .map { pair ->
                 val date = java.time.Instant.ofEpochMilli(pair[0].timestamp).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                val reply = pair.getOrNull(1)?.takeIf { it.role == "assistant" }?.content.orEmpty()
+                val reply = pair.getOrNull(1)?.takeIf { it.role == "assistant" && !it.localConnectorResult }?.content.orEmpty()
                 // C4-AUD-02: a secret the owner typed in a chat is never quoted back to the model.
                 "chat:${session.id}:${pair[0].timestamp}" to "[$date] Owner: ${SecretFilter.mask(pair[0].content).take(300)} | Eagle: ${SecretFilter.mask(reply).take(300)}"
             }
