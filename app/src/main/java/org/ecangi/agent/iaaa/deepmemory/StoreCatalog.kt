@@ -35,6 +35,7 @@ object StoreCatalog {
         Entry("incidents.json", Class.EXCLUDED, "diagnostics tied to this phone's builds; misleading elsewhere"),
         Entry("agent_modules.json", Class.EXCLUDED, "enabling a module grants tools; the owner re-confirms on a new phone"),
         Entry("agent_modules_audit.jsonl", Class.EXCLUDED, "audit trail of this phone"),
+        Entry("composio-allow-always.json", Class.EXCLUDED, "device-bound connector grants; never transfer authorization to another phone"),
         Entry("eagle_beep", Class.EXCLUDED, "transient system-beep mute while listening"),
         Entry("ignacio_background_notification", Class.EXCLUDED, "notification permission prompt state of this phone"),
         Entry("eagle_voice_metrics", Class.EXCLUDED, "voice timing measurements of this phone"),
