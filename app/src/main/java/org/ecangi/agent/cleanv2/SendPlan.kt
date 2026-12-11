@@ -7,7 +7,23 @@ import org.ecangi.agent.cleanv2.components.ChatMessage
  * marked "not sent"; Retry reuses that same bubble (same text and attachment) instead of adding another.
  */
 object SendPlan {
-    data class Failed(val message: ChatMessage, val attachment: String?)
+    data class Failed(val message: ChatMessage, val attachment: String?, val interrupted: Boolean = false)
+
+    /** A durable unanswered user bubble is not proof that its actions did not execute. Never retry automatically. */
+    fun interrupted(messages: List<ChatMessage>): Failed? = messages.lastOrNull()?.takeIf { it.role == "user" }
+        ?.let { Failed(it, it.attachment, interrupted = true) }
+
+    fun interruptedNotice(question: String): String = when (org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)) {
+        "ar" -> "لم يكتمل الطلب السابق. تحقّق من أي إجراء سابق قبل إعادة المحاولة."
+        "fr" -> "La demande précédente a été interrompue. Vérifiez toute action précédente avant de réessayer."
+        else -> "The previous request was interrupted. Check any earlier action before retrying."
+    }
+
+    fun interruptedLabel(question: String): String = when (org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)) {
+        "ar" -> "لم يكتمل الطلب"
+        "fr" -> "Demande interrompue"
+        else -> "Request interrupted"
+    }
 
     data class Plan(val prompt: String, val attachment: String?, val user: ChatMessage,
                     val previous: List<ChatMessage>, val messages: List<ChatMessage>)

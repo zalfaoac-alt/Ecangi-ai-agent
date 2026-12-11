@@ -61,7 +61,7 @@ fun CleanChatScreen() {
         ChatHistoryManager.startupSession(initialSessions)?.messages ?: emptyList<ChatMessage>()) }
     var input by remember { mutableStateOf("") }
     var selectedAttachment by remember { mutableStateOf<String?>(null) }
-    var failedSend by remember { mutableStateOf<SendPlan.Failed?>(null) }
+    var failedSend by remember { mutableStateOf(SendPlan.interrupted(messages)) }
     var busy by remember { mutableStateOf(false) }
     var runningJob by remember { mutableStateOf<Job?>(null) }
     var liveJournal by remember(currentSessionId) { mutableStateOf<LiveExecutionJournal?>(null) }
@@ -72,7 +72,7 @@ fun CleanChatScreen() {
     val sourceLines = remember { mutableStateMapOf<ChatMessage, List<AnswerSourceFlow.Line>>() }
     val citedAnswers = remember { mutableStateMapOf<ChatMessage, CitedAnswerVerifier.Result>() }
     // A damaged data file found while loading is reported once, never hidden.
-    var error by remember { mutableStateOf(StorageRecovery.takeNotes().joinToString(" ")) }
+    var error by remember { mutableStateOf((StorageRecovery.takeNotes() + listOfNotNull(failedSend?.let { SendPlan.interruptedNotice(it.message.content) })).joinToString(" ")) }
     var showSettings by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
@@ -91,7 +91,7 @@ fun CleanChatScreen() {
     var followUps by remember { mutableStateOf(emptyList<String>()) }
     fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history
         stopController.stopAll(); TemporaryChat.clear(context); currentSessionId = id; messages = msgs; sourceLines.clear(); citedAnswers.clear()
-        input = ""; selectedAttachment = null; failedSend = null; error = ""; followUps = emptyList()
+        input = ""; selectedAttachment = null; failedSend = SendPlan.interrupted(msgs); error = failedSend?.let { SendPlan.interruptedNotice(it.message.content) }.orEmpty(); followUps = emptyList()
     }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
         messages = next
@@ -146,9 +146,10 @@ fun CleanChatScreen() {
         busy = true
         val sessionId = currentSessionId; val temporary = !TemporaryChat.saved(sessionId, temporaryId)
         val journal = LiveExecutionJournal(UUID.randomUUID().toString()); liveJournal = journal
-        val firstSnapshot = upsertMessages(plan.messages)
-        runningJob = scope.launch {
+        runningJob = scope.launch(start = CoroutineStart.LAZY) {
+            var answered = false
             try {
+                val firstSnapshot = upsertMessages(plan.messages)
                 withContext(Dispatchers.IO) {
                     org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(context); if (!temporary) ChatHistoryManager.saveSessions(context, firstSnapshot)
                 }
@@ -163,26 +164,25 @@ fun CleanChatScreen() {
                 reply.lines?.let { sourceLines[reply.message] = it }
                 reply.cited?.let { citedAnswers[reply.message] = it }
                 reply.message }
+                coroutineContext.ensureActive(); check(currentSessionId == sessionId) { "Session changed during request" }
+                check(assistant.content.isNotBlank() || assistant.outputs.isNotEmpty()) { "Empty response" }
+                val finalSnapshot = upsertMessages(messages + assistant); answered = true
+                if (!temporary && !withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }) error = "تعذّر حفظ المحادثة على الهاتف."
                 talk.answered(assistant.content, { if (!voiceActive) startVoice() }) { error = readAloudError(ToolLimitEnding.languageOf(prompt)) }
-                val finalSnapshot = upsertMessages(messages + assistant)
-                if (!temporary) withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }
                 if (!talk.active && !temporary) scope.launch { withContext(Dispatchers.IO) { org.ecangi.agent.iaaa.screen.ScreenPolicy.stoppable { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) } }
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {
-                if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
-                error = if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) "الخدمة متوقفة. اضغط «تفعيل الخدمة» ثم أعد المحاولة." else "تم إيقاف الطلب"
+                if (currentSessionId == sessionId) { if (!answered) failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true)
+                    error = if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) "الخدمة متوقفة. اضغط «تفعيل الخدمة» ثم أعد المحاولة." else "تم إيقاف الطلب" }
             } catch (e: Exception) {
+                if (currentSessionId == sessionId) { if (!answered) failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true); error = ChatErrorText.forError(e, prompt) }
                 talk.end()
-                if (currentSessionId == sessionId) failedSend = SendPlan.Failed(plan.user, attachment)
-                error = ChatErrorText.forError(e, prompt)
             } finally {
-                journal.endObservation(); stopController.remove("chat")
-                runningJob = null
-                busy = false
+                try { journal.endObservation() } finally { stopController.remove("chat"); runningJob = null; busy = false }
             }
         }
-        stopController.register("chat") { runningJob?.cancel() }
+        stopController.register("chat") { runningJob?.cancel() }; runningJob?.start()
     }
     sendFromVoice = { sendMessage() }
     val toggleTalk: () -> Unit = { when {
@@ -210,6 +210,7 @@ fun CleanChatScreen() {
         topBar = { ChatTopBar(onOpenMenu = { scope.launch { drawer.open() } }, onNewChat = { if (!busy) openChat(UUID.randomUUID().toString(), emptyList()) }, busy = busy) },
         bottomBar = {
             Column {
+                if (busy) Text(androidx.compose.ui.res.stringResource(R.string.chat_thinking), Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.primary)
                 if (error.isNotBlank()) Text(error,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 12.dp))
@@ -238,8 +239,7 @@ fun CleanChatScreen() {
                 emptyContent = { ChatEmptyState(toggleTalk, { input = it }, voiceActive, talk.active, pending != null, showSavedTasks = TemporaryChat.saved(currentSessionId, temporaryId)) { tile ->
                     PhotoWorkspacePanel(tile, approvalDialogOpen = pending != null, asTile = true)
                 } }, footer = {
-                    if (busy) Text(androidx.compose.ui.res.stringResource(R.string.chat_thinking), color = MaterialTheme.colorScheme.primary)
-                    else FollowUpChips(followUps) { input = it; followUps = emptyList() }
+                    if (!busy) FollowUpChips(followUps) { input = it; followUps = emptyList() }
                 }
             ) { msg ->
                 ChatMessageItem(msg, onSpeak = { spoken ->
@@ -255,7 +255,7 @@ fun CleanChatScreen() {
                 },
                     sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
                     cited = if (msg.role == "assistant") citedAnswers[msg] else null,
-                    onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } },
+                    onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } }, retryStatus = failedSend?.takeIf { it.message == msg && it.interrupted }?.let { SendPlan.interruptedLabel(msg.content) },
                     onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
                     onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment } } else null, temporary = temporaryId == currentSessionId)
             }

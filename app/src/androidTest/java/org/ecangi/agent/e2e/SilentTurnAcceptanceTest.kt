@@ -32,6 +32,7 @@ class SilentTurnAcceptanceTest : InstrumentationBase() {
         compose.waitUntil(45_000L) {
             compose.onAllNodesWithText(thinking).fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText(thinking).assertIsDisplayed()
         compose.waitUntil(45_000L) {
             ChatHistoryManager.loadSessions(app).any { session ->
                 session.messages.lastOrNull()?.let { it.role == "user" && it.content == question } == true
@@ -42,6 +43,8 @@ class SilentTurnAcceptanceTest : InstrumentationBase() {
         // The owner must see an explicit retry, not an unanswered bubble in an idle screen.
         compose.onNodeWithText(question).assertIsDisplayed()
         compose.onNodeWithText("Retry").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Request interrupted").assertIsDisplayed()
+        compose.onNodeWithText(thinking).assertDoesNotExist()
         useFake(FakeModelProvider.Mode.ENVELOPE_CHAT)
         compose.onNodeWithText("Retry").performClick()
         compose.waitUntil(45_000L) {
