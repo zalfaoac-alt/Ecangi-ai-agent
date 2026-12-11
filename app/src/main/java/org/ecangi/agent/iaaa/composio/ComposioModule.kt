@@ -22,12 +22,13 @@ internal class ComposioModule(
     private val discover: (String) -> List<ComposioClient.Hit>,
     private val catalog: () -> List<ComposioClient.Toolkit>,
     private val link: (String) -> String,
-    private val ownerText: suspend () -> String?
+    private val ownerText: suspend () -> String?,
+    private val execution: NativeTool? = null
 ) : AgentModule {
-    private constructor(keys: ComposioKey) : this(keys::present,
+    private constructor(keys: ComposioKey, context: Context) : this(keys::present,
         { query -> keys.client().search(query) }, { keys.client().toolkits() }, { toolkit -> keys.client().link(toolkit) },
-        { coroutineContext[PhoneIntents.Owner]?.text })
-    constructor(context: Context) : this(ComposioKey(context))
+        { coroutineContext[PhoneIntents.Owner]?.text }, ComposioExecutionTool(keys, context.noBackupFilesDir))
+    constructor(context: Context) : this(ComposioKey(context), context.applicationContext)
 
     override val id = ID
     override val name = "Composio"
@@ -56,9 +57,11 @@ internal class ComposioModule(
             JSONObject().put("success", true).put("toolkit", value)
                 .put("status", "pending_owner_connection").put("connection_ready_in_settings", true).toString()
         }
-    )
+    ) + listOfNotNull(execution)
 
-    override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
+    override val toolPermissions = tools.associate {
+        it.definition.name to if (it.definition.name == ComposioExecutionTool.NAME) ToolPermission.NATIVE_PAYLOAD_APPROVAL else ToolPermission.READ_ONLY
+    }
 
     private fun tool(name: String, description: String, field: String, action: suspend (String) -> String) = object : NativeTool {
         override val definition = ToolDefinition(name, description, JSONObject().put("type", "object")

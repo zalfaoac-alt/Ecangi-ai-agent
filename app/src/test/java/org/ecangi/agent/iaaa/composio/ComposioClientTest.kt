@@ -1,5 +1,8 @@
 package org.ecangi.agent.iaaa.composio
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import java.io.IOException
 import java.net.SocketTimeoutException
 import okhttp3.OkHttpClient
@@ -100,6 +103,75 @@ class ComposioClientTest {
         failure(ComposioError.NOT_FOUND) { c.execute("DOC_READ", JSONObject()) }
         assertEquals(6, f.calls.size)
     }
+    @Test fun completedReceiptWithAnInstantChargeIsNotMistakenForProviderFailure() {
+        val f = Fake(); val c = client(f, Sessions("trs_current"))
+        f.reply(200, """{"result_type":"completed","data":{"id":"record"},"error":null,"instant_charge":{"amount":"0.02","currency":"USD","charged_by":"composio"}}""")
+        assertEquals("record", c.execute("DOC_READ", JSONObject()).data?.getString("id"))
+        assertEquals(1, f.calls.size)
+    }
+
+    private fun reviewedAccounts(f: Fake) {
+        f.reply(200, """{"slug":"DOC_READ","name":"Read record","version":"20260903_00","toolkit":{"slug":"docs"},"tags":["readOnlyHint"],"instant":{"supported":true,"price":{"description":"0.02 USD"}}}""")
+        f.reply(200, """{"slug":"docs","enabled":true,"type":"native","toolkit_type":"api","meta":{"categories":[{"slug":"documents"}]}}""")
+        f.reply(200, """{"items":[{"id":"coup_a","user_id":"owner","status":"ACTIVE","is_disabled":false,"toolkit":{"slug":"docs"}},{"id":"coup_b","user_id":"owner","status":"ACTIVE","is_disabled":false,"toolkit":{"slug":"docs"}},{"id":"coup_wrong","user_id":"other","status":"ACTIVE","is_disabled":false,"toolkit":{"slug":"docs"}}]}""")
+        f.reply(200, """{"config":{"workbench":{"enable":false,"tool_execution_enabled":false,"proxy_execution_enabled":false},"multi_account":{"enable":true,"require_explicit_selection":true}}}""")
+    }
+
+    @Test fun authenticatedDispatchUsesOwnerSelectedAccountAndReportsCharge() {
+        val f = Fake(); val c = client(f, Sessions("trs_current"))
+        reviewedAccounts(f)
+        val review = c.review("DOC_READ")
+        assertEquals(ComposioGate.Tier.STRICT, review.tier)
+        assertEquals(listOf("coup_a", "coup_b"), review.accounts.map { it.id })
+        failure(ComposioError.PROVIDER) { c.execute(review, "coup_wrong", JSONObject()) }
+        assertEquals(4, f.calls.size)
+        f.reply(200, """{"result_type":"completed","instant_charge":{"amount":"0.02","currency":"USD"},"data":{"id":"r3"}}""")
+        val result = c.execute(review, "coup_b", JSONObject().put("id", "r3"))
+        assertEquals("/api/v3.1/tool_router/session/trs_current/execute", f.calls.last().url.encodedPath)
+        assertEquals("/api/v3.1/tools/DOC_READ", f.calls.first().url.encodedPath)
+        assertEquals("coup_b", f.body(4).getString("account"))
+        assertEquals("r3", f.body(4).getJSONObject("arguments").getString("id"))
+        assertEquals("0.02", result.charge?.getString("amount"))
+        assertEquals("USD", result.charge?.getString("currency"))
+        assertEquals(5, f.calls.size)
+    }
+
+    @Test fun nativeExecutionNeedsAnAttendedOwnerAndDispatchesOnlyAfterOneExactDecision() = kotlinx.coroutines.runBlocking {
+        val f = Fake(); val c = client(f, Sessions("trs_current"))
+        val root = java.nio.file.Files.createTempDirectory("composio-jvm").toFile()
+        try {
+            val native = ComposioExecutionTool({ c }, root) { false }
+            val args = JSONObject().put("tool_slug", "DOC_READ").put("arguments", JSONObject().put("id", "r3"))
+            assertFalse(JSONObject(native.execute(args)).getBoolean("success"))
+            assertTrue(f.calls.isEmpty())
+            val approval = org.ecangi.agent.cleanv2.SessionToolApproval()
+            val run = ComposioRun(approval)
+            val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner("Run the read", "")
+            reviewedAccounts(f)
+            reviewedAccounts(f)
+            f.reply(200, """{"result_type":"completed","instant_charge":{"amount":"0.02","currency":"USD"},"data":{"id":"r3"}}""")
+            val first = async(run + owner) { native.execute(args) }
+            val card = approval.pending.filterNotNull().first()
+            assertTrue(card.preview.contains("may incur a charge"))
+            assertTrue(card.preview.contains("id: r3"))
+            assertEquals(4, f.calls.size)
+            assertFalse(card.connector!!.allowRemember)
+            card.connector.submit("coup_b", "CONFIRM", false)
+            val receipt = JSONObject(first.await())
+            assertTrue(receipt.getBoolean("success"))
+            assertEquals("coup_b", f.body(8).getString("account"))
+            assertEquals("0.02", receipt.getJSONObject("instant_charge").getString("amount"))
+            val audit = root.resolve("composio-action-log").listFiles()!!.single { it.name.endsWith(".json") }
+            val entry = JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.text(audit)!!)
+            assertEquals("coup_b", entry.getString("account"))
+            assertEquals("owner", entry.getString("ordered_by"))
+            assertEquals("completed", entry.getString("result"))
+            assertFalse(entry.toString().contains("synthetic-fixture"))
+            assertFalse(run.reserve("DOC_READ", args.getJSONObject("arguments")))
+            assertEquals(1, f.calls.count { it.url.pathSegments.last() == "execute" })
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun crossOriginRedirectIsNeverFollowed() {
         val f = Fake()
         f.reply(302, "{}")

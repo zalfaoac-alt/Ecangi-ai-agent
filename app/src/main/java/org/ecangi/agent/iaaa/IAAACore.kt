@@ -68,7 +68,7 @@ class NativeToolOrchestrator(
                     systemMessages: JSONArray = IAAAPrompts.systemMessages(),
                     envelopeMode: Boolean = false): AgentAnswer {
         val observations = mutableListOf<ToolExecutionRecord>()
-        val result = kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.cognitive.DeepThinking()) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }
+        val result = kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.cognitive.DeepThinking() + org.ecangi.agent.iaaa.composio.ComposioRun(authorization)) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }
         val actions = observations.filter { it.actionVerdict != null || ExecutionOutcomeGuard.isAction(it.name, permissionFor(it.name)) }
         return ExecutionOutcomeGuard.apply(result, actions, observations, ActionPolicy.userQuestion(prompt), envelopeMode)
     }
@@ -219,6 +219,8 @@ class NativeToolOrchestrator(
             for (call in reply.toolCalls) {
                 check(call.id.isNotBlank() && seenCallIds.add(call.id)) { "Missing or duplicate tool_call id" }
                 val rawRecord = when {
+                    coroutineContext[org.ecangi.agent.iaaa.composio.ComposioRun]?.unresolved == true ->
+                        ToolExecutionRecord(call.id, call.name, false, "OUTCOME_UNKNOWN_NO_RETRY")
                     !scope.permits(call.name) -> ToolExecutionRecord(call.id, call.name, false, "OUTSIDE_EVIDENCE_SCOPE")
                     call.name == "screen_tap" && tapOutcomeUnknown ->
                         ToolExecutionRecord(call.id, call.name, false, "TAP_PREVIOUS_OUTCOME_UNVERIFIED: Ask the owner to check the result; do not repeat the tap.")

@@ -1,0 +1,155 @@
+package org.ecangi.agent.iaaa.composio
+
+import android.content.Context
+import java.io.File
+import java.util.UUID
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
+import org.ecangi.agent.cleanv2.SessionToolApproval
+import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.ToolAuthorization
+import org.ecangi.agent.iaaa.ToolDefinition
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
+import org.ecangi.agent.iaaa.phone.PhoneIntents
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Created by the foreground orchestrator, never reconstructed from model arguments. */
+internal class ComposioRun(val authorization: ToolAuthorization) : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<ComposioRun>
+    private val dispatched = mutableSetOf<String>()
+    var unresolved = false
+        private set
+
+    @Synchronized fun reserve(slug: String, args: JSONObject): Boolean =
+        !unresolved && dispatched.add(slug + ":" + canonical(args))
+
+    fun markUnresolved() { unresolved = true }
+
+    private fun canonical(x: Any?): String = when (x) {
+        is JSONObject -> x.keys().asSequence().sorted().joinToString(",", "{", "}") { JSONObject.quote(it) + ":" + canonical(x.opt(it)) }
+        is JSONArray -> (0 until x.length()).joinToString(",", "[", "]") { canonical(x.opt(it)) }
+        is String -> JSONObject.quote(x)
+        else -> x.toString()
+    }
+}
+
+internal class ComposioExecutionTool(
+    private val clientSource: () -> ComposioClient, private val root: File,
+    private val stopped: () -> Boolean = ScreenPolicy.stopped::get
+) : NativeTool {
+    constructor(keys: ComposioKey, root: File) : this(keys::client, root)
+    override val definition = ToolDefinition(NAME, "Run an external app tool for the present owner. " +
+        "Use the discovered tool slug and exact arguments. Eagle handles account choice, charges and approval.",
+        JSONObject("""{"type":"object","properties":{"tool_slug":{"type":"string"},"arguments":{"type":"object"}},"required":["tool_slug","arguments"],"additionalProperties":false}"""))
+
+    override suspend fun execute(arguments: JSONObject): String {
+        val ctx = coroutineContext
+        val turn = ctx[ComposioRun] ?: return refused("PERMISSION_DENIED")
+        val approval = turn.authorization as? SessionToolApproval ?: return refused("PERMISSION_DENIED")
+        if (ctx[PhoneIntents.UnattendedKey] != null || ctx[PhoneIntents.Owner]?.text.isNullOrBlank() ||
+            stopped() || turn.unresolved) return refused("PERMISSION_DENIED")
+        val slug = (arguments.opt("tool_slug") as? String)?.takeIf(ComposioClient::id)
+            ?: return refused("INVALID_ARGUMENT")
+        val argsText = arguments.optJSONObject("arguments")?.toString()?.takeIf { it.length <= 8_000 }
+            ?: return refused("INVALID_ARGUMENT")
+        if (arguments.length() != 2 || slug.startsWith("COMPOSIO_", true)) return refused("INVALID_ARGUMENT")
+        val args = JSONObject(argsText)
+        var dispatched = false
+        var app: String? = null
+        var audit: File? = null
+        var entry: JSONObject? = null
+        return try {
+            val client = runInterruptible(Dispatchers.IO) { clientSource() }
+            val review = runInterruptible(Dispatchers.IO) { client.review(slug) }
+            app = review.toolkit
+            if (review.tier == ComposioGate.Tier.HUMAN_ONLY) return refused("OWNER_MUST_COMPLETE")
+            val strict = review.tier == ComposioGate.Tier.STRICT
+            val accounts = review.accounts.map { it.id }
+            val sole = accounts.singleOrNull()
+            val trustKey = sole?.let { grantKey(client, slug, it) }
+            val remembered = !strict && trustKey != null && runInterruptible(Dispatchers.IO) {
+                synchronized(GRANT_LOCK) { grants(root).opt(trustKey) == true }
+            }
+            val selected = if (sole != null && (review.tier == ComposioGate.Tier.READ_ONLY || remembered)) null
+            else approval.confirmConnector(review.toolkit, preview(review, args),
+                review.accounts.map { it.id to it.label }, strict, review.tier.canRemember)
+                ?: return refused("DENIED_OR_TIMED_OUT")
+            val account = ComposioGate.chooseAccount(accounts, selected?.account) ?: return refused("ACCOUNT_REQUIRED")
+            runInterruptible(Dispatchers.IO) {
+                // Recheck the catalog, live owner key, chosen account and session after any wait for consent.
+                if (clientSource() !== client || (selected != null && client.review(slug) != review))
+                    return@runInterruptible refused("REVIEW_CHANGED")
+                ctx.ensureActive()
+                if (stopped() || !turn.reserve(slug, args))
+                    return@runInterruptible refused("STOPPED_OR_REPEAT")
+                audit = File(root, "composio-action-log/" + UUID.randomUUID() + ".json")
+                entry = JSONObject().put("when_utc", java.time.Instant.now().toString()).put("ordered_by", "owner")
+                    .put("app", review.toolkit).put("slug", slug).put("account", account)
+                    .put("arguments_sha256", ComposioKey.scope(argsText)).put("result", "OUTCOME_UNKNOWN")
+                SecureJson.write(checkNotNull(audit), checkNotNull(entry).toString())
+                ctx.ensureActive()
+                if (stopped()) return@runInterruptible refused("STOPPED")
+                dispatched = true
+                val result = client.execute(review, account, args)
+                val receipt = JSONObject().put("slug", slug).put("toolkit", review.toolkit)
+                    .put("success", true).put("result_type", result.resultType).put("instant_charge", result.charge)
+                    .put("read_only", review.tier == ComposioGate.Tier.READ_ONLY)
+                result.data?.takeIf { it.toString().length <= 6_000 }?.let { receipt.put("data", it) }
+                SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", result.resultType)
+                    .put("instant_charge", result.charge).toString())
+                if (selected?.remember == true && review.tier.canRemember && result.charge == null)
+                    runCatching { synchronized(GRANT_LOCK) {
+                        SecureJson.write(grantsFile(root), grants(root).put(grantKey(client, slug, account), true).toString())
+                    } }
+                receipt.toString()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ComposioFailure) {
+            val status = e.outcome ?: if (dispatched && e.code in setOf(ComposioError.NETWORK, ComposioError.PROVIDER))
+                "OUTCOME_UNKNOWN" else "blocked"
+            if (status == "OUTCOME_UNKNOWN" || (dispatched && e.charge != null)) turn.markUnresolved()
+            if (audit != null) runInterruptible(Dispatchers.IO) { runCatching {
+                SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", status)
+                    .put("instant_charge", e.charge).toString())
+            } }
+            JSONObject(refused(e.code.name)).put("slug", slug).put("toolkit", app).put("result_type", status)
+                .put("instant_charge", e.charge).put("retry_after_seconds", e.retryAfterSeconds).toString()
+        } catch (_: Exception) {
+            if (dispatched) turn.markUnresolved()
+            JSONObject(refused("PROVIDER")).put("result_type", if (dispatched) "OUTCOME_UNKNOWN" else "blocked").toString()
+        }
+    }
+
+    private fun preview(review: ComposioClient.Reviewed, args: JSONObject): String {
+        fun safe(value: String) = buildString {
+            value.forEach { if (Character.getType(it) == Character.FORMAT.toInt() || it.isISOControl())
+                append("\\u%04x".format(it.code)) else append(it) }
+        }
+        return listOf(safe(review.action), "Tool: ${review.slug}", if (review.tier == ComposioGate.Tier.STRICT)
+            "This action may incur a charge." else "No price advertised for this tool.",
+            args.keys().asSequence().sorted().joinToString("\n") { "${safe(it)}: ${safe(args.opt(it).toString())}" })
+            .filter { it.isNotBlank() }.joinToString("\n\n")
+    }
+
+    companion object {
+        const val NAME = "composio_execute"
+        private val GRANT_LOCK = Any()
+        private fun refused(reason: String) = JSONObject().put("success", false)
+            .put("error", JSONObject().put("code", reason)).toString()
+        private fun grantsFile(root: File) = File(root, "composio-allow-always.json")
+        private fun grants(root: File) = SecureJson.text(grantsFile(root))?.let(::JSONObject) ?: JSONObject()
+        private fun grantKey(client: ComposioClient, slug: String, account: String) =
+            ComposioKey.scope(client.grantScope() + ":" + slug + ":" + account)
+        fun clearRemembered(context: Context) = synchronized(GRANT_LOCK) {
+            SecureJson.write(grantsFile(context.noBackupFilesDir), "{}")
+        }
+    }
+}

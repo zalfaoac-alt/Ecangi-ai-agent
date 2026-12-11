@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.composio
 
 import java.io.IOException
 import okhttp3.Authenticator
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -21,7 +22,8 @@ internal interface ComposioSessionStore {
 
 internal enum class ComposioError { AUTH, NOT_FOUND, RATE_LIMIT, PROVIDER, NETWORK }
 
-internal class ComposioFailure(val code: ComposioError, val retryAfterSeconds: Long? = null) :
+internal class ComposioFailure(val code: ComposioError, val retryAfterSeconds: Long? = null,
+                               val charge: JSONObject? = null, val outcome: String? = null) :
     IOException("Composio: " + code.name)
 
 internal class ComposioClient(
@@ -31,20 +33,26 @@ internal class ComposioClient(
 ) {
     data class Hit(val slug: String, val toolkit: String, val description: String, val schema: JSONObject, val connected: Boolean)
     data class Toolkit(val slug: String, val enabled: Boolean, val noAuth: Boolean, val connected: Boolean)
-    data class Execution(val resultType: String, val data: JSONObject?)
+    data class Execution(val resultType: String, val data: JSONObject?, val charge: JSONObject? = null)
+    data class Account(val id: String, val label: String)
+    data class Reviewed(val session: String, val slug: String, val toolkit: String, val action: String,
+                        val tier: ComposioGate.Tier, val accounts: List<Account>, val version: String)
 
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).authenticator(Authenticator.NONE)
         .proxyAuthenticator(Authenticator.NONE).cache(null)
         .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
         .callTimeout(25, java.util.concurrent.TimeUnit.SECONDS).build()
-    private val base = "https://backend.composio.dev/api/v3.1/tool_router/session".toHttpUrl()
+    private val api = "https://backend.composio.dev/api/v3.1".toHttpUrl()
+    private val base = api.newBuilder().addPathSegment("tool_router").addPathSegment("session").build()
 
     @Synchronized fun createSession(userId: String = "owner"): String {
         if (userId != "owner") throw ComposioFailure(ComposioError.PROVIDER)
         val result = call(null, null, JSONObject().put("user_id", userId)
             .put("manage_connections", JSONObject().put("enable", true))
-            .put("workbench", JSONObject().put("enable", false)))
+            .put("workbench", JSONObject().put("enable", false))
+            .put("multi_account", JSONObject().put("enable", true).put("require_explicit_selection", true))
+            .put("instant", JSONObject().put("return_prices_in_search", true).put("return_instant_charge", true)))
         val wb = result.optJSONObject("config")?.optJSONObject("workbench")
         if (wb?.opt("enable") != false || wb.opt("tool_execution_enabled") != false ||
             wb.opt("proxy_execution_enabled") != false || !id(result.optString("session_id"))) {
@@ -94,16 +102,100 @@ internal class ComposioClient(
         return url.toString()
     }
 
-    /** Transport contract only. Production wiring must separately prove policy and consent. */
-    @Synchronized fun execute(slug: String, arguments: JSONObject): Execution {
-        if (!id(slug) || arguments.toString().length > 16_000) throw ComposioFailure(ComposioError.PROVIDER)
-        val result = inSession("execute", JSONObject().put("tool_slug", slug).put("arguments", arguments), repeatRead = false)
-        val data = result.optJSONObject("data")
-        if (result.opt("result_type") != "completed" || !result.isNull("error") ||
-            result.opt("success") == false || data == null || data.opt("successful") == false ||
-            data.opt("success") == false || !data.isNull("error") || !result.isNull("instant_charge"))
+    /** Only first-party catalog identifiers become path segments. Never use a URL from a model or tool result. */
+    private fun lookup(path: String, id: String? = null, query: Map<String, String> = emptyMap()): JSONObject =
+        call(null, null, null, api.newBuilder().addPathSegment(path).apply {
+                if (id != null) addPathSegment(id)
+                query.forEach { (name, value) -> addQueryParameter(name, value) }
+            }.build())
+
+    @Synchronized fun review(slug: String): Reviewed {
+        if (!id(slug) || slug.startsWith("COMPOSIO_", true)) throw ComposioFailure(ComposioError.NOT_FOUND)
+        val tool = lookup("tools", slug, mapOf("include_pricing" to "true"))
+        val toolkit = tool.optJSONObject("toolkit")?.optString("slug").orEmpty()
+        if (tool.opt("slug") != slug || !id(toolkit) || tool.opt("is_deprecated") == true)
+            throw ComposioFailure(ComposioError.NOT_FOUND)
+        val catalog = lookup("toolkits", toolkit)
+        if (catalog.opt("slug") != toolkit || catalog.opt("type") != "native" ||
+            catalog.opt("toolkit_type") != "api" || catalog.opt("enabled") != true)
+            throw ComposioFailure(ComposioError.NOT_FOUND)
+        val entries = catalog.optJSONObject("meta")?.optJSONArray("categories")
+        val categories = (0 until (entries?.length() ?: 0)).mapNotNull { i ->
+            entries?.optJSONObject(i)?.optString("slug")?.takeIf(::id)
+        }.toSet()
+        val accounts = lookup("connected_accounts", query = mapOf("toolkit_slugs" to toolkit,
+            "user_ids" to "owner", "statuses" to "ACTIVE", "limit" to "25"))
+        if (!accounts.isNull("next_cursor") && accounts.optString("next_cursor").isNotEmpty())
             throw ComposioFailure(ComposioError.PROVIDER)
-        return Execution("completed", data)
+        val items = accounts.optJSONArray("items") ?: throw ComposioFailure(ComposioError.PROVIDER)
+        if (items.length() > 25) throw ComposioFailure(ComposioError.PROVIDER)
+        val choices = (0 until items.length()).mapNotNull { i ->
+            val row = items.optJSONObject(i) ?: return@mapNotNull null
+            if (row.opt("user_id") != "owner" || row.opt("status") != "ACTIVE" ||
+                row.opt("is_disabled") != false || row.optJSONObject("toolkit")?.opt("slug") != toolkit) return@mapNotNull null
+            val account = row.optString("id").takeIf { id(it) && it.startsWith("coup_") } ?: return@mapNotNull null
+            val label = row.optString("alias").filterNot { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }.take(80)
+            Account(account, label.ifBlank { account })
+        }
+        if (choices.isEmpty() || choices.map { it.id }.distinct().size != choices.size)
+            throw ComposioFailure(ComposioError.NOT_FOUND)
+        var session = sessions.read()?.takeIf(::id) ?: createSession()
+        val config = try { call(session, null, null) } catch (e: ComposioFailure) {
+            if (e.code != ComposioError.NOT_FOUND) throw e
+            sessions.write(null)
+            session = createSession()
+            call(session, null, null)
+        }.optJSONObject("config")
+        val multi = config?.optJSONObject("multi_account")
+        val workbench = config?.optJSONObject("workbench")
+        if (multi?.opt("enable") != true || multi.opt("require_explicit_selection") != true ||
+            workbench?.opt("enable") != false || workbench.opt("tool_execution_enabled") != false ||
+            workbench.opt("proxy_execution_enabled") != false) {
+            sessions.write(null)
+            throw ComposioFailure(ComposioError.PROVIDER)
+        }
+        val action = tool.optString("human_description").ifBlank { tool.optString("name") }
+            .ifBlank { slug.substringAfter('_').replace('_', ' ').lowercase(java.util.Locale.ROOT) }
+        if (action.length > 1_000 || action.any { Character.getType(it) == Character.FORMAT.toInt() })
+            throw ComposioFailure(ComposioError.PROVIDER)
+        val version = tool.optString("version").takeIf(::id) ?: throw ComposioFailure(ComposioError.PROVIDER)
+        return Reviewed(session, slug, toolkit, action, ComposioGate.tier(tool, categories), choices, version)
+    }
+
+    @Synchronized fun execute(review: Reviewed, account: String, arguments: JSONObject): Execution {
+        if (review.session != sessions.read() || review.accounts.none { it.id == account } ||
+            review.tier == ComposioGate.Tier.HUMAN_ONLY) throw ComposioFailure(ComposioError.PROVIDER)
+        val body = payload(review.slug, arguments).put("account", account)
+        return try { parsedExecution(call(review.session, "execute", body)) } catch (e: ComposioFailure) {
+            if (e.code == ComposioError.NOT_FOUND) sessions.write(null)
+            throw e
+        }
+    }
+
+    /** Legacy transport fixture. Runtime calls use the account-bound overload above. */
+    @Synchronized fun execute(slug: String, arguments: JSONObject): Execution =
+        parsedExecution(inSession("execute", payload(slug, arguments), repeatRead = false))
+
+    private fun payload(slug: String, arguments: JSONObject): JSONObject {
+        if (!id(slug) || arguments.toString().length > 16_000) throw ComposioFailure(ComposioError.PROVIDER)
+        return JSONObject().put("tool_slug", slug).put("arguments", arguments)
+    }
+
+    private fun parsedExecution(result: JSONObject): Execution {
+        val charge = if (result.isNull("instant_charge")) null else JSONObject().apply {
+            val row = result.optJSONObject("instant_charge")
+            val amount = (row?.opt("amount") as? String)?.takeIf { it.matches(Regex("[0-9]{1,12}(\\.[0-9]{1,12})?")) }
+            val currency = (row?.opt("currency") as? String)?.takeIf { it.matches(Regex("[A-Z]{3}")) }
+            put("reported", true)
+            if (amount != null && currency != null) put("amount", amount).put("currency", currency)
+        }
+        val type = result.optString("result_type")
+        val data = result.optJSONObject("data")
+        if (type != "completed" || !result.isNull("error") || result.opt("success") == false ||
+            data?.opt("successful") == false || data?.opt("success") == false || data?.isNull("error") == false)
+            throw ComposioFailure(ComposioError.PROVIDER, charge = charge,
+                outcome = type.takeIf { it in setOf("failed", "blocked", "input_required") })
+        return Execution(type, data, charge)
     }
 
     private fun inSession(path: String, body: JSONObject?, repeatRead: Boolean): JSONObject {
@@ -118,11 +210,11 @@ internal class ComposioClient(
         }
     }
 
-    private fun call(session: String?, operation: String?, body: JSONObject?): JSONObject {
+    private fun call(session: String?, operation: String?, body: JSONObject?, endpoint: HttpUrl? = null): JSONObject {
         val key = credential()
         if (key.isBlank() || key.length > 512 || key.any { it.code !in 33..126 })
             throw ComposioFailure(ComposioError.AUTH)
-        val url = base.newBuilder().apply {
+        val url = endpoint ?: base.newBuilder().apply {
             if (session != null) addPathSegment(session)
             if (operation != null) addPathSegment(operation)
         }.build()
@@ -159,6 +251,8 @@ internal class ComposioClient(
             throw ComposioFailure(ComposioError.PROVIDER)
         }
     }
+
+    internal fun grantScope() = ComposioKey.scope(credential())
 
     companion object {
         private val JSON_TYPE = "application/json".toMediaType()
