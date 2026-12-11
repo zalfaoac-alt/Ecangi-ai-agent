@@ -48,11 +48,11 @@ internal class ComposioRun(val authorization: ToolAuthorization) : AbstractCorou
 internal class ComposioExecutionTool(
     private val clientSource: () -> ComposioClient, private val root: File,
     private val previewLanguage: () -> String = { Locale.getDefault().language },
-    private val stopped: () -> Boolean = ScreenPolicy.stopped::get,
-    private val spend: org.ecangi.agent.iaaa.spend.SpendMeter.Store? = null
+    private val spend: org.ecangi.agent.iaaa.spend.SpendMeter.Store? = null,
+    private val stopped: () -> Boolean = ScreenPolicy.stopped::get
 ) : NativeTool {
     constructor(keys: ComposioKey, context: Context) : this(keys::client, context.noBackupFilesDir,
-        { context.resources.configuration.locales[0].language }, spend = org.ecangi.agent.iaaa.spend.SpendMeter.Store(context))
+        { context.resources.configuration.locales[0].language }, org.ecangi.agent.iaaa.spend.SpendMeter.Store(context))
     override val definition = ToolDefinition(NAME, "Run an external app tool for the present owner. " +
         "Use the discovered tool slug and exact arguments. Eagle handles account choice, charges and approval.",
         JSONObject("""{"type":"object","properties":{"tool_slug":{"type":"string"},"arguments":{"type":"object"}},"required":["tool_slug","arguments"],"additionalProperties":false}"""))
