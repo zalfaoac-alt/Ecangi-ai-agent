@@ -97,4 +97,24 @@ class ActionPolicyTest {
         own.observe("recall", ToolExecutionRecord("r", "recall", true, "brother Sami works at Acmecorp"))
         assertFalse(own.searchNeedsApproval("web_search", q("Acmecorp news")))
     }
+
+    @Test fun oneApprovalCoversTheRequestUntilNewPrivateMaterialIsRead() {
+        val q = { text: String -> JSONObject().put("query", text) }
+        val p = RunPolicy("User question: news today")
+        p.observe("recall", ToolExecutionRecord("r", "recall", true, "brother Zephyrine works at Acmecorp"))
+        assertTrue(p.searchNeedsApproval("web_search", q("Zephyrine news")))
+        p.searchApproved = true
+        assertFalse(p.searchNeedsApproval("web_search", q("Zephyrine Acmecorp")))
+        p.observe("recall", ToolExecutionRecord("r2", "recall", true, "Quillfeather is his doctor"))
+        assertTrue(p.searchNeedsApproval("web_search", q("Quillfeather clinic")))
+    }
+
+    @Test fun readingIsProvedOnlyByASuccessfulNonEmptyPage() {
+        fun page(ok: Boolean, text: String) = ToolExecutionRecord("p", "read_web_page", ok,
+            JSONObject().put("success", ok).put("text", text).toString())
+        assertTrue(ActionPolicy.readAPage(page(true, "Official figure: 500.")))
+        assertFalse(ActionPolicy.readAPage(page(true, "")))
+        assertFalse(ActionPolicy.readAPage(page(false, "error page")))
+        assertFalse(ActionPolicy.readAPage(ToolExecutionRecord("s", "web_search", true, "{\"results\":[]}")))
+    }
 }

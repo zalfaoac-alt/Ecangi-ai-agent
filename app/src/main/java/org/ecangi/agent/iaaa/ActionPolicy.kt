@@ -32,7 +32,7 @@ class RunPolicy(prompt: String) {
         if (!record.transportSuccess) return
         if (name in ActionPolicy.UNTRUSTED_TOOLS) untrusted = true
         if (name in org.ecangi.agent.iaaa.governance.ApprovalPolicy.OUTSIDE_CONTENT_TOOLS) outside = true
-        if (name in ActionPolicy.PRIVATE_TOOLS) { privateData = true; privateWords += ActionPolicy.distinctWords(record.output) }
+        if (name in ActionPolicy.PRIVATE_TOOLS) { privateData = true; privateWords += ActionPolicy.distinctWords(record.output); searchApproved = false }   // new private material: ask again
         if (record.success) allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)
     }
 
@@ -81,6 +81,10 @@ class RunPolicy(prompt: String) {
 }
 
 object ActionPolicy {
+    /** GPT audit: evidence of reading is a successful, non-empty page read, not any tool call. */
+    fun readAPage(r: ToolExecutionRecord): Boolean = r.name == "read_web_page" && r.success &&
+        runCatching { org.json.JSONObject(r.output) }.getOrNull()?.let { it.optBoolean("success", true) && it.optString("text").isNotBlank() } == true
+
     /** Pure: distinctive words (4+ letters or digits, lower case) used to tell private material from a general query. */
     fun distinctWords(text: String): Set<String> = Regex("[\\p{L}\\p{N}]{4,}").findAll(text.lowercase()).map { it.value }.toSet()
 

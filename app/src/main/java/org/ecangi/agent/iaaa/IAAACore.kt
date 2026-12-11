@@ -152,7 +152,7 @@ class NativeToolOrchestrator(
                     // research; only a structural contradiction is corrected: it labelled the answer "research" without
                     // having read anything (owner's phone, Dec 11 2026: a forced research round made «كم الساعة الآن؟»
                     // research the previous topic).
-                    if (!researchCorrectionSent && observations.isEmpty() && round < maxRounds &&
+                    if (!researchCorrectionSent && observations.none(ActionPolicy::readAPage) && round < maxRounds &&
                         (parsed as? AnswerEnvelopeParser.Parsed.Ok)?.envelope?.mode == org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Mode.RESEARCH) {
                         researchCorrectionSent = true
                         messages.put(JSONObject().put("role", "assistant").put("content", text))
