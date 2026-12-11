@@ -308,4 +308,24 @@ class ExecutionOutcomeGuardTest {
         assertFalse(text.contains("رُفضت"))
     }
 
+    @Test fun aGmailMessageReadKeepsTheModelSummaryUnderTheSourceLine() {
+        val receipt = JSONObject().put("success", true).put("toolkit", "gmail").put("slug", "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID")
+            .put("result_type", "completed").put("read_only", true)
+            .put("data", JSONObject().put("subject", "Login").put("untrusted_body", "A new login"))
+        val record = ToolExecutionRecord("m", "composio_execute", true, receipt.toString(), actionVerdict =
+            org.ecangi.agent.iaaa.execution.StepVerifier.Verdict(org.ecangi.agent.iaaa.execution.StepVerifier.Status.EXECUTED, "app reported completion"))
+        val raw = JSONObject(envelope("تنبيه بتسجيل دخول جديد إلى حسابك.")).put("claimed_actions", JSONArray()).toString()
+        val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2), listOf(record), listOf(record), "اقرأ الرسالة", true)
+        assertEquals("من Gmail\n\nتنبيه بتسجيل دخول جديد إلى حسابك.", visible(result))
+    }
+
+    @Test fun aComposioRunWithoutDataStillShowsOnlyTheNativeLine() {
+        val receipt = JSONObject().put("success", true).put("toolkit", "gmail").put("slug", "GMAIL_SEND_EMAIL")
+            .put("result_type", "completed").put("read_only", false)
+        val record = ToolExecutionRecord("s", "composio_execute", true, receipt.toString(), actionVerdict =
+            org.ecangi.agent.iaaa.execution.StepVerifier.Verdict(org.ecangi.agent.iaaa.execution.StepVerifier.Status.EXECUTED, "app reported completion"))
+        val raw = JSONObject(envelope("أُرسل.")).put("claimed_actions", JSONArray().put("composio_execute")).toString()
+        val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2), listOf(record), listOf(record), "أرسل", true)
+        assertFalse(visible(result).contains("أُرسل."))
+    }
 }

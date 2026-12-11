@@ -179,7 +179,7 @@ internal object ExecutionOutcomeGuard {
         val failedish = bad || missing.isNotEmpty() || outcomes.isEmpty()
         // A phone hand-off or an unconfirmed result: the native line says exactly what happened, the model's wording is not kept.
         val replace = failedish || nativeReminderReport || outcomes.any {
-            it.record.name == "composio_execute" || it.status == Status.UNCONFIRMED || launch(it) != null
+            (it.record.name == "composio_execute" && !readWithData(it)) || it.status == Status.UNCONFIRMED || launch(it) != null
         }
         val declined = outcomes.isNotEmpty() && outcomes.all { it.record.output == ApprovalPolicy.DENIED_BY_OWNER }
         val header = when {
@@ -271,6 +271,10 @@ internal object ExecutionOutcomeGuard {
         if (shown.isEmpty()) return null
         return Report(shown.joinToString("\n"), replace)
     }
+
+    /** A completed read that returned data: the model's summary of it is the answer (live exam, Dec 11 2026: it was dropped). */
+    private fun readWithData(o: Outcome): Boolean = o.status == Status.EXECUTED &&
+        runCatching { JSONObject(o.record.output) }.getOrNull()?.let { it.opt("read_only") == true && it.optJSONObject("data") != null } == true
 
     fun apply(answer: AgentAnswer, records: List<ToolExecutionRecord>, all: List<ToolExecutionRecord>,
               question: String, envelopeMode: Boolean): AgentAnswer {
