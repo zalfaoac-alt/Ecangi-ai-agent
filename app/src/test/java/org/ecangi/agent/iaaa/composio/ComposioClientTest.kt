@@ -55,6 +55,10 @@ class ComposioClientTest {
         assertEquals("owner", f.body(0).getString("user_id"))
         assertTrue(f.body(0).getJSONObject("manage_connections").getBoolean("enable"))
         assertFalse(f.body(0).getJSONObject("workbench").getBoolean("enable"))
+        val workbench = f.body(0).getJSONObject("workbench")
+        assertFalse(workbench.getBoolean("enable_tool_execution"))
+        assertFalse(workbench.getBoolean("enable_proxy_execution"))
+        assertFalse(f.body(0).getJSONObject("proxy_execute").getBoolean("enable"))
         assertEquals("trs_first", s.value)
         assertEquals(listOf("session", "toolkits", "toolkits"), f.calls.map { it.url.pathSegments.last() })
     }
@@ -70,6 +74,14 @@ class ComposioClientTest {
         failure(ComposioError.PROVIDER) { client(f).toolkits() }
         assertEquals(1, f.calls.size)
     }
+    @Test fun liveDefaultFlagsAreRejectedBeforeLinkAndNeverSaved() {
+        val f = Fake(); val saved = Sessions()
+        f.reply(201, """{"session_id":"trs_live_shape","config":{"workbench":{"enable":false,"tool_execution_enabled":true,"proxy_execution_enabled":true}}}""")
+        failure(ComposioError.PROVIDER) { client(f, saved).link("gmail") }
+        assertNull(saved.value)
+        assertEquals(1, f.calls.size)
+    }
+
     @Test fun parsesOnlySchemasAndConnectionStatusAndNeverOpensLink() {
         val f = Fake()
         f.reply(200, """{"success":true,"tool_schemas":{"DOC_READ":{"toolkit":"docs","tool_slug":"DOC_READ","description":"Read","input_schema":{"type":"object"}}},"toolkit_connection_statuses":[{"toolkit":"docs","has_active_connection":true}]}""")

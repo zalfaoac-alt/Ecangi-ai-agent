@@ -30,6 +30,11 @@ internal class ComposioKey(context: Context) {
     }
 
     companion object {
+        internal fun afterCredentialWrite(
+            registry: org.ecangi.agent.iaaa.modules.ModuleRegistry? =
+                org.ecangi.agent.iaaa.modules.ModuleRegistry.activeOrNull()
+        ) { registry?.refreshDefaultAvailability(ComposioModule.ID) }
+
         internal fun scope(key: String): String =
             MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it.toInt() and 255) }

@@ -101,6 +101,12 @@ class ModuleRegistry(
         if (module.available && id !in chosen && saved[id] != true) setEnabled(id, true, confirmed = true, byOwner = false)
     }
 
+    /** Credentials can become available while the registry and its settings screen are already open. */
+    @Synchronized internal fun refreshDefaultAvailability(id: String) {
+        enableByDefault(id)
+        publish()
+    }
+
     @Synchronized fun isEnabled(id: String): Boolean = saved[id] == true && modules[id]?.available == true
     @Synchronized fun ownerOfTool(name: String): String? = modules.values.firstOrNull {
         module -> module.tools.any { it.definition.name == name }

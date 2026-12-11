@@ -104,4 +104,31 @@ class ComposioModuleTest {
             assertEquals(2, calls)
         }
     }
+    @Test fun aSavedKeyEnablesTheExistingRegistryImmediatelyButNeverOverridesOwnerOff() {
+        var storedKey = ""
+        val dir = java.nio.file.Files.createTempDirectory("composio-live-registry").toFile()
+        try {
+            val registry = org.ecangi.agent.iaaa.modules.ModuleRegistry(dir.resolve("state.json"),
+                org.ecangi.agent.iaaa.modules.ModuleAuditLog(dir.resolve("audit.jsonl")))
+            val module = ComposioModule({ storedKey.isNotBlank() }, { emptyList() }, { emptyList() }, { "" }, { "owner" })
+            registry.register(module)
+            registry.enableByDefault(module.id)
+            assertFalse(registry.rows.value.single().enabled)
+            fun save(value: String) {
+                storedKey = value
+                ComposioKey.afterCredentialWrite(registry)
+            }
+            save("synthetic-key")
+            assertTrue(registry.rows.value.single().enabled)
+            assertTrue(registry.enabledTools().any { it.tool.definition.name == "composio_connect" })
+            save("")
+            assertFalse(registry.rows.value.single().enabled)
+            save("synthetic-new-key")
+            assertTrue(registry.rows.value.single().enabled)
+            assertTrue(registry.setEnabled(module.id, false))
+            save("synthetic-replacement-key")
+            assertFalse(registry.rows.value.single().enabled)
+            assertTrue(registry.enabledTools().isEmpty())
+        } finally { dir.deleteRecursively() }
+    }
 }

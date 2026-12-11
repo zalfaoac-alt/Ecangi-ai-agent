@@ -23,7 +23,8 @@ internal interface ComposioSessionStore {
 internal enum class ComposioError { AUTH, NOT_FOUND, RATE_LIMIT, PROVIDER, NETWORK }
 
 internal class ComposioFailure(val code: ComposioError, val retryAfterSeconds: Long? = null,
-                               val charge: JSONObject? = null, val outcome: String? = null) :
+                               val charge: JSONObject? = null, val outcome: String? = null,
+                               val httpStatus: Int? = null, val diagnostic: String? = null) :
     IOException("Composio: " + code.name)
 
 internal class ComposioClient(
@@ -51,13 +52,15 @@ internal class ComposioClient(
         if (userId != "owner") throw ComposioFailure(ComposioError.PROVIDER)
         val result = call(null, null, JSONObject().put("user_id", userId)
             .put("manage_connections", JSONObject().put("enable", true))
-            .put("workbench", JSONObject().put("enable", false))
+            .put("workbench", JSONObject().put("enable", false)
+                .put("enable_tool_execution", false).put("enable_proxy_execution", false))
+            .put("proxy_execute", JSONObject().put("enable", false))
             .put("multi_account", JSONObject().put("enable", true).put("require_explicit_selection", true))
             .put("instant", JSONObject().put("return_prices_in_search", true).put("return_instant_charge", true)))
         val wb = result.optJSONObject("config")?.optJSONObject("workbench")
         if (wb?.opt("enable") != false || wb.opt("tool_execution_enabled") != false ||
             wb.opt("proxy_execution_enabled") != false || !id(result.optString("session_id"))) {
-            throw ComposioFailure(ComposioError.PROVIDER)
+            throw ComposioFailure(ComposioError.PROVIDER, diagnostic = "SESSION_CONFIG_UNCONFIRMED")
         }
         return result.getString("session_id").also(sessions::write)
     }
@@ -239,7 +242,8 @@ internal class ComposioClient(
                         429 -> ComposioError.RATE_LIMIT
                         else -> ComposioError.PROVIDER
                     }
-                    throw ComposioFailure(code, response.header("Retry-After")?.toLongOrNull()?.takeIf { it >= 0 })
+                    throw ComposioFailure(code, response.header("Retry-After")?.toLongOrNull()?.takeIf { it >= 0 },
+                        httpStatus = response.code)
                 }
                 val raw = response.peekBody(MAX_HTTP + 1).bytes()
                 if (raw.size > MAX_HTTP) throw ComposioFailure(ComposioError.PROVIDER)

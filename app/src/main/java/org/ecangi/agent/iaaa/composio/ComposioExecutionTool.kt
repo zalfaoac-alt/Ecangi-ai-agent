@@ -25,6 +25,10 @@ import org.json.JSONObject
 internal class ComposioRun(val authorization: ToolAuthorization) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<ComposioRun>
     private val dispatched = mutableSetOf<String>()
+    private val links = mutableSetOf<String>()
+
+    @Synchronized fun reserveLink(toolkit: String): Boolean =
+        links.add(toolkit.lowercase(Locale.ROOT))
     var unresolved = false
         private set
 
