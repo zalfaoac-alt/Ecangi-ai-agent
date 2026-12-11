@@ -86,4 +86,22 @@ class ComposioModuleTest {
         m.stop()
         assertNull(ComposioModule.connection.value)
     }
+    @Test fun aFailedLinkIsNotRetriedInTheSameOwnerRun() = runBlocking {
+        var calls = 0
+        val module = ComposioModule({ true }, { emptyList() },
+            { listOf(ComposioClient.Toolkit("gmail", true, false, false)) },
+            { calls++; throw ComposioFailure(ComposioError.NETWORK) }, { "اربط Gmail" })
+        val tool = module.tools.single { it.definition.name == "composio_connect" }
+        val args = JSONObject().put("toolkit", "gmail")
+        fun code(raw: String) = JSONObject(raw).getJSONObject("error").getString("code")
+        kotlinx.coroutines.withContext(ComposioRun(org.ecangi.agent.cleanv2.SessionToolApproval())) {
+            assertEquals("NETWORK", code(tool.execute(args)))
+            assertEquals("LINK_ALREADY_ATTEMPTED", code(tool.execute(args)))
+            assertEquals(1, calls)
+        }
+        kotlinx.coroutines.withContext(ComposioRun(org.ecangi.agent.cleanv2.SessionToolApproval())) {
+            assertEquals("NETWORK", code(tool.execute(args)))
+            assertEquals(2, calls)
+        }
+    }
 }

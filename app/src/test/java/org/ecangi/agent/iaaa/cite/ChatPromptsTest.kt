@@ -86,4 +86,11 @@ class ChatPromptsTest {
         assertTrue(p.contains("no saving dates, record names, quotes of his words"))
         assertTrue(p.contains("Records marked unconfirmed or model inference are not his words"))
     }
+    @Test fun ownerAppsUseComposioBeforeDeclaringThemUnavailable() {
+        val prompt = ChatPrompts.system("composio_search, composio_connect", "2026-12-11", "Asia/Beirut")
+        assertTrue(prompt.contains("Gmail, Google Calendar, Google Drive"))
+        assertTrue(prompt.contains("call composio_search or composio_connect before saying"))
+        assertTrue(prompt.contains("never retry composio_connect for the same toolkit in this turn"))
+        assertTrue(prompt.contains("do not include sensitive data"))
+    }
 }
