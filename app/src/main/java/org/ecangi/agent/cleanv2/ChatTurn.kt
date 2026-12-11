@@ -119,7 +119,7 @@ object ChatTurn {
                 loadActive = { kotlinx.coroutines.runInterruptible(kotlinx.coroutines.Dispatchers.IO) {
                     keys.client().toolkits().filter { it.enabled && it.connected && !it.noAuth }.mapTo(linkedSetOf()) { it.slug }
                 } }, previous = previous.lastOrNull { it.gmailRefs != null }?.gmailRefs.orEmpty(),
-                unreadLabel = context.createConfigurationContext(config).getString(org.ecangi.agent.R.string.gmail_unread_marker), priorQuestion = previous.lastOrNull { it.role == "user" }?.content.orEmpty())
+                unreadLabel = context.createConfigurationContext(config).getString(org.ecangi.agent.R.string.gmail_unread_marker))
         } else kotlin.coroutines.EmptyCoroutineContext
         val answer = try { kotlinx.coroutines.withContext(connected) { NativeToolOrchestrator(
             provider,

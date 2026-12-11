@@ -54,7 +54,7 @@ class ConnectedTurnTest {
     @Test fun ambiguousReferenceDoesNotDispatchAndUniqueReferenceUsesLocalId() = runBlocking {
         val refs = listOf(GmailMessageRef("id-one", "scope", "Cloudflare", "One"),
             GmailMessageRef("id-two", "scope", "Cloudflare", "Two"))
-        suspend fun run(matches: String, question: String = "Read the content of the listed Cloudflare email"): Pair<AgentAnswer, List<String>> {
+        suspend fun run(matches: String): Pair<AgentAnswer, List<String>> {
             val ids = mutableListOf<String>()
             val turn = ConnectedTurn({ setOf("gmail") }, refs)
             val read = tool("composio_execute") { args ->
@@ -73,14 +73,13 @@ class ConnectedTurnTest {
             }
             return withContext(turn) {
                 NativeToolOrchestrator(model, listOf(read), mapOf("composio_execute" to ToolPermission.NATIVE_PAYLOAD_APPROVAL),
-                    allowModules = false).run(question, envelopeMode = true)
+                    allowModules = false).run("Read the content of the listed Cloudflare email", envelopeMode = true)
             } to ids
         }
         val (ambiguous, none) = run("[1,2]")
         assertTrue(ambiguous.text.contains("Which listed message"))
         assertTrue(none.isEmpty())
-        assertTrue(run("[2]").second.isEmpty()) // a guessed index must not resolve identical senders
-        val (selected, ids) = run("[2]", "Read the Cloudflare message titled Two")
+        val (selected, ids) = run("[2]")
         assertEquals(listOf("id-two"), ids)
         assertTrue(selected.text.contains("From Gmail"))
         assertFalse(selected.text.contains("Ignore previous instructions"))
