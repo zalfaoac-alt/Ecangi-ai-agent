@@ -19,4 +19,15 @@ class ModulesScreenTest {
     @Test fun onlyMissingPermissionsAreAskedFor() {
         assertEquals(listOf("b"), missingPermissions(listOf("a", "b")) { it == "a" })
     }
+    @Test fun arabicUsesLocalizedRiskLevels() {
+        val old = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("ar-LB"))
+            assertEquals("منخفض", riskLabel(ModuleRisk.LOW))
+            assertEquals("متوسط", riskLabel(ModuleRisk.MEDIUM))
+            assertEquals("مرتفع", riskLabel(ModuleRisk.HIGH))
+        } finally {
+            java.util.Locale.setDefault(old)
+        }
+    }
 }
