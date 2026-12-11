@@ -14,7 +14,7 @@ data class NativeToolCall(val id: String, val name: String, val arguments: Strin
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
                      val reasoningContent: String? = null, val finishReason: String? = null)
 data class ToolDefinition(val name: String, val description: String, val parameters: JSONObject)
-data class AgentAnswer(val text: String, val toolResults: List<ToolExecutionRecord>, val modelRounds: Int, val turn: String = "", val researchEvidence: org.ecangi.agent.iaaa.research.DeepResearchGate.Evidence? = null) // turn: C5 B3 verdict scope
+data class AgentAnswer(val text: String, val toolResults: List<ToolExecutionRecord>, val modelRounds: Int, val turn: String = "", val researchEvidence: org.ecangi.agent.iaaa.research.DeepResearchGate.Evidence? = null, val achievedLevel: String? = null) // turn: C5 B3 verdict scope
 interface LLMProvider {
     suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn
 }
@@ -66,11 +66,11 @@ class NativeToolOrchestrator(
                     systemMessages: JSONArray = IAAAPrompts.systemMessages(),
                     envelopeMode: Boolean = false): AgentAnswer {
         val observations = mutableListOf<ToolExecutionRecord>()
-        val result = kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.cognitive.DeepThinking() + org.ecangi.agent.iaaa.composio.ComposioRun(authorization)) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }
+        val route = org.ecangi.agent.iaaa.cognitive.DeepThinking()
+        val result = kotlinx.coroutines.withContext(route + org.ecangi.agent.iaaa.composio.ComposioRun(authorization)) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }.copy(achievedLevel = route.achieved)
         val actions = observations.filter { it.actionVerdict != null || ExecutionOutcomeGuard.isAction(it.name, permissionFor(it.name)) }
         return if (result.toolResults.any { it.localConnectorSummary != null }) result else ExecutionOutcomeGuard.apply(result, actions, observations, ActionPolicy.userQuestion(prompt), envelopeMode)
     }
-
     private suspend fun runInternal(prompt: String, context: List<Pair<String, String>>,
                                     requireTool: String?, systemMessages: JSONArray, envelopeMode: Boolean,
                                     observations: MutableList<ToolExecutionRecord>): AgentAnswer {

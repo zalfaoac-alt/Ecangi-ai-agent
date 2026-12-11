@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.iaaa.cognitive.DeepThinking
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -55,20 +56,23 @@ class DeepSeekNativeProvider(
         require(models.isNotEmpty())
         // Deep thinking (the model asked for it this request): strongest model, thinking on. Any failure other than a
         // missing key falls back to the normal fast path, so depth never costs the owner his answer.
-        if (kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.cognitive.DeepThinking]?.deep == true) {
-            for (model in org.ecangi.agent.iaaa.cognitive.DeepThinking.MODELS) {
-                try { return completeWith(model, messages, tools, toolChoice, deep = true) }
-                catch (e: DeepSeekKeyMissing) { throw e }
-                catch (e: ProviderFailure.Unavailable) { throw e }
+        val route = kotlin.coroutines.coroutineContext[DeepThinking]
+        if (route?.deep == true) {
+            for (model in DeepThinking.MODELS) {
+                try { return completeWith(model, messages, tools, toolChoice, deep = true).also { route.completed(DeepThinking.DEEP) } }
+                catch (e: DeepSeekKeyMissing) { route.abandonDeep(); throw e }
+                catch (e: ProviderFailure.Unavailable) { route.abandonDeep(); throw e }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: Exception) { }
             }
+            route.abandonDeep()
         }
         val start = startIndex(preferred, fellBackAt, System.currentTimeMillis()).coerceIn(0, models.lastIndex)
         var lastError: IOException? = null
         for (index in start..models.lastIndex) {
             try {
-                val turn = completeWith(models[index], messages, tools, toolChoice)
+                val turn = completeWith(models[index], route?.fastMessages(messages) ?: messages, tools, toolChoice)
+                route?.completed(DeepThinking.FAST)
                 if (index > 0 && index != preferred) fellBackAt = System.currentTimeMillis()
                 preferred = index
                 return turn

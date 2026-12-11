@@ -18,7 +18,25 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
         private set
     @Volatile var reason: String = ""
         private set
-    fun escalate(why: String) { deep = true; reason = why.take(200) }
+    @Volatile internal var achieved: String? = null
+        private set
+    @Volatile internal var routeFailed = false
+        private set
+
+    fun escalate(why: String) {
+        if (!routeFailed) { deep = true; reason = why.take(200) }
+    }
+    internal fun abandonDeep() { routeFailed = true; deep = false }
+    internal fun completed(level: String) { achieved = level }
+
+    internal fun fastMessages(messages: JSONArray): JSONArray {
+        if (!routeFailed) return messages
+        return JSONArray().put(JSONObject().put("role", "system").put("content",
+            "Execution status: the requested deep-thinking route failed. This is a fast response. " +
+                "Do not say or imply that deep thinking was completed. Answer the owner normally.")).also { result ->
+            for (i in 0 until messages.length()) result.put(messages.get(i))
+        }
+    }
 
     /** Called by the model; it changes nothing outside this request. */
     class Tool : NativeTool {
@@ -33,17 +51,23 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
             val state = kotlin.coroutines.coroutineContext[Key]
             state?.escalate(arguments.optString("reason"))
             val method = if (arguments.opt("research") == true) METHOD + " " + RESEARCH else METHOD
-            return JSONObject().put("mode", if (state != null) "deep" else "unavailable").put("method", method).toString()
+            return JSONObject().put("mode", if (state?.deep == true) "deep" else "unavailable")
+                .put("achieved", state?.achieved ?: JSONObject.NULL)
+                .put("method", if (state?.deep == true) method else
+                    "Deep mode is unavailable for this request; do not claim it was completed.").toString()
         }
     }
 
     companion object Key : CoroutineContext.Key<DeepThinking> {
         const val NAME = "think_deeply"
+        internal const val DEEP = "deep"
+        internal const val FAST = "fast"
+        internal const val FALLBACK_MODEL = "fallback-model"
         /** The strongest model first; the fast one in thinking mode if the strong one is not offered. */
         val MODELS = listOf("deepseek-v4-pro", "deepseek-flash")
         const val MAX_TOKENS = 16384
 
-        const val METHOD = "Deep mode is on for this request. You are his personal agent and he is your only user. " +
+        const val METHOD = "Deep mode was requested, not yet verified. You are his personal agent and he is your only user. " +
             "Answer the question in his LAST message; earlier topics of the conversation are background only. Before you answer: " +
             "1) say to yourself what he really needs, including what he did not say but clearly expects; " +
             "2) only if the question concerns him, his people or his projects, connect what you know about them (connect_dots); " +

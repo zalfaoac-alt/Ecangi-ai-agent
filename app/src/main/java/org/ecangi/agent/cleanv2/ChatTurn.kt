@@ -232,7 +232,8 @@ object ChatTurn {
               question: String = "", ensureRunning: () -> Unit = {}): Reply {
         val guarded = ActionHonesty.attach(replyRaw(response, sourceFlow, failedText, question, ensureRunning),
             response.toolResults, question)
-        val rendered = MemoryAnswerLabel.attach(guarded, response.toolResults, question)
+        val labelled = MemoryAnswerLabel.attach(guarded, response.toolResults, question)
+        val rendered = labelled.copy(message = labelled.message.copy(achievedLevel = response.achievedLevel))
         val notice = response.researchEvidence?.let(org.ecangi.agent.iaaa.research.DeepResearchGate::notice).orEmpty()
         if (notice.isBlank()) return rendered
         fun prefix(body: String) = notice + body.takeIf { it.isNotBlank() }?.let { "\n\n$it" }.orEmpty()

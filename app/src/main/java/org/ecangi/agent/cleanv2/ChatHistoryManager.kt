@@ -50,6 +50,7 @@ object ChatHistoryManager {
                             msg.attachment?.let { put("attachment", it) }
                             if (msg.outputs.isNotEmpty()) put("outputs", JSONArray(msg.outputs))
                             if (msg.localConnectorResult) put("localConnectorResult", true)
+                            msg.achievedLevel?.let { put("achievedLevel", it) }
                         })
                 }
             }
@@ -73,7 +74,8 @@ object ChatHistoryManager {
                     if (msg.isNull("unverifiedLabel")) null else msg.getString("unverifiedLabel"),
                     if (msg.isNull("attachment")) null else msg.getString("attachment"),
                     msg.optJSONArray("outputs")?.let { o -> (0 until o.length()).map { o.getString(it) } }.orEmpty(),
-                    msg.optBoolean("localConnectorResult"))
+                    msg.optBoolean("localConnectorResult"),
+                    msg.optString("achievedLevel").takeIf { it in setOf("fast", "deep", "fallback-model") })
             }.filter { it.role == "user" || it.role == "assistant" }
             ChatSession(row.getString("id"), row.getString("title"),
                 messages, row.optLong("updatedAt", System.currentTimeMillis()), row.optBoolean("trashed"),

@@ -17,7 +17,7 @@ class GeminiFallbackProvider(
     private val geminiReady: () -> Boolean
 ) : LLMProvider {
     companion object {
-        const val NOTE = "DeepSeek is unavailable right now, so you answer without web search or tools."
+        const val NOTE = "DeepSeek is unavailable right now, so you answer without web search or tools. Do not claim the deep-thinking route completed."
 
         /** Pure: the backup notice, added by Eagle itself (not left to the model), in the owner's language. */
         fun banner(lang: String) = when (lang) {
@@ -87,6 +87,10 @@ class GeminiFallbackProvider(
         // The owner's own words (not a format-retry prompt) decide the notice's language.
         val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
             ?: (messages.length() - 1 downTo 0).mapNotNull { messages.optJSONObject(it) }.firstOrNull { it.optString("role") == "user" }?.optString("content")
+        kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.cognitive.DeepThinking]?.let {
+            it.abandonDeep()
+            it.completed(org.ecangi.agent.iaaa.cognitive.DeepThinking.FALLBACK_MODEL)
+        }
         ModelTurn(withBanner(text, ToolLimitEnding.languageOf(owner.orEmpty())), finishReason = "stop")
     }
 }

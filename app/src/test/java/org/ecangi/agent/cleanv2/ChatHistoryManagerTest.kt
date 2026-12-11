@@ -117,4 +117,13 @@ class ChatHistoryManagerTest {
         assertNull(ChatHistoryManager.commitTrashDecision(active, true, { listOf(active) }, { true }))
         assertNull(ChatHistoryManager.commitTrashDecision(active, true, { emptyList() }, { error("must not write") }))
     }
+
+    @org.junit.Test fun achievedLevelRoundTripsWithoutTreatingLegacyRepliesAsDeep() {
+        val levels = listOf("deep", "fallback-model", "fast", null)
+        val session = ChatSession("fixture", "test", levels.map { level ->
+            org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "reply", achievedLevel = level)
+        }, updatedAt = 1L)
+        val reloaded = ChatHistoryManager.deserialize(ChatHistoryManager.serialize(listOf(session))).single()
+        org.junit.Assert.assertEquals(levels, reloaded.messages.map { it.achievedLevel })
+    }
 }

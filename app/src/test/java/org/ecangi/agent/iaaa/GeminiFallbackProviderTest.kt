@@ -60,4 +60,16 @@ class GeminiFallbackProviderTest {
         val twice = JSONObject(GeminiFallbackProvider.withBanner(once, "ar")).getString("answer")
         assertEquals(1, twice.split(GeminiFallbackProvider.banner("ar")).size - 1)
     }
+
+    @Test fun fallbackLevelIsRecordedOnlyAfterAnActualGeminiAnswer() = runBlocking {
+        val state = org.ecangi.agent.iaaa.cognitive.DeepThinking()
+        val provider = GeminiFallbackProvider(failing(IOException("DeepSeek HTTP 402")), geminiOk) { true }
+        kotlinx.coroutines.withContext(state) {
+            state.escalate("complex question")
+            assertNull(state.achieved)
+            provider.complete(msgs, JSONArray(), "auto")
+            assertEquals("fallback-model", state.achieved)
+            assertFalse(state.deep)
+        }
+    }
 }

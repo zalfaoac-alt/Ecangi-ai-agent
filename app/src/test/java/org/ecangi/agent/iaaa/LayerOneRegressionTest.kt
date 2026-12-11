@@ -16,10 +16,12 @@ import org.junit.Test
 class LayerOneRegressionTest {
     @Test fun failedDeepRouteCannotReopenInTheSameUserRequest() = runBlocking {
         val attempts = mutableListOf<String>()
+        val bodies = mutableListOf<JSONObject>()
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             val buffer = Buffer()
             chain.request().body!!.writeTo(buffer)
-            val mode = JSONObject(buffer.readUtf8()).optJSONObject("thinking")?.optString("type") ?: "legacy"
+            val body = JSONObject(buffer.readUtf8()).also { bodies += it }
+            val mode = body.optJSONObject("thinking")?.optString("type") ?: "legacy"
             attempts += mode
             val deep = mode == "enabled"
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
@@ -28,13 +30,20 @@ class LayerOneRegressionTest {
                 .build()
         }.build()
         val provider = DeepSeekNativeProvider({ "fixture" }, models = listOf("deepseek-flash"), client = client)
-        withContext(DeepThinking()) {
+        val route = DeepThinking()
+        withContext(route) {
             val args = JSONObject().put("reason", "compare evidence")
             DeepThinking.Tool().execute(args)
             assertEquals("answer", provider.complete(JSONArray(), JSONArray(), "none").content)
-            DeepThinking.Tool().execute(args)
+            assertEquals("fast", route.achieved)
+            assertEquals("unavailable", JSONObject(DeepThinking.Tool().execute(args)).getString("mode"))
             assertEquals("answer", provider.complete(JSONArray(), JSONArray(), "none").content)
         }
+        assertEquals("fast", route.achieved)
+        org.junit.Assert.assertTrue(bodies.drop(2).all {
+            it.getJSONArray("messages").getJSONObject(0).getString("content")
+                .contains("Do not say or imply that deep thinking was completed")
+        })
         assertEquals(listOf("enabled", "enabled", "disabled", "disabled"), attempts)
     }
 }
