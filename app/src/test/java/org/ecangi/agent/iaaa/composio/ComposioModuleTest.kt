@@ -151,4 +151,19 @@ class ComposioModuleTest {
         assertEquals(1, discoveries)
         assertEquals(0, links)
     }
+    @Test fun mixedCaseDiscoveryKeepsTheExistingSerializationBudget() = runBlocking {
+        fun hit(slug: String, size: Int) = ComposioClient.Hit(slug, "GMAIL", "Description",
+            JSONObject().put("type", "object").put("description", "x".repeat(size)), false)
+        val module = ComposioModule({ true }, {
+            listOf(hit("GMAIL_FETCH_EMAILS", 4_000), hit("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", 1_400),
+                hit("GMAIL_LIST_LABELS", 1_200))
+        }, { listOf(ComposioClient.Toolkit("gmail", true, false, true)) }, { error("no link") }, { "Read Gmail" })
+        val raw = module.tools.single { it.definition.name == "composio_search" }
+            .execute(JSONObject().put("use_case", "read mail").put("toolkit", "gmail"))
+        val items = JSONObject(raw).getJSONArray("tools")
+        assertEquals(2, items.length())
+        assertEquals("GMAIL_FETCH_EMAILS", items.getJSONObject(0).getString("tool_slug"))
+        assertEquals("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", items.getJSONObject(1).getString("tool_slug"))
+        assertTrue(items.toString().length < 6_500)
+    }
 }
