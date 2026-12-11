@@ -312,6 +312,33 @@ def gmail_fetch_diagnostic(client):
     if not response.is_success:
         return {"preflight":"accounts_http","HTTP status":response.status_code}
     accounts = response.json()
+    def id_kind(value):
+        return next((prefix for prefix in ("coup_", "ca_", "ac_") if isinstance(value, str) and value.startswith(prefix)), "other-or-missing")
+    def account_shape(x):
+        linked_id = linked.get("id")
+        slug = (x.get("toolkit") or {}).get("slug")
+        return {"status_active": x.get("status") == "ACTIVE", "owner_matches": x.get("user_id") == "owner",
+                "disabled_false": x.get("is_disabled") is False, "disabled_key_present": "is_disabled" in x,
+                "gmail_exact": slug == "gmail", "gmail_case_folded": isinstance(slug, str) and slug.lower() == "gmail",
+                "id_format": id_kind(x.get("id")), "catalog_id_matches": linked_id is not None and linked_id == x.get("id")}
+    print(json.dumps({"account_envelope_keys": sorted(k for k in accounts if k in ("data", "items", "next_cursor", "total_pages", "current_page")),
+                      "has_next": bool(accounts.get("next_cursor")),
+                      "linked_id_format": id_kind(linked.get("id")),
+                      "linked_account_id_format": id_kind(linked.get("connected_account_id")),
+                      "items": [account_shape(x) for x in accounts.get("items", []) if isinstance(x, dict)]}), flush=True)
+    tool = client.get("/tools/GMAIL_FETCH_EMAILS", params={"include_pricing": "true"})
+    tool_doc = tool.json() if tool.is_success else {}
+    catalog = client.get("/toolkits/gmail")
+    cat_doc = catalog.json() if catalog.is_success else {}
+    print(json.dumps({"tool_http": tool.status_code, "tool_name_matches": tool_doc.get("slug") == "GMAIL_FETCH_EMAILS",
+                      "toolkit_matches": (tool_doc.get("toolkit") or {}).get("slug") == "gmail",
+                      "has_read_only_tag": "readOnlyHint" in (tool_doc.get("tags") or []),
+                      "has_write_tag": any(tag in (tool_doc.get("tags") or []) for tag in ("createHint","updateHint","destructiveHint")),
+                      "price_field": "price" in tool_doc or "price" in (tool_doc.get("instant") or {}),
+                      "instant_charge_field": "instant_charge" in tool_doc or "instant_charge" in (tool_doc.get("instant") or {}),
+                      "catalog_http": catalog.status_code, "catalog_native": cat_doc.get("type") == "native",
+                      "catalog_api": cat_doc.get("toolkit_type") == "api", "catalog_enabled": cat_doc.get("enabled") is True,
+                      "tool_input_has_max_results": "max_results" in ((tool_doc.get("input_parameters") or {}).get("properties") or {})}), flush=True)
     active = [x.get("id") for x in accounts.get("items", []) if isinstance(x, dict) and
               x.get("user_id") == "owner" and x.get("status") == "ACTIVE" and x.get("is_disabled") is False
               and (x.get("toolkit") or {}).get("slug") == "gmail"]
