@@ -13,10 +13,41 @@ import org.ecangi.agent.iaaa.modules.ModuleRisk
 
 internal fun needsModuleConfirmation(risk: ModuleRisk): Boolean = risk != ModuleRisk.LOW
 internal fun missingPermissions(all: List<String>, granted: (String) -> Boolean): List<String> = all.filterNot(granted)
-internal fun riskLabel(risk: ModuleRisk): String = when (risk) {
-    ModuleRisk.LOW -> "LOW"
-    ModuleRisk.MEDIUM -> "MEDIUM"
-    ModuleRisk.HIGH -> "HIGH"
+internal fun riskLabel(risk: ModuleRisk, arabic: Boolean = java.util.Locale.getDefault().language == "ar") =
+    if (!arabic) risk.name else when (risk) {
+        ModuleRisk.LOW -> "منخفض"
+        ModuleRisk.MEDIUM -> "متوسط"
+        ModuleRisk.HIGH -> "مرتفع"
+    }
+
+internal fun moduleDescription(id: String, original: String, arabic: Boolean): String = if (!arabic) original else when (id) {
+    "screen" -> "يقرأ إيجل الشاشة وينقر ويكتب ويمرّر في التطبيقات الأخرى. فعّل إيجل في إعدادات تسهيل الاستخدام. زر الإيقاف ظاهر دائماً."
+    "phone" -> "يجهّز منبّهاً أو مؤقّتاً أو حدثاً أو مسودة بريد أو رسالة أو اتصالاً أو مساراً. أنت تضغط للحفظ أو الإرسال أو الاتصال."
+    "personal" -> "يقرأ المواعيد ويجد أرقام جهات الاتصال ويلخّص الإشعارات الحديثة، باستثناء رموز الدخول وتطبيقات المصارف. لا يغيّر شيئاً ولا يرسل شيئاً."
+    "media" -> "يلخّص فيديو YouTube أو يجيب عن سؤال عنه من رابطه. يحتاج مفتاح Gemini."
+    "projects" -> "يتذكّر هدف كل مشروع وآخر حالاته وقراراته والخطوات المعلّقة."
+    "schedule" -> "يرسل تذكيرات في الوقت الذي تختاره وإشعارات للمهام اليومية مثل موجز الصباح وتنبيهات الوظائف."
+    "photos" -> "يعثر على الصور وينظّمها ويعدّلها ويزيل النسخ المكرّرة. يطلب موافقتك قبل التغيير ولا يحذف الصور نهائياً."
+    "long_tasks" -> "يخطّط للمهام الطويلة وينفّذها خطوة بخطوة في الخلفية، ثم يتحقّق من الخطوات ويعرض النتيجة."
+    "composio" -> "يعثر على أدوات التطبيقات ويجهّز لك رابط الربط بها."
+    else -> original
+}
+
+internal fun modulePermission(permission: String, arabic: Boolean): String = if (!arabic) permission else when (permission) {
+    "android.permission.READ_CALENDAR" -> "قراءة التقويم"
+    "android.permission.READ_CONTACTS" -> "قراءة جهات الاتصال"
+    "android.permission.READ_MEDIA_IMAGES", "android.permission.READ_EXTERNAL_STORAGE" -> "قراءة الصور"
+    else -> permission
+}
+
+private fun auditAction(action: String) = when (action) {
+    "enable" -> "تفعيل"
+    "disable" -> "تعطيل"
+    "stop_all" -> "إيقاف جميع الوحدات"
+    "start" -> "بدء"
+    "register" -> "تسجيل الوحدة"
+    "tool" -> "استخدام أداة"
+    else -> action
 }
 
 @Composable
@@ -29,6 +60,7 @@ fun ModulesScreen(onDismiss: () -> Unit) {
 @Composable
 internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Unit) {
     val rows by registry.rows.collectAsState()
+    val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
     var confirmId by remember { mutableStateOf<String?>(null) }
     var showAudit by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
@@ -54,7 +86,15 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                     val entries = registry.audit.read()
                     if (entries.isEmpty()) Text("لا توجد إجراءات مسجّلة")
                     entries.forEach { entry ->
-                        Text("${entry.time} · ${entry.module} · ${entry.action} · ${entry.result}",
+                        val action = if (arabic) auditAction(entry.action) else entry.action
+                        val result = if (!arabic) entry.result.name else when (entry.result) {
+                            org.ecangi.agent.iaaa.modules.ModuleAuditLog.Outcome.SUCCESS -> "نجح"
+                            org.ecangi.agent.iaaa.modules.ModuleAuditLog.Outcome.DENIED -> "مرفوض"
+                            org.ecangi.agent.iaaa.modules.ModuleAuditLog.Outcome.FAILED -> "أخفق"
+                        }
+                        val module = if (!arabic) entry.module else rows.firstOrNull { it.id == entry.module }
+                            ?.let { oneLanguage(it.name, true) } ?: if (entry.module == "all") "كل الوحدات" else entry.module
+                        Text("${entry.time} · $module · $action · $result",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 } else {
@@ -63,11 +103,12 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                         HorizontalDivider()
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
-                                Text(row.name, style = MaterialTheme.typography.titleMedium)
-                                Text(row.description)
-                                Text("Risk: ${riskLabel(row.risk)}")
+                                Text(if (arabic) oneLanguage(row.name, true) else row.name, style = MaterialTheme.typography.titleMedium)
+                                Text(moduleDescription(row.id, row.description, arabic))
+                                Text((if (arabic) "مستوى الخطر: " else "Risk: ") + riskLabel(row.risk, arabic))
                                 if (row.permissions.isNotEmpty())
-                                    Text("Android permissions: ${row.permissions.joinToString()}",
+                                    Text((if (arabic) "أذونات أندرويد: " else "Android permissions: ") +
+                                        row.permissions.joinToString { modulePermission(it, arabic) },
                                         style = MaterialTheme.typography.bodySmall)
                             }
                             Switch(checked = row.enabled, onCheckedChange = { checked ->
@@ -84,7 +125,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                     TextButton(onClick = { showAudit = true }) { Text("سجل الإجراءات") }
                     if (rows.any { it.id == "personal" }) TextButton(onClick = {
                         runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                    }) { Text("السماح بقراءة الإشعارات / Notification access") }
+                    }) { Text(if (arabic) "السماح بقراءة الإشعارات" else "السماح بقراءة الإشعارات / Notification access") }
                 }
             }
         },
@@ -92,12 +133,15 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
         dismissButton = { if (showAudit) TextButton(onClick = { showAudit = false }) { Text("رجوع") } }
     )
     pending?.let { module ->
+        val name = if (arabic) oneLanguage(module.name, true) else module.name
+        val description = moduleDescription(module.id, module.description, arabic)
+        val displayedPermissions = module.permissions.map { modulePermission(it, arabic) }
         AlertDialog(
             onDismissRequest = { confirmId = null },
-            title = { Text("تأكيد تفعيل ${module.name}") },
-            text = { Text("مستوى الخطر: ${riskLabel(module.risk)}\n" +
-                "ستتمكن الوحدة من الوصول إلى: ${module.description}\n" +
-                "أذونات أندرويد: ${module.permissions.ifEmpty { listOf("لا أذونات إضافية") }.joinToString()}") },
+            title = { Text("تأكيد تفعيل $name") },
+            text = { Text("مستوى الخطر: ${riskLabel(module.risk, arabic)}\n" +
+                "ستتمكن الوحدة من الوصول إلى: $description\n" +
+                "أذونات أندرويد: ${displayedPermissions.ifEmpty { listOf("لا أذونات إضافية") }.joinToString()}") },
             confirmButton = { TextButton(onClick = {
                 val missing = missingPermissions(module.permissions) { context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
                 if (missing.isNotEmpty()) { askingFor = module.id; permissions.launch(missing.toTypedArray()) }

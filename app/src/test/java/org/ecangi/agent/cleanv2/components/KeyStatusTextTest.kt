@@ -18,4 +18,11 @@ class KeyStatusTextTest {
             java.util.Locale.setDefault(old)
         }
     }
+    @Test fun arabicFormCopyCoversEntrySaveFailureAndSecureStorage() {
+        assertEquals("مفتاح Composio", KeyStatusText.field("Composio", true))
+        assertEquals("حفظ مفتاح Composio", KeyStatusText.save("Composio", true))
+        assertEquals("حُفظ مفتاح Composio بأمان", KeyStatusText.saved("Composio", true))
+        assertEquals("أدخل مفتاح Composio أولاً.", KeyStatusText.failed("Composio", "Fixture", true, true))
+        assertEquals("التخزين الآمن غير متاح.", KeyStatusText.settingsError("Secure storage unavailable", true))
+    }
 }

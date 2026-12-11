@@ -30,4 +30,11 @@ class ModulesScreenTest {
             java.util.Locale.setDefault(old)
         }
     }
+    @Test fun arabicDescriptionsAndPermissionsAreLocalizedInThePresentationLayer() {
+        val original = "Discover app tools and prepare a connection for the owner."
+        assertEquals("يعثر على أدوات التطبيقات ويجهّز لك رابط الربط بها.", moduleDescription("composio", original, true))
+        assertEquals(original, moduleDescription("composio", original, false))
+        assertEquals("قراءة الصور", modulePermission("android.permission.READ_MEDIA_IMAGES", true))
+        assertEquals("قراءة التقويم", modulePermission("android.permission.READ_CALENDAR", true))
+    }
 }
