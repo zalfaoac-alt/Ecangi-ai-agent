@@ -119,6 +119,160 @@ def run(client, key):
     return results
 
 
+
+def search_diagnostic(client, key):
+    user_id = "owner"  # ComposioClient.createSession; Composio review also filters on this identity.
+    q = "read the latest emails from Gmail inbox"
+    response = client.post("/tool_router/session", json={
+        "user_id": user_id,
+        "manage_connections": {"enable": True},
+        "workbench": {"enable": False, "enable_tool_execution": False, "enable_proxy_execution": False},
+        "proxy_execute": {"enable": False},
+        "multi_account": {"enable": True, "require_explicit_selection": True},
+        "instant": {"return_prices_in_search": True, "return_instant_charge": True},
+    })
+    ev, body = evidence(response, key)
+    session = body.get("session_id")
+    flags = (body.get("config") or {}).get("workbench") or {}
+    if (not response.is_success or not isinstance(session, str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", session)
+            or any(flags.get(k) is not False for k in ("enable", "tool_execution_enabled", "proxy_execution_enabled"))):
+        print("STAGE_1:", json.dumps({"user_id": user_id, "session": ev, "safe_session": False}), flush=True)
+        return {"stage_1": {"user_id": user_id, "session": ev, "safe_session": False}}
+    base = f"/tool_router/session/{session}"
+    catalog = {}
+    for name, params in (("targeted", {"toolkits": "gmail"}), ("default", {})):
+        r = client.get(f"{base}/toolkits", params=params)
+        info, doc = evidence(r, key)
+        entries = [x for x in (doc.get("items") or []) if isinstance(x, dict)]
+        gmail = next((x for x in entries if x.get("slug") == "gmail"), None)
+        catalog[name] = (entries, info)
+        account = gmail.get("connected_account") if gmail else None
+        status = account.get("status") if isinstance(account, dict) else None
+        info.update({
+            "item_count": len(entries),
+            "gmail_present": gmail is not None,
+            "gmail_enabled": gmail.get("enabled") if gmail else None,
+            "gmail_account_status": status if status in (
+                "ACTIVE", "INITIATED", "INITIALIZING", "FAILED", "EXPIRED", "INACTIVE", "REVOKED", "DISABLED"
+            ) else None,
+            "gmail_has_account_object": isinstance(account, dict),
+            "gmail_account_disabled": isinstance(account, dict) and account.get("is_disabled") is True,
+        })
+    stage1 = {"user_id": user_id, "session_http": response.status_code,
+              "targeted": catalog["targeted"][1], "default": catalog["default"][1]}
+    print("STAGE_1:", json.dumps(stage1), flush=True)
+    r = client.post(f"{base}/search", json={"queries": [{"use_case": q}]})
+    info, body = evidence(r, key)
+    ident = lambda s: isinstance(s, str) and bool(re.fullmatch(r"[A-Za-z0-9_-]{1,120}", s))
+    native = lambda s: isinstance(s, str) and bool(re.fullmatch(r"[A-Z][A-Z0-9_]{1,119}", s))
+    compact = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":"))
+    scale = lambda x: len(compact(x).encode("utf-16-le")) // 2
+    schemas = body.get("tool_schemas")
+    rows = schemas if isinstance(schemas, dict) else {}
+    recommendations = set()
+
+    def collect(value):
+        if isinstance(value, dict):
+            for field, item in value.items():
+                if field in ("tool_slug", "slug", "tool", "primary_tool_slugs", "related_tool_slugs", "tool_slugs"):
+                    for slug in (item if isinstance(item, list) else [item]):
+                        if native(slug):
+                            recommendations.add(slug)
+                if isinstance(item, (dict, list)):
+                    collect(item)
+        elif isinstance(value, list):
+            for item in value:
+                collect(item)
+
+    collect(body.get("results"))
+    # IDs and schema shape only. Do not expose schemas, descriptions, tokens, addresses or account IDs.
+    stage2 = {"query": q, "http_status": r.status_code, "success": body.get("success") is True,
+              "tool_schemas_count": len(rows), "tool_schemas_ids": [x for x in rows if native(x)],
+              "recommendation_ids": sorted(recommendations),
+              "known_response_keys": sorted(set(body) & {"data", "error", "results", "success", "tool_schemas",
+                                                        "toolkit_connection_statuses", "total_tools_found"})}
+    if not r.is_success:
+        stage2["error"] = info
+    print("STAGE_2:", json.dumps(stage2), flush=True)
+    valid = []
+    parser_drops = {}
+    observed = {}
+    for idx, (slug, row) in enumerate(rows.items()):
+        if not native(slug):
+            continue
+        row = row if isinstance(row, dict) else {}
+        toolkit = row.get("toolkit")
+        inner_slug = row.get("tool_slug")
+        schema = row.get("input_schema")
+        observed[slug] = {
+            "toolkit": toolkit if ident(toolkit) else None,
+            "nested_toolkit_slug": (toolkit or {}).get("slug") if isinstance(toolkit, dict) and
+                ident(toolkit.get("slug")) else None,
+            "has_matching_tool_slug": inner_slug == slug,
+            "has_slug_alias": row.get("slug") == slug,
+            "has_input_schema": isinstance(schema, dict),
+            "has_input_parameters": isinstance(row.get("input_parameters"), dict),
+            "has_parameters": isinstance(row.get("parameters"), dict),
+            "schema_type_is_object": isinstance(schema, dict) and schema.get("type") == "object",
+            "schema_chars": scale(schema) if isinstance(schema, dict) else None,
+        }
+        reasons = []
+        if idx >= 100:
+            reasons.append("first_100_schema_keys")
+        if not isinstance(schema, dict):
+            reasons.append("input_schema_missing_or_not_object")
+        if inner_slug != slug:
+            reasons.append("tool_slug_mismatch_or_missing")
+        if not ident(toolkit):
+            reasons.append("toolkit_not_valid_string")
+        if isinstance(schema, dict) and schema.get("type") != "object":
+            reasons.append("input_schema_type_not_object")
+        if isinstance(schema, dict) and scale(schema) > 8000:
+            reasons.append("input_schema_over_8000")
+        if not reasons and len(valid) >= 20:
+            reasons.append("first_20_parsed_hits")
+        if reasons:
+            parser_drops[slug] = reasons
+        elif body.get("success") is True and body.get("error") is None:
+            valid.append((slug, toolkit, schema, row.get("description", "")))
+    stages = {}
+    for label, (entries, _) in catalog.items():
+        known = {a["slug"]: a for a in entries if a.get("enabled") is True and ident(a.get("slug"))
+                 and not a["slug"].upper().startswith("COMPOSIO_")}
+        used = 0
+        kept, drops = [], {}
+        available = []
+        for slug, toolkit, schema, description in valid:
+            if toolkit not in known:
+                drops[slug] = "toolkit_missing_or_disabled_in_catalog"
+            elif slug.upper().startswith("COMPOSIO_"):
+                drops[slug] = "reserved_meta_tool"
+            else:
+                entry = known[toolkit]
+                account = entry.get("connected_account")
+                connected = isinstance(account, dict) and account.get("status") == "ACTIVE" and account.get("is_disabled") is not True
+                no_auth = entry.get("is_no_auth") is True
+                connection = ("not_required" if no_auth else "connected" if connected else
+                              "not_connected" if "connected_account" in entry and account is None else "unknown")
+                available.append((slug, toolkit, schema, description, connected, no_auth, connection))
+        for slug, toolkit, schema, description, connected, no_auth, connection in sorted(
+                available, key=lambda x: x[4] or x[5], reverse=True):
+            item = {"tool_slug": slug, "toolkit": toolkit, "description": str(description)[:500], "input_schema": schema,
+                    "connected": connected, "connection_status": connection, "no_auth": no_auth}
+            size = scale(item) + 1
+            if used + size > 6500:
+                drops[slug] = "serialized_tool_budget_6500"
+            else:
+                kept.append(slug)
+                used += size
+        stages[label] = {"kept": kept, "drops": drops, "used_chars": used}
+    stage3 = {"observed": observed, "client_drops": parser_drops, "client_kept": [x[0] for x in valid],
+              "module_results": stages}
+    print("STAGE_3:", json.dumps(stage3), flush=True)
+    return {"stage_1": stage1, "stage_2": stage2, "stage_3": stage3}
+
+
 def main():
     key = os.environ.get("COMPOSIO_API_KEY")
     if not key:
@@ -126,14 +280,14 @@ def main():
         return 2
     try:
         with httpx.Client(base_url=BASE, headers={"x-api-key": key}, follow_redirects=False, timeout=25) as client:
-            result = run(client, key)
+            result = search_diagnostic(client, key)
     except httpx.RequestError as exc:
         result = {"transport_error": type(exc).__name__}
     os.makedirs("poc-out", exist_ok=True)
-    with open("poc-out/composio-link-probe.json", "w", encoding="utf-8") as report:
+    with open("poc-out/composio-gmail-search-probe.json", "w", encoding="utf-8") as report:
         json.dump(result, report, indent=2)
-    print("LINK_PROBE:", json.dumps(result))
-    return 0 if "links" in result else 1
+    print("SEARCH_PROBE_COMPLETE:", "stage_3" in result)
+    return 0 if "stage_3" in result else 1
 
 
 if __name__ == "__main__":
