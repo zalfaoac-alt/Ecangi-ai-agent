@@ -1,12 +1,13 @@
 name: Ignacio Minimal Core APK
 on:
   push:
-    branches: [recovery/minimal-core, "phase**"]
+    branches: [recovery/minimal-core, "phase**", "!phase-dot-research-gate"]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   test-and-build:
+    if: github.ref_name != 'phase-dot-research-gate'
     name: Test and build minimal APK
     runs-on: ubuntu-24.04
     timeout-minutes: 35
