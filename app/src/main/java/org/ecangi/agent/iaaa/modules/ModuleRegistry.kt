@@ -98,10 +98,10 @@ class ModuleRegistry(
         val module = modules[id] ?: return
         // Owner protocol (Dec 10 2026): every capability is on by default, whatever its risk; his own on/off choice in
         // Eagle's settings always wins, and a missing Android permission still keeps a module off until he grants it.
-        if (id !in chosen && saved[id] != true) setEnabled(id, true, confirmed = true, byOwner = false)
+        if (module.available && id !in chosen && saved[id] != true) setEnabled(id, true, confirmed = true, byOwner = false)
     }
 
-    @Synchronized fun isEnabled(id: String): Boolean = saved[id] == true && id in modules
+    @Synchronized fun isEnabled(id: String): Boolean = saved[id] == true && modules[id]?.available == true
     @Synchronized fun ownerOfTool(name: String): String? = modules.values.firstOrNull {
         module -> module.tools.any { it.definition.name == name }
     }?.id
@@ -126,7 +126,7 @@ class ModuleRegistry(
 
     private fun publish() { state.value = modules.values.map { module ->
         Row(module.id, module.name, module.description, module.risk,
-            module.androidPermissions.toList(), saved[module.id] == true)
+            module.androidPermissions.toList(), isEnabled(module.id))
     } }
 
     private fun readState(): MutableMap<String, Boolean> {
@@ -182,7 +182,8 @@ class ModuleRegistry(
                 it.enableByDefault(org.ecangi.agent.iaaa.documents.DocumentsModule.ID)
                 it.register(org.ecangi.agent.iaaa.execution.ExecutionModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.execution.ExecutionModule.ID)
-            }
+                it.register(org.ecangi.agent.iaaa.composio.ComposioModule(context))
+            }.also { it.enableByDefault(org.ecangi.agent.iaaa.composio.ComposioModule.ID) }
         }
     }
 }

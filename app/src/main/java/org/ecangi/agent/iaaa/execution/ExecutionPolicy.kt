@@ -21,7 +21,7 @@ object ExecutionPolicy {
         ActionGate.Category.READ, ActionGate.Category.PRIVATE_READ -> Level.READ
         ActionGate.Category.DEVICE_REVERSIBLE -> Level.REVERSIBLE
         ActionGate.Category.EXTERNAL_COMM, ActionGate.Category.DEVICE_CONTROL -> Level.PER_OPERATION
-        null -> null
+        ActionGate.Category.OWNER_CONNECTOR, null -> null
     }
 
     // A read can be private, even when it causes no mutation. Enabling a new read tool never

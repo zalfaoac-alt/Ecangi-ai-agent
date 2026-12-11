@@ -2,7 +2,6 @@ package org.ecangi.agent.iaaa
 
 import org.json.JSONObject
 import java.net.URI
-
 /**
  * The owner's rules that depend on what happened earlier in the same request.
  * - Leaks: once private data is in play (recalled memory, a saved file, a document or image the owner
@@ -30,7 +29,7 @@ class RunPolicy(prompt: String) {
     fun observe(name: String, record: ToolExecutionRecord) {
         // A tool may expose private/untrusted data even if it reports a failed or partial operation.
         if (!record.transportSuccess) return
-        if (name in ActionPolicy.UNTRUSTED_TOOLS) untrusted = true
+        if (name in ActionPolicy.UNTRUSTED_TOOLS || name in setOf("composio_search", "composio_connect", "composio_execute")) untrusted = true
         if (name in org.ecangi.agent.iaaa.governance.ApprovalPolicy.OUTSIDE_CONTENT_TOOLS) outside = true
         if (name in ActionPolicy.PRIVATE_TOOLS) { privateData = true; privateWords += ActionPolicy.distinctWords(record.output); searchApproved = false }   // new private material: ask again
         if (record.success) allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)
@@ -53,6 +52,8 @@ class RunPolicy(prompt: String) {
      * CLAUDE-AUD-01: the approval that used to stop core writes in such runs is kept for them).
      */
     fun gate(name: String, declaredApproval: Boolean, arguments: JSONObject = JSONObject(), unattended: Boolean = false): String? = when {
+        name == "composio_search" && (untrusted || outside || privateData) -> "COMPOSIO_UNTRUSTED_CONTEXT"
+        name == "composio_search" && unattended -> "PERMISSION_DENIED"
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(name) -> org.ecangi.agent.iaaa.governance.ApprovalPolicy.FINANCIAL_DISABLED
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(name) != null ->
             if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name, outside || unattended)) ASK else null

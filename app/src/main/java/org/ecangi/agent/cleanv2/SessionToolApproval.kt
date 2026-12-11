@@ -6,6 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -18,7 +19,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** target: what the action touches (file, memory key, URL); preview: the full content the owner approves. */
-data class PendingToolApproval(val id: String, val tool: String, val target: String, val preview: String)
+data class PendingToolApproval(val id: String, val tool: String, val target: String, val preview: String,
+                               val connector: ConnectorReview? = null)
+
+data class ConnectorSelection(val account: String, val remember: Boolean)
+data class ConnectorReview(
+    val accounts: List<Pair<String, String>>, val strict: Boolean, val allowRemember: Boolean,
+    val submit: (account: String, typedConfirmation: String, remember: Boolean) -> Unit
+)
 
 /**
  * Approval is bound to a single pending tool call and cannot be inferred from chat text.
@@ -61,7 +69,8 @@ class SessionToolApproval(
     }
 
     private val mutex = Mutex()
-    private data class Waiting(val id: String, val decision: CompletableDeferred<Boolean>)
+    private data class Decision(val allowed: Boolean, val connector: ConnectorSelection? = null)
+    private data class Waiting(val id: String, val connectorOnly: Boolean, val decision: CompletableDeferred<Decision>)
     private val waiting = AtomicReference<Waiting?>(null)
     private val mutablePending = MutableStateFlow<PendingToolApproval?>(null)
     val pending: StateFlow<PendingToolApproval?> = mutablePending
@@ -87,19 +96,38 @@ class SessionToolApproval(
         val full = describe(call, arguments, forgetText, preview)
         if (full.target.length > PREVIEW_LIMIT || full.preview.length > PREVIEW_LIMIT) return "APPROVAL_PREVIEW_TOO_LARGE"
         val description = full.copy(id = UUID.randomUUID().toString())
-        val request = Waiting(description.id, CompletableDeferred())
+        val decision = ask(description) { before == arguments.toString() } ?: return "APPROVAL_REQUIRED_OR_DENIED"
+        return if (!decision.allowed) org.ecangi.agent.iaaa.governance.ApprovalPolicy.DENIED_BY_OWNER
+            else if (before == arguments.toString()) null else "APPROVAL_REQUIRED_OR_DENIED"
+    }
+
+    internal suspend fun confirmConnector(
+        app: String, preview: String, accounts: List<Pair<String, String>>, strict: Boolean, allowRemember: Boolean
+    ): ConnectorSelection? {
+        if (preview.length > PREVIEW_LIMIT || accounts.isEmpty() ||
+            accounts.map { it.first }.distinct().size != accounts.size) return null
+        val id = UUID.randomUUID().toString()
+        val input = ConnectorReview(accounts, strict, allowRemember && !strict) { account, typed, remember ->
+            val active = waiting.get()
+            if (active?.id == id && active.connectorOnly && accounts.any { it.first == account } &&
+                (!strict || typed == "CONFIRM") && (!remember || (allowRemember && !strict)))
+                active.decision.complete(Decision(true, ConnectorSelection(account, remember)))
+        }
+        return withTimeoutOrNull(60_000) {
+            ask(PendingToolApproval(id, "composio_execute", app, preview, input)) { true }?.connector
+        }
+    }
+
+    private suspend fun ask(description: PendingToolApproval, stillValid: () -> Boolean): Decision? {
+        val request = Waiting(description.id, description.connector != null, CompletableDeferred())
         mutex.withLock {
-            if (waiting.get() != null || before != arguments.toString()) return "APPROVAL_REQUIRED_OR_DENIED"
+            if (waiting.get() != null || !stillValid()) return null
             waiting.set(request)
             mutablePending.value = description
         }
         return try {
-            val decision = request.decision.await()
-            coroutineContext.ensureActive()
-            if (!decision) org.ecangi.agent.iaaa.governance.ApprovalPolicy.DENIED_BY_OWNER
-            else if (before == arguments.toString()) null else "APPROVAL_REQUIRED_OR_DENIED"
+            request.decision.await().also { coroutineContext.ensureActive() }
         } finally {
-            // Cleanup remains mandatory even if the caller was cancelled during a decision.
             request.decision.cancel()
             withContext(NonCancellable) {
                 mutex.withLock {
@@ -111,7 +139,8 @@ class SessionToolApproval(
 
     fun decide(id: String, approved: Boolean) {
         val current = waiting.get()
-        if (current?.id == id) current.decision.complete(approved)
+        if (current?.id == id && (!approved || !current.connectorOnly))
+            current.decision.complete(Decision(approved))
     }
 }
 

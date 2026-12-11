@@ -1,5 +1,7 @@
 package org.ecangi.agent.cleanv2.components
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,6 +27,7 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 
 internal fun approvalTitle(tool: String): String = when (tool) {
+    "composio_execute" -> "Approve external action?"
     "forget" -> "Approve deleting memory?"
     "remember" -> "Approve saving to memory?"
     "web_search" -> "الموافقة على إرسال عبارة البحث؟ / Approve sending this search query?"
@@ -35,6 +38,7 @@ internal fun approvalTitle(tool: String): String = when (tool) {
 }
 
 internal fun approvalExplanation(tool: String): String = when (tool) {
+    "composio_execute" -> "Review this action and the account that will be used."
     "forget" -> "These memory entries will be deleted:"
     "remember" -> "The agent wants to keep this in its long-term memory. It may come from a page or " +
         "document it read, so check that it is really yours:"
@@ -59,6 +63,20 @@ internal fun oneLanguage(text: String, arabic: Boolean): String {
 @Composable
 fun ToolApprovalDialog(request: PendingToolApproval, onDecision: (String, Boolean) -> Unit, onStop: () -> Unit) {
     val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
+    val connector = request.connector
+    var account by remember(request.id) { mutableStateOf(connector?.accounts?.singleOrNull()?.first) }
+    var typed by remember(request.id) { mutableStateOf("") }
+    var allowAlways by remember(request.id) { mutableStateOf(false) }
+    val context = LocalContext.current
+    var voiceAccount by remember(request.id) { mutableStateOf<String?>(null) }
+    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val selected = voiceAccount
+        voiceAccount = null
+        val phrase = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (connector?.strict == false && selected != null && selected == account &&
+            result.resultCode == android.app.Activity.RESULT_OK &&
+            org.ecangi.agent.iaaa.composio.ComposioGate.voiceYes(phrase)) connector.submit(selected, "", false)
+    }
     AlertDialog(
         onDismissRequest = { onDecision(request.id, false) },
         modifier = Modifier.testTag("eagle-amber-approval").border(2.dp, EaglePalette.Amber, RoundedCornerShape(27.dp)),
@@ -71,10 +89,34 @@ fun ToolApprovalDialog(request: PendingToolApproval, onDecision: (String, Boolea
                 if (request.target.isNotBlank()) Text(request.target, style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(vertical = 6.dp))
                 if (request.preview.isNotBlank()) Text(request.preview, style = MaterialTheme.typography.bodySmall)
+                connector?.accounts?.forEach { (id, label) ->
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = account == id, onClick = { account = id })
+                        Text(if (label == id) id else "$label ($id)")
+                    }
+                }
+                if (connector?.strict == true)
+                    OutlinedTextField(typed, { typed = it }, label = { Text("Type CONFIRM") }, singleLine = true)
+                if (connector?.allowRemember == true) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Checkbox(checked = allowAlways, onCheckedChange = { allowAlways = it })
+                    Text("Always allow this tool for this account")
+                }
+                if (connector?.strict == false) TextButton(enabled = account != null && voiceAccount == null, onClick = {
+                    voiceAccount = account
+                    val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                            android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ar-LB")
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "قل نعم للموافقة على هذا الإجراء")
+                    runCatching { voice.launch(intent) }.onFailure { voiceAccount = null }
+                }) { Text("Confirm by voice") }
             }
         },
         confirmButton = {
-            Button(onClick = { onDecision(request.id, true) },
+            Button(onClick = {
+                if (connector == null) onDecision(request.id, true)
+                else account?.let { connector.submit(it, typed, allowAlways) }
+            }, enabled = connector == null || (account != null && (!connector.strict || typed == "CONFIRM")),
                 colors = ButtonDefaults.buttonColors(containerColor = EaglePalette.Green,
                     contentColor = EaglePalette.Abyss)) { Text(if (arabic) "نفّذ" else "Approve") }
         },
@@ -172,6 +214,20 @@ fun ChatSettingsDialog(
                 Spacer(Modifier.height(12.dp))
                 OptionalKeyField("Exa", "Exa web search for deep research — optional (free monthly credit: exa.ai)")
                 Text("Search words are sent to Exa when this key is saved.")
+                Spacer(Modifier.height(12.dp))
+                OptionalKeyField("Composio", "Composio key", onSaved = { org.ecangi.agent.iaaa.composio.ComposioModule.clearConnection() })
+                ComposioConnectCard()
+                val connectorScope = rememberCoroutineScope()
+                var clearResult by remember { mutableStateOf("") }
+                TextButton(onClick = {
+                    connectorScope.launch {
+                        clearResult = withContext(Dispatchers.IO) {
+                            runCatching { org.ecangi.agent.iaaa.composio.ComposioExecutionTool.clearRemembered(context) }
+                                .fold({ "Composio permissions cleared." }, { "Could not clear Composio permissions." })
+                        }
+                    }
+                }) { Text("Clear Composio Always Allow") }
+                if (clearResult.isNotBlank()) Text(clearResult)
             }
         },
         confirmButton = { TextButton(onClick = onSave) { Text("Save") } },
@@ -179,9 +235,29 @@ fun ChatSettingsDialog(
     )
 }
 
+/** Runtime-only action; never carried by a saved chat message or provider result. */
+@Composable
+internal fun ComposioConnectCard(
+    turn: org.ecangi.agent.iaaa.live.LiveExecutionJournal? = null,
+    inChat: Boolean = false
+) {
+    val context = LocalContext.current
+    val link by org.ecangi.agent.iaaa.composio.ComposioModule.connection.collectAsState()
+    val pending = link?.takeIf { !inChat || it.belongsTo(turn) } ?: return
+    OutlinedCard {
+        TextButton(onClick = {
+            val url = org.ecangi.agent.iaaa.composio.ComposioModule.takeConnection(pending)
+            if (url != null) runCatching {
+                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }) { Text("Connect ${pending.toolkit}") }
+    }
+}
+
 /** One optional provider key: shows saved/missing, never the key itself. */
 @Composable
-private fun OptionalKeyField(provider: String, title: String) {
+private fun OptionalKeyField(provider: String, title: String, onSaved: () -> Unit = {}) {
     val context = LocalContext.current.applicationContext
     val store = remember(context) { GroqKeyStore(context, provider.lowercase()) }
     var draft by remember { mutableStateOf("") }
@@ -199,6 +275,7 @@ private fun OptionalKeyField(provider: String, title: String) {
             check(store.read() == key) { "Key verification failed" }
             draft = ""
             present = true
+            onSaved()
             "$provider key saved securely"
         } catch (e: Exception) {
             "$provider key save failed: " + e.javaClass.simpleName

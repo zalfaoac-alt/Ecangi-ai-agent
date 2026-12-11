@@ -23,13 +23,16 @@ object ActionGate {
         /** Leaves the phone toward another person (message, call): the owner presses send/call himself. */
         EXTERNAL_COMM,
         /** Acts on the screen of any app (tap, type, scroll, open). */
-        DEVICE_CONTROL
+        DEVICE_CONTROL,
+        /** Sends bounded owner input to a connector; never available in unattended runs. */
+        OWNER_CONNECTOR
     }
 
     data class Request(val tool: String, val ownerText: String?, val ownerEarlier: String, val attended: Boolean, val stopped: Boolean)
     data class Decision(val allowed: Boolean, val code: String = "", val reason: String = "")
 
     private val CATEGORY = mapOf(
+        "composio_search" to Category.OWNER_CONNECTOR, "composio_connect" to Category.OWNER_CONNECTOR, "composio_execute" to Category.OWNER_CONNECTOR,
         "youtube_video" to Category.READ, "list_schedules" to Category.READ,
         "read_calendar" to Category.PRIVATE_READ, "find_contact" to Category.PRIVATE_READ, "read_notifications" to Category.PRIVATE_READ,
         "set_alarm" to Category.DEVICE_REVERSIBLE, "set_timer" to Category.DEVICE_REVERSIBLE, "navigate" to Category.DEVICE_REVERSIBLE,

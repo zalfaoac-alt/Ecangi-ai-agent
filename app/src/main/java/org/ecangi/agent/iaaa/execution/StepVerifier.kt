@@ -24,6 +24,17 @@ object StepVerifier {
 
     fun verify(tool: String, success: Boolean, output: String, arguments: JSONObject? = null): Verdict {
         val out = output.trim()
+        if (tool == "composio_execute") {
+            val receipt = runCatching { JSONObject(out) }.getOrNull()
+            return when {
+                receipt?.opt("result_type") == "OUTCOME_UNKNOWN" -> Verdict(Status.UNCONFIRMED, "External effect unknown; do not retry")
+                success && receipt?.opt("result_type") == "completed" && receipt.opt("success") == true &&
+                    receipt.opt("toolkit") is String && receipt.opt("slug") is String &&
+                    (arguments == null || receipt.opt("slug") == arguments.opt("tool_slug")) ->
+                    Verdict(Status.EXECUTED, "External app reported completion, not independently verified")
+                else -> Verdict(Status.FAILED, "External tool did not report matching completion")
+            }
+        }
         if (out == "APPROVAL_PREVIEW_TOO_LARGE") return Verdict(false, out)
         if (!success || FAILURE_CODES.containsMatchIn(out)) return Verdict(false, "the tool reported a failure: ${out.take(80)}")
         if (out.isEmpty()) return Verdict(false, "the tool returned nothing")

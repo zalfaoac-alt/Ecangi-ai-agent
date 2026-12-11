@@ -22,8 +22,8 @@ internal object ExecutionOutcomeGuard {
                        val contentVerified: Boolean = false)
 
     fun isAction(tool: String, permission: ToolPermission? = null): Boolean =
-        when (ActionGate.categoryOf(tool)) {
-            ActionGate.Category.READ, ActionGate.Category.PRIVATE_READ -> false
+        if (tool == "composio_execute") true else when (ActionGate.categoryOf(tool)) {
+            ActionGate.Category.READ, ActionGate.Category.PRIVATE_READ, ActionGate.Category.OWNER_CONNECTOR -> false
             ActionGate.Category.DEVICE_CONTROL -> tool != "screen_read"
             ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.Category.EXTERNAL_COMM -> true
             null -> ExecutionPolicy.levelOf(tool)?.let { it != ExecutionPolicy.Level.READ }
@@ -178,7 +178,9 @@ internal object ExecutionOutcomeGuard {
         // A failure, an action claimed but never run, or nothing run at all: the model's text is not shown.
         val failedish = bad || missing.isNotEmpty() || outcomes.isEmpty()
         // A phone hand-off or an unconfirmed result: the native line says exactly what happened, the model's wording is not kept.
-        val replace = failedish || nativeReminderReport || outcomes.any { it.status == Status.UNCONFIRMED || launch(it) != null }
+        val replace = failedish || nativeReminderReport || outcomes.any {
+            it.record.name == "composio_execute" || it.status == Status.UNCONFIRMED || launch(it) != null
+        }
         val declined = outcomes.isNotEmpty() && outcomes.all { it.record.output == ApprovalPolicy.DENIED_BY_OWNER }
         val header = when {
             !failedish -> null
@@ -192,6 +194,27 @@ internal object ExecutionOutcomeGuard {
             val reminder = reminders[o.record.id]
             val phone = launch(o)
             val detail = when {
+                o.record.name == "composio_execute" -> {
+                    val receipt = runCatching { JSONObject(o.record.output) }.getOrNull()
+                    val app = receipt?.optString("toolkit")?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{1,120}")) } ?: "Composio"
+                    val slug = receipt?.optString("slug")?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{1,120}")) }.orEmpty()
+                    val charge = receipt?.optJSONObject("instant_charge")
+                    val priced = charge?.optString("amount")?.takeIf { it.isNotBlank() }?.let { amount -> "$amount ${charge.optString("currency")}" }
+                    val cost = if (charge == null) "" else if (priced == null) l(" أُبلغ عن رسوم دون مبلغ مؤكد.",
+                        " Des frais ont été signalés, sans montant confirmé.", " A charge was reported without a confirmed amount.")
+                    else l(" الرسوم المبلَّغ عنها: $priced.", " Frais déclarés : $priced.", " Reported charge: $priced.")
+                    val code = receipt?.optJSONObject("error")?.optString("code")
+                    val result = when (o.status) {
+                        Status.EXECUTED -> l("أبلغ التطبيق عن اكتمال الإجراء.", "L’application signale l’exécution.", "The app reported completion.")
+                        Status.UNCONFIRMED -> l("النتيجة غير محسومة. لا تُعِد الإجراء قبل التحقق.",
+                            "Résultat incertain. Vérifiez avant de réessayer.", "Outcome unknown. Check before retrying.")
+                        else -> l("لم يؤكد التطبيق اكتمال الإجراء.", "L’application n’a pas confirmé l’exécution.", "The app did not report completion.")
+                    }
+                    val data = receipt?.takeIf { it.opt("read_only") == true && o.status == Status.EXECUTED }
+                        ?.optJSONObject("data")?.toString()
+                    "$app ${slug.ifBlank { code.orEmpty() }}: $result$cost" + (data?.let { "\n" + it }.orEmpty())
+                }
+
                 phone != null -> phoneLine(o.record.name, phone.foregroundConfirmed, phone.target.substringAfter(' '), ::l)
                 o.record.name == "compose_message" && runCatching {
                     JSONObject(o.record.output).optJSONObject("error")?.optString("code") == "WHATSAPP_NOT_INSTALLED"
@@ -218,10 +241,10 @@ internal object ExecutionOutcomeGuard {
                 o.status == Status.VERIFIED -> l("تمّ.", "Fait.", "Done.")
                 else -> l("نُفّذ.", "Exécuté.", "Ran.")
             } ?: return@mapNotNull null
-            if (reminder != null) detail else title(o.record.name, lang) + ": " + detail
+            if (reminder != null || o.record.name == "composio_execute") detail else title(o.record.name, lang) + ": " + detail
         }
         val notDispatched = missing.map { title(it, lang) + ": " + l("لم يُنفَّذ.", "Non exécuté.", "Not done.") }
-        val retry = if (failedish && !declined)
+        val retry = if (failedish && !declined && outcomes.none { it.record.name == "composio_execute" })
             listOf(l("اطلبه مرة أخرى إن أردت.", "Redemandez-le si vous voulez.", "Ask again if you want it.")) else emptyList()
         val shown = listOfNotNull(header) + lines + notDispatched + retry
         if (shown.isEmpty()) return null
