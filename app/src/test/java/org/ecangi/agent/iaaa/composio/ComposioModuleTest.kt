@@ -44,6 +44,26 @@ class ComposioModuleTest {
         assertEquals(1, result.getJSONArray("tools").length())
         assertEquals("DOC_FIND", result.getJSONArray("tools").getJSONObject(0).getString("tool_slug"))
     }
+    @Test fun englishDiscoveryForAnArabicOwnerTurn() = runBlocking {
+        val queries = mutableListOf<String>()
+        val m = ComposioModule({ true }, { queries += it; emptyList() }, { emptyList() }, { "" },
+            { "ابحث عن تطبيق للتقويم" })
+        val response = JSONObject(m.tools.first().execute(JSONObject().put("use_case", "find a calendar tool")))
+        assertTrue(response.getBoolean("success"))
+        assertEquals(listOf("find a calendar tool"), queries)
+    }
+
+    @Test fun discoveryAfterWebResultInSameRunIsRefused() {
+        val prompt = "ابحث عن تطبيق للتقويم"
+        val name = "composio_search"
+        val args = JSONObject().put("use_case", "find a calendar tool")
+        val policy = org.ecangi.agent.iaaa.RunPolicy(prompt)
+        assertNull(policy.gate(name, false, args))
+        policy.observe("web_search", org.ecangi.agent.iaaa.ToolExecutionRecord("web", "web_search", true, "{}"))
+        assertEquals("COMPOSIO_UNTRUSTED_CONTEXT", policy.gate(name, false, args))
+        assertNull(org.ecangi.agent.iaaa.RunPolicy(prompt).gate(name, false, args))
+    }
+
     @Test fun connectionUrlHandledLocallyNotInModelReceipt() = runBlocking {
         var linkCalls = 0
         val m = ComposioModule({ true }, { emptyList() },
