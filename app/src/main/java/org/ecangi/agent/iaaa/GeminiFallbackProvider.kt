@@ -65,6 +65,7 @@ class GeminiFallbackProvider(
          * Eagle's own bad requests: never.
          */
         fun fallsBack(e: Throwable, transientSoFar: Int = TRANSIENT_TRIES): Boolean = when {
+            e is ProviderFailure.Unavailable -> false   // the owner's budget was reached: never spend elsewhere instead
             e is CancellationException || e is java.net.UnknownHostException || e is java.net.ConnectException -> false
             e is DeepSeekKeyMissing || Regex("HTTP (401|402|403|429)").containsMatchIn(e.message.orEmpty()) -> true
             e is IOException && Regex("HTTP (400|404|422)").containsMatchIn(e.message.orEmpty()) -> false

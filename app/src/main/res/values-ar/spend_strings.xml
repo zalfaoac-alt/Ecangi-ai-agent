@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="spend_budget_reached">بلغت ميزانية %1$s: صُرف هذا الشهر %2$s من ميزانيتك %3$s. أوقف Eagle الطلبات المدفوعة إلى %1$s. للمتابعة، ارفع الميزانية من الإعدادات ← مفاتيح API ← الإنفاق.</string>
+    <string name="spend_title">الإنفاق</string>
+    <string name="spend_line">%1$s: اليوم %2$s · هذا الشهر %3$s</string>
+    <string name="spend_line_budget">%1$s: اليوم %2$s · هذا الشهر %3$s من %4$s</string>
+    <string name="spend_unavailable">جزء من تكلفة اليوم غير متاح</string>
+    <string name="spend_budget_hint">الميزانية الشهرية لـ %1$s بالدولار (فارغ = بلا حد)</string>
+    <string name="spend_budget_save">حفظ الميزانية</string>
+    <string name="spend_budget_saved">حُفظت الميزانية.</string>
+</resources>

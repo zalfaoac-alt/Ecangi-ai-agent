@@ -33,7 +33,7 @@ object ModelTransportRetry {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
-                if (NEVER_RETRY.containsMatchIn(e.message.orEmpty())) throw e
+                if (e is ProviderFailure.Unavailable || NEVER_RETRY.containsMatchIn(e.message.orEmpty())) throw e
                 val delays = if (isNetwork(e)) networkDelays else SHORT_DELAYS
                 if (attempt >= delays.size) throw e
                 delay(delays[attempt])

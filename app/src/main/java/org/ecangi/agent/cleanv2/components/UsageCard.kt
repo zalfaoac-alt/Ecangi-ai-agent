@@ -39,3 +39,42 @@ fun UsageCard() {
         }) { Text(if (arabic) "تحديث الرصيد" else "تحديث الرصيد / Check balance") }
     }
 }
+
+/** Pure: one provider's spending line for the owner, from string resources (English base, translated). */
+internal fun spendLine(context: android.content.Context, name: String, s: org.ecangi.agent.iaaa.spend.SpendMeter.Status): String {
+    val u = org.ecangi.agent.iaaa.spend.SpendMeter::usd
+    val line = s.budget?.let { context.getString(org.ecangi.agent.R.string.spend_line_budget, name, u(s.day), u(s.month), u(it)) }
+        ?: context.getString(org.ecangi.agent.R.string.spend_line, name, u(s.day), u(s.month))
+    return if (s.unknownToday) line + " (" + context.getString(org.ecangi.agent.R.string.spend_unavailable) + ")" else line
+}
+
+/** The spend meter per paid provider, and the monthly budget only the owner sets (empty = no limit). */
+@Composable
+fun SpendCard() {
+    val context = LocalContext.current.applicationContext
+    val store = remember(context) { org.ecangi.agent.iaaa.spend.SpendMeter.Store(context) }
+    Column {
+        Text(context.getString(org.ecangi.agent.R.string.spend_title), style = MaterialTheme.typography.titleSmall)
+        listOf(org.ecangi.agent.iaaa.spend.SpendMeter.DEEPSEEK to "DeepSeek", org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO to "Composio")
+            .forEach { (id, name) -> BudgetRow(store, id, name) }
+    }
+}
+
+@Composable
+private fun BudgetRow(store: org.ecangi.agent.iaaa.spend.SpendMeter.Store, id: String, name: String) {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf<org.ecangi.agent.iaaa.spend.SpendMeter.Status?>(null) }
+    var draft by remember { mutableStateOf("") }
+    LaunchedEffect(id) { status = withContext(Dispatchers.IO) { store.status(id) } }
+    status?.let { Text(spendLine(context, name, it), style = MaterialTheme.typography.bodySmall) }
+    OutlinedTextField(value = draft, onValueChange = { draft = it }, singleLine = true,
+        label = { Text(context.getString(org.ecangi.agent.R.string.spend_budget_hint, name)) })
+    TextButton(onClick = {
+        scope.launch {
+            status = withContext(Dispatchers.IO) { store.setBudget(id, draft.trim().toDoubleOrNull()); store.status(id) }
+            draft = ""
+        }
+    }) { Text(context.getString(org.ecangi.agent.R.string.spend_budget_save)) }
+}
+

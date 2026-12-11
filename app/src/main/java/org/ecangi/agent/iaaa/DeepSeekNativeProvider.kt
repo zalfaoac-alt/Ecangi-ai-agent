@@ -59,6 +59,7 @@ class DeepSeekNativeProvider(
             for (model in org.ecangi.agent.iaaa.cognitive.DeepThinking.MODELS) {
                 try { return completeWith(model, messages, tools, toolChoice, deep = true) }
                 catch (e: DeepSeekKeyMissing) { throw e }
+                catch (e: ProviderFailure.Unavailable) { throw e }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: Exception) { }
             }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="spend_budget_reached">%1$s budget reached: %2$s spent this month of your %3$s budget. Eagle has stopped paid calls to %1$s. To continue, raise the budget in Settings → API keys → Spending.</string>
+    <string name="spend_title">Spending</string>
+    <string name="spend_line">%1$s: today %2$s · this month %3$s</string>
+    <string name="spend_line_budget">%1$s: today %2$s · this month %3$s of %4$s</string>
+    <string name="spend_unavailable">some of today\'s cost is unavailable</string>
+    <string name="spend_budget_hint">Monthly budget for %1$s in USD (empty = no limit)</string>
+    <string name="spend_budget_save">Save budget</string>
+    <string name="spend_budget_saved">Budget saved.</string>
+</resources>

@@ -7,7 +7,7 @@ object ProviderFailure {
     class Exception : java.io.IOException()
 
     /** Thrown to the chat screen so a failed send keeps its bubble with Retry; [text] is the owner's message. */
-    class Unavailable(val text: String) : java.io.IOException(text)
+    open class Unavailable(val text: String) : java.io.IOException(text)
 
     fun unavailableOrNull(response: AgentAnswer, prompt: String): Unavailable? =
         if (!isFailure(response, prompt)) null

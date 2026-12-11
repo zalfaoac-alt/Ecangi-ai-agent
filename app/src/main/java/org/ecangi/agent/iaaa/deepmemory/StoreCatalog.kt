@@ -48,6 +48,7 @@ object StoreCatalog {
         Entry("eagle_floating_buttons", Class.EXCLUDED, "per-device display choice"),
         Entry("eagle_voice_speed", Class.EXCLUDED, "per-device voice speed choice"),
         Entry("eagle_proactive", Class.EXCLUDED, "date of the last morning note"),
+        Entry("eagle_spend", Class.EXCLUDED, "spend meter and the owner's budgets (counting restarts on a new phone)"),
         Entry("eagle_diag", Class.EXCLUDED, "diagnostic counters"),
         Entry("memory-restore-progress", Class.EXCLUDED, "restore journal itself"),
         Entry("memory-restore-baseline.enc", Class.EXCLUDED, "digests of what was here before a restore (sealed); removed when it is committed"),

@@ -48,10 +48,11 @@ internal class ComposioRun(val authorization: ToolAuthorization) : AbstractCorou
 internal class ComposioExecutionTool(
     private val clientSource: () -> ComposioClient, private val root: File,
     private val previewLanguage: () -> String = { Locale.getDefault().language },
-    private val stopped: () -> Boolean = ScreenPolicy.stopped::get
+    private val stopped: () -> Boolean = ScreenPolicy.stopped::get,
+    private val spend: org.ecangi.agent.iaaa.spend.SpendMeter.Store? = null
 ) : NativeTool {
     constructor(keys: ComposioKey, context: Context) : this(keys::client, context.noBackupFilesDir,
-        { context.resources.configuration.locales[0].language })
+        { context.resources.configuration.locales[0].language }, spend = org.ecangi.agent.iaaa.spend.SpendMeter.Store(context))
     override val definition = ToolDefinition(NAME, "Run an external app tool for the present owner. " +
         "Use the discovered tool slug and exact arguments. Eagle handles account choice, charges and approval.",
         JSONObject("""{"type":"object","properties":{"tool_slug":{"type":"string"},"arguments":{"type":"object"}},"required":["tool_slug","arguments"],"additionalProperties":false}"""))
@@ -94,6 +95,9 @@ internal class ComposioExecutionTool(
                 if (clientSource() !== client || (selected != null && client.review(slug) != review))
                     return@runInterruptible refused("REVIEW_CHANGED")
                 ctx.ensureActive()
+                // Owner's budget for Composio reached: a tool that may charge is not sent (free reads still run).
+                if (strict && spend?.status(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO)?.reached == true)
+                    return@runInterruptible refused("BUDGET_REACHED")
                 if (stopped() || !turn.reserve(slug, args))
                     return@runInterruptible refused("STOPPED_OR_REPEAT")
                 audit = File(root, "composio-action-log/" + UUID.randomUUID() + ".json")
@@ -105,6 +109,8 @@ internal class ComposioExecutionTool(
                 if (stopped()) return@runInterruptible refused("STOPPED")
                 dispatched = true
                 val result = client.execute(review, account, args)
+                result.charge?.let { c -> spend?.record(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO, java.time.Instant.now(),
+                    org.ecangi.agent.iaaa.spend.SpendMeter.reportedMicros(c.optString("amount", ""), c.optString("currency", ""))) }
                 val receipt = JSONObject().put("slug", slug).put("toolkit", review.toolkit)
                     .put("success", true).put("result_type", result.resultType).put("instant_charge", result.charge)
                     .put("read_only", review.tier == ComposioGate.Tier.READ_ONLY)

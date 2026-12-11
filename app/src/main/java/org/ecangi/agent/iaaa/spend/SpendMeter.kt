@@ -1,0 +1,95 @@
+package org.ecangi.agent.iaaa.spend
+
+import android.content.Context
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+/**
+ * Owner's decision (Dec 11 2026): Eagle's abilities are never trimmed in advance. A meter counts what each paid
+ * provider costs, in US dollars, per day and per month. Only the owner sets a monthly budget per provider; with no
+ * budget Eagle runs without limit and only shows the meter. When a budget is reached, paid calls to that provider
+ * stop and Eagle tells him what was reached; he continues by raising the budget himself.
+ */
+object SpendMeter {
+    const val DEEPSEEK = "deepseek"
+    const val COMPOSIO = "composio"
+    private const val PREFS = "eagle_spend"
+    private const val MICROS = 1_000_000.0
+
+    /** DeepSeek official prices, USD per 1M tokens: cache hit, cache miss, output. */
+    data class Rates(val hit: Double, val miss: Double, val output: Double)
+
+    /** Source: https://api-docs.deepseek.com/quick_start/pricing/ (checked 2026-12-11). */
+    const val PRICE_TABLE_VERSION = "deepseek-2026-12-11"
+    private val OFF_PEAK = mapOf("flash" to Rates(0.003, 0.15, 0.60), "pro" to Rates(0.022, 0.66, 1.98))
+    private val PEAK = mapOf("flash" to Rates(0.006, 0.30, 1.20), "pro" to Rates(0.044, 1.32, 3.96))
+
+    /** Pure: peak = Monday to Friday, 01:00-04:00 and 06:00-10:00 UTC (public holidays in China are not modelled). */
+    fun isPeak(at: Instant): Boolean {
+        val utc = at.atZone(ZoneOffset.UTC)
+        if (utc.dayOfWeek == DayOfWeek.SATURDAY || utc.dayOfWeek == DayOfWeek.SUNDAY) return false
+        return utc.hour in 1..3 || utc.hour in 6..9
+    }
+
+    /** Pure: the price family of a model name; null when this table does not know it (never guessed as free). */
+    fun family(model: String): String? = model.lowercase().let {
+        when {
+            "pro" in it -> "pro"
+            "flash" in it || it == "deepseek-chat" || it == "deepseek-reasoner" -> "flash"
+            else -> null
+        }
+    }
+
+    /** Pure: micro-dollars for one reply; null = unknown model, so the cost is shown as unavailable. */
+    fun costMicros(model: String, at: Instant, promptTokens: Long, cachedTokens: Long, outputTokens: Long): Long? {
+        val rates = family(model)?.let { (if (isPeak(at)) PEAK else OFF_PEAK)[it] } ?: return null
+        val hit = cachedTokens.coerceIn(0, promptTokens)
+        val usd = (hit * rates.hit + (promptTokens - hit) * rates.miss + outputTokens * rates.output) / 1_000_000.0
+        return Math.round(usd * MICROS)
+    }
+
+    /** Pure: an amount reported by a provider ("0.0123" USD) in micro-dollars; null when not USD or not a number. */
+    fun reportedMicros(amount: String?, currency: String?): Long? =
+        if (currency != "USD") null else amount?.toBigDecimalOrNull()?.movePointRight(6)?.toLong()
+
+    fun usd(micros: Long): String = "$" + String.format(java.util.Locale.ROOT, "%.2f", micros / MICROS)
+
+    /** Thrown before a paid call once the owner's budget for [provider] is reached; [text] is shown to him. */
+    class BudgetReached(val provider: String, text: String) : org.ecangi.agent.iaaa.ProviderFailure.Unavailable(text)
+
+    data class Status(val day: Long, val month: Long, val unknownToday: Boolean, val budget: Long?) {
+        val reached: Boolean get() = budget != null && month >= budget
+    }
+
+    class Store(context: Context, private val zone: ZoneId = ZoneId.systemDefault()) {
+        private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+        @Synchronized fun record(provider: String, at: Instant, micros: Long?) {
+            val day = at.atZone(zone).toLocalDate()
+            val edit = prefs.edit()
+            if (micros == null) edit.putBoolean("$provider:unknown:$day", true)
+            else {
+                edit.putLong("$provider:day:$day", prefs.getLong("$provider:day:$day", 0) + micros)
+                edit.putLong("$provider:month:${month(day)}", prefs.getLong("$provider:month:${month(day)}", 0) + micros)
+            }
+            edit.apply()
+        }
+
+        @Synchronized fun status(provider: String, today: LocalDate = LocalDate.now(zone)) = Status(
+            prefs.getLong("$provider:day:$today", 0), prefs.getLong("$provider:month:${month(today)}", 0),
+            prefs.getBoolean("$provider:unknown:$today", false),
+            prefs.getLong("$provider:budget", -1).takeIf { it >= 0 })
+
+        /** Only the owner calls this (settings); null removes the budget. Saved at once so a restart keeps it. */
+        @Synchronized fun setBudget(provider: String, usd: Double?) {
+            val edit = prefs.edit()
+            if (usd == null || usd < 0) edit.remove("$provider:budget") else edit.putLong("$provider:budget", Math.round(usd * MICROS))
+            edit.commit()
+        }
+
+        private fun month(day: LocalDate) = day.toString().take(7)
+    }
+}
