@@ -328,6 +328,12 @@ def gmail_fetch_diagnostic(client):
                       "items": [account_shape(x) for x in accounts.get("items", []) if isinstance(x, dict)]}), flush=True)
     tool = client.get("/tools/GMAIL_FETCH_EMAILS", params={"include_pricing": "true"})
     tool_doc = tool.json() if tool.is_success else {}
+    def schema_paths(node, level=0):
+        if not isinstance(node, dict) or level > 5:
+            return []
+        props = node.get("properties") or {}
+        return [[k, schema_paths(v, level+1)] for k,v in props.items()] + schema_paths(node.get("items"), level+1)
+    print(json.dumps({"output_schema_paths": {k:schema_paths(tool_doc[k]) for k in ("output_schema","output_parameters","response_schema") if k in tool_doc}}), flush=True)
     catalog = client.get("/toolkits/gmail")
     cat_doc = catalog.json() if catalog.is_success else {}
     print(json.dumps({"tool_http": tool.status_code, "tool_name_matches": tool_doc.get("slug") == "GMAIL_FETCH_EMAILS",
