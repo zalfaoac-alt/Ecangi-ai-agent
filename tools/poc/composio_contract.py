@@ -47,7 +47,8 @@ def run(client, key):
     session = client.post("/tool_router/session", json={
         "user_id": "eagle-poc-owner",
         "manage_connections": {"enable": True},
-        "workbench": {"enable": False},
+        "workbench": {"enable": False, "enable_tool_execution": False, "enable_proxy_execution": False},
+        "proxy_execute": {"enable": False},
         "multi_account": {"enable": True, "require_explicit_selection": True},
         "instant": {"return_prices_in_search": True, "return_instant_charge": True},
     })
@@ -86,6 +87,21 @@ def run(client, key):
         print(f"LINK {toolkit}: " + json.dumps(row), flush=True)
     try:
         catalog = f"/tool_router/session/{session_id}/toolkits"
+        session_check = client.get(f"/tool_router/session/{session_id}")
+        check_info, check_body = evidence(session_check, key)
+        check_config = check_body.get("config") or {}
+        check_wb = check_config.get("workbench") or {}
+        check_info["workbench_flags"] = {
+            k: check_wb.get(k) if isinstance(check_wb.get(k), bool) else None for k in workbench_flags
+        }
+        check_proxy = check_config.get("proxy_execute") or {}
+        check_info["proxy_enabled"] = check_proxy.get("enable") if isinstance(check_proxy.get("enable"), bool) else None
+        meta_tools = payload.get("tool_router_tools") or []
+        check_info["remote_tools_offered"] = [
+            name for name in ("COMPOSIO_REMOTE_WORKBENCH", "COMPOSIO_REMOTE_BASH_TOOL", "COMPOSIO_PROXY_EXECUTE")
+            if name in meta_tools
+        ]
+        results["session_check"] = check_info
         for label, params in (("default_page", {}), ("filtered_page", {"toolkits": ",".join(TOOLKITS)})):
             cat = client.get(catalog, params=params)
             info, payload = evidence(cat, key)
