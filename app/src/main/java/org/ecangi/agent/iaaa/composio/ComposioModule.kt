@@ -1,10 +1,7 @@
 package org.ecangi.agent.iaaa.composio
 
 import android.content.Context
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runInterruptible
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
@@ -46,6 +43,7 @@ internal class ComposioModule(
             "use_case", withToolkit = true) { value, target ->
             if (value.length !in 2..200 || value.any { it !in ' '..'~' } ||
                 value.none { it in 'a'..'z' || it in 'A'..'Z' }) return@tool denied("INVALID_ARGUMENT")
+            val revision = handoff.revision()
             val (known, found) = runInterruptible(Dispatchers.IO) {
                 val current = target?.let(toolkitStatus)
                 if (current?.connected == true) clearConnectionFor(toolkitKey(current.slug))
@@ -60,8 +58,8 @@ internal class ComposioModule(
                     known.connectionStatus == "not_connected" && origin != null &&
                     (found.optJSONArray("tools")?.length() ?: 0) > 0 && turn?.reserveLink(target) == true) {
                     try {
-                        prepareLink(target, origin)?.let { found.putConnectionStatus(it) }
-                            ?: found.put("connection_error_code", "AUTH")
+                        prepareLink(revision, target, origin)?.let { found.putConnectionStatus(it) }
+                            ?: found.put("connection_error_code", "LINK_SCOPE_CHANGED")
                     } catch (e: ComposioFailure) {
                         found.put("connection_error_code", e.code.name)
                     }
@@ -70,6 +68,7 @@ internal class ComposioModule(
             found.toString()
         },
         tool("composio_connect", "Check current connection status before preparing a link for the owner.", "toolkit") { input, _ ->
+            val revision = handoff.revision()
             val value = toolkitKey(input)
             if (!ComposioClient.id(value) || !externalId(value)) return@tool denied("TOOLKIT_UNAVAILABLE")
             if (coroutineContext[ComposioRun]?.reserveLink(value) == false)
@@ -83,18 +82,18 @@ internal class ComposioModule(
                     .put("status", "already_connected").put("connection_status", "connected").toString()
             }
             if (current.connectionStatus == "unknown") return@tool linkFailure(value, "LINK_STATE_UNKNOWN")
-            val status = prepareLink(value, coroutineContext[LiveExecutionJournal])
-                ?: return@tool linkFailure(value, "AUTH")
+            val status = prepareLink(revision, value, coroutineContext[LiveExecutionJournal])
+                ?: return@tool linkFailure(value, "LINK_SCOPE_CHANGED")
             JSONObject().put("success", true).put("toolkit", value).put("connection_status", current.connectionStatus)
                 .putConnectionStatus(status).toString()
         }
     ) + listOfNotNull(execution)
 
     // A link is a local, turn-bound handoff. Only the existing button consumes and opens it.
-    private suspend fun prepareLink(toolkit: String, origin: LiveExecutionJournal?): String? {
+    private suspend fun prepareLink(revision: Long, toolkit: String, origin: LiveExecutionJournal?): String? {
+        if (!handoff.isCurrent(revision)) return null
         val url = runInterruptible(Dispatchers.IO) { link(toolkit) }
-        if (!available) return null
-        setConnection(Connection(toolkit, url, System.nanoTime() + TimeUnit.MINUTES.toNanos(5), origin))
+        if (!available || !handoff.offer(revision, toolkit, url, origin)) return null
         return "pending_owner_connection"
     }
 
@@ -154,25 +153,13 @@ internal class ComposioModule(
         return JSONObject().put("success", true).put("tools", rows)
     }
 
-    class Connection(val toolkit: String, val url: String, val expiresAtNanos: Long,
-                     private val origin: LiveExecutionJournal?) {
-        fun belongsTo(turn: LiveExecutionJournal?) = origin != null && origin === turn
-    }
-
     companion object {
         const val ID = "composio"
-        private val pending = MutableStateFlow<Connection?>(null)
-        val connection: StateFlow<Connection?> = pending
-        @Synchronized private fun setConnection(value: Connection) { pending.value = value }
-        @Synchronized fun clearConnection() { pending.value = null }
-        @Synchronized private fun clearConnectionFor(toolkit: String) {
-            if (pending.value?.toolkit == toolkit) pending.value = null
-        }
-        @Synchronized fun takeConnection(expected: Connection): String? {
-            if (pending.value != expected) return null
-            pending.value = null
-            return expected.url.takeIf { expected.expiresAtNanos - System.nanoTime() > 0L }
-        }
+        private val handoff = ComposioConnectionHandoff()
+        val connection = handoff.connection
+        fun clearConnection() = handoff.invalidate()
+        private fun clearConnectionFor(toolkit: String) = handoff.clearFor(toolkit)
+        fun takeConnection(expected: ComposioConnectionHandoff.Connection): String? = handoff.take(expected)
 
         private fun denied(code: String) = JSONObject().put("success", false).put("error", JSONObject().put("code", code)).toString()
         private fun linkFailure(toolkit: String, code: String, failure: ComposioFailure? = null) =
@@ -192,6 +179,8 @@ internal class ComposioModule(
                 receipt.optString("diagnostic") == "SESSION_CONFIG_UNCONFIRMED" ->
                     text("لم يؤكّد Composio أن إعدادات الجلسة آمنة. تحقّق من تحديث إيغل ثم اطلب الربط مجدداً.",
                          "Composio did not confirm a safe session. Check for an Eagle update before asking to connect again.")
+                code == "LINK_SCOPE_CHANGED" -> text("تغيّر إعداد كومبوزيو أثناء تجهيز الرابط. اطلب الربط مجدداً إن أردت.",
+                    "Composio settings changed while preparing the link. Request it again if needed.")
                 code == "AUTH" -> text("راجِع مفتاح Composio في الإعدادات؛ تعذّر التحقّق منه.",
                                        "Check your Composio key in Settings; authentication failed.")
                 code == "NETWORK" -> text("تعذّر الاتصال بخدمة Composio. تحقّق من الإنترنت ثم اطلب الربط مجدداً.",
