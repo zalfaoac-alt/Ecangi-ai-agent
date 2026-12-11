@@ -33,6 +33,7 @@ object VerificationCodec {
         // C5.1: each marker's (source, quote) pairs; absent in results saved before C5 (decoded as empty).
         .put("bound", JSONArray().apply { result.bound.forEach { (_, list) -> list.forEach { c ->
             put(JSONObject().put("n", c.n).put("id", c.sourceId ?: JSONObject.NULL).put("q", c.quote ?: JSONObject.NULL)) } } })
+        .apply { result.memorySourceLanguage?.let { put("memorySourceLanguage", it) } }
         .toString()
 
     fun decode(raw: String?): Result? {
@@ -52,7 +53,8 @@ object VerificationCodec {
             val failures = linkedMapOf<Int, String>()
             failuresJson.keys().forEach { k -> failures[k.toInt()] = failuresJson.getString(k) }
             Result(Mode.valueOf(o.getString("mode")), segments, citationsOf(o.getJSONArray("valid")),
-                failures, o.getString("answer"), citationsOf(o.getJSONArray("rejected")), boundOf(o.optJSONArray("bound")))
+                failures, o.getString("answer"), citationsOf(o.getJSONArray("rejected")), boundOf(o.optJSONArray("bound")),
+                o.optString("memorySourceLanguage").takeIf { it in setOf("en", "ar", "fr") })
         } catch (_: Exception) {
             null
         }

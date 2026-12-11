@@ -28,7 +28,9 @@ object CitedAnswerVerifier {
         val rejected: Map<Int, Citation> = emptyMap(),
         /** C5.1: every accepted (source, quote) pair of a marker, each quote bound to its own source. [validCitations]
          *  holds the first source of a marker with only that source's quotes. Empty for results saved before C5. */
-        val bound: Map<Int, List<Citation>> = emptyMap()
+        val bound: Map<Int, List<Citation>> = emptyMap(),
+        /** Source classification from a successful current-turn native memory receipt, not a citation verdict. */
+        val memorySourceLanguage: String? = null
     ) {
         val supportedCount: Int get() = segments.count { it.status == Status.SUPPORTED }
         val unverifiedCount: Int get() = segments.count { it.status == Status.UNVERIFIED }

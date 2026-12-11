@@ -12,4 +12,5 @@
     <string name="answer_failed">Je n\'ai pas pu produire une réponse fiable cette fois. Veuillez réessayer. (code : %1$s)</string>
     <string name="voice_recognition_unavailable">La reconnaissance vocale est indisponible sur ce téléphone.</string>
     <string name="accessibility_description">Eagle lit l’écran et touche, saisit et fait défiler dans les autres applis seulement à votre demande. Un bouton STOP rouge reste visible et l’arrête aussitôt. Les applis bancaires et de mots de passe ne sont jamais contrôlées.</string>
+    <string name="label_memory_answer">De votre mémoire</string>
 </resources>
