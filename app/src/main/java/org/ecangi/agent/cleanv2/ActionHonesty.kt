@@ -162,13 +162,19 @@ object ActionHonesty {
         connectorReply(guard(withOutputs(reply, records), records, question), records, question)
 
     private fun connectorReply(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply {
-        // The native report already includes the matching provider receipt and its source, not a general answer.
-        val receiptRead = ExecutionOutcomeGuard.assess(records).any {
-            it.record.name == "composio_execute" && it.status == Status.EXECUTED &&
-                runCatching { org.json.JSONObject(it.record.output).opt("read_only") == true }.getOrDefault(false)
+        // Append the actual JSON only after citation/ID normalization; those rules must not edit provider data.
+        val reads = ExecutionOutcomeGuard.assess(records)
+            .filter { it.record.name == "composio_execute" && it.status == Status.EXECUTED }
+            .mapNotNull { outcome -> runCatching { org.json.JSONObject(outcome.record.output) }.getOrNull() }
+            .filter { it.opt("read_only") == true }
+        if (reads.isNotEmpty()) {
+            val payloads = reads.mapNotNull { receipt -> receipt.optJSONObject("data")?.let { data ->
+                if (reads.size == 1) data.toString() else receipt.optString("toolkit") + ":\n" + data
+            } }
+            val display = (listOf(reply.message.content) + payloads).joinToString("\n")
+            return reply.copy(message = reply.message.copy(content = display, verification = null, unverifiedLabel = null),
+                lines = null, cited = null)
         }
-        if (receiptRead) return reply.copy(message = reply.message.copy(verification = null, unverifiedLabel = null),
-            lines = null, cited = null)
         val links = records.filter { it.name == "composio_connect" }
         val searches = records.filter { it.name == "composio_search" && it.success }
         if (links.isEmpty() && searches.isEmpty()) return reply

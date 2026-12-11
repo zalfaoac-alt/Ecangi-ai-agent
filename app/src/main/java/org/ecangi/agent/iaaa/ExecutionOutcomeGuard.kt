@@ -212,13 +212,16 @@ internal object ExecutionOutcomeGuard {
                     }
                     if (receipt?.opt("read_only") == true && o.status == Status.EXECUTED) {
                         val source = if (app.equals("gmail", ignoreCase = true)) "Gmail" else app
-                        val data = receipt.optJSONObject("data")?.toString() ?: if (receipt.opt("data_omitted") == true)
-                            l("النتيجة أكبر من حدّ العرض. اطلب عدداً أقل من العناصر.",
-                                "Le résultat dépasse la limite d’affichage. Demandez moins d’éléments.",
-                                "The result exceeds the display limit. Ask for fewer items.")
-                        else l("لم يُرجع التطبيق بيانات للعرض.", "L’application n’a renvoyé aucune donnée à afficher.",
-                            "The app returned no data to display.")
-                        l("من $source", "Depuis $source", "From $source") + cost + "\n" + data
+                        val note = when {
+                            receipt.optJSONObject("data") != null -> ""
+                            receipt.opt("data_omitted") == true ->
+                                l("\nالنتيجة أكبر من حدّ العرض. اطلب عدداً أقل من العناصر.",
+                                    "\nLe résultat dépasse la limite d’affichage. Demandez moins d’éléments.",
+                                    "\nThe result exceeds the display limit. Ask for fewer items.")
+                            else -> l("\nلم يُرجع التطبيق بيانات للعرض.", "\nL’application n’a renvoyé aucune donnée à afficher.",
+                                "\nThe app returned no data to display.")
+                        }
+                        l("من $source", "Depuis $source", "From $source") + cost + note
                     } else "$app ${slug.ifBlank { code.orEmpty() }}: $result$cost"
                 }
 
