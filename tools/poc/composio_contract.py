@@ -53,13 +53,25 @@ def run(client, key):
     })
     session_ev, payload = evidence(session, key)
     session_id = payload.get("session_id")
-    workbench = payload.get("config", {}).get("workbench", {})
-    if (not session.is_success or not isinstance(session_id, str)
-            or not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", session_id)
-            or any(workbench.get(k) is not False for k in (
-                "enable", "tool_execution_enabled", "proxy_execution_enabled"
-            ))):
+    config = payload.get("config")
+    workbench = config.get("workbench") if isinstance(config, dict) else None
+    workbench_flags = {
+        name: workbench.get(name) if isinstance(workbench, dict) and isinstance(workbench.get(name), bool) else None
+        for name in ("enable", "tool_execution_enabled", "proxy_execution_enabled")
+    }
+    session_ev["workbench_flags"] = workbench_flags
+    session_ev["session_id_matches_contract"] = (
+        isinstance(session_id, str) and bool(re.fullmatch(r"[A-Za-z0-9_-]{1,120}", session_id))
+    )
+    session_ev["eagle_would_block_before_link"] = (
+        not session.is_success or not session_ev["session_id_matches_contract"]
+        or any(flag is not False for flag in workbench_flags.values())
+    )
+    session_ev["top_level_keys"] = [k for k in ("session_id", "config", "config_version", "data") if k in payload]
+    print("SESSION:", json.dumps(session_ev), flush=True)
+    if not session.is_success or not session_ev["session_id_matches_contract"]:
         return {"create_session": session_ev, "blocked_before_link": True}
+    # Diagnostic only: the first-party link endpoint creates OAuth URLs, never runs tools.
     results = {"create_session": session_ev, "links": {}}
     for toolkit in TOOLKITS:
         try:
@@ -72,15 +84,22 @@ def run(client, key):
             row = {"transport_error": type(exc).__name__}
         results["links"][toolkit] = row
         print(f"LINK {toolkit}: " + json.dumps(row), flush=True)
-    for toolkit, row in results["links"].items():
-        if not row.get("redirect_url_returned"):
-            try:
-                cat = client.get(f"/toolkits/{toolkit}")
-                info, payload = evidence(cat, key)
-                row["catalog"] = {**info, "enabled": payload.get("enabled") is True,
-                                  "matched_slug": payload.get("slug") == toolkit}
-            except httpx.RequestError as exc:
-                row["catalog"] = {"transport_error": type(exc).__name__}
+    try:
+        catalog = f"/tool_router/session/{session_id}/toolkits"
+        for label, params in (("default_page", {}), ("filtered_page", {"toolkits": ",".join(TOOLKITS)})):
+            cat = client.get(catalog, params=params)
+            info, payload = evidence(cat, key)
+            items = payload.get("items")
+            items = items if isinstance(items, list) else []
+            info["item_count"] = len(items)
+            info["more_pages"] = bool(payload.get("next_cursor"))
+            info["matches"] = {
+                row["slug"]: {"enabled": row.get("enabled") is True, "is_no_auth": row.get("is_no_auth") is True}
+                for row in items if isinstance(row, dict) and row.get("slug") in TOOLKITS
+            }
+            results[label] = info
+    except httpx.RequestError as exc:
+        results["catalog_error"] = type(exc).__name__
     return results
 
 
