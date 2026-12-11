@@ -11,6 +11,14 @@ class ChatMessageItemTest {
         assertEquals("Hello", message.content)
     }
 
+    @Test fun interruptedRequestKeepsItsUserMessageAndDoesNotClaimNoActionRan() {
+        val message = ChatMessage("user", "send a message", 1)
+        val retry = org.ecangi.agent.cleanv2.SendPlan.interrupted(listOf(message))!!
+        assertTrue(isUserMessage(retry.message))
+        assertEquals("Request interrupted", org.ecangi.agent.cleanv2.SendPlan.interruptedLabel(retry.message.content))
+        assertNotEquals(org.ecangi.agent.cleanv2.SendPlan.notSentLabel(retry.message.content), org.ecangi.agent.cleanv2.SendPlan.interruptedLabel(retry.message.content))
+    }
+
     @Test fun assistantMessageIsNotOutgoing() {
         assertFalse(isUserMessage(ChatMessage("assistant", "Answer", 25L)))
     }

@@ -34,6 +34,24 @@ class SendPlanTest {
         assertEquals(history + failedBubble, plan.messages)
     }
 
+    @Test fun interruptedUserBubblePreservesIdentityAndAttachmentWithoutReplay() {
+        val q = ChatMessage("user", "read document", 3, attachment = "doc.pdf")
+        val saved = history + q
+        val failed = SendPlan.interrupted(saved)!!
+        assertTrue(failed.interrupted)
+        assertSame(q, failed.message)
+        assertEquals("doc.pdf", failed.attachment)
+        assertEquals(saved, SendPlan.retry(saved, failed).messages)
+        assertNull(SendPlan.interrupted(history))
+        assertNull(SendPlan.interrupted(emptyList()))
+    }
+
+    @Test fun interruptedStatusNeverClaimsTheRequestWasNotSent() {
+        assertEquals("Request interrupted", SendPlan.interruptedLabel("read document"))
+        assertEquals("لم يكتمل الطلب", SendPlan.interruptedLabel("اقرأ الملف"))
+        assertTrue(SendPlan.interruptedNotice("read document").contains("Check any earlier action"))
+    }
+
     @Test fun labelsFollowTheOwnersLanguage() {
         assertEquals("لم يُرسل", SendPlan.notSentLabel("اقرأ الملف"))
         assertEquals("Retry", SendPlan.retryLabel("read the file"))
