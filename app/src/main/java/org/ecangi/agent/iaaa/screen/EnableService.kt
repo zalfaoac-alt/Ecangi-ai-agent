@@ -25,6 +25,12 @@ object EnableService {
 
     const val ASK = "بدك فعّل الخدمة وإرجع إشتغل عالتلفون؟ قول «إيه» للتأكيد."
     const val DONE = "✅ تفعّلت الخدمة، فيّ إشتغل عالتلفون هلّق."
+    private const val RESUME_FAILED = "تعذّر حفظ تفعيل الخدمة. الخدمة لا تزال متوقفة؛ حاول مجدداً."
+
+    private fun ownerResume(): String {
+        ScreenPolicy.resume(byOwner = true)
+        return if (ScreenPolicy.stopped.get()) RESUME_FAILED else DONE
+    }
     const val STOPPED_NOTE = "Eagle is stopped by the owner (Stop). Do not start new work until the owner resumes. " +
         "Tell him he can say «فعّل الخدمة» or long-press ▶."
 
@@ -40,10 +46,9 @@ object EnableService {
         if (!ScreenPolicy.stopped.get()) { pending = null; return if (isEnable(text)) "✅ الخدمة شغّالة أصلاً." else null }
         // The yes must answer THIS question: same conversation (channel), within a minute, nothing else said in between.
         val p = pending; pending = null
-        if (voice && p != null && p.channel == channel && now - p.at in 0..CONFIRM_MS && isYes(text)) { ScreenPolicy.resume(byOwner = true); return DONE }
+        if (voice && p != null && p.channel == channel && now - p.at in 0..CONFIRM_MS && isYes(text)) { return ownerResume() }
         if (!isEnable(text)) return null                   // anything else (another question, a yes elsewhere) cancels it
         if (voice) { pending = Pending(channel, now, ids.incrementAndGet()); return ASK }
-        ScreenPolicy.resume(byOwner = true)                 // typed by him in the chat: his direct order
-        return DONE
+        return ownerResume()                              // typed by him in the chat: his direct order
     }
 }
