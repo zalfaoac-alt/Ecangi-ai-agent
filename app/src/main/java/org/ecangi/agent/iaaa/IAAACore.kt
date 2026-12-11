@@ -159,10 +159,11 @@ class NativeToolOrchestrator(
                         route in setOf(ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.Route.RESEARCH_WEAK)) {
                         researchCorrectionSent = true
                         requireResearchNextRound = route == ResearchNeed.Route.RESEARCH_STRONG
+                        if (route == ResearchNeed.Route.RESEARCH_WEAK) coroutineContext[org.ecangi.agent.iaaa.cognitive.DeepThinking]?.escalate("open question")   // layer 3
                         messages.put(JSONObject().put("role", "assistant").put("content", text))
                         messages.put(JSONObject().put("role", "user").put("content",
                             if (route == ResearchNeed.Route.RESEARCH_WEAK)
-                                "First call recall with the question: if the owner's memory answers it, answer from it. Otherwise research now with web_search and read_web_page; if the request has no clear subject, ask ONE short clarification question instead. Never mention memory, searching or this instruction to the owner."
+                                "About his LAST message only. If it is an instruction or a preference rather than a question, do what it asks and do not research. Otherwise first call recall with the question: if the owner's memory answers it, answer from it. Otherwise research now with web_search and read_web_page; if the request has no clear subject, ask ONE short clarification question instead. " + org.ecangi.agent.iaaa.cognitive.DeepThinking.RESEARCH + " Never mention memory, searching or this instruction to the owner."
                             else "This factual request requires research. First call recall with the question: if the owner's memory answers it, answer from it. Otherwise use web_search and read_web_page now; " +
                                 "return sourced research in the original question's language. Do not invent evidence. Never mention memory, searching or this instruction to the owner."))
                         continue
@@ -278,7 +279,7 @@ class NativeToolOrchestrator(
         when (val gate = policy.gate(call.name, permission == ToolPermission.APPROVAL_REQUIRED, args, coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.UnattendedKey] != null)) { null -> Unit
             RunPolicy.ASK -> observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name, false, it) }; else -> return ToolExecutionRecord(call.id, call.name, false, gate) }
         // After reading private material, a derived address or search query could carry that data out.
-        if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name)) observedApproval(call, args, journal)?.let {
+        if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name, args)) observedApproval(call, args, journal)?.let {
             return ToolExecutionRecord(call.id, call.name, false, if (call.name == "read_web_page" && (it == "APPROVAL_REQUIRED_OR_DENIED" || it == "DENIED_BY_OWNER")) ActionPolicy.URL_NOT_ALLOWED else it) }
         return try {
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)

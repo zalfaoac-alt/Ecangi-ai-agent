@@ -46,18 +46,28 @@ internal fun approvalExplanation(tool: String): String = when (tool) {
     else -> "This text will be saved as a file:"
 }
 
+/** Pure: one language only (owner's test, Dec 11 2026): "عربي / English" shows the Arabic half on an Arabic screen. */
+internal fun oneLanguage(text: String, arabic: Boolean): String {
+    val parts = text.split(" / ", limit = 2)
+    if (parts.size < 2) return text
+    val (first, second) = parts[0] to parts[1]
+    val firstIsArabic = first.any { it in '\u0600'..'\u06FF' }
+    return if (arabic == firstIsArabic) first else second
+}
+
 /** Approve, Deny, or Deny and stop the whole request (the owner can stop at any moment). */
 @Composable
 fun ToolApprovalDialog(request: PendingToolApproval, onDecision: (String, Boolean) -> Unit, onStop: () -> Unit) {
+    val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
     AlertDialog(
         onDismissRequest = { onDecision(request.id, false) },
         modifier = Modifier.testTag("eagle-amber-approval").border(2.dp, EaglePalette.Amber, RoundedCornerShape(27.dp)),
         shape = RoundedCornerShape(27.dp),
         containerColor = EaglePalette.Panel,
-        title = { Text(approvalTitle(request.tool), color = EaglePalette.Amber) },
+        title = { Text(oneLanguage(approvalTitle(request.tool), arabic), color = EaglePalette.Amber) },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                Text(approvalExplanation(request.tool))
+                Text(oneLanguage(approvalExplanation(request.tool), arabic))
                 if (request.target.isNotBlank()) Text(request.target, style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(vertical = 6.dp))
                 if (request.preview.isNotBlank()) Text(request.preview, style = MaterialTheme.typography.bodySmall)
@@ -66,12 +76,12 @@ fun ToolApprovalDialog(request: PendingToolApproval, onDecision: (String, Boolea
         confirmButton = {
             Button(onClick = { onDecision(request.id, true) },
                 colors = ButtonDefaults.buttonColors(containerColor = EaglePalette.Green,
-                    contentColor = EaglePalette.Abyss)) { Text("Approve") }
+                    contentColor = EaglePalette.Abyss)) { Text(if (arabic) "نفّذ" else "Approve") }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { onDecision(request.id, false); onStop() }) { Text("Deny and stop") }
-                TextButton(onClick = { onDecision(request.id, false) }) { Text("Deny") }
+                TextButton(onClick = { onDecision(request.id, false); onStop() }) { Text(if (arabic) "لا، وأوقف الطلب" else "Deny and stop") }
+                TextButton(onClick = { onDecision(request.id, false) }) { Text(if (arabic) "لا" else "Deny") }
             }
         }
     )

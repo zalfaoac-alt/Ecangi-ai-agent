@@ -83,4 +83,18 @@ class ActionPolicyTest {
         assertFalse(run.searchNeedsApproval("arithmetic"))
         assertTrue(RunPolicy("User question: research this\nDocument: fixture").searchNeedsApproval("web_search"))
     }
+
+    /** Owner's test, Dec 11 2026: a general search after reading his memory asked him again and again. */
+    @Test fun aGeneralQueryGoesOutButOneCarryingPrivateWordsAsks() {
+        val run = RunPolicy("User question: how can I cut my generator bill?")
+        run.observe("recall", ToolExecutionRecord("r", "recall", true, "brother Sami works at Acmecorp in Dubai"))
+        val q = { text: String -> org.json.JSONObject().put("query", text) }
+        assertFalse(run.searchNeedsApproval("web_search", q("Lebanon generator subscription price 2026")))
+        assertTrue(run.searchNeedsApproval("web_search", q("Acmecorp Dubai office")))
+        assertTrue(run.searchNeedsApproval("web_search"))   // no query to inspect: asks, as before
+        // Words he typed himself are his to send.
+        val own = RunPolicy("User question: Acmecorp news today")
+        own.observe("recall", ToolExecutionRecord("r", "recall", true, "brother Sami works at Acmecorp"))
+        assertFalse(own.searchNeedsApproval("web_search", q("Acmecorp news")))
+    }
 }

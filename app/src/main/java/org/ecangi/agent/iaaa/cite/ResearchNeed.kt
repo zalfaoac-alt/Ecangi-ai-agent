@@ -41,7 +41,9 @@ internal object ResearchNeed {
         if (vague(q)) return Route.CLARIFY
         if (correction.containsMatchIn(q) || facts.containsMatchIn(q) || extraFacts.containsMatchIn(q) || vagueCue.containsMatchIn(q) ||
             followUp.matches(q) || q.any { it.isDigit() } ||
-            (previousWasResearch && q.length <= 60)) return Route.RESEARCH_STRONG
+            // A short follow-up QUESTION after research is researched; an instruction or preference is not (owner's test,
+            // Dec 11 2026: «من الآن فصاعداً…» after a research answer made Eagle research the previous topic again).
+            (previousWasResearch && q.length <= 60 && (q.endsWith('?') || q.endsWith('؟') || interrogative.containsMatchIn(q)))) return Route.RESEARCH_STRONG
         if (q.endsWith('?') || q.endsWith('؟') || interrogative.containsMatchIn(q)) return Route.RESEARCH_WEAK
         return Route.CHAT
     }

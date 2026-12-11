@@ -33,7 +33,7 @@ class ResearchRoutingTest {
             .run("Why do birds migrate?", envelopeMode = true)
         assertEquals(listOf("auto", "auto"), script.choices)
         // P5 (owner, Dec 10 2026): his own memory is checked before any web research or clarification question.
-        assertEquals("First call recall with the question: if the owner's memory answers it, answer from it. Otherwise research now with web_search and read_web_page; if the request has no clear subject, ask ONE short clarification question instead. Never mention memory, searching or this instruction to the owner.", script.prompts.last())
+        assertEquals("About his LAST message only. If it is an instruction or a preference rather than a question, do what it asks and do not research. Otherwise first call recall with the question: if the owner's memory answers it, answer from it. Otherwise research now with web_search and read_web_page; if the request has no clear subject, ask ONE short clarification question instead. " + org.ecangi.agent.iaaa.cognitive.DeepThinking.RESEARCH + " Never mention memory, searching or this instruction to the owner.", script.prompts.last())
     }
     @Test fun attachmentDoesNotTriggerResearch() = runBlocking {
         val answer = envelope("The budget is 1250000.")
@@ -64,4 +64,10 @@ class ResearchRoutingTest {
     @Test fun worseRevisionIsDiscarded() = assertEquals(envelope("Original answer."), revisionRun(true))
 
     @Test fun betterRevisionIsKept() = assertEquals(envelope("Revised answer."), revisionRun(false))
+
+    /** Owner's test, Dec 11 2026: an instruction after a research answer is not researched; a short follow-up question is. */
+    @Test fun anInstructionAfterResearchIsNotResearched() {
+        org.junit.Assert.assertNotEquals(ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.route("من الآن فصاعداً، عندما أطلب ملخصاً، أعطني ثلاث نقاط فقط", false, true))
+        assertEquals(ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.route("وكم كان السعر الشهر الماضي؟", false, true))
+    }
 }
