@@ -27,7 +27,7 @@ class RunPolicy(prompt: String) {
     fun observe(name: String, record: ToolExecutionRecord) {
         // A tool may expose private/untrusted data even if it reports a failed or partial operation.
         if (!record.transportSuccess) return
-        if (name in ActionPolicy.UNTRUSTED_TOOLS) untrusted = true
+        if (name in ActionPolicy.UNTRUSTED_TOOLS || name in setOf("composio_search", "composio_connect")) untrusted = true
         if (name in org.ecangi.agent.iaaa.governance.ApprovalPolicy.OUTSIDE_CONTENT_TOOLS) outside = true
         if (name in ActionPolicy.PRIVATE_TOOLS) privateData = true
         if (record.success) allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)

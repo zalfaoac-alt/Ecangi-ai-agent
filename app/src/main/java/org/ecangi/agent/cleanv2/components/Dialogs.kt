@@ -162,6 +162,18 @@ fun ChatSettingsDialog(
                 Spacer(Modifier.height(12.dp))
                 OptionalKeyField("Exa", "Exa web search for deep research — optional (free monthly credit: exa.ai)")
                 Text("Search words are sent to Exa when this key is saved.")
+                Spacer(Modifier.height(12.dp))
+                OptionalKeyField("Composio", "Composio key", onSaved = { org.ecangi.agent.iaaa.composio.ComposioModule.clearConnection() })
+                val composioLink by org.ecangi.agent.iaaa.composio.ComposioModule.connection.collectAsState()
+                composioLink?.let { pending ->
+                    TextButton(onClick = {
+                        val url = org.ecangi.agent.iaaa.composio.ComposioModule.takeConnection(pending)
+                        if (url != null) runCatching {
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    }) { Text("Connect ${pending.toolkit}") }
+                }
             }
         },
         confirmButton = { TextButton(onClick = onSave) { Text("Save") } },
@@ -171,7 +183,7 @@ fun ChatSettingsDialog(
 
 /** One optional provider key: shows saved/missing, never the key itself. */
 @Composable
-private fun OptionalKeyField(provider: String, title: String) {
+private fun OptionalKeyField(provider: String, title: String, onSaved: () -> Unit = {}) {
     val context = LocalContext.current.applicationContext
     val store = remember(context) { GroqKeyStore(context, provider.lowercase()) }
     var draft by remember { mutableStateOf("") }
@@ -189,6 +201,7 @@ private fun OptionalKeyField(provider: String, title: String) {
             check(store.read() == key) { "Key verification failed" }
             draft = ""
             present = true
+            onSaved()
             "$provider key saved securely"
         } catch (e: Exception) {
             "$provider key save failed: " + e.javaClass.simpleName

@@ -23,7 +23,7 @@ internal object ExecutionOutcomeGuard {
 
     fun isAction(tool: String, permission: ToolPermission? = null): Boolean =
         when (ActionGate.categoryOf(tool)) {
-            ActionGate.Category.READ, ActionGate.Category.PRIVATE_READ -> false
+            ActionGate.Category.READ, ActionGate.Category.PRIVATE_READ, ActionGate.Category.OWNER_CONNECTOR -> false
             ActionGate.Category.DEVICE_CONTROL -> tool != "screen_read"
             ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.Category.EXTERNAL_COMM -> true
             null -> ExecutionPolicy.levelOf(tool)?.let { it != ExecutionPolicy.Level.READ }

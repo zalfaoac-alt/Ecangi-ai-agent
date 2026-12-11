@@ -1,0 +1,59 @@
+package org.ecangi.agent.iaaa.composio
+
+import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.ToolPermission
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class ComposioModuleTest {
+    @Test fun disabledWithoutKeyAndNeverOffersUnclassifiedExecution() {
+        var keyed = false
+        val m = ComposioModule({ keyed }, { emptyList() }, { emptyList() }, { "" }, { "owner request" })
+        assertFalse(m.available)
+        keyed = true
+        assertTrue(m.available)
+        assertEquals(setOf("composio_search", "composio_connect"), m.toolPermissions.keys)
+        assertTrue(m.toolPermissions.values.all { it == ToolPermission.READ_ONLY })
+    }
+    @Test fun outsideResultsRequireApprovalOnNextGuardedActionAndNeverRunUnattended() {
+        val search = "composio_search"
+        val policy = org.ecangi.agent.iaaa.RunPolicy("find a document")
+        policy.observe(search, org.ecangi.agent.iaaa.ToolExecutionRecord("a", search, true, "{}"))
+        assertTrue(policy.outsideContentSeen())
+        assertEquals(org.ecangi.agent.iaaa.RunPolicy.ASK, policy.gate("save_to_file", true))
+        for (tool in listOf(search, "composio_connect")) {
+            val req = org.ecangi.agent.iaaa.governance.ActionGate.Request(tool, "find a document", "", false, false)
+            assertFalse(org.ecangi.agent.iaaa.governance.ActionGate.decide(req).allowed)
+            assertNull(org.ecangi.agent.iaaa.execution.ExecutionPolicy.levelOf(tool))
+        }
+    }
+    @Test fun ownerTextBoundaryAndCatalogRejectUnknownToolkits() = runBlocking {
+        var requests = 0
+        val m = ComposioModule({ true }, {
+            requests++
+            listOf(ComposioClient.Hit("DOC_FIND", "docs", "Find", JSONObject(), true),
+                ComposioClient.Hit("HELPER", "internal", "Helper", JSONObject(), false),
+                ComposioClient.Hit("COMPOSIO_REMOTE_BASH_TOOL", "docs", "Helper", JSONObject(), true))
+        }, { listOf(ComposioClient.Toolkit("docs", true, false, true)) }, { "" }, { "Please find a document" })
+        val tool = m.tools.first()
+        val denied = JSONObject(tool.execute(JSONObject().put("use_case", "unseen private data")))
+        assertFalse(denied.getBoolean("success"))
+        assertEquals(0, requests)
+        val result = JSONObject(tool.execute(JSONObject().put("use_case", "find a document")))
+        assertEquals(1, result.getJSONArray("tools").length())
+        assertEquals("DOC_FIND", result.getJSONArray("tools").getJSONObject(0).getString("tool_slug"))
+    }
+    @Test fun connectionUrlHandledLocallyNotInModelReceipt() = runBlocking {
+        var linkCalls = 0
+        val m = ComposioModule({ true }, { emptyList() },
+            { listOf(ComposioClient.Toolkit("docs", true, false, false)) },
+            { linkCalls++; "https://connect.example.test/start" }, { "connect docs" })
+        val raw = m.tools.last().execute(JSONObject().put("toolkit", "docs"))
+        assertEquals(1, linkCalls)
+        assertFalse(raw.contains("https:"))
+        assertEquals("https://connect.example.test/start", ComposioModule.connection.value?.url)
+        m.stop()
+        assertNull(ComposioModule.connection.value)
+    }
+}

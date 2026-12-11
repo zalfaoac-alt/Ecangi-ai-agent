@@ -12,6 +12,7 @@ interface AgentModule {
     val description: String
     val risk: ModuleRisk
     val androidPermissions: List<String>
+    val available: Boolean get() = true
     val tools: List<NativeTool>
     val toolPermissions: Map<String, ToolPermission>
     val workTag: String get() = "ignacio-module:$id"
