@@ -1,0 +1,103 @@
+name: GPT device contracts and paired APKs (offline)
+on:
+  push:
+    branches: ["gpt/device-tests"]
+permissions:
+  contents: read
+jobs:
+  build-pair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 500
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: true
+      - name: Verify run identity and use existing CI mirror
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          mkdir -p ~/.gradle/init.d app/src/main/assets
+          printf '%s\n' \
+            "def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
+            "def first = { repos -> def r = repos.maven { name = 'GoogleCentralMirror'; url = mirror }; repos.remove(r); repos.add(0, r) }" \
+            "beforeSettings { s -> first(s.pluginManagement.repositories) }" \
+            "settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }" \
+            > ~/.gradle/init.d/central-mirror.gradle
+          { echo "ref=$GITHUB_REF"; git rev-list --max-count=500 HEAD | cut -c1-12; } > app/src/main/assets/eagle-lineage.txt
+      - name: JVM evidence and build both APKs
+        run: |
+          gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+          python3 .github/scripts/check_junit_evidence.py unit app/build/test-results/testDebugUnitTest
+          mkdir -p device-apks
+          cp app/build/outputs/apk/debug/app-debug.apk device-apks/
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk device-apks/
+          (cd device-apks && sha256sum *.apk > SHA256SUMS)
+          printf '%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > device-apks/identity.txt
+      - name: Upload paired APKs for owner-authorized device testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpt-device-apk-pair
+          path: device-apks/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload complete JVM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpt-device-jvm
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+  device:
+    needs: build-pair
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: gpt-device-apk-pair
+          path: device-apks
+      - name: Verify APK pair identity and checksums
+        run: |
+          test "$(head -n 1 device-apks/identity.txt)" = "$GITHUB_SHA"
+          (cd device-apks && sha256sum -c SHA256SUMS)
+      - name: Grant KVM access
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Run exact offline device contract suite
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          disk-size: 4096M
+          emulator-boot-timeout: 900
+          script: bash .github/scripts/gpt-device-contracts.sh
+      - name: Upload instrumentation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpt-device-evidence-api-${{ matrix.api }}
+          path: device-evidence/
+          if-no-files-found: warn
