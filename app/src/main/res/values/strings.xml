@@ -13,4 +13,5 @@
     <string name="voice_recognition_unavailable">Voice recognition is not available on this phone.</string>
     <string name="accessibility_description">Eagle reads the screen and taps, types and scrolls in other apps only when you ask it. A red STOP button stays visible and stops it at once. Banking and password apps are never controlled.</string>
     <string name="label_memory_answer">From your memory</string>
+    <string name="gmail_unread_marker">🔵 New</string>
 </resources>

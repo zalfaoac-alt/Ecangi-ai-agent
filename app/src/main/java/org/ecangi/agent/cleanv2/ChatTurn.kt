@@ -86,7 +86,6 @@ object ChatTurn {
 
     private suspend fun runTurn(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String, previous: List<ChatMessage>): AgentAnswer {
         val question = ActionPolicy.userQuestion(prompt)
-        // A question about the saved evidence is not a new research request. Attachments keep their own path.
         if (!prompt.startsWith("User question: "))
             savedProvenance(question, previous)?.let { return it }
         val arithmetic = ArithmeticNativeTool()
@@ -109,7 +108,19 @@ object ChatTurn {
                 org.ecangi.agent.iaaa.cognitive.Situation.attach(context, memory, org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base)))
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
-        val answer = try { NativeToolOrchestrator(
+        val connector = registry?.enabledTools()?.any { it.moduleId == org.ecangi.agent.iaaa.composio.ComposioModule.ID } == true
+        val connected = if (connector) {
+            val keys = org.ecangi.agent.iaaa.composio.ComposioKey(context)
+            val config = android.content.res.Configuration(context.resources.configuration).apply {
+                setLocale(java.util.Locale.forLanguageTag(ToolLimitEnding.languageOf(question)))
+            }
+            org.ecangi.agent.iaaa.composio.ConnectedTurn(
+                loadActive = { kotlinx.coroutines.runInterruptible(kotlinx.coroutines.Dispatchers.IO) {
+                    keys.client().toolkits().filter { it.enabled && it.connected && !it.noAuth }.mapTo(linkedSetOf()) { it.slug }
+                } }, previous = previous.lastOrNull { it.gmailRefs.isNotEmpty() }?.gmailRefs.orEmpty(),
+                unreadLabel = context.createConfigurationContext(config).getString(org.ecangi.agent.R.string.gmail_unread_marker))
+        } else kotlin.coroutines.EmptyCoroutineContext
+        val answer = try { kotlinx.coroutines.withContext(connected) { NativeToolOrchestrator(
             provider,
             tools,
             mapOf(
@@ -129,7 +140,7 @@ object ChatTurn {
             reviewer = reviewerFor(provider, ActionPolicy.userQuestion(prompt)),
             preferOriginal = ::preferOriginal,
             allowModules = !temporary
-        ).run(prompt, historyContext(if (PhoneCommand.isCommand(question)) emptyList() else previous, runCatching { ledger.list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true)
+        ).run(prompt, historyContext(if (PhoneCommand.isCommand(question)) emptyList() else previous, runCatching { ledger.list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = system, envelopeMode = true) }
         } catch (e: Exception) {
             if (e !is kotlinx.coroutines.CancellationException) SelfObservation.observeError(improvementLog, question, e)
             throw e
