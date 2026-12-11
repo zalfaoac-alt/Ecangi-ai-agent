@@ -172,6 +172,63 @@ class ComposioClientTest {
         } finally { root.deleteRecursively() }
     }
 
+    private fun approvalPreview(language: String, toolMetadata: String = "", category: String = "email"): String =
+        kotlinx.coroutines.runBlocking {
+            val originalLocale = java.util.Locale.getDefault()
+            val root = java.nio.file.Files.createTempDirectory("composio-preview").toFile()
+            try {
+                java.util.Locale.setDefault(java.util.Locale.forLanguageTag(language))
+                val f = Fake()
+                val c = client(f, Sessions("trs_current"))
+                f.reply(200, """{"slug":"MAIL_SEND","name":"Send email","version":"v1","toolkit":{"slug":"mail"},"tags":["createHint"]$toolMetadata}""")
+                f.reply(200, """{"slug":"mail","enabled":true,"type":"native","toolkit_type":"api","meta":{"categories":[{"slug":"$category"}]}}""")
+                f.reply(200, """{"items":[{"id":"coup_a","user_id":"owner","status":"ACTIVE","is_disabled":false,"toolkit":{"slug":"mail"}}]}""")
+                f.reply(200, """{"config":{"workbench":{"enable":false,"tool_execution_enabled":false,"proxy_execution_enabled":false},"multi_account":{"enable":true,"require_explicit_selection":true}}}""")
+                val approvals = org.ecangi.agent.cleanv2.SessionToolApproval()
+                val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner("Send this email", "")
+                val native = ComposioExecutionTool({ c }, root) { false }
+                val args = JSONObject().put("tool_slug", "MAIL_SEND").put("arguments",
+                    JSONObject().put("body", "Hello,\n\tSecond line.\r\u202e\u0000\nLast line."))
+                val execution = async(ComposioRun(approvals) + owner) { native.execute(args) }
+                val request = approvals.pending.filterNotNull().first()
+                val strict = category == "payments" || !toolMetadata.contains("supported")
+                assertEquals(strict, request.connector!!.strict)
+                approvals.decide(request.id, false)
+                assertFalse(JSONObject(execution.await()).getBoolean("success"))
+                assertEquals(4, f.calls.size)
+                request.preview
+            } finally {
+                java.util.Locale.setDefault(originalLocale)
+                root.deleteRecursively()
+            }
+        }
+
+    @Test fun approvalPreviewKeepsEmailLinesAndTabsButEscapesOtherControls() {
+        val preview = approvalPreview("en")
+        assertTrue(preview.contains("body: Hello,\n\tSecond line.\\u000d\\u202e\\u0000\nLast line."))
+        assertFalse(preview.any { it == '\r' || it == '\u202e' || it == '\u0000' })
+    }
+
+    @Test fun approvalPreviewUsesArabicLabelsWithoutChangingProviderContent() {
+        val preview = approvalPreview("ar", ""","instant":{"supported":false}""")
+        assertTrue(preview.contains("الإجراء: Send email"))
+        assertTrue(preview.contains("الأداة: MAIL_SEND"))
+        assertTrue(preview.contains("التفاصيل:"))
+        assertFalse(preview.contains("Tool:"))
+    }
+
+    @Test fun onlyFinanceAndExplicitPricingShowTheChargeWarning() {
+        val warning = "قد يترتب رسوم"
+        val approval = "يتطلب موافقتك لأنه يغيّر شيئاً في حسابك"
+        assertTrue(approvalPreview("ar", category = "payments").contains(warning))
+        for (metadata in listOf(""","price":{}""", ""","instant_charge":{}""", ""","instant":{"price":{}}""")) {
+            assertTrue(approvalPreview("ar", metadata).contains(warning))
+        }
+        assertTrue(approvalPreview("ar").contains(approval))
+        assertFalse(approvalPreview("ar").contains(warning))
+        assertTrue(approvalPreview("ar", ""","instant":{"supported":false}""").contains(approval))
+    }
+
     @Test fun crossOriginRedirectIsNeverFollowed() {
         val f = Fake()
         f.reply(302, "{}")
