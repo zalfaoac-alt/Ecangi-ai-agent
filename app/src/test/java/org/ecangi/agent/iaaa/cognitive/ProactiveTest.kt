@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.cognitive
 import org.ecangi.agent.iaaa.projects.ProjectStore
 import org.ecangi.agent.iaaa.schedule.ScheduleStore
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -33,5 +34,12 @@ class ProactiveTest {
         assertTrue(Proactive.brief(emptyList(), emptyList(), today).isEmpty())
         assertEquals(60L, Proactive.delayUntilMorning(LocalDateTime.of(2026, 12, 12, 7, 0)).toMinutes())
         assertEquals(23 * 60L, Proactive.delayUntilMorning(LocalDateTime.of(2026, 12, 12, 9, 0)).toMinutes())
+    }
+
+    @Test fun blockedNotificationIsNotMarkedSuccessful() {   // GPT L4-F16, L4-F17
+        assertTrue(Proactive.deliverable(true, android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        assertTrue(Proactive.deliverable(true, null))
+        assertFalse(Proactive.deliverable(false, android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        assertFalse(Proactive.deliverable(true, android.app.NotificationManager.IMPORTANCE_NONE))
     }
 }
