@@ -304,4 +304,29 @@ class ComposioClientTest {
         assertEquals("gmail", f.calls.first().url.queryParameter("toolkits"))
         assertEquals(listOf("toolkits", "search"), f.calls.map { it.url.pathSegments.last() })
     }
+
+    @Test fun providerActiveAccountIdIsBoundToReadDispatch() {
+        val f = Fake(); val c = client(f, Sessions("trs_current"))
+        f.reply(200, """{"slug":"GMAIL_FETCH_EMAILS","version":"v1","toolkit":{"slug":"gmail"},"tags":["readOnlyHint"]}""")
+        f.reply(200, """{"slug":"gmail","enabled":true,"type":"native","toolkit_type":"api","meta":{"categories":[{"slug":"email"}]}}""")
+        f.reply(200, """{"items":[
+            {"id":"ca_active","user_id":"owner","status":"ACTIVE","is_disabled":false,"toolkit":{"slug":"gmail"}},
+            {"id":"ca_disabled","user_id":"owner","status":"ACTIVE","is_disabled":true,"toolkit":{"slug":"gmail"}},
+            {"id":"ca_other","user_id":"other","status":"ACTIVE","is_disabled":false,"toolkit":{"slug":"gmail"}},
+            {"id":"ca_revoked","user_id":"owner","status":"REVOKED","is_disabled":false,"toolkit":{"slug":"gmail"}}
+        ]}""")
+        f.reply(200, """{"config":{"workbench":{"enable":false,"tool_execution_enabled":false,"proxy_execution_enabled":false},"multi_account":{"enable":true,"require_explicit_selection":true}}}""")
+        val review = c.review("GMAIL_FETCH_EMAILS")
+        assertEquals(ComposioGate.Tier.READ_ONLY, review.tier)
+        assertEquals(listOf("ca_active"), review.accounts.map { it.id })
+        failure(ComposioError.PROVIDER) { c.execute(review, "ca_other", JSONObject()) }
+        assertEquals(4, f.calls.size)
+        f.reply(200, """{"result_type":"completed","data":{"successful":true,"data":{"messages":[]}},"error":null}""")
+        val read = c.execute(review, "ca_active", JSONObject().put("max_results", 1))
+        assertEquals("completed", read.resultType)
+        assertTrue(read.data!!.getBoolean("successful"))
+        assertEquals("ca_active", f.body(4).getString("account"))
+        assertEquals(1, f.body(4).getJSONObject("arguments").getInt("max_results"))
+        assertEquals(1, f.calls.count { it.url.pathSegments.last() == "execute" })
+    }
 }

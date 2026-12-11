@@ -51,4 +51,15 @@ class ReturnedToolResultTest {
         assertTrue(policy.urlNeedsApproval("read_web_page",
             JSONObject().put("url", "https://fixture.example/partial")))
     }
+
+    @Test fun connectorReadDataStaysInTheNativeReceiptAndOutOfTheModel() {
+        val record = ReturnedToolResult.record("mail", "composio_execute",
+            """{"success":true,"slug":"GMAIL_FETCH_EMAILS","toolkit":"gmail","result_type":"completed","read_only":true,"data":{"messages":[{"subject":"private fixture"}]}}""")
+        assertTrue(record.success)
+        val sent = org.json.JSONObject(ReturnedToolResult.modelOutput(record))
+        assertEquals("completed", sent.getString("result_type"))
+        assertFalse(sent.has("data"))
+        assertFalse(sent.toString().contains("private fixture"))
+        assertTrue(record.output.contains("private fixture"))
+    }
 }
