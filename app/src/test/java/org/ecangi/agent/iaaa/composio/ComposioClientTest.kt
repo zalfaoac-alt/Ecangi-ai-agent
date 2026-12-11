@@ -271,4 +271,37 @@ class ComposioClientTest {
         assertFalse(row.toString().contains("coup_fixture"))
         assertFalse(row.toString().contains("internal.example.test"))
     }
+    @Test fun liveShapeWithUppercaseSearchToolkitMatchesLowercaseConnectedCatalog() = kotlinx.coroutines.runBlocking {
+        val f = Fake()
+        val c = client(f, Sessions("trs_current"))
+        f.reply(200, """{"items":[{"slug":"gmail","enabled":true,"is_no_auth":false,
+            "connected_account":{"status":"ACTIVE"}}]}""")
+        val schemas = JSONObject()
+        for (slug in listOf("GMAIL_FETCH_EMAILS", "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", "GMAIL_LIST_LABELS",
+            "GMAIL_BATCH_MODIFY_MESSAGES", "COMPOSIO_REMOTE_WORKBENCH", "GOOGLEDRIVE_ADD_FILE_SHARING_PREFERENCE")) {
+            val toolkit = if (slug.startsWith("GOOGLEDRIVE")) "GOOGLEDRIVE" else "GMAIL"
+            val row = JSONObject().put("toolkit", toolkit).put("tool_slug", slug)
+            if (slug != "GMAIL_BATCH_MODIFY_MESSAGES") row.put("input_schema", JSONObject().put("type", "object"))
+            schemas.put(slug, row)
+        }
+        f.reply(200, JSONObject().put("success", true).put("error", JSONObject.NULL)
+            .put("tool_schemas", schemas).toString())
+        val module = ComposioModule({ true }, c::search, { c.toolkits() }, { error("must not create a link") },
+            { "اقرأ أحدث الرسائل في Gmail" },
+            toolkitStatus = { slug -> c.toolkits(slug).singleOrNull { it.slug == slug } })
+        val search = module.tools.single { it.definition.name == "composio_search" }
+        val result = JSONObject(search.execute(JSONObject().put("use_case", "read the latest emails from Gmail inbox")
+            .put("toolkit", "gmail")))
+        assertEquals("connected", result.getString("connection_status"))
+        val tools = result.getJSONArray("tools")
+        assertEquals(setOf("GMAIL_FETCH_EMAILS", "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", "GMAIL_LIST_LABELS"),
+            (0 until tools.length()).map { tools.getJSONObject(it).getString("tool_slug") }.toSet())
+        for (i in 0 until tools.length()) {
+            assertEquals("gmail", tools.getJSONObject(i).getString("toolkit"))
+            assertTrue(tools.getJSONObject(i).getBoolean("connected"))
+        }
+        assertEquals(listOf("GET", "POST"), f.calls.map { it.method })
+        assertEquals("gmail", f.calls.first().url.queryParameter("toolkits"))
+        assertEquals(listOf("toolkits", "search"), f.calls.map { it.url.pathSegments.last() })
+    }
 }

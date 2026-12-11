@@ -113,15 +113,18 @@ internal class ComposioModule(
     }
 
     private fun results(hits: List<ComposioClient.Hit>, toolkitList: List<ComposioClient.Toolkit>): JSONObject {
-        val toolkits = toolkitList.filter { it.enabled && externalId(it.slug) }.associateBy { it.slug }
+        // Search returns e.g. GMAIL while the session catalog reports gmail. Tool slugs themselves stay unchanged.
+        fun catalogKey(slug: String) = slug.lowercase(java.util.Locale.ROOT)
+        val toolkits = toolkitList.filter { it.enabled && externalId(it.slug) }.associateBy { catalogKey(it.slug) }
         val rows = JSONArray()
         var size = 0
-        hits.filter { it.toolkit in toolkits && externalId(it.slug) }
-            .sortedByDescending { toolkits[it.toolkit]?.let { state -> state.connected || state.noAuth } == true }.forEach { hit ->
-                val json = JSONObject().put("tool_slug", hit.slug).put("toolkit", hit.toolkit)
+        hits.filter { externalId(it.slug) }
+            .mapNotNull { hit -> toolkits[catalogKey(hit.toolkit)]?.let { hit to it } }
+            .sortedByDescending { (_, state) -> state.connected || state.noAuth }.forEach { (hit, state) ->
+                val json = JSONObject().put("tool_slug", hit.slug).put("toolkit", catalogKey(state.slug))
                     .put("description", hit.description).put("input_schema", hit.schema)
-                    .put("connected", toolkits[hit.toolkit]?.connected == true)
-                    .put("connection_status", toolkits[hit.toolkit]?.connectionStatus).put("no_auth", toolkits[hit.toolkit]?.noAuth == true)
+                    .put("connected", state.connected)
+                    .put("connection_status", state.connectionStatus).put("no_auth", state.noAuth)
                 val bytes = json.toString().length + 1
                 if (size + bytes <= 6_500) { rows.put(json); size += bytes }
             }
