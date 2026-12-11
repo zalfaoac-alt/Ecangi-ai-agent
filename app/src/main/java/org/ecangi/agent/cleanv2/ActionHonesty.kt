@@ -159,7 +159,25 @@ object ActionHonesty {
 
     /** Actual chat rendering uses only the native report, never the legacy wording heuristics. */
     fun attach(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply =
-        guard(withOutputs(reply, records), records, question)
+        connectorReply(guard(withOutputs(reply, records), records, question), records, question)
+
+    private fun connectorReply(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply {
+        val links = records.filter { it.name == "composio_connect" }
+        if (links.isEmpty()) return reply
+        val ar = java.util.Locale.getDefault().language == "ar" ||
+            org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question) == "ar"
+        val notice = links.mapNotNull {
+            org.ecangi.agent.iaaa.composio.ComposioModule.linkFailureNotice(it.output, ar)
+        }.distinct().joinToString("\n")
+        val usefulFallback = records.any { it.name !in setOf("composio_connect", "composio_search", "think_deeply") && it.success }
+        fun prefix(body: String) = listOf(notice, body).filter { it.isNotBlank() }.joinToString("\n\n")
+        val cited = reply.cited?.takeIf { it.mode == CitedAnswerVerifier.Mode.RESEARCH && (notice.isBlank() || usefulFallback) }
+            ?.let { if (notice.isBlank()) it else it.copy(answer = prefix(it.answer.ifBlank { it.plainText })) }
+        val content = if (notice.isNotBlank() && !usefulFallback) notice else prefix(reply.message.content)
+        return reply.copy(message = reply.message.copy(content = content,
+            verification = cited?.let(VerificationCodec::encode), unverifiedLabel = null), cited = cited,
+            lines = reply.lines?.takeIf { notice.isBlank() })
+    }
 
     /** Files saved by this reply travel with it, so the chat shows them as cards inside the reply. */
     internal fun withOutputs(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>): ChatTurn.Reply {

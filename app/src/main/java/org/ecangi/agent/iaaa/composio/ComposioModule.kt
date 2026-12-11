@@ -47,11 +47,13 @@ internal class ComposioModule(
         },
         tool("composio_connect", "Prepare a connection link the owner can open in the chat or in Settings.", "toolkit") { value ->
             if (!ComposioClient.id(value) || !externalId(value)) return@tool denied("TOOLKIT_UNAVAILABLE")
+            if (coroutineContext[ComposioRun]?.reserveLink(value) == false)
+                return@tool linkFailure(value, "LINK_ALREADY_ATTEMPTED")
             val url = runInterruptible(Dispatchers.IO) {
                 if (catalog().none { it.slug == value && it.enabled && !it.noAuth && !it.connected }) null
                 else link(value)
-            } ?: return@tool denied("TOOLKIT_UNAVAILABLE")
-            if (!available) return@tool denied("AUTH")
+            } ?: return@tool linkFailure(value, "TOOLKIT_UNAVAILABLE")
+            if (!available) return@tool linkFailure(value, "AUTH")
             setConnection(Connection(value, url, System.nanoTime() + TimeUnit.MINUTES.toNanos(5),
                 coroutineContext[LiveExecutionJournal]))
             JSONObject().put("success", true).put("toolkit", value)
@@ -76,11 +78,12 @@ internal class ComposioModule(
             return try {
                 action(value)
             } catch (e: ComposioFailure) {
-                JSONObject(denied(e.code.name)).put("retry_after_seconds", e.retryAfterSeconds).toString()
+                if (name == "composio_connect") linkFailure(value, e.code.name, e)
+                else JSONObject(denied(e.code.name)).put("retry_after_seconds", e.retryAfterSeconds).toString()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
-                denied("PROVIDER")
+                if (name == "composio_connect") linkFailure(value, "PROVIDER") else denied("PROVIDER")
             }
         }
     }
@@ -118,6 +121,43 @@ internal class ComposioModule(
         }
 
         private fun denied(code: String) = JSONObject().put("success", false).put("error", JSONObject().put("code", code)).toString()
+        private fun linkFailure(toolkit: String, code: String, failure: ComposioFailure? = null) =
+            JSONObject(denied(code)).put("toolkit", toolkit).put("http_status", failure?.httpStatus)
+                .put("diagnostic", failure?.diagnostic).put("retry_after_seconds", failure?.retryAfterSeconds).toString()
+
+        /** Only verified status and fixed messages cross into chat; no raw provider text or OAuth URLs. */
+        fun linkFailureNotice(output: String, arabic: Boolean): String? {
+            val receipt = try { JSONObject(output) } catch (_: org.json.JSONException) { return null }
+            if (receipt.opt("success") != false) return null
+            val code = receipt.optJSONObject("error")?.optString("code") ?: return null
+            if (code == "LINK_ALREADY_ATTEMPTED") return null
+            val app = receipt.optString("toolkit").takeIf(ComposioClient::id) ?: "Composio"
+            val status = receipt.optInt("http_status").takeIf { it in 400..599 }?.let { " (HTTP $it)" }.orEmpty()
+            fun text(ar: String, en: String) = if (arabic) ar else en
+            val reason = when {
+                receipt.optString("diagnostic") == "SESSION_CONFIG_UNCONFIRMED" ->
+                    text("لم يؤكّد Composio أن إعدادات الجلسة آمنة. تحقّق من تحديث إيغل ثم اطلب الربط مجدداً.",
+                         "Composio did not confirm a safe session. Check for an Eagle update before asking to connect again.")
+                code == "AUTH" -> text("راجِع مفتاح Composio في الإعدادات؛ تعذّر التحقّق منه.",
+                                       "Check your Composio key in Settings; authentication failed.")
+                code == "NETWORK" -> text("تعذّر الاتصال بخدمة Composio. تحقّق من الإنترنت ثم اطلب الربط مجدداً.",
+                                          "Could not reach Composio. Check your internet connection before asking to connect again.")
+                code == "RATE_LIMIT" -> text("بلغت طلبات الربط حدّ Composio. انتظر قليلاً ثم اطلب الربط مجدداً.",
+                                             "Composio rate-limited the connection request. Wait before asking again.")
+                code == "TOOLKIT_UNAVAILABLE" -> text("لم يعرض Composio التطبيق كخيار متاح للربط. تحقّق من تفعيله أو من وجود حساب مرتبط.",
+                                                       "Composio did not list the app as connectable. Check if it is enabled or already connected.")
+                code == "NOT_FOUND" -> text("لم يجد Composio التطبيق أو جلسة الربط. تحقّق من التطبيق ثم اطلب الربط مجدداً.",
+                                            "Composio could not find the app or session. Check the app before asking again.")
+                code == "PERMISSION_DENIED" -> text("اطلب الربط في محادثة مفتوحة وأنت حاضر.",
+                                                    "Request the connection in an attended chat.")
+                status.isNotEmpty() -> text("رفض Composio طلب الربط. تحقّق من إعداد الربط لهذا التطبيق.",
+                                             "Composio rejected the connection request. Check the app's connection settings.")
+                else -> text("لم أحصل على رابط ربط صالح من Composio. اطلب الربط مجدداً إن استمرّ التعذّر.",
+                             "Composio did not return a usable connection link. Ask to connect again if needed.")
+            }
+            return text("تعذّر ربط $app$status: $reason", "Could not connect $app$status: $reason")
+        }
+
         // Official Composio session meta-tool namespace, not intent classification.
         private fun externalId(value: String) = !value.startsWith("COMPOSIO_", ignoreCase = true)
     }

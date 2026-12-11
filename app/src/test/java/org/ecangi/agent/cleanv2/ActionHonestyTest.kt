@@ -147,4 +147,18 @@ class ActionHonestyTest {
         val none = ActionHonesty.check(listOf(savedOk), "Sent!", "en", asked = true)!!
         assertTrue(none.text.contains("no such action succeeded"))
     }
+    @Test fun connectorFailureIsAnArabicActionableNoticeNotAGeneralAnswer() {
+        val cited = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.CHAT, emptyList(), emptyMap(), emptyMap(),
+            answer = "لم أتمكن من الربط.")
+        val reply = ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", cited.answer,
+            verification = org.ecangi.agent.iaaa.cite.VerificationCodec.encode(cited)), null, cited)
+        val failed = rec("composio_connect", false,
+            """{"success":false,"toolkit":"gmail","error":{"code":"AUTH","provider_message":"secret marker"}}""")
+        val rendered = ActionHonesty.attach(reply, listOf(failed), "اربط Gmail")
+        assertTrue(rendered.message.content.contains("راجِع مفتاح Composio"))
+        assertTrue(rendered.message.content.contains("gmail"))
+        assertFalse(rendered.message.content.contains("secret marker"))
+        assertNull(rendered.message.verification)
+        assertNull(rendered.cited)
+    }
 }

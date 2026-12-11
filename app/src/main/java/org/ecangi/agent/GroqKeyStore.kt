@@ -87,6 +87,7 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
         require(value.length <= 512)
         saveEncrypted(value)
         check(legacyPrefs.edit().remove(field).commit()) { "Plaintext cleanup failed" }
+        if (provider == "composio") org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
     }
 
     private fun saveEncrypted(value: String) {
@@ -98,5 +99,6 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
         check(securePrefs().edit().remove(field).commit()) { "API key removal failed" }
         check(legacyPrefs.edit().remove(field).commit()) { "Legacy key removal failed" }
         check(securePrefs().getString(field, "").isNullOrEmpty()) { "API key removal verification failed" }
+        if (provider == "composio") org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
     }
 }

@@ -86,4 +86,49 @@ class ComposioModuleTest {
         m.stop()
         assertNull(ComposioModule.connection.value)
     }
+    @Test fun aFailedLinkIsNotRetriedInTheSameOwnerRun() = runBlocking {
+        var calls = 0
+        val module = ComposioModule({ true }, { emptyList() },
+            { listOf(ComposioClient.Toolkit("gmail", true, false, false)) },
+            { calls++; throw ComposioFailure(ComposioError.NETWORK) }, { "اربط Gmail" })
+        val tool = module.tools.single { it.definition.name == "composio_connect" }
+        val args = JSONObject().put("toolkit", "gmail")
+        fun code(raw: String) = JSONObject(raw).getJSONObject("error").getString("code")
+        kotlinx.coroutines.withContext(ComposioRun(org.ecangi.agent.cleanv2.SessionToolApproval())) {
+            assertEquals("NETWORK", code(tool.execute(args)))
+            assertEquals("LINK_ALREADY_ATTEMPTED", code(tool.execute(args)))
+            assertEquals(1, calls)
+        }
+        kotlinx.coroutines.withContext(ComposioRun(org.ecangi.agent.cleanv2.SessionToolApproval())) {
+            assertEquals("NETWORK", code(tool.execute(args)))
+            assertEquals(2, calls)
+        }
+    }
+    @Test fun aSavedKeyEnablesTheExistingRegistryImmediatelyButNeverOverridesOwnerOff() {
+        var storedKey = ""
+        val dir = java.nio.file.Files.createTempDirectory("composio-live-registry").toFile()
+        try {
+            val registry = org.ecangi.agent.iaaa.modules.ModuleRegistry(dir.resolve("state.json"),
+                org.ecangi.agent.iaaa.modules.ModuleAuditLog(dir.resolve("audit.jsonl")))
+            val module = ComposioModule({ storedKey.isNotBlank() }, { emptyList() }, { emptyList() }, { "" }, { "owner" })
+            registry.register(module)
+            registry.enableByDefault(module.id)
+            assertFalse(registry.rows.value.single().enabled)
+            fun save(value: String) {
+                storedKey = value
+                ComposioKey.afterCredentialWrite(registry)
+            }
+            save("synthetic-key")
+            assertTrue(registry.rows.value.single().enabled)
+            assertTrue(registry.enabledTools().any { it.tool.definition.name == "composio_connect" })
+            save("")
+            assertFalse(registry.rows.value.single().enabled)
+            save("synthetic-new-key")
+            assertTrue(registry.rows.value.single().enabled)
+            assertTrue(registry.setEnabled(module.id, false))
+            save("synthetic-replacement-key")
+            assertFalse(registry.rows.value.single().enabled)
+            assertTrue(registry.enabledTools().isEmpty())
+        } finally { dir.deleteRecursively() }
+    }
 }
