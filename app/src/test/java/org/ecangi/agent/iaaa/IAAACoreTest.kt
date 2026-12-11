@@ -566,11 +566,12 @@ class IAAACoreTest {
 
     @Test fun aSearchAfterPrivateReadIsRefusedBeforeNativeDispatch() = runBlocking {
         val calls = mutableListOf<String>()
-        val tools = listOf(recordingTool("recall", """{"status":"ok","entries":[]}""", calls),
+        // Owner's rule (Dec 11 2026): a query carrying words from the private material read is still refused here.
+        val tools = listOf(recordingTool("recall", """{"status":"ok","entries":[{"key":"plan","value":"fictional project Zephyrine"}]}""", calls),
             recordingTool("web_search", """{"results":[]}""", calls))
         val provider = ScriptedProvider(listOf(
             ModelTurn(null, listOf(NativeToolCall("r1", "recall", "{}"))),
-            ModelTurn(null, listOf(NativeToolCall("s1", "web_search", """{"query":"fictional project"}"""))),
+            ModelTurn(null, listOf(NativeToolCall("s1", "web_search", """{"query":"Zephyrine project plan"}"""))),
             ModelTurn("done")))
         val result = core(provider, tools, mapOf("recall" to ToolPermission.READ_ONLY,
             "web_search" to ToolPermission.READ_ONLY)).run("Look at my notes.")
