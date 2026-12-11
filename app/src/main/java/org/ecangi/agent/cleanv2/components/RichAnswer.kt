@@ -208,7 +208,18 @@ internal fun CitedAnswerView(cited: CitedAnswerVerifier.Result, urls: Map<String
     Column {
         RichMarkdown(markdown, cited.validCitations.keys) { n -> open = SourceGroups.groupsForMarker(groups, n) }
         val label = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Content)
-        if (!research) Text(stringResource(R.string.label_general_answer), color = muted, style = label)
+        if (!research) {
+            val language = cited.memorySourceLanguage
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val memoryLabel = remember(context, language) {
+                language?.let {
+                    val config = android.content.res.Configuration(context.resources.configuration)
+                    config.setLocale(java.util.Locale.forLanguageTag(it))
+                    context.createConfigurationContext(config).getString(R.string.label_memory_answer)
+                }
+            }
+            Text(memoryLabel ?: stringResource(R.string.label_general_answer), color = muted, style = label)
+        }
         else {
             if (cited.factualCount > 0) Text(stringResource(R.string.source_coverage, cited.supportedCount, cited.factualCount),
                 color = muted, style = label)

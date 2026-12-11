@@ -230,8 +230,9 @@ object ChatTurn {
     /** Legacy JSON arrays keep the existing AnswerSourceFlow path; raw JSON is never shown. */
     fun reply(response: AgentAnswer, sourceFlow: AnswerSourceFlow, failedText: (String) -> String,
               question: String = "", ensureRunning: () -> Unit = {}): Reply {
-        val rendered = ActionHonesty.attach(replyRaw(response, sourceFlow, failedText, question, ensureRunning),
+        val guarded = ActionHonesty.attach(replyRaw(response, sourceFlow, failedText, question, ensureRunning),
             response.toolResults, question)
+        val rendered = MemoryAnswerLabel.attach(guarded, response.toolResults, question)
         val notice = response.researchEvidence?.let(org.ecangi.agent.iaaa.research.DeepResearchGate::notice).orEmpty()
         if (notice.isBlank()) return rendered
         fun prefix(body: String) = notice + body.takeIf { it.isNotBlank() }?.let { "\n\n$it" }.orEmpty()
