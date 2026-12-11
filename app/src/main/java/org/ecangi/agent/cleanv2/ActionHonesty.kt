@@ -170,6 +170,14 @@ object ActionHonesty {
                 rawReply = org.ecangi.agent.iaaa.composio.GmailReadSummary.listed(receipt, java.time.ZoneId.systemDefault()),
                 unverifiedLabel = null, localConnectorResult = true), lines = null, cited = null)
         }
+        // A Gmail message opened with gmail_open: the model's summary, under the source line.
+        if (records.any { it.name == org.ecangi.agent.iaaa.composio.GmailTools.OPEN && it.success &&
+                runCatching { org.json.JSONObject(it.output).opt("success") == true }.getOrDefault(false) }) {
+            val source = when (org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)) { "ar" -> "من Gmail"; "fr" -> "Depuis Gmail"; else -> "From Gmail" }
+            if (!reply.message.content.startsWith(source)) return reply.copy(message = reply.message.copy(
+                content = source + "\n\n" + reply.message.content, verification = null, unverifiedLabel = null), lines = null, cited = null)
+            return reply
+        }
         // Other providers retain their existing native display path.
         val reads = ExecutionOutcomeGuard.assess(records)
             .filter { it.record.name == "composio_execute" && it.status == Status.EXECUTED }
