@@ -109,7 +109,10 @@ internal class ComposioExecutionTool(
                     .put("success", true).put("result_type", result.resultType).put("instant_charge", result.charge)
                     .put("read_only", review.tier == ComposioGate.Tier.READ_ONLY)
                 result.data?.let {
-                    if (it.toString().length <= 6_000) receipt.put("data", it)
+                    val data = if (review.toolkit == "gmail" && slug == GmailReadSummary.SLUG &&
+                        review.tier == ComposioGate.Tier.READ_ONLY) GmailReadSummary.compactData(it) else it
+                    val limit = if (data === it) 6_000 else 18_000
+                    if (data.toString().length <= limit) receipt.put("data", data)
                     else receipt.put("data_omitted", true)
                 }
                 SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", result.resultType)

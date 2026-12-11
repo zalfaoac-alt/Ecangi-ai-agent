@@ -162,7 +162,14 @@ object ActionHonesty {
         connectorReply(guard(withOutputs(reply, records), records, question), records, question)
 
     private fun connectorReply(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply {
-        // Append the actual JSON only after citation/ID normalization; those rules must not edit provider data.
+        for (record in records.asReversed()) {
+            val receipt = org.ecangi.agent.iaaa.composio.GmailReadSummary.receipt(record) ?: continue
+            val text = record.localConnectorSummary ?: org.ecangi.agent.iaaa.composio.GmailReadSummary.localText(
+                receipt, question, java.time.ZoneId.systemDefault())
+            return reply.copy(message = reply.message.copy(content = text, verification = null, rawReply = null,
+                unverifiedLabel = null, localConnectorResult = true), lines = null, cited = null)
+        }
+        // Other providers retain their existing native display path.
         val reads = ExecutionOutcomeGuard.assess(records)
             .filter { it.record.name == "composio_execute" && it.status == Status.EXECUTED }
             .mapNotNull { outcome -> runCatching { org.json.JSONObject(outcome.record.output) }.getOrNull() }

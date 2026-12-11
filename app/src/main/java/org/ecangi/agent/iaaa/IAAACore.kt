@@ -68,7 +68,7 @@ class NativeToolOrchestrator(
         val observations = mutableListOf<ToolExecutionRecord>()
         val result = kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.cognitive.DeepThinking() + org.ecangi.agent.iaaa.composio.ComposioRun(authorization)) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }
         val actions = observations.filter { it.actionVerdict != null || ExecutionOutcomeGuard.isAction(it.name, permissionFor(it.name)) }
-        return ExecutionOutcomeGuard.apply(result, actions, observations, ActionPolicy.userQuestion(prompt), envelopeMode)
+        return if (result.toolResults.any { it.localConnectorSummary != null }) result else ExecutionOutcomeGuard.apply(result, actions, observations, ActionPolicy.userQuestion(prompt), envelopeMode)
     }
 
     private suspend fun runInternal(prompt: String, context: List<Pair<String, String>>,
@@ -225,6 +225,7 @@ class NativeToolOrchestrator(
                 totalToolCalls++
                 observations.add(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output, record.actionVerdict?.status)
                 policy.observe(call.name, record)
+                org.ecangi.agent.iaaa.composio.GmailReadSummary.finish(record, observations, provider, question, deviceTime.zone, round, envelopeMode)?.let { return it }
                 if (call.name == "screen_tap" && ScreenTap.isUnverified(record.output)) tapOutcomeUnknown = true
                 if (call.name == requireTool && record.success) requiredSucceeded = true
                 if (requireTool == null && envelopeMode && scope != EvidenceScope.SUPPLIED)
@@ -293,7 +294,6 @@ class NativeToolOrchestrator(
         }
     }
 }
-
 /** Sent once when the model labels an answer "research" without having read any page in this request. */
 internal const val RESEARCH_WITHOUT_READING = "Your answer is marked research but nothing was read in this request: it requires research or a chat answer. " +
     "About his LAST message only: if it needs current facts, call web_search and read_web_page for THAT message now; " +

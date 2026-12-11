@@ -9,7 +9,8 @@ data class ToolExecutionRecord(
     val transportSuccess: Boolean = success,
     val actionVerdict: org.ecangi.agent.iaaa.execution.StepVerifier.Verdict? = null,
     val actionReportRendered: Boolean = false,
-    val purpose: String? = null
+    val purpose: String? = null,
+    val localConnectorSummary: String? = null
 )
 
 /** Interpret native receipt fields only. A returned success flag alone is not proof of a user goal. */

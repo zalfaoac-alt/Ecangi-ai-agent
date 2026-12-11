@@ -39,7 +39,7 @@ object ChatTurn {
 
     /** Historical evidence is context only, never a current-request citation. */
     internal fun historyContext(previous: List<ChatMessage>, sourceUrls: Map<String, String>): List<Pair<String, String>> =
-        previous.map { message ->
+        previous.filterNot { it.role == "assistant" && it.localConnectorResult }.map { message ->
             if (message.role != "assistant") message.role to message.content
             else {
                 val date = java.time.Instant.ofEpochMilli(message.timestamp)

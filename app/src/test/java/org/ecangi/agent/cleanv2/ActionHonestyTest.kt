@@ -199,7 +199,7 @@ class ActionHonestyTest {
 
     @Test fun nativeReadNeverRetainsTheGeneralAnswerPresentationAfterCoreRendering() {
         val heading = "من Gmail"
-        val display = heading + "\n" + """{"messages":[]}"""
+        val display = heading + "\nلا رسائل مطابقة."
         val cited = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.CHAT,
             listOf(CitedAnswerVerifier.Segment(heading, CitedAnswerVerifier.Status.PLAIN, emptyList(), null)),
             emptyMap(), emptyMap(), answer = heading)
@@ -214,7 +214,7 @@ class ActionHonestyTest {
         assertNull(rendered.cited)
     }
 
-    @Test fun realChatReplyPreservesProviderPunctuationAndPrivateDataExactly() {
+    @Test fun realChatReplyKeepsSubjectPunctuationWithoutShowingRawReceipt() {
         val data = """{"messages":[{"subject":"Reference [17]   note:deadbeef"}]}"""
         val receipt = rec("composio_execute", true,
             """{"success":true,"toolkit":"gmail","slug":"GMAIL_FETCH_EMAILS","result_type":"completed","read_only":true,"data":$data}""")
@@ -223,7 +223,10 @@ class ActionHonestyTest {
         val native = org.ecangi.agent.iaaa.ExecutionOutcomeGuard.apply(
             unsafe, listOf(receipt), listOf(receipt), "اقرأ بريدي", true)
         val reply = ChatTurn.reply(native, org.ecangi.agent.iaaa.AnswerSourceFlow(), { error(it) }, "اقرأ بريدي")
-        assertEquals("من Gmail\n$data", reply.message.content)
+        assertTrue(reply.message.content.startsWith("من Gmail\n"))
+        assertTrue(reply.message.content.contains("Reference [17] note:deadbeef"))
+        assertFalse(reply.message.content.contains("{"))
+        assertTrue(reply.message.localConnectorResult)
         assertNull(reply.cited)
     }
 }
