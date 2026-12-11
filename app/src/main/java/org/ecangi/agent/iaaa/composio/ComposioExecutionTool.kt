@@ -77,8 +77,6 @@ internal class ComposioExecutionTool(
             val client = runInterruptible(Dispatchers.IO) { clientSource() }
             val review = runInterruptible(Dispatchers.IO) { client.review(slug) }
             app = review.toolkit
-            if (slug == GmailBodySummary.SLUG && ctx[ConnectedTurn]?.selected != null &&
-                (review.toolkit != "gmail" || review.tier != ComposioGate.Tier.READ_ONLY)) return refused("REVIEW_CHANGED")
             if (review.tier == ComposioGate.Tier.HUMAN_ONLY) return refused("OWNER_MUST_COMPLETE")
             val strict = review.tier == ComposioGate.Tier.STRICT
             val accounts = review.accounts.map { it.id }
@@ -92,11 +90,6 @@ internal class ComposioExecutionTool(
                 review.accounts.map { it.id to it.label }, strict, review.tier.canRemember)
                 ?: return refused("DENIED_OR_TIMED_OUT")
             val account = ComposioGate.chooseAccount(accounts, selected?.account) ?: return refused("ACCOUNT_REQUIRED")
-            val mailbox = ctx[ConnectedTurn]
-            val accountScope = ComposioKey.scope(client.grantScope() + ":" + account)
-            if (slug == GmailBodySummary.SLUG && mailbox?.selected?.let {
-                    it.id != args.optString("message_id") || it.accountScope != accountScope
-                } == true) return refused("MAILBOX_CHANGED")
             runInterruptible(Dispatchers.IO) {
                 // Recheck the catalog, live owner key, chosen account and session after any wait for consent.
                 if (clientSource() !== client || (selected != null && client.review(slug) != review))
@@ -122,19 +115,8 @@ internal class ComposioExecutionTool(
                     .put("success", true).put("result_type", result.resultType).put("instant_charge", result.charge)
                     .put("read_only", review.tier == ComposioGate.Tier.READ_ONLY)
                 result.data?.let {
-                    val data = when {
-                        review.toolkit == "gmail" && slug == GmailReadSummary.SLUG &&
-                            review.tier == ComposioGate.Tier.READ_ONLY -> {
-                            mailbox?.latest = GmailReadSummary.references(it, accountScope)
-                            GmailReadSummary.compactData(it)
-                        }
-                        review.toolkit == "gmail" && slug == GmailBodySummary.SLUG &&
-                            review.tier == ComposioGate.Tier.READ_ONLY -> {
-                            mailbox?.body = GmailBodySummary.project(it, args.optString("message_id"))
-                            JSONObject()
-                        }
-                        else -> it
-                    }
+                    val data = if (review.toolkit == "gmail" && slug == GmailReadSummary.SLUG &&
+                        review.tier == ComposioGate.Tier.READ_ONLY) GmailReadSummary.compactData(it) else it
                     val limit = if (data === it) 6_000 else 18_000
                     if (data.toString().length <= limit) receipt.put("data", data)
                     else receipt.put("data_omitted", true)

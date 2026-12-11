@@ -167,7 +167,7 @@ object ActionHonesty {
             val text = record.localConnectorSummary ?: org.ecangi.agent.iaaa.composio.GmailReadSummary.localText(
                 receipt, question, java.time.ZoneId.systemDefault())
             return reply.copy(message = reply.message.copy(content = text, verification = null, rawReply = null,
-                unverifiedLabel = null, localConnectorResult = true, gmailRefs = record.gmailRefs), lines = null, cited = null)
+                unverifiedLabel = null, localConnectorResult = true), lines = null, cited = null)
         }
         // Other providers retain their existing native display path.
         val reads = ExecutionOutcomeGuard.assess(records)

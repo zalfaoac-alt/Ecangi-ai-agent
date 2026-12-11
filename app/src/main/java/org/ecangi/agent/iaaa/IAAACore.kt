@@ -9,7 +9,6 @@ import org.ecangi.agent.iaaa.cite.EvidenceScope
 import org.ecangi.agent.iaaa.screen.ScreenTap
 import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import kotlin.coroutines.coroutineContext
-import org.ecangi.agent.iaaa.composio.ConnectedTurn
 /** New internal protocol. Does not depend on legacy ChatTransport or swarm classes. */
 data class NativeToolCall(val id: String, val name: String, val arguments: String)
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
@@ -92,8 +91,6 @@ class NativeToolOrchestrator(
         messages.put(JSONObject().put("role", "user").put("content", prompt))
         val journal = coroutineContext[LiveExecutionJournal]
         val policy = RunPolicy(prompt)
-        val connected = coroutineContext[ConnectedTurn]?.takeIf { scope != EvidenceScope.SUPPLIED && requireTool == null }
-        connected?.start(provider, messages, question, deviceTime.zone, observations, envelopeMode, journal) { executeOne(it, policy) }?.let { return it }
         val seenCallIds = mutableSetOf<String>()
         val seenReadCalls = mutableSetOf<String>()
         var totalToolCalls = 0
@@ -113,15 +110,13 @@ class NativeToolOrchestrator(
                 }
             val choice = if (requireTool != null && !requiredSucceeded) "required" else "auto"
             val reply = try {
-                ModelTransportRetry.complete(provider, messages, definitions, choice).let {
-                    connected?.retryIfNeeded(provider, messages, definitions, observations, it) ?: it }
+                ModelTransportRetry.complete(provider, messages, definitions, choice)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 if (ProviderErrors.isCredential(e)) throw e
                 return ProviderFailure.answer(prompt, round)
             }
-            if (reply.toolCalls.isEmpty()) connected?.terminal(question, observations, round)?.let { return it }
             if (reply.finishReason == "length") {
                 if (requireTool != null && !requiredSucceeded)
                     throw IllegalStateException("Required tool was not executed: $requireTool")
@@ -151,6 +146,10 @@ class NativeToolOrchestrator(
                         continue
                     }
                     val parsed = AnswerEnvelopeParser.parse(text)
+                    // Owner protocol: no word list decides routing. The model decides whether his LAST message needs
+                    // research; only a structural contradiction is corrected: it labelled the answer "research" without
+                    // having read anything (owner's phone, Dec 11 2026: a forced research round made «كم الساعة الآن؟»
+                    // research the previous topic).
                     if (!researchCorrectionSent && observations.none(ActionPolicy::readAPage) && round < maxRounds &&
                         (parsed as? AnswerEnvelopeParser.Parsed.Ok)?.envelope?.mode == org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Mode.RESEARCH) {
                         researchCorrectionSent = true
@@ -181,6 +180,7 @@ class NativeToolOrchestrator(
                     corrected.put(JSONObject().put("role", "assistant").put("content", text))
                     corrected.put(JSONObject().put("role", "user").put("content",
                         IAAAPrompts.verificationRetry(reason)))
+                    // Corrective retry is exactly one provider call: no tools, no transport retry.
                     val revision = try {
                         provider.complete(corrected, JSONArray(), "none")
                     } catch (e: CancellationException) {

@@ -47,8 +47,7 @@ data class ChatMessage(val role: String, val content: String, val timestamp: Lon
                        /** The file the owner attached to this message (shown as a picture or a file chip). */
                        val attachment: String? = null,
                        /** Files Eagle saved while making this reply, shown as cards inside it (owner's choice, Dec 10 2026). */
-                       val outputs: List<String> = emptyList(), val localConnectorResult: Boolean = false, val achievedLevel: String? = null,
-                       val gmailRefs: List<org.ecangi.agent.iaaa.composio.GmailMessageRef> = emptyList())
+                       val outputs: List<String> = emptyList(), val localConnectorResult: Boolean = false, val achievedLevel: String? = null)
 
 internal fun isUserMessage(message: ChatMessage): Boolean = message.role == "user"
 
