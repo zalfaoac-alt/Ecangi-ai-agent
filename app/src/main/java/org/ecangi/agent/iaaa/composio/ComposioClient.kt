@@ -33,7 +33,8 @@ internal class ComposioClient(
     client: OkHttpClient = OkHttpClient()
 ) {
     data class Hit(val slug: String, val toolkit: String, val description: String, val schema: JSONObject, val connected: Boolean)
-    data class Toolkit(val slug: String, val enabled: Boolean, val noAuth: Boolean, val connected: Boolean)
+    data class Toolkit(val slug: String, val enabled: Boolean, val noAuth: Boolean, val connected: Boolean,
+                       val connectionStatus: String = if (connected) "connected" else "not_connected")
     data class Execution(val resultType: String, val data: JSONObject?, val charge: JSONObject? = null)
     data class Account(val id: String, val label: String)
     data class Reviewed(val session: String, val slug: String, val toolkit: String, val action: String,
@@ -85,14 +86,27 @@ internal class ComposioClient(
         }.take(20).toList()
     }
 
-    @Synchronized fun toolkits(): List<Toolkit> {
-        val items = inSession("toolkits", null, repeatRead = true).optJSONArray("items")
+    @Synchronized fun toolkits(toolkit: String? = null): List<Toolkit> {
+        if (toolkit != null && !id(toolkit)) throw ComposioFailure(ComposioError.PROVIDER)
+        val items = inSession("toolkits", null, repeatRead = true, toolkitFilter = toolkit).optJSONArray("items")
             ?: throw ComposioFailure(ComposioError.PROVIDER)
         return (0 until minOf(items.length(), 250)).mapNotNull { i ->
             val row = items.optJSONObject(i) ?: return@mapNotNull null
             val slug = row.optString("slug").takeIf(::id) ?: return@mapNotNull null
-            Toolkit(slug, row.opt("enabled") == true, row.opt("is_no_auth") == true,
-                row.optJSONObject("connected_account") != null)
+            val enabled = row.opt("enabled") == true
+            val noAuth = row.opt("is_no_auth") == true
+            val account = row.optJSONObject("connected_account")
+            val connection = when {
+                !enabled -> "unavailable"
+                noAuth -> "not_required"
+                account?.opt("is_disabled") == true -> "not_connected"
+                account?.opt("status") == "ACTIVE" -> "connected"
+                account?.opt("status") in setOf("INITIATED", "INITIALIZING") -> "pending"
+                account?.opt("status") in setOf("FAILED", "EXPIRED", "INACTIVE", "REVOKED") -> "not_connected"
+                row.has("connected_account") && row.isNull("connected_account") -> "not_connected"
+                else -> "unknown"
+            }
+            Toolkit(slug, enabled, noAuth, connection == "connected", connection)
         }
     }
 
@@ -203,25 +217,27 @@ internal class ComposioClient(
         return Execution(type, data, charge)
     }
 
-    private fun inSession(path: String, body: JSONObject?, repeatRead: Boolean): JSONObject {
+    private fun inSession(path: String, body: JSONObject?, repeatRead: Boolean, toolkitFilter: String? = null): JSONObject {
         val session = sessions.read()?.takeIf(::id) ?: createSession()
         return try {
-            call(session, path, body)
+            call(session, path, body, toolkitFilter = toolkitFilter)
         } catch (e: ComposioFailure) {
             if (e.code != ComposioError.NOT_FOUND) throw e
             sessions.write(null)
             if (!repeatRead) throw e
-            call(createSession(), path, body)
+            call(createSession(), path, body, toolkitFilter = toolkitFilter)
         }
     }
 
-    private fun call(session: String?, operation: String?, body: JSONObject?, endpoint: HttpUrl? = null): JSONObject {
+    private fun call(session: String?, operation: String?, body: JSONObject?, endpoint: HttpUrl? = null,
+                     toolkitFilter: String? = null): JSONObject {
         val key = credential()
         if (key.isBlank() || key.length > 512 || key.any { it.code !in 33..126 })
             throw ComposioFailure(ComposioError.AUTH)
         val url = endpoint ?: base.newBuilder().apply {
             if (session != null) addPathSegment(session)
             if (operation != null) addPathSegment(operation)
+            if (toolkitFilter != null) addQueryParameter("toolkits", toolkitFilter)
         }.build()
         val builder = Request.Builder().url(url).header("x-api-key", key)
         if (body != null) {

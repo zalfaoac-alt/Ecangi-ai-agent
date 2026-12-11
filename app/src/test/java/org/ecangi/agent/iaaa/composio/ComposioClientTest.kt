@@ -261,4 +261,14 @@ class ComposioClientTest {
         assertEquals("GET", f.calls.single().method)
         assertEquals("/api/v3.1/tool_router/session/trs_current/toolkits", f.calls.single().url.encodedPath)
     }
+    @Test fun statusRequestFiltersByTheExactToolkitAndKeepsTheLinkUrlOutOfTheResponse() {
+        val f = Fake()
+        f.reply(200, """{"items":[{"slug":"gmail","enabled":true,"is_no_auth":false,
+            "connected_account":{"status":"ACTIVE","id":"coup_fixture","redirect_url":"https://internal.example.test/"}}]}""")
+        val row = client(f, Sessions("trs_current")).toolkits("gmail").single()
+        assertEquals("connected", row.connectionStatus)
+        assertEquals("gmail", f.calls.single().url.queryParameter("toolkits"))
+        assertFalse(row.toString().contains("coup_fixture"))
+        assertFalse(row.toString().contains("internal.example.test"))
+    }
 }

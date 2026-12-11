@@ -23,11 +23,13 @@ internal class ComposioModule(
     private val catalog: () -> List<ComposioClient.Toolkit>,
     private val link: (String) -> String,
     private val ownerText: suspend () -> String?,
-    private val execution: NativeTool? = null
+    private val execution: NativeTool? = null,
+    private val toolkitStatus: (String) -> ComposioClient.Toolkit? = { slug -> catalog().singleOrNull { it.slug == slug } }
 ) : AgentModule {
     private constructor(keys: ComposioKey, context: Context) : this(keys::present,
         { query -> keys.client().search(query) }, { keys.client().toolkits() }, { toolkit -> keys.client().link(toolkit) },
-        { coroutineContext[PhoneIntents.Owner]?.text }, ComposioExecutionTool(keys, context))
+        { coroutineContext[PhoneIntents.Owner]?.text }, ComposioExecutionTool(keys, context),
+        { slug -> keys.client().toolkits(slug).singleOrNull { it.slug == slug } })
     constructor(context: Context) : this(ComposioKey(context), context.applicationContext)
 
     override val id = ID
@@ -40,23 +42,37 @@ internal class ComposioModule(
     override fun stop() = clearConnection()
 
     override val tools = listOf(
-        tool("composio_search", "Discover external app tools with a short English search query for the current owner request.", "use_case") { value ->
+        tool("composio_search", "Discover external app tools. Provide the toolkit slug if known to also check actual connection status.",
+            "use_case", withToolkit = true) { value, target ->
             if (value.length !in 2..200 || value.any { it !in ' '..'~' } ||
                 value.none { it in 'a'..'z' || it in 'A'..'Z' }) return@tool denied("INVALID_ARGUMENT")
-            runInterruptible(Dispatchers.IO) { results(discover(value), catalog()) }
+            runInterruptible(Dispatchers.IO) {
+                val known = target?.let(toolkitStatus)
+                if (known?.connected == true) clearConnectionFor(known.slug)
+                val toolkits = if (target == null) catalog() else listOfNotNull(known)
+                results(discover(value), toolkits).apply {
+                    if (target != null) put("toolkit", target).put("connection_status", known?.connectionStatus ?: "unknown")
+                }.toString()
+            }
         },
-        tool("composio_connect", "Prepare a connection link the owner can open in the chat or in Settings.", "toolkit") { value ->
+        tool("composio_connect", "Check current connection status before preparing a link for the owner.", "toolkit") { value, _ ->
             if (!ComposioClient.id(value) || !externalId(value)) return@tool denied("TOOLKIT_UNAVAILABLE")
             if (coroutineContext[ComposioRun]?.reserveLink(value) == false)
                 return@tool linkFailure(value, "LINK_ALREADY_ATTEMPTED")
-            val url = runInterruptible(Dispatchers.IO) {
-                if (catalog().none { it.slug == value && it.enabled && !it.noAuth && !it.connected }) null
-                else link(value)
-            } ?: return@tool linkFailure(value, "TOOLKIT_UNAVAILABLE")
+            val current = runInterruptible(Dispatchers.IO) { toolkitStatus(value) }
+                ?: return@tool linkFailure(value, "TOOLKIT_UNAVAILABLE")
+            if (!current.enabled || current.noAuth) return@tool linkFailure(value, "TOOLKIT_UNAVAILABLE")
+            if (current.connected) {
+                clearConnectionFor(value)
+                return@tool JSONObject().put("success", true).put("toolkit", value)
+                    .put("status", "already_connected").put("connection_status", "connected").toString()
+            }
+            if (current.connectionStatus == "unknown") return@tool linkFailure(value, "LINK_STATE_UNKNOWN")
+            val url = runInterruptible(Dispatchers.IO) { link(value) }
             if (!available) return@tool linkFailure(value, "AUTH")
             setConnection(Connection(value, url, System.nanoTime() + TimeUnit.MINUTES.toNanos(5),
                 coroutineContext[LiveExecutionJournal]))
-            JSONObject().put("success", true).put("toolkit", value)
+            JSONObject().put("success", true).put("toolkit", value).put("connection_status", current.connectionStatus)
                 .put("status", "pending_owner_connection").put("connection_ready_in_settings", true).toString()
         }
     ) + listOfNotNull(execution)
@@ -65,18 +81,26 @@ internal class ComposioModule(
         it.definition.name to if (it.definition.name == ComposioExecutionTool.NAME) ToolPermission.NATIVE_PAYLOAD_APPROVAL else ToolPermission.READ_ONLY
     }
 
-    private fun tool(name: String, description: String, field: String, action: suspend (String) -> String) = object : NativeTool {
+    private fun tool(name: String, description: String, field: String, withToolkit: Boolean = false,
+                     action: suspend (String, String?) -> String) = object : NativeTool {
         override val definition = ToolDefinition(name, description, JSONObject().put("type", "object")
-            .put("properties", JSONObject().put(field, JSONObject().put("type", "string")))
+            .put("properties", JSONObject().put(field, JSONObject().put("type", "string")).apply {
+                if (withToolkit) put("toolkit", JSONObject().put("type", "string"))
+            })
             .put("required", JSONArray().put(field)).put("additionalProperties", false))
         override suspend fun execute(arguments: JSONObject): String {
             if (!available) return denied("AUTH")
             if (coroutineContext[PhoneIntents.UnattendedKey] != null || ownerText().isNullOrBlank())
                 return denied("PERMISSION_DENIED")
-            val value = (arguments.opt(field) as? String)?.trim()?.takeIf { arguments.length() == 1 && it.isNotEmpty() }
+            val target = if (withToolkit && arguments.has("toolkit")) {
+                (arguments.opt("toolkit") as? String)?.trim()?.takeIf { ComposioClient.id(it) && externalId(it) }
+                    ?: return denied("INVALID_ARGUMENT")
+            } else null
+            val value = (arguments.opt(field) as? String)?.trim()
+                ?.takeIf { it.isNotEmpty() && arguments.length() == (if (target == null) 1 else 2) }
                 ?: return denied("INVALID_ARGUMENT")
             return try {
-                action(value)
+                action(value, target)
             } catch (e: ComposioFailure) {
                 if (name == "composio_connect") linkFailure(value, e.code.name, e)
                 else JSONObject(denied(e.code.name)).put("retry_after_seconds", e.retryAfterSeconds).toString()
@@ -88,19 +112,20 @@ internal class ComposioModule(
         }
     }
 
-    private fun results(hits: List<ComposioClient.Hit>, toolkitList: List<ComposioClient.Toolkit>): String {
+    private fun results(hits: List<ComposioClient.Hit>, toolkitList: List<ComposioClient.Toolkit>): JSONObject {
         val toolkits = toolkitList.filter { it.enabled && externalId(it.slug) }.associateBy { it.slug }
         val rows = JSONArray()
         var size = 0
         hits.filter { it.toolkit in toolkits && externalId(it.slug) }
-            .sortedByDescending { it.connected || toolkits[it.toolkit]?.noAuth == true }.forEach { hit ->
+            .sortedByDescending { toolkits[it.toolkit]?.let { state -> state.connected || state.noAuth } == true }.forEach { hit ->
                 val json = JSONObject().put("tool_slug", hit.slug).put("toolkit", hit.toolkit)
                     .put("description", hit.description).put("input_schema", hit.schema)
-                    .put("connected", hit.connected).put("no_auth", toolkits[hit.toolkit]?.noAuth == true)
+                    .put("connected", toolkits[hit.toolkit]?.connected == true)
+                    .put("connection_status", toolkits[hit.toolkit]?.connectionStatus).put("no_auth", toolkits[hit.toolkit]?.noAuth == true)
                 val bytes = json.toString().length + 1
                 if (size + bytes <= 6_500) { rows.put(json); size += bytes }
             }
-        return JSONObject().put("success", true).put("tools", rows).toString()
+        return JSONObject().put("success", true).put("tools", rows)
     }
 
     class Connection(val toolkit: String, val url: String, val expiresAtNanos: Long,
@@ -114,6 +139,9 @@ internal class ComposioModule(
         val connection: StateFlow<Connection?> = pending
         @Synchronized private fun setConnection(value: Connection) { pending.value = value }
         @Synchronized fun clearConnection() { pending.value = null }
+        @Synchronized private fun clearConnectionFor(toolkit: String) {
+            if (pending.value?.toolkit == toolkit) pending.value = null
+        }
         @Synchronized fun takeConnection(expected: Connection): String? {
             if (pending.value != expected) return null
             pending.value = null
@@ -146,6 +174,8 @@ internal class ComposioModule(
                                              "Composio rate-limited the connection request. Wait before asking again.")
                 code == "TOOLKIT_UNAVAILABLE" -> text("لم يعرض Composio التطبيق كخيار متاح للربط. تحقّق من تفعيله أو من وجود حساب مرتبط.",
                                                        "Composio did not list the app as connectable. Check if it is enabled or already connected.")
+                code == "LINK_STATE_UNKNOWN" -> text("لم أتمكن من التحقق من حالة الربط، فلم أطلب رابطاً جديداً.",
+                                                    "I could not verify the connection state, so I did not request a new link.")
                 code == "NOT_FOUND" -> text("لم يجد Composio التطبيق أو جلسة الربط. تحقّق من التطبيق ثم اطلب الربط مجدداً.",
                                             "Composio could not find the app or session. Check the app before asking again.")
                 code == "PERMISSION_DENIED" -> text("اطلب الربط في محادثة مفتوحة وأنت حاضر.",
@@ -156,6 +186,22 @@ internal class ComposioModule(
                              "Composio did not return a usable connection link. Ask to connect again if needed.")
             }
             return text("تعذّر ربط $app$status: $reason", "Could not connect $app$status: $reason")
+        }
+
+        fun statusNotice(output: String, arabic: Boolean): String? {
+            val receipt = try { JSONObject(output) } catch (_: org.json.JSONException) { return null }
+            if (receipt.opt("success") != true || receipt.opt("connection_status") != "connected") return null
+            val slug = receipt.optString("toolkit").takeIf(ComposioClient::id) ?: return null
+            val app = if (slug == "gmail") "Gmail" else slug
+            return when {
+                receipt.optJSONArray("tools")?.length() == 0 -> if (arabic)
+                    "$app مرتبط، لكن بحث كومبوزيو لم يجد أداة مناسبة لهذا الطلب."
+                else "$app is connected, but the Composio search found no suitable tool for this request."
+                receipt.opt("status") == "already_connected" -> if (arabic)
+                    "$app مرتبط بالفعل؛ لا حاجة إلى إعادة الربط."
+                else "$app is already connected; there is no need to reconnect."
+                else -> null
+            }
         }
 
         // Official Composio session meta-tool namespace, not intent classification.

@@ -163,13 +163,20 @@ object ActionHonesty {
 
     private fun connectorReply(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply {
         val links = records.filter { it.name == "composio_connect" }
-        if (links.isEmpty()) return reply
+        val searches = records.filter { it.name == "composio_search" && it.success }
+        if (links.isEmpty() && searches.isEmpty()) return reply
         val ar = java.util.Locale.getDefault().language == "ar" ||
             org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question) == "ar"
-        val notice = links.mapNotNull {
+        val status = searches.mapNotNull {
+            org.ecangi.agent.iaaa.composio.ComposioModule.statusNotice(it.output, ar)
+        }.ifEmpty { links.mapNotNull { org.ecangi.agent.iaaa.composio.ComposioModule.statusNotice(it.output, ar) } }
+        val failures = links.mapNotNull {
             org.ecangi.agent.iaaa.composio.ComposioModule.linkFailureNotice(it.output, ar)
-        }.distinct().joinToString("\n")
-        val usefulFallback = records.any { it.name !in setOf("composio_connect", "composio_search", "think_deeply") && it.success }
+        }
+        if (links.isEmpty() && status.isEmpty()) return reply
+        val notice = (status + failures).distinct().joinToString("\n")
+        val usefulFallback = ExecutionOutcomeGuard.assess(records).isNotEmpty() ||
+            records.any { it.name !in setOf("composio_connect", "composio_search", "think_deeply") && it.success }
         fun prefix(body: String) = listOf(notice, body).filter { it.isNotBlank() }.joinToString("\n\n")
         val cited = reply.cited?.takeIf { it.mode == CitedAnswerVerifier.Mode.RESEARCH && (notice.isBlank() || usefulFallback) }
             ?.let { if (notice.isBlank()) it else it.copy(answer = prefix(it.answer.ifBlank { it.plainText })) }

@@ -243,7 +243,18 @@ internal object ExecutionOutcomeGuard {
             } ?: return@mapNotNull null
             if (reminder != null || o.record.name == "composio_execute") detail else title(o.record.name, lang) + ": " + detail
         }
-        val notDispatched = missing.map { title(it, lang) + ": " + l("لم يُنفَّذ.", "Non exécuté.", "Not done.") }
+        val notDispatched = missing.map { tool ->
+            when {
+                lang == "ar" && tool == "composio_execute" ->
+                    "لم يُنفَّذ إجراء كومبوزيو، إذ لا يوجد له سجلّ تنفيذ في هذه المحاولة."
+                lang == "ar" && tool !in titles ->
+                    "لا أستطيع تسمية الإجراء غير المنفّذ، إذ لا يوجد له سجلّ تنفيذ في هذه المحاولة."
+                else -> title(tool, lang) + ": " + l("لم يُنفَّذ.", "Non exécuté.", "Not done.")
+            }
+        }.distinct()
+        // When there is no matching receipt, report only what the execution log can establish.
+        if (lang == "ar" && outcomes.isEmpty() && missing.none { it in titles })
+            return Report(notDispatched.joinToString("\n") { "⚠️ $it" }, replace = true)
         val retry = if (failedish && !declined && outcomes.none { it.record.name == "composio_execute" })
             listOf(l("اطلبه مرة أخرى إن أردت.", "Redemandez-le si vous voulez.", "Ask again if you want it.")) else emptyList()
         val shown = listOfNotNull(header) + lines + notDispatched + retry
