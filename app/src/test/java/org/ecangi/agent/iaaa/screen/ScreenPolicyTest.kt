@@ -58,6 +58,17 @@ class ScreenPolicyTest {
         assertEquals(listOf(true, false), seen)
     }
 
+    @Test fun ownerStopCannotBeLiftedByAnOrdinaryResumeEvenWithoutAttachedStorage() {
+        ScreenPolicy.stopAll(byOwner = true)
+        try {
+            ScreenPolicy.resume()
+            assertTrue(ScreenPolicy.stopped.get())
+        } finally {
+            ScreenPolicy.resume(byOwner = true)
+        }
+        assertFalse(ScreenPolicy.stopped.get())
+    }
+
     @Test fun stopCancelsTheRunningRequest() = runBlocking {
         val started = CompletableDeferred<Unit>()
         val run = async {

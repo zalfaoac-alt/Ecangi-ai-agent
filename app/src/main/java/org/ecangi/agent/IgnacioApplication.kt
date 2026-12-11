@@ -7,6 +7,7 @@ import org.ecangi.agent.iaaa.deepmemory.VaultInstaller
 class IgnacioApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(this)
         VaultInstaller.install(this)
     }
 }

@@ -26,25 +26,46 @@ object ScreenPolicy {
     private val listeners = CopyOnWriteArrayList<(Boolean) -> Unit>()
 
     @Volatile private var saved: android.content.SharedPreferences? = null
+    private var ownerStopped = false
 
-    /** Stop survives Android closing Eagle: the state is kept on the phone and read back when Eagle starts again. */
-    fun attach(context: android.content.Context) {
+    /** Restore the owner's decision at process start before a screen, worker or receiver starts work. */
+    @Synchronized fun attach(context: android.content.Context) {
         if (saved != null) return
-        saved = context.applicationContext.getSharedPreferences("eagle_stop", android.content.Context.MODE_PRIVATE)
-            .also { if (it.getBoolean("stopped", false)) stopped.set(true) }
+        val prefs = context.applicationContext.getSharedPreferences("eagle_stop", android.content.Context.MODE_PRIVATE)
+        if (prefs.getBoolean("stopped", false)) { ownerStopped = true; stopped.set(true) }
+        saved = prefs
     }
-    private fun keep(value: Boolean) { runCatching { saved?.edit()?.putBoolean("stopped", value)?.apply() } }
+
+    /** An owner decision is not durable until the preference write has completed. */
+    private fun keep(value: Boolean): Boolean {
+        val prefs = saved ?: return true // pure JVM policy tests; Android attaches in Application.onCreate
+        return try {
+            prefs.edit().putBoolean("stopped", value).commit().also {
+                if (!it) android.util.Log.e("EagleStop", "Failed to persist owner Stop decision")
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("EagleStop", "Failed to persist owner Stop decision", e)
+            false
+        }
+    }
 
     fun addStopListener(listener: (Boolean) -> Unit) { listeners += listener }
     fun removeStopListener(listener: (Boolean) -> Unit) { listeners -= listener }
 
     /** The owner's Stop: ends screen control, the running request and the floating microphone at once. */
-    fun stopAll(byOwner: Boolean = false) { stopped.set(true); if (byOwner) keep(true); EnableService.cancelPending(); listeners.forEach { runCatching { it(true) } } }
+    @Synchronized fun stopAll(byOwner: Boolean = false) {
+        stopped.set(true)
+        if (byOwner) { ownerStopped = true; keep(true) }
+        EnableService.cancelPending(); listeners.forEach { runCatching { it(true) } }
+    }
 
-    /** byOwner = his long press on ▶ or «فعّل الخدمة» (EnableService); anything else cannot lift his saved Stop. */
-    fun resume(byOwner: Boolean = false) {
-        if (!byOwner && saved?.getBoolean("stopped", false) == true) return  // only the owner lifts his own Stop
-        stopped.set(false); if (byOwner) keep(false); listeners.forEach { runCatching { it(false) } } }
+    /** A failed durable resume leaves the service stopped; only an owner's decision may lift his Stop. */
+    @Synchronized fun resume(byOwner: Boolean = false) {
+        if (!byOwner && (ownerStopped || saved?.getBoolean("stopped", false) == true)) return
+        if (byOwner && !keep(false)) { ownerStopped = true; stopped.set(true); return }
+        if (byOwner) ownerStopped = false
+        stopped.set(false); listeners.forEach { runCatching { it(false) } }
+    }
 
     /** Runs one request so that the owner's Stop cancels it wherever it is (model call, search, tool). */
     suspend fun <T> stoppable(block: suspend () -> T): T = coroutineScope {
