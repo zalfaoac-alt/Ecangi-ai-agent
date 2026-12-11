@@ -32,21 +32,6 @@ object DeepAnalysis {
 4. Give the summary first, followed by evidence, reasoning and gaps. Separate hypotheses from conclusions.
 5. If the evidence is missing or insufficient, state the gap or ask for the missing material. Stay within the supplied evidence."""
 
-    private val DEEP = Regex("(?i)\\b(analy[sz]e|analysis|assess|evaluate|study|in[- ]depth|deep dive|strategy|" +
-        "should i|recommend|pros and cons|report on|étudie|étude|évalue|stratégie|en profondeur|dois-je|recommand)" +
-        "|(?:ادرس|حلّل|حلل|تحليل|قيّم|دراسة|تقرير|استراتيجية|بعمق|معمّق|أنصح|توصي|إيجابيات وسلبيات)")
-
-    /** External deep research and its independent critic only run on an open evidence scope. */
-    fun isDeep(question: String): Boolean = DEEP.containsMatchIn(question) &&
-        EvidenceScope.resolve(question) != EvidenceScope.SUPPLIED
-
-    /** Closed-evidence analysis retains the method without entering the external engine. */
-    fun systemFor(question: String, base: JSONArray): JSONArray {
-        if (!DEEP.containsMatchIn(question)) return base
-        val method = if (EvidenceScope.resolve(question) == EvidenceScope.SUPPLIED) SUPPLIED_METHOD else METHOD
-        return JSONArray(base.toString()).put(JSONObject().put("role", "system").put("content", method))
-    }
-
     fun needsCritic(answer: String, factualCount: Int): Boolean =
         factualCount >= MIN_FACTUAL || answer.length >= MIN_CHARS
 

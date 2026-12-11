@@ -233,8 +233,12 @@ object ChatTurn {
         val rendered = ActionHonesty.attach(replyRaw(response, sourceFlow, failedText, question, ensureRunning),
             response.toolResults, question)
         val notice = response.researchEvidence?.let(org.ecangi.agent.iaaa.research.DeepResearchGate::notice).orEmpty()
-        return if (notice.isBlank()) rendered else rendered.copy(message = rendered.message.copy(
-            content = notice + rendered.message.content.takeIf { it.isNotBlank() }?.let { "\n\n$it" }.orEmpty()))
+        if (notice.isBlank()) return rendered
+        fun prefix(body: String) = notice + body.takeIf { it.isNotBlank() }?.let { "\n\n$it" }.orEmpty()
+        val cited = rendered.cited?.let { it.copy(answer = prefix(it.answer.ifBlank { it.plainText })) }
+        val message = rendered.message.copy(content = prefix(rendered.message.content),
+            verification = cited?.let(VerificationCodec::encode) ?: rendered.message.verification)
+        return rendered.copy(message = message, cited = cited)
     }
     private fun replyRaw(response: AgentAnswer, sourceFlow: AnswerSourceFlow, failedText: (String) -> String,
                          question: String, ensureRunning: () -> Unit): Reply {

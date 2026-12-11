@@ -82,11 +82,27 @@ class DeepResearchEngine(
             "${it.row.scope} (${it.row.unit}), ${it.base.period} to ${it.row.period}: ${it.percent}% (${it.base.sourceId}, ${it.row.sourceId})"
         } + "\nNever claim the search is complete; the app determines that from execution evidence."
         val messages = JSONArray(system.toString()).put(JSONObject().put("role", "user").put("content", report))
-        val draft = complete(messages) ?: return null
+        val draft = complete(messages) ?: return observedOnly(question, found)
         val kept = EnvelopeReplyGuard.finalize(provider, messages, question, draft)
         val all = synchronized(records) { records.toList() }
         val result = (if (critic) criticRound(messages, question, kept.text, all) else null) ?: kept.text
         return AgentAnswer(result, all, modelCalls.get() + kept.extraRounds)
+    }
+
+    private fun observedOnly(question: String, found: List<Learning>): AgentAnswer {
+        val heading = when (org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)) {
+            "ar" -> "تعذّرت صياغة الخلاصة؛ هذه اقتباسات تحقّقنا من وجودها في الصفحات المقروءة."
+            "fr" -> "La synthèse est indisponible ; voici les citations retrouvées dans les pages lues."
+            else -> "A synthesis was unavailable. These quotes were found in the pages read."
+        }
+        val citations = JSONArray()
+        val quotes = found.distinctBy { it.sourceId to it.quote }.take(8).map { item ->
+            val n = citations.length() + 1
+            citations.put(JSONObject().put("n", n).put("sourceId", item.sourceId).put("quote", item.quote))
+            "«${item.quote}» [$n]"
+        }
+        return AgentAnswer(JSONObject().put("mode", "research").put("answer", (listOf(heading) + quotes).joinToString("\n"))
+            .put("citations", citations).toString(), records.toList(), modelCalls.get())
     }
 
     /** The independent critic reviews the report once; a revision that is worse backed is discarded. */
@@ -107,7 +123,7 @@ class DeepResearchEngine(
     }
 
     private suspend fun research(question: String, direction: String, width: Int, level: Int) {
-        if (width < 1 || level < 1) return
+        if (width < 1 || level < 1 || ids.get() >= maxToolCalls) return
         val known = synchronized(learnings) { learnings.map { it.text } }
         val queries = DeepResearchPrompts.typedQueries(complete(plainMessages(
             DeepResearchPrompts.queries(question, direction, width, known))), width)

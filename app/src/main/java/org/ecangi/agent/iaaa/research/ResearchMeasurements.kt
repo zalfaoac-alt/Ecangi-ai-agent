@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.research
 
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.ecangi.agent.iaaa.ToolExecutionRecord
+import org.ecangi.agent.iaaa.cite.ArithmeticReceipts
 import org.ecangi.agent.iaaa.cite.NumberTokens
 import org.json.JSONArray
 import org.json.JSONObject
@@ -72,11 +73,10 @@ internal object ResearchMeasurements {
     private suspend fun value(dispatch: suspend (JSONObject) -> ToolExecutionRecord?, op: String, a: Double, b: Double): Double? {
         val r = dispatch(JSONObject().put("operation", op).put("a", a).put("b", b)) ?: return null
         if (r.name != "arithmetic") return null
-        val o = DeepResearchGate.receipt(r) ?: return null
-        val result = (o.opt("result") as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: return null
-        val expected = when (op) { "subtract" -> a - b; "divide" -> a / b; else -> a * b }
-        return result.takeIf { o.opt("operation") == op && (o.opt("a") as? Number)?.toDouble() == a &&
-            (o.opt("b") as? Number)?.toDouble() == b && result == expected }
+        if (DeepResearchGate.receipt(r) == null) return null
+        val receipt = ArithmeticReceipts.parse(r.output) ?: return null
+        return receipt.result.toDouble().takeIf { receipt.operation == op &&
+            receipt.a.compareTo(BigDecimal.valueOf(a)) == 0 && receipt.b.compareTo(BigDecimal.valueOf(b)) == 0 }
     }
 
     /** No model response can overwrite the quotes or manufacture a reconciliation after a proven disagreement. */

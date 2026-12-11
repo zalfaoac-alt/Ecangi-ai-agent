@@ -59,7 +59,7 @@ class ResearchMeasurementsTest {
                 }).toString()
                 else -> {
                     report = input
-                    val full = input.contains(counterQuote)
+                    val full = d.counter?.let(input::contains) == true
                     val included = if (full) listOf(a.id to a.facts.last().quote, b.id to b.facts.last().quote,
                         c.id to c.facts.last().quote, d.id to d.counter!!) else listOf(a.id to a.facts.last().quote)
                     JSONObject().put("mode", "research")
@@ -144,5 +144,10 @@ class ResearchMeasurementsTest {
         assertEquals(DeepResearchGate.Status.INSUFFICIENT_EVIDENCE, answer.researchEvidence!!.status)
         val rendered = ChatTurn.reply(answer, AnswerSourceFlow(), { "unexpected failure" }, prompt)
         assertTrue(rendered.message.content.startsWith("بحث محدود"))
+        assertTrue("The rich cited view takes its text from cited.answer, not message.content",
+            rendered.cited?.answer?.startsWith("بحث محدود") == true)
+        assertTrue("The notice must remain visible after reopening history",
+            org.ecangi.agent.iaaa.cite.VerificationCodec.decode(rendered.message.verification)
+                ?.answer?.startsWith("بحث محدود") == true)
     }
 }

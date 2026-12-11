@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.cite
 
-/** Research-by-default lexical gate for factual requests; no network or Android dependencies. */
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Historical baseline kept in JVM tests to preserve the previous routing assertions. Never in the app. */
 internal object ResearchNeed {
     private val direct = Regex("""^(?:hello|hi|hey|bonjour|salut|merci|thanks|مرحبا|مرحباً|السلام عليكم|شكرا|شكراً)[\s!.؟?]*$""")
     private val creative = Regex("""^(?:please\s+)?(?:write|draft|translate|rewrite|summarize|summarise|explain|define|écris(?:-moi)?|rédige|traduis|résume|définis|explique|اكتب|صغ|ترجم|لخص|عرّف|عرف|اشرح)(?:\s|$)""")
@@ -51,3 +54,18 @@ internal object ResearchNeed {
     fun requiresResearch(question: String): Boolean =
         route(question, false, false) in setOf(Route.RESEARCH_STRONG, Route.RESEARCH_WEAK)
 }
+
+private val HISTORICAL_DEEP = Regex("(?i)\\b(analy[sz]e|analysis|assess|evaluate|study|in[- ]depth|deep dive|strategy|" +
+        "should i|recommend|pros and cons|report on|étudie|étude|évalue|stratégie|en profondeur|dois-je|recommand)" +
+        "|(?:ادرس|حلّل|حلل|تحليل|قيّم|دراسة|تقرير|استراتيجية|بعمق|معمّق|أنصح|توصي|إيجابيات وسلبيات)")
+
+/** External deep research and its independent critic only run on an open evidence scope. */
+internal fun DeepAnalysis.isDeep(question: String): Boolean = HISTORICAL_DEEP.containsMatchIn(question) &&
+        EvidenceScope.resolve(question) != EvidenceScope.SUPPLIED
+
+/** Closed-evidence analysis retains the method without entering the external engine. */
+internal fun DeepAnalysis.systemFor(question: String, base: JSONArray): JSONArray {
+        if (!HISTORICAL_DEEP.containsMatchIn(question)) return base
+        val method = if (EvidenceScope.resolve(question) == EvidenceScope.SUPPLIED) DeepAnalysis.SUPPLIED_METHOD else DeepAnalysis.METHOD
+        return JSONArray(base.toString()).put(JSONObject().put("role", "system").put("content", method))
+    }
