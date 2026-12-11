@@ -66,6 +66,14 @@ object Situation {
         }.sortedBy { it.start }
     }
 
+    /** Adds the situation note and his lessons to [system]; any failure leaves [system] unchanged. */
+    suspend fun attach(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory, system: JSONArray): JSONArray {
+        val lessons = runCatching { Lessons.note(memory.recallAll()) }.getOrDefault("")
+        val withSituation = attach(context, system)
+        return if (lessons.isBlank()) withSituation
+            else JSONArray(withSituation.toString()).put(JSONObject().put("role", "system").put("content", lessons))
+    }
+
     /** Adds the situation note to [system]; any failure leaves [system] unchanged. */
     fun attach(context: Context, system: JSONArray): JSONArray = runCatching {
         val now = ZonedDateTime.now(ZoneId.systemDefault())

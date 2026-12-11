@@ -81,6 +81,8 @@ class ChatPromptsTest {
         assertTrue(p.contains("call think_deeply once, first"))
         assertTrue(p.contains("call connect_dots with their names first"))
         assertTrue(p.contains("he is your only user"))
+        assertTrue(p.contains("call learn_lesson with the rule"))
+        assertTrue(p.contains("call think_deeply with research true"))
         assertTrue(p.contains("no saving dates, record names, quotes of his words"))
         assertTrue(p.contains("Records marked unconfirmed or model inference are not his words"))
     }

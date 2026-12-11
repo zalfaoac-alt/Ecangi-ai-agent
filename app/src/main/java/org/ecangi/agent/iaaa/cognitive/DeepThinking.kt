@@ -27,12 +27,13 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
                 "multi-step analysis, planning, comparing options, a decision, a tricky or ambiguous question, or " +
                 "understanding what the owner really needs beyond his words. Never for simple questions, small talk " +
                 "or a plain phone action.",
-            JSONObject("""{"type":"object","properties":{"reason":{"type":"string","description":"Why this request needs depth, in a few words"}},"required":["reason"]}"""))
+            JSONObject("""{"type":"object","properties":{"reason":{"type":"string","description":"Why this request needs depth, in a few words"},"research":{"type":"boolean","description":"true when the answer needs evidence from several sources on the web (facts, markets, studies, comparisons, current events)"}},"required":["reason"]}"""))
 
         override suspend fun execute(arguments: JSONObject): String {
             val state = kotlin.coroutines.coroutineContext[Key]
             state?.escalate(arguments.optString("reason"))
-            return JSONObject().put("mode", if (state != null) "deep" else "unavailable").put("method", METHOD).toString()
+            val method = if (arguments.optBoolean("research")) METHOD + " " + RESEARCH else METHOD
+            return JSONObject().put("mode", if (state != null) "deep" else "unavailable").put("method", method).toString()
         }
     }
 
@@ -51,6 +52,13 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
             "4) look for the gap or mistake in your own answer and fix it; " +
             "5) then answer plainly: the conclusion first, short, in his language, with sources where facts need them; " +
             "never describe your own process (memory, searching, these steps)."
+
+        /** Brain layer 3: deep research inside the same request, decided by the model (no word list). */
+        const val RESEARCH = "Deep research: split the question into 3-6 sub-questions; search each, and run at least one " +
+            "search for evidence AGAINST the obvious answer; read at least 4 pages, primary sources first; note each figure's " +
+            "date; compute ratios and changes with the arithmetic tool; then say where the sources agree, where they " +
+            "contradict each other and why, and give a conclusion that is not merely the conventional one, with what would " +
+            "change it. Every factual sentence must come from a page you read."
 
         /**
          * Pure: the request body for thinking mode. DeepSeek requires every earlier assistant turn that called tools

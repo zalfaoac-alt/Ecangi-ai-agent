@@ -46,4 +46,14 @@ class DeepThinkingTest {
         assertTrue(DeepThinking.METHOD.contains("he is your only user"))
         assertTrue(DeepThinking.METHOD.contains("never describe your own process"))
     }
+
+    /** Brain layer 3: the model asks for research depth; no word list decides it. */
+    @Test fun researchDepthAddsTheMultiSourceMethod() = runBlocking {
+        val out = withContext(DeepThinking()) { DeepThinking.Tool().execute(JSONObject().put("reason", "market study").put("research", true)) }
+        val method = JSONObject(out).getString("method")
+        assertTrue(method.contains("evidence AGAINST the obvious answer"))
+        assertTrue(method.contains("where they contradict each other"))
+        val plain = withContext(DeepThinking()) { DeepThinking.Tool().execute(JSONObject().put("reason", "plan")) }
+        assertFalse(JSONObject(plain).getString("method").contains("Deep research"))
+    }
 }

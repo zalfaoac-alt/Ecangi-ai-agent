@@ -20,7 +20,7 @@ object ApprovalPolicy {
     /** FREE actions that ask first only after outside content was read in the same request. */
     private val FREE_GUARDED = setOf(
         "set_alarm", "set_timer", "remind_at", "schedule_daily", "cancel_schedule", "add_calendar_event",
-        "compose_message", "save_to_file", "create_document", "remember", "project_update",
+        "compose_message", "save_to_file", "create_document", "remember", "learn_lesson", "project_update",
         "task_start", "goal_plan", "photos_move", "photos_copy", "photos_edit", "photos_restore",
         // Typing or tapping in another app after a web page or document was read: a page can never order it.
         "screen_tap", "screen_type"
