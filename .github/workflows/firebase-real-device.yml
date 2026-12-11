@@ -63,4 +63,5 @@ jobs:
             --timeout 20m --num-flaky-test-attempts 0 --results-history-name eagle-real-device 2>&1 | tee testlab.txt
       - name: Result link
         if: always()
-        run: grep -Eo 'https://console.firebase.google.com[^ ]+' testlab.txt | head -1 | sed 's/^/Test Lab: /' | tee -a "$GITHUB_STEP_SUMMARY" || true
+        run: |
+          grep -Eo 'https://console.firebase.google.com[^ ]+' testlab.txt | head -1 | sed 's/^/Test Lab - /' | tee -a "$GITHUB_STEP_SUMMARY" || true
