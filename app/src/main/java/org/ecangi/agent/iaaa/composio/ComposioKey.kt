@@ -35,6 +35,7 @@ internal class ComposioKey(context: Context) {
                 org.ecangi.agent.iaaa.modules.ModuleRegistry.activeOrNull()
         ) {
             ComposioModule.clearConnection()
+            ComposioSituation.forget()
             registry?.refreshDefaultAvailability(ComposioModule.ID)
         }
 

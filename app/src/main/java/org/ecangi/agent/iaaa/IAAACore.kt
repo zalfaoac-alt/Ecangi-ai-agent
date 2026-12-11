@@ -96,8 +96,7 @@ class NativeToolOrchestrator(
         var totalToolCalls = 0
         var tapOutcomeUnknown = false
         var requiredSucceeded = false
-        var researchCorrectionSent = false
-        var memoryCorrectionSent = false
+        val correctionsSent = mutableSetOf<String>()
         var revisionSent = false
         var beforeRevision: String? = null
         for (round in 1..maxRounds) {
@@ -138,25 +137,16 @@ class NativeToolOrchestrator(
                 val text = reply.content?.trim().orEmpty()
                 if (text.isEmpty()) return ProviderFailure.answer(prompt, round, ProviderFailure.Kind.EMPTY)
                 if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {
-                    if (!memoryCorrectionSent && round < maxRounds && ActionPolicy.asksToRemember(question) &&
-                        observations.none { it.name == "remember" }) {
-                        memoryCorrectionSent = true
+                    // Owner protocol: no word list decides routing. Only structural contradictions between the reply and
+                    // this turn's records are corrected, each once (TurnCorrections).
+                    val correction = if (round < maxRounds) TurnCorrections.next(text, question, observations,
+                        activeTools().keys, correctionsSent) else null
+                    if (correction != null) {
                         messages.put(JSONObject().put("role", "assistant").put("content", text))
-                        messages.put(JSONObject().put("role", "user").put("content", "Call remember now with the fact the owner asked you to keep."))
+                        messages.put(JSONObject().put("role", "user").put("content", correction))
                         continue
                     }
                     val parsed = AnswerEnvelopeParser.parse(text)
-                    // Owner protocol: no word list decides routing. The model decides whether his LAST message needs
-                    // research; only a structural contradiction is corrected: it labelled the answer "research" without
-                    // having read anything (owner's phone, Dec 11 2026: a forced research round made «كم الساعة الآن؟»
-                    // research the previous topic).
-                    if (!researchCorrectionSent && observations.none(ActionPolicy::readAPage) && round < maxRounds &&
-                        (parsed as? AnswerEnvelopeParser.Parsed.Ok)?.envelope?.mode == org.ecangi.agent.iaaa.cite.CitedAnswerVerifier.Mode.RESEARCH) {
-                        researchCorrectionSent = true
-                        messages.put(JSONObject().put("role", "assistant").put("content", text))
-                        messages.put(JSONObject().put("role", "user").put("content", RESEARCH_WITHOUT_READING))
-                        continue
-                    }
                     if (!revisionSent && round < maxRounds && parsed is AnswerEnvelopeParser.Parsed.Ok) {
                         val revision = reviewer?.invoke(text, observations.toList())
                         if (revision != null) {

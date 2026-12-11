@@ -1,0 +1,55 @@
+name: Eagle Apps Live (real DeepSeek + real Composio)
+# The owner's own Gmail sentences, against the real model and his real connected Gmail, many times each.
+# Spends a few cents of DeepSeek credit, so it runs only on pushes to live/** branches.
+# The report and logs hold structure only (tools, slugs, pass/fail), never mail content: this repository is public.
+on:
+  push:
+    branches: ['live/**']
+permissions:
+  contents: read
+concurrency:
+  group: eagle-apps-live
+  cancel-in-progress: false
+jobs:
+  live:
+    name: Owner Gmail sentences, real model, real account
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Beirut
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secrets present
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
+        run: |
+          [ -n "$DEEPSEEK_API_KEY" ] || { echo "::error::DEEPSEEK_API_KEY secret is missing"; exit 1; }
+          [ -n "$COMPOSIO_API_KEY" ] || { echo "::error::COMPOSIO_API_KEY secret is missing"; exit 1; }
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Set Android SDK path
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Run the live app exam
+        env:
+          EAGLE_APPS_LIVE: '1'
+          EAGLE_APPS_RUNS: '10'
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
+        run: gradle --no-daemon :app:testDebugUnitTest --tests 'org.ecangi.agent.exam.AppsLiveExamTest'
+      - name: Summary
+        if: always()
+        run: cat app/build/eagle-apps/report.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - name: Upload structural report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eagle-apps-live-report
+          path: app/build/eagle-apps/report.json
+          if-no-files-found: warn
+          retention-days: 14
