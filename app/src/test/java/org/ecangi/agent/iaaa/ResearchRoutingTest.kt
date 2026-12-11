@@ -67,7 +67,7 @@ class ResearchRoutingTest {
 
     /** Owner's test, Dec 11 2026: an instruction after a research answer is not researched; a short follow-up question is. */
     @Test fun anInstructionAfterResearchIsNotResearched() {
-        org.junit.Assert.assertNotEquals(ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.route("من الآن فصاعداً، عندما أطلب ملخصاً، أعطني ثلاث نقاط فقط", false, true))
-        assertEquals(ResearchNeed.Route.RESEARCH_STRONG, ResearchNeed.route("وكم كان السعر الشهر الماضي؟", false, true))
+        org.junit.Assert.assertNotEquals(org.ecangi.agent.iaaa.cite.ResearchNeed.Route.RESEARCH_STRONG, org.ecangi.agent.iaaa.cite.ResearchNeed.route("من الآن فصاعداً، عندما أطلب ملخصاً، أعطني ثلاث نقاط فقط", false, true))
+        assertEquals(org.ecangi.agent.iaaa.cite.ResearchNeed.Route.RESEARCH_STRONG, org.ecangi.agent.iaaa.cite.ResearchNeed.route("وكم كان السعر الشهر الماضي؟", false, true))
     }
 }
