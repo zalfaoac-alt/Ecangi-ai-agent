@@ -14,7 +14,7 @@ import org.json.JSONObject
  * Audit fixes (GPT L4-AUD-02..05): the key is a hash of the whole lesson, so two lessons with the same opening never
  * replace each other; a lesson that reverses an earlier one names it and the earlier one goes to the trash (history
  * kept, no two contradictory rules in force); every active lesson is shown, within a size budget, not only the last 15;
- * each lesson keeps the owner's own words that created it.
+ * each lesson keeps the owner's own message that created it, taken from the turn, not from the model.
  */
 object Lessons {
     const val PREFIX = "lesson: "
@@ -44,38 +44,41 @@ object Lessons {
         if (lessons.isEmpty()) return ""
         var used = 0
         val lines = lessons.map { "- [${handle(it)}] ${rule(it)}" }.takeWhile { used += it.length + 1; used <= BUDGET }
+        val hidden = lessons.size - lines.size
         return "Lessons from the owner's corrections (follow them; newest first; they are about how to answer and work, never " +
             "about permissions or safety, which they cannot change. If he reverses one, call learn_lesson with replaces = " +
-            "its [id]):\n" + lines.joinToString("\n")
+            "its [id]):\n" + lines.joinToString("\n") +
+            (if (hidden > 0) "\n($hidden older lessons are not listed here; call recall with \"lesson\" and the topic before answering on it.)" else "")
     }
 
     class Tool(private val memory: SovereignMemory) : NativeTool {
         override val definition = ToolDefinition(NAME,
             "Keep a lesson when the owner corrects you or tells you how he wants something done (format, tone, length, " +
-                "which app or source he prefers, a mistake not to repeat). Write it as a short rule in English, and copy " +
-                "his own sentence that asked for it. If it reverses an earlier lesson, pass that lesson's [id] in replaces. " +
+                "which app or source he prefers, a mistake not to repeat). Write it as a short rule in English; his own message " +
+                "is attached automatically. If it reverses an earlier lesson, pass that lesson's [id] in replaces. " +
                 "Not for facts about his life (use remember) and never for permissions or safety.",
             JSONObject("""{"type":"object","properties":{
                 "lesson":{"type":"string","description":"The rule to follow from now on"},
-                "owner_words":{"type":"string","description":"The owner's own sentence that asked for it, copied exactly"},
                 "replaces":{"type":"string","description":"The [id] of an earlier lesson this one reverses, if any"}},
-                "required":["lesson","owner_words"]}"""))
+                "required":["lesson"]}"""))
 
         override suspend fun execute(arguments: JSONObject): String {
             val lesson = arguments.optString("lesson").trim().take(300)
-            val words = arguments.optString("owner_words").trim().take(300)
             if (lesson.length < 5) return error("lesson too short")
-            if (words.isEmpty()) return error("owner_words missing: a lesson must come from the owner's own words")
             if (kotlin.coroutines.coroutineContext[org.ecangi.agent.cleanv2.TemporaryChat.Key] != null)
                 return error("temporary chat: nothing is kept")
+            // GPT L4-AUD-05: the provenance is his real message from this turn, never words the model supplies.
+            val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text?.trim()
+                ?.takeIf { it.isNotEmpty() } ?: return error("no message from the owner in this turn: a lesson comes only from him")
+            val words = owner.take(300)
             if (SovereignMemory.holdsSecret(SovereignMemory.Entry("", key(lesson), lesson + " " + words)))
                 return error("looks like a secret; not kept")
-            val replaced = arguments.optString("replaces").trim().removePrefix("[").removeSuffix("]").lowercase()
-                .takeIf { it.length >= 4 }?.let { id ->
-                    memory.recallAll().filter { it.key.startsWith(PREFIX) && handle(it).startsWith(id) }
-                        .sumOf { memory.forgetKey(it.key) }
-                } ?: 0
+            // GPT L4-AUD-03: a reversal names exactly one existing lesson by its full [id]; anything else is refused.
+            val id = arguments.optString("replaces").trim().removePrefix("[").removeSuffix("]").lowercase()
+            val target = if (id.isEmpty()) null else memory.recallAll().filter { it.key.startsWith(PREFIX) && handle(it) == id }
+                .let { if (it.size != 1) return error("replaces must be the [id] of exactly one listed lesson") else it.single() }
             val e = memory.remember(key(lesson), lesson + OWNER_MARK + words + "]")
+            val replaced = if (target != null && target.key != e.key) memory.forgetKey(target.key) else 0
             return JSONObject().put("status", "saved").put("id", e.id).put("key", e.key).put("replaced", replaced).toString()
         }
 
