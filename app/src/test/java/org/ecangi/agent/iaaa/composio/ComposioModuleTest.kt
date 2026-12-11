@@ -166,4 +166,65 @@ class ComposioModuleTest {
         assertEquals("GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", items.getJSONObject(1).getString("tool_slug"))
         assertTrue(items.toString().length < 6_500)
     }
+
+    @Test fun targetedDiscoveryPreparesOneLocalCardForConfirmedDisconnectedToolkit() = runBlocking {
+        val checked = mutableListOf<String>()
+        val requested = mutableListOf<String>()
+        val app = ComposioClient.Toolkit("gmail", true, false, false, "not_connected")
+        val module = ComposioModule({ true }, {
+            listOf(ComposioClient.Hit("GMAIL_FETCH_EMAILS", "GMAIL", "Read", JSONObject(), false))
+        }, { listOf(app) }, { requested += it; "https://connect.example.test/only-local" }, { "Read Gmail" },
+            toolkitStatus = { checked += it; app.takeIf { row -> row.slug == it } })
+        val search = module.tools.single { it.definition.name == "composio_search" }
+        val connect = module.tools.single { it.definition.name == "composio_connect" }
+        val turn = org.ecangi.agent.iaaa.live.LiveExecutionJournal()
+        try {
+            kotlinx.coroutines.withContext(turn + ComposioRun(org.ecangi.agent.cleanv2.SessionToolApproval())) {
+                val answer = search.execute(JSONObject().put("use_case", "read the inbox").put("toolkit", " GMAIL "))
+                val json = JSONObject(answer)
+                assertEquals("pending_owner_connection", json.getString("status"))
+                assertEquals("gmail", json.getString("toolkit"))
+                assertEquals("GMAIL_FETCH_EMAILS", json.getJSONArray("tools").getJSONObject(0).getString("tool_slug"))
+                assertFalse(answer.contains("https:"))
+                assertTrue(ComposioModule.statusNotice(answer, true)!!.contains("اربط"))
+                val card = checkNotNull(ComposioModule.connection.value)
+                assertTrue(card.belongsTo(turn))
+                assertFalse(card.belongsTo(org.ecangi.agent.iaaa.live.LiveExecutionJournal()))
+                val repeat = JSONObject(connect.execute(JSONObject().put("toolkit", "GmAiL")))
+                assertEquals("LINK_ALREADY_ATTEMPTED", repeat.getJSONObject("error").getString("code"))
+                assertEquals(listOf("gmail"), checked)
+                assertEquals(listOf("gmail"), requested)
+                assertEquals("https://connect.example.test/only-local", ComposioModule.takeConnection(card))
+            }
+        } finally { module.stop() }
+    }
+
+    @Test fun automatedCardNeverPreparesForActiveUnknownPendingMissingOrIrrelevantToolkits() = runBlocking {
+        var links = 0
+        var row: ComposioClient.Toolkit? = null
+        var hits = listOf(ComposioClient.Hit("GMAIL_FETCH_EMAILS", "GMAIL", "Read", JSONObject(), false))
+        val module = ComposioModule({ true }, { hits }, { listOfNotNull(row) },
+            { links++; "https://connect.example.test/" }, { "Read gmail" })
+        val search = module.tools.single { it.definition.name == "composio_search" }
+        val arg = JSONObject().put("use_case", "read inbox").put("toolkit", "gmail")
+        val states = listOf(null,
+            ComposioClient.Toolkit("gmail", true, false, true, "connected"),
+            ComposioClient.Toolkit("gmail", true, false, false, "unknown"),
+            ComposioClient.Toolkit("gmail", true, false, false, "pending"),
+            ComposioClient.Toolkit("gmail", false, false, false, "unavailable"),
+            ComposioClient.Toolkit("gmail", true, true, false, "not_required"))
+        try {
+            for (state in states) {
+                row = state
+                kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.live.LiveExecutionJournal() +
+                    ComposioRun(org.ecangi.agent.cleanv2.SessionToolApproval())) { search.execute(arg) }
+            }
+            row = ComposioClient.Toolkit("gmail", true, false, false)
+            hits = emptyList()
+            kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.live.LiveExecutionJournal() +
+                ComposioRun(org.ecangi.agent.cleanv2.SessionToolApproval())) { search.execute(arg) }
+            assertEquals(0, links)
+            assertNull(ComposioModule.connection.value)
+        } finally { module.stop() }
+    }
 }
