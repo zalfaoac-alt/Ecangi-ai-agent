@@ -289,91 +289,86 @@ def gmail_fetch_diagnostic(client):
     cfg = session.get("config") or {}
     wb = cfg.get("workbench") or {}
     ma = cfg.get("multi_account") or {}
+    print(json.dumps({"create HTTP":response.status_code,"workbench":["enable" in wb,wb.get("enable") is False,wb.get("tool_execution_enabled") is False,wb.get("proxy_execution_enabled") is False],"multi_account":[ma.get("enable") is True,ma.get("require_explicit_selection") is True]}), flush=True)
     if (not response.is_success or not isinstance(sid, str)
             or not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", sid)
             or any(wb.get(k) is not False for k in ("enable", "tool_execution_enabled", "proxy_execution_enabled"))
             or ma.get("enable") is not True or ma.get("require_explicit_selection") is not True):
-        return None
+        return {"preflight":"create_session_flags","HTTP status":response.status_code}
     base = f"/tool_router/session/{sid}"
     response = client.get(f"{base}/toolkits", params={"toolkits": "gmail"})
     if not response.is_success:
-        return None
+        return {"preflight":"toolkits_http","HTTP status":response.status_code}
     rows = [x for x in response.json().get("items", []) if isinstance(x, dict)
             and x.get("slug") == "gmail" and x.get("enabled") is True]
     if len(rows) != 1:
-        return None
+        return {"preflight":"toolkit_row_count","HTTP status":response.status_code}
     linked = rows[0].get("connected_account")
     if not isinstance(linked, dict) or linked.get("status") != "ACTIVE" or linked.get("is_disabled") is True:
-        return None
+        return {"preflight":"toolkit_active","HTTP status":response.status_code}
     response = client.get("/connected_accounts", params={
         "toolkit_slugs": "gmail", "user_ids": "owner", "statuses": "ACTIVE", "limit": "25",
     })
     if not response.is_success:
-        return None
+        return {"preflight":"accounts_http","HTTP status":response.status_code}
     accounts = response.json()
+    def id_kind(value):
+        return next((prefix for prefix in ("coup_", "ca_", "ac_") if isinstance(value, str) and value.startswith(prefix)), "other-or-missing")
+    def account_shape(x):
+        linked_id = linked.get("id")
+        slug = (x.get("toolkit") or {}).get("slug")
+        return {"status_active": x.get("status") == "ACTIVE", "owner_matches": x.get("user_id") == "owner",
+                "disabled_false": x.get("is_disabled") is False, "disabled_key_present": "is_disabled" in x,
+                "gmail_exact": slug == "gmail", "gmail_case_folded": isinstance(slug, str) and slug.lower() == "gmail",
+                "id_format": id_kind(x.get("id")), "catalog_id_matches": linked_id is not None and linked_id == x.get("id")}
+    print(json.dumps({"account_envelope_keys": sorted(k for k in accounts if k in ("data", "items", "next_cursor", "total_pages", "current_page")),
+                      "has_next": bool(accounts.get("next_cursor")),
+                      "linked_id_format": id_kind(linked.get("id")),
+                      "linked_account_id_format": id_kind(linked.get("connected_account_id")),
+                      "items": [account_shape(x) for x in accounts.get("items", []) if isinstance(x, dict)]}), flush=True)
+    tool = client.get("/tools/GMAIL_FETCH_EMAILS", params={"include_pricing": "true"})
+    tool_doc = tool.json() if tool.is_success else {}
+    catalog = client.get("/toolkits/gmail")
+    cat_doc = catalog.json() if catalog.is_success else {}
+    print(json.dumps({"tool_http": tool.status_code, "tool_name_matches": tool_doc.get("slug") == "GMAIL_FETCH_EMAILS",
+                      "toolkit_matches": (tool_doc.get("toolkit") or {}).get("slug") == "gmail",
+                      "has_read_only_tag": "readOnlyHint" in (tool_doc.get("tags") or []),
+                      "has_write_tag": any(tag in (tool_doc.get("tags") or []) for tag in ("createHint","updateHint","destructiveHint")),
+                      "price_field": "price" in tool_doc or "price" in (tool_doc.get("instant") or {}),
+                      "instant_charge_field": "instant_charge" in tool_doc or "instant_charge" in (tool_doc.get("instant") or {}),
+                      "catalog_http": catalog.status_code, "catalog_native": cat_doc.get("type") == "native",
+                      "catalog_api": cat_doc.get("toolkit_type") == "api", "catalog_enabled": cat_doc.get("enabled") is True,
+                      "tool_input_has_max_results": "max_results" in ((tool_doc.get("input_parameters") or {}).get("properties") or {})}), flush=True)
     active = [x.get("id") for x in accounts.get("items", []) if isinstance(x, dict) and
               x.get("user_id") == "owner" and x.get("status") == "ACTIVE" and x.get("is_disabled") is False
               and (x.get("toolkit") or {}).get("slug") == "gmail"]
     if (accounts.get("next_cursor") or len(active) != 1 or not isinstance(active[0], str)
-            or not re.fullmatch(r"ca_[A-Za-z0-9_-]{1,117}", active[0])
-            or linked.get("id") != active[0]):
-        return None
-    meta = client.get("/tools/GMAIL_FETCH_EMAILS", params={"include_pricing": "true"})
-    if not meta.is_success:
-        return None
-    spec = meta.json()
-    tags = set(spec.get("tags") or [])
-    instant = spec.get("instant") or {}
-    if (spec.get("slug") != "GMAIL_FETCH_EMAILS" or (spec.get("toolkit") or {}).get("slug") != "gmail"
-            or "readOnlyHint" not in tags or tags.intersection({"createHint", "updateHint", "destructiveHint"})
-            or any(k in spec or k in instant for k in ("price", "instant_charge"))):
-        return None
-    response = client.post(f"{base}/execute", json={
-        "tool_slug": "GMAIL_FETCH_EMAILS", "arguments": {"max_results": 1}, "account": active[0],
-    })
-    try:
-        body = response.json()
-    except ValueError:
-        body = {}
-    if not isinstance(body, dict):
-        body = {}
-    data = body.get("data")
-    success = body.get("successful")
-    if not isinstance(success, bool) and isinstance(data, dict):
-        success = data.get("successful")
-    kind = body.get("result_type")
-    return {"HTTP status": response.status_code,
-            "successful": success if isinstance(success, bool) else None,
-            "result_type": kind if kind in ("completed", "failed", "blocked", "input_required", "success", "error") else None,
-            "data keys": sorted(k for k in data if re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_]{0,47}", k))
-                         if isinstance(data, dict) else []}
-
-
-def main():
-    # Single authorized diagnostic: do not execute Gmail on reruns or subsequent pushes.
-    if os.environ.get("GITHUB_RUN_ATTEMPT") != "1" or os.environ.get("GITHUB_REF") != "refs/heads/poc/composio":
-        return 2
-    with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
-        if json.load(event).get("before") != "3e4570393e7346e42a27866b7362488a63f27018":
-            return 2
-    key = os.environ.get("COMPOSIO_API_KEY")
-    if not key:
-        return 2
-    try:
-        with httpx.Client(base_url=BASE, headers={"x-api-key": key}, follow_redirects=False, timeout=25) as client:
-            result = gmail_fetch_diagnostic(client)
-    except (httpx.RequestError, ValueError, TypeError, AttributeError):
-        result = None
-    if result is None:
-        print("No sanitized execute response was available; account/session preflight or HTTP transport failed.", flush=True)
-        return 1
-    os.makedirs("poc-out", exist_ok=True)
-    row = json.dumps(result)
-    with open("poc-out/composio-gmail-execute-shape.json", "w", encoding="utf-8") as report:
-        report.write(row + "\n")
-    print(row, flush=True)
-    return 0
-
+            or not re.fullmatch(r"(?:coup_|ca_)[A-Za-z0-9_-]{1,115}", active[0])
+            or (linked.get("id") is not None and linked.get("id") != active[0])):
+        return {"preflight":"account_match","HTTP status":response.status_code}
+    check = client.get(base)
+    check_cfg = check.json().get("config", {}) if check.is_success else {}
+    check_ma = check_cfg.get("multi_account") or {}
+    check_wb = check_cfg.get("workbench") or {}
+    version = tool_doc.get("version")
+    categories = [x.get("slug") for x in (cat_doc.get("meta") or {}).get("categories", []) if isinstance(x, dict)]
+    non_financial = not any(x in {"payments","payment-processing","finance","banking","billing","invoicing",
+        "proposal-invoice-management","accounting","commerce","ecommerce","shopping-checkout","trading",
+        "crypto","cryptocurrency","gambling","betting","securities"} for x in categories)
+    return {"preflight":"all_matched","execute":"not called","review":{
+        "version_valid":isinstance(version,str) and bool(re.fullmatch(r"[A-Za-z0-9_-]{1,120}", version)),
+        "tool_not_deprecated":tool_doc.get("is_deprecated") is not True,
+        "categories_nonempty":bool(categories),"non_financial":non_financial,"config_http":check.status_code,
+        "explicit_account_selection":check_ma.get("enable") is True and check_ma.get("require_explicit_selection") is True,
+        "workbench_disabled":all(check_wb.get(k) is False for k in ("enable","tool_execution_enabled","proxy_execution_enabled"))}}
 
 if __name__ == "__main__":
-    sys.exit(main())
+    key = os.environ.get("COMPOSIO_API_KEY")
+    if not key:
+        sys.exit(2)
+    try:
+        with httpx.Client(base_url=BASE, headers={"x-api-key": key}, follow_redirects=False, timeout=25) as client:
+            print(json.dumps(gmail_fetch_diagnostic(client)), flush=True)
+    except (httpx.RequestError, ValueError, TypeError, AttributeError):
+        print("Metadata preflight failed without calling execute.", flush=True)
+        sys.exit(1)
