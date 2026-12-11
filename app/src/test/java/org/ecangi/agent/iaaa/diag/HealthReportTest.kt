@@ -101,7 +101,7 @@ class HealthReportTest {
     }
 
     @Test fun dormantIncidentsLeaveTheVerdictButStayInTheHistoryAndComeBackOnRecurrence() {   // owner, Dec 11 2026
-        val cases = buildCases()
+        val cases = buildCases().map { it.copy(lastSeen = now) }   // all seen today: only the build rule applies
         // Seen only on an older build: dormant for the verdict on the current build (the P0 "prior" one).
         assertTrue(HealthReport.dormant(cases.first { it.fingerprint == "prior" }, currentBuild, now))
         assertEquals(Overall.ATTENTION, HealthReport.overall(cases, now, now, true, currentBuild))
