@@ -172,4 +172,28 @@ class ActionHonestyTest {
         assertNull(rendered.message.verification)
         assertNull(rendered.cited)
     }
+
+    @Test fun successfulReadShowsOnlyNativeGmailDataAndItsSource() {
+        val unsafe = "الربط لسا ما مكتمل. اضغط ربط Gmail."
+        val reply = ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", unsafe), null, null)
+        val result = rec("composio_execute", true,
+            """{"success":true,"toolkit":"gmail","slug":"GMAIL_FETCH_EMAILS","result_type":"completed","read_only":true,"data":{"messages":[{"subject":"synthetic fixture"}]}}""")
+        val rendered = ActionHonesty.attach(reply, listOf(result), "اقرأ بريدي من Gmail")
+        assertEquals("من Gmail", rendered.message.content.lineSequence().first())
+        assertTrue(rendered.message.content.contains("synthetic fixture"))
+        assertFalse(rendered.message.content.contains(unsafe))
+        assertNull(rendered.message.unverifiedLabel)
+    }
+
+    @Test fun activeGmailWithSearchHitsCannotBecomeAdviceToRelink() {
+        val content = "الربط لسا ما مكتمل. اضغط ربط Gmail."
+        val reply = ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", content), null, null)
+        val result = rec("composio_search", true,
+            """{"success":true,"toolkit":"gmail","connection_status":"connected","tools":[{"tool_slug":"GMAIL_FETCH_EMAILS","toolkit":"gmail","connection_status":"connected"}]}""")
+        val rendered = ActionHonesty.attach(reply, listOf(result), "اقرأ بريدي من Gmail")
+        assertTrue(rendered.message.content.contains("Gmail مرتبط"))
+        assertFalse(rendered.message.content.contains("الربط لسا ما مكتمل"))
+        assertFalse(rendered.message.content.contains("اضغط ربط"))
+        assertNull(rendered.message.unverifiedLabel)
+    }
 }
