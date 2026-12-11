@@ -1,0 +1,51 @@
+package org.ecangi.agent.iaaa
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class TurnCorrectionsTest {
+    private val tools = setOf("composio_search", "composio_execute", "remember", "web_search", "read_web_page")
+    private fun envelope(mode: String = "chat", claimed: String = "", apps: String = "") =
+        """{"mode":"$mode","answer":"x","citations":[],"claimed_actions":[$claimed],"apps":[$apps]}"""
+    private fun rec(name: String) = ToolExecutionRecord("1", name, true, "{}")
+
+    @Test fun aClaimedActionThatWasNeverCalledIsSentBackOnce() {
+        val sent = mutableSetOf<String>()
+        val text = envelope(claimed = "\"composio_execute\"", apps = "\"gmail\"")
+        val first = TurnCorrections.next(text, "ما آخر رسائلي؟", emptyList(), tools, sent)
+        assertEquals(TurnCorrections.claimedNotCalled(listOf("composio_execute")), first)
+        // Then the app rule (still no Composio call), then nothing more: each kind at most once per turn.
+        assertEquals(TurnCorrections.appWithoutTool(listOf("gmail")), TurnCorrections.next(text, "q", emptyList(), tools, sent))
+        assertNull(TurnCorrections.next(text, "q", emptyList(), tools, sent))
+    }
+
+    @Test fun anAppAnswerWithoutAnyComposioCallIsSentBack() {
+        val text = envelope(apps = "\"Gmail\"")
+        val message = TurnCorrections.next(text, "هل وصلتني رسائل من ignace؟", emptyList(), tools, mutableSetOf())
+        assertNotNull(message)
+        assertTrue(message!!.contains("toolkit gmail"))
+    }
+
+    @Test fun nothingIsCorrectedWhenTheToolsReallyRan() {
+        val text = envelope(claimed = "\"composio_execute\"", apps = "\"gmail\"")
+        assertNull(TurnCorrections.next(text, "q", listOf(rec("composio_search"), rec("composio_execute")), tools, mutableSetOf()))
+    }
+
+    @Test fun appsAreIgnoredWhenComposioIsNotOffered() {
+        assertNull(TurnCorrections.next(envelope(apps = "\"gmail\""), "q", emptyList(), setOf("web_search"), mutableSetOf()))
+    }
+
+    @Test fun aClaimForAToolNotOfferedIsLeftToTheNativeReport() {
+        assertNull(TurnCorrections.next(envelope(claimed = "\"dial\""), "q", emptyList(), tools, mutableSetOf()))
+    }
+
+    @Test fun researchWithoutReadingIsStillCorrected() {
+        assertEquals(RESEARCH_WITHOUT_READING, TurnCorrections.next(envelope(mode = "research"), "q", emptyList(), tools, mutableSetOf()))
+    }
+
+    @Test fun appsFieldIsReadSafely() {
+        assertEquals(listOf("gmail", "googlecalendar"), TurnCorrections.apps(envelope(apps = "\"gmail\",\"GoogleCalendar\",\"gmail\",\"bad slug!\",3")))
+        assertEquals(emptyList<String>(), TurnCorrections.apps("not json"))
+        assertEquals(emptyList<String>(), TurnCorrections.apps("""{"mode":"chat","answer":"x"}"""))
+    }
+}

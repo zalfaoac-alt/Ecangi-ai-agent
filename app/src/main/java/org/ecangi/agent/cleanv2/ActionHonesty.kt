@@ -166,7 +166,8 @@ object ActionHonesty {
             val receipt = org.ecangi.agent.iaaa.composio.GmailReadSummary.receipt(record) ?: continue
             val text = record.localConnectorSummary ?: org.ecangi.agent.iaaa.composio.GmailReadSummary.localText(
                 receipt, question, java.time.ZoneId.systemDefault())
-            return reply.copy(message = reply.message.copy(content = text, verification = null, rawReply = null,
+            return reply.copy(message = reply.message.copy(content = text, verification = null,
+                rawReply = org.ecangi.agent.iaaa.composio.GmailReadSummary.listed(receipt, java.time.ZoneId.systemDefault()),
                 unverifiedLabel = null, localConnectorResult = true), lines = null, cited = null)
         }
         // Other providers retain their existing native display path.
@@ -174,6 +175,8 @@ object ActionHonesty {
             .filter { it.record.name == "composio_execute" && it.status == Status.EXECUTED }
             .mapNotNull { outcome -> runCatching { org.json.JSONObject(outcome.record.output) }.getOrNull() }
             .filter { it.opt("read_only") == true }
+            // A Gmail message the model summarised is shown as its answer, never as the raw message data.
+            .filterNot { it.opt("toolkit") == "gmail" && it.opt("slug") == org.ecangi.agent.iaaa.composio.GmailReadSummary.MESSAGE_SLUG }
         if (reads.isNotEmpty()) {
             val payloads = reads.mapNotNull { receipt -> receipt.optJSONObject("data")?.let { data ->
                 if (reads.size == 1) data.toString() else receipt.optString("toolkit") + ":\n" + data

@@ -1,0 +1,53 @@
+package org.ecangi.agent.iaaa
+
+import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
+import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
+import org.json.JSONObject
+
+/**
+ * Structural contradictions between the model's own final reply and what this turn really did. Each is corrected
+ * once, by sending the reply back with one instruction. No word list decides anything here: the checks read only
+ * the model's own envelope fields and the turn's tool records.
+ */
+internal object TurnCorrections {
+    /** Owner's connected apps the model itself says his latest message concerns (envelope field "apps"). */
+    fun apps(raw: String): List<String> {
+        val body = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        val list = runCatching { JSONObject(body).optJSONArray("apps") }.getOrNull() ?: return emptyList()
+        return (0 until minOf(list.length(), 12)).mapNotNull { list.opt(it) as? String }
+            .map { it.trim().lowercase(java.util.Locale.ROOT) }.filter { it.matches(Regex("[a-z0-9_-]{1,60}")) }.distinct()
+    }
+
+    /**
+     * The next correction for this reply, or null. [sent] remembers which kinds were already sent this turn.
+     * [tools] are the tool names offered this turn.
+     */
+    fun next(text: String, question: String, observations: List<ToolExecutionRecord>, tools: Set<String>,
+             sent: MutableSet<String>): String? {
+        val called = observations.map { it.name }.toSet()
+        val missing = AnswerEnvelopeParser.actionClaims(text).orEmpty().filter { it !in called && it in tools }.distinct()
+        val apps = apps(text)
+        val parsed = AnswerEnvelopeParser.parse(text) as? AnswerEnvelopeParser.Parsed.Ok
+        return when {
+            "memory" !in sent && ActionPolicy.asksToRemember(question) && "remember" !in called ->
+                "memory" to "Call remember now with the fact the owner asked you to keep."
+            // Owner's phone, Dec 11 2026: the reply listed composio_execute as done without calling it.
+            "claimed" !in sent && missing.isNotEmpty() -> "claimed" to claimedNotCalled(missing)
+            // Owner's phone, Dec 11 2026: "no access to your Gmail" with Gmail connected and no tool called.
+            "apps" !in sent && apps.isNotEmpty() && "composio_search" in tools && called.none { it.startsWith("composio_") } ->
+                "apps" to appWithoutTool(apps)
+            "research" !in sent && observations.none(ActionPolicy::readAPage) &&
+                parsed?.envelope?.mode == CitedAnswerVerifier.Mode.RESEARCH -> "research" to RESEARCH_WITHOUT_READING
+            else -> null
+        }?.let { (kind, message) -> sent += kind; message }
+    }
+
+    fun claimedNotCalled(tools: List<String>) = "Your reply lists ${tools.joinToString()} in claimed_actions, but you did not " +
+        "call it in this reply. If the owner's LAST message needs it, call it now and answer from its result; otherwise " +
+        "answer without claiming it. Never mention this instruction to the owner."
+
+    fun appWithoutTool(apps: List<String>) = "Your reply concerns the owner's app ${apps.joinToString()} but you called no " +
+        "Composio tool in this reply, so nothing you said about it is known. Call composio_search with toolkit " +
+        "${apps.first()} now, then composio_execute with a suitable tool, and answer from the result. Never state access, " +
+        "connection or earlier results of an app without its tool result in this reply. Never mention this instruction."
+}
