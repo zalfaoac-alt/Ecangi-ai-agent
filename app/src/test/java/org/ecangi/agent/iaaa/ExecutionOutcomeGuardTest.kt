@@ -287,4 +287,25 @@ class ExecutionOutcomeGuardTest {
             listOf(record), listOf(record), "افتح التطبيق", true)
         assertEquals("فتح تطبيق: طلبت فتح التطبيق لكنه لم يظهر على الشاشة.", visible(result))
     }
+    @Test fun missingComposioDispatchNamesTheOperationAndTheMissingEvidenceInOneArabicLine() = runBlocking {
+        val raw = JSONObject(envelope("أُرسل البريد من Gmail."))
+            .put("claimed_actions", JSONArray().put("composio_execute")).toString()
+        val result = NativeToolOrchestrator(Script(emptyList(), raw), emptyList(), emptyMap(),
+            allowModules = false).run("أرسل البريد", envelopeMode = true)
+        assertTrue(result.toolResults.isEmpty())
+        assertEquals("⚠️ لم يُنفَّذ إجراء كومبوزيو، إذ لا يوجد له سجلّ تنفيذ في هذه المحاولة.", visible(result))
+    }
+
+    @Test fun unrecognizedClaimNeverBecomesASpecificActionOrAnInventedCause() = runBlocking {
+        val raw = JSONObject(envelope("رُفضت الموافقة على إرسال البريد."))
+            .put("claimed_actions", JSONArray().put("unknown_tool_fixture")).toString()
+        val result = NativeToolOrchestrator(Script(emptyList(), raw), emptyList(), emptyMap(),
+            allowModules = false).run("أرسل البريد", envelopeMode = true)
+        assertTrue(result.toolResults.isEmpty())
+        val text = visible(result)
+        assertEquals("⚠️ لا أستطيع تسمية الإجراء غير المنفّذ، إذ لا يوجد له سجلّ تنفيذ في هذه المحاولة.", text)
+        assertFalse(text.contains("unknown_tool_fixture"))
+        assertFalse(text.contains("رُفضت"))
+    }
+
 }
