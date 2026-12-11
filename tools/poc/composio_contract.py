@@ -237,13 +237,15 @@ def search_diagnostic(client, key):
         elif body.get("success") is True and body.get("error") is None:
             valid.append((slug, toolkit, schema, row.get("description", "")))
     stages = {}
-    for label, (entries, _) in catalog.items():
-        known = {a["slug"]: a for a in entries if a.get("enabled") is True and ident(a.get("slug"))
+    for label, (entries, _) in list(catalog.items()) + [("normalized_" + k, v) for k, v in catalog.items()]:
+        canonical = (lambda slug: slug.lower()) if label.startswith("normalized_") else (lambda slug: slug)
+        known = {canonical(a["slug"]): a for a in entries if a.get("enabled") is True and ident(a.get("slug"))
                  and not a["slug"].upper().startswith("COMPOSIO_")}
         used = 0
         kept, drops = [], {}
         available = []
         for slug, toolkit, schema, description in valid:
+            toolkit = canonical(toolkit)
             if toolkit not in known:
                 drops[slug] = "toolkit_missing_or_disabled_in_catalog"
             elif slug.upper().startswith("COMPOSIO_"):
