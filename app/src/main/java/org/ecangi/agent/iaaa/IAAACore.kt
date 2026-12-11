@@ -14,7 +14,7 @@ data class NativeToolCall(val id: String, val name: String, val arguments: Strin
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
                      val reasoningContent: String? = null, val finishReason: String? = null)
 data class ToolDefinition(val name: String, val description: String, val parameters: JSONObject)
-data class AgentAnswer(val text: String, val toolResults: List<ToolExecutionRecord>, val modelRounds: Int, val turn: String = "") // turn: C5 B3 verdict scope
+data class AgentAnswer(val text: String, val toolResults: List<ToolExecutionRecord>, val modelRounds: Int, val turn: String = "", val researchEvidence: org.ecangi.agent.iaaa.research.DeepResearchGate.Evidence? = null) // turn: C5 B3 verdict scope
 interface LLMProvider {
     suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn
 }
@@ -42,7 +42,6 @@ class NativeToolOrchestrator(
     private val maxTotalToolCalls: Int = 48,
     private val moduleRegistry: ModuleRegistry? = null,
     private val reviewer: (suspend (String, List<ToolExecutionRecord>) -> String?)? = null,
-    /** W2: true when the answer before the revision round is better backed than the revised one. */
     private val preferOriginal: ((String, String, List<ToolExecutionRecord>) -> Boolean)? = null,
     private val allowModules: Boolean = true,
     private val deviceClock: java.time.Clock? = null
@@ -86,7 +85,6 @@ class NativeToolOrchestrator(
             require(role == "user" || role == "assistant")
             messages.put(JSONObject().put("role", role).put("content", content.take(4000)))
         }
-        // Keep the first system message cacheable; only this late, trusted device context changes each minute.
         val deviceTime = java.time.ZonedDateTime.now(deviceClock ?: java.time.Clock.systemDefaultZone())
             .truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
         messages.put(JSONObject().put("role", "system").put("content", "Current device time: $deviceTime"))
@@ -227,6 +225,11 @@ class NativeToolOrchestrator(
                 policy.observe(call.name, record)
                 if (call.name == "screen_tap" && ScreenTap.isUnverified(record.output)) tapOutcomeUnknown = true
                 if (call.name == requireTool && record.success) requiredSucceeded = true
+                if (requireTool == null && envelopeMode && scope != EvidenceScope.SUPPLIED)
+                    org.ecangi.agent.iaaa.research.DeepResearchEntry.onCall(record, call, provider, activeTools(), question,
+                        maxTotalToolCalls - totalToolCalls) { request ->
+                        executeOne(request, policy).also { journal?.finished(it.id, it.name, it.transportSuccess, it.output); policy.observe(it.name, it) }
+                    }?.let { deep -> observations += deep.toolResults; return deep.copy(modelRounds = deep.modelRounds + round) }
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.id)
                     .put("content", JSONObject().put("success", record.success)
                         .put("output", ReturnedToolResult.modelOutput(record)).toString()))
@@ -271,7 +274,8 @@ class NativeToolOrchestrator(
             RunPolicy.ASK -> observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name, false, it) }; else -> return ToolExecutionRecord(call.id, call.name, false, gate) }
         // After reading private material, a derived address or search query could carry that data out.
         if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name, args)) {
-            observedApproval(call, args, journal)?.let {
+            observedApproval(call, if (call.name == "web_search" && args.length() == 2 && args.opt("purpose") == "counter")
+                JSONObject().put("query", args.opt("query")) else args, journal)?.let {
                 return ToolExecutionRecord(call.id, call.name, false, if (call.name == "read_web_page" && (it == "APPROVAL_REQUIRED_OR_DENIED" || it == "DENIED_BY_OWNER")) ActionPolicy.URL_NOT_ALLOWED else it) }
             if (call.name == "web_search") policy.searchApproved = true   // one «نفّذ» covers this request's searches
         }

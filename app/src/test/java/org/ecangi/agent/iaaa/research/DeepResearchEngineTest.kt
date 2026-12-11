@@ -58,6 +58,7 @@ class DeepResearchEngineTest {
                     """{"learnings":[{"text":"Solar reached 1,081 MW in 2024","sourceId":"$id","quote":"Installed solar capacity reached 1,081 MW at the end of 2024."},
                        {"text":"Invented","sourceId":"$id","quote":"This sentence is not on the page at all."}],"followUps":["Who installed it?"]}"""
                 }
+                last.contains("Current direction") -> """{"queries":[{"query":"solar installers ${calls}","goal":"follow-up"}]}"""
                 else -> """{"queries":[{"query":"lebanon solar capacity","goal":"size"},{"query":"lebanon solar policy","goal":"policy"}]}"""
             })
         }

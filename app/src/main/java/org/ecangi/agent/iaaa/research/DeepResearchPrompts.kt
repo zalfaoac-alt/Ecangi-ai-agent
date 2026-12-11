@@ -26,7 +26,8 @@ object DeepResearchPrompts {
         appendLine("must look for evidence against the obvious answer, and one for the primary or official source.")
         appendLine("It is now ${java.time.Year.now()}: for current facts aim at data from the last two years (add the year")
         appendLine("to some queries); for historical or legal facts look for the original and its effective date.")
-        append("""JSON: {"queries":[{"query":"...","goal":"what this query should establish"}]}""")
+        append("""JSON: {"queries":[{"query":"...","goal":"what this query should establish","purpose":"counter"}]}""")
+        append(" Include purpose: counter only for a query that actually seeks evidence against the initial hypothesis.")
     }
 
     fun extract(question: String, query: String, goal: String, pages: List<DeepResearchEngine.Page>, maxChars: Int): String =
@@ -43,7 +44,12 @@ object DeepResearchPrompts {
             appendLine("uncertainty and who says it (a claim or allegation stays attributed). Say in the text when the page")
             appendLine("only summarises, translates or repeats another source, and give the event or effective date")
             appendLine("when it differs from the publication date.")
-            appendLine("Then up to 3 follow-up questions that would deepen the research.")
+            appendLine("For an original quantitative source, optionally add a measurement object with original=true,")
+            appendLine("scope (metric plus relevant coverage), unit, period, value, all copied verbatim from a single")
+            appendLine("quote with exactly one measured figure. Give originQuote, a verbatim line from that same page")
+            appendLine("that explicitly identifies the declared publisher as the author of these data. Never assign")
+            appendLine("original=true to a secondary report or based only on the domain. Use a separate quote for each")
+            appendLine("period. Then up to 3 follow-up questions that would deepen the research.")
             append("""JSON: {"learnings":[{"text":"...","sourceId":"...","quote":"..."}],"followUps":["..."]}""")
         }
 
@@ -126,13 +132,18 @@ object DeepResearchPrompts {
         return runCatching { JSONObject(text.substring(start, end + 1)) }.getOrNull()
     }
 
-    fun parseQueries(raw: String?, n: Int): List<Pair<String, String>> {
+    data class Query(val text: String, val goal: String, val counter: Boolean)
+
+    fun parseQueries(raw: String?, n: Int): List<Pair<String, String>> =
+        typedQueries(raw, n).map { it.text to it.goal }
+
+    fun typedQueries(raw: String?, n: Int): List<Query> {
         val rows = json(raw)?.optJSONArray("queries") ?: return emptyList()
         return (0 until rows.length()).mapNotNull { i ->
             val o = rows.optJSONObject(i) ?: return@mapNotNull null
             val q = o.optString("query").trim()
-            if (q.length < 2) null else q.take(200) to o.optString("goal").trim()
-        }.distinctBy { it.first.lowercase() }.take(n)
+            if (q.length < 2) null else Query(q.take(200), o.optString("goal").trim(), o.opt("purpose") == "counter")
+        }.distinctBy { it.text.lowercase() }.take(n)
     }
 
     fun parseExtract(raw: String?): Pair<List<DeepResearchEngine.Learning>, List<String>> {
@@ -144,7 +155,7 @@ object DeepResearchPrompts {
             val id = l.optString("sourceId").trim()
             val quote = l.optString("quote").trim()
             if (text.isEmpty() || id.isEmpty() || quote.isEmpty()) null
-            else DeepResearchEngine.Learning(text.take(600), id, "", quote.take(600))
+            else DeepResearchEngine.Learning(text.take(600), id, "", quote.take(600), measurement = l.optJSONObject("measurement"))
         }.take(5)
         val ups = o.optJSONArray("followUps") ?: JSONArray()
         val followUps = (0 until ups.length()).map { ups.optString(it).trim() }.filter { it.isNotEmpty() }.take(3)
