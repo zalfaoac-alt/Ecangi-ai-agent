@@ -20,8 +20,8 @@ class LessonsTest {
         Lessons.Tool(m).execute(JSONObject().put("lesson", "Prefer Gmail for email").put("owner_words", "استعمل جيميل"))
         m.remember("favourite colour", "blue")
         val note = Lessons.note(m.recallAll())
-        assertTrue(note, note.contains("- Answer memory questions in one sentence"))
-        assertTrue(note, note.contains("- Prefer Gmail for email"))
+        assertTrue(note, note.contains("] Answer memory questions in one sentence"))
+        assertTrue(note, note.contains("] Prefer Gmail for email"))
         assertFalse(note, note.contains("blue"))
         assertTrue(note.contains("never about permissions or safety"))
     }
@@ -41,14 +41,16 @@ class LessonsTest {
 
     @Test fun sharedPrefixLessonsNeverOverwrite() = runBlocking {   // GPT L4-F02
         val prefix = "For all professional reports prepared for the owner, "
-        val a = prefix + "use tables for financial comparisons."
+        val a = prefix + "use tables for price comparisons."
         val b = prefix + "include the date of each verified source."
         check(a.take(48) == b.take(48))
         val m = memory()
         learn(m, a, "استعمل جداول"); learn(m, b, "اذكر التاريخ")
         val note = Lessons.note(m.recallAll())
-        assertTrue(note, note.contains("financial comparisons") && note.contains("date of each verified source"))
+        assertTrue(note, note.contains("price comparisons") && note.contains("date of each verified source"))
         assertEquals(2, m.recallAll().size)
+        // Keys never carry digit runs that the memory's secret filter could take for an account number.
+        assertTrue((1..200).all { Lessons.key("Lesson number $it").removePrefix(Lessons.PREFIX).all(Char::isLetter) })
     }
 
     @Test fun newConfirmedLessonSupersedesOppositeRuleAndKeepsHistory() = runBlocking {   // GPT L4-F03, L4-F04

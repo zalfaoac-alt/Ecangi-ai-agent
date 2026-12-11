@@ -27,7 +27,9 @@ object Lessons {
     fun key(lesson: String): String {
         val normal = lesson.trim().replace(Regex("\\s+"), " ").lowercase()
         val digest = java.security.MessageDigest.getInstance("SHA-256").digest(normal.toByteArray())
-        return PREFIX + digest.take(8).joinToString("") { "%02x".format(it) }
+        // Letters only: a run of hex digits can look like an account number to the memory's secret filter.
+        val letters = "abcdefghjkmnpqrs"
+        return PREFIX + digest.take(8).joinToString("") { b -> val v = b.toInt() and 0xff; "${letters[v shr 4]}${letters[v and 15]}" }
     }
 
     /** Pure: the short handle shown to the model, used to name a lesson that a new one reverses. */
