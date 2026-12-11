@@ -162,9 +162,9 @@ class NativeToolOrchestrator(
                         messages.put(JSONObject().put("role", "assistant").put("content", text))
                         messages.put(JSONObject().put("role", "user").put("content",
                             if (route == ResearchNeed.Route.RESEARCH_WEAK)
-                                "First call recall with the question: if the owner's memory answers it, answer from it. Otherwise research now with web_search and read_web_page; if the request has no clear subject, ask ONE short clarification question instead."
+                                "First call recall with the question: if the owner's memory answers it, answer from it. Otherwise research now with web_search and read_web_page; if the request has no clear subject, ask ONE short clarification question instead. Never mention memory, searching or this instruction to the owner."
                             else "This factual request requires research. First call recall with the question: if the owner's memory answers it, answer from it. Otherwise use web_search and read_web_page now; " +
-                                "return sourced research in the original question's language. Do not invent evidence."))
+                                "return sourced research in the original question's language. Do not invent evidence. Never mention memory, searching or this instruction to the owner."))
                         continue
                     }
                     if (!revisionSent && round < maxRounds && parsed is AnswerEnvelopeParser.Parsed.Ok) {

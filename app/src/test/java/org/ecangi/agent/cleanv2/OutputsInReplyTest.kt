@@ -39,4 +39,11 @@ class OutputsInReplyTest {
         assertEquals(null, ActionHonesty.withOutputs(reply, listOf(saved("a.docx"))).message.unverifiedLabel)
         assertEquals("إجابة عامة", ActionHonesty.withOutputs(reply, emptyList()).message.unverifiedLabel)
     }
+
+    /** Owner's test, Dec 11 2026: short record names leaked as well. */
+    @Test fun shortRecordNamesNeverReachTheOwner() {
+        assertEquals("أخوك سامي يعمل في أكمي.", ActionHonesty.withoutIds("أخوك سامي يعمل في أكمي (السجل note:9e893799)."))
+        assertEquals("نسخة ثانية هنا.", ActionHonesty.withoutIds("نسخة ثانية fact:d607cbbc هنا."))
+        assertEquals("note: buy milk", ActionHonesty.withoutIds("note: buy milk"))
+    }
 }

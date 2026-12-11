@@ -38,4 +38,12 @@ class DeepThinkingTest {
         assertEquals("", m.getJSONObject(1).getString("reasoning_content"))
         assertEquals("kept", m.getJSONObject(2).getString("reasoning_content"))
     }
+
+    /** Owner's test, Dec 11 2026: depth drifted to an earlier topic (his brother) instead of his question. */
+    @Test fun theMethodKeepsDepthOnHisLastQuestionAndKnowsItIsPersonal() {
+        assertTrue(DeepThinking.METHOD.contains("Answer the question in his LAST message"))
+        assertTrue(DeepThinking.METHOD.contains("never bring in unrelated memories or old reports"))
+        assertTrue(DeepThinking.METHOD.contains("he is your only user"))
+        assertTrue(DeepThinking.METHOD.contains("never describe your own process"))
+    }
 }

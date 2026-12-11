@@ -80,6 +80,8 @@ class ChatPromptsTest {
         assertTrue(p.contains("never mention its size, bytes, folder or storage location"))
         assertTrue(p.contains("call think_deeply once, first"))
         assertTrue(p.contains("call connect_dots with their names first"))
+        assertTrue(p.contains("he is your only user"))
+        assertTrue(p.contains("no saving dates, record names, quotes of his words"))
         assertTrue(p.contains("Records marked unconfirmed or model inference are not his words"))
     }
 }

@@ -328,4 +328,11 @@ class C3AuthorityTest {
         // Alone, a guess is still shown, as unverified.
         assertEquals(Outcome.UNVERIFIED, DeepMemory.compose("favourite colour", listOf(guess), emptyList(), null, emptyList(), null, ok).first)
     }
+
+    /** Owner's test, Dec 11 2026: his own note answered, yet a model copy of it was offered as an "unconfirmed inference". */
+    @Test fun aModelCopyIsNotOfferedBesideHisOwnNote() {
+        val guess = fact("g2", "brother Sami works at Acme", FactStore.Status.PROVISIONAL, source = "model")
+        val (_, text) = DeepMemory.compose("brother Sami", listOf(guess), listOf("brother: Sami works at Acme"), null, emptyList(), null, ok)
+        assertFalse(text, text.contains("fact:g2"))
+    }
 }

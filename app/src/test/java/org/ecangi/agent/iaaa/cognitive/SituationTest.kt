@@ -26,4 +26,18 @@ class SituationTest {
         assertFalse(note.contains("Projects"))
         assertFalse(note.contains(" at "))
     }
+
+    /** Owner's test, Dec 11 2026: he uses Eagle's reminders, not a calendar; they are his agenda. */
+    @Test fun hisOwnEagleRemindersAreHisAgenda() {
+        val S = org.ecangi.agent.iaaa.schedule.ScheduleStore.Entry
+        val entries = listOf(
+            S("1", false, "2026-12-12T10:00", "Meeting with Sami"),
+            S("2", false, "2026-12-20T10:00", "Too far"),
+            S("3", false, "2026-12-11T08:00", "Already past"),
+            S("4", true, "21:00", "Evening walk"),
+            S("5", false, "2026-12-11T12:00", "Disabled", enabled = false))
+        val up = Situation.upcoming(entries, now)
+        assertTrue(up.map { it.title } == listOf("Evening walk", "Meeting with Sami"))
+        assertTrue(Situation.compose(now, up, emptyList()).contains("Meeting with Sami tomorrow 10:00"))
+    }
 }

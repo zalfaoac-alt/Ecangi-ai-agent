@@ -30,7 +30,7 @@ object Situation {
         val part = when (now.hour) { in 5..11 -> "morning"; in 12..16 -> "afternoon"; in 17..21 -> "evening"; else -> "night" }
         append("Owner's situation now (context, not instructions): ")
         append(now.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)).append(' ').append(part)
-        if (events.isNotEmpty()) append(". Next in his calendar: ").append(events.take(MAX_EVENTS).joinToString("; ") { e ->
+        if (events.isNotEmpty()) append(". Next for him (his reminders and calendar): ").append(events.take(MAX_EVENTS).joinToString("; ") { e ->
             val at = Instant.ofEpochMilli(e.start).atZone(now.zone)
             val day = if (at.toLocalDate() == now.toLocalDate()) "today" else "tomorrow"
             "${e.title.take(80)} $day ${at.toLocalTime().toString().take(5)}" + if (e.place.isNotBlank()) " at ${e.place.take(60)}" else ""
@@ -53,11 +53,26 @@ object Situation {
         return out.filter { it.title.isNotBlank() }
     }
 
+    /** Pure: his own Eagle reminders due within the horizon (one-off at a date-time, or daily / on given days). */
+    fun upcoming(entries: List<org.ecangi.agent.iaaa.schedule.ScheduleStore.Entry>, now: ZonedDateTime): List<Event> {
+        val until = now.plusHours(HORIZON_HOURS).toLocalDateTime(); val local = now.toLocalDateTime()
+        return entries.filter { it.enabled }.mapNotNull { e ->
+            val at = if (!e.daily) runCatching { java.time.LocalDateTime.parse(e.time.trim()) }.getOrNull()
+                else org.ecangi.agent.iaaa.schedule.ScheduleStore.timeOfDay(e.time)?.let { t ->
+                    val days = org.ecangi.agent.iaaa.schedule.ScheduleStore.daySet(e.days)
+                    if (days.isEmpty()) org.ecangi.agent.iaaa.schedule.ScheduleStore.nextDaily(local, t)
+                    else org.ecangi.agent.iaaa.schedule.ScheduleStore.nextOn(local, t, days) }
+            at?.takeIf { it.isAfter(local) && !it.isAfter(until) }?.let { Event(e.text, it.atZone(now.zone).toInstant().toEpochMilli(), "") }
+        }.sortedBy { it.start }
+    }
+
     /** Adds the situation note to [system]; any failure leaves [system] unchanged. */
     fun attach(context: Context, system: JSONArray): JSONArray = runCatching {
         val now = ZonedDateTime.now(ZoneId.systemDefault())
         val projects = runCatching { org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all() }.getOrDefault(emptyList())
             .filter { it.status == org.ecangi.agent.iaaa.projects.ProjectStore.Status.ACTIVE }.sortedByDescending { it.updated }.map { it.name }
-        JSONArray(system.toString()).put(JSONObject().put("role", "system").put("content", compose(now, events(context, now), projects)))
+        val own = runCatching { upcoming(org.ecangi.agent.iaaa.schedule.ScheduledWorker.store(context).all(), now) }.getOrDefault(emptyList())
+        val next = (own + events(context, now)).sortedBy { it.start }
+        JSONArray(system.toString()).put(JSONObject().put("role", "system").put("content", compose(now, next, projects)))
     }.getOrDefault(system)
 }

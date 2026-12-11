@@ -42,12 +42,15 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
         val MODELS = listOf("deepseek-v4-pro", "deepseek-flash")
         const val MAX_TOKENS = 16384
 
-        const val METHOD = "Deep mode is on for this request. Before you answer: " +
+        const val METHOD = "Deep mode is on for this request. You are his personal agent and he is your only user. " +
+            "Answer the question in his LAST message; earlier topics of the conversation are background only. Before you answer: " +
             "1) say to yourself what he really needs, including what he did not say but clearly expects; " +
-            "2) recall what you know about him and his projects and connect it when it matters; " +
+            "2) only if the question concerns him, his people or his projects, connect what you know about them (connect_dots); " +
+            "never bring in unrelated memories or old reports; " +
             "3) consider at least two ways to see the problem, the non-obvious one included, and the consequences of each; " +
             "4) look for the gap or mistake in your own answer and fix it; " +
-            "5) then answer plainly: the conclusion first, short, in his language, with sources where facts need them."
+            "5) then answer plainly: the conclusion first, short, in his language, with sources where facts need them; " +
+            "never describe your own process (memory, searching, these steps)."
 
         /**
          * Pure: the request body for thinking mode. DeepSeek requires every earlier assistant turn that called tools

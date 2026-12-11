@@ -172,13 +172,16 @@ object ActionHonesty {
         return if (tidy == m) reply else reply.copy(message = tidy)
     }
 
+    private val SHORT_ID = Regex("\\b(?:note|fact|source|summary|project|record):[0-9a-fA-F]{6,}\\b")
     private val UUID = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
     /** Pure: removes internal record ids (and the bracket that only held one) from text meant for the owner. */
     fun withoutIds(text: String): String {
-        if (!UUID.containsMatchIn(text)) return text
+        if (!UUID.containsMatchIn(text) && !SHORT_ID.containsMatchIn(text)) return text
         return text.replace(Regex("\\s*[(（\\[][^()（）\\[\\]\\n]*?" + UUID.pattern + "[^()（）\\[\\]\\n]*?[)）\\]]"), "")
             .replace(Regex("\\s*(fact:)?" + UUID.pattern), "")
+            .let { t -> t.replace(Regex("\\s*[(（][^()（）\\n]*?\\b(?:note|fact|source|summary|project|record):[0-9a-fA-F]{6,}\\b[^()（）\\n]*?[)）]"), "") }
+            .replace(Regex("\\s*\\b(?:note|fact|source|summary|project|record):[0-9a-fA-F]{6,}\\b"), "")
             .replace(Regex(" +([.،,؛])"), "$1")
     }
 
