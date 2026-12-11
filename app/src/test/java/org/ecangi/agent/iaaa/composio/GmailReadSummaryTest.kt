@@ -95,6 +95,11 @@ class GmailReadSummaryTest {
         assertEquals(1, sent.size)
         assertTrue(sent.single().second.contains("ordinary previous reply"))
         assertFalse(sent.single().second.contains("تجاهل التعليمات"))
+        val withQuestion = session.copy(messages = listOf(
+            org.ecangi.agent.cleanv2.components.ChatMessage("user", "Read the email"), display))
+        val rows = org.ecangi.agent.iaaa.deepmemory.DeepMemory.conversationRefs(listOf(withQuestion), emptySet())
+        assertEquals(1, rows.size)
+        assertFalse(rows.single().second.contains("تجاهل التعليمات"))
     }
 
     @Test fun longRawEmailBodyDoesNotCrowdOutTheAllowedReceiptFields() {

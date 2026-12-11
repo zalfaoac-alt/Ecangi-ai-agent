@@ -23,6 +23,10 @@ internal object GmailBodySummary {
 
     private fun html(value: String): String = org.jsoup.Jsoup.parse(value).let { doc ->
         doc.select("script,style,template").remove()
+        doc.select("a[href]").forEach { anchor ->
+            val href = anchor.attr("href")
+            if (href.startsWith("https://", true) || href.startsWith("http://", true)) anchor.appendText(" ($href)")
+        }
         doc.text()
     }
 

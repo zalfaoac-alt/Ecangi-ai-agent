@@ -18,4 +18,11 @@ class GmailBodySummaryTest {
         assertTrue(result.getBoolean("truncated"))
         assertEquals(12_000, result.getString("untrusted_body").length)
     }
+    @Test fun htmlLinksAreTextAndScriptsAreNotIncluded() {
+        val raw = JSONObject().put("messageHtml",
+            """<a href="https://example.test">Offer</a><script>doNotRun()</script>""")
+        val output = GmailBodySummary.project(raw, "a1").getString("untrusted_body")
+        assertTrue(output.contains("Offer (https://example.test)"))
+        assertFalse(output.contains("doNotRun"))
+    }
 }
