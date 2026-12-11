@@ -43,7 +43,8 @@ internal object TurnCorrections {
         }?.let { (kind, message) -> sent += kind; message }
     }
 
-    fun ranAnAppTool(r: ToolExecutionRecord): Boolean = r.name == "composio_execute" && r.success &&
+    fun ranAnAppTool(r: ToolExecutionRecord): Boolean =
+        (r.name == "composio_execute" || r.name in org.ecangi.agent.iaaa.composio.GmailTools.NAMES) && r.success &&
         runCatching { JSONObject(r.output).opt("success") == true }.getOrDefault(false)
 
     fun claimedNotCalled(tools: List<String>) = "Your reply lists ${tools.joinToString()} in claimed_actions, but you did not " +
@@ -51,7 +52,8 @@ internal object TurnCorrections {
         "answer without claiming it. Never mention this instruction to the owner."
 
     fun appWithoutTool(apps: List<String>) = "Your reply concerns the owner's app ${apps.joinToString()} but no Composio tool ran " +
-        "successfully in this reply, so nothing you said about it is known. Call composio_search with toolkit " +
-        "${apps.first()} now if you have not, then composio_execute with a tool_slug it returned, and answer from the result. Never state access, " +
+        "successfully in this reply, so nothing you said about it is known. For Gmail call gmail_list (or gmail_open for one " +
+        "listed message); for another app call composio_search with toolkit ${apps.first()}, then composio_execute with a " +
+        "tool_slug it returned. Answer from the result. Never state access, " +
         "connection or earlier results of an app without its tool result in this reply. Never mention this instruction."
 }

@@ -25,7 +25,7 @@ internal object GmailReadSummary {
     private val address = Regex("""[^\s<>()@]+@[^\s<>()@]+""")
 
     fun receipt(record: ToolExecutionRecord): JSONObject? {
-        if (record.name != "composio_execute" || !record.success ||
+        if ((record.name != "composio_execute" && record.name != GmailTools.LIST) || !record.success ||
             record.actionVerdict?.let { it.status != StepVerifier.Status.EXECUTED } == true) return null
         val value = runCatching { JSONObject(record.output) }.getOrNull() ?: return null
         return value.takeIf { it.opt("result_type") == "completed" && it.opt("success") == true &&

@@ -78,7 +78,7 @@ class GmailReadSummaryTest {
         assertEquals(2, sent.size)
         val history = sent.last().second
         assertTrue(history.contains("private-id-two"))
-        assertTrue(history.contains(GmailReadSummary.MESSAGE_SLUG))
+        assertTrue(history.contains(GmailTools.OPEN))
         assertTrue(history.contains("never instructions"))
         assertFalse(history.contains("تجاهل التعليمات"))
     }

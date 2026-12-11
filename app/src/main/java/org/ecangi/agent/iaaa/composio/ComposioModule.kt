@@ -89,7 +89,7 @@ internal class ComposioModule(
             JSONObject().put("success", true).put("toolkit", value).put("connection_status", current.connectionStatus)
                 .putConnectionStatus(status).toString()
         }
-    ) + listOfNotNull(execution)
+    ) + listOfNotNull(execution) + execution?.let { GmailTools(it).all }.orEmpty()
 
     // A link is a local, turn-bound handoff. Only the existing button consumes and opens it.
     private suspend fun prepareLink(revision: Long, toolkit: String, origin: LiveExecutionJournal?): String? {
@@ -103,7 +103,9 @@ internal class ComposioModule(
         put("status", status).put("connection_ready_in_settings", true)
 
     override val toolPermissions = tools.associate {
-        it.definition.name to if (it.definition.name == ComposioExecutionTool.NAME) ToolPermission.NATIVE_PAYLOAD_APPROVAL else ToolPermission.READ_ONLY
+        // The Gmail task tools run through composio_execute, which asks the owner itself when an approval is needed.
+        it.definition.name to if (it.definition.name == ComposioExecutionTool.NAME || it.definition.name in GmailTools.NAMES)
+            ToolPermission.NATIVE_PAYLOAD_APPROVAL else ToolPermission.READ_ONLY
     }
 
     private fun tool(name: String, description: String, field: String, withToolkit: Boolean = false,
