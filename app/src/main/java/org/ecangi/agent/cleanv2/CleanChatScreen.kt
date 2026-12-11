@@ -239,7 +239,10 @@ fun CleanChatScreen() {
                     PhotoWorkspacePanel(tile, approvalDialogOpen = pending != null, asTile = true)
                 } }, footer = {
                     if (busy) Text(androidx.compose.ui.res.stringResource(R.string.chat_thinking), color = MaterialTheme.colorScheme.primary)
-                    else FollowUpChips(followUps) { input = it; followUps = emptyList() }
+                    else {
+                        org.ecangi.agent.cleanv2.components.ComposioConnectCard(liveJournal, inChat = true)
+                        FollowUpChips(followUps) { input = it; followUps = emptyList() }
+                    }
                 }
             ) { msg ->
                 ChatMessageItem(msg, onSpeak = { spoken ->

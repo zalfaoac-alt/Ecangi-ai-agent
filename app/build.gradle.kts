@@ -6,11 +6,18 @@ plugins {
 // Opt-in internal trial. A different application ID keeps the owner's existing install and data intact.
 val eagleTrial = providers.gradleProperty("eagleTrial").map { it == "true" }.orElse(false).get()
 
+val ephemeralTrialSigning = providers.gradleProperty("eagleEphemeralDebugSigning").orNull == "true"
+require(!ephemeralTrialSigning || eagleTrial) { "Ephemeral signing is limited to Eagle Trial" }
+
 android {
     namespace = "org.ecangi.agent"
     compileSdk = 35
     defaultConfig {
-        applicationId = if (eagleTrial) "org.ignacio.aiagent.trial" else "org.ignacio.aiagent"
+        applicationId = when {
+            ephemeralTrialSigning -> "org.ignacio.aiagent.composio.trial"
+            eagleTrial -> "org.ignacio.aiagent.trial"
+            else -> "org.ignacio.aiagent"
+        }
         manifestPlaceholders["eagleDisplayName"] = if (eagleTrial) "Eagle Trial" else "Eagle"
         minSdk = 26
         targetSdk = 34
@@ -24,7 +31,7 @@ android {
         buildConfigField("int", "BUILD_NUMBER", System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.toString() ?: "0")
     }
     // One fixed debug key for every CI build, so each new APK installs over the old one and keeps keys and memory.
-    signingConfigs {
+    if (!ephemeralTrialSigning) signingConfigs {
         getByName("debug") {
             storeFile = file("eagle-debug.keystore")
             storePassword = "android"

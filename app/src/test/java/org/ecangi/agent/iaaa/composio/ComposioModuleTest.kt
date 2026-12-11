@@ -28,18 +28,20 @@ class ComposioModuleTest {
             assertNull(org.ecangi.agent.iaaa.execution.ExecutionPolicy.levelOf(tool))
         }
     }
-    @Test fun ownerTextBoundaryAndCatalogRejectUnknownToolkits() = runBlocking {
+    @Test fun missingOwnerAndCatalogRejectUnknownToolkits() = runBlocking {
         var requests = 0
+        var owner: String? = null
         val m = ComposioModule({ true }, {
             requests++
             listOf(ComposioClient.Hit("DOC_FIND", "docs", "Find", JSONObject(), true),
                 ComposioClient.Hit("HELPER", "internal", "Helper", JSONObject(), false),
                 ComposioClient.Hit("COMPOSIO_REMOTE_BASH_TOOL", "docs", "Helper", JSONObject(), true))
-        }, { listOf(ComposioClient.Toolkit("docs", true, false, true)) }, { "" }, { "Please find a document" })
+        }, { listOf(ComposioClient.Toolkit("docs", true, false, true)) }, { "" }, { owner })
         val tool = m.tools.first()
         val denied = JSONObject(tool.execute(JSONObject().put("use_case", "unseen private data")))
         assertFalse(denied.getBoolean("success"))
         assertEquals(0, requests)
+        owner = "Please find a document"
         val result = JSONObject(tool.execute(JSONObject().put("use_case", "find a document")))
         assertEquals(1, result.getJSONArray("tools").length())
         assertEquals("DOC_FIND", result.getJSONArray("tools").getJSONObject(0).getString("tool_slug"))
@@ -69,10 +71,18 @@ class ComposioModuleTest {
         val m = ComposioModule({ true }, { emptyList() },
             { listOf(ComposioClient.Toolkit("docs", true, false, false)) },
             { linkCalls++; "https://connect.example.test/start" }, { "connect docs" })
-        val raw = m.tools.last().execute(JSONObject().put("toolkit", "docs"))
+        val turn = org.ecangi.agent.iaaa.live.LiveExecutionJournal()
+        val raw = kotlinx.coroutines.withContext(turn) {
+            m.tools.last().execute(JSONObject().put("toolkit", "docs"))
+        }
         assertEquals(1, linkCalls)
         assertFalse(raw.contains("https:"))
-        assertEquals("https://connect.example.test/start", ComposioModule.connection.value?.url)
+        val pending = checkNotNull(ComposioModule.connection.value)
+        assertTrue(pending.belongsTo(turn))
+        assertFalse(pending.belongsTo(org.ecangi.agent.iaaa.live.LiveExecutionJournal()))
+        assertFalse(pending.belongsTo(null))
+        assertEquals("https://connect.example.test/start", ComposioModule.takeConnection(pending))
+        assertNull(ComposioModule.takeConnection(pending))
         m.stop()
         assertNull(ComposioModule.connection.value)
     }

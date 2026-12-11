@@ -1,13 +1,12 @@
 name: Ignacio Minimal Core APK
 on:
   push:
-    branches: [recovery/minimal-core, "phase**", "!phase-dot-composio"]
+    branches: [recovery/minimal-core, "phase**"]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   test-and-build:
-    if: github.ref_name != 'phase-dot-composio'
     name: Test and build minimal APK
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -46,7 +45,12 @@ jobs:
           { echo "ref=$GITHUB_REF"; git rev-list --max-count=500 HEAD | cut -c1-12; } > app/src/main/assets/eagle-lineage.txt
           wc -l app/src/main/assets/eagle-lineage.txt
       - name: Build minimal APK
-        run: gradle --no-daemon :app:assembleDebug --stacktrace
+        run: |
+          if [[ "$GITHUB_REF_NAME" == phase-dot-composio ]]; then
+            gradle --no-daemon -PeagleTrial=true -PeagleEphemeralDebugSigning=true :app:assembleDebug --stacktrace
+          else
+            gradle --no-daemon :app:assembleDebug --stacktrace
+          fi
       - name: APK SHA-256
         run: |
           sha=$(sha256sum app/build/outputs/apk/debug/app-debug.apk | cut -d' ' -f1)

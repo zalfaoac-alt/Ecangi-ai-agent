@@ -50,6 +50,8 @@ class RunPolicy(prompt: String) {
      * CLAUDE-AUD-01: the approval that used to stop core writes in such runs is kept for them).
      */
     fun gate(name: String, declaredApproval: Boolean, arguments: JSONObject = JSONObject(), unattended: Boolean = false): String? = when {
+        name == "composio_search" && (untrusted || outside || privateData) -> "COMPOSIO_UNTRUSTED_CONTEXT"
+        name == "composio_search" && unattended -> "PERMISSION_DENIED"
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(name) -> org.ecangi.agent.iaaa.governance.ApprovalPolicy.FINANCIAL_DISABLED
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(name) != null ->
             if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name, outside || unattended)) ASK else null

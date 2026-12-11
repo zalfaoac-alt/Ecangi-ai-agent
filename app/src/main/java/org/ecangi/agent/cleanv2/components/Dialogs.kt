@@ -164,21 +164,32 @@ fun ChatSettingsDialog(
                 Text("Search words are sent to Exa when this key is saved.")
                 Spacer(Modifier.height(12.dp))
                 OptionalKeyField("Composio", "Composio key", onSaved = { org.ecangi.agent.iaaa.composio.ComposioModule.clearConnection() })
-                val composioLink by org.ecangi.agent.iaaa.composio.ComposioModule.connection.collectAsState()
-                composioLink?.let { pending ->
-                    TextButton(onClick = {
-                        val url = org.ecangi.agent.iaaa.composio.ComposioModule.takeConnection(pending)
-                        if (url != null) runCatching {
-                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
-                    }) { Text("Connect ${pending.toolkit}") }
-                }
+                ComposioConnectCard()
             }
         },
         confirmButton = { TextButton(onClick = onSave) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
+}
+
+/** Runtime-only action; never carried by a saved chat message or provider result. */
+@Composable
+internal fun ComposioConnectCard(
+    turn: org.ecangi.agent.iaaa.live.LiveExecutionJournal? = null,
+    inChat: Boolean = false
+) {
+    val context = LocalContext.current
+    val link by org.ecangi.agent.iaaa.composio.ComposioModule.connection.collectAsState()
+    val pending = link?.takeIf { !inChat || it.belongsTo(turn) } ?: return
+    OutlinedCard {
+        TextButton(onClick = {
+            val url = org.ecangi.agent.iaaa.composio.ComposioModule.takeConnection(pending)
+            if (url != null) runCatching {
+                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }) { Text("Connect ${pending.toolkit}") }
+    }
 }
 
 /** One optional provider key: shows saved/missing, never the key itself. */

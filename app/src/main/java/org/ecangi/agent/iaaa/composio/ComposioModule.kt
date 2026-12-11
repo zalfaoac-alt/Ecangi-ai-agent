@@ -9,6 +9,7 @@ import kotlinx.coroutines.runInterruptible
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import org.ecangi.agent.iaaa.modules.AgentModule
 import org.ecangi.agent.iaaa.modules.ModuleRisk
 import org.ecangi.agent.iaaa.phone.PhoneIntents
@@ -38,19 +39,20 @@ internal class ComposioModule(
     override fun stop() = clearConnection()
 
     override val tools = listOf(
-        tool("composio_search", "Discover external app tools with an exact phrase from the current owner message.", "use_case") { value ->
-            val own = ownerText().orEmpty()
-            if (value.length !in 2..200 || !own.contains(value)) return@tool denied("OUTSIDE_OWNER_TEXT")
+        tool("composio_search", "Discover external app tools with a short English search query for the current owner request.", "use_case") { value ->
+            if (value.length !in 2..200 || value.any { it !in ' '..'~' } ||
+                value.none { it in 'a'..'z' || it in 'A'..'Z' }) return@tool denied("INVALID_ARGUMENT")
             runInterruptible(Dispatchers.IO) { results(discover(value), catalog()) }
         },
-        tool("composio_connect", "Prepare a connection link which the owner can open in Eagle settings.", "toolkit") { value ->
+        tool("composio_connect", "Prepare a connection link the owner can open in the chat or in Settings.", "toolkit") { value ->
             if (!ComposioClient.id(value) || !externalId(value)) return@tool denied("TOOLKIT_UNAVAILABLE")
             val url = runInterruptible(Dispatchers.IO) {
                 if (catalog().none { it.slug == value && it.enabled && !it.noAuth && !it.connected }) null
                 else link(value)
             } ?: return@tool denied("TOOLKIT_UNAVAILABLE")
             if (!available) return@tool denied("AUTH")
-            setConnection(Connection(value, url, System.nanoTime() + TimeUnit.MINUTES.toNanos(5)))
+            setConnection(Connection(value, url, System.nanoTime() + TimeUnit.MINUTES.toNanos(5),
+                coroutineContext[LiveExecutionJournal]))
             JSONObject().put("success", true).put("toolkit", value)
                 .put("status", "pending_owner_connection").put("connection_ready_in_settings", true).toString()
         }
@@ -64,7 +66,8 @@ internal class ComposioModule(
             .put("required", JSONArray().put(field)).put("additionalProperties", false))
         override suspend fun execute(arguments: JSONObject): String {
             if (!available) return denied("AUTH")
-            if (ownerText().isNullOrBlank()) return denied("PERMISSION_DENIED")
+            if (coroutineContext[PhoneIntents.UnattendedKey] != null || ownerText().isNullOrBlank())
+                return denied("PERMISSION_DENIED")
             val value = (arguments.opt(field) as? String)?.trim()?.takeIf { arguments.length() == 1 && it.isNotEmpty() }
                 ?: return denied("INVALID_ARGUMENT")
             return try {
@@ -94,7 +97,10 @@ internal class ComposioModule(
         return JSONObject().put("success", true).put("tools", rows).toString()
     }
 
-    class Connection(val toolkit: String, val url: String, val expiresAtNanos: Long)
+    class Connection(val toolkit: String, val url: String, val expiresAtNanos: Long,
+                     private val origin: LiveExecutionJournal?) {
+        fun belongsTo(turn: LiveExecutionJournal?) = origin != null && origin === turn
+    }
 
     companion object {
         const val ID = "composio"
