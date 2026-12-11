@@ -179,4 +179,16 @@ class EagleVaultTest {
         assertEquals(1, root.listFiles()!!.count { it.name.startsWith("usage.json.migrated-") })
         assertEquals(1L, UsageLedger(usage).day(LocalDate.parse("2026-11-01"))!!.calls)
     }
+
+    /** Owner's phone, Dec 11 2026: a stored file over 2 MB could not be read back («Row too big to fit into CursorWindow»). */
+    @Test fun largeRecordsAreReadInSlicesThatCoverEveryByteOnce() {
+        assertEquals(emptyList<Pair<Long, Int>>(), EagleVault.slices(0))
+        assertEquals(listOf(1L to 10), EagleVault.slices(10))
+        val big = 5L * 1024 * 1024 + 3
+        val s = EagleVault.slices(big)
+        assertEquals(big, s.sumOf { it.second.toLong() })
+        assertEquals(1L, s.first().first)
+        s.zipWithNext().forEach { (a, b) -> assertEquals(a.first + a.second, b.first) }
+        assertTrue(s.all { it.second <= EagleVault.SLICE })
+    }
 }

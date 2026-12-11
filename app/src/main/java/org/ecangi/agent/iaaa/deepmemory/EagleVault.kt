@@ -9,6 +9,13 @@ import java.io.File
  * is moved to a side table, never deleted. The Android implementation is one SQLite database ([SqliteVault]).
  */
 interface EagleVault {
+    companion object {
+        /** 512 KB slices: far below Android's 2 MB cursor window, whatever else the row holds. */
+        const val SLICE = 512 * 1024
+        /** Pure: 1-based (start, size) slices covering [length] bytes, for SQLite substr(). */
+        fun slices(length: Long): List<Pair<Long, Int>> =
+            (0 until length step SLICE.toLong()).map { from -> (from + 1) to minOf(SLICE.toLong(), length - from).toInt() }
+    }
     class Row(val body: ByteArray, val prev: ByteArray?)
     class Aside(val id: Long, val name: String, val at: Long, val reason: String)
 
@@ -123,10 +130,23 @@ class SqliteVault private constructor(override val root: File, private val db: a
         }
     }
 
-    override fun load(name: String): EagleVault.Row? =
-        db.rawQuery("SELECT body, prev FROM docs WHERE name = ?", arrayOf(name)).use { c ->
-            if (c.moveToFirst()) EagleVault.Row(c.getBlob(0), if (c.isNull(1)) null else c.getBlob(1)) else null
-        }
+    /**
+     * Owner's phone, Dec 11 2026: «Row too big to fit into CursorWindow» once a conversation grew past Android's 2 MB
+     * cursor limit, so the whole stored file became unreadable. Blobs are now read in slices well under that limit.
+     */
+    private fun blob(table: String, column: String, where: String, args: Array<String>): ByteArray? {
+        val length = db.rawQuery("SELECT length($column), $column IS NULL FROM $table WHERE $where", args).use { c ->
+            if (!c.moveToFirst() || c.getInt(1) == 1) null else c.getLong(0) } ?: return null
+        val out = java.io.ByteArrayOutputStream(length.toInt())
+        for ((start, size) in EagleVault.slices(length)) db.rawQuery("SELECT substr($column, $start, $size) FROM $table WHERE $where", args)
+            .use { c -> check(c.moveToFirst()) { "row vanished while reading" }; out.write(c.getBlob(0)) }
+        return out.toByteArray()
+    }
+
+    override fun load(name: String): EagleVault.Row? {
+        val body = blob("docs", "body", "name = ?", arrayOf(name)) ?: return null
+        return EagleVault.Row(body, blob("docs", "prev", "name = ?", arrayOf(name)))
+    }
 
     override fun store(name: String, body: ByteArray) = storeAll(mapOf(name to body))
 
@@ -173,8 +193,7 @@ class SqliteVault private constructor(override val root: File, private val db: a
             buildList { while (c.moveToNext()) add(EagleVault.Aside(c.getLong(0), c.getString(1), c.getLong(2), c.getString(3))) }
         }
 
-    override fun asideBody(id: Long): ByteArray? =
-        db.rawQuery("SELECT body FROM aside WHERE id = ?", arrayOf(id.toString())).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getBlob(0) else null }
+    override fun asideBody(id: Long): ByteArray? = blob("aside", "body", "id = ?", arrayOf(id.toString()))
 
     override fun dropAside(id: Long) = inTransaction { db.delete("aside", "id = ?", arrayOf(id.toString())) }
 
