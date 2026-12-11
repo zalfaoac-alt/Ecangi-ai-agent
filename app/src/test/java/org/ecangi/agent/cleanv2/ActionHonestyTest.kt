@@ -212,4 +212,17 @@ class ActionHonestyTest {
         assertNull(rendered.message.verification)
         assertNull(rendered.cited)
     }
+
+    @Test fun realChatReplyPreservesProviderPunctuationAndPrivateDataExactly() {
+        val data = """{"messages":[{"subject":"Reference [17]   note:deadbeef"}]}"""
+        val receipt = rec("composio_execute", true,
+            """{"success":true,"toolkit":"gmail","slug":"GMAIL_FETCH_EMAILS","result_type":"completed","read_only":true,"data":$data}""")
+        val unsafe = org.ecangi.agent.iaaa.AgentAnswer(
+            """{"mode":"chat","answer":"Reconnect first","citations":[],"claimed_actions":["composio_execute"]}""", listOf(receipt), 1)
+        val native = org.ecangi.agent.iaaa.ExecutionOutcomeGuard.apply(
+            unsafe, listOf(receipt), listOf(receipt), "اقرأ بريدي", true)
+        val reply = ChatTurn.reply(native, org.ecangi.agent.iaaa.AnswerSourceFlow(), { error(it) }, "اقرأ بريدي")
+        assertEquals("من Gmail\n$data", reply.message.content)
+        assertNull(reply.cited)
+    }
 }
