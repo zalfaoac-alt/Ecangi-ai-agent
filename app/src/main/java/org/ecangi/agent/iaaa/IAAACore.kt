@@ -124,7 +124,7 @@ class NativeToolOrchestrator(
                     .put("content", if (envelopeMode) ChatPrompts.truncatedRetry() else IAAAPrompts.truncatedReply()))
                 val revision = try { provider.complete(shorter, JSONArray(), "none") }
                     catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { return ProviderFailure.answer(prompt, round + 1) }
+                    catch (e: Exception) { if (e is ProviderFailure.Unavailable) throw e; return ProviderFailure.answer(prompt, round + 1) }
                 val revised = revision.content?.trim().orEmpty()
                 val safe = if (revision.finishReason == "length" || revision.toolCalls.isNotEmpty() ||
                     revised.isEmpty()) AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER else revised
@@ -185,8 +185,8 @@ class NativeToolOrchestrator(
                         provider.complete(corrected, JSONArray(), "none")
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (_: Exception) {
-                        throw ProviderFailure.Exception()
+                    } catch (e: Exception) {
+                        throw if (e is ProviderFailure.Unavailable) e else ProviderFailure.Exception()
                     }
                     if (revision.finishReason == "length") AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER
                     else if (revision.toolCalls.isNotEmpty()) "" else revision.content?.trim().orEmpty()
@@ -247,7 +247,7 @@ class NativeToolOrchestrator(
         observations: List<ToolExecutionRecord>, rounds: Int): AgentAnswer {
         val kept = try { EnvelopeReplyGuard.finalize(provider, messages, ActionPolicy.userQuestion(prompt), text, failClosed = true) }
             catch (e: CancellationException) { throw e }
-            catch (_: Exception) { return ProviderFailure.answer(prompt, rounds + 1) }
+            catch (e: Exception) { if (e is ProviderFailure.Unavailable) throw e; return ProviderFailure.answer(prompt, rounds + 1) }
         return AgentAnswer(kept.text, observations.toList(), rounds + kept.extraRounds)
     }
     private suspend fun executeOne(call: NativeToolCall, policy: RunPolicy): ToolExecutionRecord {

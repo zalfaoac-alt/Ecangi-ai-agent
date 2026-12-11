@@ -31,7 +31,8 @@ class SpendInterceptor(
     /** Pure: the cost of one reply body; null when the body carries no usage (nothing is recorded then). */
     fun cost(body: String): Cost? = runCatching {
         val json = JSONObject(body)
-        val usage = json.optJSONObject("usage") ?: return null
+        // A reply with no usage block still cost something: recorded as unavailable, never as zero.
+        val usage = json.optJSONObject("usage") ?: return if (json.has("choices")) Cost(null) else null
         Cost(SpendMeter.costMicros(json.optString("model"), clock(), usage.optLong("prompt_tokens"),
             usage.optLong("prompt_cache_hit_tokens"), usage.optLong("completion_tokens")))
     }.getOrNull()

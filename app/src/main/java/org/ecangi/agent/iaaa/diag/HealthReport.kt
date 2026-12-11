@@ -43,13 +43,13 @@ object HealthReport {
     const val DORMANT_MS = 7 * 24 * 3_600_000L
 
     /**
-     * Owner's decision (Dec 11 2026): an open incident not seen on the running build for 7 days, or seen only on older
+     * Owner's decision (Dec 11 2026): an open incident not seen for 7 days (any build), or seen only on older
      * known builds, is dormant: listed in the history, not counted in the verdict. Dormant is never "resolved" - its
      * evidence stays and a recurrence on this build makes it active again. Unknown build identity proves nothing.
      */
     fun dormant(i: Incident, build: String?, now: Long): Boolean =
-        i.open && build != null && knownBuild(build) && build !in i.builds &&
-            (now - i.lastSeen > DORMANT_MS || scopeOf(i, build) == BuildScope.PRIOR)
+        i.open && build != null && knownBuild(build) &&
+            (now - i.lastSeen > DORMANT_MS || (build !in i.builds && scopeOf(i, build) == BuildScope.PRIOR))
 
     fun overall(incidents: List<Incident>, lastCheck: Long?, now: Long, exitCoverage: Boolean, build: String? = null): Overall {
         val open = incidents.filter { it.open && !dormant(it, build, now) }
@@ -102,13 +102,13 @@ object HealthReport {
 
     fun json(incidents: List<Incident>, overall: Overall, build: String, lastCheck: Long?): String = JSONObject()
         .put("build", build).put("overall", overall.name).put("lastCheck", lastCheck)
-        .put("overall_scope", "all_open_incidents")
+        .put("overall_scope", "active_open_incidents_excluding_dormant")
         .put("build_scope_note", "Recorded build identity, not proven origin. Historical process exits are grouped as unknown origin; the observing builds are retained.")
         .put("open_counts", JSONObject().apply {
             openGroups(incidents, build).forEach { (scope, rows) -> put(scope.key, rows.size) }
         })
         .put("incidents", JSONArray().apply { incidents.forEach { i -> put(JSONObject().put("fingerprint", i.fingerprint)
-            .put("build_scope", scopeOf(i, build).key)
+            .put("build_scope", scopeOf(i, build).key).put("dormant", dormant(i, build, System.currentTimeMillis()))
             .put("severity", i.severity.name).put("component", i.component).put("rule", i.rule).put("title", Sanitize.text(i.title))
             .put("status", i.status.name).put("cause", i.cause.name).put("count", i.count).put("firstSeen", i.firstSeen)
             .put("lastSeen", i.lastSeen).put("builds", JSONArray(i.builds)).put("expected", Sanitize.text(i.expected))

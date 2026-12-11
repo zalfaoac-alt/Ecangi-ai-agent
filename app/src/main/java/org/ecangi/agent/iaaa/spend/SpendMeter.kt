@@ -27,7 +27,10 @@ object SpendMeter {
     private val OFF_PEAK = mapOf("flash" to Rates(0.003, 0.15, 0.60), "pro" to Rates(0.022, 0.66, 1.98))
     private val PEAK = mapOf("flash" to Rates(0.006, 0.30, 1.20), "pro" to Rates(0.044, 1.32, 3.96))
 
-    /** Pure: peak = Monday to Friday, 01:00-04:00 and 06:00-10:00 UTC (public holidays in China are not modelled). */
+    /**
+     * Pure: peak = Monday to Friday, 01:00-04:00 and 06:00-10:00 UTC. DeepSeek also treats Chinese public holidays as
+     * off-peak; they are not modelled, so on those few days the meter may overstate (never understate) the cost.
+     */
     fun isPeak(at: Instant): Boolean {
         val utc = at.atZone(ZoneOffset.UTC)
         if (utc.dayOfWeek == DayOfWeek.SATURDAY || utc.dayOfWeek == DayOfWeek.SUNDAY) return false
@@ -35,12 +38,10 @@ object SpendMeter {
     }
 
     /** Pure: the price family of a model name; null when this table does not know it (never guessed as free). */
-    fun family(model: String): String? = model.lowercase().let {
-        when {
-            "pro" in it -> "pro"
-            "flash" in it || it == "deepseek-chat" || it == "deepseek-reasoner" -> "flash"
-            else -> null
-        }
+    fun family(model: String): String? = when (model.trim().lowercase()) {
+        "deepseek-v4-pro" -> "pro"
+        "deepseek-flash", "deepseek-chat", "deepseek-reasoner" -> "flash"
+        else -> null
     }
 
     /** Pure: micro-dollars for one reply; null = unknown model, so the cost is shown as unavailable. */
@@ -55,12 +56,17 @@ object SpendMeter {
     fun reportedMicros(amount: String?, currency: String?): Long? =
         if (currency != "USD") null else amount?.toBigDecimalOrNull()?.movePointRight(6)?.toLong()
 
+    /** Pure: owner's typed budget. Empty = remove the budget; anything not a number >= 0 = invalid (no change). */
+    fun parseBudget(text: String): Pair<Boolean, Double?> = text.trim().let { t ->
+        if (t.isEmpty()) true to null else t.replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }?.let { true to it } ?: (false to null)
+    }
+
     fun usd(micros: Long): String = "$" + String.format(java.util.Locale.ROOT, "%.2f", micros / MICROS)
 
     /** Thrown before a paid call once the owner's budget for [provider] is reached; [text] is shown to him. */
     class BudgetReached(val provider: String, text: String) : org.ecangi.agent.iaaa.ProviderFailure.Unavailable(text)
 
-    data class Status(val day: Long, val month: Long, val unknownToday: Boolean, val budget: Long?) {
+    data class Status(val day: Long, val month: Long, val unknownToday: Boolean, val budget: Long?, val unknownMonth: Boolean = false) {
         val reached: Boolean get() = budget != null && month >= budget
     }
 
@@ -70,7 +76,7 @@ object SpendMeter {
         @Synchronized fun record(provider: String, at: Instant, micros: Long?) {
             val day = at.atZone(zone).toLocalDate()
             val edit = prefs.edit()
-            if (micros == null) edit.putBoolean("$provider:unknown:$day", true)
+            if (micros == null) edit.putBoolean("$provider:unknown:$day", true).putBoolean("$provider:unknown:${month(day)}", true)
             else {
                 edit.putLong("$provider:day:$day", prefs.getLong("$provider:day:$day", 0) + micros)
                 edit.putLong("$provider:month:${month(day)}", prefs.getLong("$provider:month:${month(day)}", 0) + micros)
@@ -81,7 +87,7 @@ object SpendMeter {
         @Synchronized fun status(provider: String, today: LocalDate = LocalDate.now(zone)) = Status(
             prefs.getLong("$provider:day:$today", 0), prefs.getLong("$provider:month:${month(today)}", 0),
             prefs.getBoolean("$provider:unknown:$today", false),
-            prefs.getLong("$provider:budget", -1).takeIf { it >= 0 })
+            prefs.getLong("$provider:budget", -1).takeIf { it >= 0 }, prefs.getBoolean("$provider:unknown:${month(today)}", false))
 
         /** Only the owner calls this (settings); null removes the budget. Saved at once so a restart keeps it. */
         @Synchronized fun setBudget(provider: String, usd: Double?) {

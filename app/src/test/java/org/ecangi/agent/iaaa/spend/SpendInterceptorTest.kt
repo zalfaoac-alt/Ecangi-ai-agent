@@ -69,4 +69,11 @@ class SpendInterceptorTest {
             .intercept(Chain(body.replace("deepseek-flash", "mystery")))
         assertEquals(listOf<Long?>(null), recorded)
     }
+
+    @Test fun aReplyWithoutUsageIsRecordedAsUnavailableNotZero() {   // GPT SPM-04
+        val recorded = mutableListOf<Long?>()
+        SpendInterceptor({ SpendMeter.Status(0, 0, false, null) }, { _, m -> recorded += m }, { "x" }, { at })
+            .intercept(Chain("""{"model":"deepseek-flash","choices":[]}"""))
+        assertEquals(listOf<Long?>(null), recorded)
+    }
 }

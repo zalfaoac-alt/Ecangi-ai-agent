@@ -117,4 +117,12 @@ class HealthReportTest {
         assertTrue(md, md.contains("Prior-only incident (dormant)"))
         assertTrue(md.contains("not counted in the overall verdict"))
     }
+
+    @Test fun anIncidentQuietForSevenDaysIsDormantEvenOnTheCurrentBuild() {   // owner rule, GPT audit
+        val quiet = inc(Severity.P1).copy(builds = listOf(currentBuild), lastSeen = now - HealthReport.DORMANT_MS - 1)
+        assertTrue(HealthReport.dormant(quiet, currentBuild, now) && quiet.open)
+        val recent = quiet.copy(lastSeen = now - 60_000)
+        assertFalse(HealthReport.dormant(recent, currentBuild, now))
+        assertTrue(HealthReport.json(listOf(quiet), Overall.HEALTHY, currentBuild, now).contains("\"dormant\": true"))
+    }
 }

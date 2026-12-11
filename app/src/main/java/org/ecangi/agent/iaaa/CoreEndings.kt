@@ -15,7 +15,7 @@ internal object CoreEndings {
             .put("content", ToolLimitEnding.FINAL_INSTRUCTION))
         val reply = try { provider.complete(finalMessages, JSONArray(), "none") }
             catch (e: CancellationException) { throw e }
-            catch (_: Exception) { null }
+            catch (e: Exception) { if (e is ProviderFailure.Unavailable) throw e; null }
         val text = reply?.content?.trim().orEmpty()
         if (requiredSatisfied && reply != null && reply.finishReason != "length" &&
             reply.toolCalls.isEmpty() && text.isNotEmpty()) {

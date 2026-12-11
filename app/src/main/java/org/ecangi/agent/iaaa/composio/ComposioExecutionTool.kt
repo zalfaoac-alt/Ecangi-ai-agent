@@ -96,7 +96,7 @@ internal class ComposioExecutionTool(
                     return@runInterruptible refused("REVIEW_CHANGED")
                 ctx.ensureActive()
                 // Owner's budget for Composio reached: a tool that may charge is not sent (free reads still run).
-                if (strict && spend?.status(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO)?.reached == true)
+                if (review.showsChargeWarning && spend?.status(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO)?.reached == true)
                     return@runInterruptible refused("BUDGET_REACHED")
                 if (stopped() || !turn.reserve(slug, args))
                     return@runInterruptible refused("STOPPED_OR_REPEAT")
@@ -135,6 +135,8 @@ internal class ComposioExecutionTool(
             val status = e.outcome ?: if (dispatched && e.code in setOf(ComposioError.NETWORK, ComposioError.PROVIDER))
                 "OUTCOME_UNKNOWN" else "blocked"
             if (status == "OUTCOME_UNKNOWN" || (dispatched && e.charge != null)) turn.markUnresolved()
+            if (dispatched) e.charge?.let { c -> spend?.record(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO, java.time.Instant.now(),
+                org.ecangi.agent.iaaa.spend.SpendMeter.reportedMicros(c.optString("amount", ""), c.optString("currency", ""))) }
             if (audit != null) runInterruptible(Dispatchers.IO) { runCatching {
                 SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", status)
                     .put("instant_charge", e.charge).toString())

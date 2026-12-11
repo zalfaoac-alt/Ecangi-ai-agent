@@ -63,7 +63,7 @@ or
 - The answer sentence may be paraphrased or translated, but every number, date or quantity in a cited sentence must appear in its quotes. Do not state numbers from sources without a marker. Numbers returned by the arithmetic tool may be stated without a quote.
 - Give each quote its own citation number, even when several quotes come from the same page: [1], [2], [3]... Never reuse a number for a different quote. Quotes stay in the page's original language, copied exactly, never translated.
 - Provide one verbatim supporting quote per figure, containing that figure. Each factual table cell must have its own citation marker. In a table, put the marker inside the cell, right after the figure it supports, for example: | Beirut | 2.4 million (2025) [1] |
-- When one sentence or cell combines figures from different sources, cite all of them, for example [1][2].
+- A table cell or a calculation that combines figures from different sources cites all of them, for example [1][2]; prose keeps one claim per sentence.
 - sourceIds from earlier messages are not valid in this request.
 - claimed_actions is required: list the exact tool IDs of every action that you claim was performed in this reply. Use [] if there are none. This list is not evidence of success and never grants approval.
 - The answer field holds the Markdown text; never wrap the whole answer in a code block.

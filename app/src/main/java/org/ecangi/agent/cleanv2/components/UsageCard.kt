@@ -45,7 +45,7 @@ internal fun spendLine(context: android.content.Context, name: String, s: org.ec
     val u = org.ecangi.agent.iaaa.spend.SpendMeter::usd
     val line = s.budget?.let { context.getString(org.ecangi.agent.R.string.spend_line_budget, name, u(s.day), u(s.month), u(it)) }
         ?: context.getString(org.ecangi.agent.R.string.spend_line, name, u(s.day), u(s.month))
-    return if (s.unknownToday) line + " (" + context.getString(org.ecangi.agent.R.string.spend_unavailable) + ")" else line
+    return if (s.unknownToday || s.unknownMonth) line + " (" + context.getString(org.ecangi.agent.R.string.spend_unavailable) + ")" else line
 }
 
 /** The spend meter per paid provider, and the monthly budget only the owner sets (empty = no limit). */
@@ -72,8 +72,8 @@ private fun BudgetRow(store: org.ecangi.agent.iaaa.spend.SpendMeter.Store, id: S
         label = { Text(context.getString(org.ecangi.agent.R.string.spend_budget_hint, name)) })
     TextButton(onClick = {
         scope.launch {
-            status = withContext(Dispatchers.IO) { store.setBudget(id, draft.trim().toDoubleOrNull()); store.status(id) }
-            draft = ""
+            val (valid, usd) = org.ecangi.agent.iaaa.spend.SpendMeter.parseBudget(draft)
+            if (valid) { status = withContext(Dispatchers.IO) { store.setBudget(id, usd); store.status(id) }; draft = "" }
         }
     }) { Text(context.getString(org.ecangi.agent.R.string.spend_budget_save)) }
 }

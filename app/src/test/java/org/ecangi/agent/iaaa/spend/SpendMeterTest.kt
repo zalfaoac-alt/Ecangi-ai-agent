@@ -39,4 +39,15 @@ class SpendMeterTest {
         assertTrue(SpendMeter.Status(0, 20_000_000, false, 20_000_000).reached)
         assertEquals("$20.00", SpendMeter.usd(20_000_000))
     }
+
+    @Test fun aTypoNeverRemovesTheBudgetAndOnlyKnownModelsArePriced() {   // GPT SPM-06, SPM-03
+        assertEquals(true to null, SpendMeter.parseBudget("  "))
+        assertEquals(true to 20.0, SpendMeter.parseBudget("20"))
+        assertEquals(true to 12.5, SpendMeter.parseBudget("12,5"))
+        assertEquals(false to null, SpendMeter.parseBudget("2o"))
+        assertEquals(false to null, SpendMeter.parseBudget("-3"))
+        assertNull(SpendMeter.family("deepseek-v5-pro-preview"))
+        assertEquals("pro", SpendMeter.family("deepseek-v4-pro"))
+        assertEquals("flash", SpendMeter.family("DeepSeek-Flash"))
+    }
 }
