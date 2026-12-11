@@ -1,0 +1,27 @@
+name: Composio PoC (contract probe)
+on:
+  push:
+    branches: ["poc/composio"]
+    paths: ["tools/poc/**", ".github/workflows/composio-poc.yml"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install "composio==0.36.0" httpx
+      - name: Probe the session contract (key from secret only; output has no secrets)
+        env:
+          COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
+        run: python tools/poc/composio_contract.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: composio-contract
+          path: poc-out/
+          if-no-files-found: warn
