@@ -131,4 +131,24 @@ class ComposioModuleTest {
             assertTrue(registry.enabledTools().isEmpty())
         } finally { dir.deleteRecursively() }
     }
+    @Test fun knownConnectedGmailWithNoSearchHitsIsNotARelinkRequest() = runBlocking {
+        var catalogCalls = 0
+        var discoveries = 0
+        var links = 0
+        val gmail = ComposioClient.Toolkit("gmail", true, false, true)
+        val module = ComposioModule({ true }, { discoveries++; emptyList() }, { catalogCalls++; listOf(gmail) },
+            { links++; error("must not link an already active account") }, { "ابحث في Gmail" })
+        val search = module.tools.single { it.definition.name == "composio_search" }
+        val connect = module.tools.single { it.definition.name == "composio_connect" }
+        val result = JSONObject(search.execute(JSONObject().put("use_case", "search gmail messages").put("toolkit", "gmail")))
+        assertTrue(result.getBoolean("success"))
+        assertEquals(0, result.getJSONArray("tools").length())
+        assertEquals("connected", result.getString("connection_status"))
+        assertEquals("gmail", result.getString("toolkit"))
+        val already = JSONObject(connect.execute(JSONObject().put("toolkit", "gmail")))
+        assertEquals("already_connected", already.getString("status"))
+        assertEquals(2, catalogCalls)
+        assertEquals(1, discoveries)
+        assertEquals(0, links)
+    }
 }

@@ -161,4 +161,15 @@ class ActionHonestyTest {
         assertNull(rendered.message.verification)
         assertNull(rendered.cited)
     }
+    @Test fun activeGmailWithoutSearchHitsReplacesTheModelsRelinkAdvice() {
+        val content = "الربط لسّا ما اكتمل. اضغط ربط Gmail من جديد."
+        val cited = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.CHAT, emptyList(), emptyMap(), emptyMap(), answer = content)
+        val reply = ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", content,
+            verification = org.ecangi.agent.iaaa.cite.VerificationCodec.encode(cited)), null, cited)
+        val result = rec("composio_search", true, """{"success":true,"toolkit":"gmail","connection_status":"connected","tools":[]}""")
+        val rendered = ActionHonesty.attach(reply, listOf(result), "ابحث في Gmail")
+        assertEquals("Gmail مرتبط، لكن بحث كومبوزيو لم يجد أداة مناسبة لهذا الطلب.", rendered.message.content)
+        assertNull(rendered.message.verification)
+        assertNull(rendered.cited)
+    }
 }

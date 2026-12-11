@@ -248,4 +248,17 @@ class ComposioClientTest {
         assertEquals(1, f.calls.size)
         assertEquals("backend.composio.dev", f.calls.single().url.host)
     }
+    @Test fun sessionToolkitStatusRequiresActiveAndDoesNotConfusePendingWithConnected() {
+        val f = Fake()
+        f.reply(200, """{"items":[
+            {"slug":"gmail","enabled":true,"is_no_auth":false,"connected_account":{"status":"ACTIVE"}},
+            {"slug":"googlecalendar","enabled":true,"is_no_auth":false,"connected_account":{"status":"INITIATED"}},
+            {"slug":"googledrive","enabled":true,"is_no_auth":false,"connected_account":{"id":"fake"}}]}""")
+        val rows = client(f, Sessions("trs_current")).toolkits().associateBy { it.slug }
+        assertTrue(rows.getValue("gmail").connected)
+        assertFalse(rows.getValue("googlecalendar").connected)
+        assertFalse(rows.getValue("googledrive").connected)
+        assertEquals("GET", f.calls.single().method)
+        assertEquals("/api/v3.1/tool_router/session/trs_current/toolkits", f.calls.single().url.encodedPath)
+    }
 }
