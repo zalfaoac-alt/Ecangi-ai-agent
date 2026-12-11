@@ -18,9 +18,9 @@ class GmailReadSummaryTest {
       {"id":"private-id-two","internalDate":"1782900000000","labelIds":["INBOX"],"payload":{"headers":[{"name":"From","value":"Bob <bob@example.test>"},{"name":"Subject","value":"Notes https://example.test/data"}]}},
       {"id":"private-id-three","sender":"Carol <carol@example.test>","subject":"Meet","messageTimestamp":"2026-12-23T08:00:00Z","labelIds":["UNREAD"]}
     ],"nextPageToken":"private-token"}"""
-    private val expected = """1. Alice | Budget | 2026-12-11 12:30 | غير مقروءة: نعم
-2. Bob | Notes | 2026-07-01 13:00 | غير مقروءة: لا
-3. Carol | Meet | 2026-12-23 10:00 | غير مقروءة: نعم"""
+    private val expected = """1. Alice | Budget | 2026-12-11 12:30 | 🔵 جديدة
+2. Bob | Notes | 2026-07-01 13:00
+3. Carol | Meet | 2026-12-23 10:00 | 🔵 جديدة"""
     private val fallback = expected
 
     private fun tool(name: String, block: () -> String) = object : NativeTool {
