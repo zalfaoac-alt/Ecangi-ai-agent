@@ -1,0 +1,85 @@
+name: GPT memory label acceptance (no live providers)
+on:
+  push:
+    branches: ["gpt/answer-label"]
+permissions:
+  contents: read
+jobs:
+  answer-label-android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: true
+      - name: Configure existing CI mirror and SDK
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p ~/.gradle/init.d
+          printf '%s\n' \
+            "def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
+            "def first = { repos -> def r = repos.maven { name = 'GoogleCentralMirror'; url = mirror }; repos.remove(r); repos.add(0, r) }" \
+            "beforeSettings { s -> first(s.pluginManagement.repositories) }" \
+            "settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }" \
+            > ~/.gradle/init.d/central-mirror.gradle
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Grant KVM access
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Reproduce or verify memory label on the real UI
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          disk-size: 4096M
+          emulator-boot-timeout: 900
+          script: |
+            adb shell cmd connectivity airplane-mode enable
+            adb shell svc wifi disable
+            test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+            result=0; gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.AnswerLabelAcceptanceTest --stacktrace || result=$?; mkdir -p ui-evidence; adb logcat -d > ui-evidence/logcat.txt; exit "$result"
+      - name: Require exact targeted JUnit evidence
+        run: |
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, '.github/scripts')
+          from check_junit_evidence import assess
+          required = {('org.ecangi.agent.e2e.AnswerLabelAcceptanceTest', 'successfulNativeRecallShowsMemoryLabelAndSurvivesRecreation')}
+          counts, issues = assess(Path('app/build/outputs/androidTest-results/connected'), required)
+          print(counts)
+          for issue in issues:
+              print(issue)
+          assert not issues
+          PY
+      - name: Upload Android JUnit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: answer-label-junit-api-34
+          path: app/build/outputs/androidTest-results/connected/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload Android log evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: answer-label-log
+          path: ui-evidence/
+          if-no-files-found: warn
+          retention-days: 7
