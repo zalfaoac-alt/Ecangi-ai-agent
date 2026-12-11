@@ -22,8 +22,8 @@ class RunPolicy(prompt: String) {
     private var untrusted = attachment
     private var privateData = attachment
     /** Distinctive words of the private material read in this request (owner's test, Dec 11 2026). */
-    private val privateWords = HashSet<String>().also { if (attachment) it += ActionPolicy.words(prompt.replace(question, "")) }
-    private val ownWords = ActionPolicy.words(question)
+    private val privateWords = HashSet<String>().also { if (attachment) it += ActionPolicy.distinctWords(prompt.replace(question, "")) }
+    private val ownWords = ActionPolicy.distinctWords(question)
     /** Owner protocol: outside content (web, documents, other apps' screens, notifications) was read in this request. */
     private var outside = attachment
 
@@ -32,7 +32,7 @@ class RunPolicy(prompt: String) {
         if (!record.transportSuccess) return
         if (name in ActionPolicy.UNTRUSTED_TOOLS) untrusted = true
         if (name in org.ecangi.agent.iaaa.governance.ApprovalPolicy.OUTSIDE_CONTENT_TOOLS) outside = true
-        if (name in ActionPolicy.PRIVATE_TOOLS) { privateData = true; privateWords += ActionPolicy.words(record.output) }
+        if (name in ActionPolicy.PRIVATE_TOOLS) { privateData = true; privateWords += ActionPolicy.distinctWords(record.output) }
         if (record.success) allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)
     }
 
@@ -70,7 +70,7 @@ class RunPolicy(prompt: String) {
     fun searchNeedsApproval(name: String, arguments: JSONObject = JSONObject()): Boolean {
         if (name != "web_search" || !privateData) return false
         val query = arguments.optString("query").ifBlank { return true }
-        return ActionPolicy.words(query).any { it in privateWords && it !in ownWords }
+        return ActionPolicy.distinctWords(query).any { it in privateWords && it !in ownWords }
     }
 
     fun urlNeedsApproval(name: String, arguments: JSONObject): Boolean =
@@ -79,7 +79,7 @@ class RunPolicy(prompt: String) {
 
 object ActionPolicy {
     /** Pure: distinctive words (4+ letters or digits, lower case) used to tell private material from a general query. */
-    fun words(text: String): Set<String> = Regex("[\\p{L}\\p{N}]{4,}").findAll(text.lowercase()).map { it.value }.toSet()
+    fun distinctWords(text: String): Set<String> = Regex("[\\p{L}\\p{N}]{4,}").findAll(text.lowercase()).map { it.value }.toSet()
 
     private val PRIVATE_PHOTO_TOOLS = setOf("photos_find", "photos_albums", "photos_duplicates", "photos_describe")
     val UNTRUSTED_TOOLS = setOf("web_search", "read_web_page", "read_document", "read_saved_file", "recall", "screen_read",
