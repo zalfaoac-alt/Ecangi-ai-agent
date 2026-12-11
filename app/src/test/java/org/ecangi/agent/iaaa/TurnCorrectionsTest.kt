@@ -28,7 +28,15 @@ class TurnCorrectionsTest {
 
     @Test fun nothingIsCorrectedWhenTheToolsReallyRan() {
         val text = envelope(claimed = "\"composio_execute\"", apps = "\"gmail\"")
-        assertNull(TurnCorrections.next(text, "q", listOf(rec("composio_search"), rec("composio_execute")), tools, mutableSetOf()))
+        val ran = ToolExecutionRecord("2", "composio_execute", true, """{"success":true,"slug":"GMAIL_FETCH_EMAILS"}""")
+        assertNull(TurnCorrections.next(text, "q", listOf(rec("composio_search"), ran), tools, mutableSetOf()))
+    }
+
+    @Test fun aSearchAloneOrAFailedRunDoesNotCountAsUsingTheApp() {
+        val text = envelope(apps = "\"gmail\"")
+        val failed = ToolExecutionRecord("2", "composio_execute", true, """{"success":false,"error":{"code":"NOT_FOUND"}}""")
+        assertEquals(TurnCorrections.appWithoutTool(listOf("gmail")),
+            TurnCorrections.next(text, "q", listOf(rec("composio_search"), failed), tools, mutableSetOf()))
     }
 
     @Test fun appsAreIgnoredWhenComposioIsNotOffered() {
