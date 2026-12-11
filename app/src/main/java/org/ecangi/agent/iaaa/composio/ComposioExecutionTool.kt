@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.composio
 
 import android.content.Context
 import java.io.File
+import java.util.Locale
 import java.util.UUID
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -42,9 +43,11 @@ internal class ComposioRun(val authorization: ToolAuthorization) : AbstractCorou
 
 internal class ComposioExecutionTool(
     private val clientSource: () -> ComposioClient, private val root: File,
+    private val previewLanguage: () -> String = { Locale.getDefault().language },
     private val stopped: () -> Boolean = ScreenPolicy.stopped::get
 ) : NativeTool {
-    constructor(keys: ComposioKey, root: File) : this(keys::client, root)
+    constructor(keys: ComposioKey, context: Context) : this(keys::client, context.noBackupFilesDir,
+        { context.resources.configuration.locales[0].language })
     override val definition = ToolDefinition(NAME, "Run an external app tool for the present owner. " +
         "Use the discovered tool slug and exact arguments. Eagle handles account choice, charges and approval.",
         JSONObject("""{"type":"object","properties":{"tool_slug":{"type":"string"},"arguments":{"type":"object"}},"required":["tool_slug","arguments"],"additionalProperties":false}"""))
@@ -129,14 +132,34 @@ internal class ComposioExecutionTool(
     }
 
     private fun preview(review: ComposioClient.Reviewed, args: JSONObject): String {
-        fun safe(value: String) = buildString {
-            value.forEach { if (Character.getType(it) == Character.FORMAT.toInt() || it.isISOControl())
-                append("\\u%04x".format(it.code)) else append(it) }
+        val arabic = previewLanguage() == "ar"
+        fun localized(ar: String, en: String) = if (arabic) ar else en
+        fun safe(value: String, multiline: Boolean = false) = buildString {
+            var offset = 0
+            while (offset < value.length) {
+                val codePoint = value.codePointAt(offset)
+                if (multiline && (codePoint == 10 || codePoint == 9)) appendCodePoint(codePoint)
+                else if (Character.getType(codePoint) == Character.FORMAT.toInt() || Character.isISOControl(codePoint))
+                    Character.toChars(codePoint).forEach { append("\\u%04x".format(Locale.ROOT, it.code)) }
+                else appendCodePoint(codePoint)
+                offset += Character.charCount(codePoint)
+            }
         }
-        return listOf(safe(review.action), "Tool: ${review.slug}", if (review.tier == ComposioGate.Tier.STRICT)
-            "This action may incur a charge." else "No price advertised for this tool.",
-            args.keys().asSequence().sorted().joinToString("\n") { "${safe(it)}: ${safe(args.opt(it).toString())}" })
-            .filter { it.isNotBlank() }.joinToString("\n\n")
+        val notice = when {
+            review.showsChargeWarning -> localized("قد يترتب رسوم.", "This action may incur a charge.")
+            review.tier == ComposioGate.Tier.READ_ONLY ->
+                localized("يتطلب موافقتك لاختيار الحساب الذي سيُقرأ منه.", "Confirm which account may be read.")
+            else -> localized("يتطلب موافقتك لأنه يغيّر شيئاً في حسابك.", "This requires your approval because it changes your account.")
+        }
+        val fields = args.keys().asSequence().sorted().joinToString("\n") { key ->
+            safe(key) + ": " + safe(args.opt(key).toString(), multiline = true)
+        }
+        return listOf(
+            localized("الإجراء:", "Action:") + " " + safe(review.action),
+            localized("الأداة:", "Tool:") + " " + safe(review.slug),
+            notice,
+            fields.takeIf { it.isNotEmpty() }?.let { localized("التفاصيل:", "Details:") + "\n" + it }
+        ).filterNotNull().joinToString("\n\n")
     }
 
     companion object {

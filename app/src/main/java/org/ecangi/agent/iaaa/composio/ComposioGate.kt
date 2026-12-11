@@ -10,16 +10,20 @@ internal object ComposioGate {
         "trading", "crypto", "cryptocurrency", "gambling", "betting", "securities")
     private val humanOnly = setOf("trading", "gambling", "betting", "securities")
 
+    fun showsChargeWarning(tool: JSONObject, categories: Set<String>): Boolean {
+        val instant = tool.optJSONObject("instant")
+        return categories.any { it in finance } || tool.has("price") || tool.has("instant_charge") ||
+            instant?.let { it.has("price") || it.has("instant_charge") } == true
+    }
+
     fun tier(tool: JSONObject, categories: Set<String>): Tier {
         if (categories.any { it in humanOnly }) return Tier.HUMAN_ONLY
         val instant = tool.optJSONObject("instant")
-        val hasPrice = tool.has("price") || tool.has("instant_charge") ||
-            instant?.let { it.has("price") || it.has("instant_charge") } == true
         val tags = tool.optJSONArray("tags")
         val values = (0 until (tags?.length() ?: 0)).mapNotNull { tags?.opt(it) as? String }.toSet()
         val read = "readOnlyHint" in values && values.none { it in setOf("createHint", "updateHint", "destructiveHint") }
         return when {
-            categories.isEmpty() || categories.any { it in finance } || hasPrice -> Tier.STRICT
+            categories.isEmpty() || showsChargeWarning(tool, categories) -> Tier.STRICT
             read -> Tier.READ_ONLY
             instant?.opt("supported") == false -> Tier.CONFIRM
             else -> Tier.STRICT

@@ -36,7 +36,8 @@ internal class ComposioClient(
     data class Execution(val resultType: String, val data: JSONObject?, val charge: JSONObject? = null)
     data class Account(val id: String, val label: String)
     data class Reviewed(val session: String, val slug: String, val toolkit: String, val action: String,
-                        val tier: ComposioGate.Tier, val accounts: List<Account>, val version: String)
+                        val tier: ComposioGate.Tier, val accounts: List<Account>, val version: String,
+                        val showsChargeWarning: Boolean)
 
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).authenticator(Authenticator.NONE)
@@ -159,7 +160,8 @@ internal class ComposioClient(
         if (action.length > 1_000 || action.any { Character.getType(it) == Character.FORMAT.toInt() })
             throw ComposioFailure(ComposioError.PROVIDER)
         val version = tool.optString("version").takeIf(::id) ?: throw ComposioFailure(ComposioError.PROVIDER)
-        return Reviewed(session, slug, toolkit, action, ComposioGate.tier(tool, categories), choices, version)
+        return Reviewed(session, slug, toolkit, action, ComposioGate.tier(tool, categories), choices, version,
+            ComposioGate.showsChargeWarning(tool, categories))
     }
 
     @Synchronized fun execute(review: Reviewed, account: String, arguments: JSONObject): Execution {

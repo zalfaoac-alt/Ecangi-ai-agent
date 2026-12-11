@@ -27,7 +27,7 @@ internal class ComposioModule(
 ) : AgentModule {
     private constructor(keys: ComposioKey, context: Context) : this(keys::present,
         { query -> keys.client().search(query) }, { keys.client().toolkits() }, { toolkit -> keys.client().link(toolkit) },
-        { coroutineContext[PhoneIntents.Owner]?.text }, ComposioExecutionTool(keys, context.noBackupFilesDir))
+        { coroutineContext[PhoneIntents.Owner]?.text }, ComposioExecutionTool(keys, context))
     constructor(context: Context) : this(ComposioKey(context), context.applicationContext)
 
     override val id = ID
