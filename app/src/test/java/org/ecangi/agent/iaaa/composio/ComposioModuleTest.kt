@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.composio
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.ToolPermission
 import org.json.JSONObject
@@ -226,5 +227,50 @@ class ComposioModuleTest {
             assertEquals(0, links)
             assertNull(ComposioModule.connection.value)
         } finally { module.stop() }
+    }
+
+    @Test fun credentialWriteRevokesAnAlreadyVisibleOAuthCard() = runBlocking {
+        val module = ComposioModule({ true }, { emptyList() },
+            { listOf(ComposioClient.Toolkit("gmail", true, false, false)) },
+            { "https://connect.example.test/old-project" }, { "connect Gmail" })
+        try {
+            val connect = module.tools.single { it.definition.name == "composio_connect" }
+            val args = JSONObject().put("toolkit", "gmail")
+            assertTrue(JSONObject(connect.execute(args)).getBoolean("success"))
+            val old = checkNotNull(ComposioModule.connection.value)
+            ComposioKey.afterCredentialWrite(null)
+            assertNull(ComposioModule.connection.value)
+            assertNull(ComposioModule.takeConnection(old))
+            assertTrue(JSONObject(connect.execute(args)).getBoolean("success"))
+            assertNotSame(old, ComposioModule.connection.value)
+        } finally { module.stop() }
+    }
+
+    @Test fun linkResponseFromBeforeCredentialWriteCannotPublishAStaleCard() = runBlocking {
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val finish = java.util.concurrent.CountDownLatch(1)
+        val module = ComposioModule({ true }, { emptyList() },
+            { listOf(ComposioClient.Toolkit("gmail", true, false, false)) },
+            {
+                entered.complete(Unit)
+                check(finish.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                "https://connect.example.test/old-project"
+            }, { "connect Gmail" })
+        try {
+            val connect = module.tools.single { it.definition.name == "composio_connect" }
+            val args = JSONObject().put("toolkit", "gmail")
+            val job = async { connect.execute(args) }
+            try {
+                kotlinx.coroutines.withTimeout(10_000) { entered.await() }
+                ComposioKey.afterCredentialWrite(null)
+            } finally { finish.countDown() }
+            val reply = JSONObject(job.await())
+            assertFalse(reply.getBoolean("success"))
+            assertNull(ComposioModule.connection.value)
+            assertFalse(reply.toString().contains("old-project"))
+        } finally {
+            finish.countDown()
+            module.stop()
+        }
     }
 }
