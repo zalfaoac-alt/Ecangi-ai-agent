@@ -1,10 +1,7 @@
 package org.ecangi.agent.iaaa.composio
 
 import android.content.Context
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runInterruptible
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
@@ -24,12 +21,12 @@ internal class ComposioModule(
     private val link: (String) -> String,
     private val ownerText: suspend () -> String?,
     private val execution: NativeTool? = null,
-    private val toolkitStatus: (String) -> ComposioClient.Toolkit? = { slug -> catalog().singleOrNull { it.slug == slug } }
+    private val toolkitStatus: (String) -> ComposioClient.Toolkit? = { slug -> catalog().singleOrNull { toolkitKey(it.slug) == slug } }
 ) : AgentModule {
     private constructor(keys: ComposioKey, context: Context) : this(keys::present,
         { query -> keys.client().search(query) }, { keys.client().toolkits() }, { toolkit -> keys.client().link(toolkit) },
         { coroutineContext[PhoneIntents.Owner]?.text }, ComposioExecutionTool(keys, context),
-        { slug -> keys.client().toolkits(slug).singleOrNull { it.slug == slug } })
+        { slug -> keys.client().toolkits(slug).singleOrNull { toolkitKey(it.slug) == slug } })
     constructor(context: Context) : this(ComposioKey(context), context.applicationContext)
 
     override val id = ID
@@ -46,16 +43,33 @@ internal class ComposioModule(
             "use_case", withToolkit = true) { value, target ->
             if (value.length !in 2..200 || value.any { it !in ' '..'~' } ||
                 value.none { it in 'a'..'z' || it in 'A'..'Z' }) return@tool denied("INVALID_ARGUMENT")
-            runInterruptible(Dispatchers.IO) {
-                val known = target?.let(toolkitStatus)
-                if (known?.connected == true) clearConnectionFor(known.slug)
-                val toolkits = if (target == null) catalog() else listOfNotNull(known)
-                results(discover(value), toolkits).apply {
-                    if (target != null) put("toolkit", target).put("connection_status", known?.connectionStatus ?: "unknown")
-                }.toString()
+            val revision = handoff.revision()
+            val (known, found) = runInterruptible(Dispatchers.IO) {
+                val current = target?.let(toolkitStatus)
+                if (current?.connected == true) clearConnectionFor(toolkitKey(current.slug))
+                val toolkits = if (target == null) catalog() else listOfNotNull(current)
+                current to results(discover(value), toolkits)
             }
+            if (target != null) {
+                found.put("toolkit", target).put("connection_status", known?.connectionStatus ?: "unknown")
+                val turn = coroutineContext[ComposioRun]
+                val origin = coroutineContext[LiveExecutionJournal]
+                if (known?.enabled == true && !known.noAuth && !known.connected &&
+                    known.connectionStatus == "not_connected" && origin != null &&
+                    (found.optJSONArray("tools")?.length() ?: 0) > 0 && turn?.reserveLink(target) == true) {
+                    try {
+                        prepareLink(revision, target, origin)?.let { found.putConnectionStatus(it) }
+                            ?: found.put("connection_error_code", "LINK_SCOPE_CHANGED")
+                    } catch (e: ComposioFailure) {
+                        found.put("connection_error_code", e.code.name)
+                    }
+                }
+            }
+            found.toString()
         },
-        tool("composio_connect", "Check current connection status before preparing a link for the owner.", "toolkit") { value, _ ->
+        tool("composio_connect", "Check current connection status before preparing a link for the owner.", "toolkit") { input, _ ->
+            val revision = handoff.revision()
+            val value = toolkitKey(input)
             if (!ComposioClient.id(value) || !externalId(value)) return@tool denied("TOOLKIT_UNAVAILABLE")
             if (coroutineContext[ComposioRun]?.reserveLink(value) == false)
                 return@tool linkFailure(value, "LINK_ALREADY_ATTEMPTED")
@@ -68,14 +82,23 @@ internal class ComposioModule(
                     .put("status", "already_connected").put("connection_status", "connected").toString()
             }
             if (current.connectionStatus == "unknown") return@tool linkFailure(value, "LINK_STATE_UNKNOWN")
-            val url = runInterruptible(Dispatchers.IO) { link(value) }
-            if (!available) return@tool linkFailure(value, "AUTH")
-            setConnection(Connection(value, url, System.nanoTime() + TimeUnit.MINUTES.toNanos(5),
-                coroutineContext[LiveExecutionJournal]))
+            val status = prepareLink(revision, value, coroutineContext[LiveExecutionJournal])
+                ?: return@tool linkFailure(value, "LINK_SCOPE_CHANGED")
             JSONObject().put("success", true).put("toolkit", value).put("connection_status", current.connectionStatus)
-                .put("status", "pending_owner_connection").put("connection_ready_in_settings", true).toString()
+                .putConnectionStatus(status).toString()
         }
     ) + listOfNotNull(execution)
+
+    // A link is a local, turn-bound handoff. Only the existing button consumes and opens it.
+    private suspend fun prepareLink(revision: Long, toolkit: String, origin: LiveExecutionJournal?): String? {
+        if (!handoff.isCurrent(revision)) return null
+        val url = runInterruptible(Dispatchers.IO) { link(toolkit) }
+        if (!available || !handoff.offer(revision, toolkit, url, origin)) return null
+        return "pending_owner_connection"
+    }
+
+    private fun JSONObject.putConnectionStatus(status: String) =
+        put("status", status).put("connection_ready_in_settings", true)
 
     override val toolPermissions = tools.associate {
         it.definition.name to if (it.definition.name == ComposioExecutionTool.NAME) ToolPermission.NATIVE_PAYLOAD_APPROVAL else ToolPermission.READ_ONLY
@@ -93,7 +116,7 @@ internal class ComposioModule(
             if (coroutineContext[PhoneIntents.UnattendedKey] != null || ownerText().isNullOrBlank())
                 return denied("PERMISSION_DENIED")
             val target = if (withToolkit && arguments.has("toolkit")) {
-                (arguments.opt("toolkit") as? String)?.trim()?.takeIf { ComposioClient.id(it) && externalId(it) }
+                (arguments.opt("toolkit") as? String)?.trim()?.takeIf { ComposioClient.id(it) && externalId(it) }?.let(::toolkitKey)
                     ?: return denied("INVALID_ARGUMENT")
             } else null
             val value = (arguments.opt(field) as? String)?.trim()
@@ -114,14 +137,13 @@ internal class ComposioModule(
 
     private fun results(hits: List<ComposioClient.Hit>, toolkitList: List<ComposioClient.Toolkit>): JSONObject {
         // Search returns e.g. GMAIL while the session catalog reports gmail. Tool slugs themselves stay unchanged.
-        fun catalogKey(slug: String) = slug.lowercase(java.util.Locale.ROOT)
-        val toolkits = toolkitList.filter { it.enabled && externalId(it.slug) }.associateBy { catalogKey(it.slug) }
+        val toolkits = toolkitList.filter { it.enabled && externalId(it.slug) }.associateBy { toolkitKey(it.slug) }
         val rows = JSONArray()
         var size = 0
         hits.filter { externalId(it.slug) }
-            .mapNotNull { hit -> toolkits[catalogKey(hit.toolkit)]?.let { hit to it } }
+            .mapNotNull { hit -> toolkits[toolkitKey(hit.toolkit)]?.let { hit to it } }
             .sortedByDescending { (_, state) -> state.connected || state.noAuth }.forEach { (hit, state) ->
-                val json = JSONObject().put("tool_slug", hit.slug).put("toolkit", catalogKey(state.slug))
+                val json = JSONObject().put("tool_slug", hit.slug).put("toolkit", toolkitKey(state.slug))
                     .put("description", hit.description).put("input_schema", hit.schema)
                     .put("connected", state.connected)
                     .put("connection_status", state.connectionStatus).put("no_auth", state.noAuth)
@@ -131,25 +153,13 @@ internal class ComposioModule(
         return JSONObject().put("success", true).put("tools", rows)
     }
 
-    class Connection(val toolkit: String, val url: String, val expiresAtNanos: Long,
-                     private val origin: LiveExecutionJournal?) {
-        fun belongsTo(turn: LiveExecutionJournal?) = origin != null && origin === turn
-    }
-
     companion object {
         const val ID = "composio"
-        private val pending = MutableStateFlow<Connection?>(null)
-        val connection: StateFlow<Connection?> = pending
-        @Synchronized private fun setConnection(value: Connection) { pending.value = value }
-        @Synchronized fun clearConnection() { pending.value = null }
-        @Synchronized private fun clearConnectionFor(toolkit: String) {
-            if (pending.value?.toolkit == toolkit) pending.value = null
-        }
-        @Synchronized fun takeConnection(expected: Connection): String? {
-            if (pending.value != expected) return null
-            pending.value = null
-            return expected.url.takeIf { expected.expiresAtNanos - System.nanoTime() > 0L }
-        }
+        private val handoff = ComposioConnectionHandoff()
+        val connection = handoff.connection
+        fun clearConnection() = handoff.invalidate()
+        private fun clearConnectionFor(toolkit: String) = handoff.clearFor(toolkit)
+        fun takeConnection(expected: ComposioConnectionHandoff.Connection): String? = handoff.take(expected)
 
         private fun denied(code: String) = JSONObject().put("success", false).put("error", JSONObject().put("code", code)).toString()
         private fun linkFailure(toolkit: String, code: String, failure: ComposioFailure? = null) =
@@ -169,6 +179,8 @@ internal class ComposioModule(
                 receipt.optString("diagnostic") == "SESSION_CONFIG_UNCONFIRMED" ->
                     text("لم يؤكّد Composio أن إعدادات الجلسة آمنة. تحقّق من تحديث إيغل ثم اطلب الربط مجدداً.",
                          "Composio did not confirm a safe session. Check for an Eagle update before asking to connect again.")
+                code == "LINK_SCOPE_CHANGED" -> text("تغيّر إعداد كومبوزيو أثناء تجهيز الرابط. اطلب الربط مجدداً إن أردت.",
+                    "Composio settings changed while preparing the link. Request it again if needed.")
                 code == "AUTH" -> text("راجِع مفتاح Composio في الإعدادات؛ تعذّر التحقّق منه.",
                                        "Check your Composio key in Settings; authentication failed.")
                 code == "NETWORK" -> text("تعذّر الاتصال بخدمة Composio. تحقّق من الإنترنت ثم اطلب الربط مجدداً.",
@@ -197,6 +209,15 @@ internal class ComposioModule(
             fun appName(slug: String) = if (slug.equals("gmail", ignoreCase = true)) "Gmail" else slug
             val slug = receipt.optString("toolkit").takeIf(ComposioClient::id)
             val tools = receipt.optJSONArray("tools")
+            if (slug != null && receipt.opt("status") == "pending_owner_connection" &&
+                receipt.opt("connection_ready_in_settings") == true) {
+                val app = appName(slug)
+                return if (arabic) "اضغط «اربط $app» لتكمل الربط." else "Tap Connect $app to finish linking."
+            }
+            if (slug != null && receipt.opt("connection_error_code") is String) {
+                return linkFailureNotice(JSONObject().put("success", false).put("toolkit", slug)
+                    .put("error", JSONObject().put("code", receipt.opt("connection_error_code"))).toString(), arabic)
+            }
             if (slug != null && receipt.opt("connection_status") == "connected") {
                 val app = appName(slug)
                 return when {
@@ -223,6 +244,7 @@ internal class ComposioModule(
         }
 
         // Official Composio session meta-tool namespace, not intent classification.
+        private fun toolkitKey(value: String) = value.lowercase(java.util.Locale.ROOT)
         private fun externalId(value: String) = !value.startsWith("COMPOSIO_", ignoreCase = true)
     }
 }
