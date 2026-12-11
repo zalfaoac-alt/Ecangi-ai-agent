@@ -1,13 +1,12 @@
 package org.ecangi.agent.iaaa.research
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import org.ecangi.agent.iaaa.AgentAnswer
 import org.ecangi.agent.iaaa.EnvelopeReplyGuard
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.NativeToolCall
+import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.iaaa.SourceSupportChecker
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.ReturnedToolResult
@@ -41,28 +40,48 @@ class DeepResearchEngine(
     private val preferOriginal: ((String, String, List<ToolExecutionRecord>) -> Boolean)? = null,
     /** Off in the app: exam 24 showed the critic round stripping deep reports (judge 0.32-0.40). */
     private val critic: Boolean = false,
-    /** Exa search with page text (owner's key); without a key the keyless search + page reads are used. */
-    private val exa: ExaPages? = null
+    private val dispatch: (suspend (NativeToolCall) -> ToolExecutionRecord)? = null,
+    private val maxToolCalls: Int = 48,
+    private val arithmetic: NativeTool = org.ecangi.agent.iaaa.ArithmeticNativeTool()
 ) {
     /** [stated]: the learning's own wording is in its quote; otherwise only the quote is evidence (C5, AUD-04). */
-    data class Learning(val text: String, val sourceId: String, val url: String, val quote: String, val stated: Boolean = true)
+    data class Learning(val text: String, val sourceId: String, val url: String, val quote: String,
+                        val stated: Boolean = true, val measurement: JSONObject? = null)
 
     private val records = mutableListOf<ToolExecutionRecord>()
     private val learnings = mutableListOf<Learning>()
+    private val measurements = mutableListOf<ResearchMeasurements.Row>()
     private val visited = mutableSetOf<String>()
+    private val searched = mutableSetOf<String>()
     private val modelCalls = AtomicInteger(0)
     private val ids = AtomicInteger(0)
     private val observationScope = UUID.randomUUID().toString()
 
     private fun observationId(recordId: String) = "deep:$observationScope:$recordId"
 
-    /** null when nothing verifiable was found, so the caller can fall back to the normal agent loop. */
+    /** Production never turns a failed deep run into an unlabelled normal response. */
+    internal suspend fun runAccepted(question: String): AgentAnswer {
+        val report = run(question, JSONArray())
+        val evidence = DeepResearchGate.assess(records)
+        return (report ?: AgentAnswer(JSONObject().put("mode", "chat").put("answer",
+            if (evidence.distinctPages == 0) "لم تُسترجع صفحات قابلة للاستشهاد." else "لم تكفِ النتائج لصياغة خلاصة موثقة.")
+            .put("citations", JSONArray()).toString(), records.toList(), modelCalls.get()))
+            .copy(researchEvidence = evidence)
+    }
+
+    /** Legacy read-only harness API; the production orchestrator uses runAccepted. */
     suspend fun run(question: String, system: JSONArray): AgentAnswer? {
         research(question, question, breadth, depth)
         val found = synchronized(learnings) { learnings.toList() }
         if (found.isEmpty()) return null
-        val messages = JSONArray(system.toString())
-            .put(JSONObject().put("role", "user").put("content", DeepResearchPrompts.report(question, found)))
+        val changes = ResearchMeasurements.changes(measurements) { tool(arithmetic, it) }
+        val conflicts = ResearchMeasurements.conflicts(measurements)
+        if (conflicts.isNotEmpty()) return AgentAnswer(ResearchMeasurements.unresolved(
+            conflicts, changes, org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)), records.toList(), modelCalls.get())
+        val report = DeepResearchPrompts.report(question, found) + changes.joinToString("\n", prefix = "\nComputed changes from tool receipts only:\n") {
+            "${it.row.scope} (${it.row.unit}), ${it.base.period} to ${it.row.period}: ${it.percent}% (${it.base.sourceId}, ${it.row.sourceId})"
+        } + "\nNever claim the search is complete; the app determines that from execution evidence."
+        val messages = JSONArray(system.toString()).put(JSONObject().put("role", "user").put("content", report))
         val draft = complete(messages) ?: return null
         val kept = EnvelopeReplyGuard.finalize(provider, messages, question, draft)
         val all = synchronized(records) { records.toList() }
@@ -90,15 +109,17 @@ class DeepResearchEngine(
     private suspend fun research(question: String, direction: String, width: Int, level: Int) {
         if (width < 1 || level < 1) return
         val known = synchronized(learnings) { learnings.map { it.text } }
-        val queries = DeepResearchPrompts.parseQueries(complete(plainMessages(
+        val queries = DeepResearchPrompts.typedQueries(complete(plainMessages(
             DeepResearchPrompts.queries(question, direction, width, known))), width)
-        coroutineScope {
-            queries.map { (query, goal) -> async { explore(question, query, goal, width, level) } }.awaitAll()
+        for (query in queries.sortedByDescending { it.counter }) {
+            if (ids.get() >= maxToolCalls) break
+            if (searched.add(query.text.lowercase(java.util.Locale.ROOT))) explore(question, query, width, level)
         }
     }
 
-    private suspend fun explore(question: String, query: String, goal: String, width: Int, level: Int) {
-        val pages = readTopResults(query)
+    private suspend fun explore(question: String, plan: DeepResearchPrompts.Query, width: Int, level: Int) {
+        val query = plan.text; val goal = plan.goal
+        val pages = readTopResults(plan)
         if (pages.isEmpty()) return
         val reply = complete(plainMessages(DeepResearchPrompts.extract(question, query, goal, pages, maxPageChars)))
         val (found, followUps) = DeepResearchPrompts.parseExtract(reply)
@@ -109,6 +130,7 @@ class DeepResearchEngine(
             val r = checker.checkLiteralQuote(l.sourceId, l.quote, mapOf(l.sourceId to page.text))
             if (r.status != "SUPPORTED") return@mapNotNull null
             val quote = r.quote ?: l.quote
+            ResearchMeasurements.measured(l.measurement, page, quote)?.let { measurements += it }
             // A quote that exists is not a learning that is verified: a learning its own quote contradicts is dropped,
             // and one whose wording the quote does not contain is kept only as "the quote says…" (stated = false).
             if (ClaimEvidence.veto(l.text, listOf(quote), listOf(page.text), java.time.Year.now().value) != null) null
@@ -127,60 +149,42 @@ class DeepResearchEngine(
     }
 
     /** [about]: the page's declared publisher, author, dates and language (C5.1), shown to the model beside the text. */
-    data class Page(val sourceId: String, val url: String, val text: String, val about: String = "")
+    data class Page(val sourceId: String, val url: String, val text: String, val about: String = "", val publisher: String = "")
 
-    private suspend fun readTopResults(query: String): List<Page> {
-        exa?.takeIf { it.enabled }?.search(query, pagesPerQuery + 1)?.let { hits ->
-            synchronized(records) { records += ToolExecutionRecord("deep-" + ids.incrementAndGet(), "web_search", true,
-                JSONObject().put("query", query).put("source", "exa").put("results", hits.size).toString()) }
-            val pages = hits.filter { synchronized(visited) { visited.add(it.url) } }.take(pagesPerQuery).mapNotNull { hit ->
-                val out = exa.record(hit) ?: return@mapNotNull null
-                val id = "deep-" + ids.incrementAndGet()
-                synchronized(records) { records += ToolExecutionRecord(id, "read_web_page", true, out) }
-                // Report Exa's already-retrieved extract only after record() returns a receipt.
-                coroutineContext[LiveExecutionJournal]?.indexedWebExtract(observationId(id), out)
-                Page(JSONObject(out).getString("sourceId"), hit.url, JSONObject(out).getString("text"))
-            }
-            if (pages.isNotEmpty()) return pages
-        }
-        val raw = tool(search, JSONObject().put("query", query.take(200))) ?: return emptyList()
-        val urls = runCatching { JSONObject(raw).optJSONArray("results") ?: JSONArray() }.getOrDefault(JSONArray())
-            .let { rows -> (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.optString("url") } }
+    private suspend fun readTopResults(query: DeepResearchPrompts.Query): List<Page> {
+        val args = JSONObject().put("query", query.text)
+        if (query.counter) args.put("purpose", "counter")
+        val hits = tool(search, args)?.let(DeepResearchGate::receipt)?.optJSONArray("results") ?: return emptyList()
+        val urls = (0 until hits.length()).mapNotNull { hits.optJSONObject(it)?.optString("url") }
             .filter { it.startsWith("https://") }
-            .filter { synchronized(visited) { visited.add(it) } }
-            .take(pagesPerQuery)
+            .filter { DeepResearchGate.urlKey(it)?.let(visited::add) == true }.take(pagesPerQuery)
         return urls.mapNotNull { url ->
-            val out = tool(read, JSONObject().put("url", url)) ?: return@mapNotNull null
-            val o = runCatching { JSONObject(out) }.getOrNull() ?: return@mapNotNull null
-            val id = o.optString("sourceId")
-            if (!o.optBoolean("success") || id.isBlank() || id == "null") null
-            else Page(id, o.optString("url", url), o.optString("text"),
-                o.optJSONObject("declared")?.let { m -> m.keys().asSequence().joinToString("; ") { "$it: ${m.optString(it)}" } }.orEmpty())
+            val o = tool(read, JSONObject().put("url", url))?.let(DeepResearchGate::page) ?: return@mapNotNull null
+            Page(o.getString("sourceId"), o.getString("url"), o.getString("text"),
+                o.optJSONObject("declared")?.let { m -> m.keys().asSequence().joinToString("; ") { "$it: ${m.optString(it)}" } }.orEmpty(),
+                o.optJSONObject("declared")?.optString("publisher").orEmpty())
         }
     }
 
-    private suspend fun tool(t: NativeTool, args: JSONObject): String? {
-        val id = "deep-" + ids.incrementAndGet()
+    private suspend fun tool(t: NativeTool, args: JSONObject): ToolExecutionRecord? {
+        coroutineContext.ensureActive()
+        if (ids.get() >= maxToolCalls) return null
+        val id = observationId(ids.incrementAndGet().toString())
         val name = t.definition.name
-        val key = observationId(id)
+        val call = NativeToolCall(id, name, args.toString())
         val journal = coroutineContext[LiveExecutionJournal].takeIf { name == "read_web_page" }
-        journal?.started(key, name)
-        return try {
-            val out = t.execute(args)
-            // EAG-002: the same receipt rules as the chat engine; a returned failure is recorded as a failure.
-            val record = ReturnedToolResult.record(id, name, out)
-            synchronized(records) { records += record }
-            journal?.finished(key, name, record.transportSuccess, out)   // transport flag; the journal classifies the receipt itself
-            out
-        } catch (e: CancellationException) {
-            journal?.cancelled(key, name)
+        if (dispatch == null) journal?.started(id, name)
+        val record = try { dispatch?.invoke(call) ?: ReturnedToolResult.record(call, t.execute(args)) }
+        catch (e: CancellationException) {
+            if (dispatch == null) journal?.cancelled(id, name)
             throw e
         } catch (e: Exception) {
-            val rawError = JSONObject().put("error", e.javaClass.simpleName).put("url", args.optString("url")).toString()
-            synchronized(records) { records += ToolExecutionRecord(id, name, false, rawError) }
-            journal?.finished(key, name, false, rawError)
-            null
+            ToolExecutionRecord(id, name, false, JSONObject().put("error", e.javaClass.simpleName)
+                .put("url", args.optString("url")).toString())
         }
+        records += record
+        if (dispatch == null) journal?.finished(id, name, record.transportSuccess, record.output)
+        return record
     }
 
     private fun plainMessages(user: String): JSONArray = JSONArray()
@@ -193,7 +197,9 @@ class DeepResearchEngine(
         provider.complete(messages, JSONArray(), "none").content?.trim()?.takeIf { it.isNotEmpty() }
     } catch (e: CancellationException) {
         throw e
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        records += ToolExecutionRecord("deep-provider:$observationScope:${modelCalls.get()}", "deep_research_provider", false,
+            JSONObject().put("error", e.javaClass.simpleName).toString())
         null
     }
 }

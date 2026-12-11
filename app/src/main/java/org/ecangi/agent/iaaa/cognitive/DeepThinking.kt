@@ -32,7 +32,7 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
         override suspend fun execute(arguments: JSONObject): String {
             val state = kotlin.coroutines.coroutineContext[Key]
             state?.escalate(arguments.optString("reason"))
-            val method = if (arguments.optBoolean("research")) METHOD + " " + RESEARCH else METHOD
+            val method = if (arguments.opt("research") == true) METHOD + " " + RESEARCH else METHOD
             return JSONObject().put("mode", if (state != null) "deep" else "unavailable").put("method", method).toString()
         }
     }

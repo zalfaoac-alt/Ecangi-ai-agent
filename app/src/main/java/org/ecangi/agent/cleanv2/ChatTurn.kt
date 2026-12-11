@@ -9,9 +9,6 @@ import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.CapabilityManifest
 import org.ecangi.agent.iaaa.cite.ChatAnswerAssembler
 import org.ecangi.agent.iaaa.cite.ChatPrompts
-import org.ecangi.agent.iaaa.cite.DeepAnalysis
-import org.ecangi.agent.iaaa.research.DeepResearchEngine
-import org.ecangi.agent.iaaa.research.ExaPages
 import org.ecangi.agent.iaaa.selfimprove.FailureLog
 import org.ecangi.agent.iaaa.selfimprove.SelfObservation
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
@@ -103,26 +100,15 @@ object ChatTurn {
             else individual + listOf(ReadFileNativeTool(context), SaveToFileNativeTool(context), RememberNativeTool(memory), org.ecangi.agent.iaaa.cognitive.PersonalGraph.Tool(context, memory), org.ecangi.agent.iaaa.cognitive.Lessons.Tool(memory),
                 RecallNativeTool(memory, retrieve = { q -> org.ecangi.agent.iaaa.deepmemory.MemorySearch.retrieve(context, memory, q) }), ForgetNativeTool(memory), FilePickerHelper.documentTool(context), clock)
         val registry = if (temporary) null else ModuleRegistry.forApp(context)
-        val base = DeepAnalysis.systemFor(question, systemMessages(
+        val base = systemMessages(
             (tools + registry?.enabledTools().orEmpty().map { it.tool }).map { it.definition.name to it.definition.description },
             registry?.rows?.value.orEmpty().filter { it.enabled }.map { it.name },
-            java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id))
+            java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id)
         val system = if (temporary) org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, emptyList(), base)
             else org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context),
                 org.ecangi.agent.iaaa.cognitive.Situation.attach(context, memory, org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base)))
         val provider = ModelProviderFactory.create(context)
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
-        // A new request never lifts the owner's Stop: only «فعّل الخدمة» or a long press on ▶ does (EnableService).
-        if (DeepAnalysis.isDeep(question) && !prompt.startsWith("User question: ")) {
-            val deep = try { DeepResearchEngine(provider, web, readWeb, preferOriginal = ::preferOriginal,
-                exa = ExaPages({ GroqKeyStore(context, "exa").read() }, ledger)).run(question, system) }
-                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-            if (deep != null) {
-                org.ecangi.agent.iaaa.cite.SemanticJudge.assessSafely(provider, deep.text, deep.toolResults)   // C5.4
-                SelfObservation.observe(improvementLog, question, deep, observedResearchShare(deep, question), prompt)
-                return deep
-            }
-        }
         val answer = try { NativeToolOrchestrator(
             provider,
             tools,
@@ -192,17 +178,8 @@ object ChatTurn {
     fun reviewerFor(provider: LLMProvider, question: String): suspend (String, List<ToolExecutionRecord>) -> String? = { text, records ->
         org.ecangi.agent.iaaa.cite.SemanticJudge.assessSafely(provider, text, records)   // C5.4: revision sees what quotes do not state
         listOfNotNull(org.ecangi.agent.iaaa.cite.TranslationRequest.let { t -> if (t.isRequest(question) && t.target(question) != null) t.review(question, text) else review(text, records) },
-            if (DeepAnalysis.isDeep(question)) deepCritique(provider, text, records) else null, org.ecangi.agent.iaaa.cognitive.AnswerQuality.review(question, text))
+            org.ecangi.agent.iaaa.cognitive.AnswerQuality.review(question, text))
             .takeIf { it.isNotEmpty() }?.joinToString("\n\n")
-    }
-
-    private suspend fun deepCritique(provider: LLMProvider, text: String, records: List<ToolExecutionRecord>): String? {
-        val parsed = AnswerEnvelopeParser.parse(text) as? AnswerEnvelopeParser.Parsed.Ok ?: return null
-        val result = (assemble(text, records, AnswerSourceFlow().sessionSources(records))
-            as? ChatAnswerAssembler.Outcome.Verified)?.result ?: return null
-        if (result.mode != CitedAnswerVerifier.Mode.RESEARCH ||
-            !DeepAnalysis.needsCritic(parsed.envelope.answer, result.factualCount)) return null
-        return DeepAnalysis.critique(provider, parsed.envelope.answer)
     }
 
     internal fun review(text: String, records: List<ToolExecutionRecord>): String? {
@@ -252,8 +229,13 @@ object ChatTurn {
 
     /** Legacy JSON arrays keep the existing AnswerSourceFlow path; raw JSON is never shown. */
     fun reply(response: AgentAnswer, sourceFlow: AnswerSourceFlow, failedText: (String) -> String,
-              question: String = "", ensureRunning: () -> Unit = {}): Reply = ActionHonesty.attach(   // T5: real outcome of actions
-        replyRaw(response, sourceFlow, failedText, question, ensureRunning), response.toolResults, question)
+              question: String = "", ensureRunning: () -> Unit = {}): Reply {
+        val rendered = ActionHonesty.attach(replyRaw(response, sourceFlow, failedText, question, ensureRunning),
+            response.toolResults, question)
+        val notice = response.researchEvidence?.let(org.ecangi.agent.iaaa.research.DeepResearchGate::notice).orEmpty()
+        return if (notice.isBlank()) rendered else rendered.copy(message = rendered.message.copy(
+            content = notice + rendered.message.content.takeIf { it.isNotBlank() }?.let { "\n\n$it" }.orEmpty()))
+    }
     private fun replyRaw(response: AgentAnswer, sourceFlow: AnswerSourceFlow, failedText: (String) -> String,
                          question: String, ensureRunning: () -> Unit): Reply {
         val raw = response.text

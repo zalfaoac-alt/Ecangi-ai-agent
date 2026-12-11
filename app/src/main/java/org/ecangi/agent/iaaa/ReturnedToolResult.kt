@@ -8,7 +8,8 @@ data class ToolExecutionRecord(
     val id: String, val name: String, val success: Boolean, val output: String,
     val transportSuccess: Boolean = success,
     val actionVerdict: org.ecangi.agent.iaaa.execution.StepVerifier.Verdict? = null,
-    val actionReportRendered: Boolean = false
+    val actionReportRendered: Boolean = false,
+    val purpose: String? = null
 )
 
 /** Interpret native receipt fields only. A returned success flag alone is not proof of a user goal. */
@@ -27,7 +28,10 @@ internal object ReturnedToolResult {
         // EAG-002: every native tool answers with a JSON receipt object. Anything else (plain text, a list, a truncated or
         // concatenated payload) is not a receipt, so it can never count as success, whatever its words say.
         val success = receipt != null && !reportedFailure && (call.name != "screen_tap" || ScreenTap.completed(output))
-        return ToolExecutionRecord(call.id, call.name, success, output, transportSuccess = true)
+        val purpose = if (call.name == "web_search") try {
+            JSONObject(call.arguments).opt("purpose").takeIf { it == "counter" } as? String
+        } catch (_: org.json.JSONException) { null } else null
+        return ToolExecutionRecord(call.id, call.name, success, output, transportSuccess = true, purpose = purpose)
     }
 
     /** For engines that call a tool without a model call id (deep research). */

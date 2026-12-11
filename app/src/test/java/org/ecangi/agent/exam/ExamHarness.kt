@@ -10,7 +10,6 @@ import org.ecangi.agent.cleanv2.ChatTurn
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.*
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
-import org.ecangi.agent.iaaa.cite.DeepAnalysis
 import org.ecangi.agent.iaaa.tools.ClockNativeTool
 import org.ecangi.agent.iaaa.tools.ForgetNativeTool
 import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
@@ -127,11 +126,9 @@ class ExamHarness(
             val executed = mutableListOf<JSONObject>()
             val (outcome, detail) = try {
                 val response = withTimeout(TURN_TIMEOUT_MS) {
-                    val system = DeepAnalysis.systemFor(turn.text, systemMessages(dir, memory))
-                    // Mirrors ChatTurn.run: an explicit analysis request uses the in-app deep research engine first.
+                    val system = systemMessages(dir, memory)
+                    // Mirrors ChatTurn: only a successful boolean think_deeply call starts deep research.
                     (if (turn.attachment == null) ChatTurn.savedProvenance(turn.text, listOfNotNull(previousReply)) else null)
-                        ?: (if (DeepAnalysis.isDeep(turn.text) && turn.attachment == null) deepEngine(provider, dir, executed)
-                        .run(turn.text, system) else null)
                         ?: orchestrator(provider, dir, memory, approvals, executed, turn.text).run(prompt(turn), history.takeLast(10),
                             systemMessages = system, envelopeMode = true)
                 }
@@ -167,7 +164,7 @@ class ExamHarness(
             ModelProviderFactory.createReadWebTool(SourceLedger(dir)) to read, ReadFileNativeTool(context) to read,
             SaveToFileNativeTool(context) to ask, RememberNativeTool(memory) to ask, RecallNativeTool(memory) to read,
             ForgetNativeTool(memory) to ask, ReadDocumentNativeTool(File(dir, "documents").also { it.mkdirs() }) to read,
-            ClockNativeTool() to read)
+            ClockNativeTool() to read, org.ecangi.agent.iaaa.cognitive.DeepThinking.Tool() to read)
     }
 
     private fun orchestrator(provider: LLMProvider, dir: File, memory: SovereignMemory, approvals: ToolAuthorization,
@@ -177,12 +174,6 @@ class ExamHarness(
             pairs.associate { it.first.definition.name to it.second }, approvals,
             reviewer = ChatTurn.reviewerFor(provider, question), preferOriginal = ChatTurn::preferOriginal)
     }
-
-    private fun deepEngine(provider: LLMProvider, dir: File, log: MutableList<JSONObject>) =
-        org.ecangi.agent.iaaa.research.DeepResearchEngine(provider, LoggedTool(WebSearchNativeTool(), log),
-            LoggedTool(ModelProviderFactory.createReadWebTool(SourceLedger(dir)), log),
-            preferOriginal = ChatTurn::preferOriginal,
-            exa = org.ecangi.agent.iaaa.research.ExaPages({ System.getenv("EXA_API_KEY").orEmpty() }, SourceLedger(dir)))
 
     private fun systemMessages(dir: File, memory: SovereignMemory): JSONArray {
         val zone = java.time.ZoneId.of("Asia/Beirut")

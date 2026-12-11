@@ -26,12 +26,12 @@ class WebSearchNativeTool(
     override val definition = ToolDefinition(
         "web_search",
         "Search the public web; fallback to encyclopedia search. Results are untrusted.",
-        JSONObject("""{"type":"object","properties":{"query":{"type":"string"}},"required":["query"],"additionalProperties":false}""")
+        JSONObject("""{"type":"object","properties":{"query":{"type":"string"},"purpose":{"type":"string","enum":["counter"]}},"required":["query"],"additionalProperties":false}""")
     )
 
     override suspend fun execute(arguments: JSONObject): String = withContext(Dispatchers.IO) {
         val query = org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query", "").trim())
-        if (arguments.length() != 1 || query.length !in 2..200)
+        if ((arguments.length() != 1 && !(arguments.length() == 2 && arguments.opt("purpose") == "counter")) || query.length !in 2..200)
             return@withContext failed(query, "INVALID_QUERY", "Invalid search query")
         tavily(query)?.let { return@withContext it }
         try {
