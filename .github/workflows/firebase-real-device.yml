@@ -54,6 +54,7 @@ jobs:
           echo "Device: $model (Android 14)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run the offline device contracts on the physical phone
         run: |
+          set -o pipefail
           p=org.ecangi.agent.e2e
           gcloud firebase test android run --type instrumentation \
             --app app/build/outputs/apk/debug/app-debug.apk \
