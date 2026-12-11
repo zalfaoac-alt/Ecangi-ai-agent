@@ -1,0 +1,638 @@
+{
+ "sdk": "composio",
+ "calls": [
+  {
+   "method": "POST",
+   "path": "/api/v3.1/tool_router/session",
+   "status": 201,
+   "request": {
+    "user_id": "str",
+    "manage_connections": {
+     "enable": "bool"
+    }
+   },
+   "response": {
+    "session_id": "str",
+    "mcp": {
+     "type": "str",
+     "url": "str"
+    },
+    "tool_router_tools": [
+     "str"
+    ],
+    "config": {
+     "user_id": "str",
+     "instant": {
+      "return_instant_charge": "bool",
+      "return_prices_in_search": "bool"
+     },
+     "manage_connections": {
+      "enabled": "bool",
+      "enable_wait_for_connections": "bool",
+      "enable_connection_removal": "bool"
+     },
+     "workbench": {
+      "enable": "bool",
+      "tool_execution_enabled": "bool",
+      "proxy_execution_enabled": "bool",
+      "sandbox_size": "str"
+     },
+     "multi_account": {
+      "enable": "bool",
+      "require_explicit_selection": "bool"
+     },
+     "preload": {
+      "tools": []
+     },
+     "search": {
+      "enable": "bool"
+     },
+     "execute": {
+      "enable_multi_execute": "bool"
+     }
+    },
+    "config_version": "number",
+    "experimental": {
+     "assistive_prompt": "str"
+    },
+    "warnings": []
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/v1/metrics/invocations",
+   "status": 200,
+   "request": [
+    {
+     "functionName": "str",
+     "timestamp": "number",
+     "props": {},
+     "source": {
+      "environment": "str",
+      "language": "str",
+      "service": "str",
+      "version": "str"
+     },
+     "metadata": {
+      "provider": "str"
+     },
+     "durationMs": "number"
+    }
+   ],
+   "response": {
+    "success": "bool"
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/v3.1/tool_router/session/trs_y16EAWlfA8yX/search",
+   "status": 200,
+   "request": {
+    "queries": [
+     {
+      "use_case": "str"
+     }
+    ]
+   },
+   "response": {
+    "results": [
+     {
+      "index": "number",
+      "use_case": "str",
+      "execution_guidance": "str",
+      "recommended_plan_steps": [
+       "str"
+      ],
+      "known_pitfalls": [
+       "str"
+      ],
+      "reference_workbench_snippets": [
+       {
+        "description": "str",
+        "code": "str"
+       }
+      ],
+      "difficulty": "str",
+      "primary_tool_slugs": [
+       "str"
+      ],
+      "related_tool_slugs": [
+       "str"
+      ],
+      "toolkits": [
+       "str"
+      ],
+      "plan_id": "str",
+      "cached_plan_usecase": "str"
+     }
+    ],
+    "toolkit_connection_statuses": [
+     {
+      "toolkit": "str",
+      "has_active_connection": "bool",
+      "description": "str",
+      "status_message": "str"
+     }
+    ],
+    "tool_schemas": {
+     "AGENT_MAIL_SEND_EMAIL": {
+      "toolkit": "str",
+      "tool_slug": "str",
+      "description": "str",
+      "input_schema": {
+       "type": "str",
+       "required": [
+        "str"
+       ],
+       "properties": {
+        "cc": {
+         "type": "str",
+         "items": {
+          "type": "..."
+         },
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "to": {
+         "type": "str",
+         "items": {
+          "type": "..."
+         },
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "bcc": {
+         "type": "str",
+         "items": {
+          "type": "..."
+         },
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "html": {
+         "type": "str",
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "text": {
+         "type": "str",
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "labels": {
+         "type": "str",
+         "items": {
+          "type": "..."
+         },
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "subject": {
+         "type": "str",
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "inbox_id": {
+         "type": "str",
+         "pattern": "str",
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "reply_to": {
+         "type": "str",
+         "items": {
+          "type": "..."
+         },
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        }
+       }
+      },
+      "hasFullSchema": "bool"
+     },
+     "AGENT_MAIL_LIST_INBOXES": {
+      "toolkit": "str",
+      "tool_slug": "str",
+      "description": "str",
+      "input_schema": {
+       "type": "str",
+       "properties": {
+        "limit": {
+         "type": "str",
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "ascending": {
+         "type": "str",
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "page_token": {
+         "type": "str",
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        }
+       }
+      },
+      "hasFullSchema": "bool"
+     },
+     "AGENT_MAIL_CREATE_INBOX": {
+      "toolkit": "str",
+      "tool_slug": "str",
+      "description": "str",
+      "input_schema": {
+       "type": "str",
+       "properties": {
+        "domain": {
+         "type": "str",
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "months": {
+         "type": "str",
+         "maximum": "number",
+         "minimum": "number",
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "pod_id": {
+         "type": "str",
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "username": {
+         "type": "str",
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "client_id": {
+         "type": "str",
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "display_name": {
+         "type": "str",
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        },
+        "deactivate_at": {
+         "type": "str",
+         "format": "str",
+         "examples": [
+          "..."
+         ],
+         "description": "str"
+        }
+       }
+      },
+      "hasFullSchema": "bool"
+     },
+     "AGENT_MAIL_LIST_MESSAGES": {
+      "toolkit": "str",
+      "tool_slug": "str",
+      "description": "str",
+      "hasFullSchema": "bool",
+      "schemaRef": {
+       "tool": "str",
+       "args": {
+        "tool_slugs": [
+         "str"
+        ]
+       }
+      }
+     },
+     "AGENT_MAIL_GET_MESSAGE": {
+      "toolkit": "str",
+      "tool_slug": "str",
+      "description": "str",
+      "hasFullSchema": "bool",
+      "schemaRef": {
+       "tool": "str",
+       "args": {
+        "tool_slugs": [
+         "str"
+        ]
+       }
+      }
+     }
+    },
+    "time_info": {
+     "current_time_utc": "str",
+     "current_time_utc_epoch_seconds": "number",
+     "message": "str"
+    },
+    "session": {
+     "id": "str",
+     "generate_id": "bool",
+     "instructions": "str"
+    },
+    "next_steps_guidance": [
+     "str"
+    ],
+    "success": "bool",
+    "error": null
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/v3.1/tool_router/session/trs_y16EAWlfA8yX/toolkits",
+   "status": 200,
+   "request": null,
+   "response": {
+    "items": [
+     {
+      "name": "str",
+      "slug": "str",
+      "enabled": "bool",
+      "composio_managed_auth_schemes": [
+       "str"
+      ],
+      "meta": {
+       "logo": "str",
+       "description": "str",
+       "isNoAuth": "bool"
+      },
+      "is_no_auth": "bool",
+      "connected_account": null
+     }
+    ],
+    "next_cursor": "str",
+    "total_pages": "number",
+    "current_page": "number",
+    "total_items": "number"
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/v3.1/tool_router/session/trs_y16EAWlfA8yX/execute_meta",
+   "status": 200,
+   "request": {
+    "slug": "str",
+    "arguments": {
+     "queries": [
+      {
+       "use_case": "str"
+      }
+     ]
+    }
+   },
+   "response": {
+    "result_type": "str",
+    "data": {
+     "results": [
+      {
+       "index": "number",
+       "use_case": "str",
+       "execution_guidance": "str",
+       "primary_tool_slugs": [
+        "str"
+       ],
+       "related_tool_slugs": [
+        "str"
+       ],
+       "toolkits": [
+        "str"
+       ]
+      }
+     ],
+     "toolkit_connection_statuses": [
+      {
+       "toolkit": "str",
+       "has_active_connection": "bool",
+       "description": "str",
+       "status_message": "str"
+      }
+     ],
+     "tool_schemas": {
+      "GOOGLEDOCS_CREATE_DOCUMENT": {
+       "toolkit": "str",
+       "tool_slug": "str",
+       "description": "str",
+       "input_schema": {
+        "type": "str",
+        "required": [
+         "str"
+        ],
+        "properties": {
+         "text": {
+          "type": "...",
+          "examples": "...",
+          "description": "..."
+         },
+         "title": {
+          "type": "...",
+          "examples": "...",
+          "description": "..."
+         }
+        }
+       },
+       "hasFullSchema": "bool"
+      },
+      "GOOGLEDOCS_CREATE_DOCUMENT_MARKDOWN": {
+       "toolkit": "str",
+       "tool_slug": "str",
+       "description": "str",
+       "input_schema": {
+        "type": "str",
+        "required": [
+         "str"
+        ],
+        "properties": {
+         "title": {
+          "type": "...",
+          "examples": "...",
+          "description": "..."
+         },
+         "image_assets": {
+          "type": "...",
+          "items": "...",
+          "description": "..."
+         },
+         "markdown_text": {
+          "type": "...",
+          "default": "...",
+          "description": "..."
+         }
+        }
+       },
+       "hasFullSchema": "bool"
+      },
+      "GOOGLEDOCS_INSERT_TEXT_ACTION": {
+       "toolkit": "str",
+       "tool_slug": "str",
+       "description": "str",
+       "input_schema": {
+        "type": "str",
+        "required": [
+         "str"
+        ],
+        "properties": {
+         "tab_id": {
+          "type": "...",
+          "examples": "...",
+          "description": "..."
+         },
+         "segment_id": {
+          "type": "...",
+          "examples": "...",
+          "description": "..."
+         },
+         "document_id": {
+          "type": "...",
+          "examples": "...",
+          "description": "..."
+         },
+         "append_to_end": {
+          "type": "...",
+          "examples": "...",
+          "description": "..."
+         },
+         "text_to_insert": {
+          "type": "...",
+          "examples": "...",
+          "minLength": "...",
+          "description": "..."
+         },
+         "insertion_index": {
+          "type": "...",
+          "examples": "...",
+          "description": "..."
+         }
+        }
+       },
+       "hasFullSchema": "bool"
+      },
+      "GOOGLEDOCS_UPDATE_EXISTING_DOCUMENT": {
+       "toolkit": "str",
+       "tool_slug": "str",
+       "description": "str",
+       "hasFullSchema": "bool",
+       "schemaRef": {
+        "tool": "str",
+        "args": {
+         "tool_slugs": [
+          "..."
+         ]
+        }
+       }
+      },
+      "GMAIL_SEARCH_PEOPLE": {
+       "toolkit": "str",
+       "tool_slug": "str",
+       "description": "str",
+       "hasFullSchema": "bool",
+       "schemaRef": {
+        "tool": "str",
+        "args": {
+         "tool_slugs": [
+          "..."
+         ]
+        }
+       }
+      },
+      "GMAIL_FETCH_EMAILS": {
+       "toolkit": "str",
+       "tool_slug": "str",
+       "description": "str",
+       "hasFullSchema": "bool",
+       "schemaRef": {
+        "tool": "str",
+        "args": {
+         "tool_slugs": [
+          "..."
+         ]
+        }
+       }
+      },
+      "GOOGLEDRIVE_ADD_FILE_SHARING_PREFERENCE": {
+       "toolkit": "str",
+       "tool_slug": "str",
+       "description": "str",
+       "hasFullSchema": "bool",
+       "schemaRef": {
+        "tool": "str",
+        "args": {
+         "tool_slugs": [
+          "..."
+         ]
+        }
+       }
+      }
+     },
+     "time_info": {
+      "current_time_utc": "str",
+      "current_time_utc_epoch_seconds": "number",
+      "message": "str"
+     },
+     "session": {
+      "id": "str",
+      "generate_id": "bool",
+      "instructions": "str"
+     },
+     "next_steps_guidance": [
+      "str"
+     ],
+     "success": "bool",
+     "error": null
+    },
+    "error": null,
+    "log_id": "str"
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/v3.1/tool_router/session/trs_y16EAWlfA8yX/link",
+   "status": 201,
+   "request": {
+    "toolkit": "str"
+   },
+   "response": {
+    "link_token": "str",
+    "redirect_url": "str",
+    "connected_account_id": "str",
+    "experimental": {
+     "account_type": "str"
+    }
+   }
+  }
+ ],
+ "discovered_tool_slugs": [
+  "AGENT_MAIL_SEND_EMAIL"
+ ]
+}
