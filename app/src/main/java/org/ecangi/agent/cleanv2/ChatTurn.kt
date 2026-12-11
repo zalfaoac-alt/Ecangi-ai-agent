@@ -77,8 +77,7 @@ object ChatTurn {
             kotlinx.coroutines.withContext(ownerScope + org.ecangi.agent.iaaa.cite.SemanticSupport.turnElement(turn)) {
                 val prepared = prepare()
                 runTurn(context, memory, approvals, prepared, previous).copy(turn = turn).also {
-                    if (!ScreenPolicy.stopped.get() && kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null &&
-                        it.toolResults.none { record -> record.localConnectorSummary != null })
+                    if (!ScreenPolicy.stopped.get() && kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null)
                         org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prepared, previous, it)
                 }
             }
@@ -118,7 +117,7 @@ object ChatTurn {
             org.ecangi.agent.iaaa.composio.ConnectedTurn(
                 loadActive = { kotlinx.coroutines.runInterruptible(kotlinx.coroutines.Dispatchers.IO) {
                     keys.client().toolkits().filter { it.enabled && it.connected && !it.noAuth }.mapTo(linkedSetOf()) { it.slug }
-                } }, previous = previous.lastOrNull { it.gmailRefs != null }?.gmailRefs.orEmpty(),
+                } }, previous = previous.lastOrNull { it.gmailRefs.isNotEmpty() }?.gmailRefs.orEmpty(),
                 unreadLabel = context.createConfigurationContext(config).getString(org.ecangi.agent.R.string.gmail_unread_marker))
         } else kotlin.coroutines.EmptyCoroutineContext
         val answer = try { kotlinx.coroutines.withContext(connected) { NativeToolOrchestrator(

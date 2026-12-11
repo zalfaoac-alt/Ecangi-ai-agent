@@ -262,8 +262,9 @@ class NativeToolOrchestrator(
                 "APPROVAL_REQUIRED_OR_DENIED", "DENIED_BY_OWNER", "FINANCIAL_ACTIONS_DISABLED", "APPROVAL_PREVIEW_TOO_LARGE", ActionPolicy.URL_NOT_ALLOWED) || org.ecangi.agent.iaaa.governance.ActionGate.isRefusal(record.output))
         return record
     }
-    private suspend fun observedApproval(call: NativeToolCall, args: JSONObject, journal: LiveExecutionJournal?): String? =
-        authorization.refusalCode(call, args.also { journal?.waitingApproval(call.id, call.name) })
+    private suspend fun observedApproval(call: NativeToolCall, args: JSONObject, journal: LiveExecutionJournal?): String? {
+        journal?.waitingApproval(call.id, call.name); return authorization.refusalCode(call, args)
+    }
     private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy, journal: LiveExecutionJournal?): ToolExecutionRecord {
         val tool = activeTools()[call.name]
             ?: return ToolExecutionRecord(call.id, call.name, false, "UNKNOWN_TOOL")
@@ -284,8 +285,7 @@ class NativeToolOrchestrator(
         return try {
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
-            journal?.started(call.id, call.name, if (coroutineContext[ConnectedTurn]?.selected != null && call.name == "composio_execute") JSONObject() else args)
-            val output = tool.execute(args)
+            journal?.started(call.id, call.name, args); val output = tool.execute(args)
             ReturnedToolResult.record(call, output)
         } catch (e: CancellationException) {
             throw e
