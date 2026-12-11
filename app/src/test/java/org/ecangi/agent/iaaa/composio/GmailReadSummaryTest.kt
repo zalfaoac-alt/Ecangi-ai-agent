@@ -3,7 +3,6 @@ package org.ecangi.agent.iaaa.composio
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.cleanv2.ChatTurn
 import org.ecangi.agent.iaaa.*
-import org.ecangi.agent.iaaa.deepmemory.conversationRefs
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
