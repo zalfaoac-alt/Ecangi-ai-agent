@@ -1,0 +1,66 @@
+name: Firebase real-device tests
+# One run = one Firebase Test Lab test on ONE physical Android 14 phone (Spark plan: 5 physical runs per day per project).
+# Started only by pushing a branch named devices/<anything> (Claude does this for a build worth testing); never on
+# every push, never scheduled, never in parallel. No billing account, no Blaze.
+on:
+  push:
+    branches: ["devices/**"]
+permissions:
+  contents: read
+concurrency:
+  group: firebase-real-device
+  cancel-in-progress: false
+jobs:
+  real-device:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build app and test APKs from the same commit
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+          sha256sum app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Sign in to Google Cloud (temporary credentials file, removed at the end)
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SA_KEY }}
+          create_credentials_file: true
+          cleanup_credentials: true
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Pick one physical Android 14 phone from the live catalog
+        id: pick
+        run: |
+          gcloud config set project eagle-voice-lab --quiet
+          gcloud firebase test android models list --filter="form=PHYSICAL" --format=json > models.json
+          model=$(python3 - <<'PY'
+          import json
+          ms = [m for m in json.load(open("models.json")) if "34" in m.get("supportedVersionIds", [])]
+          pref = [m for m in ms if m.get("manufacturer", "").lower() not in ("google",)] or ms
+          print(pref[0]["id"] if pref else "")
+          PY
+          )
+          test -n "$model" || { echo "No physical Android 14 phone in the catalog"; exit 1; }
+          echo "model=$model" >> "$GITHUB_OUTPUT"
+          echo "Device: $model (Android 14)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run the offline device contracts on the physical phone
+        run: |
+          p=org.ecangi.agent.e2e
+          gcloud firebase test android run --type instrumentation \
+            --app app/build/outputs/apk/debug/app-debug.apk \
+            --test app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
+            --device model=${{ steps.pick.outputs.model }},version=34 \
+            --test-targets "class $p.DeviceChatContractsTest,class $p.DeviceApprovalContractsTest,class $p.DeviceBlockedNotificationTest" \
+            --timeout 20m --num-flaky-test-attempts 0 --results-history-name eagle-real-device 2>&1 | tee testlab.txt
+      - name: Result link
+        if: always()
+        run: grep -Eo 'https://console.firebase.google.com[^ ]+' testlab.txt | head -1 | sed 's/^/Test Lab: /' | tee -a "$GITHUB_STEP_SUMMARY" || true
