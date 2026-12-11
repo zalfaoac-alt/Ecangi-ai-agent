@@ -198,7 +198,7 @@ class ActionHonestyTest {
     }
 
     @Test fun nativeReadNeverRetainsTheGeneralAnswerPresentationAfterCoreRendering() {
-        val display = "من Gmail\n{"messages":[]}"
+        val display = "من Gmail\n" + """{"messages":[]}"""
         val cited = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.CHAT,
             listOf(CitedAnswerVerifier.Segment(display, CitedAnswerVerifier.Status.PLAIN, emptyList(), null)),
             emptyMap(), emptyMap(), answer = display)
