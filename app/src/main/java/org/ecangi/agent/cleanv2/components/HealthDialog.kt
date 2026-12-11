@@ -36,7 +36,7 @@ fun HealthDialog(onClose: () -> Unit) {
     }
     LaunchedEffect(Unit) { load() }
     val last = Diagnostics.lastCheck(app)
-    val overall = HealthReport.overall(incidents, last, System.currentTimeMillis(), Diagnostics.exitCoverage())
+    val overall = HealthReport.overall(incidents, last, System.currentTimeMillis(), Diagnostics.exitCoverage(), Diagnostics.build)
 
     fun share(markdown: Boolean) {
         val text = if (markdown) HealthReport.markdown(incidents, overall, Diagnostics.build, last, Diagnostics.exitCoverage(), Diagnostics.resources(app))

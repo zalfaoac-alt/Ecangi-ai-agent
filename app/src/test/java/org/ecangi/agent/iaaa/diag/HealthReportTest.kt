@@ -99,4 +99,22 @@ class HealthReportTest {
         assertTrue(incident.open)
         assertEquals(Overall.ATTENTION, HealthReport.overall(listOf(incident), now, now, true))
     }
+
+    @Test fun dormantIncidentsLeaveTheVerdictButStayInTheHistoryAndComeBackOnRecurrence() {   // owner, Dec 11 2026
+        val cases = buildCases()
+        // Seen only on an older build: dormant for the verdict on the current build (the P0 "prior" one).
+        assertTrue(HealthReport.dormant(cases.first { it.fingerprint == "prior" }, currentBuild, now))
+        assertEquals(Overall.ATTENTION, HealthReport.overall(cases, now, now, true, currentBuild))
+        // Without a build identity nothing is dormant (no proof of health).
+        assertEquals(Overall.CRITICAL, HealthReport.overall(cases, now, now, true, null))
+        // A recurrence on the current build makes it active again.
+        val again = cases.map { if (it.fingerprint == "prior") it.copy(builds = listOf(priorBuild, currentBuild)) else it }
+        assertEquals(Overall.CRITICAL, HealthReport.overall(again, now, now, true, currentBuild))
+        // Not seen for more than 7 days on another build: dormant; still open, never resolved.
+        val old = inc(Severity.P1).copy(builds = listOf(priorBuild), lastSeen = now - HealthReport.DORMANT_MS - 1)
+        assertTrue(HealthReport.dormant(old, currentBuild, now) && old.open)
+        val md = HealthReport.markdown(cases, Overall.ATTENTION, currentBuild, now, true)
+        assertTrue(md, md.contains("Prior-only incident (dormant)"))
+        assertTrue(md.contains("not counted in the overall verdict"))
+    }
 }

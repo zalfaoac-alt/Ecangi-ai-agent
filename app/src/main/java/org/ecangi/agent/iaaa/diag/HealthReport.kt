@@ -40,8 +40,19 @@ object HealthReport {
         return BuildScope.entries.associateWith { grouped[it].orEmpty() }
     }
 
-    fun overall(incidents: List<Incident>, lastCheck: Long?, now: Long, exitCoverage: Boolean): Overall {
-        val open = incidents.filter { it.open }
+    const val DORMANT_MS = 7 * 24 * 3_600_000L
+
+    /**
+     * Owner's decision (Dec 11 2026): an open incident not seen on the running build for 7 days, or seen only on older
+     * known builds, is dormant: listed in the history, not counted in the verdict. Dormant is never "resolved" - its
+     * evidence stays and a recurrence on this build makes it active again. Unknown build identity proves nothing.
+     */
+    fun dormant(i: Incident, build: String?, now: Long): Boolean =
+        i.open && build != null && knownBuild(build) && build !in i.builds &&
+            (now - i.lastSeen > DORMANT_MS || scopeOf(i, build) == BuildScope.PRIOR)
+
+    fun overall(incidents: List<Incident>, lastCheck: Long?, now: Long, exitCoverage: Boolean, build: String? = null): Overall {
+        val open = incidents.filter { it.open && !dormant(it, build, now) }
         return when {
             open.any { it.severity == Incident.Severity.P0 } -> Overall.CRITICAL
             open.any { it.severity <= Incident.Severity.P2 } -> Overall.ATTENTION
@@ -66,13 +77,18 @@ object HealthReport {
         appendLine("# Eagle health report"); appendLine("Build: `$build` · overall: **$overall** · last check: ${lastCheck ?: "never"}")
         coverage(exitCoverage).forEach { appendLine("- $it") }
         if (resources.isNotBlank()) { appendLine(); appendLine("## Resources (last daily check)"); resources.lines().forEach { appendLine("- $it") } }
+        val now = System.currentTimeMillis()
+        val sleeping = incidents.filter { dormant(it, build, now) }
         val groups = openGroups(incidents, build)
         appendLine(); appendLine("## Open incidents (${groups.values.sumOf { it.size }})")
-        appendLine("Overall covers all open incidents. Groups reflect recorded build identity, not proven fault origin; historical process exits are grouped as unknown origin because Android does not report the originating APK build. Prior incidents remain open until independently resolved.")
+        appendLine("Overall covers active open incidents. Groups reflect recorded build identity, not proven fault origin; " +
+            "historical process exits are grouped as unknown origin because Android does not report the originating APK build.")
+        if (sleeping.isNotEmpty()) appendLine("${sleeping.size} dormant (not seen on this build for 7 days, or only on older builds): " +
+            "listed below, not counted in the overall verdict, never marked resolved.")
         groups.forEach { (scope, rows) ->
             appendLine(); appendLine("### ${scope.heading} (${rows.size})")
             rows.forEach { i ->
-                appendLine("#### ${i.severity} · ${i.title}")
+                appendLine("#### ${i.severity} · ${i.title}" + if (i in sleeping) " (dormant)" else "")
                 appendLine("- component: ${i.component} · rule: ${i.rule} · status: ${i.status} · cause: ${i.cause} · seen ${i.count}× · builds: ${i.builds.joinToString()}")
                 if (i.expected.isNotBlank()) appendLine("- expected: ${i.expected}")
                 if (i.observed.isNotBlank()) appendLine("- observed: ${i.observed}")
