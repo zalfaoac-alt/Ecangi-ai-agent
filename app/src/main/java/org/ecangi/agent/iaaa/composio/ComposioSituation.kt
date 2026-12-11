@@ -15,7 +15,10 @@ internal object ComposioSituation {
     fun line(connected: List<String>): String? = connected.takeIf { it.isNotEmpty() }?.let {
         "The owner's apps connected through Composio right now (checked live this turn): ${it.joinToString()}. " +
             "For anything about these apps call composio_search with that toolkit, then composio_execute, and answer from " +
-            "the result; never say you lack access to them or guess their content."
+            "the result; never say you lack access to them or guess their content." +
+            (if ("gmail" in it) " Gmail: GMAIL_FETCH_EMAILS lists or searches messages (arguments query such as " +
+                "\"from:name\" or \"is:unread\", and max_results); GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID opens one message " +
+                "by the message_id a listing returned." else "")
     }
 
     @Synchronized fun connected(now: Long, read: () -> List<ComposioClient.Toolkit>): List<String>? {

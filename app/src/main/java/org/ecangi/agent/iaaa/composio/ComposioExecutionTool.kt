@@ -37,6 +37,11 @@ internal class ComposioRun(val authorization: ToolAuthorization) : AbstractCorou
 
     fun markUnresolved() { unresolved = true }
 
+    private val found = linkedSetOf<String>()
+    /** Tool slugs composio_search returned in this turn: offered back when the model names one that does not exist. */
+    @Synchronized fun discovered(slugs: List<String>) { found += slugs.take(40) }
+    @Synchronized fun discovered(): List<String> = found.toList().take(20)
+
     private fun canonical(x: Any?): String = when (x) {
         is JSONObject -> x.keys().asSequence().sorted().joinToString(",", "{", "}") { JSONObject.quote(it) + ":" + canonical(x.opt(it)) }
         is JSONArray -> (0 until x.length()).joinToString(",", "[", "]") { canonical(x.opt(it)) }
@@ -141,8 +146,13 @@ internal class ComposioExecutionTool(
                 SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", status)
                     .put("instant_charge", e.charge).toString())
             } }
+            // Live exam, Dec 11 2026: the model named tools that do not exist (GMAIL_LIST_MESSAGES) and then gave up.
+            val known = if (!dispatched && e.code == ComposioError.NOT_FOUND) turn.discovered() else emptyList()
             JSONObject(refused(e.code.name)).put("slug", slug).put("toolkit", app).put("result_type", status)
-                .put("instant_charge", e.charge).put("retry_after_seconds", e.retryAfterSeconds).toString()
+                .put("instant_charge", e.charge).put("retry_after_seconds", e.retryAfterSeconds).apply {
+                    if (known.isNotEmpty()) put("tool_does_not_exist_use_one_of", JSONArray(known))
+                    else if (!dispatched && e.code == ComposioError.NOT_FOUND) put("hint", "call composio_search first; use only a tool_slug it returns")
+                }.toString()
         } catch (_: Exception) {
             if (dispatched) turn.markUnresolved()
             JSONObject(refused("PROVIDER")).put("result_type", if (dispatched) "OUTCOME_UNKNOWN" else "blocked").toString()

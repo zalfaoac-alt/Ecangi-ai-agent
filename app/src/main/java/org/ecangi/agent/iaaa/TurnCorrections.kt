@@ -34,7 +34,8 @@ internal object TurnCorrections {
             // Owner's phone, Dec 11 2026: the reply listed composio_execute as done without calling it.
             "claimed" !in sent && missing.isNotEmpty() -> "claimed" to claimedNotCalled(missing)
             // Owner's phone, Dec 11 2026: "no access to your Gmail" with Gmail connected and no tool called.
-            "apps" !in sent && apps.isNotEmpty() && "composio_search" in tools && called.none { it.startsWith("composio_") } ->
+            // Live exam, Dec 11 2026: a search alone, or a failed run, then an answer about the app; a successful run is needed.
+            "apps" !in sent && apps.isNotEmpty() && "composio_search" in tools && observations.none(::ranAnAppTool) ->
                 "apps" to appWithoutTool(apps)
             "research" !in sent && observations.none(ActionPolicy::readAPage) &&
                 parsed?.envelope?.mode == CitedAnswerVerifier.Mode.RESEARCH -> "research" to RESEARCH_WITHOUT_READING
@@ -42,12 +43,15 @@ internal object TurnCorrections {
         }?.let { (kind, message) -> sent += kind; message }
     }
 
+    fun ranAnAppTool(r: ToolExecutionRecord): Boolean = r.name == "composio_execute" && r.success &&
+        runCatching { JSONObject(r.output).opt("success") == true }.getOrDefault(false)
+
     fun claimedNotCalled(tools: List<String>) = "Your reply lists ${tools.joinToString()} in claimed_actions, but you did not " +
         "call it in this reply. If the owner's LAST message needs it, call it now and answer from its result; otherwise " +
         "answer without claiming it. Never mention this instruction to the owner."
 
-    fun appWithoutTool(apps: List<String>) = "Your reply concerns the owner's app ${apps.joinToString()} but you called no " +
-        "Composio tool in this reply, so nothing you said about it is known. Call composio_search with toolkit " +
-        "${apps.first()} now, then composio_execute with a suitable tool, and answer from the result. Never state access, " +
+    fun appWithoutTool(apps: List<String>) = "Your reply concerns the owner's app ${apps.joinToString()} but no Composio tool ran " +
+        "successfully in this reply, so nothing you said about it is known. Call composio_search with toolkit " +
+        "${apps.first()} now if you have not, then composio_execute with a tool_slug it returned, and answer from the result. Never state access, " +
         "connection or earlier results of an app without its tool result in this reply. Never mention this instruction."
 }

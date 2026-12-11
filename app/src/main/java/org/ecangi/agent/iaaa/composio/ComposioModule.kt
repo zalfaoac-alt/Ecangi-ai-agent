@@ -50,6 +50,8 @@ internal class ComposioModule(
                 val toolkits = if (target == null) catalog() else listOfNotNull(current)
                 current to results(discover(value), toolkits)
             }
+            found.optJSONArray("tools")?.let { rows -> coroutineContext[ComposioRun]?.discovered(
+                (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.optString("tool_slug")?.takeIf(ComposioClient::id) }) }
             if (target != null) {
                 found.put("toolkit", target).put("connection_status", known?.connectionStatus ?: "unknown")
                 val turn = coroutineContext[ComposioRun]

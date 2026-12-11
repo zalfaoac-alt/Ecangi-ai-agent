@@ -175,8 +175,8 @@ object ActionHonesty {
             .filter { it.record.name == "composio_execute" && it.status == Status.EXECUTED }
             .mapNotNull { outcome -> runCatching { org.json.JSONObject(outcome.record.output) }.getOrNull() }
             .filter { it.opt("read_only") == true }
-            // A Gmail message the model summarised is shown as its answer, never as the raw message data.
-            .filterNot { it.opt("toolkit") == "gmail" && it.opt("slug") == org.ecangi.agent.iaaa.composio.GmailReadSummary.MESSAGE_SLUG }
+            // Gmail data the model summarised (one message, labels...) is shown as its answer, never as raw data.
+            .filterNot { it.opt("toolkit") == "gmail" }
         if (reads.isNotEmpty()) {
             val payloads = reads.mapNotNull { receipt -> receipt.optJSONObject("data")?.let { data ->
                 if (reads.size == 1) data.toString() else receipt.optString("toolkit") + ":\n" + data
