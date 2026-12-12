@@ -68,6 +68,14 @@ class PhotoTools(private val context: Context) {
         } finally { b.recycle() }
     }
 
+    private suspend fun changeTrash(arguments: JSONObject, toTrash: Boolean): String {
+        if (android.os.Build.VERSION.SDK_INT < 30) return err("UNSUPPORTED", "Photo trash and restore need Android 11 or newer.")
+        val ids = PhotoTrashReceipt.ids(arguments) ?: return err("INVALID_ARGUMENT", "Expected exact photo IDs.")
+        val result = lib.trash(ids, toTrash)
+            ?: return err("NOT_APPLIED", "Android did not approve the change, or a requested photo could not be identified safely.")
+        return result.json(ids, toTrash)
+    }
+
     val all: List<NativeTool> = listOf(
         tool("photos_find", "Find the owner's photos: by name/album text, album, date range (YYYY-MM-DD), screenshots only/none, size in MB, or in the trash. Newest first.",
             """{"type":"object","properties":{"text":{"type":"string"},"album":{"type":"string"},"from":{"type":"string"},"to":{"type":"string"},"screenshots":{"type":"boolean"},"min_mb":{"type":"number"},"max_mb":{"type":"number"},"trashed":{"type":"boolean"},"limit":{"type":"integer"}}}""") { a ->
@@ -116,14 +124,11 @@ class PhotoTools(private val context: Context) {
         },
         tool("photos_trash", "Put photos in the phone's trash (restorable for about 30 days). Android asks the owner to confirm. Never permanent.",
             """{"type":"object","properties":{$IDS},"required":["ids"]}""") { a ->
-            val ids = known(ids(a))
-            if (lib.trash(ids, true)) JSONObject().put("trashed", ids.size).put("requested", ids(a).size).put("note", "In the trash; photos_restore brings them back.").toString()
-            else err("NOT_APPROVED", "not confirmed on Android's dialog (or Android older than 11); nothing changed")
+            changeTrash(a, true)
         },
-        tool("photos_restore", "Bring photos back from the trash (ids from photos_find with trashed=true).",
+        tool("photos_restore", "Bring photos back from the trash (ids from photos_find with trashed=true). Android asks the owner to confirm.",
             """{"type":"object","properties":{$IDS},"required":["ids"]}""") { a ->
-            val ids = known(ids(a), trashed = true)
-            if (lib.trash(ids, false)) JSONObject().put("restored", ids.size).put("requested", ids(a).size).toString() else err("NOT_APPROVED", "not confirmed; nothing changed")
+            changeTrash(a, false)
         },
         tool("photos_edit", "Make an edited copy of one photo (the original is kept): rotate 90/180/270, flip, crop [left,top,right,bottom %], " +
             "max_side (resize), grey, format jpeg/png/webp, quality 10-100 (compress). Saved in Pictures/Eagle edits.",

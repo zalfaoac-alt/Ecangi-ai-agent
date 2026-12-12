@@ -64,6 +64,7 @@ object StepVerifier {
                 else -> Verdict(Status.EXECUTED, "ran without an error; no stored entry id")
             }
             "photos_move" -> photoMove(json, arguments)
+            "photos_trash", "photos_restore" -> org.ecangi.agent.iaaa.photos.PhotoTrashReceipt.verdict(tool, json, arguments)
             "create_document" -> org.ecangi.agent.iaaa.documents.DocumentProof.verdict(json, arguments?.opt("format") as? String)
             else -> when {
                 json?.optBoolean("ok", true) == false || json?.has("error") == true -> Verdict(false, json!!.optString("error").ifBlank { "the tool said it failed" })
@@ -134,8 +135,6 @@ object StepVerifier {
         "project_update" -> j.optBoolean("saved") || j.optString("project").isNotBlank() && j.optBoolean("ok")
         "photos_copy" -> j.optInt("copied") > 0
         "photos_edit" -> j.optLong("new_id") > 0
-        "photos_trash" -> j.optInt("trashed") > 0
-        "photos_restore" -> j.optInt("restored") > 0
         else -> false
     }
 

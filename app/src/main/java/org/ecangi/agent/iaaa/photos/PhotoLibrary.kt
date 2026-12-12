@@ -168,11 +168,31 @@ class PhotoLibrary(private val context: Context) {
         return PhotoMoveReceipt.batch(results)
     }
 
-    /** To the trash (Android keeps it ~30 days) or back, only after the owner confirms on Android's dialog. */
-    suspend fun trash(ids: List<Long>, toTrash: Boolean): Boolean {
-        if (Build.VERSION.SDK_INT < 30) return false
-        val ok = PhotoConsent.ask(context, MediaStore.createTrashRequest(resolver, ids.map(::uri), toTrash).intentSender)
-        // Android does the change itself when he allows it: report what is really true on the phone, not only the answer.
-        return ok || all(20_000, trashed = toTrash).map { it.id }.toSet().containsAll(ids)
+    @androidx.annotation.RequiresApi(30)
+    private fun trashSnapshot(id: Long): PhotoTrashReceipt.Snapshot? = runCatching {
+        val columns = arrayOf(MediaStore.MediaColumns.VOLUME_NAME, MediaStore.MediaColumns.GENERATION_ADDED, MediaStore.MediaColumns.IS_TRASHED)
+        val query = Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE) }
+        resolver.query(uri(id), columns, query, null)?.use { cursor ->
+            if (!cursor.moveToFirst() || (0..2).any(cursor::isNull)) return@use null
+            val volume = cursor.getString(0)
+            val generation = cursor.getLong(1)
+            val flag = cursor.getInt(2)
+            if (volume.isNullOrBlank() || volume == MediaStore.VOLUME_EXTERNAL ||
+                generation <= 0 || flag !in 0..1 || cursor.moveToNext()) return@use null
+            val target = ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(volume), id)
+            PhotoTrashReceipt.Snapshot(target.toString(), generation, flag == 1)
+        }
+    }.getOrNull()
+
+    /** Android applies trash/restore itself; verify the same concrete item afterwards, not the dialog result. */
+    internal suspend fun trash(ids: List<Long>, toTrash: Boolean): PhotoTrashReceipt.Batch? {
+        if (Build.VERSION.SDK_INT < 30) return null
+        val ctx = currentCoroutineContext()
+        return PhotoTrashReceipt.apply(ids, toTrash, ::trashSnapshot, { targets ->
+            PhotoConsent.ask(context, MediaStore.createTrashRequest(resolver, targets.map(Uri::parse), toTrash).intentSender)
+        }, {
+            ctx.ensureActive()
+            if (ScreenPolicy.stopped.get()) throw CancellationException("Stopped by the owner")
+        })
     }
 }
