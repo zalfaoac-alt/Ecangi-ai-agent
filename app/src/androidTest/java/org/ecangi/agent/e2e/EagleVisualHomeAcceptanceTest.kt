@@ -3,7 +3,6 @@ package org.ecangi.agent.e2e
 import android.content.ContentValues
 import android.provider.DocumentsContract
 import android.provider.MediaStore
-import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
@@ -80,8 +79,17 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
             }
             compose.onNodeWithText(context.getString(R.string.phone_folder_query)).performTextInput(payload)
             compose.onNodeWithText(action).assertIsNotEnabled()
+            val deadline = android.os.SystemClock.elapsedRealtime() + 45_000L
+            fun awaitPickerTransition(condition: () -> Boolean) {
+                val remaining = deadline - android.os.SystemClock.elapsedRealtime()
+                check(remaining > 0L) { "Folder-picker acceptance deadline elapsed" }
+                compose.waitUntil(remaining, condition)
+            }
+            fun folderScreenResumed(): Boolean =
+                compose.activityRule.scenario.state == androidx.lifecycle.Lifecycle.State.RESUMED &&
+                    automation.rootInActiveWindow?.packageName?.toString() == context.packageName
             fun clickPickerButton(confirm: Boolean) {
-                compose.waitUntil(45_000) { pickerButton(confirm) != null }
+                awaitPickerTransition { pickerButton(confirm) != null }
                 assertTrue("Expected the real Android picker action (confirmation=$confirm)",
                     pickerButton(confirm)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
             }
@@ -91,8 +99,10 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
             }
             try {
                 compose.onNodeWithText(choose).performClick()
-                compose.waitUntil(45_000) { pickerButton(confirm = false) != null }
-                instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                awaitPickerTransition { pickerButton(confirm = false) != null }
+                assertTrue("The real picker must handle Back",
+                    automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+                awaitPickerTransition(::folderScreenResumed)
                 compose.onNodeWithText(action).assertIsDisplayed().assertIsNotEnabled()
                 compose.onNodeWithText(choose).performClick()
                 clickPickerButton(confirm = false)
@@ -101,9 +111,13 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
                 automation.serviceInfo = automation.serviceInfo.apply { flags = originalFlags }
             }
             val changed = context.getString(R.string.phone_folder_change)
-            compose.waitUntil(45_000) { compose.onAllNodesWithText(changed).fetchSemanticsNodes().size == 1 }
+            awaitPickerTransition {
+                folderScreenResumed() && compose.onAllNodesWithText(changed).fetchSemanticsNodes().size == 1
+            }
             compose.onNodeWithText(action).assertIsEnabled().performClick()
-            compose.waitUntil(45_000) { compose.onAllNodesWithText(expected).fetchSemanticsNodes().isNotEmpty() }
+            awaitPickerTransition {
+                folderScreenResumed() && compose.onAllNodesWithText(expected).fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithText(expected).assertIsDisplayed()
             compose.onNodeWithText("report.txt").assertIsDisplayed()
             compose.onNodeWithText("EagleOutside-$suffix.txt").assertDoesNotExist()
