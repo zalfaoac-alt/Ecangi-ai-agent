@@ -13,6 +13,7 @@ class ChatPromptsTest {
         assertTrue(p.contains("in the language of the user's latest message"))
         assertTrue(p.contains("{\"mode\":\"chat\",\"answer\":\"...\",\"citations\":[],\"claimed_actions\":[],\"apps\":[]}"))
         assertTrue(p.contains("apps is required"))
+        assertTrue(p.contains("How to do something in a named product"))
         assertTrue(p.contains("claimed_actions is required"))
         assertTrue(p.contains("sourceIds from earlier messages are not valid in this request."))
         assertFalse(p.contains("MUST be ONLY a JSON array"))

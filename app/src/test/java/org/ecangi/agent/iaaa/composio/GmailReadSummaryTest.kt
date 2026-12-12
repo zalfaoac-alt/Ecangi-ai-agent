@@ -98,6 +98,8 @@ class GmailReadSummaryTest {
         assertFalse(body.contains("\n\n\n"))
         assertTrue(body.length <= 6_000)
         assertFalse(one.has("payload"))
+        assertTrue(one.getString("localTime").startsWith("2026-12-11"))
+        assertFalse(one.has("messageTimestamp"))
         assertNull(GmailReadSummary.compact("GMAIL_SEND_EMAIL", raw))
     }
 
@@ -125,5 +127,17 @@ class GmailReadSummaryTest {
         assertFalse(projected.toString().contains("private-token"))
         assertEquals("private-id-one", projected.getJSONArray("messages").getJSONObject(0).getString("message_id"))
         assertTrue(projected.toString().contains("Budget"))
+    }
+
+    private fun rows(n: Int, more: Boolean) = JSONObject().put("success", true).put("toolkit", "gmail").put("slug", GmailReadSummary.SLUG)
+        .put("data", GmailReadSummary.compactData(JSONObject().put("nextPageToken", if (more) "next" else "")
+            .put("messages", JSONArray((1..n).map { JSONObject().put("messageId", "id$it").put("sender", "S$it")
+                .put("subject", "T$it").put("messageTimestamp", "2026-12-11T10:30:00Z") }))))
+
+    @Test fun aFullPageSaysMoreMatchButAShortListHeAskedForStaysQuiet() {
+        val zone = java.time.ZoneId.of("Asia/Beirut")
+        assertTrue(GmailReadSummary.localText(rows(10, true), "ما رسائلي غير المقروءة؟", zone).contains("اطلب المزيد"))
+        assertFalse(GmailReadSummary.localText(rows(3, true), "ما آخر ثلاث رسائل؟", zone).contains("اطلب المزيد"))
+        assertFalse(GmailReadSummary.localText(rows(10, false), "ما رسائلي؟", zone).contains("اطلب المزيد"))
     }
 }

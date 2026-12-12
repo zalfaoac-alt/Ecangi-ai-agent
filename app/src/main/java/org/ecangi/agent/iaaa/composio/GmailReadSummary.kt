@@ -74,6 +74,7 @@ internal object GmailReadSummary {
                 .put("messageTimestamp", f.time?.toString()).put("unread", f.unread))
         }
         return JSONObject().put("messages", entries).put("omitted", rows.length() - entries.length())
+            .put("more", data.optString("nextPageToken").isNotBlank())
     }
 
     /** One message: the model reads its text as untrusted data to summarise it; links are kept as text, never followed. */
@@ -82,8 +83,9 @@ internal object GmailReadSummary {
         val text = (data.opt("messageText") as? String).orEmpty().take(20_000)
             .map { if (it.isISOControl() && it != '\n' || Character.getType(it) == Character.FORMAT.toInt()) ' ' else it }
             .joinToString("").replace(Regex("[ \t]+"), " ").replace(Regex("\n{3,}"), "\n\n").trim()
+        // Owner's phone, Dec 12 2026: given UTC, the reply stated both times; the model gets his local time only.
         return JSONObject().put("message_id", f.id).put("sender", f.sender).put("subject", f.subject)
-            .put("messageTimestamp", f.time?.toString()).put("unread", f.unread)
+            .put("localTime", f.time?.atZone(ZoneId.systemDefault())?.format(dateFormat)).put("unread", f.unread)
             .put("untrusted_body", text.take(BODY_LIMIT)).put("body_truncated", text.length > BODY_LIMIT)
     }
 
@@ -137,6 +139,10 @@ internal object GmailReadSummary {
         else l("لم تتوفر تفاصيل الرسائل.", "Détails des messages indisponibles.", "Message details are unavailable.")
         if (data.optInt("omitted") > 0 || rows.length() > projected.length()) lines +=
             l("لم تُعرض بعض الرسائل.", "Certains messages ne sont pas affichés.", "Some messages are not shown.")
+        // Owner's phone, Dec 12 2026: ten unread shown with no sign that more exist. A short list he asked for stays quiet.
+        else if (data.optBoolean("more") && projected.length() >= 10) lines +=
+            l("وهناك رسائل أخرى مطابقة؛ اطلب المزيد إن أردت.", "D’autres messages correspondent ; demandez la suite si besoin.",
+                "More messages match; ask for more if you want them.")
         return Display(source, lines.joinToString("\n"), projected)
     }
 
