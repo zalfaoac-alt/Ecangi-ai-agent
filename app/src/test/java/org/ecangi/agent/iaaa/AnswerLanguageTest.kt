@@ -94,4 +94,14 @@ class AnswerLanguageTest {
         assertTrue(AnswerLanguage.correction("kifak, shu 3am ta3mel?", "أنا بخير، شكراً لسؤالك. كيف يمكنني مساعدتك اليوم؟")!!.contains("Arabizi"))
         assertNotNull(AnswerLanguage.correction("shu l a5bar? answer in english", "أنا بخير، شكراً لسؤالك. كيف يمكنني مساعدتك اليوم؟"))
     }
+
+    @Test fun theModelsDeclaredLanguageDecidesNotAWordList() {
+        // Owner's rule (Dec 12 2026): he can ask for a language in any words; the model states its choice.
+        assertNull(AnswerLanguage.correctionFor("en", "The meeting moved to Tuesday.", "خلّيها بلغة الإنجليز لو سمحت"))
+        assertNotNull(AnswerLanguage.correctionFor("en", "تم نقل الاجتماع إلى الثلاثاء", "خلّيها بلغة الإنجليز لو سمحت"))
+        assertNull(AnswerLanguage.correctionFor("ar-lb", "إيه، الاجتماع صار نهار التلاتا.", "Is the meeting moved?"))
+        assertNotNull(AnswerLanguage.correctionFor("arabizi", "أنا بخير شكراً", "kifak?"))
+        // Nothing stated: the script he wrote in.
+        assertNotNull(AnswerLanguage.correctionFor(null, "The capital is Beirut.", "ما عاصمة لبنان؟"))
+    }
 }

@@ -18,4 +18,19 @@ class ReplyFollowUpTest {
         assertNull(ReplyFollowUp.provenanceAnswer("Verify your previous answer against official sources.", null))
         assertNull(ReplyFollowUp.provenanceAnswer("Vérifie ta dernière réponse.", null))
     }
+
+    @Test fun theModelIsToldWhatTheCheckerFoundInsteadOfACannedReply() {
+        val id = "11111111-1111-4111-8111-111111111111"
+        val quote = "The first independent report records 500 units in its verified sample."
+        val check = CitedAnswerVerifier.QuoteCheck { _, q -> if (q == quote) null else "no_matching_quote" }
+        val research = VerificationCodec.encode(CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
+            "500 units [1].", listOf(CitedAnswerVerifier.Citation(1, id, quote)), check))
+        assertTrue(ReplyFollowUp.evidenceNote(research)!!.contains("1 segment(s) backed by saved quotes"))
+        val chat = VerificationCodec.encode(CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.CHAT, false, "Hello!", emptyList(), check))
+        assertTrue(ReplyFollowUp.evidenceNote(chat)!!.contains("no saved quote evidence"))
+        assertNull(ReplyFollowUp.evidenceNote(null))
+        val system = org.json.JSONArray().put(org.json.JSONObject().put("role", "system").put("content", "x"))
+        assertEquals(2, ReplyFollowUp.attachEvidence(system, research).length())
+        assertEquals(1, ReplyFollowUp.attachEvidence(system, null).length())
+    }
 }

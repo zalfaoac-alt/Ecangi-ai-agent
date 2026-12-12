@@ -130,7 +130,7 @@ class ExamHarness(
                     // Mirrors ChatTurn: only a successful boolean think_deeply call starts deep research.
                     // Mirrors ChatTurn: every message goes to the model (no canned answers chosen by word matching).
                     orchestrator(provider, dir, memory, approvals, executed, turn.text).run(prompt(turn), history.takeLast(10),
-                            systemMessages = system, envelopeMode = true)
+                            systemMessages = org.ecangi.agent.iaaa.cite.ReplyFollowUp.attachEvidence(system, previousReply?.verification), envelopeMode = true)
                 }
                 if (ProviderFailure.isFailure(response, prompt(turn)))
                     throw java.io.IOException("AI provider request failed")

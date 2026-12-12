@@ -134,7 +134,7 @@ object ChatTurn {
             reviewer = reviewerFor(provider, ActionPolicy.userQuestion(prompt)),
             preferOriginal = ::preferOriginal,
             allowModules = !temporary
-        ).run(prompt, historyContext(previous, runCatching { ledger.list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = org.ecangi.agent.iaaa.composio.ComposioSituation.attach(system, apps), envelopeMode = true)
+        ).run(prompt, historyContext(previous, runCatching { ledger.list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = org.ecangi.agent.iaaa.composio.ComposioSituation.attach(org.ecangi.agent.iaaa.cite.ReplyFollowUp.attachEvidence(system, previous.lastOrNull { it.role == "assistant" }?.verification), apps), envelopeMode = true)
         } catch (e: Exception) {
             if (e !is kotlinx.coroutines.CancellationException) SelfObservation.observeError(improvementLog, question, e)
             throw e

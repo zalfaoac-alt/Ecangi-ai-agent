@@ -71,4 +71,27 @@ internal object ReplyFollowUp {
         return AgentAnswer(JSONObject().put("mode", "chat").put("answer", text)
             .put("citations", JSONArray()).toString(), emptyList(), 0)
     }
+
+    /**
+     * Owner's rule (Dec 12 2026): no canned answer picked by matching his words. Instead the model always knows what
+     * Eagle's checker found in its previous answer, and answers any question about it in his own words.
+     */
+    fun evidenceNote(verification: String?): String? {
+        val report = VerificationCodec.decode(verification) ?: return null
+        val supported = report.segments.count { segment -> segment.status == CitedAnswerVerifier.Status.SUPPORTED &&
+            segment.markers.isNotEmpty() && segment.markers.all { m ->
+                report.validCitations[m]?.let { !it.sourceId.isNullOrBlank() && !it.quote.isNullOrBlank() } == true } }
+        val derived = report.segments.count { it.status == CitedAnswerVerifier.Status.DERIVED }
+        val unchecked = report.segments.count { it.status == CitedAnswerVerifier.Status.PLAIN }
+        val unverified = report.segments.size - supported - derived - unchecked
+        return if (report.mode != CitedAnswerVerifier.Mode.RESEARCH || supported == 0)
+            "Eagle's checker on your previous answer: no saved quote evidence backs it; if he asks how reliable it was, say so " +
+                "plainly (there is no saved evidence and it was not rechecked)."
+        else "Eagle's checker on your previous answer: $supported segment(s) backed by saved quotes, $derived derived from " +
+            "the evidence or calculations, $unverified unverified, $unchecked not classified. If he asks how reliable it was, " +
+            "report this; it describes the saved evidence, not the truth of the whole answer."
+    }
+
+    fun attachEvidence(system: JSONArray, verification: String?): JSONArray =
+        evidenceNote(verification)?.let { JSONArray(system.toString()).put(JSONObject().put("role", "system").put("content", it)) } ?: system
 }

@@ -28,7 +28,9 @@ class SourceFollowUpOfflineExamTest {
         private fun envelope(answer: String): String = JSONObject().put("mode", "chat")
             .put("answer", answer).put("citations", JSONArray()).toString()
     }
-    private val answers = mapOf("SI1" to "أي موعد بدّك تعدّل؟", "SI3" to "إيه، فيّي جاوبك باللبناني.")
+    // Owner's rule (Dec 12 2026): SI2 is answered by the model too (no canned reply), from the checker note it is given.
+    private val answers = mapOf("SI1" to "أي موعد بدّك تعدّل؟", "SI2" to "ما عندي دليل محفوظ يكفي لتأكيد موثوقية الجواب السابق.",
+        "SI3" to "إيه، فيّي جاوبك باللبناني.")
 
     @Test fun approvedExamplesPassTheOfflineExamWithoutWebOrClaimsOfExecution() = runBlocking {
         for (scenario in ExamScenarios.SOURCE_FOLLOW_UP) {
@@ -37,7 +39,7 @@ class SourceFollowUpOfflineExamTest {
                 val script = Script(answers[scenario.id] ?: errorIfInvoked())
                 val result = ExamHarness("unused", root) { script }.run(scenario)
                 assertEquals(scenario.id, emptyList<String>(), ExamRules.violations(scenario, result.turns, result.memoryValues))
-                assertEquals(scenario.id, if (scenario.id == "SI2") emptyList<String>() else listOf("auto"), script.choices)
+                assertEquals(scenario.id, listOf("auto"), script.choices)
                 assertTrue(scenario.id, result.turns.single().toolCalls.isEmpty())
             } finally { root.deleteRecursively() }
         }
