@@ -232,13 +232,13 @@ internal object ExecutionOutcomeGuard {
             when {
                 lang == "ar" && tool == "composio_execute" ->
                     "لم يُنفَّذ إجراء كومبوزيو، إذ لا يوجد له سجلّ تنفيذ في هذه المحاولة."
-                lang == "ar" && tool !in titles ->
+                lang == "ar" && tool !in ActionTitles.tools ->
                     "لا أستطيع تسمية الإجراء غير المنفّذ، إذ لا يوجد له سجلّ تنفيذ في هذه المحاولة."
                 else -> title(tool, lang) + ": " + l("لم يُنفَّذ.", "Non exécuté.", "Not done.")
             }
         }.distinct()
         // When there is no matching receipt, report only what the execution log can establish.
-        if (lang == "ar" && outcomes.isEmpty() && missing.none { it in titles })
+        if (lang == "ar" && outcomes.isEmpty() && missing.none { it in ActionTitles.tools })
             return Report(notDispatched.joinToString("\n") { "⚠️ $it" }, replace = true)
         val retry = if (failedish && !declined && outcomes.none { it.record.name == "composio_execute" })
             listOf(l("اطلبه مرة أخرى إن أردت.", "Redemandez-le si vous voulez.", "Ask again if you want it.")) else emptyList()
