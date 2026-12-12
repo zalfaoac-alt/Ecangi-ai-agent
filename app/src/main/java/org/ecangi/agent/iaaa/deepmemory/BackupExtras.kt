@@ -156,13 +156,8 @@ object BackupExtras {
         val schedules = if (root.has("schedules")) root.getJSONArray("schedules") else JSONArray()
         val seen = HashSet<String>()
         val reminders = (0 until schedules.length()).map { index ->
-            val row = schedules.getJSONObject(index)
-            val entry = ScheduleStore.decode(row)
-            val canonical = ScheduleStore.encode(entry)
-            require(entry.id.matches(Regex("[a-fA-F0-9]{8}")) && seen.add(entry.id)) { "Invalid or duplicate reminder id" }
-            require(row.length() == canonical.length() && canonical.keys().asSequence().all { row.opt(it) == canonical.get(it) }) {
-                "Incomplete or unsupported reminder record"
-            }
+            val entry = ScheduleStore.decodeTransfer(schedules.getJSONObject(index))
+            require(seen.add(entry.id)) { "Duplicate reminder id" }
             entry
         }
         return Parsed(usage, sources, events, decisions, settings, root.optBoolean("sources_unreadable"), reminders)

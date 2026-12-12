@@ -70,6 +70,21 @@ class ScheduleStore(private val file: File) {
             .put("registrationDetail", e.registrationDetail).put("alarmReceivedAt", e.alarmReceivedAt)
             .put("deliveryPath", e.deliveryPath).put("notificationStateAtRegistration", e.notificationStateAtRegistration)
 
+        /** Decode an owned portable record, validating supplied fields before using legacy defaults. */
+        internal fun decodeTransfer(row: JSONObject): Entry {
+            require(row.opt("id") is String && row.opt("daily") is Boolean && row.opt("text") is String && row.opt("time") is String)
+            val entry = decode(row)
+            require(entry.id.matches(Regex("[a-fA-F0-9]{8}"))) { "Invalid reminder id" }
+            val canonical = encode(entry)
+            require(canonical.keys().asSequence().all { !row.has(it) || row.opt(it) == canonical.get(it) }) {
+                "Invalid reminder field type"
+            }
+            require(if (entry.daily) timeOfDay(entry.time) != null else runCatching { LocalDateTime.parse(entry.time) }.isSuccess) {
+                "Invalid reminder time"
+            }
+            return entry.copy(awaitingActivation = false) // portable archives never grant activation
+        }
+
         fun decode(o: JSONObject) = Entry(o.getString("id"), o.optBoolean("daily"), o.optString("time"), o.optString("text"),
             o.optBoolean("enabled", true), o.optString("lastRun"), o.optString("lastResult"), o.optBoolean("missed"),
             o.optString("days"), o.optString("lastStatus"), o.optString("retryAt"),

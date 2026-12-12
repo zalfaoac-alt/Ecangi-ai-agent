@@ -16,6 +16,9 @@ class PhoneTransferControlsTest {
     }
 
     @Test fun checklistAppearsOnlyWhenDataHasMoved() {
+        assertEquals(R.string.transfer_exported, transferSuccessStatus(false, ""))
+        assertEquals(R.string.transfer_restored, transferSuccessStatus(true, "Restore verified."))
+        assertEquals(R.string.transfer_empty, transferSuccessStatus(true, "No memory records to restore."))
         assertTrue(transferShowsChecklist(R.string.transfer_exported))
         assertTrue(transferShowsChecklist(R.string.transfer_restored))
         assertFalse(transferShowsChecklist(R.string.transfer_empty))

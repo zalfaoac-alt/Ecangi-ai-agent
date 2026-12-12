@@ -89,7 +89,7 @@ class MemoryTransferDeviceTest {
                 assertTrue(store.transferSnapshot().isEmpty())
                 assertTrue(runCatching { MemoryCrypto.open(key, witness.readBytes()) }.isFailure)
                 val expected = content(archive)
-                assertTrue(MemoryBackup.restore(context, Uri.fromFile(archive), password.toCharArray()).contains("verified"))
+                assertTrue(MemoryBackup.restore(context, Uri.fromFile(archive), password.toCharArray(), transfer = true).contains("verified"))
                 val actual = File(context.cacheDir, "reopened-transfer.eagle")
                 MemoryBackup.exportTransfer(context, Uri.fromFile(actual), password.toCharArray())
                 assertEquals(canonical(expected), canonical(content(actual)))
