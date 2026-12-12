@@ -73,7 +73,11 @@ internal class ComposioExecutionTool(
         val argsText = arguments.optJSONObject("arguments")?.toString()?.takeIf { it.length <= 8_000 }
             ?: return refused("INVALID_ARGUMENT")
         if (arguments.length() != 2 || slug.startsWith("COMPOSIO_", true)) return refused("INVALID_ARGUMENT")
-        val args = JSONObject(argsText)
+        val draft = if (slug.equals(GmailSendDraft.SLUG, ignoreCase = true)) {
+            if (slug != GmailSendDraft.SLUG) return refused("INVALID_ARGUMENT")
+            GmailSendDraft.parse(JSONObject(argsText)) ?: return refused("INVALID_GMAIL_DRAFT")
+        } else null
+        val args = draft?.payload() ?: JSONObject(argsText)
         var dispatched = false
         var app: String? = null
         var audit: File? = null
@@ -83,16 +87,19 @@ internal class ComposioExecutionTool(
             val review = runInterruptible(Dispatchers.IO) { client.review(slug) }
             app = review.toolkit
             if (review.tier == ComposioGate.Tier.HUMAN_ONLY) return refused("OWNER_MUST_COMPLETE")
-            val strict = review.tier == ComposioGate.Tier.STRICT
+            if (draft != null && review.toolkit != "gmail") return refused("REVIEW_CHANGED")
+            val strict = draft != null || review.tier == ComposioGate.Tier.STRICT
             val accounts = review.accounts.map { it.id }
             val sole = accounts.singleOrNull()
             val trustKey = sole?.let { grantKey(client, slug, it) }
             val remembered = !strict && trustKey != null && runInterruptible(Dispatchers.IO) {
                 synchronized(GRANT_LOCK) { grants(root).opt(trustKey) == true }
             }
-            val selected = if (sole != null && (review.tier == ComposioGate.Tier.READ_ONLY || remembered)) null
-            else approval.confirmConnector(review.toolkit, preview(review, args),
-                review.accounts.map { it.id to it.label }, strict, review.tier.canRemember)
+            val selected = if (!strict && sole != null && (review.tier == ComposioGate.Tier.READ_ONLY || remembered)) null
+            else approval.confirmConnector(review.toolkit,
+                draft?.preview(review.showsChargeWarning) ?: preview(review, args),
+                review.accounts.map { it.id to if (draft == null || it.label == it.id) it.label else "${it.label} (${it.id})" },
+                strict, review.tier.canRemember)
                 ?: return refused("DENIED_OR_TIMED_OUT")
             val account = ComposioGate.chooseAccount(accounts, selected?.account) ?: return refused("ACCOUNT_REQUIRED")
             runInterruptible(Dispatchers.IO) {
@@ -116,10 +123,19 @@ internal class ComposioExecutionTool(
                 val result = client.execute(review, account, args)
                 result.charge?.let { c -> spend?.record(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO, java.time.Instant.now(),
                     org.ecangi.agent.iaaa.spend.SpendMeter.reportedMicros(c.optString("amount", ""), c.optString("currency", ""))) }
+                val messageId = if (draft != null) GmailSendDraft.sentMessageId(result.data) else null
+                if (draft != null && messageId == null) {
+                    turn.markUnresolved()
+                    SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("instant_charge", result.charge).toString())
+                    return@runInterruptible JSONObject(refused("GMAIL_SEND_RECEIPT_UNVERIFIED"))
+                        .put("slug", slug).put("toolkit", review.toolkit).put("result_type", "OUTCOME_UNKNOWN")
+                        .put("instant_charge", result.charge).toString()
+                }
                 val receipt = JSONObject().put("slug", slug).put("toolkit", review.toolkit)
                     .put("success", true).put("result_type", result.resultType).put("instant_charge", result.charge)
-                    .put("read_only", review.tier == ComposioGate.Tier.READ_ONLY)
-                result.data?.let {
+                    .put("read_only", draft == null && review.tier == ComposioGate.Tier.READ_ONLY)
+                    .put("message_id", messageId)
+                result.data?.takeIf { draft == null }?.let {
                     val data = (if (review.toolkit == "gmail" && review.tier == ComposioGate.Tier.READ_ONLY)
                         GmailReadSummary.compact(slug, it) else null) ?: it
                     val limit = if (data === it) 6_000 else 18_000
