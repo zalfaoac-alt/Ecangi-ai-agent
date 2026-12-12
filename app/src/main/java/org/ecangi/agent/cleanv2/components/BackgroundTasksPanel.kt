@@ -20,9 +20,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.BackgroundTaskController
 import org.ecangi.agent.iaaa.BackgroundTaskStore
@@ -50,10 +47,7 @@ internal fun conversationBusy(normalBusy: Boolean, @Suppress("UNUSED_PARAMETER")
 internal fun stopNormalConversation(onNormalStop: () -> Unit) = onNormalStop()
 internal fun stopFeedback(wasStopped: Boolean): String? =
     if (wasStopped) "تم إيقاف المهمة" else null
-internal fun completedAtLabel(completedAt: Long?): String? = completedAt?.let {
-    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-        .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(it))
-}
+internal fun completedAtLabel(completedAt: Long?): String? = completedAt?.let { org.ecangi.agent.iaaa.diag.Stamp.full(it) }
 
 /** UI ownership stays here so CleanChatScreen remains under 300 lines. */
 @OptIn(ExperimentalLayoutApi::class)

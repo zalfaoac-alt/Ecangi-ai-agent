@@ -176,7 +176,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 if (kept.isNotEmpty()) {
                     Text("محفوظ جانباً (${kept.size}) — لا يُقرأ كذاكرة إلا إذا دمجته / Kept aside — never used unless you merge it")
                     kept.take(20).forEach { item ->
-                        Text("• ${item.name} — ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(item.at))} — ${item.reason}")
+                        Text("• ${item.name} — ${org.ecangi.agent.iaaa.diag.Stamp.full(item.at)} — ${item.reason}")
                         Row {
                             TextButton(onClick = { scope.launch {
                                 val r = withContext(Dispatchers.IO) { runCatching { MemoryBackup.importKept(context, item) } }

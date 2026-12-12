@@ -328,4 +328,20 @@ class ExecutionOutcomeGuardTest {
         val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2), listOf(record), listOf(record), "أرسل", true)
         assertFalse(visible(result).contains("أُرسل."))
     }
+
+    @Test fun aRefusedCallRedoneByTheSameToolIsNotReportedAsUnfinished() {
+        // Owner's phone, Dec 12 2026: "إجراء آخر: فشل" then "إجراء آخر: نُفّذ" for one lesson read as an unfinished job.
+        val v = org.ecangi.agent.iaaa.execution.StepVerifier
+        val refused = ToolExecutionRecord("a", "learn_lesson", true, """{"status":"error","reason":"replaces must be the [id] of exactly one listed lesson"}""",
+            actionVerdict = v.Verdict(v.Status.FAILED, "refused"))
+        val saved = ToolExecutionRecord("b", "learn_lesson", true, """{"status":"saved","id":"x"}""",
+            actionVerdict = v.Verdict(v.Status.EXECUTED, "saved"))
+        val raw = JSONObject(envelope("حفظت القاعدة الجديدة.")).put("claimed_actions", JSONArray().put("learn_lesson")).toString()
+        val shown = visible(ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(refused, saved), 2), listOf(refused, saved), listOf(refused, saved), "صحّح", true))
+        assertFalse(shown, shown.contains("فشل"))
+        assertFalse(shown, shown.contains("إجراء آخر"))
+        // A failure that is not redone is still reported.
+        val alone = visible(ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(refused), 2), listOf(refused), listOf(refused), "صحّح", true))
+        assertTrue(alone, alone.contains("حفظ درس"))
+    }
 }

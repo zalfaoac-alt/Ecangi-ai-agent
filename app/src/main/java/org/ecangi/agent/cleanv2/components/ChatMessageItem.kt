@@ -99,7 +99,8 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
         sourceLines?.let(::visibleEvidence) ?: MarkdownLite.plain(message.content)
     var selectedQuote by remember(message) { mutableStateOf<AnswerSourceFlow.Line?>(null) }
     var selectedAnalysis by remember(message) { mutableStateOf<AnswerSourceFlow.Line?>(null) }
-    val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(message.timestamp))
+    // Owner's rule (Dec 12 2026): times always in English ("11:05 PM"), whatever the phone's language.
+    val time = SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Date(message.timestamp))
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val urls = remember(context, sourceLines, shown, temporary) {
