@@ -74,7 +74,8 @@ object HealthReport {
 
     fun markdown(incidents: List<Incident>, overall: Overall, build: String, lastCheck: Long?, exitCoverage: Boolean,
                  resources: String = ""): String = buildString {
-        appendLine("# Eagle health report"); appendLine("Build: `$build` · overall: **$overall** · last check: ${lastCheck ?: "never"}")
+        appendLine("# Eagle health report"); appendLine("Generated: ${Stamp.full(System.currentTimeMillis())}")
+        appendLine("Build: `$build` · overall: **$overall** · last check: ${lastCheck?.let { Stamp.full(it) } ?: "never"}")
         coverage(exitCoverage).forEach { appendLine("- $it") }
         if (resources.isNotBlank()) { appendLine(); appendLine("## Resources (last daily check)"); resources.lines().forEach { appendLine("- $it") } }
         val now = System.currentTimeMillis()
@@ -90,6 +91,7 @@ object HealthReport {
             rows.forEach { i ->
                 appendLine("#### ${i.severity} · ${i.title}" + if (i in sleeping) " (dormant)" else "")
                 appendLine("- component: ${i.component} · rule: ${i.rule} · status: ${i.status} · cause: ${i.cause} · seen ${i.count}× · builds: ${i.builds.joinToString()}")
+                if (i.lastSeen > 0) appendLine("- first seen: ${Stamp.full(i.firstSeen)} · last seen: ${Stamp.full(i.lastSeen)}")
                 if (i.expected.isNotBlank()) appendLine("- expected: ${i.expected}")
                 if (i.observed.isNotBlank()) appendLine("- observed: ${i.observed}")
                 i.evidence.forEach { appendLine("  - `${Sanitize.text(it, 200)}`") }

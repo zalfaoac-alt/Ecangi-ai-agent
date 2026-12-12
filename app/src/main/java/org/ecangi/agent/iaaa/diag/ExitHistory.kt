@@ -36,6 +36,6 @@ object ExitHistory {
         Incident.fingerprint("process", "exit-${e.reason}", code = e.status.toString()), "process", "exit-${e.reason}", m.severity,
         "The app's process ended: ${m.label}", "The app keeps running until he closes it",
         "Android recorded: ${m.label} (status ${e.status})",
-        listOf("time=${e.time}", "memoryPssKb=${e.pss}", "detail=${Sanitize.text(e.description, 200)}"),
+        listOf("time=${Stamp.full(e.time)}", "memoryPssKb=${e.pss}", "detail=${Sanitize.text(e.description, 200)}"),
         if (m.fault) Incident.Cause.PROBABLE else Incident.Cause.UNKNOWN)
 }

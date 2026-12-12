@@ -20,7 +20,8 @@ internal object GmailReadSummary {
     const val MESSAGE_SLUG = "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID"
     private const val BODY_LIMIT = 6_000
     private const val LIMIT = 20
-    private val dateFormat = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm", Locale.ROOT)
+    // Owner's rule (Dec 12 2026): times always in English, e.g. "Dec 11, 8:56 PM".
+    private val dateFormat = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.ENGLISH)
     private val link = Regex("""(?i)(?:https?://|www\.|mailto:)\S+""")
     private val address = Regex("""[^\s<>()@]+@[^\s<>()@]+""")
 
