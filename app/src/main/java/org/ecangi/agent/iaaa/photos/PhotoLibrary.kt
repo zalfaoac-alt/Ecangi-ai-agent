@@ -115,15 +115,20 @@ class PhotoLibrary(private val context: Context) {
         } catch (e: Exception) { resolver.delete(uri, null, null); null }   // only the half-written new file
     }
 
-    /** Read one visible MediaStore item by its exact URI and check that its backing file opens. */
+    /** Read one concrete item and bind metadata to its MediaStore identity and database version. */
+    @androidx.annotation.RequiresApi(30)
     internal fun moveLocation(u: Uri): PhotoMoveReceipt.Location? = runCatching {
-        val columns = arrayOf(MediaStore.Images.Media.RELATIVE_PATH, MediaStore.Images.Media.SIZE)
+        val volume = u.pathSegments.firstOrNull() ?: return null
+        val version = MediaStore.getVersion(context, volume) ?: return null
+        val columns = arrayOf(MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.SIZE,
+            MediaStore.MediaColumns.GENERATION_ADDED, MediaStore.MediaColumns.GENERATION_MODIFIED)
         val row = resolver.query(u, columns, null, null, null)?.use { c ->
-            if (!c.moveToFirst()) null else PhotoMoveReceipt.Location(c.getString(0).orEmpty(), c.getLong(1))
-                .takeIf { it.relativePath.isNotBlank() && it.bytes > 0 && !c.moveToNext() }
+            if (!c.moveToFirst() || (0..3).any(c::isNull)) null
+            else PhotoMoveReceipt.Location(c.getString(0), c.getLong(1), c.getLong(2), c.getLong(3), version)
+                .takeIf { it.valid() && !c.moveToNext() }
         } ?: return null
         resolver.openFileDescriptor(u, "r")?.use { fd ->
-            row.takeIf { fd.statSize == row.bytes }
+            row.takeIf { fd.statSize == row.bytes && MediaStore.getVersion(context, volume) == version }
         }
     }.getOrNull()
 

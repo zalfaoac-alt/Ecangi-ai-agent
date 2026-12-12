@@ -5,7 +5,11 @@ import java.security.MessageDigest
 
 /** A MediaStore update count is not evidence of a move. Compare the same readable item before and after. */
 internal object PhotoMoveReceipt {
-    data class Location(val relativePath: String, val bytes: Long)
+    data class Location(val relativePath: String, val bytes: Long, val generationAdded: Long,
+                        val generationModified: Long, val storeVersion: String) {
+        fun valid() = relativePath.isNotBlank() && bytes > 0 && generationAdded > 0 &&
+            generationModified >= generationAdded && storeVersion.isNotBlank()
+    }
     enum class Item { MOVED, ALREADY_THERE, UNCONFIRMED }
     data class Batch(val requested: Int, val moved: Int, val alreadyThere: Int, val unconfirmed: Int) {
         fun json(album: String, ids: List<Long>? = null): String = JSONObject().put("requested", requested)
@@ -37,7 +41,8 @@ internal object PhotoMoveReceipt {
 
     fun classify(before: Location?, after: Location?, destination: String, writeAccepted: Boolean): Item {
         if (before == null || after == null || after.relativePath != destination ||
-            before.bytes <= 0 || after.bytes != before.bytes) return Item.UNCONFIRMED
+            !before.valid() || !after.valid() || after.bytes != before.bytes ||
+            before.generationAdded != after.generationAdded || before.storeVersion != after.storeVersion) return Item.UNCONFIRMED
         if (before.relativePath == destination) return Item.ALREADY_THERE
         return if (writeAccepted) Item.MOVED else Item.UNCONFIRMED
     }
