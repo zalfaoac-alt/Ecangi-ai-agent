@@ -33,6 +33,8 @@ object ActionGate {
 
     private val CATEGORY = mapOf(
         "composio_search" to Category.OWNER_CONNECTOR, "composio_connect" to Category.OWNER_CONNECTOR, "composio_execute" to Category.OWNER_CONNECTOR,
+        // Gmail task tools run through composio_execute: same class (owner's phone, Dec 12 2026: unclassified, so refused).
+        "gmail_list" to Category.OWNER_CONNECTOR, "gmail_open" to Category.OWNER_CONNECTOR,
         "youtube_video" to Category.READ, "list_schedules" to Category.READ,
         "read_calendar" to Category.PRIVATE_READ, "find_contact" to Category.PRIVATE_READ, "read_notifications" to Category.PRIVATE_READ,
         "set_alarm" to Category.DEVICE_REVERSIBLE, "set_timer" to Category.DEVICE_REVERSIBLE, "navigate" to Category.DEVICE_REVERSIBLE,

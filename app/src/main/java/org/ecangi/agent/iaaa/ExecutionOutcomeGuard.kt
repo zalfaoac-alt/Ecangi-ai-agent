@@ -109,7 +109,9 @@ internal object ExecutionOutcomeGuard {
         "photos_share" to listOf("فتح مشاركة صور", "Ouvrir le partage de photos", "Open photo sharing"),
         "photos_describe" to listOf("تحليل صور", "Analyser des photos", "Analyze photos"),
         "task_start" to listOf("إنشاء مهمة", "Créer une tâche", "Create task"),
-        "goal_plan" to listOf("إنشاء خطة", "Créer un plan", "Create plan")
+        "goal_plan" to listOf("إنشاء خطة", "Créer un plan", "Create plan"),
+        "gmail_list" to listOf("قراءة رسائل Gmail", "Lire les e-mails Gmail", "Read Gmail messages"),
+        "gmail_open" to listOf("فتح رسالة Gmail", "Ouvrir un e-mail Gmail", "Open Gmail message")
     )
 
     private fun title(tool: String, lang: String): String = titles[tool]?.get(when (lang) {

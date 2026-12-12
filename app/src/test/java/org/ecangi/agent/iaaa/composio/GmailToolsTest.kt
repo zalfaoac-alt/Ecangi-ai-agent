@@ -52,4 +52,11 @@ class GmailToolsTest {
         assertEquals(GmailReadSummary.SLUG, GmailTools.slugOf(GmailTools.LIST, JSONObject()))
         assertEquals("X_Y", GmailTools.slugOf("composio_execute", JSONObject().put("tool_slug", "X_Y")))
     }
+
+    @Test fun everyComposioModuleToolIsClassifiedByTheCentralGate() {
+        // Production wraps every module tool in ActionGate; an unclassified tool is refused there.
+        val module = ComposioModule({ true }, { emptyList() }, { emptyList() }, { "" }, { "owner" }, execution)
+        module.tools.forEach { assertEquals(it.definition.name, org.ecangi.agent.iaaa.governance.ActionGate.Category.OWNER_CONNECTOR,
+            org.ecangi.agent.iaaa.governance.ActionGate.categoryOf(it.definition.name)) }
+    }
 }
