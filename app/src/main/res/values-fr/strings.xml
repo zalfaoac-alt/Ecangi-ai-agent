@@ -13,4 +13,16 @@
     <string name="voice_recognition_unavailable">La reconnaissance vocale est indisponible sur ce téléphone.</string>
     <string name="accessibility_description">Eagle lit l’écran et touche, saisit et fait défiler dans les autres applis seulement à votre demande. Un bouton STOP rouge reste visible et l’arrête aussitôt. Les applis bancaires et de mots de passe ne sont jamais contrôlées.</string>
     <string name="label_memory_answer">De votre mémoire</string>
+    <string name="move_eagle_phone">Transférer Eagle vers un nouveau téléphone</string>
+    <string name="restore_eagle_phone">Restaurer Eagle depuis une sauvegarde</string>
+    <string name="transfer_pass">Phrase secrète de sauvegarde</string>
+    <string name="transfer_repeat">Répéter la phrase secrète</string>
+    <string name="transfer_save">Choisir la destination</string>
+    <string name="transfer_open">Choisir la sauvegarde</string>
+    <string name="transfer_exported">Fichier chiffré enregistré et vérifié.</string>
+    <string name="transfer_restored">Restauration vérifiée.</string>
+    <string name="transfer_failed">Échec du transfert. Vérifiez le fichier et la phrase secrète puis réessayez.</string>
+    <string name="transfer_empty">Le fichier ne contient aucun souvenir.</string>
+    <string name="transfer_held">Ces rappels sont en pause. Leur activation peut déclencher les rappels en retard.</string>
+    <string name="transfer_activate">Activer les rappels affichés</string>
 </resources>

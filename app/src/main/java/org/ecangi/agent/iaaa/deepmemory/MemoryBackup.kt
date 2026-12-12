@@ -125,18 +125,33 @@ object MemoryBackup {
         if (restoreJournal(context).pending()) return@withLock false // never export a partly restored state
         val tree = folder(context) ?: return@withLock false
         val (key, salt) = backupKey(context) ?: return@withLock false
+        val json = snapshot(context) ?: return@withLock false
+        MemoryBackupSlots.writeVerified(context, tree, key, salt, json.toString())
+    }
+
+    suspend fun exportTransfer(context: Context, target: Uri, pass: CharArray) {
+        try {
+            storageLock.withLock {
+                check(!restorePending(context)) { "Resolve the pending restore before exporting" }
+                val data = checkNotNull(snapshot(context)) { "Memory could not be read completely" }
+                check(!data.getJSONObject(BackupExtras.FIELD).optBoolean("sources_unreadable")) { "Source ledger is unreadable" }
+                PhoneTransferFile.write(context, target, pass, data.toString())
+            }
+        } finally { pass.fill('\u0000') }
+    }
+
+    private suspend fun snapshot(context: Context): JSONObject? {
         val facts = DeepMemory.facts(context)
         val sessions = ChatHistoryManager.loadSessions(context)
         val summaries = DeepMemory.summaries(context).toJson()
         // Never write a backup from memory that could not be read: it would replace the one good copy.
-        if (DeviceKey.lost || !facts.healthy() || ChatHistoryManager.unreadable || DeepMemory.summaries(context).damaged) return@withLock false
+        if (DeviceKey.lost || !facts.healthy() || ChatHistoryManager.unreadable || DeepMemory.summaries(context).damaged) return null
         val explicit = explicitMemory(context).snapshotForBackup()
-        val json = build(facts.toJson(), summaries, sessions)
+        return build(facts.toJson(), summaries, sessions)
             .put("version", 2).put(ExplicitMemoryBackup.FIELD, ExplicitMemoryBackup.encode(explicit))
             .put("projects", JSONArray().apply { org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
                 .forEach { put(BackupSecretValues.objectCopy(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it))) } })
-            .put(BackupExtras.FIELD, BackupExtras.export(BackupExtras.Stores.forApp(context))).toString()
-        MemoryBackupSlots.writeVerified(context, tree, key, salt, json)
+            .put(BackupExtras.FIELD, BackupExtras.export(BackupExtras.Stores.forApp(context)))
     }
 
     private fun restoreJournal(context: Context, stages: Int = 4, baselined: Boolean = false) =
@@ -163,6 +178,7 @@ object MemoryBackup {
                 val input = try { MemoryRestoreInput.parse(openBytes(bytes, pass)) } catch (e: CancellationException) { throw e }
                     catch (e: Exception) { throw SecureJson.Damaged("This backup cannot be used (wrong passphrase, damaged, incomplete or " +
                         "from an unsupported version). Nothing on this phone was changed.", e) }
+                require(input.extras?.schedules.isNullOrEmpty() || MemoryCrypto.isBackup(bytes)) { "Reminders require encrypted backup" }
                 require(input.explicit == null || MemoryCrypto.isBackup(bytes)) { "Explicit notes require an encrypted Eagle backup" }
                 applyInput(context, bytes, input, decides = true)
             }
@@ -231,6 +247,10 @@ object MemoryBackup {
                     throw SecureJson.Damaged("The restore's record of what was here before cannot be read; it is not reported as restored and stays pending.", it) }
                 if (baseline == null && !legacyCheckpoint) throw SecureJson.Damaged("The restore's record of what was here before is " +
                     "missing; the result cannot be checked, so it is not reported as restored and stays pending.")
+                input.extras?.schedules?.takeIf { it.isNotEmpty() }?.let { entries ->
+                    val saved = extrasStores.schedules.transferSnapshot().associateBy { it.id }
+                    check(entries.all { saved[it.id]?.copy(awaitingActivation = false) == it }) { "Transferred reminders differ" }
+                }
                 val check = MemoryRestoreVerification.verify(input, actual(), baseline)
                 if (check.missing.isNotEmpty()) throw SecureJson.Damaged("Restore could not be verified: missing or different after restoring: " +
                     check.missing.joinToString(", ") + ". It is not reported as restored and stays pending; select the same backup file again.")
