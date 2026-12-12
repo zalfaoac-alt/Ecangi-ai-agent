@@ -41,6 +41,8 @@ internal class SearchLocalDocuments(private val documents: File) : NativeTool {
         val pageSize = arguments.optInt("page_size", 25).coerceIn(1, 40)
         val ctx = currentCoroutineContext()
         val page = JSONArray()
+        var pageChars = 0
+        var pageFull = false
         var matched = 0
         var unread = 0
         var partial = 0
@@ -50,8 +52,10 @@ internal class SearchLocalDocuments(private val documents: File) : NativeTool {
             ctx.ensureActive()
             if (ScreenPolicy.stopped.get()) throw CancellationException("Stopped by the owner")
         }
-        val dirs = listOf(documents to "", File(documents, "created") to "created/",
-            File(documents.parentFile, "agent_outputs") to "agent_outputs/")
+        // Canonicalize only the trusted app parent (Android may alias its data volume). Do not resolve child links.
+        val app = requireNotNull(documents.absoluteFile.parentFile).canonicalFile
+        val root = File(app, documents.name)
+        val dirs = listOf(root to "", File(root, "created") to "created/", File(app, "agent_outputs") to "agent_outputs/")
         for ((dir, prefix) in dirs) {
             check()
             if (!dir.exists()) continue
@@ -83,8 +87,12 @@ internal class SearchLocalDocuments(private val documents: File) : NativeTool {
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { unread++; false }
                 if (byName || byContent) {
-                    if (matched >= offset && page.length() < pageSize)
-                        page.put(JSONObject().put("filename", prefix + file.name).put("matched_by", if (byName) "name" else "content"))
+                    if (matched >= offset && !pageFull) {
+                        val row = JSONObject().put("filename", prefix + file.name).put("matched_by", if (byName) "name" else "content")
+                        val chars = row.toString().length + 1
+                        if (page.length() >= pageSize || pageChars + chars > 6000) pageFull = true
+                        else { page.put(row); pageChars += chars }
+                    }
                     matched++
                 }
             }

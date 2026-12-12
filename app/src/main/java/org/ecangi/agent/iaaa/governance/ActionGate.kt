@@ -64,7 +64,7 @@ object ActionGate {
         val c = categoryOf(r.tool) ?: return Decision(false, "PERMISSION_DENIED", "This tool is not classified for safe use yet.")
         return when {
             r.stopped -> Decision(false, "STOPPED_BY_OWNER", EnableService.STOPPED_NOTE)
-            !r.attended && c != Category.READ && c != Category.PRIVATE_READ ->
+            !r.attended && (r.tool == "search_local_documents" || c != Category.READ && c != Category.PRIVATE_READ) ->
                 Decision(false, "PERMISSION_DENIED", "Nobody is watching this run (a scheduled task): it may read and answer, never act on the phone.")
             r.ownerText.isNullOrBlank() && c != Category.READ ->
                 Decision(false, "PERMISSION_DENIED", "No message from the owner started this request.")

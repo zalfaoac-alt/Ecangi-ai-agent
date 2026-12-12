@@ -88,7 +88,7 @@ class PhotoTools(private val context: Context) {
                 .forEach { (n, ps) -> put(JSONObject().put("album", n).put("count", ps.size).put("mb", ps.sumOf { it.size } / 1_048_576)) } }).toString()
         },
         tool("photos_duplicates", "Find duplicate photos: identical files (SHA-256) and, if similar=true, look-alikes (same picture resized or re-saved). " +
-            "Returns groups with the copy suggested to keep. Never deletes: the owner decides (photos_trash).",
+            "Exact groups and look-alikes are separate; do not treat a look-alike as a duplicate. Never deletes: the owner decides (photos_trash).",
             """{"type":"object","properties":{"album":{"type":"string"},"similar":{"type":"boolean"},"limit":{"type":"integer"}}}""") { a ->
             val photos = lib.all(a.optInt("limit", 800).coerceIn(10, 3000)).filter { a.optString("album").isBlank() || it.album.equals(a.optString("album"), true) }
             val similar = a.optBoolean("similar", true)
