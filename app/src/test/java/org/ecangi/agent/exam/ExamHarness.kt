@@ -57,7 +57,7 @@ class UsageMeter : Interceptor {
 }
 
 /** Gives the file tools a private folder, as Context.filesDir does on the phone. */
-private class ExamContext(private val dir: File) : ContextWrapper(null) {
+internal class ExamContext(private val dir: File) : ContextWrapper(null) {
     override fun getApplicationContext(): Context = this
     override fun getFilesDir(): File = dir
 }
@@ -156,7 +156,8 @@ class ExamHarness(
             (System.currentTimeMillis() - started) / 1000) to JSONObject()
 
     // Mirrors ChatTurn.run: same tool order and the same permission for every tool (names come from the tools).
-    private fun toolsWithPermissions(dir: File, memory: SovereignMemory): List<Pair<NativeTool, ToolPermission>> {
+    /** Also used by the live apps exam, so both exams give the model the phone's core tool set. */
+    internal fun toolsWithPermissions(dir: File, memory: SovereignMemory): List<Pair<NativeTool, ToolPermission>> {
         val context = ExamContext(dir)
         val read = ToolPermission.READ_ONLY
         val ask = ToolPermission.APPROVAL_REQUIRED

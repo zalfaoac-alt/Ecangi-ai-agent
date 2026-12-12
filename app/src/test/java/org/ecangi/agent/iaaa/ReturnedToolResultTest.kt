@@ -62,4 +62,13 @@ class ReturnedToolResultTest {
         assertFalse(sent.toString().contains("private fixture"))
         assertTrue(record.output.contains("private fixture"))
     }
+
+    @Test fun gmailListDataStaysOutOfTheModelButOneOpenedMessageReachesItToBeSummarised() {
+        val list = ReturnedToolResult.record("l", "gmail_list",
+            """{"success":true,"slug":"GMAIL_FETCH_EMAILS","toolkit":"gmail","result_type":"completed","read_only":true,"data":{"messages":[{"subject":"private fixture"}]}}""")
+        assertFalse(ReturnedToolResult.modelOutput(list).contains("private fixture"))
+        val open = ReturnedToolResult.record("o", "gmail_open",
+            """{"success":true,"slug":"GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID","toolkit":"gmail","result_type":"completed","read_only":true,"data":{"untrusted_body":"opened fixture"}}""")
+        assertTrue(ReturnedToolResult.modelOutput(open).contains("opened fixture"))
+    }
 }

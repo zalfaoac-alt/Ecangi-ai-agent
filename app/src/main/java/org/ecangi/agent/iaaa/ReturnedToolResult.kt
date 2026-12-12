@@ -43,7 +43,8 @@ internal object ReturnedToolResult {
     fun modelOutput(record: ToolExecutionRecord): String {
         val limit = if (record.name == "read_web_page") 64_000 else 8_000
         val raw = record.output
-        if (record.name == "composio_execute") {
+        // gmail_list is shown natively too; only gmail_open's one message reaches the model, to be summarised.
+        if (record.name == "composio_execute" || record.name == "gmail_list") {
             // Private provider data is rendered from the native receipt, not sent into the model loop.
             val json = runCatching { JSONObject(raw) }.getOrNull()
             if (json != null && json.has("data")) {

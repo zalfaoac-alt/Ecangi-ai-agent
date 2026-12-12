@@ -33,7 +33,7 @@ data class ConnectorReview(
  * The dialog always shows exactly what will happen: the whole text to save, the memory entries to
  * delete (looked up before asking), or the full URL to open.
  */
-class SessionToolApproval(
+open class SessionToolApproval(
     private val toolLookup: (String) -> ApprovalPreview? = { null },
     private val describeForget: suspend (JSONObject) -> String = { "" }
 ) : ToolAuthorization {

@@ -89,11 +89,13 @@ object ActionPolicy {
     /** Pure: distinctive words (4+ letters or digits, lower case) used to tell private material from a general query. */
     fun distinctWords(text: String): Set<String> = Regex("[\\p{L}\\p{N}]{4,}").findAll(text.lowercase()).map { it.value }.toSet()
 
+    /** His mail: private, and written by others, so untrusted (audit Dec 12 2026: the new Gmail tools were unmarked). */
+    private val GMAIL_TOOLS = setOf("gmail_list", "gmail_open")
     private val PRIVATE_PHOTO_TOOLS = setOf("photos_find", "photos_albums", "photos_duplicates", "photos_describe")
     val UNTRUSTED_TOOLS = setOf("web_search", "read_web_page", "read_document", "read_saved_file", "recall", "screen_read",
-        "read_calendar", "find_contact", "read_notifications", "youtube_video") + PRIVATE_PHOTO_TOOLS
+        "read_calendar", "find_contact", "read_notifications", "youtube_video") + PRIVATE_PHOTO_TOOLS + GMAIL_TOOLS
     val PRIVATE_TOOLS = setOf("recall", "read_document", "read_saved_file", "screen_read",
-        "read_calendar", "find_contact", "read_notifications") + PRIVATE_PHOTO_TOOLS
+        "read_calendar", "find_contact", "read_notifications") + PRIVATE_PHOTO_TOOLS + GMAIL_TOOLS
     const val URL_NOT_ALLOWED = "URL_NOT_FROM_SEARCH_OR_USER_DENIED"
 
     private val REMEMBER = Regex(
