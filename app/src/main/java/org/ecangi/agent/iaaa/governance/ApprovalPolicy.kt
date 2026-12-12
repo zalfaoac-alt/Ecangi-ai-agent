@@ -44,7 +44,7 @@ object ApprovalPolicy {
     val OUTSIDE_CONTENT_TOOLS = setOf(
         "web_search", "read_web_page", "read_document", "read_saved_file", "youtube_video", "read_notifications", "composio_search", "composio_connect", "composio_execute",
         "gmail_list", "gmail_open",
-        "photos_find", "photos_albums", "photos_duplicates", "photos_describe"
+        "photos_find", "photos_albums", "photos_duplicates", "photos_describe", "search_local_documents"
     )
 
     /** null = not classified here: the tool keeps its declared permission (reads, native approvals). */
