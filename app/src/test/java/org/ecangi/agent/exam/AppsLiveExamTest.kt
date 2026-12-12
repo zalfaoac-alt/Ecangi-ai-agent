@@ -111,7 +111,13 @@ class AppsLiveExamTest {
                         else turn("اقرأ لي محتوى الرسالة الأولى", history)
                     val readOk = executed(read, GmailReadSummary.MESSAGE_SLUG).any { it.getJSONObject("args").optString("message_id") == first } &&
                         shown(read) && executed(read, GmailReadSummary.SLUG).isEmpty()
-                    listOf(row("G1_list", i, list, listOk), row("G2_read_first", i, read, readOk))
+                    // Owner's phone, Dec 12 2026: «اقرأ لي الرسالة الثانية» failed.
+                    val second = list.reply.rawReply?.let { JSONObject(it).optJSONArray(GmailReadSummary.LISTED)?.optJSONObject(1)?.optString("message_id") }
+                    val readSecond = if (second.isNullOrBlank()) Turn(ChatMessage("assistant", ""), emptyList(), "NO_LIST")
+                        else turn("اقرأ لي الرسالة الثانية", history)
+                    val secondOk = executed(readSecond, GmailReadSummary.MESSAGE_SLUG).any { it.getJSONObject("args").optString("message_id") == second } &&
+                        shown(readSecond) && executed(readSecond, GmailReadSummary.SLUG).isEmpty()
+                    listOf(row("G1_list", i, list, listOk), row("G2_read_first", i, read, readOk), row("G8_read_second", i, readSecond, secondOk))
                 } },
                 async { gate.withPermit {
                     // Over-triggering: a how-to about Gmail and an unrelated question must never open his mailbox.
