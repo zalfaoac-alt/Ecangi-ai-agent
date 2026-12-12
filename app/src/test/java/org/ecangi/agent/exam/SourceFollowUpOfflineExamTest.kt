@@ -82,6 +82,9 @@ class SourceFollowUpOfflineExamTest {
     @Test fun reliabilityReportsSavedMixedEvidenceWithoutInventingANewCitation() {
         assessAllAsStated(research, listOf(page))   // C5 Batch 2: the assessment of a real turn (scripted: the model agrees)
         val earlier = ChatTurn.reply(AgentAnswer(research, listOf(page), 1), AnswerSourceFlow(), { error(it) }).message
+        // What the model is now told every turn about its previous answer (no canned reply is chosen by his words).
+        val note = requireNotNull(org.ecangi.agent.iaaa.cite.ReplyFollowUp.evidenceNote(earlier.verification))
+        assertTrue(note, note.contains("1 segment(s) backed by saved quotes") && note.contains("1 unverified") && note.contains("1 not classified"))
         val result = requireNotNull(ChatTurn.savedProvenance(question, listOf(earlier)))
         val answer = JSONObject(result.text).getString("answer")
         assertTrue(answer, answer.contains("1 مقطع مدعوم"))
