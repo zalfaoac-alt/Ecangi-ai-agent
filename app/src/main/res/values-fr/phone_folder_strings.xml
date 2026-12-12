@@ -1,0 +1,15 @@
+<resources>
+    <string name="phone_folder_title">Rechercher dans un dossier du téléphone</string>
+    <string name="phone_folder_privacy">Choisissez un dossier local sans fichiers financiers ni données personnelles sensibles. La recherche est en lecture seule, reste sur le téléphone et ne figure pas dans la conversation. Elle couvre les noms et le texte brut lisible, pas les images, les documents numérisés ni les PDF.</string>
+    <string name="phone_folder_choose">Choisir un dossier local</string>
+    <string name="phone_folder_change">Choisir un autre dossier</string>
+    <string name="phone_folder_query">Nom ou texte à rechercher</string>
+    <string name="phone_folder_running">Recherche dans le dossier sélectionné…</string>
+    <string name="phone_folder_totals">%1$d résultats sur %2$d fichiers examinés.</string>
+    <string name="phone_folder_partial">Couverture partielle : contenu de %1$d fichiers non correspondants par leur nom et %2$d dossiers non lus.</string>
+    <string name="phone_folder_next">Résultats suivants</string>
+    <string name="phone_folder_search">Rechercher</string>
+    <string name="phone_folder_close">Fermer</string>
+    <string name="phone_folder_not_local">Choisissez un dossier stocké sur le téléphone. Les dossiers distants ou inaccessibles ne sont pas parcourus.</string>
+    <string name="phone_folder_unavailable">Dossier inaccessible. Sélectionnez-le de nouveau pour autoriser la lecture.</string>
+</resources>
