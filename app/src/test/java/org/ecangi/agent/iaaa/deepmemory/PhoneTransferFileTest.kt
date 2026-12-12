@@ -108,4 +108,35 @@ class PhoneTransferFileTest {
             DeviceKey.override = null
         }
     }
+    @Test fun oversizedSyntheticHistoryIsRejectedBeforeWritingWithMeasuredSize() {
+        val message = "x".repeat(112 * 1024)
+        val sessions = (1..300).map { index ->
+            ChatSession("session-$index", "Fixture", listOf(ChatMessage("user", message, timestamp = index.toLong())), index.toLong())
+        }
+        val json = MemoryBackup.build(JSONArray(), JSONObject(), sessions, now = 1).toString()
+        val failure = assertThrows(PhoneTransferFile.Problem::class.java) {
+            PhoneTransferFile.seal(json, "synthetic passphrase".toCharArray())
+        }
+        assertEquals(PhoneTransferFile.Failure.TOO_LARGE, failure.kind)
+        assertEquals(json.toByteArray(Charsets.UTF_8).size, failure.bytes)
+        assertTrue(failure.lowerBound)
+    }
+
+    @Test fun encryptedImportSeparatesInvalidShapeFromAuthenticationFailure() {
+        val json = MemoryBackup.build(JSONArray(), JSONObject(), emptyList(), now = 1).toString()
+        val pass = "synthetic passphrase".toCharArray()
+        val bytes = PhoneTransferFile.seal(json, pass)
+        assertNotNull(PhoneTransferFile.parse(bytes, pass))
+        val wrong = assertThrows(PhoneTransferFile.Problem::class.java) {
+            PhoneTransferFile.parse(bytes, "wrong test password".toCharArray())
+        }
+        assertEquals(PhoneTransferFile.Failure.PASSPHRASE_OR_AUTHENTICATION, wrong.kind)
+        val foreign = assertThrows(PhoneTransferFile.Problem::class.java) {
+            PhoneTransferFile.parse("foreign".toByteArray(), pass)
+        }
+        assertEquals(PhoneTransferFile.Failure.INVALID_FILE, foreign.kind)
+        val changed = bytes.copyOf().apply { this[lastIndex] = (this[lastIndex].toInt() xor 1).toByte() }
+        val corrupted = assertThrows(PhoneTransferFile.Problem::class.java) { PhoneTransferFile.parse(changed, pass) }
+        assertEquals(PhoneTransferFile.Failure.PASSPHRASE_OR_AUTHENTICATION, corrupted.kind)
+    }
 }

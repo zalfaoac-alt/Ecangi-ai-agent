@@ -4,6 +4,7 @@ import java.io.File
 import javax.crypto.KeyGenerator
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.schedule.ScheduleStore
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
@@ -60,4 +61,18 @@ class MemoryTransferTest {
             .put(ExplicitMemoryBackup.FIELD, ExplicitMemoryBackup.encode(explicit))
         assertFalse(MemoryRestoreInput.parse(root.toString()).empty)
     }
+
+    @Test fun olderReminderDefaultsMissingEvidenceButRejectsMalformedValues() {
+        val legacy = JSONObject("""{"id":"12345678","daily":true,"time":"09:10","text":"Fixture"}""")
+        fun parse(row: JSONObject) = BackupExtras.parse(JSONObject().put("v", 1).put("schedules", JSONArray().put(row)))
+        val restored = requireNotNull(parse(legacy)).schedules.single()
+        assertEquals("12345678", restored.id)
+        assertTrue(restored.enabled)
+        assertEquals("", restored.alarmRegistration)
+        assertEquals("", restored.deliveryPath)
+        assertTrue(runCatching { parse(JSONObject(legacy.toString()).put("enabled", "false")) }.isFailure)
+        assertTrue(runCatching { parse(JSONObject(legacy.toString()).put("time", "bad time")) }.isFailure)
+        assertTrue(runCatching { parse(JSONObject(legacy.toString()).put("deliveryPath", JSONObject.NULL)) }.isFailure)
+    }
+
 }

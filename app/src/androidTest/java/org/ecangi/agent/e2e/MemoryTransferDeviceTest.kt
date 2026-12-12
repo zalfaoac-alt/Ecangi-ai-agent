@@ -37,6 +37,11 @@ class MemoryTransferDeviceTest {
         "events":[{"time":1,"kind":"TOOL_FAILURE","key":"fixture","example":"sample"}],"decisions":{"fixture":"LATER"},
         "settings":[{"store":"eagle_voice_output","key":"muted","value":true},
         {"store":"eagle_voice","key":"cut_in","value":true},{"store":"eagle_approved_avatar_ui","key":"selected","value":"LEO"}]}}""").apply {
+        val sessions = getJSONArray("sessions")
+        val longMessage = "synthetic text ".repeat(630)
+        for (i in 2..300) sessions.put(JSONObject().put("id", "session-$i").put("title", "Fixture $i")
+            .put("updatedAt", i).put("messages", JSONArray().put(JSONObject().put("role", "user")
+                .put("content", "$i $longMessage").put("timestamp", i))))
         getJSONObject("extras").put("sources", JSONArray().put(JSONObject().put("sourceId", "src").put("url", "https://example.org/fixture")
             .put("fetchedAt", 1).put("httpCode", 200).put("contentHash", "a".repeat(64)).put("contentLength", 5)))
     }
@@ -64,8 +69,10 @@ class MemoryTransferDeviceTest {
                 assertTrue(MemoryBackup.restore(context, Uri.fromFile(seed), password.toCharArray()).contains("verified"))
                 store.add(false, "2035-04-05T10:00", "Synthetic reminder")
                 MemoryBackup.exportTransfer(context, Uri.fromFile(archive), password.toCharArray())
+                assertTrue("archive must exceed the CursorWindow threshold", archive.length() > 2L * 1024 * 1024)
                 val data = content(archive)
-                for (section in listOf("facts", "projects", "sessions")) assertEquals(section, 1, data.getJSONArray(section).length())
+                assertEquals(300, data.getJSONArray("sessions").length())
+                for (section in listOf("facts", "projects")) assertEquals(section, 1, data.getJSONArray(section).length())
                 val notes = data.getJSONObject("explicit_notes")
                 assertEquals(2, notes.getJSONArray("active").length())
                 assertEquals(1, notes.getJSONArray("trash").length())
