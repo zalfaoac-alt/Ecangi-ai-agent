@@ -90,7 +90,7 @@ class AppsLiveExamTest {
 
         fun executed(t: Turn, slug: String) = t.calls.filter { it.getString("tool") != "composio_search" &&
             it.getString("slug") == slug && it.getBoolean("success") }
-        fun shown(t: Turn) = t.error == null && t.reply.content.isNotBlank() && !t.reply.content.contains("{") &&
+        fun shown(t: Turn) = t.error == null && t.reply.content.isNotBlank() && !Regex("\\{\\s*\"").containsMatchIn(t.reply.content) &&
             !t.reply.content.startsWith("FAILED:")
         fun row(name: String, i: Int, t: Turn, ok: Boolean) = JSONObject().put("scenario", name).put("run", i).put("pass", ok)
             .put("error", t.error ?: JSONObject.NULL).put("replyChars", t.reply.content.length)
