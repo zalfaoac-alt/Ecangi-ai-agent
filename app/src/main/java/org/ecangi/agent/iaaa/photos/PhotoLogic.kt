@@ -57,6 +57,12 @@ object PhotoLogic {
         return out
     }
 
+    data class DuplicateCounts(val exactExtraCopies: Int, val similarPhotos: Int)
+    fun duplicateCounts(groups: List<List<Hashed>>): DuplicateCounts {
+        val (exact, similar) = groups.partition { group -> group.map(Hashed::sha).distinct().size == 1 }
+        return DuplicateCounts(exact.sumOf { it.size - 1 }, similar.sumOf { it.size })
+    }
+
     /** The copy to suggest keeping: the sharpest (most pixels), then the biggest file, then the oldest. */
     fun keep(group: List<Hashed>): Hashed = group.sortedWith(compareByDescending<Hashed> { it.photo.pixels }
         .thenByDescending { it.photo.size }.thenBy { it.photo.taken }).first()

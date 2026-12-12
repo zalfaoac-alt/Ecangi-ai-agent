@@ -51,7 +51,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
     private fun nextOutput(output: File): File =
         output.resolveSibling(output.nameWithoutExtension + "-next.txt")
 
-    private fun approvedFixture(nextCall: CompletableDeferred<Unit>? = null, block: (File) -> Unit) {
+    private fun saveFixture(nextCall: CompletableDeferred<Unit>? = null, readFirst: Boolean = true, block: (File) -> Unit) {
         val filename = "workspace-${UUID.randomUUID().toString().take(12)}.txt"
         val output = File(context.filesDir, "agent_outputs/$filename")
         // Existing hook bypasses provider credentials; all local tools, policy and real approval remain unchanged.
@@ -65,8 +65,13 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
 
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 val round = rounds.getAndIncrement()
-                if (round == 0) return save("ws-save", filename)
-                if (round == 1 && nextCall != null) {
+                if (readFirst && round == 0) {
+                    val args = JSONObject().put("url", FakeReadWebTool.URL_A).toString()
+                    return ModelTurn(null, listOf(NativeToolCall("ws-read", "read_web_page", args)))
+                }
+                val saveRound = if (readFirst) 1 else 0
+                if (round == saveRound) return save("ws-save", filename)
+                if (round == saveRound + 1 && nextCall != null) {
                     nextCall.await()
                     return save("ws-next-save", nextOutput(output).name)
                 }
@@ -83,8 +88,8 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         }
     }
 
-    private fun startSave() {
-        compose.onNodeWithText("Message Eagle...").performTextInput("Save the draft inside Eagle.")
+    private fun sendSave(prompt: String) {
+        compose.onNodeWithText("Message Eagle...").performTextInput(prompt)
         // Root cause of the intermittent 45 s timeouts (API 34 at 4713c419, API 35 at 90eec51c): the click on Send was
         // injected while the input bar was still moving with the soft-keyboard animation, so it landed where the button
         // had been (the app received no send: its own keyboard hide in onSend never ran, no model call happened). The click
@@ -97,10 +102,21 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
             System.nanoTime() - still > 600_000_000L
         }
         compose.onNodeWithContentDescription("Send").performClick()
+    }
+
+    private fun startSave() {
+        sendSave("Read ${FakeReadWebTool.URL_A} and save the draft inside Eagle.")
         awaitText("Approve saving a file?")
     }
 
-    @Test fun realSavedBytesAppearAsVerifiedOnlyAfterExplicitApproval() = approvedFixture { output ->
+    @Test fun aDirectOwnerSaveUsesNoApprovalAndReportsItsRealBytes() = saveFixture(readFirst = false) { output ->
+        sendSave("Keep this draft in a file inside Eagle.")
+        awaitText(context.getString(R.string.live_workspace_verified))
+        compose.onNodeWithTag("eagle-amber-approval").assertDoesNotExist()
+        assertEquals(sample, output.readText())
+    }
+
+    @Test fun realSavedBytesAppearAsVerifiedOnlyAfterExplicitApproval() = saveFixture { output ->
         startSave()
         assertFalse("must not write before approval", output.exists())
         compose.onNode(hasText(output.name) and hasAnyAncestor(isDialog())).assertIsDisplayed()
@@ -120,7 +136,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         EmulatorEvidence.capture("workspace_verified_real_text")
     }
 
-    @Test fun refusingTheApprovalDoesNotCreateAFileOrShowVerified() = approvedFixture { output ->
+    @Test fun refusingTheApprovalDoesNotCreateAFileOrShowVerified() = saveFixture { output ->
         startSave()
         assertFalse(output.exists())
         compose.onNodeWithText("Deny").performClick()
@@ -131,7 +147,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         assertFalse("a refused operation must never create the file", output.exists())
     }
 
-    @Test fun existingFileIsNotOverwrittenOrReportedAsSuccess() = approvedFixture { output ->
+    @Test fun existingFileIsNotOverwrittenOrReportedAsSuccess() = saveFixture { output ->
         val previous = "Do not overwrite this actual file."
         output.parentFile!!.mkdirs()
         output.writeText(previous)
@@ -159,6 +175,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
             .put("url", "https://data.example.org/account?token=secret")
         journal.indexedWebExtract("indexed-result", receipt.toString())
         val caption = context.getString(R.string.live_workspace_web_indexed)
+        compose.onNodeWithTag("eagle-live-workspace-details").assertIsDisplayed().performClick()
         awaitText(caption)
         compose.onNodeWithTag("eagle-live-web-host").assertIsDisplayed()
         compose.onNodeWithText("data.example.org").assertIsDisplayed()
@@ -170,7 +187,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
 
     @Test fun newApprovalClosesReadOnlyDetailsBeforeAnySecondWrite() {
         val nextCall = CompletableDeferred<Unit>()
-        approvedFixture(nextCall) { first ->
+        saveFixture(nextCall) { first ->
             startSave()
             compose.onNodeWithText("Approve").performClick()
             awaitText(context.getString(R.string.live_workspace_verified))
@@ -195,7 +212,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
 
     @Test fun pendingApprovalDismissesTheQuestionLadderBeforeAnySecondWrite() {
         val nextCall = CompletableDeferred<Unit>()
-        approvedFixture(nextCall) { first ->
+        saveFixture(nextCall) { first ->
             startSave()
             compose.onNodeWithText("Approve").performClick()
             awaitText(context.getString(R.string.live_workspace_verified))

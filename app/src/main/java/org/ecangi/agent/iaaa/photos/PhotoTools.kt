@@ -68,6 +68,14 @@ class PhotoTools(private val context: Context) {
         } finally { b.recycle() }
     }
 
+    private suspend fun changeTrash(arguments: JSONObject, toTrash: Boolean): String {
+        if (android.os.Build.VERSION.SDK_INT < 30) return err("UNSUPPORTED", "Photo trash and restore need Android 11 or newer.")
+        val ids = PhotoTrashReceipt.ids(arguments) ?: return err("INVALID_ARGUMENT", "Expected exact photo IDs.")
+        val result = lib.trash(ids, toTrash)
+            ?: return err("NOT_APPLIED", "Android did not approve the change, or a requested photo could not be identified safely.")
+        return result.json(ids, toTrash)
+    }
+
     val all: List<NativeTool> = listOf(
         tool("photos_find", "Find the owner's photos: by name/album text, album, date range (YYYY-MM-DD), screenshots only/none, size in MB, or in the trash. Newest first.",
             """{"type":"object","properties":{"text":{"type":"string"},"album":{"type":"string"},"from":{"type":"string"},"to":{"type":"string"},"screenshots":{"type":"boolean"},"min_mb":{"type":"number"},"max_mb":{"type":"number"},"trashed":{"type":"boolean"},"limit":{"type":"integer"}}}""") { a ->
@@ -80,22 +88,32 @@ class PhotoTools(private val context: Context) {
                 .forEach { (n, ps) -> put(JSONObject().put("album", n).put("count", ps.size).put("mb", ps.sumOf { it.size } / 1_048_576)) } }).toString()
         },
         tool("photos_duplicates", "Find duplicate photos: identical files (SHA-256) and, if similar=true, look-alikes (same picture resized or re-saved). " +
-            "Returns groups with the copy suggested to keep. Never deletes: the owner decides (photos_trash).",
+            "Exact groups and look-alikes are separate; do not treat a look-alike as a duplicate. Never deletes: the owner decides (photos_trash).",
             """{"type":"object","properties":{"album":{"type":"string"},"similar":{"type":"boolean"},"limit":{"type":"integer"}}}""") { a ->
-            val photos = lib.all(a.optInt("limit", 800).coerceIn(10, 3000)).filter { a.optString("album").isBlank() || it.album.equals(a.optString("album"), true) }
+            val scanLimit = a.optInt("limit", 800).coerceIn(10, 3000)
+            val visible = lib.all(scanLimit + 1)
+            val album = a.optString("album")
+            val photos = visible.take(scanLimit).filter { album.isBlank() || it.album.equals(album, true) }
             val similar = a.optBoolean("similar", true)
             val until = System.currentTimeMillis() + 3 * 60_000L   // at most 3 minutes; Stop ends it at once
             val hashed = mutableListOf<PhotoLogic.Hashed>()
             for (p in photos) {
                 kotlinx.coroutines.yield()   // cancelled (Stop) → ends here
-                if (System.currentTimeMillis() > until || ScreenPolicy.stopped.get()) break
+                if (ScreenPolicy.stopped.get()) throw kotlinx.coroutines.CancellationException("Stopped by the owner")
+                if (System.currentTimeMillis() > until) break
                 lib.sha256(p.id)?.let { hashed += PhotoLogic.Hashed(p, it, if (similar) lib.grey9x8(p.id)?.let(PhotoLogic::dHash) else null) }
             }
             val groups = PhotoLogic.groups(hashed, similar)
-            JSONObject().put("checked", hashed.size).put("of", photos.size).put("groups", JSONArray().apply { groups.forEach { g -> val keep = PhotoLogic.keep(g)
+            val counts = PhotoLogic.duplicateCounts(groups)
+            JSONObject().put("checked", hashed.size).put("of", photos.size)
+                .put("photos_outside_scan_window", visible.size > scanLimit)
+                .put("partial", visible.size > scanLimit || hashed.size != photos.size)
+                .put("groups", JSONArray().apply { groups.forEach { g -> val keep = PhotoLogic.keep(g)
                 put(JSONObject().put("keep", keep.photo.id).put("exact", g.map { it.sha }.distinct().size == 1)
                     .put("photos", JSONArray().apply { g.forEach { put(row(it.photo)) } })) } })
-                .put("extra_copies", groups.sumOf { it.size - 1 }).put("note", "Nothing was deleted. Show the owner, and trash only what he chooses.").toString()
+                .put("extra_copies", counts.exactExtraCopies).put("similar_photo_candidates", counts.similarPhotos)
+                .put("note", "Counts cover checked photos only. Look-alikes are not exact duplicates. " +
+                    "Nothing was deleted. Show the owner and trash only explicitly selected photos.").toString()
         },
         tool("photos_move", "Move photos into an album (a folder under Pictures). Android asks the owner to allow it.",
             """{"type":"object","properties":{$IDS,"album":{"type":"string"}},"required":["ids","album"]}""") { a ->
@@ -116,14 +134,11 @@ class PhotoTools(private val context: Context) {
         },
         tool("photos_trash", "Put photos in the phone's trash (restorable for about 30 days). Android asks the owner to confirm. Never permanent.",
             """{"type":"object","properties":{$IDS},"required":["ids"]}""") { a ->
-            val ids = known(ids(a))
-            if (lib.trash(ids, true)) JSONObject().put("trashed", ids.size).put("requested", ids(a).size).put("note", "In the trash; photos_restore brings them back.").toString()
-            else err("NOT_APPROVED", "not confirmed on Android's dialog (or Android older than 11); nothing changed")
+            changeTrash(a, true)
         },
-        tool("photos_restore", "Bring photos back from the trash (ids from photos_find with trashed=true).",
+        tool("photos_restore", "Bring photos back from the trash (ids from photos_find with trashed=true). Android asks the owner to confirm.",
             """{"type":"object","properties":{$IDS},"required":["ids"]}""") { a ->
-            val ids = known(ids(a), trashed = true)
-            if (lib.trash(ids, false)) JSONObject().put("restored", ids.size).put("requested", ids(a).size).toString() else err("NOT_APPROVED", "not confirmed; nothing changed")
+            changeTrash(a, false)
         },
         tool("photos_edit", "Make an edited copy of one photo (the original is kept): rotate 90/180/270, flip, crop [left,top,right,bottom %], " +
             "max_side (resize), grey, format jpeg/png/webp, quality 10-100 (compress). Saved in Pictures/Eagle edits.",

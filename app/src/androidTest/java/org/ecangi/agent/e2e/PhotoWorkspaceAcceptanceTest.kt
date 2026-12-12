@@ -80,7 +80,7 @@ class PhotoWorkspaceAcceptanceTest : InstrumentationBase() {
     }
 
     private fun openAndChoose() {
-        compose.onNodeWithTag("eagle-photo-workspace").performClick()
+        compose.onNodeWithTag("eagle-photo-workspace-drawer").performClick()
         compose.onNodeWithTag("eagle-photo-preview-pick").performClick()
     }
 

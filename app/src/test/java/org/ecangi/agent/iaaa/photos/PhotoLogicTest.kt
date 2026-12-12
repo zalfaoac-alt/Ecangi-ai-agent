@@ -36,6 +36,16 @@ class PhotoLogicTest {
         assertTrue(PhotoLogic.groups(listOf(Hashed(p(7), "r", 0L), Hashed(p(8), "s", -1L)), similar = true).isEmpty())
     }
 
+    @Test fun visuallySimilarFilesNeverIncreaseTheExactDuplicateCount() {
+        val groups = listOf(
+            listOf(Hashed(p(1), "exact", 0), Hashed(p(2), "exact", 0)),
+            listOf(Hashed(p(3), "first", 1), Hashed(p(4), "second", 2), Hashed(p(5), "third", 3))
+        )
+        assertEquals(1, PhotoLogic.duplicateCounts(groups).exactExtraCopies)
+        assertEquals(3, PhotoLogic.duplicateCounts(groups).similarPhotos)
+        assertEquals(0, PhotoLogic.duplicateCounts(groups.drop(1)).exactExtraCopies)
+    }
+
     @Test fun hashesAreStable() {
         assertEquals(64, PhotoLogic.sha256("abc".toByteArray()).length)
         val flat = IntArray(72) { 100 }; assertEquals(0L, PhotoLogic.dHash(flat))

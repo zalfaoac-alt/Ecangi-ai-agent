@@ -25,6 +25,7 @@ class DocumentsModuleTest {
         assertEquals("documents", module.id)
         assertEquals(ModuleRisk.LOW, module.risk)
         assertEquals(ToolPermission.APPROVAL_REQUIRED, module.toolPermissions["create_document"])
+        assertEquals(ToolPermission.READ_ONLY, module.toolPermissions["search_local_documents"])
         assertEquals(ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.categoryOf("create_document"))
         val args = JSONObject("""{"format":"md","title":"ملاحظات","content":{"blocks":[]}}""")
         val preview = DocumentsModule.approvalPreview("create_document")!!.preview(args)
@@ -47,7 +48,7 @@ class DocumentsModuleTest {
     }
 
     @Test fun toolReportsProofOnlyAfterTheFileWasReopenedSuccessfully() = runBlocking {
-        val tool = module().tools.single()
+        val tool = module().tools.single { it.definition.name == DocumentsModule.TOOL }
         val args = JSONObject("""{"format":"html","title":"Garden","content":{"blocks":[{"type":"paragraph","text":"Mint"}]}}""")
         val ok = JSONObject(tool.execute(args))
         assertTrue(ok.getBoolean("saved"))
@@ -78,7 +79,7 @@ class DocumentsModuleTest {
     /** Real local DOCX write with Arabic title: the produced receipt and live classifier must agree. */
     @Test fun realArabicWordDocumentReturnsReopenedFileProofAcceptedByWorkspace() = runBlocking {
         val args = JSONObject("""{"format":"docx","title":"ملاحظات","content":{"blocks":[{"type":"paragraph","text":"محتوى تجريبي مستقل"}]}}""")
-        val receipt = JSONObject(module().tools.single().execute(args))
+        val receipt = JSONObject(module().tools.single { it.definition.name == DocumentsModule.TOOL }.execute(args))
         assertTrue(receipt.toString(), receipt.getBoolean("saved"))
         assertTrue(receipt.getBoolean("verified"))
         val actual = java.io.File(tmp.root, receipt.getString("file"))
@@ -121,7 +122,7 @@ class DocumentsModuleTest {
             1
         }, { 1 })) // Injected page count reader: deliberately no text extraction.
         val args = JSONObject("""{"format":"pdf","title":"Fixture","content":{"blocks":[{"type":"paragraph","text":"Requested text must be present"}]}}""")
-        val receipt = JSONObject(module.tools.single().execute(args))
+        val receipt = JSONObject(module.tools.single { it.definition.name == DocumentsModule.TOOL }.execute(args))
         assertTrue(receipt.toString(), receipt.getBoolean("saved"))
         assertTrue(receipt.getBoolean("readBack"))
         assertEquals(false, receipt.get("content_verified"))

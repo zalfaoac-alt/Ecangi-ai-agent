@@ -28,9 +28,9 @@ class DocumentsModule internal constructor(private val files: DocumentFiles) : A
     override val description = "ينشئ ملفات قابلة للفتح والمشاركة ويتحقّق منها."
     override val risk = ModuleRisk.LOW
     override val androidPermissions = emptyList<String>()
-    override val toolPermissions = mapOf(TOOL to ToolPermission.APPROVAL_REQUIRED)
+    override val toolPermissions = mapOf(TOOL to ToolPermission.APPROVAL_REQUIRED, SearchLocalDocuments.NAME to ToolPermission.READ_ONLY)
 
-    override val tools: List<NativeTool> = listOf(object : NativeTool {
+    override val tools: List<NativeTool> = listOf(SearchLocalDocuments(files.root), object : NativeTool {
         override val definition = ToolDefinition(
             TOOL,
             "Create and verify a local document when the owner asks; never sends it. " +

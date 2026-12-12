@@ -62,6 +62,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
     val rows by registry.rows.collectAsState()
     val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
     var confirmId by remember { mutableStateOf<String?>(null) }
+    var showPhoneFolder by remember { mutableStateOf(false) }
     var showAudit by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     val pending = rows.firstOrNull { it.id == confirmId }
@@ -118,6 +119,9 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                             })
                         }
                     }
+                    if (rows.any { it.id == "documents" && it.enabled }) TextButton(onClick = { showPhoneFolder = true }) {
+                        Text(androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.phone_folder_title))
+                    }
                     if (feedback.isNotBlank()) Text(feedback, color = MaterialTheme.colorScheme.error)
                     TextButton(onClick = {
                         if (!registry.stopAll()) feedback = "توقّفت الوحدات، لكن فشل تنظيف بعض الموارد"
@@ -132,6 +136,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
         confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } },
         dismissButton = { if (showAudit) TextButton(onClick = { showAudit = false }) { Text("رجوع") } }
     )
+    if (showPhoneFolder) PhoneFolderSearchDialog { showPhoneFolder = false }
     pending?.let { module ->
         val name = if (arabic) oneLanguage(module.name, true) else module.name
         val description = moduleDescription(module.id, module.description, arabic)

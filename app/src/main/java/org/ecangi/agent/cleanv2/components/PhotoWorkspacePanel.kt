@@ -51,6 +51,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import org.ecangi.agent.R
 
+internal fun photoWorkspaceEntryTag(asTile: Boolean) =
+    if (asTile) "eagle-photo-workspace" else "eagle-photo-workspace-drawer"
+
 internal fun photoWorkspaceCanOpen(approvalDialogOpen: Boolean, pickerPending: Boolean): Boolean =
     !approvalDialogOpen && !pickerPending
 
@@ -111,7 +114,7 @@ internal fun PhotoWorkspacePanel(modifier: Modifier = Modifier, approvalDialogOp
         onDispose { activity?.lifecycle?.removeObserver(watcher) }
     }
 
-    val tag = modifier.testTag("eagle-photo-workspace")
+    val tag = modifier.testTag(photoWorkspaceEntryTag(asTile))
     val enabled = photoWorkspaceCanOpen(approvalDialogOpen, pickerPending)
     if (asTile) EagleActionTile(R.string.eagle_action_photos, Icons.Default.Image, EaglePalette.Cyan, tag, enabled) { open = true }
     else TextButton(onClick = { open = true }, enabled = enabled, modifier = tag) {

@@ -6,7 +6,7 @@ import java.nio.file.Files
 
 /** Keep authored files shareable without exposing the adjacent private attachments. */
 internal class DocumentFiles(
-    private val root: File,
+    internal val root: File,
     private val pdfWriter: (File, DocumentRequest, () -> Unit) -> Int,
     private val pdfPages: (File) -> Int
 ) {

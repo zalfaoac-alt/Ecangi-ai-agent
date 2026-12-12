@@ -115,15 +115,20 @@ class PhotoLibrary(private val context: Context) {
         } catch (e: Exception) { resolver.delete(uri, null, null); null }   // only the half-written new file
     }
 
-    /** Read one visible MediaStore item by its exact URI and check that its backing file opens. */
+    /** Read one concrete item and bind metadata to its MediaStore identity and database version. */
+    @androidx.annotation.RequiresApi(30)
     internal fun moveLocation(u: Uri): PhotoMoveReceipt.Location? = runCatching {
-        val columns = arrayOf(MediaStore.Images.Media.RELATIVE_PATH, MediaStore.Images.Media.SIZE)
+        val volume = u.pathSegments.firstOrNull() ?: return null
+        val version = MediaStore.getVersion(context, volume) ?: return null
+        val columns = arrayOf(MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.SIZE,
+            MediaStore.MediaColumns.GENERATION_ADDED, MediaStore.MediaColumns.GENERATION_MODIFIED)
         val row = resolver.query(u, columns, null, null, null)?.use { c ->
-            if (!c.moveToFirst()) null else PhotoMoveReceipt.Location(c.getString(0).orEmpty(), c.getLong(1))
-                .takeIf { it.relativePath.isNotBlank() && it.bytes > 0 && !c.moveToNext() }
+            if (!c.moveToFirst() || (0..3).any(c::isNull)) null
+            else PhotoMoveReceipt.Location(c.getString(0), c.getLong(1), c.getLong(2), c.getLong(3), version)
+                .takeIf { it.valid() && !c.moveToNext() }
         } ?: return null
         resolver.openFileDescriptor(u, "r")?.use { fd ->
-            row.takeIf { fd.statSize == row.bytes }
+            row.takeIf { fd.statSize == row.bytes && MediaStore.getVersion(context, volume) == version }
         }
     }.getOrNull()
 
@@ -168,11 +173,31 @@ class PhotoLibrary(private val context: Context) {
         return PhotoMoveReceipt.batch(results)
     }
 
-    /** To the trash (Android keeps it ~30 days) or back, only after the owner confirms on Android's dialog. */
-    suspend fun trash(ids: List<Long>, toTrash: Boolean): Boolean {
-        if (Build.VERSION.SDK_INT < 30) return false
-        val ok = PhotoConsent.ask(context, MediaStore.createTrashRequest(resolver, ids.map(::uri), toTrash).intentSender)
-        // Android does the change itself when he allows it: report what is really true on the phone, not only the answer.
-        return ok || all(20_000, trashed = toTrash).map { it.id }.toSet().containsAll(ids)
+    @androidx.annotation.RequiresApi(30)
+    private fun trashSnapshot(id: Long): PhotoTrashReceipt.Snapshot? = runCatching {
+        val columns = arrayOf(MediaStore.MediaColumns.VOLUME_NAME, MediaStore.MediaColumns.GENERATION_ADDED, MediaStore.MediaColumns.IS_TRASHED)
+        val query = Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE) }
+        resolver.query(uri(id), columns, query, null)?.use { cursor ->
+            if (!cursor.moveToFirst() || (0..2).any(cursor::isNull)) return@use null
+            val volume = cursor.getString(0)
+            val generation = cursor.getLong(1)
+            val flag = cursor.getInt(2)
+            if (volume.isNullOrBlank() || volume == MediaStore.VOLUME_EXTERNAL ||
+                generation <= 0 || flag !in 0..1 || cursor.moveToNext()) return@use null
+            val target = ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(volume), id)
+            PhotoTrashReceipt.Snapshot(target.toString(), generation, flag == 1)
+        }
+    }.getOrNull()
+
+    /** Android applies trash/restore itself; verify the same concrete item afterwards, not the dialog result. */
+    internal suspend fun trash(ids: List<Long>, toTrash: Boolean): PhotoTrashReceipt.Batch? {
+        if (Build.VERSION.SDK_INT < 30) return null
+        val ctx = currentCoroutineContext()
+        return PhotoTrashReceipt.apply(ids, toTrash, ::trashSnapshot, { targets ->
+            PhotoConsent.ask(context, MediaStore.createTrashRequest(resolver, targets.map(Uri::parse), toTrash).intentSender)
+        }, {
+            ctx.ensureActive()
+            if (ScreenPolicy.stopped.get()) throw CancellationException("Stopped by the owner")
+        })
     }
 }
