@@ -23,6 +23,7 @@ import java.io.File
  * (Eagle-memory.json/.md) can still be restored. Keys are never included.
  */
 object MemoryBackup {
+    internal const val EMPTY_RESTORE_RESULT = "No memory records to restore."
     const val JSON_NAME = "Eagle-memory.json"
     const val MD_NAME = "Eagle-memory.md"
     const val SEALED_NAME = "Eagle-memory.eagle"
@@ -63,7 +64,6 @@ object MemoryBackup {
     fun seal(key: javax.crypto.SecretKey, salt: ByteArray, json: String): ByteArray =
         MemoryCrypto.sealBackup(key, salt, json.toByteArray(Charsets.UTF_8))
 
-    /** Pure: the JSON text of a backup file — sealed (needs [pass]) or an older readable one. */
     fun openBytes(bytes: ByteArray, pass: CharArray?): String =
         if (MemoryCrypto.isBackup(bytes)) String(MemoryCrypto.openBackup(requireNotNull(pass) { "passphrase needed" }, bytes), Charsets.UTF_8)
         else String(bytes, Charsets.UTF_8)
@@ -125,18 +125,34 @@ object MemoryBackup {
         if (restoreJournal(context).pending()) return@withLock false // never export a partly restored state
         val tree = folder(context) ?: return@withLock false
         val (key, salt) = backupKey(context) ?: return@withLock false
+        val json = snapshot(context) ?: return@withLock false
+        MemoryBackupSlots.writeVerified(context, tree, key, salt, json.toString())
+    }
+
+    suspend fun exportTransfer(context: Context, target: Uri, pass: CharArray) {
+        try {
+            storageLock.withLock {
+                if (restorePending(context)) throw PhoneTransferFile.Problem(PhoneTransferFile.Failure.RESTORE_PENDING)
+                val data = PhoneTransferFile.protect(PhoneTransferFile.Failure.MEMORY_UNREADABLE) {
+                    checkNotNull(snapshot(context)).also { check(!it.getJSONObject(BackupExtras.FIELD).optBoolean("sources_unreadable")) }
+                }
+                PhoneTransferFile.write(context, target, pass, data.toString())
+            }
+        } finally { pass.fill('\u0000') }
+    }
+
+    private suspend fun snapshot(context: Context): JSONObject? {
         val facts = DeepMemory.facts(context)
         val sessions = ChatHistoryManager.loadSessions(context)
         val summaries = DeepMemory.summaries(context).toJson()
         // Never write a backup from memory that could not be read: it would replace the one good copy.
-        if (DeviceKey.lost || !facts.healthy() || ChatHistoryManager.unreadable || DeepMemory.summaries(context).damaged) return@withLock false
+        if (DeviceKey.lost || !facts.healthy() || ChatHistoryManager.unreadable || DeepMemory.summaries(context).damaged) return null
         val explicit = explicitMemory(context).snapshotForBackup()
-        val json = build(facts.toJson(), summaries, sessions)
+        return build(facts.toJson(), summaries, sessions)
             .put("version", 2).put(ExplicitMemoryBackup.FIELD, ExplicitMemoryBackup.encode(explicit))
             .put("projects", JSONArray().apply { org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
                 .forEach { put(BackupSecretValues.objectCopy(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it))) } })
-            .put(BackupExtras.FIELD, BackupExtras.export(BackupExtras.Stores.forApp(context))).toString()
-        MemoryBackupSlots.writeVerified(context, tree, key, salt, json)
+            .put(BackupExtras.FIELD, BackupExtras.export(BackupExtras.Stores.forApp(context)))
     }
 
     private fun restoreJournal(context: Context, stages: Int = 4, baselined: Boolean = false) =
@@ -144,35 +160,37 @@ object MemoryBackup {
 
     fun restorePending(context: Context): Boolean = restoreJournal(context).pending()
 
-    /** At start (and after an interrupted restore): nothing else is written over an unverified restore (C2-AUD-01). */
     fun holdIfPending(context: Context) { SecureJson.restoreHeld = restorePending(context) }
 
     internal inline fun <T> stableLocalMemory(context: Context, fallback: T, block: () -> T): T =
         restoreAccess.localOr({ restorePending(context) }, fallback, block)
 
-    /** Test hook (C2 fault injection): runs after a stage wrote its store and before its checkpoint is recorded. */
     @androidx.annotation.VisibleForTesting @Volatile internal var afterStage: (suspend (String) -> Unit)? = null
 
-    /** Restores a backup file into this phone, keeping everything already here. */
-    suspend fun restore(context: Context, file: Uri, pass: CharArray? = null): String = try {
+    suspend fun restore(context: Context, file: Uri, pass: CharArray? = null, transfer: Boolean = false): String = try {
         storageLock.withLock {
             restoreAccess.exclusive {
-                val bytes = context.contentResolver.openInputStream(file)?.use(MemoryBackupSlots::boundedRead) ?: error("cannot read")
-                // C2 (5): a wrong passphrase, a truncated or altered file, malformed JSON, another format or a newer
-                // version is refused here, before any store, key or checkpoint is touched.
-                val input = try { MemoryRestoreInput.parse(openBytes(bytes, pass)) } catch (e: CancellationException) { throw e }
+                val bytes = if (transfer) PhoneTransferFile.read(context, file)
+                    else context.contentResolver.openInputStream(file)?.use(MemoryBackupSlots::boundedRead) ?: error("cannot read")
+                // Refuse invalid input before touching any store, key or checkpoint.
+                val input = if (transfer) PhoneTransferFile.parse(bytes, pass) else try {
+                    MemoryRestoreInput.parse(openBytes(bytes, pass))
+                } catch (e: CancellationException) { throw e }
                     catch (e: Exception) { throw SecureJson.Damaged("This backup cannot be used (wrong passphrase, damaged, incomplete or " +
                         "from an unsupported version). Nothing on this phone was changed.", e) }
+                require(input.extras?.schedules.isNullOrEmpty() || MemoryCrypto.isBackup(bytes)) { "Reminders require encrypted backup" }
                 require(input.explicit == null || MemoryCrypto.isBackup(bytes)) { "Explicit notes require an encrypted Eagle backup" }
                 applyInput(context, bytes, input, decides = true)
             }
         }
+    } catch (e: CancellationException) { throw e }
+    catch (e: Exception) {
+        if (!transfer || e is PhoneTransferFile.Problem) throw e
+        val kind = if (restorePending(context)) PhoneTransferFile.Failure.RESTORE_PENDING else PhoneTransferFile.Failure.STORAGE_WRITE_FAILED
+        throw PhoneTransferFile.Problem(kind, cause = e)
     } finally { pass?.fill('\u0000') }   // C2 (9): the passphrase does not stay in memory
 
-    /**
-     * Every stage is checkpointed in the journal, ledgers and settings included (C2: one consistent, resumable restore);
-     * every record is read back before success is reported (C2: verification). Runs under the restore lock.
-     */
+    /** Checkpoint each stage and read all records back under the restore lock. */
     private suspend fun applyInput(context: Context, bytes: ByteArray, input: MemoryRestoreInput, decides: Boolean): String {
         val count = 4 + (if (input.explicit == null) 0 else 1) + (if (input.extras == null) 0 else 1)
         // C2-AUD-02: only a checkpoint written by an earlier version (no "B" mark) may be verified without a baseline.
@@ -180,7 +198,7 @@ object MemoryBackup {
         val legacyCheckpoint = probe.pending() && File(context.filesDir, "memory-restore-progress").exists() && !probe.baselinedRecord()
         val journal = if (legacyCheckpoint) restoreJournal(context, count, baselined = false) else probe
         val at = journal.nextStage(bytes) // reject a different file before accessing or rotating a store
-        if (input.empty) return "No memory records to restore."
+        if (input.empty) return EMPTY_RESTORE_RESULT
         val stageCount = 4 + (if (input.explicit == null) 0 else 1) + (if (input.extras == null) 0 else 1)
         DeviceKey.init(context)
         if (DeviceKey.get() == null) throw SecureJson.Damaged(
@@ -231,6 +249,10 @@ object MemoryBackup {
                     throw SecureJson.Damaged("The restore's record of what was here before cannot be read; it is not reported as restored and stays pending.", it) }
                 if (baseline == null && !legacyCheckpoint) throw SecureJson.Damaged("The restore's record of what was here before is " +
                     "missing; the result cannot be checked, so it is not reported as restored and stays pending.")
+                input.extras?.schedules?.takeIf { it.isNotEmpty() }?.let { entries ->
+                    val saved = extrasStores.schedules.transferSnapshot().associateBy { it.id }
+                    check(entries.all { saved[it.id]?.copy(awaitingActivation = false) == it }) { "Transferred reminders differ" }
+                }
                 val check = MemoryRestoreVerification.verify(input, actual(), baseline)
                 if (check.missing.isNotEmpty()) throw SecureJson.Damaged("Restore could not be verified: missing or different after restoring: " +
                     check.missing.joinToString(", ") + ". It is not reported as restored and stays pending; select the same backup file again.")

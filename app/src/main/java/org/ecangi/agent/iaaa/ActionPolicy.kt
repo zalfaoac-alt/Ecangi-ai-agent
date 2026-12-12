@@ -1,5 +1,4 @@
 package org.ecangi.agent.iaaa
-
 import org.json.JSONObject
 import java.net.URI
 /**
@@ -25,7 +24,6 @@ class RunPolicy(prompt: String) {
     private val ownWords = ActionPolicy.distinctWords(question)
     /** Owner protocol: outside content (web, documents, other apps' screens, notifications) was read in this request. */
     private var outside = attachment
-
     fun observe(name: String, record: ToolExecutionRecord) {
         // A tool may expose private/untrusted data even if it reports a failed or partial operation.
         if (!record.transportSuccess) return

@@ -29,7 +29,10 @@ class ScheduleStore(private val file: File) {
                      val registrationDetail: String = "",
                      val alarmReceivedAt: String = "",
                      val deliveryPath: String = "",
-                     val notificationStateAtRegistration: String = "")
+                     val notificationStateAtRegistration: String = "",
+                     val awaitingActivation: Boolean = false) {
+        val runnable get() = enabled && !awaitingActivation
+    }
 
     companion object {
         private val LOCK = Any()
@@ -67,11 +70,29 @@ class ScheduleStore(private val file: File) {
             .put("registrationDetail", e.registrationDetail).put("alarmReceivedAt", e.alarmReceivedAt)
             .put("deliveryPath", e.deliveryPath).put("notificationStateAtRegistration", e.notificationStateAtRegistration)
 
+        /** Decode an owned portable record, validating supplied fields before using legacy defaults. */
+        internal fun decodeTransfer(row: JSONObject): Entry {
+            require(row.opt("id") is String && row.opt("daily") is Boolean && row.opt("text") is String && row.opt("time") is String)
+            val entry = decode(row)
+            require(entry.id.matches(Regex("[a-fA-F0-9]{8}"))) { "Invalid reminder id" }
+            val canonical = encode(entry)
+            require(canonical.keys().asSequence().all { !row.has(it) || row.opt(it) == canonical.get(it) }) {
+                "Invalid reminder field type"
+            }
+            require(if (entry.daily) timeOfDay(entry.time) != null else runCatching { LocalDateTime.parse(entry.time) }.isSuccess) {
+                "Invalid reminder time"
+            }
+            require(entry.days.isEmpty() || entry.days.split(',').all { it.trim().toIntOrNull() in 1..7 }) {
+                "Invalid reminder days"
+            }
+            return entry.copy(awaitingActivation = false) // portable archives never grant activation
+        }
+
         fun decode(o: JSONObject) = Entry(o.getString("id"), o.optBoolean("daily"), o.optString("time"), o.optString("text"),
             o.optBoolean("enabled", true), o.optString("lastRun"), o.optString("lastResult"), o.optBoolean("missed"),
             o.optString("days"), o.optString("lastStatus"), o.optString("retryAt"),
             o.optString("alarmRegistration"), o.optString("alarmRegisteredAt"), o.optString("registrationDetail"),
-            o.optString("alarmReceivedAt"), o.optString("deliveryPath"), o.optString("notificationStateAtRegistration"))
+            o.optString("alarmReceivedAt"), o.optString("deliveryPath"), o.optString("notificationStateAtRegistration"), o.optBoolean("awaitingActivation"))
     }
 
     fun all(): List<Entry> = synchronized(LOCK) { read() }
@@ -107,5 +128,34 @@ class ScheduleStore(private val file: File) {
             .getOrElse { runCatching { file.renameTo(File(file.path + ".damaged-" + System.currentTimeMillis())) }; emptyList() }
     }
 
-    private fun write(list: List<Entry>) = org.ecangi.agent.iaaa.deepmemory.SecureJson.write(file, JSONArray().apply { list.forEach { put(encode(it)) } }.toString())
+    /** Use strict reads during transfer. A broken record must not become an empty export or merge target. */
+    fun transferSnapshot(): List<Entry> = synchronized(LOCK) {
+        val text = org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: return@synchronized emptyList()
+        val rows = JSONArray(text)
+        (0 until rows.length()).map { decode(rows.getJSONObject(it)) }.also { list ->
+            require(list.distinctBy { it.id }.size == list.size) { "Duplicate reminder identifiers" }
+        }
+    }
+
+    fun importForOwnerReview(incoming: List<Entry>) = synchronized(LOCK) {
+        val local = transferSnapshot().associateBy { it.id }
+        val additions = incoming.filter { e ->
+            val old = local[e.id]
+            require(old == null || old.copy(awaitingActivation = false) == e) { "Conflicting reminder identifier" }
+            old == null
+        }
+        if (additions.isNotEmpty()) write(local.values + additions.map { it.copy(awaitingActivation = it.enabled) })
+        val stored = transferSnapshot().associateBy { it.id }
+        check(incoming.all { stored[it.id]?.copy(awaitingActivation = false) == it }) { "Reminder read-back failed" }
+    }
+
+    fun approveTransferred(ids: Set<String>) = synchronized(LOCK) {
+        val current = transferSnapshot()
+        val updated = current.map { if (it.id in ids) it.copy(awaitingActivation = false) else it }
+        if (current != updated) write(updated)
+    }
+
+    private fun write(list: List<Entry>) = org.ecangi.agent.iaaa.deepmemory.SecureJson.write(file, JSONArray().apply {
+        list.forEach { entry -> put(encode(entry).apply { if (entry.awaitingActivation) put("awaitingActivation", true) }) }
+    }.toString())
 }

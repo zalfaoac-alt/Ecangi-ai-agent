@@ -86,6 +86,7 @@ internal fun EagleDrawerContent(
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
             Text("Eagle", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary)
+            if (!inTemporaryChat) PhoneTransferControls()
             DrawerEntry.shown(inTemporaryChat).forEach { entry ->
                 NavigationDrawerItem(
                     label = { Text(stringResource(entry.label)) },
