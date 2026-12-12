@@ -149,6 +149,10 @@ class AppsLiveExamTest {
                     val formal = turn("ما الفرق بين الطاقة الشمسية وطاقة الرياح من حيث الكلفة؟", emptyList())
                     val lebanese = Regex("(?<!\\p{L})(?:شو|هيدا|هيدي|بدك|هلّق|هلق|منيح|كتير|فيك|عم ب)(?!\\p{L})")
                     val loose = turn("عطيني شو وصلني عالإيميل من شوي", emptyList())
+                    // A how-to about another product, never named in the prompt's example: must be looked up too.
+                    val other = turn("كيف أفعّل التحقق بخطوتين في واتساب؟", emptyList())
+                    val otherSearched = other.calls.any { it.getString("tool") in setOf("web_search", "read_web_page") }
+                    listOf(row("G12_other_howto_looked_up", i, other, otherSearched && !mailbox(other) && shown(other))) +
                     listOf(row("G9_formal_stays_formal", i, formal, shown(formal) && !lebanese.containsMatchIn(formal.reply.content)),
                         row("G11_loose_wording_reads_mail", i, loose, executed(loose, GmailReadSummary.SLUG).isNotEmpty() && shown(loose))) +
                     listOf(row("G6_howto_no_mailbox", i, howTo, !mailbox(howTo) && shown(howTo) && searched),
