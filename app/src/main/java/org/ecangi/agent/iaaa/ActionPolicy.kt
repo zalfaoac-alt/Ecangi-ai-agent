@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa
 import org.json.JSONObject
+import org.ecangi.agent.iaaa.photos.PhotoClassificationPreview
 import java.net.URI
 /**
  * The owner's rules that depend on what happened earlier in the same request.
@@ -24,15 +25,16 @@ class RunPolicy(prompt: String) {
     private val ownWords = ActionPolicy.distinctWords(question)
     /** Owner protocol: outside content (web, documents, other apps' screens, notifications) was read in this request. */
     private var outside = attachment
+    private val observedPhotos = mutableSetOf<Long>()
     fun observe(name: String, record: ToolExecutionRecord) {
         // A tool may expose private/untrusted data even if it reports a failed or partial operation.
         if (!record.transportSuccess) return
+        if (name == "photos_find" && record.success) observedPhotos += PhotoClassificationPreview.observedIds(record.output)
         if (name in ActionPolicy.UNTRUSTED_TOOLS || name in setOf("composio_search", "composio_connect", "composio_execute")) untrusted = true
         if (name in org.ecangi.agent.iaaa.governance.ApprovalPolicy.OUTSIDE_CONTENT_TOOLS) outside = true
         if (name in ActionPolicy.PRIVATE_TOOLS) { privateData = true; privateWords += ActionPolicy.distinctWords(record.output); searchApproved = false }   // new private material: ask again
         if (record.success) allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)
     }
-
     /**
      * C4-AUD-01: a memory write is saved without the dialog only when the owner's own words in this question order it
      * AND the exact payload restates what he said (ActionPolicy.ownPayload); nothing untrusted was read before. Any
@@ -40,10 +42,8 @@ class RunPolicy(prompt: String) {
      */
     fun autoApproves(name: String, arguments: JSONObject = JSONObject()): Boolean =
         name == "remember" && askedToRemember && !untrusted && ActionPolicy.ownPayload(question, arguments)
-
     /** Owner protocol: whether this call asks first is decided by its risk tier (ApprovalPolicy), not by wording. */
     fun outsideContentSeen(): Boolean = outside
-
     /**
      * Owner protocol: null = run now, [ASK] = ask the owner first, anything else = the refusal code to return.
      * [unattended] = a scheduled run with nobody watching: every lasting action asks, so it is refused there (audit
@@ -51,6 +51,8 @@ class RunPolicy(prompt: String) {
      */
     fun gate(name: String, declaredApproval: Boolean, arguments: JSONObject = JSONObject(), unattended: Boolean = false): String? = when {
         name == "composio_search" && (untrusted || outside || privateData) -> "COMPOSIO_UNTRUSTED_CONTEXT"
+        name == PhotoClassificationPreview.NAME && !PhotoClassificationPreview.allowedIds(arguments, observedPhotos) ->
+            "PHOTO_IDS_NOT_OBSERVED_CALL_PHOTOS_FIND"
         name == "composio_search" && unattended -> "PERMISSION_DENIED"
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(name) -> org.ecangi.agent.iaaa.governance.ApprovalPolicy.FINANCIAL_DISABLED
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(name) != null ->
@@ -58,7 +60,6 @@ class RunPolicy(prompt: String) {
         declaredApproval && !autoApproves(name, arguments) -> ASK   // an unclassified tool keeps its declared permission
         else -> null
     }
-
     companion object { const val ASK = "ASK_OWNER" }
 
     /**

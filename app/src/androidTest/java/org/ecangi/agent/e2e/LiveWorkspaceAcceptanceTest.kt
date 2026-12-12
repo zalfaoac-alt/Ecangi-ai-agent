@@ -15,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CompletableDeferred
@@ -29,6 +31,7 @@ import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -97,7 +100,8 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         var last: androidx.compose.ui.geometry.Rect? = null
         var still = System.nanoTime()
         compose.waitUntil(10_000) {
-            val now = compose.onNodeWithContentDescription("Send").fetchSemanticsNode().boundsInRoot
+            val send = compose.onNodeWithContentDescription("Send").fetchSemanticsNode()
+            val now = compose.runOnUiThread { send.boundsInRoot }
             if (now != last) { last = now; still = System.nanoTime() }
             System.nanoTime() - still > 600_000_000L
         }
@@ -153,12 +157,27 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         output.writeText(previous)
         startSave()
         compose.onNodeWithText("Approve").performClick()
-        // The orchestrator only sees a write exception. Without an exact preflight receipt, report uncertainty.
-        val unverified = context.getString(R.string.live_workspace_unverified)
-        awaitText(unverified)
-        compose.onNodeWithText(unverified).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
-        assertEquals(previous, output.readText())
+        // A rejected write produces a failed verdict, not an unknown outcome.
+        val failed = context.getString(R.string.live_workspace_failed)
+        try {
+            awaitText(failed)
+            compose.onNodeWithText(failed).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
+        } catch (e: AssertionError) {
+            dumpExistingFileFailure()
+            throw e
+        } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            dumpExistingFileFailure()
+            throw e
+        } finally {
+            assertArrayEquals("the pre-existing file must be byte-identical after approval", previous.toByteArray(), output.readBytes())
+        }
+    }
+
+    private fun dumpExistingFileFailure() {
+        val directory = requireNotNull(context.getExternalFilesDir("ignacio-ui-screenshots"))
+        check(directory.isDirectory || directory.mkdirs())
+        directory.resolve("existing-file-final-ui.txt").writeText(compose.onRoot(useUnmergedTree = true).printToString())
     }
 
     @Test fun indexedSourceLabelNeverDisplaysItsSyntheticStatusOrPrivatePayload() {

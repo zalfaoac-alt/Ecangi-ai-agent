@@ -116,14 +116,10 @@ class PhotoTools(private val context: Context) {
                     "Nothing was deleted. Show the owner and trash only explicitly selected photos.").toString()
         },
         tool(PhotoClassificationPreview.NAME, PhotoClassificationPreview.DESCRIPTION, PhotoClassificationPreview.SCHEMA) { args ->
-            val result = try {
-                val selected = PhotoClassificationPreview.requested(args).toSet()
-                val available = lib.all(20_000).map { it.id }.filter { it in selected }.toSet()
-                PhotoClassificationPreview.build(args, available)
-            } catch (_: IllegalArgumentException) {
-                return@tool err("INVALID_OR_UNAVAILABLE_PREVIEW", "The selected images or proposed categories could not be matched safely.")
-            }
-            result.toString()
+            PhotoClassificationPreview.execute(args) { ids ->
+                val selected = ids.toSet()
+                lib.all(20_000).map { it.id }.filter { it in selected }.toSet()
+            }.toString()
         },
         tool("photos_move", "Move photos into an album (a folder under Pictures). Android asks the owner to allow it.",
             """{"type":"object","properties":{$IDS,"album":{"type":"string"}},"required":["ids","album"]}""") { a ->

@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   live:
-    name: Owner Gmail sentences, real model, real account
+    name: Gmail and phone files, real model and connector
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -41,15 +41,20 @@ jobs:
           EAGLE_APPS_RUNS: '10'
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
-        run: gradle --no-daemon :app:testDebugUnitTest --tests 'org.ecangi.agent.exam.AppsLiveExamTest'
+        run: gradle --no-daemon :app:testDebugUnitTest --tests 'org.ecangi.agent.exam.AppsLiveExamTest' --tests 'org.ecangi.agent.exam.PhoneFilesLiveExamTest'
       - name: Summary
         if: always()
-        run: cat app/build/eagle-apps/report.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+        run: |
+          for report in report.md phone-files-report.md; do
+            if [ -f "app/build/eagle-apps/$report" ]; then cat "app/build/eagle-apps/$report" >> "$GITHUB_STEP_SUMMARY"; fi
+          done
       - name: Upload structural report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: eagle-apps-live-report
-          path: app/build/eagle-apps/report.json
+          path: |
+            app/build/eagle-apps/report.json
+            app/build/eagle-apps/phone-files-report.json
           if-no-files-found: warn
           retention-days: 14

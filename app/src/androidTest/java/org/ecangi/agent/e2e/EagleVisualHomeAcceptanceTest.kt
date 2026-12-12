@@ -1,6 +1,8 @@
 package org.ecangi.agent.e2e
 
+import android.content.ContentValues
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
@@ -44,13 +46,22 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
         val context = instrumentation.targetContext
         val suffix = UUID.randomUUID().toString().substring(0, 8)
         val folder = "EagleFixture-$suffix"
-        val root = "/sdcard/Download"
-        val path = "$root/$folder"
-        val outside = "$root/EagleOutside-$suffix.txt"
         val uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download/$folder")
         val payload = "fixture-search-$suffix"
-        fun shell(command: String): String = android.os.ParcelFileDescriptor.AutoCloseInputStream(
-            automation.executeShellCommand(command)).bufferedReader().use { it.readText() }
+        val resolver = context.contentResolver
+        val created = mutableListOf<android.net.Uri>()
+        fun fixture(name: String, relativePath: String) {
+            val row = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val file = requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, row))
+            created.add(file)
+            requireNotNull(resolver.openOutputStream(file)).use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+            check(resolver.update(file, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) == 1)
+        }
         fun pickerButton(confirm: Boolean): AccessibilityNodeInfo? {
             val window = automation.rootInActiveWindow ?: return null
             if (window.packageName?.toString() !in setOf("com.android.documentsui", "com.google.android.documentsui")) return null
@@ -61,9 +72,9 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
         val expected = context.getString(R.string.phone_folder_totals, 1, 1)
         val action = context.getString(R.string.phone_folder_search)
         val choose = context.getString(R.string.phone_folder_choose)
-        assertTrue(shell("mkdir '$path' && printf '$payload' > '$path/report.txt' && printf '$payload' > '$outside' && echo ready")
-            .trim() == "ready")
         try {
+            fixture("report.txt", "Download/$folder/")
+            fixture("EagleOutside-$suffix.txt", "Download/")
             compose.runOnUiThread {
                 compose.activity.setContent { MaterialTheme { PhoneFolderSearchDialog(initialFolder = uri) {} } }
             }
@@ -97,8 +108,19 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
             compose.onNodeWithText("report.txt").assertIsDisplayed()
             compose.onNodeWithText("EagleOutside-$suffix.txt").assertDoesNotExist()
         } finally {
-            shell("rm -f '$path/report.txt' '$outside'; rmdir '$path'")
+            created.forEach { resolver.delete(it, null, null) }
         }
+    }
+
+    @Test fun backgroundOriginCannotWriteNavigationSnapshotOnItsOwnThread() = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+        val main = android.os.Looper.getMainLooper()
+        assertTrue(android.os.Looper.myLooper() != main)
+        val position = androidx.compose.runtime.mutableStateOf(0)
+        org.ecangi.agent.cleanv2.navigationOnMain {
+            assertTrue("navigation mutations must run on the Android UI thread", android.os.Looper.myLooper() == main)
+            position.value = 1
+        }
+        assertTrue(position.value == 1)
     }
 
     private fun assertMinimumTarget(target: SemanticsNodeInteraction) {

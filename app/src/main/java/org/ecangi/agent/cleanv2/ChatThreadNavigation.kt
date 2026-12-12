@@ -58,6 +58,10 @@ internal fun chatTimelineKeys(messages: List<ChatMessage>): List<String> {
     }
 }
 
+/** Compose testing can supply a composition dispatcher different from Android's UI thread. */
+internal suspend fun <T> navigationOnMain(update: () -> T): T =
+    withContext(Dispatchers.Main.immediate) { update() }
+
 /** Do not bury a short last answer above optional follow-up buttons on a small viewport. */
 private suspend fun LazyListState.scrollToConversationEnd(tailIndex: Int, lastMessage: Int) {
     scrollToItem(tailIndex)
@@ -113,7 +117,7 @@ internal fun ChatThreadNavigation(
     LaunchedEffect(scroll) {
         snapshotFlow { Triple(manualScroll, scroll.isScrollInProgress, scroll.canScrollForward) }
             .collect { (manual, inProgress, canAdvance) ->
-                if (manual && !inProgress) {
+                if (manual && !inProgress) navigationOnMain {
                     following = !canAdvance
                     manualScroll = false
                 }
@@ -122,12 +126,15 @@ internal fun ChatThreadNavigation(
     LaunchedEffect(messages, busy, bottomRequest) {
         // Keep Flow collection in the composition coroutine. Only the operation that
         // forces a view remeasurement needs to cross onto Android's main dispatcher.
-        val sentQuestion = newestQuestion?.takeIf {
-            busy && it.index == messages.lastIndex && newestKey != displayedNewestKey
+        val (sentQuestion, shouldFollow) = navigationOnMain {
+            val question = newestQuestion?.takeIf {
+                busy && it.index == messages.lastIndex && newestKey != displayedNewestKey
+            }
+            displayedNewestKey = newestKey
+            if (question != null) { manualScroll = false; following = true }
+            question to following
         }
-        displayedNewestKey = newestKey
-        if (sentQuestion != null) { manualScroll = false; following = true }
-        if (following && hasThread) {
+        if (shouldFollow && hasThread) {
             snapshotFlow { scroll.layoutInfo.totalItemsCount }.first { it == tailIndex + 1 }
             withContext(Dispatchers.Main) {
                 // A manual jump may have happened while the new layout was being measured.
