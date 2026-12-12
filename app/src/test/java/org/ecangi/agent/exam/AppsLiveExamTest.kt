@@ -69,7 +69,8 @@ class AppsLiveExamTest {
             val module = ComposioModule({ true }, { client.search(it) }, { client.toolkits() }, { client.link(it) },
                 { kotlin.coroutines.coroutineContext[PhoneIntents.Owner]?.text }, execution,
                 { slug -> client.toolkits(slug).singleOrNull { it.slug.equals(slug, true) } })
-            val tools = (module.tools + ClockNativeTool()).map { Logged(it, log) }
+            // As in production (ModuleRegistry.enabledTools): every module tool passes the central ActionGate.
+            val tools = (module.tools.map(org.ecangi.agent.iaaa.governance.ActionGate::guard) + ClockNativeTool()).map { Logged(it, log) }
             val permissions = module.toolPermissions + ("get_time" to ToolPermission.READ_ONLY)
             val apps = ComposioSituation.connected(System.currentTimeMillis()) { client.toolkits() }
             val system = ComposioSituation.attach(ChatTurn.systemMessages(tools.map { it.definition.name to it.definition.description },
