@@ -46,7 +46,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val e = runCatching { store(context).get(id) }.getOrElse {
                 recovery(context, id, receivedAt, "storage_read_failed:" + it.javaClass.simpleName); return
             }
-            if (e == null || !e.enabled) {
+            if (e == null || !e.runnable) {
                 trace(id, "alarm_ignored", if (e == null) "entry_missing" else "disabled")
                 return
             }
@@ -87,14 +87,14 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val s = store(context)
             // Preserve the received stage before asking Android to post, so an interrupted attempt is distinguishable.
             val accepted = s.update(e.id) { current ->
-                if (!current.enabled || current.daily) current else current.copy(
+                if (!current.runnable || current.daily) current else current.copy(
                     alarmReceivedAt = current.alarmReceivedAt.ifBlank { receivedAt }, deliveryPath = path,
                     lastStatus = "notification_pending")
             } ?: return
-            if (!accepted.enabled || accepted.daily) return
+            if (!accepted.runnable || accepted.daily) return
             // Recheck under the lock after recording the stage: cancellation still wins.
             s.update(e.id) { current ->
-                if (!current.enabled || current.daily) current else {
+                if (!current.runnable || current.daily) current else {
                     val outcome = try {
                         notificationBlockReason(context) ?: if (notify(context, current.id, "تذكير / Reminder", current.text))
                             "NOTIFICATION_POST_REQUESTED"
@@ -129,7 +129,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
         /** Pure: when an entry should run next (null = switched off or unreadable). */
         fun nextRun(e: ScheduleStore.Entry, now: LocalDateTime): LocalDateTime? = when {
-            !e.enabled -> null
+            !e.runnable -> null
             e.retryAt.isNotEmpty() && runCatching { LocalDateTime.parse(e.retryAt) }.getOrNull()?.isAfter(now) == true -> LocalDateTime.parse(e.retryAt)
             e.daily -> ScheduleStore.timeOfDay(e.time)?.let { ScheduleStore.nextOn(now, it, ScheduleStore.daySet(e.days)) }
             else -> runCatching { LocalDateTime.parse(e.time) }.getOrNull()
@@ -170,7 +170,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 }.getOrElse { "NOTIFICATION_PREFLIGHT_FAILED:" + it.javaClass.simpleName }
                 trace(e.id, "alarm_registered", "$detail target=$millis notification=$notificationState")
                 val saved = store(context).update(e.id) { current ->
-                    if (!current.enabled || current.daily || current.time != e.time) current else current.copy(
+                    if (!current.runnable || current.daily || current.time != e.time) current else current.copy(
                         alarmRegistration = registered.name.lowercase(java.util.Locale.ROOT),
                         alarmRegisteredAt = Instant.now().toString(), registrationDetail = detail,
                         notificationStateAtRegistration = notificationState)
@@ -185,13 +185,13 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val now = LocalDateTime.now()
             val wm = WorkManager.getInstance(context)
             store(context).all().forEach { wm.cancelUniqueWork("eagle-schedule-" + it.id) }  // jobs of the first version
-            store(context).all().filter { it.enabled }.forEach { e ->
+            store(context).all().filter { it.runnable }.forEach { e ->
                 runCatching { plan(context, e, now) }.onFailure { failure ->
                     val detail = "ALARM_REGISTRATION_FAILED:" + failure.javaClass.simpleName
                     trace(e.id, "replan_failed", detail)
                     if (!e.daily) runCatching {
                         store(context).update(e.id) { current ->
-                            if (!current.enabled) current else current.copy(lastStatus = "registration_failed",
+                            if (!current.runnable) current else current.copy(lastStatus = "registration_failed",
                                 alarmRegistration = "failed", alarmRegisteredAt = Instant.now().toString(),
                                 registrationDetail = detail)
                         }
@@ -238,7 +238,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val s = store(ctx)
         // Key unavailable right now: try again later (WorkManager back-off); the reminder is kept, not dropped.
         val e = try { s.get(id) } catch (d: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { return Result.retry() }
-            ?.takeIf { it.enabled } ?: return Result.success()
+            ?.takeIf { it.runnable } ?: return Result.success()
         val stamp = LocalDateTime.now().toString().take(16)
         if (!e.daily) {
             return try {

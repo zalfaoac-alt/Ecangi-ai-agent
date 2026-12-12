@@ -43,7 +43,7 @@ object StoreCatalog {
         Entry("execution/tasks.json", Class.EXCLUDED, "task state; restore could replay steps (EAG-020)"),
         Entry("execution/goals.json", Class.EXCLUDED, "goal state; same replay risk"),
         Entry("background_tasks.json", Class.EXCLUDED, "background task state"),
-        Entry("schedules.json", Class.EXCLUDED, "schedules could re-fire actions"),
+        Entry("schedules.json", Class.BACKED_UP, "reminder records, held until owner activation on destination"),
         Entry("eagle_stop", Class.EXCLUDED, "stop state must never be restored"),
         Entry("eagle_floating_buttons", Class.EXCLUDED, "per-device display choice"),
         Entry("eagle_voice_speed", Class.EXCLUDED, "per-device voice speed choice"),

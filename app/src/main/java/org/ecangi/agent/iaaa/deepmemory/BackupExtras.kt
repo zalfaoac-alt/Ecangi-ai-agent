@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 
 import android.content.Context
+import org.ecangi.agent.iaaa.schedule.ScheduleStore
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.UsageLedger
 import org.ecangi.agent.iaaa.selfimprove.FailureLog
@@ -35,7 +36,7 @@ object BackupExtras {
     )
 
     /** Files and preference names this section carries (checked against StoreCatalog by a unit test). */
-    val covered: Set<String> = setOf("usage.json", "source_ledger.json", "improvement_log.json", "improvement_decisions.json") +
+    val covered: Set<String> = setOf("schedules.json", "usage.json", "source_ledger.json", "improvement_log.json", "improvement_decisions.json") +
         SETTINGS.map { it.store }
 
     interface SettingsAccess {
@@ -63,10 +64,11 @@ object BackupExtras {
     }
 
     class Stores(val usage: UsageLedger, val sources: SourceLedger, val events: FailureLog,
-                 val decisions: ImprovementProposals.Decisions, val settings: SettingsAccess) {
+                 val decisions: ImprovementProposals.Decisions, val settings: SettingsAccess, val schedules: ScheduleStore) {
         companion object {
             fun of(dir: File, settings: SettingsAccess) = Stores(UsageLedger(File(dir, "usage.json")), SourceLedger(dir),
-                FailureLog(File(dir, "improvement_log.json")), ImprovementProposals.Decisions(File(dir, "improvement_decisions.json")), settings)
+                FailureLog(File(dir, "improvement_log.json")), ImprovementProposals.Decisions(File(dir, "improvement_decisions.json")), settings,
+                ScheduleStore(File(dir, "schedules.json")))
             fun forApp(context: Context) = of(context.filesDir, AndroidSettings(context))
         }
     }
@@ -75,9 +77,9 @@ object BackupExtras {
         val usage: Map<LocalDate, UsageLedger.Day>, val sources: List<SourceLedger.Entry>, val events: List<FailureLog.Event>,
         val decisions: Map<String, ImprovementProposals.Status>, val settings: List<Pair<Setting, Any>>,
         /** The source ledger could not be read when this backup was made: its section is absent, not empty. */
-        val sourcesMissing: Boolean = false
+        val sourcesMissing: Boolean = false, val schedules: List<ScheduleStore.Entry> = emptyList()
     ) {
-        val empty get() = usage.isEmpty() && sources.isEmpty() && events.isEmpty() && decisions.isEmpty() && settings.isEmpty()
+        val empty get() = schedules.isEmpty() && usage.isEmpty() && sources.isEmpty() && events.isEmpty() && decisions.isEmpty() && settings.isEmpty()
     }
 
     data class Counts(val days: Int, val sources: Int, val events: Int, val decisions: Int, val settings: Int)
@@ -96,7 +98,13 @@ object BackupExtras {
         val settings = JSONArray().apply { SETTINGS.forEach { set ->
             val v = s.settings.read(set.store, set.key)
             if (v != null && valid(set, v)) put(JSONObject().put("store", set.store).put("key", set.key).put("value", v)) } }
-        return JSONObject().put("v", 1).put("usage", s.usage.exportDays()).put("sources", sources).put("events", events)
+        val schedules = JSONArray().apply {
+            s.schedules.transferSnapshot().forEach { entry ->
+                val safe = entry.copy(text = BackupSecretValues.text(entry.text), lastResult = BackupSecretValues.text(entry.lastResult))
+                put(ScheduleStore.encode(safe))
+            }
+        }
+        return JSONObject().put("schedules", schedules).put("v", 1).put("usage", s.usage.exportDays()).put("sources", sources).put("events", events)
             .put("decisions", decisions).put("settings", settings).apply { if (sourceList.isFailure) put("sources_unreadable", true) }
     }
 
@@ -145,18 +153,33 @@ object BackupExtras {
             require(valid(set, v)) { "invalid value for setting ${set.store}/${set.key}" }
             set to v
         }
-        return Parsed(usage, sources, events, decisions, settings, root.optBoolean("sources_unreadable"))
+        val schedules = if (root.has("schedules")) root.getJSONArray("schedules") else JSONArray()
+        val seen = HashSet<String>()
+        val reminders = (0 until schedules.length()).map { index ->
+            val row = schedules.getJSONObject(index)
+            val entry = ScheduleStore.decode(row)
+            val canonical = ScheduleStore.encode(entry)
+            require(entry.id.matches(Regex("[a-fA-F0-9]{8}")) && seen.add(entry.id)) { "Invalid or duplicate reminder id" }
+            require(row.length() == canonical.length() && canonical.keys().asSequence().all { row.opt(it) == canonical.get(it) }) {
+                "Incomplete or unsupported reminder record"
+            }
+            entry
+        }
+        return Parsed(usage, sources, events, decisions, settings, root.optBoolean("sources_unreadable"), reminders)
     }
 
     private fun rows(root: JSONObject, key: String): List<JSONObject> =
         (root.optJSONArray(key) ?: JSONArray()).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
 
     /** Adds what this phone lacks. Any store failure throws; already-applied parts are not undone but are safe to apply again. */
-    fun restore(s: Stores, p: Parsed): Counts = Counts(
+    fun restore(s: Stores, p: Parsed): Counts {
+        if (p.schedules.isNotEmpty()) s.schedules.importForOwnerReview(p.schedules)
+        return Counts(
         days = s.usage.mergeDays(p.usage),
         sources = s.sources.mergeFrom(p.sources),
         events = s.events.mergeFrom(p.events),
         decisions = s.decisions.mergeFrom(p.decisions),
         settings = p.settings.count { (set, v) -> s.settings.writeIfAbsent(set.store, set.key, v) }
-    )
+        )
+    }
 }

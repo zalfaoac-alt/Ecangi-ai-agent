@@ -13,4 +13,16 @@
     <string name="voice_recognition_unavailable">التعرّف الصوتي غير متاح على هذا الهاتف.</string>
     <string name="accessibility_description">يقرأ Eagle الشاشة وينقر ويكتب ويمرّر في التطبيقات الأخرى فقط حين تطلب منه. يبقى زر STOP أحمر ظاهراً ويوقفه فوراً. لا يتحكم أبداً بتطبيقات البنوك وكلمات السر.</string>
     <string name="label_memory_answer">من ذاكرتك</string>
+    <string name="move_eagle_phone">نقل Eagle إلى هاتف جديد</string>
+    <string name="restore_eagle_phone">استعادة Eagle من نسخة احتياطية</string>
+    <string name="transfer_pass">كلمة سر النسخة</string>
+    <string name="transfer_repeat">أعد إدخال كلمة السر</string>
+    <string name="transfer_save">اختيار مكان الحفظ</string>
+    <string name="transfer_open">اختيار ملف الاستعادة</string>
+    <string name="transfer_exported">حُفظ الملف المشفّر وتم التحقق منه.</string>
+    <string name="transfer_restored">تمّت الاستعادة والتحقق منها.</string>
+    <string name="transfer_failed">تعذّر إكمال النقل. تحقق من الملف وكلمة السر ثم أعد المحاولة.</string>
+    <string name="transfer_empty">لا يحتوي الملف على سجلات ذاكرة.</string>
+    <string name="transfer_held">هذه التذكيرات متوقفة. قد تظهر التذكيرات المتأخرة عند تفعيلها.</string>
+    <string name="transfer_activate">تفعيل التذكيرات المعروضة</string>
 </resources>

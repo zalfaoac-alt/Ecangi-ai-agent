@@ -233,6 +233,7 @@ fun CleanChatScreen() {
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            if (showHome && sessions.isEmpty() && temporaryId == null) PhoneTransferControls(firstLaunch = true)
             liveJournal?.let { journal -> LiveWorkspacePanel(journal.events.collectAsState().value, approvalDialogOpen = pending != null) }
             ChatThreadNavigation(currentSessionId, messages, busy, modifier = Modifier.weight(1f), approvalDialogOpen = pending != null,
                 accessory = { if (!showHome) ApprovedAvatarPortrait(listening = voiceActive, portraitSize = 42.dp, canSwitch = false) },

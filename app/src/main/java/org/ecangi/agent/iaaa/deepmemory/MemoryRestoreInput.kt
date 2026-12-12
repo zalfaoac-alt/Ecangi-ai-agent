@@ -14,7 +14,7 @@ internal data class MemoryRestoreInput(
     val extras: BackupExtras.Parsed? = null
 ) {
     val empty: Boolean get() = facts.length() == 0 && summaries.length() == 0 && sessions.isEmpty() && projects.length() == 0 &&
-        (explicit == null || explicit.active.isEmpty() && explicit.trash.isEmpty()) && (extras == null || extras.empty)
+        (explicit == null || explicit.active.isEmpty() && explicit.trash.isEmpty() && explicit.deleted.isEmpty()) && (extras == null || extras.empty)
 
     companion object {
         fun parse(json: String): MemoryRestoreInput {
