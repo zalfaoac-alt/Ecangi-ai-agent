@@ -3,7 +3,9 @@ package org.ecangi.agent.iaaa.screen
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.phone.PhoneActionTools
@@ -32,9 +34,11 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
 
     private fun service() = EagleAccessibilityService.instance
 
-    private fun guard(): String? = service().let { s ->
-        guardFor(ScreenPolicy.stopped.get(), s != null, s?.currentPackage.orEmpty())
-    }
+    private fun guard(s: EagleAccessibilityService? = service()): String? = if (s == null)
+        guardFor(ScreenPolicy.stopped.get(), false, "") else s.currentControlRefusal()
+
+    private fun guardedAction(action: (EagleAccessibilityService) -> Boolean): Boolean =
+        service()?.let { s -> guard(s) == null && action(s) } == true
 
     private suspend fun afterAction(done: Boolean, what: String): String {
         if (!done) return ScreenPolicy.error("UNAVAILABLE", "$what could not be performed on this screen.")
@@ -42,19 +46,19 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
         return readNow()
     }
 
-    private fun readNow(s: EagleAccessibilityService? = service()): String {
-        if (s == null || service() !== s) return guardFor(ScreenPolicy.stopped.get(), false, "")!!
-        guardFor(ScreenPolicy.stopped.get(), true, s.currentPackage)?.let { return it }
+    private suspend fun readNow(s: EagleAccessibilityService? = service()): String = withContext(Dispatchers.Main.immediate) {
+        if (s == null || service() !== s) return@withContext guardFor(ScreenPolicy.stopped.get(), false, "")!!
+        guard(s)?.let { return@withContext it }
         val elements = s.readScreen()
         // The active window may have changed since the accessibility event.
-        guardFor(ScreenPolicy.stopped.get(), service() === s, s.currentPackage)?.let { return it }
-        return ScreenPolicy.toJson(s.currentPackage, elements)
+        guard(s)?.let { return@withContext it }
+        ScreenPolicy.toJson(s.currentPackage, elements)
     }
 
     private fun tool(name: String, description: String, schema: String, run: suspend (JSONObject) -> String) =
         object : NativeTool {
             override val definition = ToolDefinition(name, description, JSONObject(schema))
-            override suspend fun execute(arguments: JSONObject): String = guard()?.let { error ->
+            override suspend fun execute(arguments: JSONObject): String = withContext(Dispatchers.Main.immediate) { guard() }?.let { error ->
                 if (name == "screen_tap") ScreenTap.withFailureReason(error) else error
             } ?: run(arguments)
         }
@@ -108,12 +112,12 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
             val x = m.widthPixels / 2
             val (from, to) = if (a.getString("direction") == "down") m.heightPixels * 3 / 4 to m.heightPixels / 4
                 else m.heightPixels / 4 to m.heightPixels * 3 / 4
-            afterAction(service()!!.swipe(x, from, x, to), "Scroll")
+            afterAction(withContext(Dispatchers.Main.immediate) { guardedAction { it.swipe(x, from, x, to) } }, "Scroll")
         },
         tool("screen_back", "Press the Back button.", noArgs) {
-            afterAction(service()!!.global(AccessibilityService.GLOBAL_ACTION_BACK), "Back") },
+            afterAction(withContext(Dispatchers.Main.immediate) { guardedAction { it.global(AccessibilityService.GLOBAL_ACTION_BACK) } }, "Back") },
         tool("screen_home", "Go to the home screen.", noArgs) {
-            afterAction(service()!!.global(AccessibilityService.GLOBAL_ACTION_HOME), "Home") },
+            afterAction(withContext(Dispatchers.Main.immediate) { guardedAction { it.global(AccessibilityService.GLOBAL_ACTION_HOME) } }, "Home") },
         tool("open_app", "Request opening an installed app by its name (for example Photos, Settings, WhatsApp). Report foreground_confirmed; if not confirmed, ask the owner to check rather than repeat. Use screen_read separately when needed.",
             """{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":80}},"required":["name"],"additionalProperties":false}""") { a ->
             val app = AppLauncher.find(context, a.getString("name"))

@@ -25,6 +25,13 @@ class SessionToolApprovalTest {
         assertEquals("APPROVAL_REQUIRED_OR_DENIED", gate.refusalCode(call("unknown"), args))
     }
 
+    @Test fun absoluteResetRefusalDoesNotEvenLookForAPreview() = runBlocking {
+        val approval = SessionToolApproval(toolLookup = { error("Forbidden tools cannot have a preview") })
+        assertEquals("FACTORY_RESET_DISABLED", approval.refusalCode(call("factory_reset"), JSONObject()))
+        assertFalse(approval.approved(call("factory_reset"), JSONObject()))
+        assertNull(approval.pending.value)
+    }
+
     @Test fun rejectsUnknownTool() = runBlocking {
         val approval = SessionToolApproval()
         val result = approval.approved(call("mystery_tool"), JSONObject())

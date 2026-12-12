@@ -11,6 +11,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.screen.AndroidResetSurface
 import org.ecangi.agent.iaaa.screen.EagleAccessibilityService
 import org.ecangi.agent.iaaa.screen.ScreenModule
 import android.net.Uri
@@ -48,6 +49,8 @@ class PhoneActionTools internal constructor(private val context: Context,
                         return@withContext ScreenPolicy.error("STOPPED_BY_OWNER", "Stopped by the owner.")
                     if (!PhoneIntents.allowed(toolName))
                         return@withContext ScreenPolicy.error("PERMISSION_DENIED", "The owner must be present.")
+                    if (AndroidResetSurface.isDestructiveLaunch(context, intent))
+                        return@withContext ScreenPolicy.error("FACTORY_RESET_DISABLED", "Eagle never opens factory reset actions.")
                     preflight()?.let { return@withContext it }
                     val owner = kotlin.coroutines.coroutineContext[PhoneIntents.Owner]
                     if (owner?.claimPhoneHandoff(toolName) != true)

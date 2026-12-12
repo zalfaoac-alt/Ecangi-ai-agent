@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.iaaa.governance.ApprovalPolicy
 import org.json.JSONObject
 import java.net.URI
 /**
@@ -46,19 +47,17 @@ class RunPolicy(prompt: String) {
     /** Owner protocol: whether this call asks first is decided by its risk tier (ApprovalPolicy), not by wording. */
     fun outsideContentSeen(): Boolean = outside
 
-    /**
-     * Owner protocol: null = run now, [ASK] = ask the owner first, anything else = the refusal code to return.
-     * [unattended] = a scheduled run with nobody watching: every lasting action asks, so it is refused there (audit
-     * CLAUDE-AUD-01: the approval that used to stop core writes in such runs is kept for them).
-     */
-    fun gate(name: String, declaredApproval: Boolean, arguments: JSONObject = JSONObject(), unattended: Boolean = false): String? = when {
-        name == "composio_search" && (untrusted || outside || privateData) -> "COMPOSIO_UNTRUSTED_CONTEXT"
-        name == "composio_search" && unattended -> "PERMISSION_DENIED"
-        org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(name) -> org.ecangi.agent.iaaa.governance.ApprovalPolicy.FINANCIAL_DISABLED
-        org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(name) != null ->
-            if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name, outside || unattended)) ASK else null
-        declaredApproval && !autoApproves(name, arguments) -> ASK   // an unclassified tool keeps its declared permission
-        else -> null
+    /** null = run, [ASK] = ask the owner, any other value is an unconditional refusal. */
+    fun gate(name: String, declaredApproval: Boolean, arguments: JSONObject = JSONObject(), unattended: Boolean = false): String? {
+        ApprovalPolicy.refusalCode(name)?.let { return it }
+        return when {
+            name == "composio_search" && (untrusted || outside || privateData) -> "COMPOSIO_UNTRUSTED_CONTEXT"
+            name == "composio_search" && unattended -> "PERMISSION_DENIED"
+            ApprovalPolicy.tierOf(name) != null ->
+                if (ApprovalPolicy.asksFirst(name, outside || unattended)) ASK else null
+            declaredApproval && !autoApproves(name, arguments) -> ASK   // an unclassified tool keeps its declared permission
+            else -> null
+        }
     }
 
     companion object { const val ASK = "ASK_OWNER" }

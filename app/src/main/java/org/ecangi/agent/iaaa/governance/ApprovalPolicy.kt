@@ -7,7 +7,7 @@ package org.ecangi.agent.iaaa.governance
  * - [Tier.FREE]: runs at once (alarm, timer, reminder, files, memory, opening apps, screen work).
  * - [Tier.CONFIRM]: one light confirmation, by button or voice (calling, deleting, sharing).
  * - [Tier.STRICT]: irreversible or sent from his accounts; the card says it cannot be undone (reserved for email,
- *   factory reset, account deletion, uninstalling with data).
+ *   account deletion, uninstalling with data). Factory reset is prohibited, not confirmable.
  * - [Tier.FINANCIAL]: disabled until the owner decides otherwise; never automatic, never scheduled.
  *
  * One protection stays for FREE actions that leave a lasting trace: when this request already read outside
@@ -33,7 +33,7 @@ object ApprovalPolicy {
 
     private val CONFIRM = setOf("dial", "forget", "photos_trash", "photos_share")
 
-    private val STRICT = setOf("send_email", "factory_reset", "delete_account", "uninstall_app")
+    private val STRICT = setOf("send_email", "delete_account", "uninstall_app")
 
     private val FINANCIAL = setOf("payment", "transfer_money", "purchase")
 
@@ -63,12 +63,18 @@ object ApprovalPolicy {
         null -> false
     }
 
-    /** Financial actions are switched off entirely for now. */
-    fun refused(tool: String): Boolean = tierOf(tool) == Tier.FINANCIAL
+    fun refusalCode(tool: String): String? = when {
+        tool == "factory_reset" -> FACTORY_RESET_DISABLED
+        tierOf(tool) == Tier.FINANCIAL -> FINANCIAL_DISABLED
+        else -> null
+    }
+
+    fun refused(tool: String): Boolean = refusalCode(tool) != null
 
     /** Whether the approval card may show a generic preview of the call's arguments. */
     fun confirmable(tool: String): Boolean = tierOf(tool).let { it == Tier.FREE || it == Tier.CONFIRM || it == Tier.STRICT }
 
+    const val FACTORY_RESET_DISABLED = "FACTORY_RESET_DISABLED"
     const val FINANCIAL_DISABLED = "FINANCIAL_ACTIONS_DISABLED"
     const val DENIED_BY_OWNER = "DENIED_BY_OWNER"
 }

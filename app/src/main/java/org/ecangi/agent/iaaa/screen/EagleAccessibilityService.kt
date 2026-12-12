@@ -34,6 +34,8 @@ class EagleAccessibilityService : AccessibilityService() {
     @Volatile var currentPackage: String = ""
         private set
     private val snapshot = mutableListOf<Pair<ScreenElement, AccessibilityNodeInfo>>()
+    private val settingsPackage by lazy { AndroidResetSurface.settingsPackage(this) }
+    private var settingsWindowClass: Pair<Int, String>? = null
     private var snapshotWindowId: Int? = null
     private var snapshotPackage = ""
     private var overlay: EagleOverlay? = null
@@ -60,6 +62,12 @@ class EagleAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event?.packageName?.toString()?.let { if (it.isNotBlank()) currentPackage = it }
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.packageName?.toString() == settingsPackage) {
+            val activity = event.className?.toString().orEmpty()
+            // A widget or dialog event in the same window must not erase a known destructive activity.
+            if (FactoryResetSafety.resetComponent(settingsPackage, activity)) settingsWindowClass = event.windowId to activity
+        }
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)   // P6: no duplicate buttons over Eagle itself
             event.packageName?.toString()?.takeIf { it.isNotBlank() }?.let { overlay?.ownAppInFront(it == packageName) }
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
@@ -87,13 +95,43 @@ class EagleAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
+    /** Main thread; refuse using the live active root, never a package cached from an old event. */
+    internal fun currentControlRefusal(root: AccessibilityNodeInfo? = runCatching { rootInActiveWindow }.getOrNull()): String? {
+        val pkg = root?.packageName?.toString().orEmpty()
+        ScreenTools.guardFor(ScreenPolicy.stopped.get(), instance === this, currentPackage)?.let { return it }
+        ScreenTools.guardFor(ScreenPolicy.stopped.get(), instance === this, pkg)?.let { return it }
+        if (root == null || pkg.isEmpty()) return ScreenPolicy.error("UNAVAILABLE", "No current app window can be verified.")
+        val status = if (pkg == settingsPackage) inspectSettings(root)
+        else if (resetBehindOverlay(root.windowId)) FactoryResetSafety.Inspection.PROTECTED
+        else FactoryResetSafety.Inspection.ORDINARY
+        if (!FactoryResetSafety.screenAllowed(pkg, settingsPackage, status)) {
+            val code = if (status == FactoryResetSafety.Inspection.PROTECTED) "FACTORY_RESET_DISABLED" else "UNAVAILABLE"
+            return ScreenPolicy.error(code, "Eagle cannot control factory reset or unverified Settings screens.")
+        }
+        return null
+    }
+
+    private fun inspectSettings(root: AccessibilityNodeInfo): FactoryResetSafety.Inspection =
+        AndroidResetSurface.inspect(root, settingsPackage, settingsWindowClass?.takeIf { it.first == root.windowId }?.second)
+
+    // An IME or dialog can become the active root while a destructive Settings page remains on screen.
+    private fun resetBehindOverlay(activeWindow: Int): Boolean = runCatching {
+        windows.any { window ->
+            if (window.id == activeWindow || window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION)
+                false
+            else window.root?.let {
+                it.packageName?.toString() == settingsPackage && inspectSettings(it) != FactoryResetSafety.Inspection.ORDINARY
+            } ?: (settingsWindowClass?.first == window.id)
+        }
+    }.getOrElse { settingsWindowClass != null }
+
     /** Visible elements of the active window, numbered from 1 (DroidRun Portal traversal, simplified). */
     @Synchronized fun readScreen(): List<ScreenElement> {
         clearSnapshot()
         val root = runCatching { rootInActiveWindow }.getOrNull() ?: return emptyList()
         val packageName = root.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return emptyList()
         currentPackage = packageName
-        if (ScreenPolicy.isBlockedPackage(packageName)) return emptyList()
+        if (currentControlRefusal(root) != null) return emptyList()
         snapshotWindowId = root.windowId
         snapshotPackage = packageName
         val screen = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
@@ -174,6 +212,7 @@ class EagleAccessibilityService : AccessibilityService() {
         gesture(Path().apply { moveTo(x1.toFloat(), y1.toFloat()); lineTo(x2.toFloat(), y2.toFloat()) }, 300)
 
     private fun gesture(path: Path, durationMs: Long): Boolean = runCatching {
+        if (currentControlRefusal() != null) return false
         dispatchGesture(GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, durationMs)).build(), null, null)
     }.getOrDefault(false)
@@ -185,7 +224,7 @@ class EagleAccessibilityService : AccessibilityService() {
         if (element !== target) return null
         return try {
             val root = rootInActiveWindow ?: return null
-            if (!node.refresh()) return null
+            if (currentControlRefusal(root) != null || !node.refresh()) return null
             val active = ScreenTargetFreshness.Window(root.windowId, root.packageName?.toString().orEmpty())
             val liveWindow = ScreenTargetFreshness.Window(node.windowId, node.packageName?.toString().orEmpty())
             val label = node.text?.toString().orEmpty().ifBlank { node.contentDescription?.toString().orEmpty() }
@@ -200,7 +239,8 @@ class EagleAccessibilityService : AccessibilityService() {
                     ScreenTargetFreshness.Node(liveWindow, current, node.isVisibleToUser, node.isEnabled, node.isPassword),
                     display.widthPixels, display.heightPixels, typing
                 ) && rootInActiveWindow?.let { again ->
-                    again.windowId == active.id && again.packageName?.toString() == active.packageName
+                    again.windowId == active.id && again.packageName?.toString() == active.packageName &&
+                        currentControlRefusal(again) == null
                 } == true && !ScreenPolicy.stopped.get()
             }
         } catch (_: RuntimeException) {
@@ -232,5 +272,6 @@ class EagleAccessibilityService : AccessibilityService() {
         } finally { light?.finish(lease) }
     }
 
-    fun global(action: Int): Boolean = runCatching { performGlobalAction(action) }.getOrDefault(false)
+    fun global(action: Int): Boolean = currentControlRefusal() == null &&
+        runCatching { performGlobalAction(action) }.getOrDefault(false)
 }

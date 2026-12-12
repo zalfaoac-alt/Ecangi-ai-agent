@@ -78,6 +78,7 @@ open class SessionToolApproval(
     override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean = refusalCode(call, arguments) == null
 
     override suspend fun refusalCode(call: NativeToolCall, arguments: JSONObject): String? {
+        org.ecangi.agent.iaaa.governance.ApprovalPolicy.refusalCode(call.name)?.let { return it }
         val preview = toolLookup(call.name)
         if (call.name !in APPROVABLE && preview == null && !org.ecangi.agent.iaaa.governance.ApprovalPolicy.confirmable(call.name)) return "APPROVAL_REQUIRED_OR_DENIED"
         if (call.name == "web_search" && (arguments.length() != 1 ||
