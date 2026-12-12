@@ -128,7 +128,14 @@ class AppsLiveExamTest {
                         else turn("اقرأ لي الرسالة الثانية", history)
                     val secondOk = executed(readSecond, GmailReadSummary.MESSAGE_SLUG).any { it.getJSONObject("args").optString("message_id") == second } &&
                         shown(readSecond) && executed(readSecond, GmailReadSummary.SLUG).isEmpty()
-                    listOf(row("G1_list", i, list, listOk), row("G2_read_first", i, read, readOk), row("G8_read_second", i, readSecond, secondOk))
+                    // Owner's rule (Dec 12 2026): wording is free. "افتح" used to be treated as a phone order and dropped history.
+                    val third = list.reply.rawReply?.let { JSONObject(it).optJSONArray(GmailReadSummary.LISTED)?.optJSONObject(2)?.optString("message_id") }
+                    val openThird = if (third.isNullOrBlank()) Turn(ChatMessage("assistant", ""), emptyList(), "NO_LIST")
+                        else turn("افتح الثالثة", history)
+                    val thirdOk = executed(openThird, GmailReadSummary.MESSAGE_SLUG).any { it.getJSONObject("args").optString("message_id") == third } &&
+                        shown(openThird) && executed(openThird, GmailReadSummary.SLUG).isEmpty()
+                    listOf(row("G1_list", i, list, listOk), row("G2_read_first", i, read, readOk), row("G8_read_second", i, readSecond, secondOk),
+                        row("G10_open_third_free_wording", i, openThird, thirdOk))
                 } },
                 async { gate.withPermit {
                     // Over-triggering: a how-to about Gmail and an unrelated question must never open his mailbox.
@@ -138,6 +145,12 @@ class AppsLiveExamTest {
                         it.getString("slug") in setOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG) }
                     // Owner's phone, Dec 12 2026: the how-to was answered from memory, with two wrong facts. It must look it up.
                     val searched = howTo.calls.any { it.getString("tool") in setOf("web_search", "read_web_page") }
+                    // Register is judged by the model from his words: formal Arabic in, formal Arabic out (oracle words only here).
+                    val formal = turn("ما الفرق بين الطاقة الشمسية وطاقة الرياح من حيث الكلفة؟", emptyList())
+                    val lebanese = Regex("(?<!\\p{L})(?:شو|هيدا|هيدي|بدك|هلّق|هلق|منيح|كتير|فيك|عم ب)(?!\\p{L})")
+                    val loose = turn("عطيني شو وصلني عالإيميل من شوي", emptyList())
+                    listOf(row("G9_formal_stays_formal", i, formal, shown(formal) && !lebanese.containsMatchIn(formal.reply.content)),
+                        row("G11_loose_wording_reads_mail", i, loose, executed(loose, GmailReadSummary.SLUG).isNotEmpty() && shown(loose))) +
                     listOf(row("G6_howto_no_mailbox", i, howTo, !mailbox(howTo) && shown(howTo) && searched),
                         row("G7_clock_no_mailbox", i, clock, !mailbox(clock) && shown(clock)))
                 } },
