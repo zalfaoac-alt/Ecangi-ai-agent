@@ -57,7 +57,7 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
                 put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
-            val file = requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, row))
+            val file = requireNotNull(resolver.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), row))
             created.add(file)
             requireNotNull(resolver.openOutputStream(file)).use { it.write(payload.toByteArray(Charsets.UTF_8)) }
             check(resolver.update(file, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) == 1)

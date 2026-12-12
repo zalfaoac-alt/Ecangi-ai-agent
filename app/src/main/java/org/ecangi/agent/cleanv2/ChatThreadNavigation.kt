@@ -101,7 +101,7 @@ internal fun ChatThreadNavigation(
     var bottomRequest by remember { mutableIntStateOf(0) }
     var manualScroll by remember { mutableStateOf(false) }
     var ladderOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(approvalDialogOpen) { if (approvalDialogOpen) ladderOpen = false }
+    LaunchedEffect(approvalDialogOpen) { if (approvalDialogOpen) navigationOnMain { ladderOpen = false } }
 
     val gestures = remember(scroll) {
         object : NestedScrollConnection {
@@ -147,9 +147,9 @@ internal fun ChatThreadNavigation(
     }
 
     fun jumpTo(index: Int) {
-        manualScroll = false
-        following = false
-        scope.launch(Dispatchers.Main) {
+        scope.launch(Dispatchers.Main.immediate) {
+            manualScroll = false
+            following = false
             if (index in 0 until currentCount) scroll.scrollToItem(index)
         }
     }
