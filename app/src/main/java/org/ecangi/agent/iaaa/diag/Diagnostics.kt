@@ -19,6 +19,9 @@ object Diagnostics {
     private val installed = AtomicBoolean(false)
     @Volatile private var app: Context? = null
 
+    /** Application initialization binds reporting only, without running a check or opening any store. */
+    internal fun attachRecorder(context: Context) { app = context.applicationContext }
+
     internal fun failureHistory(context: Context): ToolFailureHistory {
         DeviceKey.init(context)
         return ToolFailureHistory(File(dir(context), "tool-failures.json"))
@@ -38,7 +41,7 @@ object Diagnostics {
 
     /** Installed once per process (activity, worker, accessibility service): records a crash, then lets it crash. */
     fun install(context: Context) {
-        val app = context.applicationContext.also { this.app = it }
+        val app = context.applicationContext.also(::attachRecorder)
         if (!installed.compareAndSet(false, true)) return
         runCatching { prefs(app).let { if (!it.contains("installedAt")) it.edit().putLong("installedAt", System.currentTimeMillis()).apply() } }
         val previous = Thread.getDefaultUncaughtExceptionHandler()
