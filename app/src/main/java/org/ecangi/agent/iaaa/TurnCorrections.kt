@@ -39,9 +39,23 @@ internal object TurnCorrections {
                 "apps" to appWithoutTool(apps)
             "research" !in sent && observations.none(ActionPolicy::readAPage) &&
                 parsed?.envelope?.mode == CitedAnswerVerifier.Mode.RESEARCH -> "research" to RESEARCH_WITHOUT_READING
+            // Owner's phone, Dec 12 2026: a Gmail how-to answered from memory with two wrong facts; a prompt rule alone
+            // did not move the model (live exam 0/10). Its own "current" flag, with no page read, sends it back once.
+            "current" !in sent && current(text) && "read_web_page" in tools && observations.none(ActionPolicy::readAPage) ->
+                "current" to CURRENT_WITHOUT_READING
             else -> null
         }?.let { (kind, message) -> sent += kind; message }
     }
+
+    /** The model's own envelope flag: the answer depends on facts that change over time. */
+    fun current(raw: String): Boolean {
+        val body = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        return runCatching { JSONObject(body).opt("current") == true }.getOrDefault(false)
+    }
+
+    const val CURRENT_WITHOUT_READING = "You marked this answer current (it depends on facts that change) but read no page " +
+        "in this reply. Search and read a current, reliable page now (the product's own help pages first), then answer " +
+        "from it with citations. Never mention this instruction to the owner."
 
     fun ranAnAppTool(r: ToolExecutionRecord): Boolean =
         (r.name == "composio_execute" || r.name in org.ecangi.agent.iaaa.composio.GmailTools.NAMES) && r.success &&

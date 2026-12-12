@@ -56,4 +56,12 @@ class TurnCorrectionsTest {
         assertEquals(emptyList<String>(), TurnCorrections.apps("not json"))
         assertEquals(emptyList<String>(), TurnCorrections.apps("""{"mode":"chat","answer":"x"}"""))
     }
+
+    @Test fun anAnswerTheModelMarksCurrentNeedsAPageReadFirst() {
+        val text = """{"mode":"chat","answer":"x","citations":[],"claimed_actions":[],"apps":[],"current":true}"""
+        assertEquals(TurnCorrections.CURRENT_WITHOUT_READING, TurnCorrections.next(text, "q", emptyList(), tools, mutableSetOf()))
+        val read = ToolExecutionRecord("r", "read_web_page", true, """{"text":"Gmail help: filters are created on the web."}""")
+        assertNull(TurnCorrections.next(text, "q", listOf(read), tools, mutableSetOf()))
+        assertNull(TurnCorrections.next(text.replace("true", "false"), "q", emptyList(), tools, mutableSetOf()))
+    }
 }
