@@ -3,6 +3,7 @@ package org.ecangi.agent.cleanv2.components
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -29,7 +30,7 @@ internal fun canSearchPhoneFolder(selected: Boolean, query: String, scanning: Bo
 private data class FolderScan(val tree: Uri, val query: String, val offset: Int = 0)
 
 @Composable
-internal fun PhoneFolderSearchDialog(onDismiss: () -> Unit) {
+internal fun PhoneFolderSearchDialog(initialFolder: Uri? = null, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val source = remember(context) { PhoneFolderSource(context.contentResolver) }
     // Deliberately not saveable: no paths, query or results go to state persistence or chat history.
@@ -76,7 +77,9 @@ internal fun PhoneFolderSearchDialog(onDismiss: () -> Unit) {
                     try {
                         picker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            .putExtra(Intent.EXTRA_LOCAL_ONLY, true))
+                            .putExtra(Intent.EXTRA_LOCAL_ONLY, true).apply {
+                                initialFolder?.let { putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
+                            })
                     } catch (_: android.content.ActivityNotFoundException) {
                         issue = R.string.phone_folder_unavailable
                     } catch (_: SecurityException) {

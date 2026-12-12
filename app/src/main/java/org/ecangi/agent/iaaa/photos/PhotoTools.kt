@@ -115,6 +115,16 @@ class PhotoTools(private val context: Context) {
                 .put("note", "Counts cover checked photos only. Look-alikes are not exact duplicates. " +
                     "Nothing was deleted. Show the owner and trash only explicitly selected photos.").toString()
         },
+        tool(PhotoClassificationPreview.NAME, PhotoClassificationPreview.DESCRIPTION, PhotoClassificationPreview.SCHEMA) { args ->
+            val result = try {
+                val selected = PhotoClassificationPreview.requested(args).toSet()
+                val available = lib.all(20_000).map { it.id }.filter { it in selected }.toSet()
+                PhotoClassificationPreview.build(args, available)
+            } catch (_: IllegalArgumentException) {
+                return@tool err("INVALID_OR_UNAVAILABLE_PREVIEW", "The selected images or proposed categories could not be matched safely.")
+            }
+            result.toString()
+        },
         tool("photos_move", "Move photos into an album (a folder under Pictures). Android asks the owner to allow it.",
             """{"type":"object","properties":{$IDS,"album":{"type":"string"}},"required":["ids","album"]}""") { a ->
             val requested = PhotoMoveReceipt.request(a) ?: return@tool err("INVALID_ARGUMENT", "An album and valid photo IDs are required.")

@@ -88,7 +88,7 @@ object ActionPolicy {
     fun distinctWords(text: String): Set<String> = Regex("[\\p{L}\\p{N}]{4,}").findAll(text.lowercase()).map { it.value }.toSet()
 
     private val GMAIL_TOOLS = setOf("gmail_list", "gmail_open")   // Mail is private and written by others.
-    private val PRIVATE_FILE_TOOLS = setOf("photos_find", "photos_albums", "photos_duplicates", "photos_describe", "search_local_documents")
+    private val PRIVATE_FILE_TOOLS = setOf("photos_find", "photos_albums", "photos_duplicates", "photos_describe", "photos_classification_preview", "search_local_documents")
     val UNTRUSTED_TOOLS = setOf("web_search", "read_web_page", "read_document", "read_saved_file", "recall", "screen_read",
         "read_calendar", "find_contact", "read_notifications", "youtube_video") + PRIVATE_FILE_TOOLS + GMAIL_TOOLS
     val PRIVATE_TOOLS = setOf("recall", "read_document", "read_saved_file", "screen_read",

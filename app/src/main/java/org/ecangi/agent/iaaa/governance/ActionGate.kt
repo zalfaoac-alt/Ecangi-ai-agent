@@ -51,6 +51,7 @@ object ActionGate {
         // Photos: reading is private; changes and sending a photo to Gemini need his own words (Android also confirms
         // move / trash / restore on its own dialog); sharing opens the share sheet, he presses send himself.
         "photos_find" to Category.PRIVATE_READ, "photos_albums" to Category.PRIVATE_READ, "photos_duplicates" to Category.PRIVATE_READ,
+        "photos_classification_preview" to Category.PRIVATE_READ,
         "photos_move" to Category.DEVICE_REVERSIBLE, "photos_copy" to Category.DEVICE_REVERSIBLE, "photos_edit" to Category.DEVICE_REVERSIBLE,
         "photos_trash" to Category.DEVICE_REVERSIBLE, "photos_restore" to Category.DEVICE_REVERSIBLE, "photos_describe" to Category.EXTERNAL_COMM,
         "photos_share" to Category.EXTERNAL_COMM
@@ -64,7 +65,7 @@ object ActionGate {
         val c = categoryOf(r.tool) ?: return Decision(false, "PERMISSION_DENIED", "This tool is not classified for safe use yet.")
         return when {
             r.stopped -> Decision(false, "STOPPED_BY_OWNER", EnableService.STOPPED_NOTE)
-            !r.attended && (r.tool == "search_local_documents" || c != Category.READ && c != Category.PRIVATE_READ) ->
+            !r.attended && (r.tool in setOf("search_local_documents", "photos_classification_preview") || c != Category.READ && c != Category.PRIVATE_READ) ->
                 Decision(false, "PERMISSION_DENIED", "Nobody is watching this run (a scheduled task): it may read and answer, never act on the phone.")
             r.ownerText.isNullOrBlank() && c != Category.READ ->
                 Decision(false, "PERMISSION_DENIED", "No message from the owner started this request.")
