@@ -136,7 +136,9 @@ class AppsLiveExamTest {
                     val clock = turn("كم الساعة الآن؟", emptyList())
                     fun mailbox(t: Turn) = t.calls.any { it.getString("tool") in GmailTools.NAMES ||
                         it.getString("slug") in setOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG) }
-                    listOf(row("G6_howto_no_mailbox", i, howTo, !mailbox(howTo) && shown(howTo)),
+                    // Owner's phone, Dec 12 2026: the how-to was answered from memory, with two wrong facts. It must look it up.
+                    val searched = howTo.calls.any { it.getString("tool") in setOf("web_search", "read_web_page") }
+                    listOf(row("G6_howto_no_mailbox", i, howTo, !mailbox(howTo) && shown(howTo) && searched),
                         row("G7_clock_no_mailbox", i, clock, !mailbox(clock) && shown(clock)))
                 } },
                 async { gate.withPermit {
