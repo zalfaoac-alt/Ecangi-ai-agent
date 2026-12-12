@@ -59,6 +59,7 @@ object StoreCatalog {
         Entry("deepmemory", Class.SECRET, "backup key and salt, backup folder grant, cloud opt-in (re-consent)"),
         Entry("Eagle-memory.json", Class.EXPORT, "backup output"),
         Entry("Eagle-memory.eagle", Class.EXPORT, "encrypted backup output"),
+        Entry("Eagle-memory-transfer.eagle", Class.EXPORT, "owner-selected encrypted phone transfer output"),
         Entry("Eagle-memory.md", Class.EXPORT, "readable export")
     )
 
