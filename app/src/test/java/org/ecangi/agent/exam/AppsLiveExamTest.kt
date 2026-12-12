@@ -13,7 +13,6 @@ import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.*
 import org.ecangi.agent.iaaa.composio.*
 import org.ecangi.agent.iaaa.phone.PhoneIntents
-import org.ecangi.agent.iaaa.tools.ClockNativeTool
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -45,6 +44,12 @@ class AppsLiveExamTest {
 
     private class Turn(val reply: ChatMessage, val calls: List<JSONObject>, val error: String?)
 
+    /** The phone's approval object (Composio needs it), answering "no" to anything that would wait for the owner. */
+    private class LiveApproval : SessionToolApproval() {
+        override suspend fun refusalCode(call: NativeToolCall, arguments: JSONObject): String? =
+            org.ecangi.agent.iaaa.governance.ApprovalPolicy.DENIED_BY_OWNER
+    }
+
     private val memoryStore = object : ComposioSessionStore {
         @Volatile private var id: String? = null
         override fun read() = id
@@ -69,15 +74,20 @@ class AppsLiveExamTest {
             val module = ComposioModule({ true }, { client.search(it) }, { client.toolkits() }, { client.link(it) },
                 { kotlin.coroutines.coroutineContext[PhoneIntents.Owner]?.text }, execution,
                 { slug -> client.toolkits(slug).singleOrNull { it.slug.equals(slug, true) } })
-            // As in production (ModuleRegistry.enabledTools): every module tool passes the central ActionGate.
-            val tools = (module.tools.map(org.ecangi.agent.iaaa.governance.ActionGate::guard) + ClockNativeTool()).map { Logged(it, log) }
-            val permissions = module.toolPermissions + ("get_time" to ToolPermission.READ_ONLY)
+            // As on the phone: the core tool set (ExamHarness) plus the Composio module, whose tools pass the central
+            // ActionGate as ModuleRegistry.enabledTools does.
+            val dir = File(out, "work/" + java.util.UUID.randomUUID()).apply { mkdirs() }
+            val memory = SovereignMemory(MemoryStore(File(dir, "memory.json")), MemoryStore(File(dir, "memory_trash.json")))
+            val core = ExamHarness(deepseek, dir).toolsWithPermissions(dir, memory)
+            val tools = (core.map { it.first } + module.tools.map(org.ecangi.agent.iaaa.governance.ActionGate::guard)).map { Logged(it, log) }
+            val permissions = core.associate { it.first.definition.name to it.second } + module.toolPermissions
             val apps = ComposioSituation.connected(System.currentTimeMillis()) { client.toolkits() }
-            val system = ComposioSituation.attach(ChatTurn.systemMessages(tools.map { it.definition.name to it.definition.description },
-                listOf("Composio"), java.time.LocalDate.now().toString(), "Asia/Beirut"), apps)
+            val system = ComposioSituation.attach(org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, emptyList(),
+                ChatTurn.systemMessages(tools.map { it.definition.name to it.definition.description },
+                listOf("Composio"), java.time.LocalDate.now().toString(), "Asia/Beirut")), apps)
             return try {
                 val answer = withContext(PhoneIntents.Owner(question, previous.lastOrNull { it.role == "user" }?.content.orEmpty())) {
-                    NativeToolOrchestrator(provider, tools, permissions, SessionToolApproval(), allowModules = false,
+                    NativeToolOrchestrator(provider, tools, permissions, LiveApproval(), allowModules = false,
                         reviewer = ChatTurn.reviewerFor(provider, question), preferOriginal = ChatTurn::preferOriginal)
                         .run(question, ChatTurn.historyContext(previous, emptyMap()), systemMessages = system, envelopeMode = true)
                 }
