@@ -89,8 +89,7 @@ object ActionPolicy {
     /** Pure: distinctive words (4+ letters or digits, lower case) used to tell private material from a general query. */
     fun distinctWords(text: String): Set<String> = Regex("[\\p{L}\\p{N}]{4,}").findAll(text.lowercase()).map { it.value }.toSet()
 
-    /** His mail: private, and written by others, so untrusted (audit Dec 12 2026: the new Gmail tools were unmarked). */
-    private val GMAIL_TOOLS = setOf("gmail_list", "gmail_open")
+    private val GMAIL_TOOLS = setOf("gmail_list", "gmail_open")   // his mail: private and written by others (audit Dec 12 2026)
     private val PRIVATE_PHOTO_TOOLS = setOf("photos_find", "photos_albums", "photos_duplicates", "photos_describe")
     val UNTRUSTED_TOOLS = setOf("web_search", "read_web_page", "read_document", "read_saved_file", "recall", "screen_read",
         "read_calendar", "find_contact", "read_notifications", "youtube_video") + PRIVATE_PHOTO_TOOLS + GMAIL_TOOLS
@@ -285,7 +284,6 @@ object ActionPolicy {
             rows.optJSONObject(i)?.optString("url")?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
         }
     } catch (_: Exception) { emptyList() }
-
     /** Same page despite cosmetic differences: scheme/host case, fragment, one trailing slash. */
     fun normalize(url: String): String {
         val trimmed = url.trim()
