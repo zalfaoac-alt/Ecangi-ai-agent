@@ -82,6 +82,9 @@ class ScheduleStore(private val file: File) {
             require(if (entry.daily) timeOfDay(entry.time) != null else runCatching { LocalDateTime.parse(entry.time) }.isSuccess) {
                 "Invalid reminder time"
             }
+            require(entry.days.isEmpty() || entry.days.split(',').all { it.trim().toIntOrNull() in 1..7 }) {
+                "Invalid reminder days"
+            }
             return entry.copy(awaitingActivation = false) // portable archives never grant activation
         }
 

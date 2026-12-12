@@ -70,6 +70,7 @@ class MemoryTransferDeviceTest {
                 store.add(false, "2035-04-05T10:00", "Synthetic reminder")
                 MemoryBackup.exportTransfer(context, Uri.fromFile(archive), password.toCharArray())
                 assertTrue("archive must exceed the CursorWindow threshold", archive.length() > 2L * 1024 * 1024)
+                android.util.Log.i("EagleTransferTest", "synthetic sealed archive bytes: ${archive.length()}")
                 val data = content(archive)
                 assertEquals(300, data.getJSONArray("sessions").length())
                 for (section in listOf("facts", "projects")) assertEquals(section, 1, data.getJSONArray(section).length())
