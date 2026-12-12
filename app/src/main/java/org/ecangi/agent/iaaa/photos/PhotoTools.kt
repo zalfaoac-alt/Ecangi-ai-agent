@@ -90,20 +90,30 @@ class PhotoTools(private val context: Context) {
         tool("photos_duplicates", "Find duplicate photos: identical files (SHA-256) and, if similar=true, look-alikes (same picture resized or re-saved). " +
             "Exact groups and look-alikes are separate; do not treat a look-alike as a duplicate. Never deletes: the owner decides (photos_trash).",
             """{"type":"object","properties":{"album":{"type":"string"},"similar":{"type":"boolean"},"limit":{"type":"integer"}}}""") { a ->
-            val photos = lib.all(a.optInt("limit", 800).coerceIn(10, 3000)).filter { a.optString("album").isBlank() || it.album.equals(a.optString("album"), true) }
+            val scanLimit = a.optInt("limit", 800).coerceIn(10, 3000)
+            val visible = lib.all(scanLimit + 1)
+            val album = a.optString("album")
+            val photos = visible.take(scanLimit).filter { album.isBlank() || it.album.equals(album, true) }
             val similar = a.optBoolean("similar", true)
             val until = System.currentTimeMillis() + 3 * 60_000L   // at most 3 minutes; Stop ends it at once
             val hashed = mutableListOf<PhotoLogic.Hashed>()
             for (p in photos) {
                 kotlinx.coroutines.yield()   // cancelled (Stop) → ends here
-                if (System.currentTimeMillis() > until || ScreenPolicy.stopped.get()) break
+                if (ScreenPolicy.stopped.get()) throw kotlinx.coroutines.CancellationException("Stopped by the owner")
+                if (System.currentTimeMillis() > until) break
                 lib.sha256(p.id)?.let { hashed += PhotoLogic.Hashed(p, it, if (similar) lib.grey9x8(p.id)?.let(PhotoLogic::dHash) else null) }
             }
             val groups = PhotoLogic.groups(hashed, similar)
-            JSONObject().put("checked", hashed.size).put("of", photos.size).put("groups", JSONArray().apply { groups.forEach { g -> val keep = PhotoLogic.keep(g)
+            val counts = PhotoLogic.duplicateCounts(groups)
+            JSONObject().put("checked", hashed.size).put("of", photos.size)
+                .put("photos_outside_scan_window", visible.size > scanLimit)
+                .put("partial", visible.size > scanLimit || hashed.size != photos.size)
+                .put("groups", JSONArray().apply { groups.forEach { g -> val keep = PhotoLogic.keep(g)
                 put(JSONObject().put("keep", keep.photo.id).put("exact", g.map { it.sha }.distinct().size == 1)
                     .put("photos", JSONArray().apply { g.forEach { put(row(it.photo)) } })) } })
-                .put("extra_copies", groups.sumOf { it.size - 1 }).put("note", "Nothing was deleted. Show the owner, and trash only what he chooses.").toString()
+                .put("extra_copies", counts.exactExtraCopies).put("similar_photo_candidates", counts.similarPhotos)
+                .put("note", "Counts cover checked photos only. Look-alikes are not exact duplicates. " +
+                    "Nothing was deleted. Show the owner and trash only explicitly selected photos.").toString()
         },
         tool("photos_move", "Move photos into an album (a folder under Pictures). Android asks the owner to allow it.",
             """{"type":"object","properties":{$IDS,"album":{"type":"string"}},"required":["ids","album"]}""") { a ->
