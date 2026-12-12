@@ -67,6 +67,8 @@ object TaskRunner {
         } catch (e: Exception) { false to "TOOL_FAILED:${e.javaClass.simpleName}: ${e.message.orEmpty()}" }
 
         val verdict = StepVerifier.verify(step.tool, success, output, runCatching { JSONObject(step.args) }.getOrNull())
+        if (!success || verdict.status == StepVerifier.Status.FAILED)
+            org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(step.tool, output)
         if (verdict.status == StepVerifier.Status.UNCONFIRMED) {
             return if (interrupted(store, started, verdict.reason)) Outcome.UNKNOWN else Outcome.NOTHING
         }

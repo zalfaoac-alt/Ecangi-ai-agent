@@ -1,0 +1,10 @@
+<resources>
+    <string name="health_copy_safe">Copier le résumé sécurisé</string>
+    <string name="health_copy_done">Résumé sécurisé copié</string>
+    <string name="health_local_spend">Dépenses enregistrées par fournisseur (hors facture)</string>
+    <string name="health_spend_unavailable">Les totaux locaux sont indisponibles.</string>
+    <string name="health_tool_failures">Échecs des outils exécutés</string>
+    <string name="health_failure_coverage">Échecs enregistrés dans les conversations et les tâches. Les refus, annulations et résultats non vérifiés ne sont pas comptabilisés comme des échecs.</string>
+    <string name="health_failure_unavailable">L’historique des échecs est indisponible.</string>
+    <string name="health_failure_empty">Aucun échec dans l’historique conservé.</string>
+</resources>

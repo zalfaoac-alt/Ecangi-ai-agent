@@ -1,6 +1,10 @@
 package org.ecangi.agent.cleanv2.components
 
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.os.PersistableBundle
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -13,12 +17,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.diag.Diagnostics
 import org.ecangi.agent.iaaa.diag.HealthReport
+import org.ecangi.agent.iaaa.diag.HealthDetails
+import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.diag.Incident
 
 /** Phase 5A: Eagle's own health — what it found, the evidence, what it cannot see; shared only when he taps it. */
@@ -30,7 +37,10 @@ fun HealthDialog(onClose: () -> Unit) {
     var incidents by remember { mutableStateOf(emptyList<Incident>()) }
     var problem by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var details by remember { mutableStateOf<HealthDetails?>(null) }
+    var copied by remember { mutableStateOf(false) }
     suspend fun load() {
+        details = withContext(Dispatchers.IO) { HealthDetails.read(app) }
         incidents = withContext(Dispatchers.IO) { runCatching { Diagnostics.store(app).all() } }
             .onFailure { problem = "تعذّر فتح سجل الصحة الآن (لم يتغيّر شيء)." }.getOrDefault(incidents)
     }
@@ -39,8 +49,11 @@ fun HealthDialog(onClose: () -> Unit) {
     val overall = HealthReport.overall(incidents, last, System.currentTimeMillis(), Diagnostics.exitCoverage(), Diagnostics.build)
 
     fun share(markdown: Boolean) {
-        val text = if (markdown) HealthReport.markdown(incidents, overall, Diagnostics.build, last, Diagnostics.exitCoverage(), Diagnostics.resources(app))
-            else HealthReport.json(incidents, overall, Diagnostics.build, last)
+        val sections = details ?: return
+        val text = if (markdown) HealthReport.markdown(incidents, overall, Diagnostics.build, last, Diagnostics.exitCoverage(), Diagnostics.resources(app)) +
+            "\n\n" + sections.markdown()
+        else org.json.JSONObject(HealthReport.json(incidents, overall, Diagnostics.build, last))
+            .put("activity", sections.json()).toString(2)
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, text), "مشاركة تقرير الصحة"))
     }
@@ -56,8 +69,29 @@ fun HealthDialog(onClose: () -> Unit) {
                 // Stacked, not in a Row: narrow screens hid the third button before.
                 TextButton(enabled = !busy, onClick = { scope.launch { busy = true
                     withContext(Dispatchers.IO) { Diagnostics.check(app, daily = true) }; load(); busy = false } }) { Text("افحص الآن") }
-                TextButton(onClick = { share(true) }) { Text("مشاركة التقرير (لـ ChatGPT / Claude / Codex)") }
-                TextButton(onClick = { share(false) }) { Text("مشاركة بصيغة JSON") }
+                TextButton(enabled = details != null, onClick = {
+                    val clip = ClipData.newPlainText("Eagle health summary", details?.clipboard(overall, Diagnostics.build, last,
+                        incidents.count { it.open }).orEmpty())
+                    clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    if (clipboard != null) { clipboard.setPrimaryClip(clip); copied = true }
+                }) { Text(stringResource(if (copied) R.string.health_copy_done else R.string.health_copy_safe)) }
+                TextButton(enabled = details != null, onClick = { share(true) }) { Text("مشاركة التقرير (لـ ChatGPT / Claude / Codex)") }
+                TextButton(enabled = details != null, onClick = { share(false) }) { Text("مشاركة بصيغة JSON") }
+            }
+            details?.let { visible ->
+                item {
+                    Text(stringResource(R.string.health_local_spend), style = MaterialTheme.typography.titleSmall)
+                    if (visible.spend == null) Text(stringResource(R.string.health_spend_unavailable))
+                    else visible.spend.forEach { (provider, status) -> Text(visible.spendLine(provider, status), style = MaterialTheme.typography.bodySmall) }
+                    Text(stringResource(R.string.health_tool_failures), modifier = Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.health_failure_coverage), style = MaterialTheme.typography.bodySmall)
+                    when {
+                        visible.failures == null -> Text(stringResource(R.string.health_failure_unavailable))
+                        visible.failures.isEmpty() -> Text(stringResource(R.string.health_failure_empty))
+                    }
+                }
+                items(visible.failures.orEmpty()) { group -> Text(visible.line(group), modifier = Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall) }
             }
             val groups = HealthReport.openGroups(incidents, Diagnostics.build)
             if (groups.values.all { it.isEmpty() }) item { Text("لا حوادث مفتوحة.") }

@@ -1,0 +1,10 @@
+<resources>
+    <string name="health_copy_safe">Copy safe summary</string>
+    <string name="health_copy_done">Copied safe summary</string>
+    <string name="health_local_spend">Recorded provider spend (not a bill)</string>
+    <string name="health_spend_unavailable">Local usage totals are unavailable.</string>
+    <string name="health_tool_failures">Dispatched tool failures</string>
+    <string name="health_failure_coverage">Recorded chat and task failures. Refusals, cancellations, and unverified results are not counted as failures.</string>
+    <string name="health_failure_unavailable">Failure history is unavailable.</string>
+    <string name="health_failure_empty">No failures recorded in the retained history.</string>
+</resources>
