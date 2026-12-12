@@ -272,9 +272,11 @@ internal object ExecutionOutcomeGuard {
         return Report(shown.joinToString("\n"), replace)
     }
 
-    /** A completed read that returned data: the model's summary of it is the answer (live exam, Dec 11 2026: it was dropped). */
+    /** A completed Gmail read that returned data: the model's summary of it is the answer (live exam, Dec 11 2026: it was
+     *  dropped). Other apps keep their native display of the data itself. */
     private fun readWithData(o: Outcome): Boolean = o.status == Status.EXECUTED &&
-        runCatching { JSONObject(o.record.output) }.getOrNull()?.let { it.opt("read_only") == true && it.optJSONObject("data") != null } == true
+        runCatching { JSONObject(o.record.output) }.getOrNull()?.let {
+            it.opt("read_only") == true && it.opt("toolkit") == "gmail" && it.optJSONObject("data") != null } == true
 
     fun apply(answer: AgentAnswer, records: List<ToolExecutionRecord>, all: List<ToolExecutionRecord>,
               question: String, envelopeMode: Boolean): AgentAnswer {

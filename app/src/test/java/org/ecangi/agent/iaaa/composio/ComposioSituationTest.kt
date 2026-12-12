@@ -11,7 +11,8 @@ class ComposioSituationTest {
     @Test fun onlyConnectedAppsAreNamedAndTheLiveReadIsReusedBriefly() {
         ComposioSituation.forget()
         var reads = 0
-        val read = { reads++; listOf(kit("GMAIL", true), kit("slack", false), kit("notion", true, enabled = false)) }
+        val read = { reads++; listOf(kit("GMAIL", true), kit("slack", false), kit("notion", true, enabled = false),
+            ComposioClient.Toolkit("exa", true, true, true)) }
         assertEquals(listOf("gmail"), ComposioSituation.connected(1_000, read))
         assertEquals(listOf("gmail"), ComposioSituation.connected(60_000, read))
         assertEquals(1, reads)

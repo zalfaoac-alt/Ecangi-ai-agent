@@ -22,7 +22,7 @@ internal object ComposioSituation {
     @Synchronized fun connected(now: Long, read: () -> List<ComposioClient.Toolkit>): List<String>? {
         cached?.takeIf { now - it.first in 0 until FRESH_MS }?.let { return it.second }
         val list = try { read() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return null }
-        return list.filter { it.enabled && it.connected }.map { it.slug.lowercase(java.util.Locale.ROOT) }.distinct().sorted()
+        return list.filter { it.enabled && it.connected && !it.noAuth }.map { it.slug.lowercase(java.util.Locale.ROOT) }.distinct().sorted()
             .also { cached = now to it }
     }
 
