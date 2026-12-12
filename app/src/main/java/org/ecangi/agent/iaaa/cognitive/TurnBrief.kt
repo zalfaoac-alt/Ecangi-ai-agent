@@ -129,16 +129,13 @@ object TurnBrief {
 
     fun render(b: Brief): String = buildString {
         appendLine("TURN BRIEF (worked out on the phone from the owner's own words; follow it):")
-        appendLine("- Answer in " + when (b.register) {
-            Register.LEBANESE -> "Lebanese Arabic, as he wrote"; Register.MSA -> "Modern Standard Arabic, as he wrote"
-            Register.ARABIZI -> "Arabizi (Lebanese Arabic in Latin letters with numbers: 2=ء 3=ع 5=خ 7=ح), exactly as he wrote"
-            Register.ENGLISH -> "English"; Register.FRENCH -> "French" } + " unless he asked for another language in this message.")
-        val f = b.format
-        if (f.any) appendLine("- Shape he asked for: " + listOfNotNull(
-            "a Markdown pipe table".takeIf { f.table }, "a bullet list".takeIf { f.list }, "numbered steps".takeIf { f.steps },
-            f.maxLines?.let { "at most $it line(s)" }, f.maxSentences?.let { "at most $it sentence(s)" }, f.maxWords?.let { "about $it words at most" },
-            "short".takeIf { f.short }, "detailed".takeIf { f.detailed }).joinToString(", ") + ". This overrides the default style.")
-        if (b.refersBack) appendLine("- His message points back to the conversation (this/that/the same/continue): resolve it from the earlier turns, do not guess a new subject.")
+        // Owner's rule (Dec 12 2026): no word lists decide how Eagle understands him. The model reads his whole message
+        // and judges the language, register, shape and references itself; the brief only states the rule.
+        appendLine("- Answer in the language and register of his LATEST message, judged by you from his own words: Modern " +
+            "Standard Arabic → Modern Standard Arabic, Lebanese → Lebanese, Arabizi → Arabizi, English → English, French → French, " +
+            "unless he asks for another language. An older habit in memory does not override the register he uses now.")
+        appendLine("- If he asked for a shape (table, list, steps, a length), follow it exactly; if his message points back to " +
+            "earlier turns, resolve them from the conversation.")
         b.contradictions.forEach {
             if (it.alternatives.isNotEmpty()) appendLine("- He now says \"${it.said}\", and his memory holds confirmed values that " +
                 (if (it.possible) "may be about the same subject and may disagree: " else "disagree: ") +

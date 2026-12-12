@@ -47,7 +47,32 @@ object AnswerLanguage {
                 "Rewrite the whole answer in Arabizi (Lebanese Arabic in Latin letters and numbers, as the owner wrote). Keep citation numbers and quotes unchanged."
             else null
         }
-        val lang = required(question)
+        return check(required(question), answer)
+    }
+
+    /**
+     * Owner's rule (Dec 12 2026): no word list decides which language he wants. The model states it in the envelope
+     * ("language"); only an answer whose letters contradict the model's own choice is sent back. Nothing stated: no check.
+     */
+    fun correctionFor(declared: String?, answer: String): String? {
+        val d = declared?.trim()?.lowercase(java.util.Locale.ROOT).orEmpty()
+        val lang = when {
+            d == "arabizi" -> {
+                val l = answer.filter { it.isLetter() }
+                val ar = l.count { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC }
+                return if (l.isNotEmpty() && ar * 100L > l.length * 30L)
+                    "Rewrite the whole answer in Arabizi (Lebanese Arabic in Latin letters and numbers, as the owner wrote). Keep citation numbers and quotes unchanged."
+                else null
+            }
+            d == "en" || d.startsWith("english") -> "en"
+            d == "fr" || d.startsWith("french") -> "fr"
+            d.startsWith("ar") -> "ar"
+            else -> return null
+        }
+        return check(lang, answer)
+    }
+
+    private fun check(lang: String, answer: String): String? {
         val letters = answer.filter { it.isLetter() }
         if (letters.isEmpty()) return null
         val arabic = letters.count { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC }

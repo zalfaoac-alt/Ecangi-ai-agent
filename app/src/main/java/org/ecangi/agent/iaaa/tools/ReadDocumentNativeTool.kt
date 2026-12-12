@@ -98,8 +98,9 @@ class ReadDocumentNativeTool(
         val vision = pdfVision ?: return null
         val budget = coroutineContext[PdfOcrRequest.Budget] ?: return null
         val owner = coroutineContext[PhoneIntents.Owner]
-        if (coroutineContext[PhoneIntents.UnattendedKey] != null ||
-            !PdfOcrRequest.allows(owner?.text, name, selectedAttachment)) return null
+        // Owner's rule (Dec 12 2026): his wording is free. A message of his started this request and he is present:
+        // that is enough to read his scanned file (the page budget still caps the calls). No phrase list decides it.
+        if (coroutineContext[PhoneIntents.UnattendedKey] != null || owner?.text.isNullOrBlank()) return null
         return { page ->
             budget.read(file.path, page) {
                 if (ScreenPolicy.stopped.get()) throw kotlinx.coroutines.CancellationException("Stopped by the owner")

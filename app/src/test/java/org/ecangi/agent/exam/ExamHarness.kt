@@ -128,8 +128,8 @@ class ExamHarness(
                 val response = withTimeout(TURN_TIMEOUT_MS) {
                     val system = systemMessages(dir, memory)
                     // Mirrors ChatTurn: only a successful boolean think_deeply call starts deep research.
-                    (if (turn.attachment == null) ChatTurn.savedProvenance(turn.text, listOfNotNull(previousReply)) else null)
-                        ?: orchestrator(provider, dir, memory, approvals, executed, turn.text).run(prompt(turn), history.takeLast(10),
+                    // Mirrors ChatTurn: every message goes to the model (no canned answers chosen by word matching).
+                    orchestrator(provider, dir, memory, approvals, executed, turn.text).run(prompt(turn), history.takeLast(10),
                             systemMessages = system, envelopeMode = true)
                 }
                 if (ProviderFailure.isFailure(response, prompt(turn)))

@@ -91,9 +91,7 @@ object ChatTurn {
 
     private suspend fun runTurn(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String, previous: List<ChatMessage>): AgentAnswer {
         val question = ActionPolicy.userQuestion(prompt)
-        // A question about the saved evidence is not a new research request. Attachments keep their own path.
-        if (!prompt.startsWith("User question: "))
-            savedProvenance(question, previous)?.let { return it }
+        // Owner's rule (Dec 12 2026): no canned answer chosen by matching his words; the model answers every message.
         val arithmetic = ArithmeticNativeTool()
         val web = WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() })
         val temporary = kotlin.coroutines.coroutineContext[TemporaryChat.Key] != null
@@ -136,7 +134,7 @@ object ChatTurn {
             reviewer = reviewerFor(provider, ActionPolicy.userQuestion(prompt)),
             preferOriginal = ::preferOriginal,
             allowModules = !temporary
-        ).run(prompt, historyContext(if (PhoneCommand.isCommand(question)) emptyList() else previous, runCatching { ledger.list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = org.ecangi.agent.iaaa.composio.ComposioSituation.attach(system, apps), envelopeMode = true)
+        ).run(prompt, historyContext(previous, runCatching { ledger.list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = org.ecangi.agent.iaaa.composio.ComposioSituation.attach(system, apps), envelopeMode = true)
         } catch (e: Exception) {
             if (e !is kotlinx.coroutines.CancellationException) SelfObservation.observeError(improvementLog, question, e)
             throw e
@@ -184,9 +182,8 @@ object ChatTurn {
     /** The app's reviewer: citation revision, plus the independent critic for long research reports (R1). */
     fun reviewerFor(provider: LLMProvider, question: String): suspend (String, List<ToolExecutionRecord>) -> String? = { text, records ->
         org.ecangi.agent.iaaa.cite.SemanticJudge.assessSafely(provider, text, records)   // C5.4: revision sees what quotes do not state
-        listOfNotNull(org.ecangi.agent.iaaa.cite.TranslationRequest.let { t -> if (t.isRequest(question) && t.target(question) != null) t.review(question, text) else review(text, records) },
-            org.ecangi.agent.iaaa.cognitive.AnswerQuality.review(question, text))
-            .takeIf { it.isNotEmpty() }?.joinToString("\n\n")
+        // Word-list reviews of his request (translation, table/list/length shape) removed by the owner's rule (Dec 12 2026).
+        review(text, records)
     }
 
     internal fun review(text: String, records: List<ToolExecutionRecord>): String? {

@@ -16,7 +16,6 @@ import org.ecangi.agent.iaaa.AgentAnswer
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.SovereignMemory
-import org.ecangi.agent.iaaa.screen.PhoneCommand
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONArray
 import org.json.JSONObject
@@ -146,7 +145,7 @@ object DeepMemory {
                 val summaries = summaries(context)
                 val summary = if (conversation.size > RECENT) summaries.get(key(conversation))?.text else null
                 if (summaries.damaged) unreadable += "conversation summaries"
-                val past = if (PhoneCommand.isCommand(question)) emptyList() else pastConversations(sessions, question, previous)
+                val past = pastConversations(sessions, question, previous)
                 val project = try { relevantProject(context, question, previous) }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { unreadable += "projects"; null }
                 // Step 4: notes saved with "remember" are searched every turn, not only once at their first migration.
@@ -270,7 +269,7 @@ object DeepMemory {
             lock.withLock {
                 if (ScreenPolicy.stopped.get()) return@withLock
                 runCatching { learnLocally(app, question) }  // on the phone, always
-                if (cloudExtraction(app)) runCatching { if (TextIndex.tokens(question).size >= 3 && !PhoneCommand.isCommand(question)) extract(app, question, reply) }
+                if (cloudExtraction(app)) runCatching { if (TextIndex.tokens(question).size >= 3) extract(app, question, reply) }
                 if (ScreenPolicy.stopped.get()) return@withLock
                 runCatching { summarize(app, conversationOf(ChatHistoryManager.loadSessions(app), previous), question, reply) }
                 kotlinx.coroutines.delay(3000) // let the chat screen save this exchange first

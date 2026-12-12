@@ -39,7 +39,9 @@ object EnvelopeReplyGuard {
         val kept = ensure(provider, messages, text, failClosed)
         val parsed = AnswerEnvelopeParser.parse(kept.text) as? AnswerEnvelopeParser.Parsed.Ok
             ?: return kept
-        val instruction = AnswerLanguage.correction(question, parsed.envelope.answer) ?: return kept
+        val declared = runCatching { JSONObject(kept.text.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()).optString("language") }
+            .getOrNull()?.takeIf { it.isNotBlank() }
+        val instruction = AnswerLanguage.correctionFor(declared, parsed.envelope.answer) ?: return kept
         val corrected = JSONArray(messages.toString())
             .put(JSONObject().put("role", "assistant").put("content", kept.text))
             .put(JSONObject().put("role", "user").put("content", instruction))
@@ -53,7 +55,7 @@ object EnvelopeReplyGuard {
         val accepted = candidate != null && candidate.envelope.mode == parsed.envelope.mode &&
             candidate.envelope.citations == parsed.envelope.citations &&
             AnswerEnvelopeParser.actionClaims(repaired.text) == AnswerEnvelopeParser.actionClaims(kept.text) &&
-            AnswerLanguage.correction(question, candidate.envelope.answer) == null
+            AnswerLanguage.correctionFor(declared, candidate.envelope.answer) == null
         return Kept(if (accepted) repaired.text else kept.text, kept.extraRounds + 1 + repaired.extraRounds)
     }
 }
