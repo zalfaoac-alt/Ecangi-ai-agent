@@ -30,9 +30,9 @@ internal object AuditCapabilityReport {
             val sampleStatus = if (result.scored < capability.minimumScored) "INSUFFICIENT_SAMPLE" else "SAMPLE_MINIMUM_MET"
             add("${capability.id}: Brier=${number(result.brier)}; scored=${result.scored}/$judged judged; " +
                 "observations=${observed.size}; missing_confidence=${result.missingConfidence}; not_judged=${result.notJudged}; " +
-                "n_min=${capability.minimumScored}; sample=$sampleStatus")
-            if (details) result.bins.forEachIndexed { i, bin ->
-                val limits = "[${i / 5.0},${(i + 1) / 5.0}${if (i == 4) "]" else ")"}"
+                "n_min=${capability.minimumScored}; sample=$sampleStatus; ECE=${number(result.ece)}")
+            if (details) result.bins.forEach { bin ->
+                val limits = "[${bin.lower},${bin.upper}${if (bin.includesUpper) "]" else ")"}"
                 add("  $limits n=${bin.count}; mean=${number(bin.meanConfidence)}; observed=${number(bin.observedFrequency)}")
             }
         }
