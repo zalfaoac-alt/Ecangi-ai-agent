@@ -43,4 +43,18 @@ class AuditPaidCallsTest {
             assertTrue(ledger.snapshot().unknownCost)
         } finally { dir.deleteRecursively() }
     }
+    @Test fun damagedLedgerAfterReservationIsAStopNotACallOrRetrySignal() {
+        val dir = Files.createTempDirectory("eagle-audit-damaged").toFile()
+        try {
+            val file = dir.resolve("ledger")
+            val ledger = AuditSpendLedger(file)
+            val estimate = AuditRunPolicy.Estimate(mapOf("deepseek" to 20L), 1, "fixture")
+            val plan = listOf(AuditPaidCalls.Allowance("deepseek", 20))
+            val paid = AuditPaidCalls.open(ledger, plan, estimate, estimate)
+            file.writeText("corrupt")
+            val error = runCatching { paid.beforeDispatch("deepseek") }.exceptionOrNull()
+            assertTrue(error is SpendMeter.BudgetReached)
+            assertTrue(error is org.ecangi.agent.iaaa.ProviderFailure.Unavailable)
+        } finally { dir.deleteRecursively() }
+    }
 }

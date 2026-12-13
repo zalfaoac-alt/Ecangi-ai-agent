@@ -18,7 +18,7 @@ internal class AuditPaidCalls private constructor(
     class AllowanceUse internal constructor(internal val allowance: Allowance)
 
     @Synchronized fun beforeDispatch(provider: String): AllowanceUse {
-        if (closed || uncertain.isNotEmpty() || ledger.snapshot().unknownCost) reject(provider, "Audit provider cost is unsettled.")
+        if (closed || uncertain.isNotEmpty() || snapshot(ledger, provider).unknownCost) reject(provider, "Audit provider cost is unsettled.")
         val next = unspent.indexOfFirst { it.provider == provider }
         if (next == -1) reject(provider, "No paid call remains in the approved audit plan.")
         return AllowanceUse(unspent.removeAt(next)).also(unfinished::add)
@@ -59,11 +59,17 @@ internal class AuditPaidCalls private constructor(
             if (estimate?.attempts != fixedPlan.size || estimate.usdMicrosUpperBound != bounds)
                 reject("audit", "Audit plan no longer matches its estimate.")
             val reviewed = approved?.copy(usdMicrosUpperBound = approved.usdMicrosUpperBound.toMap())
-            if (AuditRunPolicy.liveStart(estimate.copy(usdMicrosUpperBound = bounds), reviewed, ledger.snapshot()) !=
+            if (AuditRunPolicy.liveStart(estimate.copy(usdMicrosUpperBound = bounds), reviewed, snapshot(ledger, "audit")) !=
                 AuditRunPolicy.Decision.ALLOWED) reject("audit", "Audit spending is not authorized or its cost cannot be verified.")
-            val ticket = ledger.reserve(bounds) ?: reject("audit", "Audit spending reservation is unavailable.")
+            val ticket = try { ledger.reserve(bounds) }
+                catch (_: java.io.IOException) { reject("audit", "Audit spending reservation is unavailable.") }
+            if (ticket == null) reject("audit", "Audit spending reservation is unavailable.")
             return AuditPaidCalls(ledger, ticket, fixedPlan)
         }
+
+        private fun snapshot(ledger: AuditSpendLedger, provider: String): AuditSpendLedger.Snapshot =
+            try { ledger.snapshot() }
+            catch (_: java.io.IOException) { reject(provider, "Audit spending ledger is unavailable.") }
 
         private fun reject(provider: String, reason: String): Nothing = throw SpendMeter.BudgetReached(provider, reason)
     }
