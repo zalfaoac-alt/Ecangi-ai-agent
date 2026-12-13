@@ -10,7 +10,8 @@ import org.ecangi.agent.iaaa.screen.ScreenTap
 import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import kotlin.coroutines.coroutineContext
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
-/** New internal protocol. Does not depend on legacy ChatTransport or swarm classes. */
+import org.ecangi.agent.iaaa.governance.ActionGate
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
 data class NativeToolCall(val id: String, val name: String, val arguments: String)
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
                      val reasoningContent: String? = null, val finishReason: String? = null)
@@ -45,7 +46,7 @@ class NativeToolOrchestrator(
     private val reviewer: (suspend (String, List<ToolExecutionRecord>) -> String?)? = null,
     private val preferOriginal: ((String, String, List<ToolExecutionRecord>) -> Boolean)? = null,
     private val allowModules: Boolean = true,
-    private val deviceClock: java.time.Clock? = null
+    private val deviceClock: java.time.Clock? = null, private val boundAuditId: String? = null
 ) {
     private val registered = tools.associateBy { it.definition.name }
     private fun activeModules(): ModuleRegistry? = if (allowModules) moduleRegistry ?: ModuleRegistry.activeOrNull() else null
@@ -262,7 +263,7 @@ class NativeToolOrchestrator(
     }
     private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy, journal: LiveExecutionJournal?): ToolExecutionRecord {
         val permission = permissionFor(call.name)
-        if (!SelfCheckBoundary.allowed(coroutineContext, call.name, permission))
+        if (!ActionGate.auditAllows(coroutineContext, boundAuditId, call.name, permission, ScreenPolicy.stopped.get()))
             return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
         val tool = activeTools()[call.name]
             ?: return ToolExecutionRecord(call.id, call.name, false, "UNKNOWN_TOOL")
@@ -283,6 +284,7 @@ class NativeToolOrchestrator(
         return try {
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
+            if (!ActionGate.auditAllows(coroutineContext, boundAuditId, call.name, permission, ScreenPolicy.stopped.get())) return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
             journal?.started(call.id, call.name, args); val output = tool.execute(args)
             ReturnedToolResult.record(call, output)
         } catch (e: CancellationException) {
@@ -293,7 +295,6 @@ class NativeToolOrchestrator(
         }
     }
 }
-/** Sent once when the model labels an answer "research" without having read any page in this request. */
 internal const val RESEARCH_WITHOUT_READING = "Your answer is marked research but nothing was read in this request: it requires research or a chat answer. " +
     "About his LAST message only: if it needs current facts, call web_search and read_web_page for THAT message now; " +
     "otherwise answer it in chat mode. Never research an earlier topic. Never mention this instruction to the owner."

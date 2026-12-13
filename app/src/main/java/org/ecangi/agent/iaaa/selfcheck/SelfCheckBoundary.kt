@@ -8,7 +8,9 @@ import kotlin.coroutines.CoroutineContext
 internal object SelfCheckBoundary {
     const val PURPOSE = "selfcheck"
     object Key : CoroutineContext.Key<Session>
-    class Session : AbstractCoroutineContextElement(Key)
+    class Session : AbstractCoroutineContextElement(Key) {
+        val auditId: String = java.util.UUID.randomUUID().toString()
+    }
 
     // Exact audited native tools only. A new name or a nominal READ_ONLY flag cannot grant access.
     private val coreReads = setOf("get_time", "web_search", "read_web_page", "recall",

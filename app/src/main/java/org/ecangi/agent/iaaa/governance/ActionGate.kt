@@ -74,6 +74,16 @@ object ActionGate {
         }
     }
 
+    /** The executor keeps its issued ID independently of coroutine context. */
+    internal fun auditAllows(context: kotlin.coroutines.CoroutineContext, boundAuditId: String?, tool: String,
+                             permission: org.ecangi.agent.iaaa.ToolPermission, stopped: Boolean): Boolean {
+        val purpose = org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
+        val actual = context[org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Key]?.auditId
+        if (boundAuditId != null && actual != boundAuditId) return false
+        if (actual != null && stopped) return false
+        return purpose.allowed(context, tool, permission)
+    }
+
     private val REFUSAL = Regex("\"code\":\"(?:PERMISSION_DENIED|STOPPED_BY_OWNER)\"")
     /** Pure: is this tool output a gate refusal? (the module audit records it as denied) */
     fun isRefusal(output: String): Boolean = REFUSAL.containsMatchIn(output)

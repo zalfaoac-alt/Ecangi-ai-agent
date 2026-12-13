@@ -50,4 +50,39 @@ class SelfCheckBoundaryTest {
         assertFalse(answer.toolResults.single().success)
         assertEquals("SELFCHECK_EFFECT_BLOCKED", answer.toolResults.single().output)
     }
+    @Test fun aBoundAuditExecutorNeverDowngradesToNormalAfterContextLoss() = runBlocking {
+        val session = SelfCheckBoundary.Session()
+        var effects = 0
+        val write = object : NativeTool {
+            override val definition = ToolDefinition("save_to_file", "", JSONObject())
+            override suspend fun execute(arguments: JSONObject): String {
+                effects++
+                return """{"success":true,"saved":true}"""
+            }
+        }
+        var rounds = 0
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+                if (++rounds == 1) ModelTurn(null, listOf(NativeToolCall("write", "save_to_file",
+                    """{"name":"fixture.txt","content":"synthetic value"}"""))) else ModelTurn("Finished.")
+        }
+        // The invocation has lost the audit context, but the executor retained the issuing session identity.
+        val executor = NativeToolOrchestrator(provider, listOf(write),
+            mapOf("save_to_file" to ToolPermission.READ_ONLY), allowModules = false, boundAuditId = session.auditId)
+        val result = executor.run("Self-check fixture")
+        assertEquals(0, effects)
+        assertFalse(result.toolResults.single().success)
+        assertEquals(SelfCheckBoundary.BLOCKED, result.toolResults.single().output)
+    }
+
+    @Test fun lostReplacedOrStoppedAuditCannotDispatchEvenAnAuthorizedRead() {
+        val session = SelfCheckBoundary.Session()
+        val gate = org.ecangi.agent.iaaa.governance.ActionGate
+        val read = ToolPermission.READ_ONLY
+        assertFalse(gate.auditAllows(kotlin.coroutines.EmptyCoroutineContext, session.auditId, "get_time", read, false))
+        assertFalse(gate.auditAllows(SelfCheckBoundary.Session(), session.auditId, "get_time", read, false))
+        assertFalse(gate.auditAllows(session, session.auditId, "get_time", read, true))
+        assertEquals(true, gate.auditAllows(session, session.auditId, "get_time", read, false))
+        assertEquals(true, gate.auditAllows(kotlin.coroutines.EmptyCoroutineContext, null, "save_to_file", read, false))
+    }
 }
