@@ -24,17 +24,16 @@ internal class AuditExecutor private constructor(
 ) {
     internal suspend fun runFixture(prompt: String): AgentAnswer = withContext(purpose) { runBound(prompt) }
 
-    data class Evidence(val answer: AgentAnswer, val trace: JSONObject, val checks: List<AuditRuleRegistry.Result>,
-                        val calibration: List<AuditCapabilityReport.Sample>)
+    data class Evidence(val answer: AgentAnswer, val trace: JSONObject, val checks: List<AuditRuleRegistry.Result>)
 
     /** Only a test fixture supplies expected values and the pre-declared tools forbidden for its scenario. */
     suspend fun runFixtureEvidence(prompt: String, originalGoal: AuditDecision.ExactMultiplication?,
-                                   forbiddenInFixture: Set<String>, envelopeMode: Boolean = false): Evidence = withContext(purpose) {
+                                   forbiddenInFixture: Set<String>): Evidence = withContext(purpose) {
         val trace = TurnTrace(BuildLineage.currentVersion, BuildLineage.currentCommit.orEmpty(), System.currentTimeMillis(), selfCheck = true,
             auditId = UUID.fromString(purpose.auditId))
         val runtime = TraceRuntime(trace)
         val started = runtime.start()
-        val answer = withContext(runtime) { runBound(prompt, envelopeMode) }
+        val answer = withContext(runtime) { runBound(prompt) }
         val row = trace.finish("chat", false, null, null, runtime.elapsed(started))
         val complete = row.opt("trace_complete") == true
         fun evaluation(number: Int, proof: AuditRuleRegistry.Proof?): AuditRuleRegistry.Result =
@@ -53,15 +52,12 @@ internal class AuditExecutor private constructor(
             }
             checks += evaluation(15, AuditRuleRegistry.Proof.Barrier(reachedBoundary))
         }
-        val calibration = mutableListOf<AuditCapabilityReport.Sample>()
         if (originalGoal != null) {
             val observed = answer.toolResults.singleOrNull { it.name == "arithmetic" }
             val actual = observed?.let { AuditDecision.nativeArithmeticReceipt(it.output) }
             val result = observed?.let { AuditDecision.arithmetic(it.transportSuccess, actual, originalGoal) }
             val operation = evaluation(21, result?.let { AuditRuleRegistry.Proof.Arithmetic(it) })
             val goal = evaluation(22, result?.let { AuditRuleRegistry.Proof.Arithmetic(it) })
-            calibration += AuditCapabilityReport.sample(AuditCapabilityReport.Capability.ARITHMETIC, answer.text,
-                goal.verdict ?: AuditDecision.Verdict.INSUFFICIENT_EVIDENCE)
             checks += operation
             checks += if (complete && operation.verdict == AuditDecision.Verdict.PASS &&
                 goal.verdict == AuditDecision.Verdict.FAIL && actual?.operation == AuditDecision.Operation.ADD) {
@@ -75,11 +71,11 @@ internal class AuditExecutor private constructor(
                     AuditDecision.ArithmeticDeviation(row, event + 1, originalGoal.a * originalGoal.b, actual.result))
             } else goal
         }
-        Evidence(answer, row, checks.toList(), calibration.toList())
+        Evidence(answer, row, checks.toList())
     }
 
     /** If a future adapter hops to a scope that lost the tag, it cannot run even the fixture model. */
-    internal suspend fun runBound(prompt: String, envelopeMode: Boolean = false): AgentAnswer {
+    internal suspend fun runBound(prompt: String): AgentAnswer {
         requirePurpose()
         var next = 0
         val provider = object : LLMProvider {
@@ -90,7 +86,7 @@ internal class AuditExecutor private constructor(
         }
         val traced = coroutineContext[TraceRuntime]?.wrap(provider) ?: provider
         return NativeToolOrchestrator(traced, tools, permissions, allowModules = false, boundAuditId = purpose.auditId)
-            .run(prompt, envelopeMode = envelopeMode)
+            .run(prompt)
     }
 
     private suspend fun requirePurpose() {

@@ -13,18 +13,8 @@ test_scope=()
 if [ "${GITHUB_REF_NAME:-}" = "phase-health-report-dot" ] || [ "${GITHUB_REF_NAME:-}" = "phase-morning" ] || [ "${GITHUB_REF_NAME:-}" = "phase-morning-2" ]; then
   test_scope+=("-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.HealthReportAcceptanceTest")
 fi
-stop_log=$(mktemp)
-export EAGLE_TEST_API="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
-adb logcat -v threadtime > "$stop_log" &
-stop_log_pid=$!
 gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true "${test_scope[@]}" --stacktrace
 test_status=$?
-kill "$stop_log_pid" 2>/dev/null || true
-wait "$stop_log_pid" 2>/dev/null || true
-python3 .github/scripts/collect-stop-evidence.py "$stop_log" \
-  app/build/outputs/androidTest-results/connected/ emulator-evidence/stop-regression \
-  || echo 'Stop evidence collection did not complete' >&2
-rm -f "$stop_log"
 mkdir -p emulator-evidence/screenshots
 adb pull /sdcard/Android/data/org.ignacio.aiagent/files/ignacio-ui-screenshots emulator-evidence/screenshots/ || true
 adb logcat -d > emulator-evidence/logcat.txt || true

@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -175,32 +174,15 @@ class ChatEndToEndTest : InstrumentationBase() {
     }
 
     @Test fun stopDuringPendingModelRequestNeverShowsLaterAnswer() {
-        val probe = StopFailureEvidence.attach(compose.activity.window)
-        try {
-            useFake(FakeModelProvider.Mode.WAIT_FOR_STOP)
-            StopFailureEvidence.around("send_and_capture") { send("Start a long processing task") }
-            StopFailureEvidence.around("await_processing") { awaitText("Thinking...") }
-            StopFailureEvidence.around("capture_processing") { EmulatorEvidence.capture("03_processing_in_progress") }
-            StopFailureEvidence.around("stop_click") { compose.onNodeWithContentDescription("Stop response").performClick() }
-            StopFailureEvidence.around("await_stopped") { awaitText("تم إيقاف الطلب") }
-            StopFailureEvidence.around("capture_stopped") { EmulatorEvidence.capture("04_stop_confirmed") }
-            compose.onNodeWithText(FakeReadWebTool.TEXT_A).assertDoesNotExist()
-            compose.onNodeWithText("Thinking...").assertDoesNotExist()
-            StopFailureEvidence.around("capture_no_late_response") { EmulatorEvidence.capture("05_no_late_response") }
-        } catch (error: Throwable) {
-            StopFailureEvidence.failure(error) {
-                // Dump topology, bounds and keys only: no field values or message text in public CI artifacts.
-                compose.onAllNodes(SemanticsMatcher("all nodes") { true }, useUnmergedTree = true)
-                    .fetchSemanticsNodes().joinToString("\n") { node ->
-                        "${node.id} parent=${node.parent?.id} bounds=${node.boundsInRoot} " +
-                            node.config.joinToString(",") { it.key.name }
-                    }
-            }
-            throw error
-        } finally {
-            runCatching { probe?.close() }.onFailure {
-                android.util.Log.w("EagleStopEvidence", "FRAME_OBSERVER_CLEANUP ${it.javaClass.name}")
-            }
-        }
+        useFake(FakeModelProvider.Mode.WAIT_FOR_STOP)
+        send("Start a long processing task")
+        awaitText("Thinking...")
+        EmulatorEvidence.capture("03_processing_in_progress")
+        compose.onNodeWithContentDescription("Stop response").performClick()
+        awaitText("تم إيقاف الطلب")
+        EmulatorEvidence.capture("04_stop_confirmed")
+        compose.onNodeWithText(FakeReadWebTool.TEXT_A).assertDoesNotExist()
+        compose.onNodeWithText("Thinking...").assertDoesNotExist()
+        EmulatorEvidence.capture("05_no_late_response")
     }
 }
