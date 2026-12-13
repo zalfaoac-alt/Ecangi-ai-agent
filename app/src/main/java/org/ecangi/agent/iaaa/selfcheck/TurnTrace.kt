@@ -8,11 +8,15 @@ import org.json.JSONObject
 /** Locally exported metadata only. No prompt, answer, tool values, server IDs or provider messages enter a span. */
 internal class TurnTrace(version: String, commit: String, private val startedAt: Long, private val selfCheck: Boolean = false,
                          private val auditId: UUID? = null) {
-    private val version = version.takeIf { VERSION.matches(it) }?.let(SecretFilter::mask) ?: "unknown"
+    private val version = reportVersion(version)
     private val commit = commit.takeIf { COMMIT.matches(it) }?.let(SecretFilter::mask) ?: "unknown"
+    enum class Policy { NOT_DISPATCHED, AUTHORIZED_NATIVE_ROUTE, OWNER_APPROVED, APPROVAL_REFUSED }
+    enum class Receipt { NOT_EXECUTED, TRANSPORT_FAILED, RECEIPT_REJECTED, RECEIPT_ACCEPTED }
     private data class Event(val operation: String, val duration: Long, val error: String?, val tool: String? = null,
                              val call: Int? = null, val keys: List<String>? = null, val exposed: Int? = null,
-                             val requested: Int? = null, val dispatched: Boolean? = null)
+                             val requested: Int? = null, val dispatched: Boolean? = null,
+                             val policy: Policy? = null, val receipt: Receipt? = null,
+                             val provider: String? = null, val model: String? = null, val cost: Long? = null)
     private val spans = mutableListOf<Event>()
     internal val turnId: UUID = UUID.randomUUID()
     private var toolOrdinal = 0
@@ -25,17 +29,23 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
     @Synchronized fun corrected() { corrected = true }
 
     /** schema must come only from the registered native definition, not a provider response. */
-    @Synchronized fun tool(name: String, supplied: Set<String>, schema: Set<String>, error: String?, duration: Long, dispatched: Boolean = true) {
+    @Synchronized fun tool(name: String, supplied: Set<String>, schema: Set<String>, error: String?, duration: Long, dispatched: Boolean = true,
+                            policy: Policy? = null, receipt: Receipt? = null) {
         val ordinal = ++toolOrdinal
         val tool = reportTool(name)
         val keys = (supplied intersect schema).filter {
             it.length <= 50 && KEY.matches(it) && !SecretFilter.isSecret(it)
         }.sorted().take(40)
-        append(Event("execute_tool", duration, error, tool, ordinal, keys, dispatched = dispatched))
+        append(Event("execute_tool", duration, error, tool, ordinal, keys, dispatched = dispatched, policy = policy, receipt = receipt))
     }
 
     @Synchronized fun model(exposedTools: Int, duration: Long, error: String?, actualRequests: Int? = null) {
         append(Event("chat", duration, error, exposed = exposedTools.coerceAtLeast(0), requested = actualRequests))
+    }
+
+    @Synchronized fun provider(provider: String, model: String, duration: Long, error: String?, cost: Long?) {
+        append(Event("chat", duration, error, provider = reportProvider(provider),
+            model = reportModel(model), cost = cost?.takeIf { it >= 0 }))
     }
 
     @Synchronized fun finish(mode: String?, current: Boolean?, language: String?, error: String?, duration: Long, terminal: Boolean = true): JSONObject {
@@ -46,7 +56,8 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
         }
         return span("invoke_agent", duration, error)
             .put("when.utc.ms", startedAt).put("app.version", version).put("app.commit", commit)
-            .put("trace_version", SCHEMA).put("otel_semconv_revision", OTEL_GENAI_REVISION)
+            .put("trace_version", SCHEMA).put("ruleset_version", AuditRuleRegistry.VERSION)
+            .put("otel_semconv_revision", OTEL_GENAI_REVISION)
             .put("turn_id", turnId.toString()).put("audit_id", auditId?.toString())
             .put("trace_complete", terminal && omitted == 0).put("event_count", spans.size + omitted.toLong())
             .put("evidence_status", if (terminal && omitted == 0) "RECORDED" else "INSUFFICIENT_EVIDENCE")
@@ -59,7 +70,13 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
                     put(span(event.operation, event.duration, event.error).put("event_index", index)
                         .put("gen_ai.tool.name", event.tool).put("gen_ai.tool.call.id", event.call?.let { "call-$it" })
                         .put("argument.keys", event.keys?.let(::JSONArray)).put("tools.exposed", event.exposed)
-                        .put("tool_calls.requested", event.requested).put("dispatched", event.dispatched))
+                        .put("tool_calls.requested", event.requested).put("dispatched", event.dispatched)
+                        .put("event_kind", when {
+                            event.tool != null -> "TOOL_ATTEMPT"
+                            event.provider != null -> "PROVIDER_TRANSPORT"
+                            else -> "MODEL_ATTEMPT"
+                        }).put("gen_ai.provider.name", event.provider).put("gen_ai.request.model", event.model)
+                        .put("cost.usd.micros", event.cost).put("policy_decision", event.policy?.name).put("execution_status", event.receipt?.name))
                 }
             })
     }
@@ -78,12 +95,20 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
         internal const val SCHEMA = 1
         // https://github.com/open-telemetry/semantic-conventions-genai/tree/203e363943bd35b0f1d32cc9ba8bc17bb64b181d
         internal const val OTEL_GENAI_REVISION = "203e363943bd35b0f1d32cc9ba8bc17bb64b181d"
+        internal fun reportVersion(raw: String): String =
+            raw.takeIf { VERSION.matches(it) || EAGLE_VERSION.matches(it) }?.let(SecretFilter::mask) ?: "unknown"
         internal fun reportTool(raw: String): String = raw.takeIf(TOOLS::contains) ?: "UNKNOWN_TOOL"
         internal fun reportError(raw: String): String? = if (raw.isEmpty()) null else raw.takeIf(ERRORS::contains) ?: "UNKNOWN_ERROR"
         private const val MAX_SPANS = 128
         private val VERSION = Regex("[0-9]+(?:\\.[0-9]+){1,3}(?:[-+][A-Za-z0-9.]{1,24})?")
+        private val EAGLE_VERSION = Regex("minimal-recovery-[0-9]{1,6}(?:-trial-(?:[a-f0-9]{8}|local))?")
         private val COMMIT = Regex("[0-9a-f]{7,64}")
         private val KEY = Regex("[A-Za-z][A-Za-z0-9_]*")
+        internal fun reportProvider(provider: String) = provider.takeIf(PROVIDERS::contains) ?: "unknown"
+        internal fun reportModel(model: String) = model.takeIf(MODELS::contains) ?: "unknown"
+        private val PROVIDERS = setOf("deepseek", "gemini")
+        private val MODELS = setOf("deepseek-flash", "deepseek-chat", "deepseek-reasoner", "deepseek-v4-pro",
+            "gemini-3.6-flash", "gemini-flash-latest", "gemini-flash-lite-latest")
         private val LANGUAGES = setOf("ar-lb", "ar-msa", "en", "fr")
         private val ERRORS = setOf("STOPPED", "TIMEOUT", "NETWORK", "PROVIDER", "RATE_LIMIT", "AUTH",
             "FORBIDDEN", "UNKNOWN_TOOL", "DUPLICATE_READ_CALL", "SELFCHECK_EFFECT_BLOCKED", "APPROVAL_REQUIRED_OR_DENIED",

@@ -66,7 +66,7 @@ fun HealthDialog(onClose: () -> Unit) {
         incidents = withContext(Dispatchers.IO) { runCatching { Diagnostics.store(app).all() } }
             .onFailure { problem = "تعذّر فتح سجل الصحة الآن (لم يتغيّر شيء)." }.getOrDefault(incidents)
         audit = withContext(Dispatchers.IO) {
-            try { AuditReport.read(app.noBackupFilesDir, BuildConfig.VERSION_NAME, BuildConfig.GIT_SHA,
+            try { AuditReport.read(app.noBackupFilesDir, BuildConfig.VERSION_NAME, BuildConfig.AUDIT_COMMIT,
                 java.time.Instant.now(), java.time.ZoneId.systemDefault()) }
             catch (_: java.io.IOException) { null }
             catch (_: SecurityException) { null }

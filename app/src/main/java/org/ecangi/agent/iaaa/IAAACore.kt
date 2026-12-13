@@ -259,7 +259,7 @@ class NativeToolOrchestrator(
         return record
     }
     private suspend fun observedApproval(call: NativeToolCall, args: JSONObject, journal: LiveExecutionJournal?): String? {
-        journal?.waitingApproval(call.id, call.name); return authorization.refusalCode(call, args)
+        journal?.waitingApproval(call.id, call.name); return TraceRuntime.approval(authorization.refusalCode(call, args))
     }
     private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy, journal: LiveExecutionJournal?, started: () -> Unit): ToolExecutionRecord {
         val permission = permissionFor(call.name)

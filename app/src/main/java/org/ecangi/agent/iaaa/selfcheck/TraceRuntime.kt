@@ -19,6 +19,19 @@ import org.json.JSONObject
 
 internal class TraceRuntime(val trace: TurnTrace, private val nanoTime: () -> Long = System::nanoTime) :
     AbstractCoroutineContextElement(Key) {
+    private class ToolAttempt : AbstractCoroutineContextElement(Key) {
+        companion object Key : CoroutineContext.Key<ToolAttempt>
+        var approval: TurnTrace.Policy? = null
+    }
+
+    class TransportEvidence internal constructor(private val runtime: TraceRuntime,
+                                                 private val provider: String, private val model: String) {
+        private val started = runtime.start()
+        fun finish(cost: Long?, error: String?) = runtime.trace.provider(provider, model, runtime.elapsed(started), error, cost)
+    }
+
+    fun transport(provider: String, model: String) = TransportEvidence(this, provider, model)
+
     companion object Key : CoroutineContext.Key<TraceRuntime> {
         suspend fun recordTurn(store: TurnTraceStore?, trace: TurnTrace, storageFailure: (String) -> Unit,
                                block: suspend () -> AgentAnswer): AgentAnswer {
@@ -40,7 +53,7 @@ internal class TraceRuntime(val trace: TurnTrace, private val nanoTime: () -> Lo
                 try {
                     withContext(NonCancellable + Dispatchers.IO) {
                         store.record(trace, envelope?.optString("mode"), envelope?.opt("current") as? Boolean,
-                            envelope?.optString("language"), code, elapsed, pending)
+                            envelope?.optString("language"), code, elapsed, pending, terminal = result != null || code != null)
                     }
                 } catch (_: IOException) { storageFailure("TRACE_FINISH_UNAVAILABLE") }
             }
@@ -48,9 +61,16 @@ internal class TraceRuntime(val trace: TurnTrace, private val nanoTime: () -> Lo
 
         suspend fun correction() { coroutineContext[Key]?.trace?.corrected() }
 
+        suspend fun approval(decision: String?): String? {
+            coroutineContext[ToolAttempt]?.approval =
+                if (decision == null) TurnTrace.Policy.OWNER_APPROVED else TurnTrace.Policy.APPROVAL_REFUSED
+            return decision
+        }
+
         suspend fun refused(call: NativeToolCall, code: String) {
             val runtime = coroutineContext[Key] ?: return
-            runtime.tool(call.name, call.arguments, null, code, runtime.start(), false)
+            runtime.tool(call.name, call.arguments, null, code, runtime.start(), false,
+                TurnTrace.Policy.NOT_DISPATCHED, TurnTrace.Receipt.NOT_EXECUTED)
         }
 
         suspend fun dispatch(call: NativeToolCall, schema: JSONObject?,
@@ -59,15 +79,26 @@ internal class TraceRuntime(val trace: TurnTrace, private val nanoTime: () -> Lo
             val start = runtime.start()
             var dispatched = false
             var code: String? = null
+            var receipt: ToolExecutionRecord? = null
+            val probe = ToolAttempt()
             try {
-                return dispatch { dispatched = true }.also { r ->
+                return withContext(probe) { dispatch { dispatched = true } }.also { r ->
+                    receipt = r
                     if (!r.success) code = if (dispatched) failureCode(r.output) else r.output
                 }
             } catch (e: Exception) {
                 code = errorType(e)
                 throw e
             } finally {
-                runtime.tool(call.name, call.arguments, schema, code, start, dispatched)
+                val policy = probe.approval ?: if (dispatched) TurnTrace.Policy.AUTHORIZED_NATIVE_ROUTE
+                    else TurnTrace.Policy.NOT_DISPATCHED
+                val status = when {
+                    !dispatched -> TurnTrace.Receipt.NOT_EXECUTED
+                    receipt?.transportSuccess != true -> TurnTrace.Receipt.TRANSPORT_FAILED
+                    receipt?.success != true -> TurnTrace.Receipt.RECEIPT_REJECTED
+                    else -> TurnTrace.Receipt.RECEIPT_ACCEPTED
+                }
+                runtime.tool(call.name, call.arguments, schema, code, start, dispatched, policy, status)
             }
         }
 
@@ -108,9 +139,10 @@ internal class TraceRuntime(val trace: TurnTrace, private val nanoTime: () -> Lo
         }
     }
 
-    fun tool(name: String, arguments: String, schema: JSONObject?, code: String?, start: Long, dispatched: Boolean) {
+    fun tool(name: String, arguments: String, schema: JSONObject?, code: String?, start: Long, dispatched: Boolean,
+             policy: TurnTrace.Policy, receipt: TurnTrace.Receipt) {
         val keys = try { JSONObject(arguments).keys().asSequence().toSet() } catch (_: JSONException) { emptySet() }
         trace.tool(name, keys, schema?.optJSONObject("properties")?.keys()?.asSequence()?.toSet().orEmpty(),
-            code, elapsed(start), dispatched)
+            code, elapsed(start), dispatched, policy, receipt)
     }
 }

@@ -84,7 +84,7 @@ internal class ComposioExecutionTool(
         var entry: JSONObject? = null
         return try {
             val client = runInterruptible(Dispatchers.IO) { clientSource() }
-            val review = runInterruptible(Dispatchers.IO) { client.review(slug) }
+            val review = runInterruptible(Dispatchers.IO) { client.review(slug, allowSessionChanges = auditSession == null) }
             app = review.toolkit
             if (review.tier == ComposioGate.Tier.HUMAN_ONLY) return refused("OWNER_MUST_COMPLETE")
             val strict = review.tier == ComposioGate.Tier.STRICT
@@ -113,18 +113,20 @@ internal class ComposioExecutionTool(
                     return@runInterruptible refused("BUDGET_REACHED")
                 if (stopped() || !turn.reserve(slug, args))
                     return@runInterruptible refused("STOPPED_OR_REPEAT")
-                audit = File(root, "composio-action-log/" + UUID.randomUUID() + ".json")
-                entry = JSONObject().put("when_utc", java.time.Instant.now().toString()).put("ordered_by", "owner")
-                    .put("app", review.toolkit).put("slug", slug).put("account", account)
-                    .put("arguments_sha256", ComposioKey.scope(argsText)).put("result", "OUTCOME_UNKNOWN")
-                SecureJson.write(checkNotNull(audit), checkNotNull(entry).toString())
+                if (auditSession == null) {
+                    audit = File(root, "composio-action-log/" + UUID.randomUUID() + ".json")
+                    entry = JSONObject().put("when_utc", java.time.Instant.now().toString()).put("ordered_by", "owner")
+                        .put("app", review.toolkit).put("slug", slug).put("account", account)
+                        .put("arguments_sha256", ComposioKey.scope(argsText)).put("result", "OUTCOME_UNKNOWN")
+                    SecureJson.write(checkNotNull(audit), checkNotNull(entry).toString())
+                }
                 ctx.ensureActive()
                 if (stopped()) return@runInterruptible refused("STOPPED")
                 val permit = paid?.beforeDispatch(SpendMeter.COMPOSIO)
                 var measured: Long? = null
                 val result = try {
                     dispatched = true
-                    client.execute(review, account, args).also { measured = chargeMicros(it.charge) }
+                    client.execute(review, account, args, allowSessionChanges = auditSession == null).also { measured = chargeMicros(it.charge) }
                 } catch (e: ComposioFailure) {
                     measured = chargeMicros(e.charge)
                     throw e
@@ -143,7 +145,7 @@ internal class ComposioExecutionTool(
                     if (data.toString().length <= limit) receipt.put("data", data)
                     else receipt.put("data_omitted", true)
                 }
-                SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", result.resultType)
+                if (auditSession == null) SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", result.resultType)
                     .put("instant_charge", result.charge).toString())
                 if (selected?.remember == true && review.tier.canRemember && result.charge == null)
                     runCatching { synchronized(GRANT_LOCK) {

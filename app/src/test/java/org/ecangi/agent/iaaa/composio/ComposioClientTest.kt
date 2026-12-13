@@ -331,4 +331,19 @@ class ComposioClientTest {
         assertEquals(1, f.body(4).getJSONObject("arguments").getInt("max_results"))
         assertEquals(1, f.calls.count { it.url.pathSegments.last() == "execute" })
     }
+    @Test fun auditConnectorCannotCreateOrReplaceTheOwnersSession() {
+        val absent = Fake()
+        failure(ComposioError.NOT_FOUND) { client(absent).review("GMAIL_FETCH_EMAILS", allowSessionChanges = false) }
+        assertTrue(absent.calls.isEmpty())
+
+        val f = Fake()
+        val saved = Sessions("trs_owner")
+        f.reply(200, """{"slug":"GMAIL_FETCH_EMAILS","version":"v1","toolkit":{"slug":"gmail"},"tags":["readOnlyHint"]}""")
+        f.reply(200, """{"slug":"gmail","enabled":true,"type":"native","toolkit_type":"api"}""")
+        f.reply(200, """{"items":[{"id":"ca_active","user_id":"owner","status":"ACTIVE","is_disabled":false,"toolkit":{"slug":"gmail"}}]}""")
+        f.reply(404, "{}")
+        failure(ComposioError.NOT_FOUND) { client(f, saved).review("GMAIL_FETCH_EMAILS", allowSessionChanges = false) }
+        assertEquals(listOf("GET", "GET", "GET", "GET"), f.calls.map { it.method })
+        assertEquals("trs_owner", saved.value)
+    }
 }

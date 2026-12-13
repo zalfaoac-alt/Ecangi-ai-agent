@@ -22,8 +22,17 @@ class SpendInterceptor(
         val audit = chain.request().tag(AuditPaidCalls::class.java)
         val permit = audit?.beforeDispatch(SpendMeter.DEEPSEEK)
         var actual: Long? = null
+        var wireError: String? = "NETWORK"
+        val trace = chain.request().tag(org.ecangi.agent.iaaa.selfcheck.TraceRuntime.TransportEvidence::class.java)
         try {
             val response = chain.proceed(chain.request())
+            wireError = when (response.code) {
+                in 200..299 -> null
+                401, 403 -> "AUTH"
+                429 -> "RATE_LIMIT"
+                in 500..599 -> "HTTP_5XX"
+                else -> "PROVIDER"
+            }
             if (response.isSuccessful) {
                 val body = runCatching { response.peekBody(8_000_000).string() }.getOrNull()
                 body?.let(::cost)?.let {
@@ -33,6 +42,7 @@ class SpendInterceptor(
             }
             return response
         } finally {
+            trace?.finish(actual, wireError)
             if (permit != null) audit.afterDispatch(permit, actual)
         }
     }

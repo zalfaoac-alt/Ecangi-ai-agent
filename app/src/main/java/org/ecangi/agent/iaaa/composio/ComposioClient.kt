@@ -127,7 +127,9 @@ internal class ComposioClient(
                 query.forEach { (name, value) -> addQueryParameter(name, value) }
             }.build())
 
-    @Synchronized fun review(slug: String): Reviewed {
+    @Synchronized fun review(slug: String, allowSessionChanges: Boolean = true): Reviewed {
+        val heldSession = sessions.read()?.takeIf(::id)
+        if (!allowSessionChanges && heldSession == null) throw ComposioFailure(ComposioError.NOT_FOUND)
         if (!id(slug) || slug.startsWith("COMPOSIO_", true)) throw ComposioFailure(ComposioError.NOT_FOUND)
         val tool = lookup("tools", slug, mapOf("include_pricing" to "true"))
         val toolkit = tool.optJSONObject("toolkit")?.optString("slug").orEmpty()
@@ -160,9 +162,9 @@ internal class ComposioClient(
         }
         if (choices.isEmpty() || choices.map { it.id }.distinct().size != choices.size)
             throw ComposioFailure(ComposioError.NOT_FOUND)
-        var session = sessions.read()?.takeIf(::id) ?: createSession()
+        var session = heldSession ?: createSession()
         val config = try { call(session, null, null) } catch (e: ComposioFailure) {
-            if (e.code != ComposioError.NOT_FOUND) throw e
+            if (e.code != ComposioError.NOT_FOUND || !allowSessionChanges) throw e
             sessions.write(null)
             session = createSession()
             call(session, null, null)
@@ -172,7 +174,7 @@ internal class ComposioClient(
         if (multi?.opt("enable") != true || multi.opt("require_explicit_selection") != true ||
             workbench?.opt("enable") != false || workbench.opt("tool_execution_enabled") != false ||
             workbench.opt("proxy_execution_enabled") != false) {
-            sessions.write(null)
+            if (allowSessionChanges) sessions.write(null)
             throw ComposioFailure(ComposioError.PROVIDER)
         }
         val action = tool.optString("human_description").ifBlank { tool.optString("name") }
@@ -184,12 +186,12 @@ internal class ComposioClient(
             ComposioGate.showsChargeWarning(tool, categories))
     }
 
-    @Synchronized fun execute(review: Reviewed, account: String, arguments: JSONObject): Execution {
+    @Synchronized fun execute(review: Reviewed, account: String, arguments: JSONObject, allowSessionChanges: Boolean = true): Execution {
         if (review.session != sessions.read() || review.accounts.none { it.id == account } ||
             review.tier == ComposioGate.Tier.HUMAN_ONLY) throw ComposioFailure(ComposioError.PROVIDER)
         val body = payload(review.slug, arguments).put("account", account)
         return try { parsedExecution(call(review.session, "execute", body)) } catch (e: ComposioFailure) {
-            if (e.code == ComposioError.NOT_FOUND) sessions.write(null)
+            if (e.code == ComposioError.NOT_FOUND && allowSessionChanges) sessions.write(null)
             throw e
         }
     }

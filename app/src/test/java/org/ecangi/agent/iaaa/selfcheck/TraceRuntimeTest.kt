@@ -49,15 +49,37 @@ class TraceRuntimeTest {
                 org.ecangi.agent.iaaa.ToolExecutionRecord(call.id, call.name, false, "FORBIDDEN")
             }
             TraceRuntime.dispatch(call, schema) { started ->
+                assertNull(TraceRuntime.approval(null))
                 started()
                 org.ecangi.agent.iaaa.ToolExecutionRecord(call.id, call.name, true, """{"success":true}""")
             }
         }
         val spans = trace.finish("chat", false, "en", null, 10).getJSONArray("spans")
         assertFalse(spans.getJSONObject(0).getBoolean("dispatched"))
+        assertEquals("NOT_DISPATCHED", spans.getJSONObject(0).getString("policy_decision"))
+        assertEquals("NOT_EXECUTED", spans.getJSONObject(0).getString("execution_status"))
         assertEquals("FORBIDDEN", spans.getJSONObject(0).getString("error.type"))
         assertTrue(spans.getJSONObject(1).getBoolean("dispatched"))
+        assertEquals("OWNER_APPROVED", spans.getJSONObject(1).getString("policy_decision"))
+        assertEquals("RECEIPT_ACCEPTED", spans.getJSONObject(1).getString("execution_status"))
         assertEquals(2, spans.getJSONObject(1).getJSONArray("argument.keys").length())
         assertFalse(spans.toString().contains("private"))
+    }
+    @Test fun providerTransportIsDistinctFromModelAndToolCallsAndUsesKnownMetadataOnly() {
+        val trace = TurnTrace("minimal-recovery-1", "abc1234", 100_000)
+        val scope = TraceRuntime(trace)
+        scope.transport("deepseek", "deepseek-flash").finish(13, null)
+        scope.transport("untrusted-provider", "password: fixture-secret").finish(null, "NETWORK")
+        trace.model(3, 5, null, 1)
+        val row = trace.finish("chat", true, "en", null, 8)
+        val spans = row.getJSONArray("spans")
+        assertEquals("minimal-recovery-1", row.getString("app.version"))
+        assertEquals("PROVIDER_TRANSPORT", spans.getJSONObject(0).getString("event_kind"))
+        assertEquals("deepseek-flash", spans.getJSONObject(0).getString("gen_ai.request.model"))
+        assertEquals(13, spans.getJSONObject(0).getInt("cost.usd.micros"))
+        assertEquals("unknown", spans.getJSONObject(1).getString("gen_ai.request.model"))
+        assertFalse(spans.toString().contains("fixture-secret"))
+        assertEquals("MODEL_ATTEMPT", spans.getJSONObject(2).getString("event_kind"))
+        assertEquals(1, spans.getJSONObject(2).getInt("tool_calls.requested"))
     }
 }

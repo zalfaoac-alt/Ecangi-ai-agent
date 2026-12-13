@@ -18,10 +18,10 @@ internal class TurnTraceStore(private val directory: File, private val now: () -
     }
 
     fun record(trace: TurnTrace, mode: String?, current: Boolean?, language: String?, error: String?, duration: Long,
-               pending: Pending? = null) = synchronized(LOCK) {
+               pending: Pending? = null, terminal: Boolean = true) = synchronized(LOCK) {
         val target = pending ?: Pending(now(), trace.turnId)
         require(target.turn == trace.turnId) { "Trace identity changed" }
-        write(target, trace.finish(mode, current, language, error, duration))
+        write(target, trace.finish(mode, current, language, error, duration, terminal))
         retained(now())
         Unit
     }

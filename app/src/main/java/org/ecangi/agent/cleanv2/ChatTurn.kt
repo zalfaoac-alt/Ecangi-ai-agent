@@ -79,7 +79,7 @@ object ChatTurn {
         ScreenPolicy.attach(context)
         val traceStore = if (kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null)
             TurnTraceStore(File(context.noBackupFilesDir, "turn-trace")) else null
-        val trace = TurnTrace(org.ecangi.agent.BuildConfig.VERSION_NAME, org.ecangi.agent.BuildConfig.GIT_SHA, System.currentTimeMillis())
+        val trace = TurnTrace(org.ecangi.agent.BuildConfig.VERSION_NAME, org.ecangi.agent.BuildConfig.AUDIT_COMMIT, System.currentTimeMillis())
         return TraceRuntime.recordTurn(traceStore, trace, { android.util.Log.w("EagleAudit", it) }) { ScreenPolicy.stoppable {
             val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(
                 ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty())

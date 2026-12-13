@@ -44,12 +44,27 @@ class GeminiVisionClient(
                 .header("x-goog-api-key", key)
                 .post(body.toRequestBody("application/json".toMediaType()))
                 .build()
-            return client.awaitCancellable(request) { it.code to it.body?.string().orEmpty() }
+            val trace = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.selfcheck.TraceRuntime]?.transport("gemini", model)
+            var code: String? = "NETWORK"
+            try {
+                return client.awaitCancellable(request) {
+                    code = when (it.code) {
+                        in 200..299 -> null
+                        401, 403 -> "AUTH"
+                        429 -> "RATE_LIMIT"
+                        in 500..599 -> "HTTP_5XX"
+                        else -> "PROVIDER"
+                    }
+                    it.code to it.body?.string().orEmpty()
+                }
+            } finally { trace?.finish(null, code) }
         }
     }
 
     /** Returns the raw successful response body. */
     suspend fun generate(body: String): String {
+        if (kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Key] != null)
+            throw org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached("gemini", "Gemini is not metered for Self-Audit.")
         val secret = key().trim()
         if (secret.isBlank()) throw GeminiKeyMissing()
         val start = preferred.coerceIn(0, models.lastIndex)

@@ -121,9 +121,12 @@ class DeepSeekNativeProvider(
                 override fun isOneShot() = true
                 override fun writeTo(sink: BufferedSink) = payload.writeTo(sink)
             }
+            val traceTransport = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.selfcheck.TraceRuntime]
+                ?.transport(SpendMeter.DEEPSEEK, model)
             val request = Request.Builder().url("https://api.deepseek.com/v1/chat/completions")
                 .header("Authorization", "Bearer $key")
                 .tag(AuditPaidCalls::class.java, paid)
+                .tag(org.ecangi.agent.iaaa.selfcheck.TraceRuntime.TransportEvidence::class.java, traceTransport)
                 .post(outbound)
                 .build()
             val transport = if (paid == null) client else client.newBuilder().retryOnConnectionFailure(false)

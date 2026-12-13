@@ -37,7 +37,7 @@ internal object AuditReport {
         }
         val executive = buildString {
             appendLine("Eagle Self-Audit · ${formatter.format(at)}")
-            appendLine("App ${safeVersion(build)} · commit ${safeCommit(commit)} · ruleset ${AuditRuleRegistry.VERSION}")
+            appendLine("App ${TurnTrace.reportVersion(build)} · commit ${safeCommit(commit)} · ruleset ${AuditRuleRegistry.VERSION}")
             appendLine("$state · incidents: ${rows.size}")
             for (v in AuditDecision.Verdict.entries) appendLine("${v.name}: ${judged[v] ?: 0}")
             val tested = checks.filter { it.verdict != null }.map { it.rule.number }.toSet()
@@ -63,29 +63,35 @@ internal object AuditReport {
                 val time = (row.opt("when.utc.ms") as? Number)?.toLong()?.let(Instant::ofEpochMilli)?.let(formatter::format) ?: "time unavailable"
                 val complete = row.opt("trace_complete") == true
                 val rowCommit = row.optString("app.commit").takeIf { it == commit }?.let(::safeCommit) ?: "other-or-unknown"
-                appendLine("Incident ${index + 1} · $time · ${safeVersion(row.optString("app.version"))}@$rowCommit")
+                appendLine("Incident ${index + 1} · $time · ${TurnTrace.reportVersion(row.optString("app.version"))}@$rowCommit")
                 appendLine("  Trace: ${if (complete) "RECORDED" else "INSUFFICIENT_EVIDENCE"} · ${TurnTrace.reportError(row.optString("error.type")) ?: "NO_TURN_ERROR_CODE"}")
                 appendLine("  Cause: INSUFFICIENT_EVIDENCE · replay: NOT_TESTED")
                 val spans = row.optJSONArray("spans")
                 for (i in 0 until (spans?.length() ?: 0)) {
                     val event = spans?.optJSONObject(i) ?: continue
                     val kind = when (event.opt("gen_ai.operation.name")) {
-                        "chat" -> "model request"
+                        "chat" -> if (event.opt("event_kind") == "PROVIDER_TRANSPORT")
+                            "transport ${TurnTrace.reportProvider(event.optString("gen_ai.provider.name"))}/" +
+                                TurnTrace.reportModel(event.optString("gen_ai.request.model")) else "model request"
                         "execute_tool" -> TurnTrace.reportTool(event.optString("gen_ai.tool.name"))
                         else -> "unknown event"
                     }
                     val error = TurnTrace.reportError(event.optString("error.type")) ?: "NO_ERROR_CODE"
                     val elapsed = (event.opt("duration.ms") as? Number)?.toLong()?.takeIf { it >= 0 }
+                    val observedCost = (event.opt("cost.usd.micros") as? Number)?.toLong()?.takeIf { it >= 0 }
                     val dispatch = event.opt("dispatched") as? Boolean
+                    val policy = TurnTrace.Policy.entries.firstOrNull { it.name == event.opt("policy_decision") }
+                    val status = TurnTrace.Receipt.entries.firstOrNull { it.name == event.opt("execution_status") }
                     appendLine("  ${i + 1}. $kind · $error · ${elapsed?.let { "$it ms" } ?: "timing unavailable"}" +
-                        (dispatch?.let { " · dispatched=$it" } ?: ""))
+                        (dispatch?.let { " · dispatched=$it" } ?: "") +
+                        (policy?.let { " · ${it.name}" } ?: "") + (status?.let { " · ${it.name}" } ?: "") +
+                        (observedCost?.let { " · cost=${usd(it)}" } ?: ""))
                 }
             }
         }
         return Export(SecretFilter.mask(executive), SecretFilter.mask(technical))
     }
 
-    private fun safeVersion(s: String): String = s.takeIf { Regex("[0-9]{1,4}(?:\\.[0-9]{1,4}){1,3}").matches(it) } ?: "unknown"
     private fun safeCommit(s: String): String = s.takeIf { Regex("[a-f0-9]{7,64}").matches(it) } ?: "unknown"
     private fun usd(micros: Long): String = "$" + String.format(Locale.US, "%.6f", micros / 1_000_000.0)
 }
