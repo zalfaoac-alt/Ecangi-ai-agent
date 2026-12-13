@@ -91,7 +91,7 @@ fun HealthDialog(onClose: () -> Unit) {
                         visible.failures.isEmpty() -> Text(stringResource(R.string.health_failure_empty))
                     }
                 }
-                items(visible.failures.orEmpty()) { group -> Text(visible.line(group), modifier = Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall) }
+                items(visible.failures.orEmpty()) { group -> Text(visible.line(group, stringResource(R.string.health_blocked_by_eagle)), modifier = Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall) }
             }
             val groups = HealthReport.openGroups(incidents, Diagnostics.build)
             if (groups.values.all { it.isEmpty() }) item { Text("لا حوادث مفتوحة.") }

@@ -22,8 +22,8 @@ internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?,
         }
     }
 
-    fun line(group: ToolFailureHistory.Group): String =
-        "${group.action.title} · ${group.code.name} · ${group.code.reason} · ${ToolFailureHistory.safeBuild(group.build)} · ${group.count}× · " +
+    fun line(group: ToolFailureHistory.Group, blockedLabel: String = "Blocked by Eagle"): String =
+        "${group.action.title} · ${if (group.code.blocked) "$blockedLabel · " else ""}${group.code.name} · ${group.code.reason} · ${ToolFailureHistory.safeBuild(group.build)} · ${group.count}× · " +
             "${Stamp.full(group.first)} to ${Stamp.full(group.last)}"
 
     fun spendLine(provider: Provider, status: SpendMeter.Status): String {
@@ -42,8 +42,8 @@ internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?,
     }
 
     fun markdown(): String = buildString {
-        appendLine("## Dispatched tool failures")
-        appendLine("Observed tool failures only; excludes refused, cancelled and unverified actions. Repeats are grouped in 10-minute windows.")
+        appendLine("## Tool failures and refusals")
+        appendLine("Eagle refusals and observed failures; owner refusals and cancellations are excluded. Repeats are grouped in 10-minute windows.")
         when {
             failures == null -> appendLine("- Failure history is unavailable.")
             failures.isEmpty() -> appendLine("- No failures recorded in the retained history.")
@@ -57,6 +57,7 @@ internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?,
     fun json(): JSONObject = JSONObject().put("tool_failure_history_available", failures != null)
         .put("tool_failure_groups", failures?.let { rows ->
             JSONArray(rows.map { JSONObject().put("action", it.action.title).put("code", it.code.name)
+                .put("status", if (it.code.blocked) "Blocked by Eagle" else if (it.code == ToolFailureHistory.Code.OUTCOME_UNKNOWN) "Outcome unknown" else "Failed")
                 .put("reason", it.code.reason).put("build", ToolFailureHistory.safeBuild(it.build)).put("count", it.count)
                 .put("first", Stamp.full(it.first)).put("last", Stamp.full(it.last)) })
         } ?: JSONObject.NULL)

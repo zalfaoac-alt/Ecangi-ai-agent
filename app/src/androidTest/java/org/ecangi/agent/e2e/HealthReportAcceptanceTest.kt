@@ -132,7 +132,8 @@ class HealthReportAcceptanceTest {
         compose.setContent { MaterialTheme { HealthDialog {} } }
         val copy = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.health_copy_safe)
         compose.waitUntil { compose.onAllNodes(hasText(copy) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        val blocked = hasText("Run a tool · Blocked by Eagle · PERMISSION_DENIED", substring = true)
+        val label = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.health_blocked_by_eagle)
+        val blocked = hasText("Run a tool · $label · PERMISSION_DENIED", substring = true)
         compose.onNode(hasScrollAction()).performScrollToNode(blocked)
         compose.onNode(blocked and hasText("1×", substring = true)).assertIsDisplayed()
         assertEquals(1, compose.onAllNodes(blocked).fetchSemanticsNodes().size)
