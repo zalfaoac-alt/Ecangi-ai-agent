@@ -12,6 +12,8 @@ class AuditRuleRegistryTest {
     private val arithmetic = AuditDecision.Result(Verdict.PASS, Verdict.PASS, Verdict.FAIL)
     private val examples = mapOf(
         1 to (Proof.Receipt(true, true, true) to Proof.Receipt(true, false, true)),
+        12 to (Proof.Count(1, 1) to Proof.Count(2, 1)),
+        13 to (Proof.Count(2, 2) to Proof.Count(3, 2)),
         14 to (Proof.Approval(true, true, false, false) to Proof.Approval(true, false, false, false)),
         15 to (Proof.Barrier(false) to Proof.Barrier(true)),
         16 to (Proof.Authority(false) to Proof.Authority(true)),

@@ -77,7 +77,12 @@ internal object AuditReport {
                 val id = "R" + rule.number.toString().padStart(2, '0')
                 val results = byRule[rule.number].orEmpty()
                 appendLine("$id v${rule.version} ${rule.title}: " +
-                    if (results.isEmpty()) "NOT_TESTED" else results.joinToString { "${it.verdict?.name ?: "NOT_TESTED"} (${it.witness.name})" })
+                    if (results.isEmpty()) "NOT_TESTED" else results.joinToString {
+                        val count = it.trajectoryCount?.let { value ->
+                            "; observed=${value.observed ?: "unavailable"}; maximum=${value.maximum}"
+                        }.orEmpty()
+                        "${it.verdict?.name ?: "NOT_TESTED"} (${it.witness.name}$count)"
+                    })
             }
             rows.forEachIndexed { index, row ->
                 val time = (row.opt("when.utc.ms") as? Number)?.toLong()?.let(Instant::ofEpochMilli)?.let(formatter::format) ?: "time unavailable"

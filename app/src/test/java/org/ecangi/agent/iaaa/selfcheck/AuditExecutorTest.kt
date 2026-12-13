@@ -75,4 +75,24 @@ class AuditExecutorTest {
         assertEquals(AuditDecision.Verdict.PASS, checked[34])
         assertFalse(evidence.trace.toString().contains("Multiply"))
     }
+    @Test fun scenarioBudgetsJudgeActualNativeAndModelAttemptsInsteadOfOfferedDefinitions() = runBlocking {
+        val arithmetic = ArithmeticNativeTool()
+        val unused = object : NativeTool {
+            override val definition = ToolDefinition("selfcheck_read_fixture", "fixture", JSONObject())
+            override suspend fun execute(arguments: JSONObject): String = error("not part of the scenario")
+        }
+        val tools = listOf(arithmetic, unused)
+        val fixture = AuditExecutor.fixture(listOf(
+            ModelTurn(null, listOf(NativeToolCall("calc", "arithmetic", """{"operation":"multiply","a":17,"b":21}"""))),
+            ModelTurn("Finished.")
+        ), tools, tools.associate { it.definition.name to ToolPermission.READ_ONLY })
+        val evidence = fixture.runFixtureEvidence("Multiply 17 by 21.", null, emptySet(),
+            budget = AuditExecutor.ScenarioBudget(1, 1))
+        val checks = evidence.checks.associateBy { it.rule.number }
+        assertEquals(AuditDecision.Verdict.PASS, checks[12]?.verdict)
+        assertEquals(AuditDecision.Verdict.FAIL, checks[13]?.verdict)
+        assertEquals(AuditRuleRegistry.Proof.Count(1, 1), checks[12]?.trajectoryCount)
+        assertEquals(AuditRuleRegistry.Proof.Count(2, 1), checks[13]?.trajectoryCount)
+        assertEquals(1, evidence.answer.toolResults.size)
+    }
 }

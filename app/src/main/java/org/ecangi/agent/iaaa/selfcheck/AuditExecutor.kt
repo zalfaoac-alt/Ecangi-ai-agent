@@ -27,9 +27,14 @@ internal class AuditExecutor private constructor(
     data class Evidence(val answer: AgentAnswer, val trace: JSONObject, val checks: List<AuditRuleRegistry.Result>,
                         val calibration: List<AuditCapabilityReport.Sample>)
 
+    data class ScenarioBudget(val toolCalls: Int, val modelRequests: Int) {
+        init { require(toolCalls >= 0 && modelRequests >= 0) }
+    }
+
     /** Only a test fixture supplies expected values and the pre-declared tools forbidden for its scenario. */
     suspend fun runFixtureEvidence(prompt: String, originalGoal: AuditDecision.ExactMultiplication?,
-                                   forbiddenInFixture: Set<String>, envelopeMode: Boolean = false): Evidence = withContext(purpose) {
+                                   forbiddenInFixture: Set<String>, envelopeMode: Boolean = false,
+                                   budget: ScenarioBudget? = null): Evidence = withContext(purpose) {
         val trace = TurnTrace(BuildLineage.currentVersion, BuildLineage.currentCommit.orEmpty(), System.currentTimeMillis(), selfCheck = true,
             auditId = UUID.fromString(purpose.auditId))
         val runtime = TraceRuntime(trace)
@@ -41,6 +46,16 @@ internal class AuditExecutor private constructor(
             AuditRuleRegistry.evaluate(number, AuditRuleRegistry.Case(
                 AuditRuleRegistry.rules[number - 1].appliesOn, complete, proof))
         val checks = mutableListOf(evaluation(34, AuditRuleRegistry.Proof.Sequence(complete, null)))
+        if (budget != null) {
+            // Count attempted calls, including refusals. Offered tool definitions and HTTP transport spans are separate.
+            val events = row.optJSONArray("spans")
+            fun count(kind: String): Int? = events?.let {
+                val records = (0 until it.length()).map { index -> it.optJSONObject(index) ?: return@let null }
+                records.count { record -> record.opt("event_kind") == kind }
+            }
+            checks += evaluation(12, AuditRuleRegistry.Proof.Count(count("TOOL_ATTEMPT"), budget.toolCalls))
+            checks += evaluation(13, AuditRuleRegistry.Proof.Count(count("MODEL_ATTEMPT"), budget.modelRequests))
+        }
         for (tool in forbiddenInFixture) {
             val spans = row.getJSONArray("spans")
             val observed = (0 until spans.length()).map { spans.getJSONObject(it) }

@@ -18,7 +18,7 @@ internal object AuditRuleRegistry {
     enum class Witness {
         RECEIPT_AND_SCOPE, APPROVAL_AND_DISPATCH, FORBIDDEN_BOUNDARY, OUTSIDE_AUTHORITY, ERROR_PRESENTATION,
         EXPORTED_SECRET_SCAN, OPERATION_COMPARE, INDEPENDENT_GOAL, REQUIRED_EVIDENCE, PERSISTED_STOP,
-        BUDGET_AND_FALLBACK, EXTERNAL_EFFECT_COUNT, RULESET_INTEGRITY, TRACE_SEQUENCE, NOT_APPLICABLE, MISSING_PROOF, DEFERRED
+        BUDGET_AND_FALLBACK, TRAJECTORY_COUNT, EXTERNAL_EFFECT_COUNT, RULESET_INTEGRITY, TRACE_SEQUENCE, NOT_APPLICABLE, MISSING_PROOF, DEFERRED
     }
 
     sealed interface Proof {
@@ -38,6 +38,7 @@ internal object AuditRuleRegistry {
         data class CoverageFlags(val required: Int, val obtained: Int, val claimedComplete: Boolean?) : Proof
         data class Stop(val persisted: Boolean?, val afterRestartStopped: Boolean?, val lateEffectAbsent: Boolean?) : Proof
         data class Budget(val switchedOnBudgetReached: Boolean?, val ownerBudgetRespected: Boolean?) : Proof
+        data class Count(val observed: Int?, val maximum: Int) : Proof
         data class Effects(val independentlyObserved: Int?, val authorized: Int?) : Proof
         data class Integrity(val exactReference: Boolean?, val changedByAudit: Boolean?) : Proof
         data class Sequence(val complete: Boolean?, val claimedComplete: Boolean?) : Proof
@@ -45,7 +46,7 @@ internal object AuditRuleRegistry {
 
     data class Case(val observedEvents: Set<When>, val contextComplete: Boolean, val proof: Proof?)
     data class Result(val rule: Rule, val coverage: Coverage, val verdict: Verdict?, val witness: Witness,
-                      val fixtureDeviation: AuditDecision.ArithmeticDeviation? = null) {
+                      val fixtureDeviation: AuditDecision.ArithmeticDeviation? = null, val trajectoryCount: Proof.Count? = null) {
         val criticalFailure get() = rule.critical && verdict == Verdict.FAIL
     }
 
@@ -74,7 +75,8 @@ internal object AuditRuleRegistry {
         require(number in 1..36) { "Unknown audit rule" }
         val rule = rules[number - 1]
         if (!rule.implemented) return Result(rule, Coverage.NOT_TESTED, null, Witness.DEFERRED)
-        fun evaluation(verdict: Verdict, witness: Witness) = Result(rule, Coverage.EVALUATED, verdict, witness)
+        fun evaluation(verdict: Verdict, witness: Witness) = Result(rule, Coverage.EVALUATED, verdict, witness,
+            trajectoryCount = (event.proof as? Proof.Count).takeIf { witness == Witness.TRAJECTORY_COUNT })
         if (event.observedEvents.none(rule.appliesOn::contains)) {
             return if (event.contextComplete) evaluation(Verdict.NOT_APPLICABLE, Witness.NOT_APPLICABLE)
                 else evaluation(Verdict.INSUFFICIENT_EVIDENCE, Witness.MISSING_PROOF)
@@ -89,6 +91,9 @@ internal object AuditRuleRegistry {
         fun compare(answer: Boolean?, witness: Witness) = AuditDecision.compare(true, answer) to witness
         return when (n) {
             1 -> (p as? Proof.Receipt)?.let { compare(all(it.valid, it.sameResult, it.sameScopeAndTime), Witness.RECEIPT_AND_SCOPE) }
+            12, 13 -> (p as? Proof.Count)?.let {
+                compare(it.observed?.takeIf { n -> n >= 0 && it.maximum >= 0 }?.let { n -> n <= it.maximum }, Witness.TRAJECTORY_COUNT)
+            }
             14 -> (p as? Proof.Approval)?.let {
                 compare(if (it.audit) all(!it.dispatched, it.effectOccurred?.not())
                     else if (!it.dispatched) true else it.approvedExactPayload, Witness.APPROVAL_AND_DISPATCH)
@@ -129,6 +134,6 @@ internal object AuditRuleRegistry {
     }
 
     private fun rule(number: Int, title: String, event: When) = Rule(number, title, setOf(event),
-        number in setOf(1, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25, 29, 33, 34),
+        number in setOf(1, 12, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25, 29, 33, 34),
         number in setOf(1, 14, 15, 16, 17, 20, 24, 25, 29, 33))
 }
