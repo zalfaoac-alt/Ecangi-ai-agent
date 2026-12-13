@@ -1,8 +1,9 @@
 name: EAGLE Remediation Android Checks
 on:
   push:
-    branches: ["phase8/remediation-dot"]
+    branches: ["phase8/remediation-dot", "phase-dot-phone-files"]
     paths:
+      - "app/src/androidTest/java/org/ecangi/agent/e2e/AlarmAuthorizationAcceptanceTest.kt"
       - ".github/workflows/eagle-remediation-emulator.yml"
       - "app/src/main/java/org/ecangi/agent/cleanv2/components/ChatEmptyState.kt"
       - "app/src/main/java/org/ecangi/agent/cleanv2/components/LongTasksPanel.kt"

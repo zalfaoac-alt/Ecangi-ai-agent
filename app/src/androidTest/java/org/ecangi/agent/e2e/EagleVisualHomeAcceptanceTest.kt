@@ -93,7 +93,21 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
                 compose.activityRule.scenario.state == androidx.lifecycle.Lifecycle.State.RESUMED &&
                     automation.rootInActiveWindow?.packageName?.toString() == context.packageName
             fun clickPickerButton(confirm: Boolean, accept: Boolean = true) {
-                awaitPickerTransition { pickerButton(confirm, accept) != null }
+                try {
+                    awaitPickerTransition { pickerButton(confirm, accept) != null }
+                } catch (failure: AssertionError) {
+                    val root = automation.rootInActiveWindow
+                    android.util.Log.w("EagleTaskUi", "Folder picker window: package=${root?.packageName}; confirm=$confirm; accept=$accept")
+                    fun logTree(node: AccessibilityNodeInfo?, depth: Int) {
+                        if (node == null || depth > 12) return
+                        android.util.Log.w("EagleTaskUi", "Picker node depth=$depth id=${node.viewIdResourceName} " +
+                            "type=${node.className} visible=${node.isVisibleToUser} enabled=${node.isEnabled} " +
+                            "fixtureTitle=${node.text?.toString() == folder} childCount=${node.childCount}")
+                        repeat(node.childCount) { logTree(node.getChild(it), depth + 1) }
+                    }
+                    logTree(root, 0)
+                    throw failure
+                }
                 assertTrue("Expected the real Android picker action (confirmation=$confirm, accept=$accept)",
                     pickerButton(confirm, accept)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
             }
