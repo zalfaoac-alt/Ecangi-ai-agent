@@ -159,6 +159,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
             .put("url", "https://data.example.org/account?token=secret")
         journal.indexedWebExtract("indexed-result", receipt.toString())
         val caption = context.getString(R.string.live_workspace_web_indexed)
+        compose.onNodeWithTag("eagle-live-workspace-details").assertIsDisplayed().performClick()
         awaitText(caption)
         compose.onNodeWithTag("eagle-live-web-host").assertIsDisplayed()
         compose.onNodeWithText("data.example.org").assertIsDisplayed()

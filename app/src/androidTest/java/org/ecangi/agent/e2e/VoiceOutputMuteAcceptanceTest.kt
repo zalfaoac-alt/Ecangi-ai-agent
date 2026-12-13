@@ -1,5 +1,6 @@
 package org.ecangi.agent.e2e
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -15,11 +16,15 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Tests the actual toolbar and Android TTS adapter's muted admission path, not acoustic performance. */
+/** Tests the actual drawer and Android TTS adapter's muted admission path, not acoustic performance. */
 @RunWith(AndroidJUnit4::class)
 class VoiceOutputMuteAcceptanceTest : InstrumentationBase() {
     @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
-    private fun muteControl() = compose.onNodeWithTag("eagle-output-mute")
+    private fun openMuteControl(): androidx.compose.ui.test.SemanticsNodeInteraction {
+        compose.onNodeWithTag("eagle-menu").assertIsDisplayed().performClick()
+        return compose.onNodeWithTag("drawer-voice").assertIsDisplayed()
+    }
+
 
     @Test fun muteIsSharedBySpeechOwnersAndSurvivesActivityRecreationWithoutReplaying() {
         lateinit var alternateOwner: TtsManager
@@ -31,8 +36,10 @@ class VoiceOutputMuteAcceptanceTest : InstrumentationBase() {
             originallyMuted = alternateOwner.outputMuted.value
         }
         try {
-            if (!originallyMuted) muteControl().assertIsOff().performClick()
-            muteControl().assertIsOn()
+            if (!originallyMuted) openMuteControl().assertIsOff().performClick()
+            openMuteControl().assertIsOn()
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             compose.runOnIdle {
                 assertTrue(alternateOwner.outputMuted.value)
                 alternateOwner.speak("A silent test utterance.", onStart = { started++ }) { completions += it }
@@ -41,8 +48,8 @@ class VoiceOutputMuteAcceptanceTest : InstrumentationBase() {
             }
             compose.activityRule.scenario.recreate()
             compose.waitForIdle()
-            muteControl().assertIsOn().performClick()
-            muteControl().assertIsOff()
+            openMuteControl().assertIsOn().performClick()
+            openMuteControl().assertIsOff()
             compose.runOnIdle {
                 assertFalse(alternateOwner.outputMuted.value)
                 assertEquals(0, started)

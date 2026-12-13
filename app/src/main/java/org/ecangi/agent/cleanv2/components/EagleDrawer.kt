@@ -39,6 +39,11 @@ import androidx.compose.ui.platform.LocalContext
 import org.ecangi.agent.iaaa.screen.FloatingButtons
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -87,12 +92,17 @@ internal fun EagleDrawerContent(
             Text("Eagle", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary)
             DrawerEntry.shown(inTemporaryChat).forEach { entry ->
+                val mute = entry == DrawerEntry.VOICE
+                val semantics = if (mute) Modifier.semantics {
+                    role = Role.Switch
+                    toggleableState = ToggleableState(voiceMuted)
+                } else Modifier
                 NavigationDrawerItem(
-                    label = { Text(stringResource(entry.label)) },
+                    label = { Text(stringResource(if (mute) R.string.eagle_mute_output else entry.label)) },
                     icon = { Icon(icon(entry, voiceMuted), contentDescription = null) },
-                    selected = entry == DrawerEntry.VOICE && !voiceMuted,
+                    selected = mute && voiceMuted,
                     onClick = { onEntry(entry) },
-                    modifier = Modifier.testTag(entry.tag)
+                    modifier = Modifier.testTag(entry.tag).then(semantics)
                 )
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
