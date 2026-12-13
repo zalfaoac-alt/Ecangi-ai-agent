@@ -3,13 +3,19 @@ package org.ecangi.agent.iaaa.cite
 import org.json.JSONArray
 import org.json.JSONObject
 
+enum class ClaimType(val wire: String) {
+    CURRENT_FACT("current_fact"), GENERAL_FACT("general_fact"), APP_DATA("app_data"),
+    ACTION_OUTCOME("action_outcome"), MEMORY_RECALL("memory_recall"), CALCULATION("calculation")
+}
+
 data class AnswerEnvelope(
     val mode: CitedAnswerVerifier.Mode,
     val answer: String,
-    val citations: List<CitedAnswerVerifier.Citation>
+    val citations: List<CitedAnswerVerifier.Citation>,
+    val confidence: Map<ClaimType, Double> = emptyMap()
 )
 
-/** Parses {"mode","answer","citations"}; a bare object or one ```json fence, nothing else. */
+/** Parses {"mode","answer","citations","confidence"}; a bare object or one ```json fence, nothing else. */
 object AnswerEnvelopeParser {
     sealed interface Parsed {
         data class Ok(val envelope: AnswerEnvelope) : Parsed
@@ -60,7 +66,18 @@ object AnswerEnvelopeParser {
                 quote = if (c.isNull("quote")) null else c.optString("quote")
             )
         }
-        return Parsed.Ok(AnswerEnvelope(mode, answer, citations))
+        return Parsed.Ok(AnswerEnvelope(mode, answer, citations, readConfidence(obj)))
+    }
+
+    /** Model confidence is an observation only; never a source, receipt, permission or verdict. */
+    internal fun readConfidence(envelope: JSONObject): Map<ClaimType, Double> {
+        val values = envelope.optJSONObject("confidence") ?: return emptyMap()
+        return buildMap {
+            for (type in ClaimType.entries) {
+                val number = (values.opt(type.wire) as? Number)?.toDouble() ?: continue
+                if (number.isFinite() && number in 0.0..1.0) put(type, number)
+            }
+        }
     }
 
     /** Missing/malformed is null, distinct from an explicit empty list. Legacy envelopes remain readable. */

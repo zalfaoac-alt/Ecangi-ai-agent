@@ -97,4 +97,11 @@ class ChatPromptsTest {
         assertTrue(prompt.contains("never retry composio_connect for the same toolkit in this turn"))
         assertTrue(prompt.contains("do not include sensitive data"))
     }
+    @Test fun confidenceIsRequestedAsMetadataNotAsConfirmationOrEvidence() {
+        val p = ChatPrompts.system("CAPS", "2026-12-13", "UTC")
+        for (claim in ClaimType.entries) assertTrue(p.contains(claim.wire))
+        assertTrue(p.contains("never substitutes for evidence, a tool receipt, or approval"))
+        assertTrue(ChatPrompts.formatRetry("bad_mode").contains("\"confidence\""))
+        assertTrue(ChatPrompts.truncatedRetry().contains("\"confidence\""))
+    }
 }

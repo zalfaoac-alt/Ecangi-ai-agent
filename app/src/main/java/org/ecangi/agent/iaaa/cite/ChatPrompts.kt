@@ -71,16 +71,17 @@ or
 - language is required: the language and register you wrote the answer in, chosen from his LATEST message (or the language he asked for): "ar-msa", "ar-lb", "arabizi", "en" or "fr".
 - current is required: true when a correct answer depends on facts that change over time — how a named product, app, site or device works now (its menus, settings, features), prices, laws, schedules, news, who holds a role; false for stable knowledge, his own data, or chat. Example: "how do I make a filter in Gmail?" is current=true and apps=[] (it asks how the product works, not about his mail): search the product's help pages; reading his own account does not answer it. When true, read a current page in THIS reply before answering.
 - claimed_actions is required: list the exact tool IDs of every action that you claim was performed in this reply. Use [] if there are none. This list is not evidence of success and never grants approval.
+- Add a confidence object to the base shape above, for example "confidence":{"current_fact":0.7}. For each claim type used, estimate the probability from 0 to 1 that the statements of that type are correct. Valid keys: current_fact, general_fact, app_data, action_outcome, memory_recall, calculation. Use {} when the answer makes none of those claims. Confidence is measured separately; it never substitutes for evidence, a tool receipt, or approval.
 - The answer field holds the Markdown text; never wrap the whole answer in a code block.
 - Never put URLs or page titles in the answer text; the app shows them from the citations.
 """.trim()
 
     fun formatRetry(reason: String): String =
         "Your last reply was not the required JSON object (reason: $reason). Return only the corrected " +
-            "JSON object {\"mode\",\"answer\",\"citations\",\"claimed_actions\"}, with no code fences and no other text. " +
+            "JSON object {\"mode\",\"answer\",\"citations\",\"claimed_actions\",\"confidence\"}, with no code fences and no other text. " +
             "Keep the same content and language; do not search again."
 
     fun truncatedRetry(): String =
         "Your last reply was cut off because it was too long. Return the same answer as one shorter JSON " +
-            "object {\"mode\",\"answer\",\"citations\",\"claimed_actions\"}: fewer sentences, fewer citations, complete quotes only."
+            "object {\"mode\",\"answer\",\"citations\",\"claimed_actions\",\"confidence\"}: fewer sentences, fewer citations, complete quotes only."
 }

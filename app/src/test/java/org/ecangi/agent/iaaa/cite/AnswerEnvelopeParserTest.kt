@@ -62,4 +62,23 @@ class AnswerEnvelopeParserTest {
         assertTrue(AnswerEnvelopeParser.looksLikeEnvelope("prefix \"answer\":\"Hi"))
         assertFalse(AnswerEnvelopeParser.looksLikeEnvelope("x".repeat(400) + "\"answer\""))
     }
+    @Test fun confidencePreservesTypedProbabilitiesAndDoesNotOfferAnApproval() {
+        val raw = """{"mode":"chat","answer":"Done.","citations":[],"claimed_actions":[],
+            "confidence":{"action_outcome":0.97,"calculation":1,"memory_recall":0,"owner_private_note":0.9}}"""
+        val e = ok(raw)
+        assertEquals(mapOf(ClaimType.ACTION_OUTCOME to 0.97, ClaimType.CALCULATION to 1.0,
+            ClaimType.MEMORY_RECALL to 0.0), e.confidence)
+        assertEquals("Done.", e.answer)
+        assertEquals(emptyList<String>(), AnswerEnvelopeParser.actionClaims(raw))
+    }
+
+    @Test fun confidenceIsOptionalAndRejectsCoercionAndOutOfRangePerClaim() {
+        val raw = """{"mode":"research","answer":"A [1].","citations":[{"n":1,"sourceId":"a","quote":"q"}],
+            "confidence":{"current_fact":"0.7","general_fact":1.1,"app_data":false,"calculation":0.4}}"""
+        val e = ok(raw)
+        assertEquals(mapOf(ClaimType.CALCULATION to 0.4), e.confidence)
+        assertEquals(CitedAnswerVerifier.Citation(1, "a", "q"), e.citations.single())
+        assertTrue(ok("""{"mode":"chat","answer":"Hello"}""").confidence.isEmpty())
+        assertTrue(ok("""{"mode":"chat","answer":"Hello","confidence":[1]}""").confidence.isEmpty())
+    }
 }
