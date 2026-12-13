@@ -19,12 +19,12 @@ internal interface ComposioSessionStore {
     fun read(): String?
     fun write(id: String?)
 }
-
 internal enum class ComposioError { AUTH, NOT_FOUND, RATE_LIMIT, PROVIDER, NETWORK }
 
 internal class ComposioFailure(val code: ComposioError, val retryAfterSeconds: Long? = null,
                                val charge: JSONObject? = null, val outcome: String? = null,
-                               val httpStatus: Int? = null, val diagnostic: String? = null) :
+                               val httpStatus: Int? = null, val diagnostic: String? = null,
+                               val timedOut: Boolean = false) :
     IOException("Composio: " + code.name)
 
 internal class ComposioClient(
@@ -184,16 +184,27 @@ internal class ComposioClient(
             ComposioGate.showsChargeWarning(tool, categories))
     }
 
-    @Synchronized fun execute(review: Reviewed, account: String, arguments: JSONObject): Execution {
+    @Synchronized fun execute(review: Reviewed, account: String, arguments: JSONObject,
+                              mayRetry: () -> Boolean = { true }): Execution {
         if (review.session != sessions.read() || review.accounts.none { it.id == account } ||
             review.tier == ComposioGate.Tier.HUMAN_ONLY) throw ComposioFailure(ComposioError.PROVIDER)
-        val body = payload(review.slug, arguments).put("account", account)
-        return try { parsedExecution(call(review.session, "execute", body)) } catch (e: ComposioFailure) {
+        val body = payload(review.slug, JSONObject(arguments.toString())).put("account", account)
+        val safeRead = review.toolkit == "gmail" && review.tier == ComposioGate.Tier.READ_ONLY &&
+            !review.showsChargeWarning &&
+            (review.slug == GmailReadSummary.SLUG || review.slug == GmailReadSummary.MESSAGE_SLUG)
+        fun attempt(): Execution = try {
+            parsedExecution(call(review.session, "execute", body))
+        } catch (e: ComposioFailure) {
             if (e.code == ComposioError.NOT_FOUND) sessions.write(null)
             throw e
         }
+        return try { attempt() } catch (first: ComposioFailure) {
+            if (!safeRead || first.charge != null ||
+                (!first.timedOut && first.httpStatus?.let { it in 500..599 } != true) ||
+                !mayRetry() || review.session != sessions.read()) throw first
+            attempt()
+        }
     }
-
     /** Legacy transport fixture. Runtime calls use the account-bound overload above. */
     @Synchronized fun execute(slug: String, arguments: JSONObject): Execution =
         parsedExecution(inSession("execute", payload(slug, arguments), repeatRead = false))
@@ -270,8 +281,10 @@ internal class ComposioClient(
             }
         } catch (e: ComposioFailure) {
             throw e
-        } catch (_: IOException) {
-            throw ComposioFailure(ComposioError.NETWORK)
+        } catch (e: IOException) {
+            // OkHttp call deadlines can be InterruptedIOException, including socket timeouts.
+            val timedOut = e is java.io.InterruptedIOException && !Thread.currentThread().isInterrupted
+            throw ComposioFailure(ComposioError.NETWORK, timedOut = timedOut)
         } catch (_: JSONException) {
             throw ComposioFailure(ComposioError.PROVIDER)
         }

@@ -113,7 +113,10 @@ internal class ComposioExecutionTool(
                 ctx.ensureActive()
                 if (stopped()) return@runInterruptible refused("STOPPED")
                 dispatched = true
-                val result = client.execute(review, account, args)
+                val result = client.execute(review, account, args) {
+                    ctx.ensureActive()
+                    !stopped() && clientSource() === client
+                }
                 result.charge?.let { c -> spend?.record(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO, java.time.Instant.now(),
                     org.ecangi.agent.iaaa.spend.SpendMeter.reportedMicros(c.optString("amount", ""), c.optString("currency", ""))) }
                 val receipt = JSONObject().put("slug", slug).put("toolkit", review.toolkit)

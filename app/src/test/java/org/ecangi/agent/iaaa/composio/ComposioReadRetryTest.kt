@@ -33,8 +33,8 @@ class ComposioReadRetryTest {
         val reviewed = ComposioClient.Reviewed("trs_fixture", GmailReadSummary.SLUG, "gmail", "Read email",
             ComposioGate.Tier.READ_ONLY, listOf(ComposioClient.Account("ca_fixture", "Test")), "v1", false)
 
-        fun read(review: ComposioClient.Reviewed = reviewed) =
-            client.execute(review, "ca_fixture", JSONObject().put("max_results", 3))
+        fun read(review: ComposioClient.Reviewed = reviewed, mayRetry: () -> Boolean = { true }) =
+            client.execute(review, "ca_fixture", JSONObject().put("max_results", 3), mayRetry)
     }
 
     @Test fun gmail503ThenSuccessReturnsRealReceiptAfterOneIdenticalRetry() {
@@ -61,6 +61,13 @@ class ComposioReadRetryTest {
         val failure = assertThrows(ComposioFailure::class.java) { write.read(review) }
         assertEquals(ComposioError.NETWORK, failure.code)
         assertEquals(1, write.requests.size)
+    }
+
+    @Test fun stopBetweenAttemptsPreventsAnySecondDispatch() {
+        val fixture = Fixture(503, 200)
+        val failure = assertThrows(ComposioFailure::class.java) { fixture.read { false } }
+        assertEquals(503, failure.httpStatus)
+        assertEquals(1, fixture.requests.size)
     }
 
     @Test fun successAndPermanentBadArgumentsNeverReplay() {
