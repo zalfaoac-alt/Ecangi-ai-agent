@@ -1,7 +1,7 @@
 name: Encrypted memory transfer
 on:
   push:
-    branches: ["codex/memory-transfer"]
+    branches: ["codex/memory-transfer", "phase-morning-2"]
   workflow_dispatch:
 permissions:
   contents: read

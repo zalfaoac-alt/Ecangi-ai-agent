@@ -9,7 +9,7 @@ df -h / ; adb shell df -h /data || true
 for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime" || true; done
 adb shell ime list -s || true
 test_scope=()
-if [ "${GITHUB_REF_NAME:-}" = "phase-health-report-dot" ] || [ "${GITHUB_REF_NAME:-}" = "phase-morning" ]; then
+if [ "${GITHUB_REF_NAME:-}" = "phase-health-report-dot" ] || [ "${GITHUB_REF_NAME:-}" = "phase-morning" ] || [ "${GITHUB_REF_NAME:-}" = "phase-morning-2" ]; then
   test_scope+=("-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.HealthReportAcceptanceTest")
 fi
 gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true "${test_scope[@]}" --stacktrace

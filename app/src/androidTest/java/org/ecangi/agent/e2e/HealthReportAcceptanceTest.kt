@@ -3,13 +3,13 @@ package org.ecangi.agent.e2e
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
-import android.view.inspector.WindowInspector
+import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
@@ -25,6 +25,7 @@ import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.governance.ActionGate
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.runBlocking
@@ -36,7 +37,7 @@ import org.junit.runner.RunWith
 /** Exact UI entry + real Android clipboard. The two tool failures are inert synthetic input; no service is called. */
 @RunWith(AndroidJUnit4::class)
 class HealthReportAcceptanceTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun displaysGroupedLocalFailureAndCopiesOnlySanitizedEvidence() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
@@ -65,23 +66,24 @@ class HealthReportAcceptanceTest {
             }
         }
         assertEquals(2, invocations)
-        compose.setContent { MaterialTheme { HealthDialog {} } }
         val copy = app.getString(R.string.health_copy_safe)
-        compose.waitUntil { compose.onAllNodes(hasText(copy) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Read a web page · TIMEOUT", substring = true))
-        compose.onNodeWithText("Read a web page · TIMEOUT", substring = true).assertIsDisplayed()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText(copy))
         val clipboard = requireNotNull(app.getSystemService(ClipboardManager::class.java))
         val control = "Eagle synthetic clipboard control"
         try {
-            // A semantic node may be visible before Android grants its process input focus.
+            // The clipboard control belongs to the foreground host. Establish it before opening the
+            // dialog, so the check cannot race the change from the host window to the dialog window.
             compose.waitUntil {
-                compose.runOnUiThread { WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() } }
+                compose.runOnUiThread { compose.activity.hasWindowFocus() }
             }
             compose.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText(control, control)) }
             compose.waitUntil {
                 compose.runOnUiThread { clipboard.primaryClip?.getItemAt(0)?.text?.toString() == control }
             }
+            compose.setContent { MaterialTheme { HealthDialog {} } }
+            compose.waitUntil { compose.onAllNodes(hasText(copy) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Read a web page · TIMEOUT", substring = true))
+            compose.onNodeWithText("Read a web page · TIMEOUT", substring = true).assertIsDisplayed()
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(copy))
             compose.onNodeWithText(copy).performTouchInput { click() }
             compose.onNodeWithText(app.getString(R.string.health_copy_done)).assertIsDisplayed()
             var copied: ClipData? = null
@@ -108,4 +110,34 @@ class HealthReportAcceptanceTest {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Read a web page · TIMEOUT", substring = true))
         EmulatorEvidence.capture("health-report-failure-group")
     }
+    @Test fun reportsAnUnclassifiedToolBlockedByTheRealGateExactlyOnce() {
+        val name = "unclassified_fixture"
+        val tool = ActionGate.guard(object : NativeTool {
+            override val definition = ToolDefinition(name, "Synthetic module operation", JSONObject())
+            override suspend fun execute(arguments: JSONObject): String = error("A refused tool must never run")
+        })
+        val provider = object : LLMProvider {
+            var first = true
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+                if (first) {
+                    first = false
+                    ModelTurn(null, listOf(NativeToolCall("unclassified-call", name, "{}")))
+                } else ModelTurn("The synthetic operation was refused.")
+        }
+        val receipt = runBlocking {
+            NativeToolOrchestrator(provider, listOf(tool), mapOf(name to ToolPermission.READ_ONLY), allowModules = false)
+                .run("Run the synthetic operation.").toolResults.single()
+        }
+        assertFalse(receipt.success)
+        assertTrue(ActionGate.isRefusal(receipt.output))
+        compose.setContent { MaterialTheme { HealthDialog {} } }
+        val copy = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.health_copy_safe)
+        compose.waitUntil { compose.onAllNodes(hasText(copy) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        val label = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.health_blocked_by_eagle)
+        val blocked = hasText("Run a tool · $label · PERMISSION_DENIED", substring = true)
+        compose.onNode(hasScrollAction()).performScrollToNode(blocked)
+        compose.onNode(blocked and hasText("1×", substring = true)).assertIsDisplayed()
+        assertEquals(1, compose.onAllNodes(blocked).fetchSemanticsNodes().size)
+    }
+
 }

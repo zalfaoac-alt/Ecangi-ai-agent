@@ -208,6 +208,7 @@ class NativeToolOrchestrator(
                         ToolExecutionRecord(call.id, call.name, false, "DUPLICATE_READ_CALL")
                     else -> executeOne(call, policy)
                 }
+                if (!rawRecord.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(call.name, rawRecord.output)
                 val record = if (ExecutionOutcomeGuard.isAction(call.name, permissionFor(call.name))) {
                     val arguments = runCatching { JSONObject(call.arguments) }.getOrNull()
                     rawRecord.copy(actionVerdict = ExecutionOutcomeGuard.verdict(rawRecord, arguments))
@@ -221,7 +222,10 @@ class NativeToolOrchestrator(
                 if (requireTool == null && envelopeMode && scope != EvidenceScope.SUPPLIED)
                     org.ecangi.agent.iaaa.research.DeepResearchEntry.onCall(record, call, provider, activeTools(), question,
                         maxTotalToolCalls - totalToolCalls) { request ->
-                        executeOne(request, policy).also { journal?.finished(it.id, it.name, it.transportSuccess, it.output); policy.observe(it.name, it) }
+                        executeOne(request, policy).also {
+                            if (!it.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(it.name, it.output)
+                            journal?.finished(it.id, it.name, it.transportSuccess, it.output); policy.observe(it.name, it)
+                        }
                     }?.let { deep -> observations += deep.toolResults; return deep.copy(modelRounds = deep.modelRounds + round) }
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.id)
                     .put("content", JSONObject().put("success", record.success)
@@ -276,12 +280,11 @@ class NativeToolOrchestrator(
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
             journal?.started(call.id, call.name, args); val output = tool.execute(args)
-            ReturnedToolResult.record(call, output).also { if (!it.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(call.name, output) }
+            ReturnedToolResult.record(call, output)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             val code = "TOOL_FAILED:${e.javaClass.simpleName}"
-            org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(call.name, code)
             ToolExecutionRecord(call.id, call.name, false, code)
         }
     }

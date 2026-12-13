@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** Local failure evidence for dispatched tools only. Never store tool arguments, receipt strings or user examples. */
+/** Local failure evidence for tool attempts, including Eagle policy refusals. Never store tool arguments, receipt strings or user examples. */
 internal class ToolFailureHistory(private val file: File) {
     data class Group(val action: Action, val code: Code, val build: String, val first: Long, val last: Long, val count: Int)
 
@@ -35,7 +35,7 @@ internal class ToolFailureHistory(private val file: File) {
         }
     }
 
-    enum class Code(val reason: String) {
+    enum class Code(val reason: String, val blocked: Boolean = false) {
         TIMEOUT("The tool did not respond in time."),
         NETWORK_UNAVAILABLE("The tool could not reach its service."),
         RATE_LIMIT("The service temporarily limited requests."),
@@ -50,16 +50,20 @@ internal class ToolFailureHistory(private val file: File) {
         STORAGE_ERROR("The tool could not read or write local data."),
         ALARM_REGISTRATION_FAILED("Android did not register the alarm."),
         WHATSAPP_NOT_INSTALLED("WhatsApp is not available on this phone."),
-        RECEIPT_INVALID("The tool did not return a valid result receipt."),
+        PERMISSION_DENIED("Eagle refused the tool under its authorization policy.", blocked = true),
+        UNKNOWN_TOOL("The requested tool is not registered.", blocked = true),
+        MODULE_DISABLED("The tool is no longer available from its module.", blocked = true),
+        RECEIPT_INVALID("Eagle could not accept the tool's result receipt.", blocked = true),
+        POLICY_REFUSAL("Eagle refused the request under an execution safeguard.", blocked = true),
+        OUTCOME_UNKNOWN("The tool may have acted, but its outcome was not established."),
         TOOL_FAILED("The dispatched tool reported a failure.");
 
         companion object {
-            private val excluded = setOf("FORBIDDEN", "PERMISSION_DENIED", "APPROVAL_REQUIRED_OR_DENIED",
-                "APPROVAL_REQUIRED", "APPROVAL_DENIED", "DENIED_BY_OWNER", "STOPPED_BY_OWNER", "CANCELLED",
-                "FINANCIAL_ACTIONS_DISABLED", "BUDGET_REACHED", "OUTSIDE_EVIDENCE_SCOPE", "UNKNOWN_TOOL",
-                "MODULE_DISABLED", "OUTCOME_UNKNOWN_NO_RETRY", "TAP_PREVIOUS_OUTCOME_UNVERIFIED",
-                "TAP_OUTCOME_UNVERIFIED", "APPROVAL_PREVIEW_TOO_LARGE", "DUPLICATE_READ_CALL",
-                "URL_NOT_FROM_SEARCH_OR_USER_DENIED", "NO_EXTERNAL_EXECUTION", "PENDING_OWNER_APPROVAL")
+            private val excluded = setOf("APPROVAL_DENIED", "DENIED_BY_OWNER", "STOPPED_BY_OWNER", "CANCELLED")
+            private val policy = setOf("FORBIDDEN", "APPROVAL_REQUIRED_OR_DENIED", "APPROVAL_REQUIRED",
+                "FINANCIAL_ACTIONS_DISABLED", "BUDGET_REACHED", "OUTSIDE_EVIDENCE_SCOPE", "APPROVAL_PREVIEW_TOO_LARGE",
+                "DUPLICATE_READ_CALL", "URL_NOT_FROM_SEARCH_OR_USER_DENIED", "NO_EXTERNAL_EXECUTION", "PENDING_OWNER_APPROVAL")
+            private val uncertain = setOf("OUTCOME_UNKNOWN_NO_RETRY", "TAP_PREVIOUS_OUTCOME_UNVERIFIED", "TAP_OUTCOME_UNVERIFIED")
 
             fun of(output: String): Code? {
                 val receipt = if (output.length <= 128_000) runCatching { JSONObject(output) }.getOrNull() else null
@@ -67,6 +71,14 @@ internal class ToolFailureHistory(private val file: File) {
                     ?: (receipt?.opt("failureReason") as? String) ?: (receipt?.opt("code") as? String)
                     ?: output.substringBefore(':').take(70)
                 if (explicit in excluded) return null
+                when (explicit) {
+                    "PERMISSION_DENIED" -> return PERMISSION_DENIED
+                    "UNKNOWN_TOOL" -> return UNKNOWN_TOOL
+                    "MODULE_DISABLED" -> return MODULE_DISABLED
+                    "RECEIPT_INVALID" -> return RECEIPT_INVALID
+                    in policy -> return POLICY_REFUSAL
+                    in uncertain -> return OUTCOME_UNKNOWN
+                }
                 val http = receipt?.opt("httpCode") as? Number
                 return when {
                     http?.toInt() == 429 -> RATE_LIMIT

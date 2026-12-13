@@ -3,8 +3,9 @@
     <string name="health_copy_done">نُسخ الملخص الآمن</string>
     <string name="health_local_spend">الإنفاق المسجّل لدى المزوّدين (ليس فاتورة)</string>
     <string name="health_spend_unavailable">إجماليات الاستخدام المحلي غير متاحة.</string>
-    <string name="health_tool_failures">إخفاقات الأدوات التي شُغّلت</string>
-    <string name="health_failure_coverage">الأخطاء المسجّلة في المحادثات والمهام. لا تُحسب حالات الرفض والإلغاء والنتائج غير المتحقّق منها كإخفاقات.</string>
+    <string name="health_tool_failures">إخفاقات الأدوات وحالات حجبها</string>
+    <string name="health_failure_coverage">يشمل ذلك الإجراءات التي حجبها إيغل. لا تُسجّل حالات الرفض والإيقاف والإلغاء الصادرة عن المالك.</string>
     <string name="health_failure_unavailable">سجلّ إخفاقات الأدوات غير متاح.</string>
     <string name="health_failure_empty">لم يُسجّل أي إخفاق في السجل المحفوظ.</string>
+    <string name="health_blocked_by_eagle">حجبه إيغل</string>
 </resources>

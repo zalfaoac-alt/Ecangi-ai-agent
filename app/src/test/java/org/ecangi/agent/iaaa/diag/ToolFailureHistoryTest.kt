@@ -27,15 +27,37 @@ class ToolFailureHistoryTest {
         assertEquals(600_999L, rows.last().last)
     }
 
-    @Test fun ignoresPolicyRefusalCancellationAndUnverifiedOutcome() {
+    @Test fun excludesOnlyExplicitOwnerRefusalsStopsAndCancellations() {
         val subject = ToolFailureHistory(position())
-        listOf("STOPPED_BY_OWNER", "APPROVAL_REQUIRED_OR_DENIED", "CANCELLED", "OUTCOME_UNKNOWN_NO_RETRY",
-            "TAP_OUTCOME_UNVERIFIED", "BUDGET_REACHED", "DENIED_BY_OWNER", "UNKNOWN_TOOL", "OUTSIDE_EVIDENCE_SCOPE")
+        listOf("STOPPED_BY_OWNER", "CANCELLED", "DENIED_BY_OWNER", "APPROVAL_DENIED")
             .forEach { code ->
                 subject.record("read_web_page", "$code: text", build, 100)
                 subject.record("open_app", """{"ok":false,"error":{"code":"$code","message":"Private reason"}}""", build, 300)
             }
         assertTrue(subject.all().isEmpty())
+    }
+
+    @Test fun recordsEachEagleRefusalWithItsCodeAndActionTitle() {
+        val subject = ToolFailureHistory(position())
+        val codes = listOf("PERMISSION_DENIED", "UNKNOWN_TOOL", "MODULE_DISABLED", "RECEIPT_INVALID")
+        codes.forEachIndexed { index, code ->
+            subject.record("open_app", """{"success":false,"error":{"code":"$code","message":"Sensitive detail"}}""",
+                build, 100L + index)
+        }
+        val rows = subject.all()
+        assertEquals(codes.reversed(), rows.map { it.code.name })
+        assertEquals(List(4) { 1 }, rows.map { it.count })
+        assertTrue(rows.all { it.action.title == "Open an app" })
+    }
+
+    @Test fun doesNotCallAnUncertainExternalEffectARefusal() {
+        val subject = ToolFailureHistory(position())
+        subject.record("open_app", "OUTCOME_UNKNOWN_NO_RETRY", build, 100)
+        subject.record("open_app", "FORBIDDEN", build, 200)
+        val rows = subject.all()
+        assertEquals(ToolFailureHistory.Code.OUTCOME_UNKNOWN, rows.last().code)
+        assertFalse(rows.last().code.blocked)
+        assertTrue(rows.first().code.blocked)
     }
 
     @Test fun keepsOnlyClosedLabelsAndCodesNeverRawFailurePayload() {
