@@ -1,16 +1,17 @@
-name: S2 Stop Compose controlled cohorts
+name: S2 Stop predecessor isolation
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   emulator-tests:
-    name: API 34 Stop cohort (${{ matrix.baseline }})
+    name: API 34 Stop predecessor (${{ matrix.process }})
     strategy:
       fail-fast: false
       matrix:
         api: [34]
-        baseline: [3397a17fc979655a113e79ac52e8cf7a27430c7d, e5f6d8db7f6841d6bbe9c345e629111dd0c47710]
+        baseline: [3397a17fc979655a113e79ac52e8cf7a27430c7d]
+        process: [shared, separate]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -72,17 +73,32 @@ jobs:
           runner=org.ignacio.aiagent.test/androidx.test.runner.AndroidJUnitRunner
           case_name='org.ecangi.agent.e2e.ChatEndToEndTest#stopDuringPendingModelRequestNeverShowsLaterAnswer'
           out=emulator-evidence/stop-cohort
-          adb shell pm clear "$target" | grep -q Success
+          predecessor='org.ecangi.agent.e2e.C6VaultRecoveryDeviceTest#corruptSqliteRowRefusesUpdateAndKeepsOtherRows'
+          process="${{ matrix.process }}"
           printf 'attempt\tverdict\tadb_exit\n' > "$out/results.tsv"
           failed=0
-          for n in $(seq -w 1 20); do
+          for n in 01 02 03 04 05 06; do
+            adb shell pm clear "$target" | grep -q Success
             adb logcat -c
             code=0
-            adb shell am instrument -w -r -e class "$case_name" "$runner" > "$out/$n.txt" 2>&1 || code=$?
+            if [ "$process" = shared ]; then
+              adb shell am instrument -w -r -e class "$predecessor,$case_name" "$runner" > "$out/$n.txt" 2>&1 || code=$?
+              expected=2
+            else
+              adb shell am instrument -w -r -e class "$predecessor" "$runner" > "$out/$n-predecessor.txt" 2>&1 || code=$?
+              if [ "$code" -ne 0 ] || ! grep -Eq '^OK \(1 test\)' "$out/$n-predecessor.txt"; then
+                printf '%s\t%s\t%s\n' "$n" PREDECESSOR_FAILED "$code" | tee -a "$out/results.tsv"
+                adb logcat -d > "$out/$n.logcat.txt"
+                failed=1
+                continue
+              fi
+              adb shell am instrument -w -r -e class "$case_name" "$runner" > "$out/$n.txt" 2>&1 || code=$?
+              expected=1
+            fi
             adb logcat -d > "$out/$n.logcat.txt"
             if grep -Fq 'performMeasureAndLayout called during measure layout' "$out/$n.txt"; then
               verdict=COMPOSE_REENTRY; failed=1
-            elif [ "$code" -eq 0 ] && grep -Eq '^OK \(1 test\)' "$out/$n.txt"; then
+            elif [ "$code" -eq 0 ] && grep -Eq "^OK \\($expected tests?\\)" "$out/$n.txt"; then
               verdict=PASS
             elif grep -Eq 'FAILURES!!!|INSTRUMENTATION_STATUS: stack=' "$out/$n.txt"; then
               verdict=OTHER_TEST_FAILURE; failed=1
@@ -109,7 +125,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: stop-cohort-${{ matrix.baseline }}
+          name: stop-predecessor-${{ matrix.process }}
           path: emulator-evidence/stop-cohort/
           if-no-files-found: error
           retention-days: 14
