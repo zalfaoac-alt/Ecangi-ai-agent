@@ -40,8 +40,18 @@ object EmulatorEvidence {
 }
 
 class ScreenshotOnFailure : TestWatcher() {
-    override fun starting(description: Description) { EmulatorEvidence.begin(description.methodName) }
+    private fun isStop(description: Description) = description.testClass == ChatEndToEndTest::class.java &&
+        description.methodName == StopFailureEvidence.TEST
+
+    override fun starting(description: Description) {
+        EmulatorEvidence.begin(description.methodName)
+        if (isStop(description)) StopFailureEvidence.begin()
+    }
     override fun failed(e: Throwable, description: Description) {
+        if (isStop(description)) StopFailureEvidence.failure(e)
         runCatching { EmulatorEvidence.capture("99_failure") }
+    }
+    override fun finished(description: Description) {
+        if (isStop(description)) StopFailureEvidence.finish()
     }
 }

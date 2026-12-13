@@ -1,0 +1,40 @@
+package org.ecangi.agent.iaaa.selfcheck
+
+import org.ecangi.agent.iaaa.ArithmeticNativeTool
+import org.ecangi.agent.iaaa.ModelTurn
+import org.ecangi.agent.iaaa.NativeToolCall
+import org.ecangi.agent.iaaa.ToolPermission
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
+
+class AuditCapabilityReportTest {
+    @Test fun actualFixtureGoalOverridesConfidentButWrongArithmetic() = runBlocking {
+        val tool = ArithmeticNativeTool()
+        val script = listOf(ModelTurn(null, listOf(NativeToolCall("calc", "arithmetic",
+            """{"operation":"add","a":17,"b":21}"""))), ModelTurn(
+            """{"mode":"chat","answer":"fixture private marker","citations":[],"confidence":{"calculation":0.9,"action_outcome":0.1}}"""))
+        val engine = AuditExecutor.fixture(script, listOf(tool), mapOf("arithmetic" to ToolPermission.READ_ONLY))
+        val goal = AuditDecision.ExactMultiplication(17.toBigInteger(), 21.toBigInteger())
+        val evidence = engine.runFixtureEvidence("Multiply 17 by 21.", goal, emptySet())
+        val report = AuditReport.fixture(evidence, null, Instant.EPOCH, ZoneId.of("UTC"))
+        for (text in listOf(report.executive, report.technical)) {
+            assertTrue(text, text.contains("arithmetic: Brier=0.810000; scored=1/1 judged; observations=1"))
+            assertTrue(text, text.contains("FAIL: 1"))
+            assertFalse(text.contains("fixture private marker"))
+        }
+        assertTrue(report.technical, report.technical.contains("[0.8,1.0] n=1; mean=0.900000; observed=0.000000"))
+    }
+
+    @Test fun missingForecastAndUnjudgedClaimHaveSeparateDenominators() {
+        val arithmetic = AuditCapabilityReport.Capability.ARITHMETIC
+        val noOracle = AuditCapabilityReport.sample(arithmetic,
+            """{"mode":"chat","answer":"yes","confidence":{"calculation":1}}""", AuditDecision.Verdict.INSUFFICIENT_EVIDENCE)
+        val noForecast = AuditCapabilityReport.sample(arithmetic, "No envelope.", AuditDecision.Verdict.PASS)
+        val lines = AuditCapabilityReport.lines(listOf(noOracle, noForecast), false).joinToString("\n")
+        assertTrue(lines, lines.contains("Brier=INSUFFICIENT_EVIDENCE; scored=0/1 judged; observations=2; missing_confidence=1; not_judged=1"))
+        assertTrue(AuditCapabilityReport.lines(emptyList(), false).contains("arithmetic: NOT_TESTED"))
+    }
+}

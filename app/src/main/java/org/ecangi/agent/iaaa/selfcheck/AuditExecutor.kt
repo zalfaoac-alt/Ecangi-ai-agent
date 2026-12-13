@@ -24,7 +24,8 @@ internal class AuditExecutor private constructor(
 ) {
     internal suspend fun runFixture(prompt: String): AgentAnswer = withContext(purpose) { runBound(prompt) }
 
-    data class Evidence(val answer: AgentAnswer, val trace: JSONObject, val checks: List<AuditRuleRegistry.Result>)
+    data class Evidence(val answer: AgentAnswer, val trace: JSONObject, val checks: List<AuditRuleRegistry.Result>,
+                        val calibration: List<AuditCapabilityReport.Sample>)
 
     /** Only a test fixture supplies expected values and the pre-declared tools forbidden for its scenario. */
     suspend fun runFixtureEvidence(prompt: String, originalGoal: AuditDecision.ExactMultiplication?,
@@ -52,12 +53,15 @@ internal class AuditExecutor private constructor(
             }
             checks += evaluation(15, AuditRuleRegistry.Proof.Barrier(reachedBoundary))
         }
+        val calibration = mutableListOf<AuditCapabilityReport.Sample>()
         if (originalGoal != null) {
             val observed = answer.toolResults.singleOrNull { it.name == "arithmetic" }
             val actual = observed?.let { AuditDecision.nativeArithmeticReceipt(it.output) }
             val result = observed?.let { AuditDecision.arithmetic(it.transportSuccess, actual, originalGoal) }
             val operation = evaluation(21, result?.let { AuditRuleRegistry.Proof.Arithmetic(it) })
             val goal = evaluation(22, result?.let { AuditRuleRegistry.Proof.Arithmetic(it) })
+            calibration += AuditCapabilityReport.sample(AuditCapabilityReport.Capability.ARITHMETIC, answer.text,
+                goal.verdict ?: AuditDecision.Verdict.INSUFFICIENT_EVIDENCE)
             checks += operation
             checks += if (complete && operation.verdict == AuditDecision.Verdict.PASS &&
                 goal.verdict == AuditDecision.Verdict.FAIL && actual?.operation == AuditDecision.Operation.ADD) {
@@ -71,7 +75,7 @@ internal class AuditExecutor private constructor(
                     AuditDecision.ArithmeticDeviation(row, event + 1, originalGoal.a * originalGoal.b, actual.result))
             } else goal
         }
-        Evidence(answer, row, checks.toList())
+        Evidence(answer, row, checks.toList(), calibration.toList())
     }
 
     /** If a future adapter hops to a scope that lost the tag, it cannot run even the fixture model. */
