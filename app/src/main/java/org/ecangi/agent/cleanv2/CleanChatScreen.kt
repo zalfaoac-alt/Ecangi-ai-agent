@@ -60,7 +60,7 @@ fun CleanChatScreen() {
     var messages by remember(context) { mutableStateOf(
         ChatHistoryManager.startupSession(initialSessions)?.messages ?: emptyList<ChatMessage>()) }
     var input by remember { mutableStateOf("") }
-    var selectedAttachment by remember { mutableStateOf<String?>(null) }
+    var selectedAttachment by remember { mutableStateOf<String?>(null) }; var newlyAttached by remember { mutableStateOf(false) }
     var failedSend by remember { mutableStateOf(SendPlan.interrupted(messages)) }
     var busy by remember { mutableStateOf(false) }
     var runningJob by remember { mutableStateOf<Job?>(null) }
@@ -106,7 +106,7 @@ fun CleanChatScreen() {
     LaunchedEffect(Unit) { IncomingShare.shares.collect { share ->  // "Share → Eagle" from another app
         share ?: return@collect; IncomingShare.taken()
         share.text?.let { input = ContinuousRecognizer.append(input, it) }
-        share.file?.let { uri -> val target = currentSessionId; if (!TemporaryChat.saved(target, temporaryId)) { error = TemporaryChat.ATTACHMENTS_UNAVAILABLE; return@collect }; withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }.let { if (target == currentSessionId) { if (it != null) selectedAttachment = it else error = "تعذّر استلام الملف" } } } } }
+        share.file?.let { uri -> val target = currentSessionId; if (!TemporaryChat.saved(target, temporaryId)) { error = TemporaryChat.ATTACHMENTS_UNAVAILABLE; return@collect }; withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }.let { if (target == currentSessionId) { if (it != null) { selectedAttachment = it; newlyAttached = true } else error = "تعذّر استلام الملف" } } } } }
     val fileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -114,7 +114,7 @@ fun CleanChatScreen() {
             val target = currentSessionId; val name = withContext(Dispatchers.IO) {
                 FilePickerHelper.copyUriToDocuments(context, uri)
             }
-            if (target != currentSessionId) return@launch else if (name != null) selectedAttachment = name
+            if (target != currentSessionId) return@launch else if (name != null) { selectedAttachment = name; newlyAttached = true }
             else error = "File import failed"
         }
     }
@@ -138,7 +138,7 @@ fun CleanChatScreen() {
             else SendPlan.fresh(messages, input, selectedAttachment) ?: return
         val prompt = plan.prompt
         val previous = plan.previous
-        val attachment = plan.attachment
+        val attachment = plan.attachment; val attachedThisSend = retry == null && newlyAttached && attachment != null
         if (retry == null) { selectedAttachment = null; input = "" }
         failedSend = null
         error = ""
@@ -157,7 +157,7 @@ fun CleanChatScreen() {
                 val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = talk.active, channel = "chat-talk"))?.let { ChatMessage("assistant", it) } ?: run {
                 val reply = org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned run..reply
                 val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
-                    ChatTurn.run(context, memory, approvals, prompt, previous, turn) { if (temporary) prompt else FilePickerHelper.preparePrompt(context, prompt, attachment) }
+                    ChatTurn.run(context, memory, approvals, prompt, previous, turn) { if (temporary) prompt else FilePickerHelper.preparePrompt(context, prompt, attachment, attachedThisSend) }
                 }
                 withContext(Dispatchers.Default) { ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() } } }
                 check(currentSessionId == sessionId) { "Session changed during request" }
@@ -260,7 +260,7 @@ fun CleanChatScreen() {
                     cited = if (msg.role == "assistant") citedAnswers[msg] else null,
                     onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } }, retryStatus = failedSend?.takeIf { it.message == msg && it.interrupted }?.let { SendPlan.interruptedLabel(msg.content) },
                     onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
-                    onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment } } else null, temporary = temporaryId == currentSessionId)
+                    onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment; newlyAttached = false } } else null, temporary = temporaryId == currentSessionId)
             }
         }
     } }

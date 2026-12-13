@@ -33,6 +33,7 @@ internal fun approvalTitle(tool: String): String = when (tool) {
     "web_search" -> "الموافقة على إرسال عبارة البحث؟ / Approve sending this search query?"
     "read_web_page" -> "Approve opening this page?"
     org.ecangi.agent.iaaa.photos.PhotoVisionApproval.TOOL -> "الموافقة على إرسال الصور إلى Gemini؟ / Approve sharing photos with Gemini?"
+    org.ecangi.agent.iaaa.tools.PdfVisionConsent.TOOL -> "هل توافق على إرسال الصفحات الممسوحة؟ / Send scanned pages for OCR?"
     "create_document" -> "الموافقة على إنشاء المستند؟"
     else -> "Approve saving a file?"
 }
@@ -45,6 +46,7 @@ internal fun approvalExplanation(tool: String): String = when (tool) {
     "web_search" -> "اطّلع Eagle على بيانات خاصة في هذا الطلب. راجع العبارة التي ستُرسَل إلى خدمة البحث. / Eagle read private material in this request. Review the query that would leave your phone."
     "read_web_page" -> "This address was not written by you and did not come from a search result. " +
         "Opening it could send information to that site. Address:"
+    org.ecangi.agent.iaaa.tools.PdfVisionConsent.TOOL -> "ستُرسل الصفحات الممسوحة من هذا الملف للتحليل. اسم الملف وعدد صفحاته: / Scanned pages of this file will be sent for OCR. File name and total pages:"
     "create_document" -> "رح ينحفظ هذا المحتوى كمستند على تلفونك:"
     org.ecangi.agent.iaaa.photos.PhotoVisionApproval.TOOL -> "ستُرسَل الصور المذكورة والسؤال إلى Google للتحليل. اختر الرفض إذا لم توافق. / The listed photos and question will be sent to Google for analysis."
     else -> "This text will be saved as a file:"

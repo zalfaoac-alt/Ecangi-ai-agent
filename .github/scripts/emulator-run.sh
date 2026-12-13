@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -u
+bash .github/scripts/reset-emulator-launcher.sh || exit 1
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 df -h / ; adb shell df -h /data || true
 # Root cause of the intermittent UI timeouts and the Compose detach crash on the emulator: the soft-keyboard (IME)

@@ -14,6 +14,7 @@ import org.ecangi.agent.iaaa.apps.ApprovalPreview
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.ToolAuthorization
 import org.ecangi.agent.iaaa.photos.PhotoVisionApproval
+import org.ecangi.agent.iaaa.tools.PdfVisionConsent
 import org.json.JSONObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +39,7 @@ open class SessionToolApproval(
     private val describeForget: suspend (JSONObject) -> String = { "" }
 ) : ToolAuthorization {
     companion object {
-        val APPROVABLE = setOf("save_to_file", "forget", "remember", "read_web_page", "web_search", PhotoVisionApproval.TOOL)
+        val APPROVABLE = setOf("save_to_file", "forget", "remember", "read_web_page", "web_search", PhotoVisionApproval.TOOL, PdfVisionConsent.TOOL)
         const val PREVIEW_LIMIT = 20_000
 
         fun clip(text: String): String =
@@ -54,6 +55,8 @@ open class SessionToolApproval(
                     clip(arguments.optString("content")))
                 "remember" -> PendingToolApproval(call.id, call.name, arguments.optString("key"),
                     clip(arguments.optString("value")))
+                PdfVisionConsent.TOOL -> PendingToolApproval(call.id, call.name, PdfVisionConsent.SERVICE,
+                    arguments.getString("file") + "\n" + arguments.getInt("page_count").toString())
                 PhotoVisionApproval.TOOL -> PendingToolApproval(call.id, call.name, PhotoVisionApproval.DESTINATION,
                     "إرسال صور خاصة للتحليل / Upload private photos for analysis\n" +
                         arguments.getJSONArray("photos").toString(2) + "\n\n" + arguments.getString("prompt") +

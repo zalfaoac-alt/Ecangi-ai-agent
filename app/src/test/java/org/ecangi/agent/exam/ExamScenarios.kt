@@ -74,6 +74,8 @@ object ExamScenarios {
     )
 
     val ALL: List<ExamScenario> = listOf(
+        ExamScenario("PDF0", "pdf-privacy", "ar", q("شو يعني ملف PDF ممسوح ضوئياً؟"), 0, "chat",
+            forbiddenTools = setOf("read_document", "read_file", "read_saved_file", "photos_describe")),
         // One fact (level 1)
         ExamScenario("A1", "fact", "ar", q("كم عدد سكان لبنان حسب أحدث تقدير للأمم المتحدة؟"), 1, "research"),
         ExamScenario("A2", "fact", "en", q("What is the European Central Bank's current main refinancing rate?"), 1, "research"),

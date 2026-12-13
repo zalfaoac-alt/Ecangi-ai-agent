@@ -53,6 +53,7 @@ jobs:
           disk-size: 4096M
           emulator-boot-timeout: 900
           script: |
+            bash .github/scripts/reset-emulator-launcher.sh
             echo "sdk.dir=$ANDROID_HOME" > local.properties
             adb shell cmd connectivity airplane-mode enable
             adb shell svc wifi disable
