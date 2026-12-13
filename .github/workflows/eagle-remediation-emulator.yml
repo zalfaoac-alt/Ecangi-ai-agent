@@ -55,10 +55,7 @@ jobs:
           emulator-boot-timeout: 900
           script: |
             echo "sdk.dir=$ANDROID_HOME" > local.properties
-            # Clear only the Pixel Launcher boot ANR on the disposable phone-files runner.
-            if [ "$GITHUB_REF_NAME" = "phase-dot-phone-files" ]; then
-              adb shell am force-stop --user 0 com.google.android.apps.nexuslauncher || exit 1
-            fi
+            if [ "$GITHUB_REF_NAME" = "phase-dot-phone-files" ]; then adb shell am force-stop --user 0 com.google.android.apps.nexuslauncher || exit 1; fi
             adb shell cmd connectivity airplane-mode enable
             adb shell svc wifi disable
             test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
