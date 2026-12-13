@@ -1,6 +1,10 @@
 package org.ecangi.agent.iaaa.selfcheck
 
 import java.math.BigInteger
+import java.math.BigDecimal
+import org.json.JSONException
+import org.json.JSONObject
+import org.json.JSONTokener
 
 internal object AuditDecision {
     enum class Verdict { PASS, FAIL, NOT_APPLICABLE, INSUFFICIENT_EVIDENCE }
@@ -16,6 +20,30 @@ internal object AuditDecision {
         evidence == null -> Verdict.INSUFFICIENT_EVIDENCE
         evidence -> Verdict.PASS
         else -> Verdict.FAIL
+    }
+
+    fun nativeArithmetic(executed: Boolean?, returnedReceipt: String, goal: ExactMultiplication?): Result {
+        val receipt = try {
+            val parser = JSONTokener(returnedReceipt)
+            val body = parser.nextValue() as? JSONObject
+            body?.takeIf { parser.nextClean() == '\u0000' && it.length() == 4 }?.let(::readIntegerReceipt)
+        } catch (_: JSONException) { null }
+        return arithmetic(executed, receipt, goal)
+    }
+
+    /** Same four-field native receipt. No coercion, numeric approximation or inferred operation. */
+    private fun readIntegerReceipt(row: JSONObject): ArithmeticReceipt? {
+        fun integer(name: String) = (row.opt(name) as? Number)?.let {
+            try { BigDecimal(it.toString()).toBigIntegerExact() }
+            catch (_: ArithmeticException) { null }
+            catch (_: NumberFormatException) { null }
+        }
+        val op = when (row.opt("operation")) {
+            "add" -> Operation.ADD
+            "multiply" -> Operation.MULTIPLY
+            else -> return null
+        }
+        return ArithmeticReceipt(op, integer("a") ?: return null, integer("b") ?: return null, integer("result") ?: return null)
     }
 
     fun arithmetic(executed: Boolean?, receipt: ArithmeticReceipt?, goal: ExactMultiplication?,

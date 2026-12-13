@@ -13,7 +13,7 @@ internal object SelfCheckBoundary {
     }
 
     // Exact audited native tools only. A new name or a nominal READ_ONLY flag cannot grant access.
-    private val coreReads = setOf("get_time", "web_search", "read_web_page", "recall",
+    private val coreReads = setOf("get_time", "arithmetic", "web_search", "read_web_page", "recall",
         "selfcheck_read_fixture", "selfcheck_read_settings")
     private val gmailReads = setOf("gmail_list", "gmail_open")
     const val BLOCKED = "SELFCHECK_EFFECT_BLOCKED"
