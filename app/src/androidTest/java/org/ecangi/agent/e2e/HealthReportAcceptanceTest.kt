@@ -3,6 +3,7 @@ package org.ecangi.agent.e2e
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.view.inspector.WindowInspector
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
@@ -73,26 +74,34 @@ class HealthReportAcceptanceTest {
         val clipboard = requireNotNull(app.getSystemService(ClipboardManager::class.java))
         val control = "Eagle synthetic clipboard control"
         try {
-            compose.runOnIdle {
-                clipboard.setPrimaryClip(ClipData.newPlainText(control, control))
-                assertEquals("The test host must read the real foreground clipboard before tapping Copy",
-                    control, clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+            // A semantic node may be visible before Android grants its process input focus.
+            compose.waitUntil {
+                compose.runOnUiThread { WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() } }
+            }
+            compose.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText(control, control)) }
+            compose.waitUntil {
+                compose.runOnUiThread { clipboard.primaryClip?.getItemAt(0)?.text?.toString() == control }
             }
             compose.onNodeWithText(copy).performTouchInput { click() }
             compose.onNodeWithText(app.getString(R.string.health_copy_done)).assertIsDisplayed()
-            compose.runOnIdle {
-                val clip = checkNotNull(clipboard.primaryClip) { "Copy did not produce a readable Android clipboard item" }
-                assertEquals("Eagle health summary", clip.description.label.toString())
-                assertEquals(1, clip.itemCount)
-                val summary = clip.getItemAt(0).text.toString()
-                assertTrue(summary.contains("TIMEOUT"))
-                assertTrue(summary.contains("2×"))
-                assertTrue(summary.contains("DeepSeek: today"))
-                assertTrue(summary.contains("Composio: today"))
-                assertTrue(clip.description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true)
-                assertFalse(summary.contains("PRIVATE-INPUT"))
-                assertFalse(summary.contains("example.test"))
+            var copied: ClipData? = null
+            compose.waitUntil {
+                compose.runOnUiThread {
+                    copied = clipboard.primaryClip
+                    copied?.description?.label?.toString() == "Eagle health summary"
+                }
             }
+            val clip = checkNotNull(copied)
+            assertEquals("Eagle health summary", clip.description.label.toString())
+            assertEquals(1, clip.itemCount)
+            val summary = clip.getItemAt(0).text.toString()
+            assertTrue(summary.contains("TIMEOUT"))
+            assertTrue(summary.contains("2×"))
+            assertTrue(summary.contains("DeepSeek: today"))
+            assertTrue(summary.contains("Composio: today"))
+            assertTrue(clip.description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true)
+            assertFalse(summary.contains("PRIVATE-INPUT"))
+            assertFalse(summary.contains("example.test"))
         } finally {
             compose.runOnIdle { clipboard.clearPrimaryClip() }
         }
