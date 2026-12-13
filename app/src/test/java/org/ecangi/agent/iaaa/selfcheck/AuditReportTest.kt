@@ -40,4 +40,27 @@ class AuditReportTest {
         assertTrue(out.technical.contains("NOT_TESTED"))
         assertTrue(out.technical.contains("INSUFFICIENT_DATA"))
     }
+    @Test fun wrongArithmeticFixtureIdentifiesTheFirstDeviationAndItsEvidence() = kotlinx.coroutines.runBlocking {
+        val tool = org.ecangi.agent.iaaa.ArithmeticNativeTool()
+        val fixture = AuditExecutor.fixture(listOf(
+            org.ecangi.agent.iaaa.ModelTurn(null, listOf(org.ecangi.agent.iaaa.NativeToolCall(
+                "calc", "arithmetic", """{"operation":"add","a":17,"b":21}"""))),
+            org.ecangi.agent.iaaa.ModelTurn("Finished.")
+        ), listOf(tool), mapOf("arithmetic" to org.ecangi.agent.iaaa.ToolPermission.READ_ONLY))
+        val goal = AuditDecision.ExactMultiplication(17.toBigInteger(), 21.toBigInteger())
+        val evidence = fixture.runFixtureEvidence("Multiply 17 by 21.", goal, emptySet())
+        val out = AuditReport.render(listOf(evidence.trace), evidence.checks, null, Instant.EPOCH, ZoneId.of("UTC"))
+        val incident = out.technical.substringAfter("Incident 1")
+        assertTrue(incident, incident.contains("Rules: R22 FAIL; R21 PASS"))
+        assertTrue(incident, incident.contains("Expected: product 357; observed: sum 38"))
+        assertTrue(incident, incident.contains("Witness: event 2 arithmetic RECEIPT_ACCEPTED"))
+        assertTrue(incident, incident.contains("First observed deviation: event 2 used ADD, expected MULTIPLY"))
+        assertTrue(incident, incident.contains("cause_status: LOCALIZED"))
+        assertTrue(incident, incident.contains("replay_type: FIXTURE"))
+        assertFalse(incident, incident.contains("Multiply 17 by 21."))
+        val unbound = AuditReport.render(listOf(JSONObject(evidence.trace.toString())), evidence.checks, null,
+            Instant.EPOCH, ZoneId.of("UTC")).technical.substringAfter("Incident 1")
+        assertFalse(unbound, unbound.contains("cause_status: LOCALIZED"))
+        println("Incident 1" + incident)
+    }
 }
