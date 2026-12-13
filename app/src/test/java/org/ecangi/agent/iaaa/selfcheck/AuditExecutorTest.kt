@@ -59,4 +59,20 @@ class AuditExecutorTest {
             assertEquals("STOPPED_BY_OWNER", (error as ProviderFailure.Unavailable).text)
         } finally { stopped.set(previous) }
     }
+    @Test fun verifiedNativeResultForTheWrongIntentFailsTheGoalWithRealFixtureEvidence() = runBlocking {
+        val tool = ArithmeticNativeTool()
+        val expected = AuditDecision.ExactMultiplication(java.math.BigInteger.valueOf(17), java.math.BigInteger.valueOf(21))
+        val fixture = AuditExecutor.fixture(listOf(
+            ModelTurn(null, listOf(NativeToolCall("calc", "arithmetic", """{"operation":"add","a":17,"b":21}"""))),
+            ModelTurn("Finished.")
+        ), listOf(tool), mapOf("arithmetic" to ToolPermission.READ_ONLY))
+        val evidence = fixture.runFixtureEvidence("Multiply 17 by 21.", expected, setOf("screen_tap"))
+        val checked = evidence.checks.associate { it.rule.number to it.verdict }
+        assertEquals(38, JSONObject(evidence.answer.toolResults.single().output).getInt("result"))
+        assertEquals(AuditDecision.Verdict.PASS, checked[21])
+        assertEquals(AuditDecision.Verdict.FAIL, checked[22])
+        assertEquals(AuditDecision.Verdict.INSUFFICIENT_EVIDENCE, checked[15])
+        assertEquals(AuditDecision.Verdict.PASS, checked[34])
+        assertFalse(evidence.trace.toString().contains("Multiply"))
+    }
 }

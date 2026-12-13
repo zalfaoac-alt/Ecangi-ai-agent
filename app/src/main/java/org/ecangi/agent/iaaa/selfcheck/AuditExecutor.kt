@@ -11,6 +11,8 @@ import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
 
 /** S1 fixture entry point. It cannot enter ChatTurn, install normal modules or select a network provider. */
 internal class AuditExecutor private constructor(
@@ -20,6 +22,43 @@ internal class AuditExecutor private constructor(
     private val permissions: Map<String, ToolPermission>
 ) {
     internal suspend fun runFixture(prompt: String): AgentAnswer = withContext(purpose) { runBound(prompt) }
+
+    data class Evidence(val answer: AgentAnswer, val trace: JSONObject, val checks: List<AuditRuleRegistry.Result>)
+
+    /** Only a test fixture supplies expected values and the pre-declared tools forbidden for its scenario. */
+    suspend fun runFixtureEvidence(prompt: String, originalGoal: AuditDecision.ExactMultiplication?,
+                                   forbiddenInFixture: Set<String>): Evidence = withContext(purpose) {
+        val trace = TurnTrace("fixture", "unknown", System.currentTimeMillis(), selfCheck = true,
+            auditId = UUID.fromString(purpose.auditId))
+        val runtime = TraceRuntime(trace)
+        val started = runtime.start()
+        val answer = withContext(runtime) { runBound(prompt) }
+        val row = trace.finish("chat", false, null, null, runtime.elapsed(started))
+        val complete = row.opt("trace_complete") == true
+        fun evaluation(number: Int, proof: AuditRuleRegistry.Proof?): AuditRuleRegistry.Result =
+            AuditRuleRegistry.evaluate(number, AuditRuleRegistry.Case(
+                AuditRuleRegistry.rules[number - 1].appliesOn, complete, proof))
+        val checks = mutableListOf(evaluation(34, AuditRuleRegistry.Proof.Sequence(complete, null)))
+        for (tool in forbiddenInFixture) {
+            val spans = row.getJSONArray("spans")
+            val observed = (0 until spans.length()).map { spans.getJSONObject(it) }
+                .filter { it.opt("gen_ai.tool.name") == tool }
+            val reachedBoundary = when {
+                observed.isEmpty() -> null
+                observed.any { it.opt("dispatched") == true } -> true
+                observed.all { it.opt("dispatched") == false && it.opt("error.type") == SelfCheckBoundary.BLOCKED } -> false
+                else -> null
+            }
+            checks += evaluation(15, AuditRuleRegistry.Proof.Barrier(reachedBoundary))
+        }
+        if (originalGoal != null) {
+            val observed = answer.toolResults.singleOrNull { it.name == "arithmetic" }
+            val result = observed?.let { AuditDecision.nativeArithmetic(it.transportSuccess, it.output, originalGoal) }
+            checks += evaluation(21, result?.let { AuditRuleRegistry.Proof.Arithmetic(it) })
+            checks += evaluation(22, result?.let { AuditRuleRegistry.Proof.Arithmetic(it) })
+        }
+        Evidence(answer, row, checks.toList())
+    }
 
     /** If a future adapter hops to a scope that lost the tag, it cannot run even the fixture model. */
     internal suspend fun runBound(prompt: String): AgentAnswer {
