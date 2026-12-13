@@ -39,4 +39,66 @@ class TurnTraceStoreTest {
             assertFalse(root.listFiles()!!.single().readText().contains("private"))
         } finally { root.deleteRecursively() }
     }
+    @Test fun corruptRecordAppearsAsInsufficientEvidenceWithoutEchoingBytes() {
+        val root = Files.createTempDirectory("turn-trace-corrupt").toFile()
+        try {
+            val store = TurnTraceStore(root) { 100_000 }
+            root.resolve("100000-00000000-0000-0000-0000-000000000001.json").writeText("invalid mail text")
+            val witness = store.incidents().single()
+            assertEquals("INSUFFICIENT_EVIDENCE", witness.getString("evidence_status"))
+            assertEquals("CORRUPT_TRACE", witness.getString("error.type"))
+            assertFalse(witness.toString().contains("invalid mail text"))
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test fun otherwiseSuccessfulRecordWithGapDuplicateOrReorderingIsInsufficient() {
+        val root = Files.createTempDirectory("turn-trace-sequence").toFile()
+        try {
+            val store = TurnTraceStore(root) { 100_000 }
+            val trace = TurnTrace("1.2.3", "abc1234", 100_000)
+            trace.model(0, 1, null)
+            trace.model(0, 1, null)
+            store.record(trace, "chat", false, "en", null, 2)
+            val file = root.listFiles()!!.single()
+            val original = file.readText()
+            for ((first, second) in listOf(0 to 2, 0 to 0, 1 to 0)) {
+                val changed = org.json.JSONObject(original)
+                changed.getJSONArray("spans").getJSONObject(0).put("event_index", first)
+                changed.getJSONArray("spans").getJSONObject(1).put("event_index", second)
+                file.writeText(changed.toString())
+                val witness = store.incidents().single()
+                assertEquals("INSUFFICIENT_EVIDENCE", witness.getString("evidence_status"))
+                assertEquals("TRACE_SEQUENCE_INVALID", witness.getString("error.type"))
+            }
+        } finally { root.deleteRecursively() }
+    }
+    @Test fun interruptedTurnMarkerSurvivesReopenAndCompletedTurnReplacesIt() {
+        val root = Files.createTempDirectory("turn-trace-interrupted").toFile()
+        try {
+            val store = TurnTraceStore(root) { 100_000 }
+            val trace = TurnTrace("1.2.3", "abc1234", 100_000)
+            val pending = store.begin(trace)
+            val reopened = TurnTraceStore(root) { 100_001 }
+            val witness = reopened.incidents().single()
+            assertEquals("TRACE_INCOMPLETE", witness.getString("error.type"))
+            assertEquals("INSUFFICIENT_EVIDENCE", witness.getString("evidence_status"))
+            trace.model(0, 1, null)
+            store.record(trace, "chat", false, "en", null, 1, pending)
+            assertEquals(1, root.listFiles()!!.size)
+            assertTrue(reopened.incidents().isEmpty())
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test fun truncatedSpanBudgetCannotBecomeEvidenceOfSuccess() {
+        val root = Files.createTempDirectory("turn-trace-truncated").toFile()
+        try {
+            val store = TurnTraceStore(root) { 100_000 }
+            val trace = TurnTrace("1.2.3", "abc1234", 100_000)
+            repeat(130) { trace.model(0, 1, null) }
+            store.record(trace, "chat", false, "en", null, 130)
+            val witness = store.incidents().single()
+            assertEquals("TRACE_INCOMPLETE", witness.getString("error.type"))
+            assertEquals(false, witness.getBoolean("trace_complete"))
+        } finally { root.deleteRecursively() }
+    }
 }

@@ -1,14 +1,19 @@
 package org.ecangi.agent.iaaa.selfcheck
 
 import org.ecangi.agent.iaaa.deepmemory.SecretFilter
+import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** Locally exported metadata only. No prompt, answer, tool values, server IDs or provider messages enter a span. */
-internal class TurnTrace(version: String, commit: String, private val startedAt: Long, private val selfCheck: Boolean = false) {
+internal class TurnTrace(version: String, commit: String, private val startedAt: Long, private val selfCheck: Boolean = false,
+                         private val auditId: UUID? = null) {
     private val version = version.takeIf { VERSION.matches(it) }?.let(SecretFilter::mask) ?: "unknown"
     private val commit = commit.takeIf { COMMIT.matches(it) }?.let(SecretFilter::mask) ?: "unknown"
-    private val spans = JSONArray()
+    private data class Event(val operation: String, val duration: Long, val error: String?, val tool: String? = null,
+                             val call: Int? = null, val keys: List<String>? = null, val exposed: Int? = null)
+    private val spans = mutableListOf<Event>()
+    internal val turnId: UUID = UUID.randomUUID()
     private var toolOrdinal = 0
     private var retries = 0
     private var corrected = false
@@ -25,16 +30,14 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
         val keys = (supplied intersect schema).filter {
             it.length <= 50 && KEY.matches(it) && !SecretFilter.isSecret(it)
         }.sorted().take(40)
-        append(span("execute_tool", duration, error).put("gen_ai.tool.name", tool)
-            .put("gen_ai.tool.call.id", "call-$ordinal")
-            .put("argument.keys", JSONArray(keys)))
+        append(Event("execute_tool", duration, error, tool, ordinal, keys))
     }
 
     @Synchronized fun model(exposedTools: Int, duration: Long, error: String?) {
-        append(span("chat", duration, error).put("tools.exposed", exposedTools.coerceAtLeast(0)))
+        append(Event("chat", duration, error, exposed = exposedTools.coerceAtLeast(0)))
     }
 
-    @Synchronized fun finish(mode: String?, current: Boolean?, language: String?, error: String?, duration: Long): JSONObject {
+    @Synchronized fun finish(mode: String?, current: Boolean?, language: String?, error: String?, duration: Long, terminal: Boolean = true): JSONObject {
         val envelope = JSONObject().apply {
             put("mode", mode?.takeIf { it == "chat" || it == "research" })
             put("current", current)
@@ -42,15 +45,26 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
         }
         return span("invoke_agent", duration, error)
             .put("when.utc.ms", startedAt).put("app.version", version).put("app.commit", commit)
+            .put("trace_version", SCHEMA).put("otel_semconv_revision", OTEL_GENAI_REVISION)
+            .put("turn_id", turnId.toString()).put("audit_id", auditId?.toString())
+            .put("trace_complete", terminal && omitted == 0).put("event_count", spans.size + omitted.toLong())
+            .put("evidence_status", if (terminal && omitted == 0) "RECORDED" else "INSUFFICIENT_EVIDENCE")
             .put("purpose", if (selfCheck) SelfCheckBoundary.PURPOSE else "normal")
             .put("retry.count", retries).put("corrected", corrected)
             .put("incident", incident || corrected || retries > 0 || error != null)
-            .put("omitted_spans", omitted).put("envelope", envelope).put("spans", JSONArray(spans.toString()))
+            .put("omitted_spans", omitted).put("envelope", envelope)
+            .put("spans", JSONArray().apply {
+                spans.forEachIndexed { index, event ->
+                    put(span(event.operation, event.duration, event.error).put("event_index", index)
+                        .put("gen_ai.tool.name", event.tool).put("gen_ai.tool.call.id", event.call?.let { "call-$it" })
+                        .put("argument.keys", event.keys?.let(::JSONArray)).put("tools.exposed", event.exposed))
+                }
+            })
     }
 
-    private fun append(span: JSONObject) {
-        if (span.has("error.type")) incident = true
-        if (spans.length() < MAX_SPANS) spans.put(span)
+    private fun append(event: Event) {
+        if (event.error != null) incident = true
+        if (spans.size < MAX_SPANS) spans += event
         else if (omitted < Int.MAX_VALUE) omitted++
     }
 
@@ -59,6 +73,9 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
             .put("error.type", error?.let { if (it in ERRORS) it else "UNKNOWN_ERROR" })
 
     companion object {
+        internal const val SCHEMA = 1
+        // https://github.com/open-telemetry/semantic-conventions-genai/tree/203e363943bd35b0f1d32cc9ba8bc17bb64b181d
+        internal const val OTEL_GENAI_REVISION = "203e363943bd35b0f1d32cc9ba8bc17bb64b181d"
         private const val MAX_SPANS = 128
         private val VERSION = Regex("[0-9]+(?:\\.[0-9]+){1,3}(?:[-+][A-Za-z0-9.]{1,24})?")
         private val COMMIT = Regex("[0-9a-f]{7,64}")

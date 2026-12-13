@@ -8,31 +8,73 @@ import org.json.JSONObject
 
 /** Pass context.noBackupFilesDir/... in production. Only the recorder can produce persisted rows. */
 internal class TurnTraceStore(private val directory: File, private val now: () -> Long = System::currentTimeMillis) {
-    fun record(trace: TurnTrace, mode: String?, current: Boolean?, language: String?, error: String?, duration: Long) =
-        synchronized(LOCK) {
-            if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory)
-                throw java.io.IOException("Turn trace directory unavailable")
-            val time = now()
-            val row = trace.finish(mode, current, language, error, duration)
-            val temporary = Files.createTempFile(directory.toPath(), ".trace-", ".part")
-            try {
-                Files.write(temporary, row.toString().toByteArray(Charsets.UTF_8))
-                Files.move(temporary, directory.resolve("$time-${UUID.randomUUID()}.json").toPath(), StandardCopyOption.ATOMIC_MOVE)
-            } finally {
-                Files.deleteIfExists(temporary)
-            }
-            retained(time)
-            Unit
+    internal data class Pending(val startedAt: Long, val turn: UUID)
+
+    /** A process death leaves a visible incomplete record instead of erasing the turn. */
+    fun begin(trace: TurnTrace): Pending = synchronized(LOCK) {
+        Pending(now(), trace.turnId).also {
+            write(it, trace.finish(null, null, null, null, 0, terminal = false))
         }
+    }
+
+    fun record(trace: TurnTrace, mode: String?, current: Boolean?, language: String?, error: String?, duration: Long,
+               pending: Pending? = null) = synchronized(LOCK) {
+        val target = pending ?: Pending(now(), trace.turnId)
+        require(target.turn == trace.turnId) { "Trace identity changed" }
+        write(target, trace.finish(mode, current, language, error, duration))
+        retained(now())
+        Unit
+    }
+
+    private fun write(target: Pending, row: JSONObject) {
+        if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory)
+            throw java.io.IOException("Turn trace directory unavailable")
+        val temporary = Files.createTempFile(directory.toPath(), ".trace-", ".part")
+        try {
+            Files.write(temporary, row.toString().toByteArray(Charsets.UTF_8))
+            Files.move(temporary, directory.resolve("${target.startedAt}-${target.turn}.json").toPath(),
+                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(temporary)
+        }
+    }
 
     fun incidents(): List<JSONObject> = synchronized(LOCK) {
-        retained(now()).mapNotNull { file ->
-            if (file.length() !in 2..MAX_BYTES) return@mapNotNull null
-            val row = try { JSONObject(file.readText(Charsets.UTF_8)) }
-                catch (_: java.io.IOException) { return@mapNotNull null }
-                catch (_: org.json.JSONException) { return@mapNotNull null }
-            row.takeIf { it.opt("incident") == true && it.optString("gen_ai.operation.name") == "invoke_agent" }
+        retained(now()).mapNotNull(::incident)
+    }
+
+    private fun incident(file: File): JSONObject? {
+        fun insufficient(code: String) = JSONObject()
+            .put("gen_ai.operation.name", "invoke_agent").put("incident", true)
+            .put("trace_complete", false).put("evidence_status", "INSUFFICIENT_EVIDENCE")
+            .put("error.type", code).put("when.utc.ms", file.name.substringBefore('-').toLongOrNull())
+        if (file.length() !in 2..MAX_BYTES) return insufficient("CORRUPT_TRACE")
+        val row = try { JSONObject(file.readText(Charsets.UTF_8)) }
+            catch (_: java.io.IOException) { return insufficient("TRACE_UNREADABLE") }
+            catch (_: org.json.JSONException) { return insufficient("CORRUPT_TRACE") }
+        if (row.opt("trace_version") != TurnTrace.SCHEMA ||
+            row.opt("otel_semconv_revision") != TurnTrace.OTEL_GENAI_REVISION ||
+            row.opt("turn_id") != file.name.substringAfter('-').removeSuffix(".json") ||
+            row.opt("gen_ai.operation.name") != "invoke_agent") return insufficient("TRACE_HEADER_INVALID")
+        val spans = row.optJSONArray("spans") ?: return insufficient("TRACE_SEQUENCE_INVALID")
+        val callIds = mutableSetOf<String>()
+        for (index in 0 until spans.length()) {
+            val event = spans.optJSONObject(index) ?: return insufficient("TRACE_SEQUENCE_INVALID")
+            if (event.opt("event_index") != index) return insufficient("TRACE_SEQUENCE_INVALID")
+            when (event.opt("gen_ai.operation.name")) {
+                "chat" -> Unit
+                "execute_tool" -> {
+                    val id = event.optString("gen_ai.tool.call.id")
+                    if (id != "call-${callIds.size + 1}" || !callIds.add(id))
+                        return insufficient("TRACE_SEQUENCE_INVALID")
+                }
+                else -> return insufficient("TRACE_SEQUENCE_INVALID")
+            }
         }
+        if (row.opt("trace_complete") != true) return insufficient("TRACE_INCOMPLETE")
+        val eventCount = row.opt("event_count") as? Number
+        if (eventCount?.toLong() != spans.length().toLong()) return insufficient("TRACE_SEQUENCE_INVALID")
+        return row.takeIf { it.opt("incident") == true }
     }
 
     private fun retained(time: Long): List<File> {
