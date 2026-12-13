@@ -1,0 +1,70 @@
+package org.ecangi.agent.iaaa.diag
+
+import android.content.Context
+import org.ecangi.agent.iaaa.spend.SpendMeter
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** The read-only additions to Health; a failed read is never shown as a clean report or zero spend. */
+internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?, val spend: Map<Provider, SpendMeter.Status>?) {
+    enum class Provider(val key: String, val title: String) {
+        DEEPSEEK(SpendMeter.DEEPSEEK, "DeepSeek"), COMPOSIO(SpendMeter.COMPOSIO, "Composio")
+    }
+
+    companion object {
+        fun read(context: Context): HealthDetails {
+            val groups = runCatching { Diagnostics.failureHistory(context).all() }.getOrNull()
+            val spend = runCatching {
+                val store = SpendMeter.Store(context)
+                Provider.entries.associateWith { store.status(it.key) }
+            }.getOrNull()
+            return HealthDetails(groups, spend)
+        }
+    }
+
+    fun line(group: ToolFailureHistory.Group): String =
+        "${group.action.title} · ${group.code.name} · ${group.code.reason} · ${ToolFailureHistory.safeBuild(group.build)} · ${group.count}× · " +
+            "${Stamp.full(group.first)} to ${Stamp.full(group.last)}"
+
+    fun spendLine(provider: Provider, status: SpendMeter.Status): String {
+        val day = SpendMeter.usd(status.day) + if (status.unknownToday) " + unpriced usage" else ""
+        val month = SpendMeter.usd(status.month) + if (status.unknownMonth) " + unpriced usage" else ""
+        return "${provider.title}: today $day · this month $month · monthly budget " + (status.budget?.let(SpendMeter::usd) ?: "not set") +
+            if (status.reached) " (reached based on recorded charges)" else ""
+    }
+
+    /** The clipboard's allowlisted projection. Never interpolate original incident strings, arguments or messages. */
+    fun clipboard(overall: HealthReport.Overall, build: String, last: Long?, open: Int): String = buildString {
+        appendLine("Eagle health summary")
+        appendLine("Build: ${ToolFailureHistory.safeBuild(build)} · status: ${overall.name} · open incidents: $open")
+        appendLine("Last check: ${last?.let { Stamp.full(it) } ?: "not recorded"}")
+        append(markdown())
+    }
+
+    fun markdown(): String = buildString {
+        appendLine("## Dispatched tool failures")
+        appendLine("Observed tool failures only; excludes refused, cancelled and unverified actions. Repeats are grouped in 10-minute windows.")
+        when {
+            failures == null -> appendLine("- Failure history is unavailable.")
+            failures.isEmpty() -> appendLine("- No failures recorded in the retained history.")
+            else -> failures.forEach { appendLine("- ${line(it)}") }
+        }
+        appendLine("## Local provider spend (not a bill)")
+        if (spend == null) appendLine("- Local usage totals are unavailable.")
+        else spend.forEach { (key, value) -> appendLine("- ${spendLine(key, value)}") }
+    }
+
+    fun json(): JSONObject = JSONObject().put("tool_failure_history_available", failures != null)
+        .put("tool_failure_groups", failures?.let { rows ->
+            JSONArray(rows.map { JSONObject().put("action", it.action.title).put("code", it.code.name)
+                .put("reason", it.code.reason).put("build", ToolFailureHistory.safeBuild(it.build)).put("count", it.count)
+                .put("first", Stamp.full(it.first)).put("last", Stamp.full(it.last)) })
+        } ?: JSONObject.NULL)
+        .put("local_provider_spend", spend?.let { rows -> JSONObject().apply {
+            rows.forEach { (provider, data) -> put(provider.key, JSONObject()
+                .put("today_usd", SpendMeter.usd(data.day)).put("month_usd", SpendMeter.usd(data.month))
+                .put("unknown_today", data.unknownToday).put("unknown_month", data.unknownMonth)
+                .put("configured_monthly_budget_usd", data.budget?.let(SpendMeter::usd) ?: JSONObject.NULL)
+                .put("budget_reached_on_recorded_charges", data.reached)) }
+        } } ?: JSONObject.NULL)
+}

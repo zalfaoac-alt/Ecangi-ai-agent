@@ -276,11 +276,13 @@ class NativeToolOrchestrator(
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
             journal?.started(call.id, call.name, args); val output = tool.execute(args)
-            ReturnedToolResult.record(call, output)
+            ReturnedToolResult.record(call, output).also { if (!it.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(call.name, output) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            ToolExecutionRecord(call.id, call.name, false, "TOOL_FAILED:${e.javaClass.simpleName}")
+            val code = "TOOL_FAILED:${e.javaClass.simpleName}"
+            org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(call.name, code)
+            ToolExecutionRecord(call.id, call.name, false, code)
         }
     }
 }
