@@ -9,6 +9,7 @@ import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.diag.BuildLineage
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONArray
 import org.json.JSONObject
@@ -28,7 +29,7 @@ internal class AuditExecutor private constructor(
     /** Only a test fixture supplies expected values and the pre-declared tools forbidden for its scenario. */
     suspend fun runFixtureEvidence(prompt: String, originalGoal: AuditDecision.ExactMultiplication?,
                                    forbiddenInFixture: Set<String>): Evidence = withContext(purpose) {
-        val trace = TurnTrace("fixture", "unknown", System.currentTimeMillis(), selfCheck = true,
+        val trace = TurnTrace(BuildLineage.currentVersion, BuildLineage.currentCommit.orEmpty(), System.currentTimeMillis(), selfCheck = true,
             auditId = UUID.fromString(purpose.auditId))
         val runtime = TraceRuntime(trace)
         val started = runtime.start()

@@ -28,7 +28,6 @@ import org.ecangi.agent.iaaa.diag.Diagnostics
 import org.ecangi.agent.iaaa.diag.HealthReport
 import org.ecangi.agent.iaaa.diag.HealthDetails
 import org.ecangi.agent.R
-import org.ecangi.agent.BuildConfig
 import org.ecangi.agent.iaaa.selfcheck.AuditReport
 import org.ecangi.agent.iaaa.diag.Incident
 
@@ -66,7 +65,7 @@ fun HealthDialog(onClose: () -> Unit) {
         incidents = withContext(Dispatchers.IO) { runCatching { Diagnostics.store(app).all() } }
             .onFailure { problem = "تعذّر فتح سجل الصحة الآن (لم يتغيّر شيء)." }.getOrDefault(incidents)
         audit = withContext(Dispatchers.IO) {
-            try { AuditReport.read(app.noBackupFilesDir, BuildConfig.VERSION_NAME, BuildConfig.AUDIT_COMMIT,
+            try { AuditReport.read(app.noBackupFilesDir,
                 java.time.Instant.now(), java.time.ZoneId.systemDefault()) }
             catch (_: java.io.IOException) { null }
             catch (_: SecurityException) { null }

@@ -159,6 +159,11 @@ class HealthReportAcceptanceTest {
             compose.runOnIdle {
                 val copied = requireNotNull(clipboard.primaryClip)
                 assertTrue(copied.getItemAt(0).text.contains("INCOMPLETE AUDIT"))
+                val sha = org.ecangi.agent.BuildConfig.AUDIT_COMMIT
+                val version = org.ecangi.agent.BuildConfig.VERSION_NAME
+                val expectedBuild = if (sha.matches(Regex("[0-9a-f]{40}"))) "$version · commit $sha" else "BUILD_UNKNOWN"
+                assertTrue(copied.getItemAt(0).text.contains("App $expectedBuild"))
+                assertTrue(copied.getItemAt(0).text.contains("Build evidence gaps:"))
                 assertFalse(copied.getItemAt(0).text.contains(privateMarker))
                 assertTrue(copied.description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true)
             }

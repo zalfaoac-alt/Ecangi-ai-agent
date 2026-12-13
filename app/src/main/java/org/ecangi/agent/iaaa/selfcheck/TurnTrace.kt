@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.selfcheck
 
 import org.ecangi.agent.iaaa.deepmemory.SecretFilter
+import org.ecangi.agent.iaaa.diag.BuildLineage
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
@@ -9,7 +10,7 @@ import org.json.JSONObject
 internal class TurnTrace(version: String, commit: String, private val startedAt: Long, private val selfCheck: Boolean = false,
                          private val auditId: UUID? = null) {
     private val version = reportVersion(version)
-    private val commit = commit.takeIf { COMMIT.matches(it) }?.let(SecretFilter::mask) ?: "unknown"
+    private val commit = BuildLineage.fullCommit(commit) ?: "unknown"
     enum class Policy { NOT_DISPATCHED, AUTHORIZED_NATIVE_ROUTE, OWNER_APPROVED, APPROVAL_REFUSED }
     enum class Receipt { NOT_EXECUTED, TRANSPORT_FAILED, RECEIPT_REJECTED, RECEIPT_ACCEPTED }
     private data class Event(val operation: String, val duration: Long, val error: String?, val tool: String? = null,
@@ -102,7 +103,6 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
         private const val MAX_SPANS = 128
         private val VERSION = Regex("[0-9]+(?:\\.[0-9]+){1,3}(?:[-+][A-Za-z0-9.]{1,24})?")
         private val EAGLE_VERSION = Regex("minimal-recovery-[0-9]{1,6}(?:-trial-(?:[a-f0-9]{8}|local))?")
-        private val COMMIT = Regex("[0-9a-f]{7,64}")
         private val KEY = Regex("[A-Za-z][A-Za-z0-9_]*")
         internal fun reportProvider(provider: String) = provider.takeIf(PROVIDERS::contains) ?: "unknown"
         internal fun reportModel(model: String) = model.takeIf(MODELS::contains) ?: "unknown"

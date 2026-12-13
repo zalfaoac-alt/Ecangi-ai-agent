@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.diag
 
 import android.content.Context
+import org.ecangi.agent.BuildConfig
 
 /**
  * R7.3: which commits this APK really contains. CI writes `eagle-lineage.txt` into the APK at build time: the Git ref
@@ -21,6 +22,12 @@ data class BuildLineage(val ref: String, val shas: Set<String>) {
     companion object {
         const val APPROVED_REF = "refs/heads/phase8/work"
         const val ASSET = "eagle-lineage.txt"
+
+        // Audit identity requires the exact build-time commit, not a shortened ancestor or a UI label.
+        private val FULL_COMMIT = Regex("[0-9a-f]{40}")
+        internal val currentVersion: String get() = BuildConfig.VERSION_NAME
+        internal val currentCommit: String? get() = fullCommit(BuildConfig.AUDIT_COMMIT)
+        internal fun fullCommit(raw: String): String? = raw.takeIf(FULL_COMMIT::matches)
 
         fun shaOf(build: String) = build.substringAfter('@', "").substringBefore('#').trim().lowercase().takeIf { it.matches(Regex("[0-9a-f]{7,40}")) }?.take(12) ?: ""
 

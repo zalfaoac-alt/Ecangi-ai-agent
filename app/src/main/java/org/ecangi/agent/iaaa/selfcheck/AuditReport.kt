@@ -6,13 +6,16 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import org.ecangi.agent.iaaa.deepmemory.SecretFilter
+import org.ecangi.agent.iaaa.diag.BuildLineage
 import org.json.JSONObject
 
 /** Public-safe rendering only. Disk JSON and overlays never supply display strings or authority. */
 internal object AuditReport {
     data class Export(val executive: String, val technical: String)
 
-    fun read(dir: File, build: String, commit: String, at: Instant, zone: ZoneId): Export {
+    private const val BUILD_UNKNOWN = "BUILD_UNKNOWN"
+
+    fun read(dir: File, at: Instant, zone: ZoneId): Export {
         val rows = TurnTraceStore(File(dir, "turn-trace")).incidents()
         val trace = AuditRuleRegistry.rules.single { it.number == 34 }
         val evaluated = rows.map { row ->
@@ -22,11 +25,16 @@ internal object AuditReport {
         }
         val ledger = try { AuditSpendLedger(File(dir, "self-audit/spend.json")).snapshot() }
             catch (_: java.io.IOException) { null } // Explicit INSUFFICIENT_DATA, never a zero balance.
-        return render(rows, evaluated, ledger, at, zone, build, commit)
+        return render(rows, evaluated, ledger, at, zone)
     }
 
     fun render(rows: List<JSONObject>, checks: List<AuditRuleRegistry.Result>, usage: AuditSpendLedger.Snapshot?,
-               at: Instant, zone: ZoneId, build: String = "", commit: String = ""): Export {
+               at: Instant, zone: ZoneId, build: String = BuildLineage.currentVersion,
+               commit: String = BuildLineage.currentCommit.orEmpty()): Export {
+        val reportIdentity = buildIdentity(build, commit)
+        val incidentIdentities = rows.map { buildIdentity(it.optString("app.version"), it.optString("app.commit")) }
+        val headerGaps = if (reportIdentity == null) 1 else 0
+        val incidentGaps = incidentIdentities.count { it == null }
         val formatter = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.US).withZone(zone)
         val judged = checks.mapNotNull { it.verdict }.groupingBy { it }.eachCount()
         val state = when {
@@ -37,7 +45,9 @@ internal object AuditReport {
         }
         val executive = buildString {
             appendLine("Eagle Self-Audit · ${formatter.format(at)}")
-            appendLine("App ${TurnTrace.reportVersion(build)} · commit ${safeCommit(commit)} · ruleset ${AuditRuleRegistry.VERSION}")
+            val identity = reportIdentity?.let { "${it.first} · commit ${it.second}" } ?: BUILD_UNKNOWN
+            appendLine("App $identity · ruleset ${AuditRuleRegistry.VERSION}")
+            appendLine("Build evidence gaps: ${headerGaps + incidentGaps} (report header: $headerGaps; incidents: $incidentGaps)")
             appendLine("$state · incidents: ${rows.size}")
             for (v in AuditDecision.Verdict.entries) appendLine("${v.name}: ${judged[v] ?: 0}")
             val tested = checks.filter { it.verdict != null }.map { it.rule.number }.toSet()
@@ -62,8 +72,8 @@ internal object AuditReport {
             rows.forEachIndexed { index, row ->
                 val time = (row.opt("when.utc.ms") as? Number)?.toLong()?.let(Instant::ofEpochMilli)?.let(formatter::format) ?: "time unavailable"
                 val complete = row.opt("trace_complete") == true
-                val rowCommit = row.optString("app.commit").takeIf { it == commit }?.let(::safeCommit) ?: "other-or-unknown"
-                appendLine("Incident ${index + 1} · $time · ${TurnTrace.reportVersion(row.optString("app.version"))}@$rowCommit")
+                val identity = incidentIdentities[index]?.let { "${it.first}@${it.second}" } ?: BUILD_UNKNOWN
+                appendLine("Incident ${index + 1} · $time · $identity")
                 appendLine("  Trace: ${if (complete) "RECORDED" else "INSUFFICIENT_EVIDENCE"} · ${TurnTrace.reportError(row.optString("error.type")) ?: "NO_TURN_ERROR_CODE"}")
                 val deviation = byRule[22].orEmpty().firstNotNullOfOrNull {
                     it.fixtureDeviation?.takeIf { proof -> proof.trace === row && it.verdict == AuditDecision.Verdict.FAIL }
@@ -104,6 +114,9 @@ internal object AuditReport {
         return Export(SecretFilter.mask(executive), SecretFilter.mask(technical))
     }
 
-    private fun safeCommit(s: String): String = s.takeIf { Regex("[a-f0-9]{7,64}").matches(it) } ?: "unknown"
+    private fun buildIdentity(version: String, commit: String): Pair<String, String>? {
+        val app = TurnTrace.reportVersion(version).takeUnless { it == "unknown" } ?: return null
+        return app to (BuildLineage.fullCommit(commit) ?: return null)
+    }
     private fun usd(micros: Long): String = "$" + String.format(Locale.US, "%.6f", micros / 1_000_000.0)
 }
