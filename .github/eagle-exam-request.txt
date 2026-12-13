@@ -1,3 +1,4 @@
+# PDF0 runs ten independent model-routed turns.
 only=PDF0
 judge=0
 enforce=1
