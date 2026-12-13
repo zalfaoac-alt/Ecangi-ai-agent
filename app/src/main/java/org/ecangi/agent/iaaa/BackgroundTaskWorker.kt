@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -24,8 +25,10 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
             store: BackgroundTaskStore, taskId: String, workerId: String,
             expectedStepId: String? = null,
             onStart: (Int, Int) -> Unit = { _, _ -> },
+            boundAuditId: String? = null,
             execute: suspend (String) -> BackgroundTaskStore.Verified
         ): Outcome {
+            if (SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext, boundAuditId)) return Outcome.SKIPPED
             val step = store.begin(taskId, workerId, expectedStepId) ?: return Outcome.SKIPPED
             val task = requireNotNull(store.get(taskId))
             onStart(task.next + 1, task.steps.size)
@@ -115,6 +118,8 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
     }
 
     override suspend fun doWork(): Result {
+        if (SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext, inputData.getString(SelfCheckBoundary.AUDIT_ID)))
+            return Result.failure(androidx.work.workDataOf("code" to SelfCheckBoundary.BLOCKED))
         org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(applicationContext)   // storage fails closed in this process too
         org.ecangi.agent.iaaa.diag.Diagnostics.install(applicationContext)
         val taskId = inputData.getString(TASK_ID) ?: return Result.failure()

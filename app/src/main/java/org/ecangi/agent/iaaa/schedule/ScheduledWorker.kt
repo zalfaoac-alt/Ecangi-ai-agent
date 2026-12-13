@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.schedule
 
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -35,6 +36,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
     enum class AlarmRegistration { EXACT, INEXACT, CANCELLED }
     class Alarm : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.hasExtra(SelfCheckBoundary.AUDIT_ID)) return
             if (intent.action in setOf(Intent.ACTION_BOOT_COMPLETED, "android.intent.action.MY_PACKAGE_REPLACED",
                     Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED)) {  // restart, update, new time zone or clock
                 planAll(context); return
@@ -232,6 +234,8 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
     }
 
     override suspend fun doWork(): Result {
+        if (SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext, inputData.getString(SelfCheckBoundary.AUDIT_ID)))
+            return Result.failure(androidx.work.workDataOf("code" to SelfCheckBoundary.BLOCKED))
         val id = inputData.getString(ID) ?: return Result.success()
         val ctx = applicationContext
         org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(ctx)  // the owner's saved Stop counts here too

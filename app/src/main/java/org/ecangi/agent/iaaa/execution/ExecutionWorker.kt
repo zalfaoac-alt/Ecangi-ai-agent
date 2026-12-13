@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.execution
 
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -23,6 +24,8 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
     }
 
     override suspend fun doWork(): Result {
+        if (SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext, inputData.getString(SelfCheckBoundary.AUDIT_ID)))
+            return Result.failure(androidx.work.workDataOf("code" to SelfCheckBoundary.BLOCKED))
         val ctx = applicationContext
         ScreenPolicy.attach(ctx); org.ecangi.agent.iaaa.diag.Diagnostics.install(ctx)   // the owner's saved Stop is loaded before anything runs (fresh process after a restart)
         val store = ExecutionTasks.store(ctx)

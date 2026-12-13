@@ -84,4 +84,20 @@ class PhoneLaunchReceiptAcceptanceTest {
             }
         }
     }
+    @Test fun auditNeverHandsOffAnIntentOrEntersTheAccessibilityTool() = runBlocking {
+        val harness = object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
+            override fun startActivity(intent: Intent) { throw AssertionError("Audit launched another app") }
+        }
+        val purpose = org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Session()
+        withContext(purpose + PhoneIntents.Owner("fixture owner")) {
+            val phone = PhoneActionTools.requestHandoff(harness, Intent(), "fixture", "set_alarm",
+                preflight = { throw AssertionError("Audit reached phone preflight") })
+            assertEquals("SELFCHECK_EFFECT_BLOCKED", JSONObject(phone).getJSONObject("error").getString("code"))
+            val actions = org.ecangi.agent.iaaa.screen.ScreenTools(harness).all
+            for (action in actions) {
+                val refused = JSONObject(action.execute(JSONObject()))
+                assertEquals(action.definition.name, "SELFCHECK_EFFECT_BLOCKED", refused.getJSONObject("error").getString("code"))
+            }
+        }
+    }
 }

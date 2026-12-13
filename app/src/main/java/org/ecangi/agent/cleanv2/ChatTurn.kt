@@ -75,6 +75,7 @@ object ChatTurn {
         previous: List<ChatMessage>, turn: String = org.ecangi.agent.iaaa.cite.AssessmentTurns.newId(),
         prepare: suspend () -> String = { prompt }
     ): AgentAnswer {
+        if (org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext)) throw ProviderFailure.Unavailable("Use the isolated Self-Audit executor.")
         ScreenPolicy.attach(context)
         val traceStore = if (kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null)
             TurnTraceStore(File(context.noBackupFilesDir, "turn-trace")) else null

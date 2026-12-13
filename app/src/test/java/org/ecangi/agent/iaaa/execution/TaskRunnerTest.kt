@@ -489,4 +489,15 @@ class TaskRunnerTest {
         assertTrue("the stop was checked after the local dispatch record", File(tmp.root, "tasks.json.dispatch").exists())
         assertEquals(State.OUTCOME_UNKNOWN, store.get(id)!!.state)
     }
+    @Test fun auditCannotClaimOrAdvanceAQueuedLongTaskEvenWithLostContext() = runBlocking {
+        val task = queued("arithmetic")
+        val before = store.get(task)
+        val session = org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Session()
+        val never: StepExecutor = { _, _ -> throw AssertionError("Audit dispatched a long task") }
+        val marked = kotlinx.coroutines.withContext(session) { TaskRunner.advance(store, task, "audit", present, never) }
+        assertEquals(Outcome.NOTHING, marked)
+        val unmarked = TaskRunner.advance(store, task, "audit", present.copy(boundAuditId = session.auditId), never)
+        assertEquals(Outcome.NOTHING, unmarked)
+        assertEquals(before, store.get(task))
+    }
 }

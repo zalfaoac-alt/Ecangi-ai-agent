@@ -20,11 +20,13 @@ typealias StepExecutor = suspend (tool: String, args: JSONObject) -> Pair<Boolea
 object TaskRunner {
     enum class Outcome { NOTHING, STEP_DONE, WAITING_APPROVAL, RETRY_LATER, WAITING_RESOURCE, PAUSED, COMPLETED, FAILED, UNKNOWN }
     data class Env(val attended: Boolean, val stopped: Boolean, val now: Long, val jitter: Double = 0.0,
-                   val stopNow: () -> Boolean = { false }) {
+                   val stopNow: () -> Boolean = { false }, val boundAuditId: String? = null) {
         fun isStopped(): Boolean = stopped || stopNow()
     }
 
     suspend fun advance(store: ExecutionStore, id: String, workerId: String, env: Env, executor: StepExecutor): Outcome {
+        if (org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext, env.boundAuditId))
+            return Outcome.NOTHING
         var task = store.get(id) ?: return Outcome.NOTHING
         if (!TaskOrder.ready(task, store.all())) return Outcome.NOTHING
         if (task.state.terminal) return Outcome.NOTHING

@@ -172,4 +172,15 @@ class ScheduleDeliveryAndroidTest {
             it.id == (e.id.hashCode() and Int.MAX_VALUE)
         })
     }
+    @Test fun auditOriginInWorkerInputPreventsReminderDeliveryAfterContextLoss() = runBlocking {
+        val due = entry(LocalDateTime.now().minusMinutes(1))
+        val session = org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Session()
+        val audit = TestListenableWorkerBuilder<ScheduledWorker>(ctx).setInputData(workDataOf(
+            "schedule_id" to due.id, org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.AUDIT_ID to session.auditId)).build()
+        assertEquals(ListenableWorker.Result.failure(workDataOf("code" to "SELFCHECK_EFFECT_BLOCKED")), audit.doWork())
+        assertEquals(due, ScheduledWorker.store(ctx).get(due.id))
+        assertFalse(ctx.getSystemService(NotificationManager::class.java).activeNotifications.any {
+            it.id == (due.id.hashCode() and Int.MAX_VALUE)
+        })
+    }
 }

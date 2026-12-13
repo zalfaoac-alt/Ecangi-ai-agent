@@ -42,7 +42,9 @@ class PhoneActionTools internal constructor(private val context: Context,
         /** Shared observation-only handoff. Callers keep their original action and screen gates. */
         internal suspend fun requestHandoff(context: Context, intent: Intent, what: String, toolName: String,
                                             preflight: () -> String? = { null }): String =
-            launchMutex.withLock {
+            if (org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext))
+                ScreenPolicy.error("SELFCHECK_EFFECT_BLOCKED", "Self-Audit cannot launch another app.")
+            else launchMutex.withLock {
                 withContext(Dispatchers.Main.immediate) {
                     if (ScreenPolicy.stopped.get())
                         return@withContext ScreenPolicy.error("STOPPED_BY_OWNER", "Stopped by the owner.")

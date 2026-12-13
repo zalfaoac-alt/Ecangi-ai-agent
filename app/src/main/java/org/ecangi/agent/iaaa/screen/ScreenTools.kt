@@ -54,9 +54,12 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
     private fun tool(name: String, description: String, schema: String, run: suspend (JSONObject) -> String) =
         object : NativeTool {
             override val definition = ToolDefinition(name, description, JSONObject(schema))
-            override suspend fun execute(arguments: JSONObject): String = guard()?.let { error ->
-                if (name == "screen_tap") ScreenTap.withFailureReason(error) else error
-            } ?: run(arguments)
+            override suspend fun execute(arguments: JSONObject): String {
+                if (org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext))
+                    return ScreenPolicy.error("SELFCHECK_EFFECT_BLOCKED", "Self-Audit cannot act on the screen.")
+                return guard()?.let { error -> if (name == "screen_tap") ScreenTap.withFailureReason(error) else error }
+                    ?: run(arguments)
+            }
         }
 
     private val noArgs = """{"type":"object","properties":{},"additionalProperties":false}"""
