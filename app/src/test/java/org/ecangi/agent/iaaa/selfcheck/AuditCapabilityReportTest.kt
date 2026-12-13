@@ -37,4 +37,28 @@ class AuditCapabilityReportTest {
         assertTrue(lines, lines.contains("Brier=INSUFFICIENT_EVIDENCE; scored=0/1 judged; observations=2; missing_confidence=1; not_judged=1"))
         assertTrue(AuditCapabilityReport.lines(emptyList(), false).contains("arithmetic: NOT_TESTED"))
     }
+    @Test fun scoredSampleBelowMinimumStillShowsMetricsButIsMarkedInsufficient() {
+        val observations = scored(19) + listOf(
+            observation(null, AuditDecision.Verdict.PASS),
+            observation(0.9, AuditDecision.Verdict.INSUFFICIENT_EVIDENCE))
+        val report = AuditCapabilityReport.lines(observations, true).joinToString("\n")
+        assertTrue(report, report.contains("Brier=0.040000; scored=19/20 judged"))
+        assertTrue(report, report.contains("n_min=20; sample=INSUFFICIENT_SAMPLE"))
+        assertTrue(report, report.contains("[0.8,1.0] n=19; mean=0.800000; observed=1.000000"))
+    }
+
+    @Test fun reachingOrExceedingMinimumReportsSampleEligibilityNotAQualityVerdict() {
+        for (n in listOf(20, 21)) {
+            val report = AuditCapabilityReport.lines(scored(n), false).joinToString("\n")
+            assertTrue(report, report.contains("scored=$n/$n judged"))
+            assertTrue(report, report.contains("n_min=20; sample=SAMPLE_MINIMUM_MET"))
+            assertFalse(report, report.contains("INSUFFICIENT_SAMPLE"))
+            assertFalse(report, report.contains("CALIBRATED", ignoreCase = true))
+        }
+    }
+
+    private fun scored(n: Int) = List(n) { observation(0.8, AuditDecision.Verdict.PASS) }
+
+    private fun observation(confidence: Double?, verdict: AuditDecision.Verdict) = AuditCapabilityReport.Sample(
+        AuditCapabilityReport.Capability.ARITHMETIC, AuditCalibration.Observation(confidence, verdict))
 }
