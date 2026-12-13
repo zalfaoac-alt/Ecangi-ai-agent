@@ -18,6 +18,7 @@ import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -86,6 +87,10 @@ internal class ComposioExecutionTool(
             val strict = review.tier == ComposioGate.Tier.STRICT
             val accounts = review.accounts.map { it.id }
             val sole = accounts.singleOrNull()
+            if (ctx[SelfCheckBoundary.Key] != null && (review.toolkit != "gmail" ||
+                    review.tier != ComposioGate.Tier.READ_ONLY || review.showsChargeWarning || sole == null ||
+                    slug !in setOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG)))
+                return refused(SelfCheckBoundary.BLOCKED)
             val trustKey = sole?.let { grantKey(client, slug, it) }
             val remembered = !strict && trustKey != null && runInterruptible(Dispatchers.IO) {
                 synchronized(GRANT_LOCK) { grants(root).opt(trustKey) == true }

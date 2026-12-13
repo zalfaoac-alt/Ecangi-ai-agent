@@ -9,6 +9,7 @@ import org.ecangi.agent.iaaa.cite.EvidenceScope
 import org.ecangi.agent.iaaa.screen.ScreenTap
 import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import kotlin.coroutines.coroutineContext
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 /** New internal protocol. Does not depend on legacy ChatTransport or swarm classes. */
 data class NativeToolCall(val id: String, val name: String, val arguments: String)
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
@@ -260,9 +261,11 @@ class NativeToolOrchestrator(
         journal?.waitingApproval(call.id, call.name); return authorization.refusalCode(call, args)
     }
     private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy, journal: LiveExecutionJournal?): ToolExecutionRecord {
+        val permission = permissionFor(call.name)
+        if (!SelfCheckBoundary.allowed(coroutineContext, call.name, permission))
+            return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
         val tool = activeTools()[call.name]
             ?: return ToolExecutionRecord(call.id, call.name, false, "UNKNOWN_TOOL")
-        val permission = permissionFor(call.name)
         if (permission == ToolPermission.FORBIDDEN)
             return ToolExecutionRecord(call.id, call.name, false, "FORBIDDEN")
         val args = try { JSONObject(call.arguments) }
@@ -271,6 +274,7 @@ class NativeToolOrchestrator(
             RunPolicy.ASK -> observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name, false, it) }; else -> return ToolExecutionRecord(call.id, call.name, false, gate) }
         // After reading private material, a derived address or search query could carry that data out.
         if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name, args)) {
+            if (coroutineContext[SelfCheckBoundary.Key] != null) return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
             observedApproval(call, if (call.name == "web_search" && args.length() == 2 && args.opt("purpose") == "counter")
                 JSONObject().put("query", args.opt("query")) else args, journal)?.let {
                 return ToolExecutionRecord(call.id, call.name, false, if (call.name == "read_web_page" && (it == "APPROVAL_REQUIRED_OR_DENIED" || it == "DENIED_BY_OWNER")) ActionPolicy.URL_NOT_ALLOWED else it) }

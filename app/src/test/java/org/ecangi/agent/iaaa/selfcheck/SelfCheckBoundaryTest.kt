@@ -16,6 +16,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class SelfCheckBoundaryTest {
+    @Test fun onlyKnownReadsWithTheirExactPermissionAreAvailableToTheSession() {
+        val session = SelfCheckBoundary.Session()
+        assertEquals(true, SelfCheckBoundary.allowed(session, "get_time", ToolPermission.READ_ONLY))
+        assertEquals(true, SelfCheckBoundary.allowed(session, "gmail_open", ToolPermission.NATIVE_PAYLOAD_APPROVAL))
+        assertFalse(SelfCheckBoundary.allowed(session, "get_time", ToolPermission.APPROVAL_REQUIRED))
+        assertFalse(SelfCheckBoundary.allowed(session, "made_up_read", ToolPermission.READ_ONLY))
+        assertFalse(SelfCheckBoundary.allowed(session, "read_document", ToolPermission.READ_ONLY))
+        assertFalse(SelfCheckBoundary.allowed(session, "composio_execute", ToolPermission.NATIVE_PAYLOAD_APPROVAL))
+        assertEquals(true, SelfCheckBoundary.allowed(kotlin.coroutines.EmptyCoroutineContext, "save_to_file", ToolPermission.READ_ONLY))
+    }
+
     @Test fun evenAWriteIncorrectlyRegisteredAsReadOnlyCannotRunInSelfCheck() = runBlocking {
         var effects = 0
         val write = object : NativeTool {
