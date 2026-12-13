@@ -25,6 +25,7 @@ import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.governance.ActionGate
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.runBlocking
@@ -108,4 +109,33 @@ class HealthReportAcceptanceTest {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Read a web page · TIMEOUT", substring = true))
         EmulatorEvidence.capture("health-report-failure-group")
     }
+    @Test fun reportsAnUnclassifiedToolBlockedByTheRealGateExactlyOnce() {
+        val name = "unclassified_fixture"
+        val tool = ActionGate.guard(object : NativeTool {
+            override val definition = ToolDefinition(name, "Synthetic module operation", JSONObject())
+            override suspend fun execute(arguments: JSONObject): String = error("A refused tool must never run")
+        })
+        val provider = object : LLMProvider {
+            var first = true
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+                if (first) {
+                    first = false
+                    ModelTurn(null, listOf(NativeToolCall("unclassified-call", name, "{}")))
+                } else ModelTurn("The synthetic operation was refused.")
+        }
+        val receipt = runBlocking {
+            NativeToolOrchestrator(provider, listOf(tool), mapOf(name to ToolPermission.READ_ONLY), allowModules = false)
+                .run("Run the synthetic operation.").toolResults.single()
+        }
+        assertFalse(receipt.success)
+        assertTrue(ActionGate.isRefusal(receipt.output))
+        compose.setContent { MaterialTheme { HealthDialog {} } }
+        val copy = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.health_copy_safe)
+        compose.waitUntil { compose.onAllNodes(hasText(copy) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        val blocked = hasText("Run a tool · Blocked by Eagle · PERMISSION_DENIED", substring = true)
+        compose.onNode(hasScrollAction()).performScrollToNode(blocked)
+        compose.onNode(blocked and hasText("1×", substring = true)).assertIsDisplayed()
+        assertEquals(1, compose.onAllNodes(blocked).fetchSemanticsNodes().size)
+    }
+
 }

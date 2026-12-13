@@ -38,6 +38,19 @@ class ToolFailureHistoryTest {
         assertTrue(subject.all().isEmpty())
     }
 
+    @Test fun recordsEachEagleRefusalWithItsCodeAndActionTitle() {
+        val subject = ToolFailureHistory(position())
+        val codes = listOf("PERMISSION_DENIED", "UNKNOWN_TOOL", "MODULE_DISABLED", "RECEIPT_INVALID")
+        codes.forEachIndexed { index, code ->
+            subject.record("open_app", """{"success":false,"error":{"code":"$code","message":"Sensitive detail"}}""",
+                build, 100L + index)
+        }
+        val rows = subject.all()
+        assertEquals(codes.reversed(), rows.map { it.code.name })
+        assertEquals(List(4) { 1 }, rows.map { it.count })
+        assertTrue(rows.all { it.action.title == "Open an app" })
+    }
+
     @Test fun keepsOnlyClosedLabelsAndCodesNeverRawFailurePayload() {
         val file = position()
         val subject = ToolFailureHistory(file)
