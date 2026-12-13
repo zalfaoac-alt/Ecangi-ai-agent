@@ -63,4 +63,33 @@ class AuditReportTest {
         assertFalse(unbound, unbound.contains("cause_status: LOCALIZED"))
         println("Incident 1" + incident)
     }
+    @Test fun reportAndHistoricalIncidentsKeepTheirOwnFullBuildIdentity() {
+        val reportVersion = "minimal-recovery-1"
+        val reportCommit = "a3dd594763babb8d565b2ea3cbb8a062e63dc641"
+        val previousVersion = "minimal-recovery-1-trial-a19d187b"
+        val previousCommit = "a19d187bb9f850180dd834269512f7271f1b5d46"
+        val past = JSONObject().put("app.version", previousVersion).put("app.commit", previousCommit)
+            .put("trace_complete", true).put("when.utc.ms", 0L)
+        val out = AuditReport.render(listOf(past), emptyList(), null, Instant.EPOCH, ZoneId.of("UTC"),
+            reportVersion, reportCommit)
+        for (report in listOf(out.executive, out.technical)) {
+            assertTrue(report, report.contains("App $reportVersion · commit $reportCommit"))
+            assertTrue(report, report.contains("Build evidence gaps: 0 (report header: 0; incidents: 0)"))
+        }
+        assertTrue(out.technical, out.technical.contains("Incident 1 · Jan 1, 12:00 AM · $previousVersion@$previousCommit"))
+    }
+
+    @Test fun missingOrAbbreviatedBuildIdentityIsExplicitAndCountedPerHeader() {
+        val partial = JSONObject().put("app.version", "minimal-recovery-1").put("app.commit", "a19d187b")
+        val absent = JSONObject()
+        val out = AuditReport.render(listOf(partial, absent), emptyList(), null, Instant.EPOCH, ZoneId.of("UTC"),
+            "unknown", "local")
+        for (report in listOf(out.executive, out.technical)) {
+            assertTrue(report, report.contains("App BUILD_UNKNOWN"))
+            assertTrue(report, report.contains("Build evidence gaps: 3 (report header: 1; incidents: 2)"))
+        }
+        assertTrue(out.technical, out.technical.contains("Incident 1 · time unavailable · BUILD_UNKNOWN"))
+        assertTrue(out.technical, out.technical.contains("Incident 2 · time unavailable · BUILD_UNKNOWN"))
+        assertFalse(out.technical, out.technical.contains("a19d187b"))
+    }
 }
