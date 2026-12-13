@@ -108,4 +108,32 @@ class AlarmAuthorizationAcceptanceTest {
         }
         assertEquals(2, sent.size)
     }
+
+    @Test fun affirmativeFollowUpCannotReplayAnAlreadyDispatchedAlarm() = runBlocking {
+        val launches = mutableListOf<Intent>()
+        val context = object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
+            override fun startActivity(intent: Intent) { launches.add(Intent(intent)) }
+        }
+        val alarm = PhoneActionTools(context).all.single { it.definition.name == "set_alarm" }
+        val order = "حط منبه الساعة 7:30"
+        fun args() = JSONObject().put("time", "07:30")
+        withContext(PhoneIntents.Owner(order)) {
+            val result = JSONObject(alarm.execute(args()))
+            assertEquals("alarm 7:30", result.getString("target"))
+        }
+        assertEquals(1, launches.size)
+        val observed = mutableListOf<Pair<String, Int>>()
+        for (answer in listOf("نعم", "yes", "oui")) {
+            withContext(PhoneIntents.Owner(answer, order)) {
+                val result = JSONObject(alarm.execute(args()))
+                observed += result.optJSONObject("error")?.optString("code").orEmpty() to launches.size
+            }
+        }
+        assertEquals(List(3) { "PERMISSION_DENIED" to 1 }, observed)
+        withContext(PhoneIntents.Owner(order)) {
+            assertEquals("alarm 7:30", JSONObject(alarm.execute(args())).getString("target"))
+        }
+        assertEquals(2, launches.size)
+    }
+
 }
