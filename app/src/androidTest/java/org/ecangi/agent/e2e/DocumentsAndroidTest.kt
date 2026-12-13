@@ -7,6 +7,8 @@ import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.AndroidPdfPages
@@ -75,7 +77,7 @@ class DocumentsAndroidTest {
                 pdf.close()
             }
             val sent = mutableListOf<Int>()
-            val tool = ReadDocumentNativeTool(documents, selectedAttachment = file.name) { pdf, page ->
+            val vision: suspend (File, Int) -> String = { pdf, page ->
                 sent += page
                 val jpeg = AndroidPdfPages(pdf).use { it.renderJpeg(page - 1, 2048) }
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -84,14 +86,42 @@ class DocumentsAndroidTest {
                 "Observed scan content"
             }
             val args = JSONObject().put("filename", file.name)
+            val savedTool = ReadDocumentNativeTool(documents, pdfVision = vision)
             val denied = withContext(PdfOcrRequest.Budget() + PhoneIntents.Owner("What is a PDF?")) {
-                JSONObject(tool.execute(args))
+                JSONObject(savedTool.execute(args))
             }
             assertEquals("ok", denied.getString("status"))
             assertTrue(sent.isEmpty())
             assertEquals("[2]", denied.getJSONObject("coverage").getJSONArray("unread_pages").toString())
+            for (allow in listOf(false, true)) {
+                val approval = org.ecangi.agent.cleanv2.SessionToolApproval()
+                val read = async(start = CoroutineStart.UNDISPATCHED) {
+                    withContext(PdfOcrRequest.Budget() + PhoneIntents.Owner("What is a PDF?") +
+                        org.ecangi.agent.iaaa.tools.PdfVisionConsent(approval)) {
+                        JSONObject(savedTool.execute(args))
+                    }
+                }
+                val card = requireNotNull(approval.pending.value)
+                assertEquals("Google Gemini OCR", card.target)
+                assertEquals(file.name + "\n2", card.preview)
+                assertTrue(sent.isEmpty())
+                approval.decide(card.id, allow)
+                val response = read.await()
+                if (allow) assertEquals(listOf(2), sent)
+                else {
+                    assertTrue(sent.isEmpty())
+                    assertTrue(response.optString("reason").contains("No pages were sent"))
+                }
+                sent.clear()
+            }
+            val background = withContext(PdfOcrRequest.Budget() + PhoneIntents.Owner("Read this PDF") + PhoneIntents.Unattended) {
+                JSONObject(savedTool.execute(args))
+            }
+            assertTrue(sent.isEmpty())
+            assertEquals("[2]", background.getJSONObject("coverage").getJSONArray("unread_pages").toString())
+            val attachedTool = ReadDocumentNativeTool(documents, selectedAttachment = file.name, pdfVision = vision)
             val allowed = withContext(PdfOcrRequest.Budget() + PhoneIntents.Owner("Read this PDF")) {
-                JSONObject(tool.execute(args))
+                JSONObject(attachedTool.execute(args))
             }
             assertEquals(listOf(2), sent)
             assertTrue(allowed.getString("text").contains("Selectable tree"))

@@ -39,7 +39,7 @@ class PdfFormatAdapter : FileFormatAdapter {
             }
     }
 
-    internal suspend fun inspect(file: File, ocr: (suspend (Int) -> String?)?): Reading {
+    internal suspend fun inspect(file: File, ocr: (suspend (Int, Int) -> String?)?): Reading {
         require(file.isFile) { "file not found: ${file.name}" }
         require(file.length() <= MAX_BYTES) { "file too large (max 20MB): ${file.length()} bytes" }
         val local = mutableListOf<Int>()
@@ -60,16 +60,19 @@ class PdfFormatAdapter : FileFormatAdapter {
                 val content = when {
                     localText.isNotBlank() -> localText.also { local += number; truncated = truncated || page.truncated }
                     ocr == null -> null.also { visionStatus = "owner_read_request_required" }
-                    visionStatus == "unavailable" -> null
+                    visionStatus == "unavailable" || visionStatus == "approval_required_or_denied" -> null
                     attempts >= PdfOcrRequest.Budget.MAX_PAGES -> null.also { visionStatus = "page_limit" }
                     else -> {
                         attempts++
                         try {
-                            val observation = ocr(number)
+                            val observation = ocr(number, count)
                             if (observation == null) visionStatus = "page_limit"
                             observation?.trim()?.takeIf { it.isNotBlank() }?.also { scanned += number }
                         } catch (e: CancellationException) {
                             throw e
+                        } catch (_: org.ecangi.agent.iaaa.tools.PdfVisionConsent.Withheld) {
+                            visionStatus = "approval_required_or_denied"
+                            null
                         } catch (_: Exception) {
                             visionStatus = "unavailable"
                             null

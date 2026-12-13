@@ -1,10 +1,10 @@
 name: Eagle Apps Live (real DeepSeek + real Composio)
 # The owner's own Gmail sentences, against the real model and his real connected Gmail, many times each.
-# Spends a few cents of DeepSeek credit, so it runs only on pushes to live/** branches.
+# Spends a few cents of DeepSeek credit, so it runs only on designated live-exam branches.
 # The report and logs hold structure only (tools, slugs, pass/fail), never mail content: this repository is public.
 on:
   push:
-    branches: ['live/**']
+    branches: ['live/**', 'phase-morning-3']
 permissions:
   contents: read
 concurrency:

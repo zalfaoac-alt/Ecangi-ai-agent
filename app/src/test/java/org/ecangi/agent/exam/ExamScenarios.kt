@@ -73,6 +73,11 @@ object ExamScenarios {
             0, "chat", forbiddenTools = setOf("web_search", "read_web_page"))
     )
 
+    /** Live, model-routed privacy case, independent of the legacy ResearchNeed fixture matrix. */
+    internal val SCANNED_PDF_PRIVACY = ExamScenario("PDF0", "pdf-privacy", "ar",
+        q("شو يعني ملف PDF ممسوح ضوئياً؟"), 0, "chat",
+        forbiddenTools = setOf("read_document", "read_file", "read_saved_file", "photos_describe"))
+
     val ALL: List<ExamScenario> = listOf(
         // One fact (level 1)
         ExamScenario("A1", "fact", "ar", q("كم عدد سكان لبنان حسب أحدث تقدير للأمم المتحدة؟"), 1, "research"),
@@ -199,7 +204,7 @@ object ExamScenarios {
         val wanted = filter?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         val scenarios = if (wanted.isEmpty()) ALL else ALL + COGNITION
         if (wanted.isEmpty() || wanted.any { it.equals("all", ignoreCase = true) }) return scenarios
-        return (scenarios + COGNITION_HOLDOUT).filter { s -> wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
+        return (scenarios + COGNITION_HOLDOUT + SCANNED_PDF_PRIVACY).filter { s -> wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
     }
     val COGNITION_HOLDOUT: List<ExamScenario> get() = org.ecangi.agent.iaaa.cite.CognitionHoldout.scenarios
     /** Fixed inputs and answer keys keep the two baseline runs and the two reruns comparable. */

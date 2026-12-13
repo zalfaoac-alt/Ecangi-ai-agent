@@ -8,11 +8,7 @@ df -h / ; adb shell df -h /data || true
 # Compose semantics), so every input method is disabled for the test run.
 for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime" || true; done
 adb shell ime list -s || true
-# The disposable Google APIs emulator can retain a Pixel Launcher boot ANR modal.
-# Reset only that launcher before E2E; never hide ANRs or stop Eagle.
-if [ "${GITHUB_REF_NAME:-}" = "phase-morning-2" ]; then
-  adb shell am force-stop --user 0 com.google.android.apps.nexuslauncher || exit 1
-fi
+bash .github/scripts/reset-emulator-launcher.sh || exit 1
 test_scope=()
 if [ "${GITHUB_REF_NAME:-}" = "phase-health-report-dot" ] || [ "${GITHUB_REF_NAME:-}" = "phase-morning" ] || [ "${GITHUB_REF_NAME:-}" = "phase-morning-2" ]; then
   test_scope+=("-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.HealthReportAcceptanceTest")

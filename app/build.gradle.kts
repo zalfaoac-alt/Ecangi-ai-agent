@@ -37,6 +37,8 @@ android {
         require(eagleTrial) { "Private artwork can only be bundled in Eagle Trial" }
         sourceSets.getByName("main").assets.srcDir(privateArt)
     }
+    // Opt-in hosted exam; the normal JVM gate does not compile or skip it.
+    if (System.getenv("EAGLE_APPS_LIVE") == "1") sourceSets.getByName("test").java.srcDir("src/appsLive/java")
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
