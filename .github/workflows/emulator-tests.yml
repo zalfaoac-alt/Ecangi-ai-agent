@@ -48,6 +48,52 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
+      - name: Prepare isolated Stop experiment
+        run: |
+          cat > "$RUNNER_TEMP/s2-stop-cohort.sh" <<'END_COHORT'
+          set -euo pipefail
+          #!/usr/bin/env bash
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          df -h / ; adb shell df -h /data || true
+          # Root cause of the intermittent UI timeouts and the Compose detach crash on the emulator: the soft-keyboard (IME)
+          # insets animation stalls there (logcat: FrameTracker "force finish ... IME_INSETS_*", one held 38 s), so Compose never
+          # becomes idle and clicks land on a moving layout. No test needs the on-screen keyboard (text is entered through
+          # Compose semantics), so every input method is disabled for the test run.
+          for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime" || true; done
+          adb shell ime list -s || true
+          bash .github/scripts/reset-emulator-launcher.sh || exit 1
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "${{ matrix.baseline }}"
+          export GITHUB_SHA="$actual"
+          mkdir -p emulator-evidence/stop-cohort
+          printf 'commit=%s\n' "$actual" > emulator-evidence/stop-cohort/identity.txt
+          gradle --no-daemon :app:installDebug :app:installDebugAndroidTest --stacktrace
+          target=org.ignacio.aiagent
+          runner=org.ignacio.aiagent.test/androidx.test.runner.AndroidJUnitRunner
+          case_name='org.ecangi.agent.e2e.ChatEndToEndTest#stopDuringPendingModelRequestNeverShowsLaterAnswer'
+          out=emulator-evidence/stop-cohort
+          adb shell pm clear "$target" | grep -q Success
+          printf 'attempt\tverdict\tadb_exit\n' > "$out/results.tsv"
+          failed=0
+          for n in $(seq -w 1 20); do
+            adb logcat -c
+            code=0
+            adb shell am instrument -w -r -e class "$case_name" "$runner" > "$out/$n.txt" 2>&1 || code=$?
+            adb logcat -d > "$out/$n.logcat.txt"
+            if grep -Fq 'performMeasureAndLayout called during measure layout' "$out/$n.txt"; then
+              verdict=COMPOSE_REENTRY; failed=1
+            elif [ "$code" -eq 0 ] && grep -Eq '^OK \(1 test\)' "$out/$n.txt"; then
+              verdict=PASS
+            elif grep -Eq 'FAILURES!!!|INSTRUMENTATION_STATUS: stack=' "$out/$n.txt"; then
+              verdict=OTHER_TEST_FAILURE; failed=1
+            else
+              verdict=INCOMPLETE; failed=1
+            fi
+            printf '%s\t%s\t%s\n' "$n" "$verdict" "$code" | tee -a "$out/results.tsv"
+          done
+          cat "$out/results.tsv"
+          exit "$failed"
+          END_COHORT
       - name: Emulator API ${{ matrix.api }} x86_64 and connected tests
         uses: ReactiveCircus/android-emulator-runner@v2.38.0
         with:
@@ -58,49 +104,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           disk-size: 4096M
-          script: |
-            set -euo pipefail
-            #!/usr/bin/env bash
-            echo "sdk.dir=$ANDROID_HOME" > local.properties
-            df -h / ; adb shell df -h /data || true
-            # Root cause of the intermittent UI timeouts and the Compose detach crash on the emulator: the soft-keyboard (IME)
-            # insets animation stalls there (logcat: FrameTracker "force finish ... IME_INSETS_*", one held 38 s), so Compose never
-            # becomes idle and clicks land on a moving layout. No test needs the on-screen keyboard (text is entered through
-            # Compose semantics), so every input method is disabled for the test run.
-            for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime" || true; done
-            adb shell ime list -s || true
-            bash .github/scripts/reset-emulator-launcher.sh || exit 1
-            actual="$(git rev-parse HEAD)"
-            test "$actual" = "${{ matrix.baseline }}"
-            export GITHUB_SHA="$actual"
-            mkdir -p emulator-evidence/stop-cohort
-            printf 'commit=%s\n' "$actual" > emulator-evidence/stop-cohort/identity.txt
-            gradle --no-daemon :app:installDebug :app:installDebugAndroidTest --stacktrace
-            target=org.ignacio.aiagent
-            runner=org.ignacio.aiagent.test/androidx.test.runner.AndroidJUnitRunner
-            case_name='org.ecangi.agent.e2e.ChatEndToEndTest#stopDuringPendingModelRequestNeverShowsLaterAnswer'
-            out=emulator-evidence/stop-cohort
-            adb shell pm clear "$target" | grep -q Success
-            printf 'attempt\tverdict\tadb_exit\n' > "$out/results.tsv"
-            failed=0
-            for n in $(seq -w 1 20); do
-              adb logcat -c
-              code=0
-              adb shell am instrument -w -r -e class "$case_name" "$runner" > "$out/$n.txt" 2>&1 || code=$?
-              adb logcat -d > "$out/$n.logcat.txt"
-              if grep -Fq 'performMeasureAndLayout called during measure layout' "$out/$n.txt"; then
-                verdict=COMPOSE_REENTRY; failed=1
-              elif [ "$code" -eq 0 ] && grep -Eq '^OK \(1 test\)' "$out/$n.txt"; then
-                verdict=PASS
-              elif grep -Eq 'FAILURES!!!|INSTRUMENTATION_STATUS: stack=' "$out/$n.txt"; then
-                verdict=OTHER_TEST_FAILURE; failed=1
-              else
-                verdict=INCOMPLETE; failed=1
-              fi
-              printf '%s\t%s\t%s\n' "$n" "$verdict" "$code" | tee -a "$out/results.tsv"
-            done
-            cat "$out/results.tsv"
-            exit "$failed"
+          script: bash "$RUNNER_TEMP/s2-stop-cohort.sh"
       - name: Upload all independent attempts and Logcat
         if: always()
         uses: actions/upload-artifact@v4
