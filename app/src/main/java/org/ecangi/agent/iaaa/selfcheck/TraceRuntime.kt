@@ -1,0 +1,116 @@
+package org.ecangi.agent.iaaa.selfcheck
+
+import java.io.IOException
+import java.net.SocketTimeoutException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
+import org.ecangi.agent.iaaa.AgentAnswer
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.NativeToolCall
+import org.ecangi.agent.iaaa.ToolExecutionRecord
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+internal class TraceRuntime(val trace: TurnTrace, private val nanoTime: () -> Long = System::nanoTime) :
+    AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<TraceRuntime> {
+        suspend fun recordTurn(store: TurnTraceStore?, trace: TurnTrace, storageFailure: (String) -> Unit,
+                               block: suspend () -> AgentAnswer): AgentAnswer {
+            if (store == null) return block()
+            val scope = TraceRuntime(trace)
+            val started = scope.start()
+            val pending = try { withContext(Dispatchers.IO) { store.begin(trace) } }
+                catch (_: IOException) { storageFailure("TRACE_START_UNAVAILABLE"); return block() }
+            var result: AgentAnswer? = null
+            var code: String? = null
+            try {
+                return withContext(scope) { block() }.also { result = it }
+            } catch (e: Exception) {
+                code = errorType(e)
+                throw e
+            } finally {
+                val elapsed = scope.elapsed(started)
+                val envelope = result?.text?.let(::envelope)
+                try {
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        store.record(trace, envelope?.optString("mode"), envelope?.opt("current") as? Boolean,
+                            envelope?.optString("language"), code, elapsed, pending)
+                    }
+                } catch (_: IOException) { storageFailure("TRACE_FINISH_UNAVAILABLE") }
+            }
+        }
+
+        suspend fun correction() { coroutineContext[Key]?.trace?.corrected() }
+
+        suspend fun refused(call: NativeToolCall, code: String) {
+            val runtime = coroutineContext[Key] ?: return
+            runtime.tool(call.name, call.arguments, null, code, runtime.start(), false)
+        }
+
+        suspend fun dispatch(call: NativeToolCall, schema: JSONObject?,
+                             dispatch: suspend (() -> Unit) -> ToolExecutionRecord): ToolExecutionRecord {
+            val runtime = coroutineContext[Key] ?: return dispatch {}
+            val start = runtime.start()
+            var dispatched = false
+            var code: String? = null
+            try {
+                return dispatch { dispatched = true }.also { r ->
+                    if (!r.success) code = if (dispatched) failureCode(r.output) else r.output
+                }
+            } catch (e: Exception) {
+                code = errorType(e)
+                throw e
+            } finally {
+                runtime.tool(call.name, call.arguments, schema, code, start, dispatched)
+            }
+        }
+
+        private fun failureCode(output: String): String {
+            val receipt = envelope(output) ?: return "RECEIPT_INVALID"
+            return receipt.optJSONObject("error")?.optString("code")?.takeIf(String::isNotBlank)
+                ?: receipt.optString("code").takeIf(String::isNotBlank) ?: "UNKNOWN_ERROR"
+        }
+
+        private fun envelope(text: String): JSONObject? = try { JSONObject(text) }
+            catch (_: JSONException) { null } // Non-envelope replies have no flags.
+
+        private fun errorType(error: Exception): String = when (error) {
+            is CancellationException -> "CANCELLED"
+            is org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached -> "BUDGET_REACHED"
+            is SocketTimeoutException -> "TIMEOUT"
+            is IOException -> "PROVIDER"
+            else -> "UNKNOWN_ERROR"
+        }
+    }
+
+    fun start(): Long = nanoTime()
+    fun elapsed(start: Long): Long = ((nanoTime() - start).coerceAtLeast(0)) / 1_000_000
+
+    fun wrap(delegate: LLMProvider): LLMProvider = object : LLMProvider {
+        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): org.ecangi.agent.iaaa.ModelTurn {
+            val started = start()
+            var error: String? = null
+            var requests: Int? = null
+            try {
+                return delegate.complete(messages, tools, toolChoice).also { requests = it.toolCalls.size }
+            } catch (e: Exception) {
+                error = errorType(e)
+                throw e
+            } finally {
+                trace.model(tools.length(), elapsed(started), error, requests)
+            }
+        }
+    }
+
+    fun tool(name: String, arguments: String, schema: JSONObject?, code: String?, start: Long, dispatched: Boolean) {
+        val keys = try { JSONObject(arguments).keys().asSequence().toSet() } catch (_: JSONException) { emptySet() }
+        trace.tool(name, keys, schema?.optJSONObject("properties")?.keys()?.asSequence()?.toSet().orEmpty(),
+            code, elapsed(start), dispatched)
+    }
+}

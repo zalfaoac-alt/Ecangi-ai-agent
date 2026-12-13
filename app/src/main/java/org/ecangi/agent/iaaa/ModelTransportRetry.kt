@@ -28,6 +28,7 @@ object ModelTransportRetry {
                          networkDelays: List<Long> = NETWORK_DELAYS): ModelTurn {
         var attempt = 0
         while (true) {
+            if (attempt > 0) kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.selfcheck.TraceRuntime]?.trace?.retry()
             try {
                 return provider.complete(messages, definitions, choice)
             } catch (e: CancellationException) {

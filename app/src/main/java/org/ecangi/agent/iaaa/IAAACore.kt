@@ -10,8 +10,8 @@ import org.ecangi.agent.iaaa.screen.ScreenTap
 import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import kotlin.coroutines.coroutineContext
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
+import org.ecangi.agent.iaaa.selfcheck.TraceRuntime
 import org.ecangi.agent.iaaa.governance.ActionGate
-import org.ecangi.agent.iaaa.screen.ScreenPolicy
 data class NativeToolCall(val id: String, val name: String, val arguments: String)
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
                      val reasoningContent: String? = null, val finishReason: String? = null)
@@ -143,7 +143,7 @@ class NativeToolOrchestrator(
                     // this turn's records are corrected, each once (TurnCorrections).
                     val correction = if (round < maxRounds) TurnCorrections.next(text, question, observations,
                         activeTools().keys, correctionsSent) else null
-                    if (correction != null) {
+                    if (correction != null) { TraceRuntime.correction()
                         messages.put(JSONObject().put("role", "assistant").put("content", text))
                         messages.put(JSONObject().put("role", "user").put("content", correction))
                         continue
@@ -200,7 +200,7 @@ class NativeToolOrchestrator(
             messages.put(assistant)
             for (call in reply.toolCalls) {
                 check(call.id.isNotBlank() && seenCallIds.add(call.id)) { "Missing or duplicate tool_call id" }
-                val rawRecord = when {
+                var routed = false; val rawRecord = when {
                     coroutineContext[org.ecangi.agent.iaaa.composio.ComposioRun]?.unresolved == true ->
                         ToolExecutionRecord(call.id, call.name, false, "OUTCOME_UNKNOWN_NO_RETRY")
                     !scope.permits(call.name) -> ToolExecutionRecord(call.id, call.name, false, "OUTSIDE_EVIDENCE_SCOPE")
@@ -208,8 +208,8 @@ class NativeToolOrchestrator(
                         ToolExecutionRecord(call.id, call.name, false, "TAP_PREVIOUS_OUTCOME_UNVERIFIED: Ask the owner to check the result; do not repeat the tap.")
                     permissionFor(call.name) == ToolPermission.READ_ONLY && !seenReadCalls.add(call.name + ":" + call.arguments) ->
                         ToolExecutionRecord(call.id, call.name, false, "DUPLICATE_READ_CALL")
-                    else -> executeOne(call, policy)
-                }
+                    else -> { routed = true; executeOne(call, policy) }
+                }; if (!routed) TraceRuntime.refused(call, rawRecord.output)
                 if (!rawRecord.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(call.name, rawRecord.output)
                 val record = if (ExecutionOutcomeGuard.isAction(call.name, permissionFor(call.name))) {
                     val arguments = runCatching { JSONObject(call.arguments) }.getOrNull()
@@ -250,7 +250,7 @@ class NativeToolOrchestrator(
         val registry = activeModules()
         val owner = registry?.ownerOfTool(call.name)
         val journal = coroutineContext[LiveExecutionJournal]
-        val record = try { executeAuthorizedTool(call, policy, journal) } catch (e: CancellationException) {
+        val record = try { TraceRuntime.dispatch(call, activeTools()[call.name]?.definition?.parameters) { started -> executeAuthorizedTool(call, policy, journal, started) } } catch (e: CancellationException) {
             journal?.cancelled(call.id, call.name); throw e
         }
         if (owner != null) registry.recordToolAction(owner, record.success,
@@ -261,9 +261,9 @@ class NativeToolOrchestrator(
     private suspend fun observedApproval(call: NativeToolCall, args: JSONObject, journal: LiveExecutionJournal?): String? {
         journal?.waitingApproval(call.id, call.name); return authorization.refusalCode(call, args)
     }
-    private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy, journal: LiveExecutionJournal?): ToolExecutionRecord {
+    private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy, journal: LiveExecutionJournal?, started: () -> Unit): ToolExecutionRecord {
         val permission = permissionFor(call.name)
-        if (!ActionGate.auditAllows(coroutineContext, boundAuditId, call.name, permission, ScreenPolicy.stopped.get()))
+        if (!ActionGate.auditAllows(coroutineContext, boundAuditId, call.name, permission, org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()))
             return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
         val tool = activeTools()[call.name]
             ?: return ToolExecutionRecord(call.id, call.name, false, "UNKNOWN_TOOL")
@@ -284,8 +284,8 @@ class NativeToolOrchestrator(
         return try {
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
-            if (!ActionGate.auditAllows(coroutineContext, boundAuditId, call.name, permission, ScreenPolicy.stopped.get())) return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
-            journal?.started(call.id, call.name, args); val output = tool.execute(args)
+            if (!ActionGate.auditAllows(coroutineContext, boundAuditId, call.name, permission, org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get())) return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
+            journal?.started(call.id, call.name, args); started(); val output = tool.execute(args)
             ReturnedToolResult.record(call, output)
         } catch (e: CancellationException) {
             throw e

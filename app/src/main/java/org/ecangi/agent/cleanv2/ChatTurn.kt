@@ -9,6 +9,9 @@ import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.CapabilityManifest
 import org.ecangi.agent.iaaa.cite.ChatAnswerAssembler
 import org.ecangi.agent.iaaa.cite.ChatPrompts
+import org.ecangi.agent.iaaa.selfcheck.TraceRuntime
+import org.ecangi.agent.iaaa.selfcheck.TurnTrace
+import org.ecangi.agent.iaaa.selfcheck.TurnTraceStore
 import org.ecangi.agent.iaaa.selfimprove.FailureLog
 import org.ecangi.agent.iaaa.selfimprove.SelfObservation
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
@@ -73,7 +76,10 @@ object ChatTurn {
         prepare: suspend () -> String = { prompt }
     ): AgentAnswer {
         ScreenPolicy.attach(context)
-        return ScreenPolicy.stoppable {
+        val traceStore = if (kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null)
+            TurnTraceStore(File(context.noBackupFilesDir, "turn-trace")) else null
+        val trace = TurnTrace(org.ecangi.agent.BuildConfig.VERSION_NAME, org.ecangi.agent.BuildConfig.GIT_SHA, System.currentTimeMillis())
+        return TraceRuntime.recordTurn(traceStore, trace, { android.util.Log.w("EagleAudit", it) }) { ScreenPolicy.stoppable {
             val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(
                 ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty())
             val ownerScope = if (approvals is SessionToolApproval) owner + org.ecangi.agent.iaaa.photos.PhotoVisionApproval(approvals) +
@@ -87,7 +93,7 @@ object ChatTurn {
                             if (it.toolResults.none { r -> r.name == "composio_execute" || r.name in org.ecangi.agent.iaaa.composio.GmailTools.NAMES }) it else it.copy(text = ""))
                 }
             }
-        }
+        } }
     }
 
     private suspend fun runTurn(context: Context, memory: SovereignMemory, approvals: ToolAuthorization, prompt: String, previous: List<ChatMessage>): AgentAnswer {
@@ -113,7 +119,7 @@ object ChatTurn {
                 org.ecangi.agent.iaaa.cognitive.Situation.attach(context, memory, org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base)))
         val apps = if (registry?.enabledTools().orEmpty().none { it.tool.definition.name == "composio_search" }) null else
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { org.ecangi.agent.iaaa.composio.ComposioSituation.connected(System.currentTimeMillis()) { org.ecangi.agent.iaaa.composio.ComposioKey(context).client().toolkits() } }
-        val provider = ModelProviderFactory.create(context)
+        val provider = ModelProviderFactory.create(context).let { kotlin.coroutines.coroutineContext[TraceRuntime]?.wrap(it) ?: it }
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
         val answer = try { NativeToolOrchestrator(
             provider,

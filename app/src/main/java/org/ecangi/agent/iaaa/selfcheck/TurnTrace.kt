@@ -11,7 +11,8 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
     private val version = version.takeIf { VERSION.matches(it) }?.let(SecretFilter::mask) ?: "unknown"
     private val commit = commit.takeIf { COMMIT.matches(it) }?.let(SecretFilter::mask) ?: "unknown"
     private data class Event(val operation: String, val duration: Long, val error: String?, val tool: String? = null,
-                             val call: Int? = null, val keys: List<String>? = null, val exposed: Int? = null)
+                             val call: Int? = null, val keys: List<String>? = null, val exposed: Int? = null,
+                             val requested: Int? = null, val dispatched: Boolean? = null)
     private val spans = mutableListOf<Event>()
     internal val turnId: UUID = UUID.randomUUID()
     private var toolOrdinal = 0
@@ -24,17 +25,17 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
     @Synchronized fun corrected() { corrected = true }
 
     /** schema must come only from the registered native definition, not a provider response. */
-    @Synchronized fun tool(name: String, supplied: Set<String>, schema: Set<String>, error: String?, duration: Long) {
+    @Synchronized fun tool(name: String, supplied: Set<String>, schema: Set<String>, error: String?, duration: Long, dispatched: Boolean = true) {
         val ordinal = ++toolOrdinal
         val tool = name.takeIf(TOOLS::contains) ?: "UNKNOWN_TOOL"
         val keys = (supplied intersect schema).filter {
             it.length <= 50 && KEY.matches(it) && !SecretFilter.isSecret(it)
         }.sorted().take(40)
-        append(Event("execute_tool", duration, error, tool, ordinal, keys))
+        append(Event("execute_tool", duration, error, tool, ordinal, keys, dispatched = dispatched))
     }
 
-    @Synchronized fun model(exposedTools: Int, duration: Long, error: String?) {
-        append(Event("chat", duration, error, exposed = exposedTools.coerceAtLeast(0)))
+    @Synchronized fun model(exposedTools: Int, duration: Long, error: String?, actualRequests: Int? = null) {
+        append(Event("chat", duration, error, exposed = exposedTools.coerceAtLeast(0), requested = actualRequests))
     }
 
     @Synchronized fun finish(mode: String?, current: Boolean?, language: String?, error: String?, duration: Long, terminal: Boolean = true): JSONObject {
@@ -57,7 +58,8 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
                 spans.forEachIndexed { index, event ->
                     put(span(event.operation, event.duration, event.error).put("event_index", index)
                         .put("gen_ai.tool.name", event.tool).put("gen_ai.tool.call.id", event.call?.let { "call-$it" })
-                        .put("argument.keys", event.keys?.let(::JSONArray)).put("tools.exposed", event.exposed))
+                        .put("argument.keys", event.keys?.let(::JSONArray)).put("tools.exposed", event.exposed)
+                        .put("tool_calls.requested", event.requested).put("dispatched", event.dispatched))
                 }
             })
     }
