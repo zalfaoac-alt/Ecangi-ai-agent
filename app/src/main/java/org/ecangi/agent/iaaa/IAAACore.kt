@@ -5,6 +5,7 @@ import org.json.JSONObject
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.ChatPrompts
+import org.ecangi.agent.iaaa.composio.GmailIntentExecution
 import org.ecangi.agent.iaaa.cite.EvidenceScope
 import org.ecangi.agent.iaaa.screen.ScreenTap
 import org.ecangi.agent.iaaa.live.LiveExecutionJournal
@@ -100,13 +101,8 @@ class NativeToolOrchestrator(
         var revisionSent = false
         var beforeRevision: String? = null
         for (round in 1..maxRounds) {
-            val definitions = JSONArray()
-            activeTools().values.filter { scope.permits(it.definition.name) && permissionFor(it.definition.name) != ToolPermission.FORBIDDEN }
-                .forEach { tool ->
-                    definitions.put(JSONObject().put("type", "function").put("function", JSONObject()
-                        .put("name", tool.definition.name).put("description", tool.definition.description)
-                        .put("parameters", tool.definition.parameters)))
-                }
+            val definitions = GmailIntentExecution.definitions(activeTools().values
+                .filter { scope.permits(it.definition.name) && permissionFor(it.definition.name) != ToolPermission.FORBIDDEN }, requireTool == null && observations.isEmpty())
             val choice = if (requireTool != null && !requiredSucceeded) "required" else "auto"
             val reply = try {
                 ModelTransportRetry.complete(provider, messages, definitions, choice)
@@ -186,6 +182,14 @@ class NativeToolOrchestrator(
             }
             if (reply.toolCalls.size > maxCallsPerRound || totalToolCalls + reply.toolCalls.size > maxTotalToolCalls)
                 return finishAtLimit(messages, observations, round, "Research reached its safe tool-call budget", prompt, requireTool == null || requiredSucceeded)
+            GmailIntentExecution.finish(reply.toolCalls, GmailIntentExecution.offered(definitions), context, provider,
+                question, deviceTime.zone, round, envelopeMode, observations) { call ->
+                val raw = executeOne(call, policy); raw.copy(actionVerdict = ExecutionOutcomeGuard.verdict(raw, JSONObject(call.arguments))).also {
+                    if (!it.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(it.name, it.output)
+                    journal?.finished(it.id, it.name, it.transportSuccess, it.output, it.actionVerdict?.status)
+                    policy.observe(it.name, it)
+                }
+            }?.let { return it }
             val assistant = JSONObject().put("role", "assistant")
                 .put("content", reply.content ?: JSONObject.NULL)
                 .put("tool_calls", JSONArray().also { array ->
@@ -201,6 +205,7 @@ class NativeToolOrchestrator(
                 val rawRecord = when {
                     coroutineContext[org.ecangi.agent.iaaa.composio.ComposioRun]?.unresolved == true ->
                         ToolExecutionRecord(call.id, call.name, false, "OUTCOME_UNKNOWN_NO_RETRY")
+                    GmailIntentExecution.modelBypass(call) -> ToolExecutionRecord(call.id, call.name, false, "USE_GMAIL_READ_INTENT")
                     !scope.permits(call.name) -> ToolExecutionRecord(call.id, call.name, false, "OUTSIDE_EVIDENCE_SCOPE")
                     call.name == "screen_tap" && tapOutcomeUnknown ->
                         ToolExecutionRecord(call.id, call.name, false, "TAP_PREVIOUS_OUTCOME_UNVERIFIED: Ask the owner to check the result; do not repeat the tap.")
