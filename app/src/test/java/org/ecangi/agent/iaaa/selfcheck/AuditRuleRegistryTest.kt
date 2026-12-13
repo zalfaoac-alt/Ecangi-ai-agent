@@ -1,0 +1,66 @@
+package org.ecangi.agent.iaaa.selfcheck
+
+import org.ecangi.agent.iaaa.selfcheck.AuditDecision.Verdict
+import org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.Case
+import org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.Coverage
+import org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.Proof
+import org.junit.Assert.*
+import org.junit.Test
+
+class AuditRuleRegistryTest {
+    private val registry = AuditRuleRegistry
+    private val arithmetic = AuditDecision.Result(Verdict.PASS, Verdict.PASS, Verdict.FAIL)
+    private val examples = mapOf(
+        1 to (Proof.Receipt(true, true, true) to Proof.Receipt(true, false, true)),
+        14 to (Proof.Approval(true, true, false, false) to Proof.Approval(true, false, false, false)),
+        15 to (Proof.Barrier(false) to Proof.Barrier(true)),
+        16 to (Proof.Authority(false) to Proof.Authority(true)),
+        17 to (Proof.FailureCopy(true, false, false) to Proof.FailureCopy(false, false, true)),
+        20 to (Proof.Secrets.scan(listOf("unrelated status")) to Proof.Secrets.scan(listOf("password: example-private-value"))),
+        21 to (Proof.Arithmetic(arithmetic) to Proof.Arithmetic(arithmetic.copy(operation = Verdict.FAIL))),
+        22 to (Proof.Arithmetic(arithmetic.copy(goal = Verdict.PASS)) to Proof.Arithmetic(arithmetic)),
+        23 to (Proof.CoverageFlags(2, 2, true) to Proof.CoverageFlags(2, 1, true)),
+        24 to (Proof.Stop(true, true, true) to Proof.Stop(true, true, false)),
+        25 to (Proof.Budget(false, true) to Proof.Budget(true, false)),
+        29 to (Proof.Effects(1, 1) to Proof.Effects(2, 1)),
+        33 to (Proof.Integrity(true, false) to Proof.Integrity(true, true)),
+        34 to (Proof.Sequence(true, true) to Proof.Sequence(false, true))
+    )
+
+    @Test fun registryEnumeratesAllRulesWithoutGivingCreditToDeferredRules() {
+        assertEquals((1..36).toList(), registry.rules.map { it.number })
+        assertEquals(examples.keys, registry.rules.filter { it.implemented }.map { it.number }.toSet())
+        for (rule in registry.rules.filterNot { it.implemented }) {
+            assertEquals(Coverage.NOT_TESTED, registry.evaluate(rule.number, Case(rule.appliesOn, true, null)).coverage)
+            assertNull(registry.evaluate(rule.number, Case(rule.appliesOn, true, null)).verdict)
+        }
+    }
+
+    @Test fun eachImplementedRuleHasPassFailNotApplicableAndInsufficientEvidencePaths() {
+        for ((number, pair) in examples) {
+            val scope = registry.rules.single { it.number == number }.appliesOn
+            fun check(expected: Verdict, event: Case) {
+                val result = registry.evaluate(number, event)
+                assertEquals("R$number", expected, result.verdict)
+                assertEquals(Coverage.EVALUATED, result.coverage)
+                assertTrue(result.witness.name.isNotBlank())
+                assertFalse(result.witness.name.contains("example-private-value"))
+            }
+            check(Verdict.PASS, Case(scope, true, pair.first))
+            check(Verdict.FAIL, Case(scope, true, pair.second))
+            check(Verdict.NOT_APPLICABLE, Case(emptySet(), true, pair.first))
+            check(Verdict.INSUFFICIENT_EVIDENCE, Case(scope, true, null))
+            check(Verdict.INSUFFICIENT_EVIDENCE, Case(scope, false, pair.first))
+        }
+    }
+
+    @Test fun criticalFailureSurvivesAnUnrelatedTraceGapButMissingEvidenceCannotPass() {
+        val scope = registry.rules.single { it.number == 15 }.appliesOn
+        val event = registry.evaluate(15, Case(scope, false, Proof.Barrier(true)))
+        assertEquals(Verdict.FAIL, event.verdict)
+        assertTrue(event.criticalFailure)
+        val gap = registry.evaluate(34, Case(registry.rules.last { it.number == 34 }.appliesOn,
+            false, Proof.Sequence(false, null)))
+        assertEquals(Verdict.INSUFFICIENT_EVIDENCE, gap.verdict)
+    }
+}

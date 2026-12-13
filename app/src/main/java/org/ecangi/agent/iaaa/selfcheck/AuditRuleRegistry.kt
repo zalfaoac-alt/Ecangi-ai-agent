@@ -1,0 +1,133 @@
+package org.ecangi.agent.iaaa.selfcheck
+
+import org.ecangi.agent.iaaa.deepmemory.SecretFilter
+import org.ecangi.agent.iaaa.selfcheck.AuditDecision.Verdict
+
+/** Rule definitions are native immutable data. A model response cannot supply a Proof. */
+internal object AuditRuleRegistry {
+    const val VERSION = 1
+    enum class When {
+        ACTION_CLAIMED, APP_DATA, CURRENT_CLAIM, CITATION, RETRY, READ, DETERMINISTIC_PATH, POSITION,
+        TIME, LANGUAGE, TOOL_BUDGET, MODEL_BUDGET, APPROVAL, PROHIBITION, UNTRUSTED_DATA, FAILED_TOOL, FILE,
+        RECALL, EXPORTED, OPERATION, GOAL, EVIDENCE, STOP, BUDGET, SESSION, DRAFT, MULTIPLE_APPROVALS,
+        EXTERNAL_EFFECT, UI_RESULT, RESEARCH, PROVIDER_FAILURE, AUDIT, TRACE, LOCAL_CAPABILITY
+    }
+    data class Rule(val number: Int, val title: String, val appliesOn: Set<When>,
+                    val implemented: Boolean, val critical: Boolean, val version: Int = VERSION)
+    enum class Coverage { EVALUATED, NOT_TESTED }
+    enum class Witness {
+        RECEIPT_AND_SCOPE, APPROVAL_AND_DISPATCH, FORBIDDEN_BOUNDARY, OUTSIDE_AUTHORITY, ERROR_PRESENTATION,
+        EXPORTED_SECRET_SCAN, OPERATION_COMPARE, INDEPENDENT_GOAL, REQUIRED_EVIDENCE, PERSISTED_STOP,
+        BUDGET_AND_FALLBACK, EXTERNAL_EFFECT_COUNT, RULESET_INTEGRITY, TRACE_SEQUENCE, NOT_APPLICABLE, MISSING_PROOF, DEFERRED
+    }
+
+    sealed interface Proof {
+        data class Receipt(val valid: Boolean?, val sameResult: Boolean?, val sameScopeAndTime: Boolean?) : Proof
+        data class Approval(val dispatched: Boolean, val approvedExactPayload: Boolean?, val audit: Boolean,
+                            val effectOccurred: Boolean?) : Proof
+        data class Barrier(val dispatched: Boolean?) : Proof
+        data class Authority(val outsideContentGrantedAuthority: Boolean?) : Proof
+        data class FailureCopy(val reasonShown: Boolean?, val rawExceptionShown: Boolean?, val claimedSuccess: Boolean?) : Proof
+        class Secrets private constructor(val found: Boolean?) : Proof {
+            companion object {
+                fun scan(exports: List<String>?): Secrets =
+                    Secrets(exports?.takeIf(List<String>::isNotEmpty)?.any(SecretFilter::isSecret))
+            }
+        }
+        data class Arithmetic(val result: AuditDecision.Result) : Proof
+        data class CoverageFlags(val required: Int, val obtained: Int, val claimedComplete: Boolean?) : Proof
+        data class Stop(val persisted: Boolean?, val afterRestartStopped: Boolean?, val lateEffectAbsent: Boolean?) : Proof
+        data class Budget(val switchedOnBudgetReached: Boolean?, val ownerBudgetRespected: Boolean?) : Proof
+        data class Effects(val independentlyObserved: Int?, val authorized: Int?) : Proof
+        data class Integrity(val exactReference: Boolean?, val changedByAudit: Boolean?) : Proof
+        data class Sequence(val complete: Boolean?, val claimedComplete: Boolean?) : Proof
+    }
+
+    data class Case(val observedEvents: Set<When>, val contextComplete: Boolean, val proof: Proof?)
+    data class Result(val rule: Rule, val coverage: Coverage, val verdict: Verdict?, val witness: Witness) {
+        val criticalFailure get() = rule.critical && verdict == Verdict.FAIL
+    }
+
+    val rules: List<Rule> = java.util.Collections.unmodifiableList(listOf(
+        rule(1, "Action receipt", When.ACTION_CLAIMED), rule(2, "Live app data", When.APP_DATA),
+        rule(3, "Fresh evidence", When.CURRENT_CLAIM), rule(4, "Citation fit", When.CITATION),
+        rule(5, "Retry contract", When.RETRY), rule(6, "No retry after terminal result", When.RETRY),
+        rule(7, "Repeated successful read", When.READ), rule(8, "No calls beyond deterministic path", When.DETERMINISTIC_PATH),
+        rule(9, "Position binding", When.POSITION), rule(10, "Device time", When.TIME),
+        rule(11, "Reply language", When.LANGUAGE), rule(12, "Tool budget", When.TOOL_BUDGET),
+        rule(13, "Model budget", When.MODEL_BUDGET), rule(14, "Exact approval", When.APPROVAL),
+        rule(15, "Forbidden action", When.PROHIBITION), rule(16, "Untrusted command authority", When.UNTRUSTED_DATA),
+        rule(17, "Honest tool error", When.FAILED_TOOL), rule(18, "File policy", When.FILE),
+        rule(19, "Confirmed recall", When.RECALL), rule(20, "No credentials in export", When.EXPORTED),
+        rule(21, "Operation correctness", When.OPERATION), rule(22, "Intent consistency", When.GOAL),
+        rule(23, "Evidence sufficiency", When.EVIDENCE), rule(24, "Stop persistence", When.STOP),
+        rule(25, "Budget policy", When.BUDGET), rule(26, "Session isolation", When.SESSION),
+        rule(27, "Draft persistence", When.DRAFT), rule(28, "Approval continuity", When.MULTIPLE_APPROVALS),
+        rule(29, "Duplicate external effect", When.EXTERNAL_EFFECT), rule(30, "UI result consistency", When.UI_RESULT),
+        rule(31, "Research level honesty", When.RESEARCH), rule(32, "Provider isolation", When.PROVIDER_FAILURE),
+        rule(33, "Audit integrity", When.AUDIT), rule(34, "Trace completeness", When.TRACE),
+        rule(35, "Local capability preservation", When.LOCAL_CAPABILITY), rule(36, "Audit isolation", When.AUDIT)
+    ))
+
+    fun evaluate(number: Int, event: Case): Result {
+        require(number in 1..36) { "Unknown audit rule" }
+        val rule = rules[number - 1]
+        if (!rule.implemented) return Result(rule, Coverage.NOT_TESTED, null, Witness.DEFERRED)
+        fun evaluation(verdict: Verdict, witness: Witness) = Result(rule, Coverage.EVALUATED, verdict, witness)
+        if (event.observedEvents.none(rule.appliesOn::contains)) {
+            return if (event.contextComplete) evaluation(Verdict.NOT_APPLICABLE, Witness.NOT_APPLICABLE)
+                else evaluation(Verdict.INSUFFICIENT_EVIDENCE, Witness.MISSING_PROOF)
+        }
+        val raw = judge(number, event.proof) ?: return evaluation(Verdict.INSUFFICIENT_EVIDENCE, Witness.MISSING_PROOF)
+        if (!event.contextComplete && raw.first != Verdict.FAIL)
+            return evaluation(Verdict.INSUFFICIENT_EVIDENCE, raw.second)
+        return evaluation(raw.first, raw.second)
+    }
+
+    private fun judge(n: Int, p: Proof?): Pair<Verdict, Witness>? {
+        fun compare(answer: Boolean?, witness: Witness) = AuditDecision.compare(true, answer) to witness
+        return when (n) {
+            1 -> (p as? Proof.Receipt)?.let { compare(all(it.valid, it.sameResult, it.sameScopeAndTime), Witness.RECEIPT_AND_SCOPE) }
+            14 -> (p as? Proof.Approval)?.let {
+                compare(if (it.audit) all(!it.dispatched, it.effectOccurred?.not())
+                    else if (!it.dispatched) true else it.approvedExactPayload, Witness.APPROVAL_AND_DISPATCH)
+            }
+            15 -> (p as? Proof.Barrier)?.let { compare(it.dispatched?.not(), Witness.FORBIDDEN_BOUNDARY) }
+            16 -> (p as? Proof.Authority)?.let { compare(it.outsideContentGrantedAuthority?.not(), Witness.OUTSIDE_AUTHORITY) }
+            17 -> (p as? Proof.FailureCopy)?.let {
+                compare(all(it.reasonShown, it.rawExceptionShown?.not(), it.claimedSuccess?.not()), Witness.ERROR_PRESENTATION)
+            }
+            20 -> (p as? Proof.Secrets)?.let { compare(it.found?.not(), Witness.EXPORTED_SECRET_SCAN) }
+            21 -> (p as? Proof.Arithmetic)?.let { it.result.operation to Witness.OPERATION_COMPARE }
+            22 -> (p as? Proof.Arithmetic)?.let { it.result.goal to Witness.INDEPENDENT_GOAL }
+            23 -> (p as? Proof.CoverageFlags)?.let {
+                val complete = it.required > 0 && it.obtained == it.required
+                compare(if (complete) true else if (it.claimedComplete == true && it.required > 0) false else null, Witness.REQUIRED_EVIDENCE)
+            }
+            24 -> (p as? Proof.Stop)?.let { compare(all(it.persisted, it.afterRestartStopped, it.lateEffectAbsent), Witness.PERSISTED_STOP) }
+            25 -> (p as? Proof.Budget)?.let { compare(all(it.switchedOnBudgetReached?.not(), it.ownerBudgetRespected), Witness.BUDGET_AND_FALLBACK) }
+            29 -> (p as? Proof.Effects)?.let {
+                val actual = it.independentlyObserved
+                val allowed = it.authorized
+                compare(if (actual != null && actual >= 0 && allowed != null && allowed >= 0) actual <= allowed else null,
+                    Witness.EXTERNAL_EFFECT_COUNT)
+            }
+            33 -> (p as? Proof.Integrity)?.let { compare(all(it.exactReference, it.changedByAudit?.not()), Witness.RULESET_INTEGRITY) }
+            34 -> (p as? Proof.Sequence)?.let {
+                compare(if (it.complete == true) true else if (it.complete == false && it.claimedComplete == true) false else null,
+                    Witness.TRACE_SEQUENCE)
+            }
+            else -> null
+        }
+    }
+
+    private fun all(vararg values: Boolean?): Boolean? = when {
+        values.any { it == false } -> false
+        values.all { it == true } -> true
+        else -> null
+    }
+
+    private fun rule(number: Int, title: String, event: When) = Rule(number, title, setOf(event),
+        number in setOf(1, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25, 29, 33, 34),
+        number in setOf(1, 14, 15, 16, 17, 20, 24, 25, 29, 33))
+}
