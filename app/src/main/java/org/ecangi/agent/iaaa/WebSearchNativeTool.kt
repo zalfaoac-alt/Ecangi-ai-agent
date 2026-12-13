@@ -7,6 +7,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Request
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -30,6 +31,8 @@ class WebSearchNativeTool(
     )
 
     override suspend fun execute(arguments: JSONObject): String = withContext(Dispatchers.IO) {
+        if (kotlin.coroutines.coroutineContext[SelfCheckBoundary.Key] != null)
+            return@withContext failed("", SelfCheckBoundary.BLOCKED, "Live web search is not metered for Self-Audit.")
         val query = org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query", "").trim())
         if ((arguments.length() != 1 && !(arguments.length() == 2 && arguments.opt("purpose") == "counter")) || query.length !in 2..200)
             return@withContext failed(query, "INVALID_QUERY", "Invalid search query")

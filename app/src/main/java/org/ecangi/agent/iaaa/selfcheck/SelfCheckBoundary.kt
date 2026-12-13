@@ -8,7 +8,9 @@ import kotlin.coroutines.CoroutineContext
 internal object SelfCheckBoundary {
     const val PURPOSE = "selfcheck"
     object Key : CoroutineContext.Key<Session>
-    class Session : AbstractCoroutineContextElement(Key) {
+    class Session(val mode: AuditRunPolicy.Mode = AuditRunPolicy.Mode.FIXTURE, val paid: AuditPaidCalls? = null) :
+        AbstractCoroutineContextElement(Key) {
+        init { require((mode == AuditRunPolicy.Mode.LIVE) == (paid != null)) }
         val auditId: String = java.util.UUID.randomUUID().toString()
     }
 

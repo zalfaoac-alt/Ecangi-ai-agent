@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.json.JSONObject
 
 /** Reads one public web page chosen from search results. Read-only; page text is untrusted data. */
@@ -16,6 +17,8 @@ class ReadWebPageNativeTool(
     )
 
     override suspend fun execute(arguments: JSONObject): String {
+        if (kotlin.coroutines.coroutineContext[SelfCheckBoundary.Key] != null)
+            return JSONObject().put("success", false).put("code", SelfCheckBoundary.BLOCKED).toString()
         require(arguments.length() == 1 && arguments.has("url")) { "url is required" }
         val url = arguments.getString("url").trim()
         require(url.length in 12..1900) { "url length out of range" }

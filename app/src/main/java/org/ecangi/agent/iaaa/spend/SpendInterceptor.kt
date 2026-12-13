@@ -4,6 +4,7 @@ import okhttp3.Interceptor
 import okhttp3.Response
 import org.json.JSONObject
 import java.time.Instant
+import org.ecangi.agent.iaaa.selfcheck.AuditPaidCalls
 
 /**
  * Meters every DeepSeek reply (model, cache hit, cache miss, output) in dollars, and stops a paid call before it is
@@ -18,12 +19,22 @@ class SpendInterceptor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val now = status()
         if (now.reached) throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, reachedText(now))
-        val response = chain.proceed(chain.request())
-        if (response.isSuccessful) {
-            val body = runCatching { response.peekBody(8_000_000).string() }.getOrNull()
-            body?.let(::cost)?.let { record(clock(), it.micros) }
+        val audit = chain.request().tag(AuditPaidCalls::class.java)
+        val permit = audit?.beforeDispatch(SpendMeter.DEEPSEEK)
+        var actual: Long? = null
+        try {
+            val response = chain.proceed(chain.request())
+            if (response.isSuccessful) {
+                val body = runCatching { response.peekBody(8_000_000).string() }.getOrNull()
+                body?.let(::cost)?.let {
+                    actual = it.micros
+                    record(clock(), it.micros)
+                }
+            }
+            return response
+        } finally {
+            if (permit != null) audit.afterDispatch(permit, actual)
         }
-        return response
     }
 
     data class Cost(val micros: Long?)
@@ -33,7 +44,15 @@ class SpendInterceptor(
         val json = JSONObject(body)
         // A reply with no usage block still cost something: recorded as unavailable, never as zero.
         val usage = json.optJSONObject("usage") ?: return if (json.has("choices")) Cost(null) else null
-        Cost(SpendMeter.costMicros(json.optString("model"), clock(), usage.optLong("prompt_tokens"),
-            usage.optLong("prompt_cache_hit_tokens"), usage.optLong("completion_tokens")))
+        fun tokens(name: String): Long? = when (val raw = usage.opt(name)) {
+            is Int -> raw.toLong().takeIf { it >= 0 }
+            is Long -> raw.takeIf { it >= 0 }
+            else -> null
+        }
+        val prompt = tokens("prompt_tokens") ?: return Cost(null)
+        val output = tokens("completion_tokens") ?: return Cost(null)
+        val cached = tokens("prompt_cache_hit_tokens") ?: return Cost(null)
+        if (cached > prompt) return Cost(null)
+        Cost(SpendMeter.costMicros(json.optString("model"), clock(), prompt, cached, output))
     }.getOrNull()
 }

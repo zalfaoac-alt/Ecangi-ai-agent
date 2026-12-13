@@ -1,6 +1,10 @@
 package org.ecangi.agent.iaaa
 
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
+import org.ecangi.agent.iaaa.selfcheck.AuditPaidCalls
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
+import org.ecangi.agent.iaaa.spend.SpendInterceptor
+import org.ecangi.agent.iaaa.spend.SpendMeter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -10,6 +14,8 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Response
 import okhttp3.Request
+import okhttp3.RequestBody
+import okio.BufferedSink
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
@@ -102,11 +108,27 @@ class DeepSeekNativeProvider(
             } else {
                 require(toolChoice != "required") { "Cannot require tools when none are registered" }
             }
+            val audit = kotlin.coroutines.coroutineContext[SelfCheckBoundary.Key]
+            val paid = audit?.let {
+                if (client.interceptors.none { interceptor -> interceptor is SpendInterceptor })
+                    throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Audit cost meter is unavailable.")
+                it.paid ?: throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Audit mode does not authorize live calls.")
+            }
+            val payload = body.toString().toRequestBody("application/json".toMediaType())
+            val outbound = if (paid == null) payload else object : RequestBody() {
+                override fun contentType() = payload.contentType()
+                override fun contentLength() = payload.contentLength()
+                override fun isOneShot() = true
+                override fun writeTo(sink: BufferedSink) = payload.writeTo(sink)
+            }
             val request = Request.Builder().url("https://api.deepseek.com/v1/chat/completions")
                 .header("Authorization", "Bearer $key")
-                .post(body.toString().toRequestBody("application/json".toMediaType()))
+                .tag(AuditPaidCalls::class.java, paid)
+                .post(outbound)
                 .build()
-            client.awaitCancellable(request) { response ->
+            val transport = if (paid == null) client else client.newBuilder().retryOnConnectionFailure(false)
+                .followRedirects(false).followSslRedirects(false).build()
+            transport.awaitCancellable(request) { response ->
                 if (!response.isSuccessful) {
                     // The error body never contains the key; a short excerpt makes failures understandable.
                     val detail = runCatching { response.body?.string().orEmpty() }.getOrDefault("")

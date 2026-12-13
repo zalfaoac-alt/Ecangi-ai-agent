@@ -36,15 +36,22 @@ internal class AuditSpendLedger(private val file: File) {
         ticket
     }
 
+    fun flagUnknown(ticket: Ticket) = locked { state ->
+        if (ticket.id in state.holds && !state.unknown) {
+            state.unknown = true
+            save(state)
+        }
+    }
+
     /** Settle exact provider usage once. Missing or unexpected charges stop further live work. */
-    fun settle(ticket: Ticket, actual: Map<String, Long?>): Boolean = locked { state ->
+    fun settle(ticket: Ticket, actual: Map<String, Long?>, unsettled: Set<String> = emptySet()): Boolean = locked { state ->
         val held = state.holds[ticket.id] ?: return@locked false
         require(actual.keys.all(PROVIDERS::contains) && actual.values.filterNotNull().all { it >= 0 })
         for ((provider, amount) in actual) {
             if (amount != null) state.spend[provider] = Math.addExact(state.spend[provider] ?: 0, amount)
             if (amount == null || provider !in held || (held[provider] ?: 0L) < amount) state.unknown = true
         }
-        if (!actual.keys.containsAll(held.keys)) state.unknown = true
+        if (!actual.keys.containsAll(held.keys) || unsettled.isNotEmpty()) state.unknown = true
         state.holds.remove(ticket.id)
         save(state)
         true

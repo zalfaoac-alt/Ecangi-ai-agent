@@ -19,6 +19,7 @@ import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
+import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -66,6 +67,8 @@ internal class ComposioExecutionTool(
     override suspend fun execute(arguments: JSONObject): String {
         val ctx = coroutineContext
         val turn = ctx[ComposioRun] ?: return refused("PERMISSION_DENIED")
+        val auditSession = ctx[SelfCheckBoundary.Key]
+        val paid = auditSession?.let { it.paid ?: return refused(SelfCheckBoundary.BLOCKED) }
         val approval = turn.authorization as? SessionToolApproval ?: return refused("PERMISSION_DENIED")
         if (ctx[PhoneIntents.UnattendedKey] != null || ctx[PhoneIntents.Owner]?.text.isNullOrBlank() ||
             stopped() || turn.unresolved) return refused("PERMISSION_DENIED")
@@ -87,7 +90,7 @@ internal class ComposioExecutionTool(
             val strict = review.tier == ComposioGate.Tier.STRICT
             val accounts = review.accounts.map { it.id }
             val sole = accounts.singleOrNull()
-            if (ctx[SelfCheckBoundary.Key] != null && (review.toolkit != "gmail" ||
+            if (auditSession != null && (review.toolkit != "gmail" ||
                     review.tier != ComposioGate.Tier.READ_ONLY || review.showsChargeWarning || sole == null ||
                     slug !in setOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG)))
                 return refused(SelfCheckBoundary.BLOCKED)
@@ -117,8 +120,17 @@ internal class ComposioExecutionTool(
                 SecureJson.write(checkNotNull(audit), checkNotNull(entry).toString())
                 ctx.ensureActive()
                 if (stopped()) return@runInterruptible refused("STOPPED")
-                dispatched = true
-                val result = client.execute(review, account, args)
+                val permit = paid?.beforeDispatch(SpendMeter.COMPOSIO)
+                var measured: Long? = null
+                val result = try {
+                    dispatched = true
+                    client.execute(review, account, args).also { measured = chargeMicros(it.charge) }
+                } catch (e: ComposioFailure) {
+                    measured = chargeMicros(e.charge)
+                    throw e
+                } finally {
+                    if (permit != null) paid.afterDispatch(permit, measured)
+                }
                 result.charge?.let { c -> spend?.record(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO, java.time.Instant.now(),
                     org.ecangi.agent.iaaa.spend.SpendMeter.reportedMicros(c.optString("amount", ""), c.optString("currency", ""))) }
                 val receipt = JSONObject().put("slug", slug).put("toolkit", review.toolkit)
@@ -141,6 +153,8 @@ internal class ComposioExecutionTool(
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: SpendMeter.BudgetReached) {
+            refused("BUDGET_REACHED")
         } catch (e: ComposioFailure) {
             val status = e.outcome ?: if (dispatched && e.code in setOf(ComposioError.NETWORK, ComposioError.PROVIDER))
                 "OUTCOME_UNKNOWN" else "blocked"
@@ -162,6 +176,10 @@ internal class ComposioExecutionTool(
             if (dispatched) turn.markUnresolved()
             JSONObject(refused("PROVIDER")).put("result_type", if (dispatched) "OUTCOME_UNKNOWN" else "blocked").toString()
         }
+    }
+
+    private fun chargeMicros(charge: JSONObject?): Long? = charge?.let {
+        SpendMeter.reportedMicros(it.optString("amount"), it.optString("currency"))
     }
 
     private fun preview(review: ComposioClient.Reviewed, args: JSONObject): String {

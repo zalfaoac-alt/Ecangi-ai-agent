@@ -150,4 +150,13 @@ class WebSearchNativeToolTest {
         tool.execute(JSONObject().put("query", "Lyon"))
         assertTrue(hosts.none { it == "api.tavily.com" })
     }
+    @Test fun auditDoesNotReachAnUnmeteredSearchTransport() = runBlocking {
+        var requests = 0
+        val session = org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Session()
+        val client = client { requests++; 200 to "{}" }
+        val tool = WebSearchNativeTool(client) { "only-a-test-fixture" }
+        val result = kotlinx.coroutines.withContext(session) { tool.execute(JSONObject().put("query", "fixture question")) }
+        assertTrue(result.contains("SELFCHECK_EFFECT_BLOCKED"))
+        assertEquals(0, requests)
+    }
 }

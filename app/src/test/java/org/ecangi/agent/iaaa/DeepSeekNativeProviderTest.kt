@@ -171,4 +171,18 @@ class DeepSeekNativeProviderTest {
         assertEquals("fast answer", turn.content)
         assertEquals("disabled", seen.last().getJSONObject("thinking").getString("type"))
     }
+    @Test fun auditDoesNotReachAnUnmeteredModelTransport() = runBlocking {
+        var requests = 0
+        val session = org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Session()
+        val client = OkHttpClient.Builder().addInterceptor {
+            requests++
+            throw IOException("fake interceptor must not be reached")
+        }.build()
+        val provider = DeepSeekNativeProvider({ "only-a-test-fixture" }, client = client)
+        val failure = runCatching {
+            kotlinx.coroutines.withContext(session) { provider.complete(JSONArray(), JSONArray(), "none") }
+        }.exceptionOrNull()
+        assertTrue(failure is org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached)
+        assertEquals(0, requests)
+    }
 }

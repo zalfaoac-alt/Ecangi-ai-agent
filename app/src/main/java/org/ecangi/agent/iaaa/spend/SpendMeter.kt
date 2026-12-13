@@ -53,8 +53,12 @@ object SpendMeter {
     }
 
     /** Pure: an amount reported by a provider ("0.0123" USD) in micro-dollars; null when not USD or not a number. */
-    fun reportedMicros(amount: String?, currency: String?): Long? =
-        if (currency != "USD") null else amount?.toBigDecimalOrNull()?.movePointRight(6)?.toLong()
+    fun reportedMicros(amount: String?, currency: String?): Long? {
+        if (currency != "USD") return null
+        val micros = amount?.toBigDecimalOrNull()?.movePointRight(6) ?: return null
+        if (micros.signum() < 0) return null
+        return try { micros.longValueExact() } catch (_: ArithmeticException) { null }
+    }
 
     /** Pure: owner's typed budget. Empty = remove the budget; anything not a number >= 0 = invalid (no change). */
     fun parseBudget(text: String): Pair<Boolean, Double?> = text.trim().let { t ->

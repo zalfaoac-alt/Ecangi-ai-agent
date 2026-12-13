@@ -202,4 +202,12 @@ class ReadWebPageNativeToolTest {
         verifyArticle(article + "TAIL", 24_004, true)
     }
 
+    @Test fun auditDoesNotReachAnUnmeteredPageTransport() = runBlocking {
+        var requests = 0
+        val session = org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Session()
+        val checked = tool(onRequest = { requests++ })
+        val result = kotlinx.coroutines.withContext(session) { checked.execute(JSONObject().put("url", url)) }
+        assertEquals("SELFCHECK_EFFECT_BLOCKED", JSONObject(result).optString("code"))
+        assertEquals(0, requests)
+    }
 }

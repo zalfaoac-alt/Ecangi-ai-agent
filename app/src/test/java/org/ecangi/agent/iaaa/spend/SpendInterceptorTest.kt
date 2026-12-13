@@ -12,6 +12,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.ecangi.agent.iaaa.selfcheck.AuditPaidCalls
+import org.ecangi.agent.iaaa.selfcheck.AuditRunPolicy
+import org.ecangi.agent.iaaa.selfcheck.AuditSpendLedger
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
@@ -19,9 +22,10 @@ class SpendInterceptorTest {
     private val at = Instant.parse("2026-12-12T12:00:00Z")
     private val body = """{"model":"deepseek-flash","usage":{"prompt_tokens":1000000,"prompt_cache_hit_tokens":800000,"completion_tokens":100000}}"""
 
-    private class Chain(private val json: String) : Interceptor.Chain {
+    private class Chain(private val json: String, audit: AuditPaidCalls? = null) : Interceptor.Chain {
         var sent = 0
-        private val req = Request.Builder().url("https://api.deepseek.com/chat/completions").build()
+        private val req = Request.Builder().url("https://api.deepseek.com/chat/completions")
+            .tag(AuditPaidCalls::class.java, audit).build()
         override fun request() = req
         override fun proceed(request: Request): Response { sent++
             return Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
@@ -75,5 +79,45 @@ class SpendInterceptorTest {
         SpendInterceptor({ SpendMeter.Status(0, 0, false, null) }, { _, m -> recorded += m }, { "x" }, { at })
             .intercept(Chain("""{"model":"deepseek-flash","choices":[]}"""))
         assertEquals(listOf<Long?>(null), recorded)
+    }
+    @Test fun taggedRequestsMustFitTheWholeRunAndUnknownUsageStopsTheNextDispatch() {
+        val directory = java.nio.file.Files.createTempDirectory("eagle-audit-interceptor").toFile()
+        try {
+            val ledger = AuditSpendLedger(directory.resolve("budget"))
+            val cost = SpendMeter.DEEPSEEK
+            val plan = listOf(AuditPaidCalls.Allowance(cost, 100_000L), AuditPaidCalls.Allowance(cost, 100_000L), AuditPaidCalls.Allowance(cost, 100_000L))
+            val estimate = AuditRunPolicy.Estimate(mapOf(cost to 300_000L),
+                3, SpendMeter.PRICE_TABLE_VERSION)
+            val run = AuditPaidCalls.open(ledger, plan, estimate, estimate)
+            val interceptor = SpendInterceptor({ SpendMeter.Status(0, 0, false, null) }, { _, _ -> }, { "x" }, { at })
+            val known = Chain(body, run)
+            interceptor.intercept(known).close()
+            assertEquals(1, known.sent)
+            val missing = Chain("""{"model":"deepseek-flash","choices":[]}""", run)
+            interceptor.intercept(missing).close()
+            assertEquals(1, missing.sent)
+            val blocked = Chain(body, run)
+            val refusal = runCatching { interceptor.intercept(blocked) }.exceptionOrNull()
+            assertTrue(refusal is SpendMeter.BudgetReached)
+            assertEquals(0, blocked.sent)
+            run.finish()
+            assertEquals(mapOf(cost to 92_400L), ledger.snapshot().byProvider)
+            assertTrue(ledger.snapshot().unknownCost)
+            assertTrue(runCatching { AuditPaidCalls.open(ledger, plan, estimate, estimate) }.exceptionOrNull() is SpendMeter.BudgetReached)
+        } finally { directory.deleteRecursively() }
+    }
+
+    @Test fun mismatchedReviewedEstimateCannotReserveOrSend() {
+        val directory = java.nio.file.Files.createTempDirectory("eagle-audit-estimate").toFile()
+        try {
+            val ledger = AuditSpendLedger(directory.resolve("budget"))
+            val plan = listOf(AuditPaidCalls.Allowance(SpendMeter.DEEPSEEK, 20))
+            val estimate = AuditRunPolicy.Estimate(mapOf(SpendMeter.DEEPSEEK to 19L), 1, SpendMeter.PRICE_TABLE_VERSION)
+            val refusal = runCatching {
+                AuditPaidCalls.open(ledger, plan, estimate, estimate)
+            }.exceptionOrNull()
+            assertTrue(refusal is SpendMeter.BudgetReached)
+            assertEquals(0L, ledger.snapshot().heldMicros)
+        } finally { directory.deleteRecursively() }
     }
 }
