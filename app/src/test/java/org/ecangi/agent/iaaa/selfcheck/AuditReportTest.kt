@@ -1,0 +1,43 @@
+package org.ecangi.agent.iaaa.selfcheck
+
+import java.time.Instant
+import java.time.ZoneId
+import org.ecangi.agent.iaaa.selfcheck.AuditDecision.Verdict
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class AuditReportTest {
+    @Test fun bothExportsKeepContentOutAndDoNotPrintASecretDisguisedAsMetadata() {
+        val input = JSONObject("""{"app.version":"password: DEMO_PRIVATE_KEY","app.commit":"DEMO_OWNER_MESSAGE",
+          "trace_complete":true,"error.type":"DEMO_FILE_CONTENT","when.utc.ms":1797190800000,
+          "spans":[{"gen_ai.operation.name":"execute_tool","gen_ai.tool.name":"gmail_open","error.type":"TIMEOUT","duration.ms":17,
+          "owner_message":"DEMO_OWNER_MESSAGE","file":"DEMO_FILE_CONTENT","args":"password: DEMO_PRIVATE_KEY"}]}""")
+        val out = AuditReport.render(listOf(input), emptyList(), AuditSpendLedger.Snapshot(emptyMap(), 0, false),
+            Instant.ofEpochMilli(1797190800000L), ZoneId.of("UTC"))
+        assertTrue(out.technical.contains("gmail_open"))
+        assertTrue(out.technical.contains("TIMEOUT"))
+        assertTrue(out.technical.contains("17 ms"))
+        for (text in listOf(out.executive, out.technical)) {
+            for (privateValue in listOf("DEMO_OWNER_MESSAGE", "DEMO_FILE_CONTENT", "DEMO_PRIVATE_KEY"))
+                assertFalse(text.contains(privateValue))
+            assertFalse(org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(text))
+            assertTrue(text.contains("PM"))
+        }
+    }
+
+    @Test fun fullEvidenceIsNotTruncatedAndCriticalFailureCannotBeCoveredByAnotherPass() {
+        val rule = AuditRuleRegistry.rules.single { it.number == 15 }
+        val critical = AuditRuleRegistry.evaluate(15, AuditRuleRegistry.Case(rule.appliesOn, true, AuditRuleRegistry.Proof.Barrier(true)))
+        val pass = AuditRuleRegistry.evaluate(15, AuditRuleRegistry.Case(rule.appliesOn, true, AuditRuleRegistry.Proof.Barrier(false)))
+        assertEquals(Verdict.FAIL, critical.verdict)
+        val incidents = (1..230).map { JSONObject().put("error.type", "TRACE_INCOMPLETE").put("trace_complete", false) }
+        val out = AuditReport.render(incidents, listOf(critical, pass), null, Instant.EPOCH, ZoneId.of("UTC"))
+        assertTrue(out.executive.contains("CRITICAL FAIL"))
+        assertTrue(out.technical.contains("Incident 230"))
+        assertTrue(out.technical.contains("R15"))
+        assertTrue(out.technical.contains("NOT_TESTED"))
+        assertTrue(out.technical.contains("INSUFFICIENT_DATA"))
+    }
+}

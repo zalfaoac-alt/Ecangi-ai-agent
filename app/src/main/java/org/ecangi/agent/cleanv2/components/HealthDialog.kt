@@ -5,6 +5,8 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.os.PersistableBundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -26,6 +28,8 @@ import org.ecangi.agent.iaaa.diag.Diagnostics
 import org.ecangi.agent.iaaa.diag.HealthReport
 import org.ecangi.agent.iaaa.diag.HealthDetails
 import org.ecangi.agent.R
+import org.ecangi.agent.BuildConfig
+import org.ecangi.agent.iaaa.selfcheck.AuditReport
 import org.ecangi.agent.iaaa.diag.Incident
 
 /** Phase 5A: Eagle's own health — what it found, the evidence, what it cannot see; shared only when he taps it. */
@@ -39,10 +43,34 @@ fun HealthDialog(onClose: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf<HealthDetails?>(null) }
     var copied by remember { mutableStateOf(false) }
+    var audit by remember { mutableStateOf<AuditReport.Export?>(null) }
+    var auditCopied by remember { mutableStateOf(false) }
+    var pendingAuditExport by remember { mutableStateOf<String?>(null) }
+    val auditExportError = stringResource(R.string.health_audit_save_error)
+    val saveAudit = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val evidence = pendingAuditExport
+        pendingAuditExport = null
+        if (uri != null && evidence != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val output = context.contentResolver.openOutputStream(uri)
+                        ?: throw java.io.IOException("Report destination unavailable")
+                    output.bufferedWriter(Charsets.UTF_8).use { it.write(evidence) }
+                }
+            } catch (_: java.io.IOException) { problem = auditExportError }
+              catch (_: SecurityException) { problem = auditExportError }
+        }
+    }
     suspend fun load() {
         details = withContext(Dispatchers.IO) { HealthDetails.read(app) }
         incidents = withContext(Dispatchers.IO) { runCatching { Diagnostics.store(app).all() } }
             .onFailure { problem = "تعذّر فتح سجل الصحة الآن (لم يتغيّر شيء)." }.getOrDefault(incidents)
+        audit = withContext(Dispatchers.IO) {
+            try { AuditReport.read(app.noBackupFilesDir, BuildConfig.VERSION_NAME, BuildConfig.GIT_SHA,
+                java.time.Instant.now(), java.time.ZoneId.systemDefault()) }
+            catch (_: java.io.IOException) { null }
+            catch (_: SecurityException) { null }
+        }
     }
     LaunchedEffect(Unit) { load() }
     val last = Diagnostics.lastCheck(app)
@@ -78,6 +106,18 @@ fun HealthDialog(onClose: () -> Unit) {
                 }) { Text(stringResource(if (copied) R.string.health_copy_done else R.string.health_copy_safe)) }
                 TextButton(enabled = details != null, onClick = { share(true) }) { Text("مشاركة التقرير (لـ ChatGPT / Claude / Codex)") }
                 TextButton(enabled = details != null, onClick = { share(false) }) { Text("مشاركة بصيغة JSON") }
+                Text(stringResource(R.string.health_audit_heading), style = MaterialTheme.typography.titleSmall)
+                if (audit == null) Text(stringResource(R.string.health_audit_unavailable), style = MaterialTheme.typography.bodySmall)
+                TextButton(enabled = audit != null, onClick = {
+                    val summary = audit?.executive ?: return@TextButton
+                    val clip = ClipData.newPlainText("Eagle Self-Audit", summary)
+                    clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+                    context.getSystemService(ClipboardManager::class.java)?.let { it.setPrimaryClip(clip); auditCopied = true }
+                }) { Text(stringResource(if (auditCopied) R.string.health_audit_copied else R.string.health_audit_copy)) }
+                TextButton(enabled = audit != null && pendingAuditExport == null, onClick = {
+                    pendingAuditExport = audit?.technical ?: return@TextButton
+                    saveAudit.launch("Eagle-Self-Audit.txt")
+                }) { Text(stringResource(R.string.health_audit_share)) }
             }
             details?.let { visible ->
                 item {

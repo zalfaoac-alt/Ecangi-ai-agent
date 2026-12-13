@@ -140,4 +140,28 @@ class HealthReportAcceptanceTest {
         assertEquals(1, compose.onAllNodes(blocked).fetchSemanticsNodes().size)
     }
 
+    @Test fun selfAuditSummaryCopiesOnlyPublicSafeEvidenceFromTheHealthDialog() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        val fixtures = java.io.File(app.noBackupFilesDir, "turn-trace").apply { mkdirs() }
+        val fixture = java.io.File(fixtures, "${System.currentTimeMillis()}-${java.util.UUID.randomUUID()}.json")
+        val privateMarker = "password: synthetic-audit-sensitive-marker"
+        fixture.writeText(privateMarker)
+        val clipboard = requireNotNull(app.getSystemService(ClipboardManager::class.java))
+        val copy = app.getString(R.string.health_audit_copy)
+        try {
+            compose.setContent { MaterialTheme { HealthDialog {} } }
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(copy))
+            compose.waitUntil { compose.onAllNodes(hasText(copy) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(copy).performTouchInput { click() }
+            compose.waitUntil {
+                compose.runOnUiThread { clipboard.primaryClip?.getItemAt(0)?.text?.startsWith("Eagle Self-Audit") == true }
+            }
+            compose.runOnIdle {
+                val copied = requireNotNull(clipboard.primaryClip)
+                assertTrue(copied.getItemAt(0).text.contains("INCOMPLETE AUDIT"))
+                assertFalse(copied.getItemAt(0).text.contains(privateMarker))
+                assertTrue(copied.description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true)
+            }
+        } finally { fixture.delete() }
+    }
 }

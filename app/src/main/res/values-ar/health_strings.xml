@@ -8,4 +8,10 @@
     <string name="health_failure_unavailable">سجلّ إخفاقات الأدوات غير متاح.</string>
     <string name="health_failure_empty">لم يُسجّل أي إخفاق في السجل المحفوظ.</string>
     <string name="health_blocked_by_eagle">حجبه إيغل</string>
+    <string name="health_audit_heading">أدلة التدقيق الذاتي</string>
+    <string name="health_audit_unavailable">أدلة التدقيق الذاتي غير متاحة.</string>
+    <string name="health_audit_copy">نسخ ملخص التدقيق الذاتي</string>
+    <string name="health_audit_copied">نُسخ ملخص التدقيق الذاتي</string>
+    <string name="health_audit_share">حفظ أدلة التدقيق الذاتي الكاملة</string>
+    <string name="health_audit_save_error">تعذّر حفظ تقرير التدقيق الذاتي.</string>
 </resources>

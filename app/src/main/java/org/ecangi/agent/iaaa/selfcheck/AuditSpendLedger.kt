@@ -100,6 +100,8 @@ internal class AuditSpendLedger(private val file: File) {
         const val CEILING_MICROS = 20_000_000L
         private val PROVIDERS = setOf("deepseek", "composio", "gemini", "exa", "tavily", "groq", "openai", "anthropic", "pdfco")
 
+        internal fun knownProvider(provider: String): Boolean = provider in PROVIDERS
+
         internal fun validBounds(bounds: Map<String, Long>) =
             bounds.isNotEmpty() && bounds.all { (provider, value) -> provider in PROVIDERS && value >= 0 }
 

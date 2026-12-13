@@ -27,7 +27,7 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
     /** schema must come only from the registered native definition, not a provider response. */
     @Synchronized fun tool(name: String, supplied: Set<String>, schema: Set<String>, error: String?, duration: Long, dispatched: Boolean = true) {
         val ordinal = ++toolOrdinal
-        val tool = name.takeIf(TOOLS::contains) ?: "UNKNOWN_TOOL"
+        val tool = reportTool(name)
         val keys = (supplied intersect schema).filter {
             it.length <= 50 && KEY.matches(it) && !SecretFilter.isSecret(it)
         }.sorted().take(40)
@@ -72,12 +72,14 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
 
     private fun span(operation: String, duration: Long, error: String?) =
         JSONObject().put("gen_ai.operation.name", operation).put("duration.ms", duration.coerceAtLeast(0))
-            .put("error.type", error?.let { if (it in ERRORS) it else "UNKNOWN_ERROR" })
+            .put("error.type", error?.let(::reportError))
 
     companion object {
         internal const val SCHEMA = 1
         // https://github.com/open-telemetry/semantic-conventions-genai/tree/203e363943bd35b0f1d32cc9ba8bc17bb64b181d
         internal const val OTEL_GENAI_REVISION = "203e363943bd35b0f1d32cc9ba8bc17bb64b181d"
+        internal fun reportTool(raw: String): String = raw.takeIf(TOOLS::contains) ?: "UNKNOWN_TOOL"
+        internal fun reportError(raw: String): String? = if (raw.isEmpty()) null else raw.takeIf(ERRORS::contains) ?: "UNKNOWN_ERROR"
         private const val MAX_SPANS = 128
         private val VERSION = Regex("[0-9]+(?:\\.[0-9]+){1,3}(?:[-+][A-Za-z0-9.]{1,24})?")
         private val COMMIT = Regex("[0-9a-f]{7,64}")
@@ -87,7 +89,8 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
             "FORBIDDEN", "UNKNOWN_TOOL", "DUPLICATE_READ_CALL", "SELFCHECK_EFFECT_BLOCKED", "APPROVAL_REQUIRED_OR_DENIED",
             "DENIED_BY_OWNER", "APPROVAL_DENIED", "MODULE_DISABLED", "INVALID_ARGUMENT", "INVALID_ARGUMENT_JSON",
             "SEARCH_UNAVAILABLE", "INVALID_QUERY", "OUTCOME_UNKNOWN", "RECEIPT_INVALID", "CANCELLED",
-            "BUDGET_REACHED", "HTTP_5XX", "OUTSIDE_EVIDENCE_SCOPE", "UNAVAILABLE", "EMPTY")
+            "BUDGET_REACHED", "HTTP_5XX", "OUTSIDE_EVIDENCE_SCOPE", "UNAVAILABLE", "EMPTY",
+            "CORRUPT_TRACE", "TRACE_UNREADABLE", "TRACE_HEADER_INVALID", "TRACE_SEQUENCE_INVALID", "TRACE_INCOMPLETE")
         private val TOOLS = setOf("get_time", "arithmetic", "web_search", "read_web_page", "read_document", "read_saved_file",
             "selfcheck_read_fixture", "selfcheck_read_settings", "save_to_file", "create_document", "remember", "recall", "forget",
             "connect_dots", "think_deeply", "gmail_list", "gmail_open", "composio_search", "composio_connect", "composio_execute",

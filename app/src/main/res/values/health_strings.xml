@@ -8,4 +8,10 @@
     <string name="health_failure_unavailable">Failure history is unavailable.</string>
     <string name="health_failure_empty">No failures recorded in the retained history.</string>
     <string name="health_blocked_by_eagle">Blocked by Eagle</string>
+    <string name="health_audit_heading">Self-Audit evidence</string>
+    <string name="health_audit_unavailable">Self-Audit evidence is unavailable.</string>
+    <string name="health_audit_copy">Copy Self-Audit summary</string>
+    <string name="health_audit_copied">Self-Audit summary copied</string>
+    <string name="health_audit_share">Export full Self-Audit evidence</string>
+    <string name="health_audit_save_error">The Self-Audit report could not be saved.</string>
 </resources>

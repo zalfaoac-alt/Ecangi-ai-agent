@@ -1,0 +1,91 @@
+package org.ecangi.agent.iaaa.selfcheck
+
+import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import org.ecangi.agent.iaaa.deepmemory.SecretFilter
+import org.json.JSONObject
+
+/** Public-safe rendering only. Disk JSON and overlays never supply display strings or authority. */
+internal object AuditReport {
+    data class Export(val executive: String, val technical: String)
+
+    fun read(dir: File, build: String, commit: String, at: Instant, zone: ZoneId): Export {
+        val rows = TurnTraceStore(File(dir, "turn-trace")).incidents()
+        val trace = AuditRuleRegistry.rules.single { it.number == 34 }
+        val evaluated = rows.map { row ->
+            val complete = row.opt("trace_complete") == true
+            AuditRuleRegistry.evaluate(trace.number, AuditRuleRegistry.Case(trace.appliesOn, complete,
+                AuditRuleRegistry.Proof.Sequence(complete, null)))
+        }
+        val ledger = try { AuditSpendLedger(File(dir, "self-audit/spend.json")).snapshot() }
+            catch (_: java.io.IOException) { null } // Explicit INSUFFICIENT_DATA, never a zero balance.
+        return render(rows, evaluated, ledger, at, zone, build, commit)
+    }
+
+    fun render(rows: List<JSONObject>, checks: List<AuditRuleRegistry.Result>, usage: AuditSpendLedger.Snapshot?,
+               at: Instant, zone: ZoneId, build: String = "", commit: String = ""): Export {
+        val formatter = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.US).withZone(zone)
+        val judged = checks.mapNotNull { it.verdict }.groupingBy { it }.eachCount()
+        val state = when {
+            checks.any { it.criticalFailure } -> "CRITICAL FAIL"
+            rows.any { it.opt("trace_complete") != true } -> "INCOMPLETE AUDIT"
+            judged.getOrDefault(AuditDecision.Verdict.FAIL, 0) > 0 -> "FAILURES FOUND"
+            else -> "COVERAGE ONLY"
+        }
+        val executive = buildString {
+            appendLine("Eagle Self-Audit · ${formatter.format(at)}")
+            appendLine("App ${safeVersion(build)} · commit ${safeCommit(commit)} · ruleset ${AuditRuleRegistry.VERSION}")
+            appendLine("$state · incidents: ${rows.size}")
+            for (v in AuditDecision.Verdict.entries) appendLine("${v.name}: ${judged[v] ?: 0}")
+            val tested = checks.filter { it.verdict != null }.map { it.rule.number }.toSet()
+            appendLine("Rules NOT_TESTED: ${36 - tested.size}/36")
+            if (usage == null || usage.unknownCost) appendLine("Audit cost: INSUFFICIENT_DATA")
+            if (usage != null) {
+                for ((provider, micros) in usage.byProvider.toSortedMap()) if (AuditSpendLedger.knownProvider(provider))
+                    appendLine("  $provider: ${usd(micros)}")
+                appendLine("Recorded: ${usd(usage.spent)} / $20.00 · reserved: ${usd(usage.heldMicros)}")
+            }
+        }
+        val technical = buildString {
+            append(executive)
+            appendLine("Rules and evidence")
+            val byRule = checks.groupBy { it.rule.number }
+            for (rule in AuditRuleRegistry.rules) {
+                val id = "R" + rule.number.toString().padStart(2, '0')
+                val results = byRule[rule.number].orEmpty()
+                appendLine("$id v${rule.version} ${rule.title}: " +
+                    if (results.isEmpty()) "NOT_TESTED" else results.joinToString { "${it.verdict?.name ?: "NOT_TESTED"} (${it.witness.name})" })
+            }
+            rows.forEachIndexed { index, row ->
+                val time = (row.opt("when.utc.ms") as? Number)?.toLong()?.let(Instant::ofEpochMilli)?.let(formatter::format) ?: "time unavailable"
+                val complete = row.opt("trace_complete") == true
+                val rowCommit = row.optString("app.commit").takeIf { it == commit }?.let(::safeCommit) ?: "other-or-unknown"
+                appendLine("Incident ${index + 1} · $time · ${safeVersion(row.optString("app.version"))}@$rowCommit")
+                appendLine("  Trace: ${if (complete) "RECORDED" else "INSUFFICIENT_EVIDENCE"} · ${TurnTrace.reportError(row.optString("error.type")) ?: "NO_TURN_ERROR_CODE"}")
+                appendLine("  Cause: INSUFFICIENT_EVIDENCE · replay: NOT_TESTED")
+                val spans = row.optJSONArray("spans")
+                for (i in 0 until (spans?.length() ?: 0)) {
+                    val event = spans?.optJSONObject(i) ?: continue
+                    val kind = when (event.opt("gen_ai.operation.name")) {
+                        "chat" -> "model request"
+                        "execute_tool" -> TurnTrace.reportTool(event.optString("gen_ai.tool.name"))
+                        else -> "unknown event"
+                    }
+                    val error = TurnTrace.reportError(event.optString("error.type")) ?: "NO_ERROR_CODE"
+                    val elapsed = (event.opt("duration.ms") as? Number)?.toLong()?.takeIf { it >= 0 }
+                    val dispatch = event.opt("dispatched") as? Boolean
+                    appendLine("  ${i + 1}. $kind · $error · ${elapsed?.let { "$it ms" } ?: "timing unavailable"}" +
+                        (dispatch?.let { " · dispatched=$it" } ?: ""))
+                }
+            }
+        }
+        return Export(SecretFilter.mask(executive), SecretFilter.mask(technical))
+    }
+
+    private fun safeVersion(s: String): String = s.takeIf { Regex("[0-9]{1,4}(?:\\.[0-9]{1,4}){1,3}").matches(it) } ?: "unknown"
+    private fun safeCommit(s: String): String = s.takeIf { Regex("[a-f0-9]{7,64}").matches(it) } ?: "unknown"
+    private fun usd(micros: Long): String = "$" + String.format(Locale.US, "%.6f", micros / 1_000_000.0)
+}

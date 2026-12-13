@@ -8,4 +8,10 @@
     <string name="health_failure_unavailable">L’historique des échecs est indisponible.</string>
     <string name="health_failure_empty">Aucun échec dans l’historique conservé.</string>
     <string name="health_blocked_by_eagle">Bloqué par Eagle</string>
+    <string name="health_audit_heading">Preuves de l’auto-audit</string>
+    <string name="health_audit_unavailable">Les preuves de l’auto-audit sont indisponibles.</string>
+    <string name="health_audit_copy">Copier le résumé de l’auto-audit</string>
+    <string name="health_audit_copied">Résumé de l’auto-audit copié</string>
+    <string name="health_audit_share">Exporter les preuves complètes de l’auto-audit</string>
+    <string name="health_audit_save_error">Impossible d’enregistrer le rapport d’auto-audit.</string>
 </resources>
