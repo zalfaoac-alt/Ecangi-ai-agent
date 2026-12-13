@@ -17,6 +17,7 @@ Base: reviewed head 087b11a2 (unchanged). Source: grep of app/src/main for persi
 | Usage ledger | usage.json | UsageLedger |
 | Source ledger | source_ledger.json | SourceLedger.kt:28 |
 | Incidents | incidents.json | IncidentStore (DiagnosticsWorker area) |
+| Tool failure history | tool-failures.json | Diagnostics / ToolFailureHistory; device- and build-local, excluded by design |
 | Improvement log and decisions | improvement_log.json, improvement_decisions.json | ImprovementProposals |
 | Installed agent modules | agent_modules.json | ModuleRegistry.kt:159 |
 | Voice output, beep, avatar UI prefs | eagle_voice_output, eagle_beep, eagle_approved_avatar_ui | SharedPreferences |
