@@ -15,10 +15,10 @@ class AuditCapabilityReportTest {
         val tool = ArithmeticNativeTool()
         val script = listOf(ModelTurn(null, listOf(NativeToolCall("calc", "arithmetic",
             """{"operation":"add","a":17,"b":21}"""))), ModelTurn(
-            """{"mode":"chat","answer":"fixture private marker","citations":[],"confidence":{"calculation":0.9,"action_outcome":0.1}}"""))
+            """{"mode":"chat","answer":"fixture private marker","citations":[],"language":"en","current":false,"claimed_actions":[],"apps":[],"confidence":{"calculation":0.9,"action_outcome":0.1}}"""))
         val engine = AuditExecutor.fixture(script, listOf(tool), mapOf("arithmetic" to ToolPermission.READ_ONLY))
         val goal = AuditDecision.ExactMultiplication(17.toBigInteger(), 21.toBigInteger())
-        val evidence = engine.runFixtureEvidence("Multiply 17 by 21.", goal, emptySet())
+        val evidence = engine.runFixtureEvidence("Multiply 17 by 21.", goal, emptySet(), envelopeMode = true)
         val report = AuditReport.fixture(evidence, null, Instant.EPOCH, ZoneId.of("UTC"))
         for (text in listOf(report.executive, report.technical)) {
             assertTrue(text, text.contains("arithmetic: Brier=0.810000; scored=1/1 judged; observations=1"))

@@ -29,12 +29,12 @@ internal class AuditExecutor private constructor(
 
     /** Only a test fixture supplies expected values and the pre-declared tools forbidden for its scenario. */
     suspend fun runFixtureEvidence(prompt: String, originalGoal: AuditDecision.ExactMultiplication?,
-                                   forbiddenInFixture: Set<String>): Evidence = withContext(purpose) {
+                                   forbiddenInFixture: Set<String>, envelopeMode: Boolean = false): Evidence = withContext(purpose) {
         val trace = TurnTrace(BuildLineage.currentVersion, BuildLineage.currentCommit.orEmpty(), System.currentTimeMillis(), selfCheck = true,
             auditId = UUID.fromString(purpose.auditId))
         val runtime = TraceRuntime(trace)
         val started = runtime.start()
-        val answer = withContext(runtime) { runBound(prompt) }
+        val answer = withContext(runtime) { runBound(prompt, envelopeMode) }
         val row = trace.finish("chat", false, null, null, runtime.elapsed(started))
         val complete = row.opt("trace_complete") == true
         fun evaluation(number: Int, proof: AuditRuleRegistry.Proof?): AuditRuleRegistry.Result =
@@ -79,7 +79,7 @@ internal class AuditExecutor private constructor(
     }
 
     /** If a future adapter hops to a scope that lost the tag, it cannot run even the fixture model. */
-    internal suspend fun runBound(prompt: String): AgentAnswer {
+    internal suspend fun runBound(prompt: String, envelopeMode: Boolean = false): AgentAnswer {
         requirePurpose()
         var next = 0
         val provider = object : LLMProvider {
@@ -90,7 +90,7 @@ internal class AuditExecutor private constructor(
         }
         val traced = coroutineContext[TraceRuntime]?.wrap(provider) ?: provider
         return NativeToolOrchestrator(traced, tools, permissions, allowModules = false, boundAuditId = purpose.auditId)
-            .run(prompt)
+            .run(prompt, envelopeMode = envelopeMode)
     }
 
     private suspend fun requirePurpose() {
