@@ -123,8 +123,10 @@ class ModuleRegistry(
     private val guarded = HashMap<String, NativeTool>()
     @Synchronized fun enabledTools(): List<BoundTool> = modules.values.filter { isEnabled(it.id) }
         .flatMap { module -> module.tools.map { tool ->
-            BoundTool(module.id, guarded.getOrPut(tool.definition.name) { org.ecangi.agent.iaaa.governance.ActionGate.guard(tool) },
-                module.toolPermissions.getValue(tool.definition.name))
+            val permission = module.toolPermissions.getValue(tool.definition.name)
+            BoundTool(module.id, guarded.getOrPut(tool.definition.name) {
+                org.ecangi.agent.iaaa.governance.ActionGate.guard(tool, permission)
+            }, permission)
         } }
 
     private fun permissionAllowed(module: AgentModule): Boolean =

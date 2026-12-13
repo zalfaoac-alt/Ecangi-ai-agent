@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa.governance
 
 import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.EnableService
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
@@ -76,26 +78,30 @@ object ActionGate {
 
     /** The executor keeps its issued ID independently of coroutine context. */
     internal fun auditAllows(context: kotlin.coroutines.CoroutineContext, boundAuditId: String?, tool: String,
-                             permission: org.ecangi.agent.iaaa.ToolPermission, stopped: Boolean): Boolean {
-        val purpose = org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
-        val actual = context[org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Key]?.auditId
+                             permission: ToolPermission, stopped: Boolean): Boolean {
+        val actual = context[SelfCheckBoundary.Key]?.auditId
         if (boundAuditId != null && actual != boundAuditId) return false
         if (actual != null && stopped) return false
-        return purpose.allowed(context, tool, permission)
+        return SelfCheckBoundary.allowed(context, tool, permission)
     }
 
-    private val REFUSAL = Regex("\"code\":\"(?:PERMISSION_DENIED|STOPPED_BY_OWNER)\"")
+    private val REFUSAL = Regex("\"code\":\"(?:PERMISSION_DENIED|STOPPED_BY_OWNER|SELFCHECK_EFFECT_BLOCKED)\"")
     /** Pure: is this tool output a gate refusal? (the module audit records it as denied) */
     fun isRefusal(output: String): Boolean = REFUSAL.containsMatchIn(output)
 
     /** Wraps a module tool so it cannot run without passing [decide] (the orchestrator logs the denial). */
-    fun guard(tool: NativeTool): NativeTool = object : NativeTool {
+    fun guard(tool: NativeTool): NativeTool = guard(tool, ToolPermission.FORBIDDEN)
+
+    internal fun guard(tool: NativeTool, permission: ToolPermission): NativeTool = object : NativeTool {
         override val definition = tool.definition
         override suspend fun execute(arguments: JSONObject): String {
             val ctx = kotlin.coroutines.coroutineContext
             val owner = ctx[PhoneIntents.Owner]
+            val stopped = ScreenPolicy.stopped.get()
+            if (!auditAllows(ctx, null, tool.definition.name, permission, stopped))
+                return ScreenPolicy.error(SelfCheckBoundary.BLOCKED, "This tool cannot execute during Self-Audit.")
             val d = decide(Request(tool.definition.name, owner?.text, owner?.earlier.orEmpty(),
-                attended = ctx[PhoneIntents.UnattendedKey] == null, stopped = ScreenPolicy.stopped.get()))
+                attended = ctx[PhoneIntents.UnattendedKey] == null, stopped = stopped))
             if (!d.allowed) return ScreenPolicy.error(d.code, d.reason)
             return tool.execute(arguments)
         }

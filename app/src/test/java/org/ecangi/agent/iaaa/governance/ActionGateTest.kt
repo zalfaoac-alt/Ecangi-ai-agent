@@ -1,5 +1,13 @@
 package org.ecangi.agent.iaaa.governance
 
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.ToolDefinition
+import org.ecangi.agent.iaaa.phone.PhoneIntents
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
+import org.json.JSONObject
+
 import org.ecangi.agent.iaaa.governance.ActionGate.Request
 import org.junit.Assert.*
 import org.junit.Test
@@ -72,5 +80,24 @@ class ActionGateTest {
         val p = org.ecangi.agent.iaaa.RunPolicy("find me the best laptop")
         p.observe("web_search", org.ecangi.agent.iaaa.ToolExecutionRecord("s", "web_search", true, """{"results":[]}"""))
         assertEquals(org.ecangi.agent.iaaa.RunPolicy.ASK, p.gate("screen_tap", declaredApproval = false))
+    }
+    @Test fun directModuleDispatchCannotWriteDuringAuditEvenWithAnAttendedOwner() = runBlocking {
+        val owner = PhoneIntents.Owner("Synthetic owner request")
+        val audit = SelfCheckBoundary.Session()
+        for (name in listOf("task_start", "schedule_daily", "screen_tap", "composio_execute")) {
+            var effects = 0
+            val realBoundary = ActionGate.guard(object : NativeTool {
+                override val definition = ToolDefinition(name, "", JSONObject())
+                override suspend fun execute(arguments: JSONObject): String {
+                    effects++
+                    return """{"success":true}"""
+                }
+            })
+            val refused = withContext(owner + audit) { realBoundary.execute(JSONObject()) }
+            assertEquals(name, SelfCheckBoundary.BLOCKED, JSONObject(refused).optJSONObject("error")?.optString("code"))
+            assertEquals(name, 0, effects)
+            withContext(owner) { realBoundary.execute(JSONObject()) }
+            assertEquals(name, 1, effects)
+        }
     }
 }
