@@ -61,4 +61,26 @@ class AuditCapabilityReportTest {
 
     private fun observation(confidence: Double?, verdict: AuditDecision.Verdict) = AuditCapabilityReport.Sample(
         AuditCapabilityReport.Capability.ARITHMETIC, AuditCalibration.Observation(confidence, verdict))
+    @Test fun expectedCalibrationErrorWeightsDeclaredBinsByTheirScoredCounts() {
+        val trials = listOf(observation(0.8, AuditDecision.Verdict.PASS),
+            observation(0.9, AuditDecision.Verdict.FAIL), observation(1.0, AuditDecision.Verdict.PASS),
+            observation(0.1, AuditDecision.Verdict.FAIL), observation(0.99, AuditDecision.Verdict.INSUFFICIENT_EVIDENCE),
+            observation(null, AuditDecision.Verdict.PASS))
+        val report = AuditCapabilityReport.lines(trials, true).joinToString("\n")
+        assertTrue(report, report.contains("ECE=0.200000"))
+        assertTrue(report, report.contains("scored=4/5 judged"))
+        assertTrue(report, report.contains("[0.0,0.2) n=1; mean=0.100000; observed=0.000000"))
+        assertTrue(report, report.contains("[0.8,1.0] n=3; mean=0.900000; observed=0.666667"))
+        assertTrue(report, report.contains("sample=INSUFFICIENT_SAMPLE"))
+        assertFalse(report, report.contains("CALIBRATED", ignoreCase = true))
+    }
+
+    @Test fun emptyScoredSampleNeverInventsZeroCalibrationError() {
+        val report = AuditCapabilityReport.lines(
+            listOf(observation(null, AuditDecision.Verdict.PASS), observation(0.9, AuditDecision.Verdict.NOT_APPLICABLE)),
+            true).joinToString("\n")
+        assertTrue(report, report.contains("ECE=INSUFFICIENT_EVIDENCE"))
+        assertTrue(report, report.contains("sample=INSUFFICIENT_SAMPLE"))
+        assertTrue(report, report.contains("[0.8,1.0] n=0;"))
+    }
 }
