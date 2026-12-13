@@ -28,9 +28,14 @@ internal object AuditReport {
         return render(rows, evaluated, ledger, at, zone)
     }
 
+    fun fixture(evidence: AuditExecutor.Evidence, usage: AuditSpendLedger.Snapshot?, at: Instant, zone: ZoneId): Export =
+        render(listOf(evidence.trace), evidence.checks, usage, at, zone, calibration = evidence.calibration)
+
     fun render(rows: List<JSONObject>, checks: List<AuditRuleRegistry.Result>, usage: AuditSpendLedger.Snapshot?,
                at: Instant, zone: ZoneId, build: String = BuildLineage.currentVersion,
-               commit: String = BuildLineage.currentCommit.orEmpty()): Export {
+               commit: String = BuildLineage.currentCommit.orEmpty(),
+               calibration: List<AuditCapabilityReport.Sample> = emptyList(),
+               stopObservations: List<AuditRegressionRegistry.Cohort> = emptyList()): Export {
         val reportIdentity = buildIdentity(build, commit)
         val incidentIdentities = rows.map { buildIdentity(it.optString("app.version"), it.optString("app.commit")) }
         val headerGaps = if (reportIdentity == null) 1 else 0
@@ -52,6 +57,7 @@ internal object AuditReport {
             for (v in AuditDecision.Verdict.entries) appendLine("${v.name}: ${judged[v] ?: 0}")
             val tested = checks.filter { it.verdict != null }.map { it.rule.number }.toSet()
             appendLine("Rules NOT_TESTED: ${36 - tested.size}/36")
+            AuditCapabilityReport.lines(calibration, false).forEach { appendLine(it) }
             if (usage == null || usage.unknownCost) appendLine("Audit cost: INSUFFICIENT_DATA")
             if (usage != null) {
                 for ((provider, micros) in usage.byProvider.toSortedMap()) if (AuditSpendLedger.knownProvider(provider))
@@ -61,6 +67,10 @@ internal object AuditReport {
         }
         val technical = buildString {
             append(executive)
+            AuditCapabilityReport.lines(calibration, true).forEach { appendLine(it) }
+            val stop = AuditRegressionRegistry.stopLateAnswer
+            val (failed, observed) = stop.occurrences(stopObservations)
+            appendLine("Regression ${stop.id}: ${stop.state}; occurrences=$failed/$observed documented API 34 observations; not claimed fixed")
             appendLine("Rules and evidence")
             val byRule = checks.groupBy { it.rule.number }
             for (rule in AuditRuleRegistry.rules) {
