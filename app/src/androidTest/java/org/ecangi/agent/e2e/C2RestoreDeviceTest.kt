@@ -34,7 +34,8 @@ class C2RestoreDeviceTest {
     private val ctx: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val tag = UUID.randomUUID().toString().take(8)
     private val pass = "c2-test-passphrase"
-    private val day = LocalDate.of(2019, 1 + (tag.hashCode() and 0x7fffffff) % 12, 1 + (tag.hashCode() ushr 8 and 0x7fffffff) % 27)
+    // Diagnostic control only: force two independent fixture instances to the same historical day.
+    private val day = LocalDate.of(2019, 1, 1)
     private val db get() = ctx.getDatabasePath(VaultRouting.DATABASE).path
 
     @After fun tearDown() {
