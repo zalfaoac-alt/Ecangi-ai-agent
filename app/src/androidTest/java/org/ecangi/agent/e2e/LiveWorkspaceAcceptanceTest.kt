@@ -15,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CompletableDeferred
@@ -29,6 +31,7 @@ import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -51,7 +54,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
     private fun nextOutput(output: File): File =
         output.resolveSibling(output.nameWithoutExtension + "-next.txt")
 
-    private fun approvedFixture(nextCall: CompletableDeferred<Unit>? = null, block: (File) -> Unit) {
+    private fun saveFixture(nextCall: CompletableDeferred<Unit>? = null, readFirst: Boolean = true, block: (File) -> Unit) {
         val filename = "workspace-${UUID.randomUUID().toString().take(12)}.txt"
         val output = File(context.filesDir, "agent_outputs/$filename")
         // Existing hook bypasses provider credentials; all local tools, policy and real approval remain unchanged.
@@ -65,8 +68,13 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
 
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 val round = rounds.getAndIncrement()
-                if (round == 0) return save("ws-save", filename)
-                if (round == 1 && nextCall != null) {
+                if (readFirst && round == 0) {
+                    val args = JSONObject().put("url", FakeReadWebTool.URL_A).toString()
+                    return ModelTurn(null, listOf(NativeToolCall("ws-read", "read_web_page", args)))
+                }
+                val saveRound = if (readFirst) 1 else 0
+                if (round == saveRound) return save("ws-save", filename)
+                if (round == saveRound + 1 && nextCall != null) {
                     nextCall.await()
                     return save("ws-next-save", nextOutput(output).name)
                 }
@@ -83,8 +91,8 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         }
     }
 
-    private fun startSave() {
-        compose.onNodeWithText("Message Eagle...").performTextInput("Save the draft inside Eagle.")
+    private fun sendSave(prompt: String) {
+        compose.onNodeWithText("Message Eagle...").performTextInput(prompt)
         // Root cause of the intermittent 45 s timeouts (API 34 at 4713c419, API 35 at 90eec51c): the click on Send was
         // injected while the input bar was still moving with the soft-keyboard animation, so it landed where the button
         // had been (the app received no send: its own keyboard hide in onSend never ran, no model call happened). The click
@@ -92,15 +100,20 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         var last: androidx.compose.ui.geometry.Rect? = null
         var still = System.nanoTime()
         compose.waitUntil(10_000) {
-            val now = compose.onNodeWithContentDescription("Send").fetchSemanticsNode().boundsInRoot
+            val send = compose.onNodeWithContentDescription("Send").fetchSemanticsNode()
+            val now = compose.runOnUiThread { send.boundsInRoot }
             if (now != last) { last = now; still = System.nanoTime() }
             System.nanoTime() - still > 600_000_000L
         }
         compose.onNodeWithContentDescription("Send").performClick()
+    }
+
+    private fun startSave() {
+        sendSave("Read ${FakeReadWebTool.URL_A} and save the draft inside Eagle.")
         awaitText("Approve saving a file?")
     }
 
-    @Test fun realSavedBytesAppearAsVerifiedOnlyAfterExplicitApproval() = approvedFixture { output ->
+    @Test fun realSavedBytesAppearAsVerifiedOnlyAfterExplicitApproval() = saveFixture { output ->
         startSave()
         assertFalse("must not write before approval", output.exists())
         compose.onNode(hasText(output.name) and hasAnyAncestor(isDialog())).assertIsDisplayed()
@@ -120,7 +133,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         EmulatorEvidence.capture("workspace_verified_real_text")
     }
 
-    @Test fun refusingTheApprovalDoesNotCreateAFileOrShowVerified() = approvedFixture { output ->
+    @Test fun refusingTheApprovalDoesNotCreateAFileOrShowVerified() = saveFixture { output ->
         startSave()
         assertFalse(output.exists())
         compose.onNodeWithText("Deny").performClick()
@@ -131,18 +144,33 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         assertFalse("a refused operation must never create the file", output.exists())
     }
 
-    @Test fun existingFileIsNotOverwrittenOrReportedAsSuccess() = approvedFixture { output ->
+    @Test fun existingFileIsNotOverwrittenOrReportedAsSuccess() = saveFixture { output ->
         val previous = "Do not overwrite this actual file."
         output.parentFile!!.mkdirs()
         output.writeText(previous)
         startSave()
         compose.onNodeWithText("Approve").performClick()
-        // The orchestrator only sees a write exception. Without an exact preflight receipt, report uncertainty.
-        val unverified = context.getString(R.string.live_workspace_unverified)
-        awaitText(unverified)
-        compose.onNodeWithText(unverified).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
-        assertEquals(previous, output.readText())
+        // A rejected write produces a failed verdict, not an unknown outcome.
+        val failed = context.getString(R.string.live_workspace_failed)
+        try {
+            awaitText(failed)
+            compose.onNodeWithText(failed).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
+        } catch (e: AssertionError) {
+            dumpExistingFileFailure()
+            throw e
+        } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            dumpExistingFileFailure()
+            throw e
+        } finally {
+            assertArrayEquals("the pre-existing file must be byte-identical after approval", previous.toByteArray(), output.readBytes())
+        }
+    }
+
+    private fun dumpExistingFileFailure() {
+        val directory = requireNotNull(context.getExternalFilesDir("ignacio-ui-screenshots"))
+        check(directory.isDirectory || directory.mkdirs())
+        directory.resolve("existing-file-final-ui.txt").writeText(compose.onRoot(useUnmergedTree = true).printToString())
     }
 
     @Test fun indexedSourceLabelNeverDisplaysItsSyntheticStatusOrPrivatePayload() {
@@ -171,7 +199,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
 
     @Test fun newApprovalClosesReadOnlyDetailsBeforeAnySecondWrite() {
         val nextCall = CompletableDeferred<Unit>()
-        approvedFixture(nextCall) { first ->
+        saveFixture(nextCall) { first ->
             startSave()
             compose.onNodeWithText("Approve").performClick()
             awaitText(context.getString(R.string.live_workspace_verified))
@@ -196,7 +224,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
 
     @Test fun pendingApprovalDismissesTheQuestionLadderBeforeAnySecondWrite() {
         val nextCall = CompletableDeferred<Unit>()
-        approvedFixture(nextCall) { first ->
+        saveFixture(nextCall) { first ->
             startSave()
             compose.onNodeWithText("Approve").performClick()
             awaitText(context.getString(R.string.live_workspace_verified))

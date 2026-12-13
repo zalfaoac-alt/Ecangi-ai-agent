@@ -1,6 +1,7 @@
 package org.ecangi.agent.e2e
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -21,8 +22,9 @@ import org.junit.runner.RunWith
 class VoiceOutputMuteAcceptanceTest : InstrumentationBase() {
     @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
     private fun openMuteControl(): androidx.compose.ui.test.SemanticsNodeInteraction {
-        compose.onNodeWithTag("eagle-menu").assertIsDisplayed().performClick()
-        return compose.onNodeWithTag("drawer-voice").assertIsDisplayed()
+        val control = compose.onNodeWithTag("drawer-voice")
+        if (!control.isDisplayed()) compose.onNodeWithTag("eagle-menu").assertIsDisplayed().performClick()
+        return control.assertIsDisplayed()
     }
 
 
@@ -38,8 +40,6 @@ class VoiceOutputMuteAcceptanceTest : InstrumentationBase() {
         try {
             if (!originallyMuted) openMuteControl().assertIsOff().performClick()
             openMuteControl().assertIsOn()
-            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
-                .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             compose.runOnIdle {
                 assertTrue(alternateOwner.outputMuted.value)
                 alternateOwner.speak("A silent test utterance.", onStart = { started++ }) { completions += it }
