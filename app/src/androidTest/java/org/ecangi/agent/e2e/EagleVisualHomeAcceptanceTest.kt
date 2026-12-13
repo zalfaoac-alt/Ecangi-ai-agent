@@ -45,7 +45,10 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
         val context = instrumentation.targetContext
         val suffix = UUID.randomUUID().toString().substring(0, 8)
         val folder = "EagleFixture-$suffix"
-        val uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download/$folder")
+        val provider = "com.android.externalstorage.documents"
+        val documentId = "primary:Download/$folder"
+        val uri = DocumentsContract.buildDocumentUri(provider, documentId)
+        val tree = DocumentsContract.buildTreeDocumentUri(provider, documentId)
         val payload = "fixture-search-$suffix"
         val resolver = context.contentResolver
         val created = mutableListOf<android.net.Uri>()
@@ -61,12 +64,13 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
             requireNotNull(resolver.openOutputStream(file)).use { it.write(payload.toByteArray(Charsets.UTF_8)) }
             check(resolver.update(file, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) == 1)
         }
-        fun pickerButton(confirm: Boolean): AccessibilityNodeInfo? {
+        fun pickerButton(confirm: Boolean, accept: Boolean = true): AccessibilityNodeInfo? {
             val window = automation.rootInActiveWindow ?: return null
             if (window.packageName?.toString() !in setOf("com.android.documentsui", "com.google.android.documentsui")) return null
             val hasMessage = window.findAccessibilityNodeInfosByViewId("android:id/message").any { it.isVisibleToUser }
             if (confirm != hasMessage) return null
-            return window.findAccessibilityNodeInfosByViewId("android:id/button1").singleOrNull { it.isEnabled && it.isVisibleToUser }
+            val buttonId = if (accept) "android:id/button1" else "android:id/button2"
+            return window.findAccessibilityNodeInfosByViewId(buttonId).singleOrNull { it.isEnabled && it.isVisibleToUser }
         }
         val expected = context.getString(R.string.phone_folder_totals, 1, 1)
         val action = context.getString(R.string.phone_folder_search)
@@ -88,23 +92,23 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
             fun folderScreenResumed(): Boolean =
                 compose.activityRule.scenario.state == androidx.lifecycle.Lifecycle.State.RESUMED &&
                     automation.rootInActiveWindow?.packageName?.toString() == context.packageName
-            fun clickPickerButton(confirm: Boolean) {
-                awaitPickerTransition { pickerButton(confirm) != null }
-                assertTrue("Expected the real Android picker action (confirmation=$confirm)",
-                    pickerButton(confirm)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
+            fun clickPickerButton(confirm: Boolean, accept: Boolean = true) {
+                awaitPickerTransition { pickerButton(confirm, accept) != null }
+                assertTrue("Expected the real Android picker action (confirmation=$confirm, accept=$accept)",
+                    pickerButton(confirm, accept)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
             }
+            fun treeReadable() = context.checkUriPermission(tree, android.os.Process.myPid(), android.os.Process.myUid(),
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
             val originalFlags = automation.serviceInfo.flags
             automation.serviceInfo = automation.serviceInfo.apply {
                 flags = originalFlags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
             }
             try {
                 compose.onNodeWithText(choose).performClick()
+                clickPickerButton(confirm = false)
+                clickPickerButton(confirm = true, accept = false)
                 awaitPickerTransition { pickerButton(confirm = false) != null }
-                assertTrue("The real picker must handle Back",
-                    automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
-                awaitPickerTransition(::folderScreenResumed)
-                compose.onNodeWithText(action).assertIsDisplayed().assertIsNotEnabled()
-                compose.onNodeWithText(choose).performClick()
+                assertTrue("Declining the actual system consent must not grant this folder", !treeReadable())
                 clickPickerButton(confirm = false)
                 clickPickerButton(confirm = true)
             } finally {
@@ -114,6 +118,7 @@ class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
             awaitPickerTransition {
                 folderScreenResumed() && compose.onAllNodesWithText(changed).fetchSemanticsNodes().size == 1
             }
+            assertTrue("Accepting the actual system consent must grant the selected tree", treeReadable())
             compose.onNodeWithText(action).assertIsEnabled().performClick()
             awaitPickerTransition {
                 folderScreenResumed() && compose.onAllNodesWithText(expected).fetchSemanticsNodes().isNotEmpty()
