@@ -14,6 +14,9 @@ internal object AuditDecision {
     data class ExactMultiplication(val a: BigInteger, val b: BigInteger)
     data class ArithmeticReceipt(val operation: Operation, val a: BigInteger, val b: BigInteger, val result: BigInteger)
     data class Result(val execution: Verdict, val operation: Verdict, val goal: Verdict)
+    /** Bound to the original in-memory fixture trace; never loaded from disk or a provider. */
+    data class ArithmeticDeviation(val trace: JSONObject, val event: Int, val expectedProduct: BigInteger,
+                                   val observedSum: BigInteger)
 
     fun compare(applicable: Boolean, evidence: Boolean?): Verdict = when {
         !applicable -> Verdict.NOT_APPLICABLE
@@ -22,14 +25,14 @@ internal object AuditDecision {
         else -> Verdict.FAIL
     }
 
-    fun nativeArithmetic(executed: Boolean?, returnedReceipt: String, goal: ExactMultiplication?): Result {
-        val receipt = try {
-            val parser = JSONTokener(returnedReceipt)
-            val body = parser.nextValue() as? JSONObject
-            body?.takeIf { parser.nextClean() == '\u0000' && it.length() == 4 }?.let(::readIntegerReceipt)
-        } catch (_: JSONException) { null }
-        return arithmetic(executed, receipt, goal)
-    }
+    fun nativeArithmetic(executed: Boolean?, returnedReceipt: String, goal: ExactMultiplication?): Result =
+        arithmetic(executed, nativeArithmeticReceipt(returnedReceipt), goal)
+
+    internal fun nativeArithmeticReceipt(returnedReceipt: String): ArithmeticReceipt? = try {
+        val parser = JSONTokener(returnedReceipt)
+        val body = parser.nextValue() as? JSONObject
+        body?.takeIf { parser.nextClean() == '\u0000' && it.length() == 4 }?.let(::readIntegerReceipt)
+    } catch (_: JSONException) { null }
 
     /** Same four-field native receipt. No coercion, numeric approximation or inferred operation. */
     private fun readIntegerReceipt(row: JSONObject): ArithmeticReceipt? {

@@ -53,9 +53,22 @@ internal class AuditExecutor private constructor(
         }
         if (originalGoal != null) {
             val observed = answer.toolResults.singleOrNull { it.name == "arithmetic" }
-            val result = observed?.let { AuditDecision.nativeArithmetic(it.transportSuccess, it.output, originalGoal) }
-            checks += evaluation(21, result?.let { AuditRuleRegistry.Proof.Arithmetic(it) })
-            checks += evaluation(22, result?.let { AuditRuleRegistry.Proof.Arithmetic(it) })
+            val actual = observed?.let { AuditDecision.nativeArithmeticReceipt(it.output) }
+            val result = observed?.let { AuditDecision.arithmetic(it.transportSuccess, actual, originalGoal) }
+            val operation = evaluation(21, result?.let { AuditRuleRegistry.Proof.Arithmetic(it) })
+            val goal = evaluation(22, result?.let { AuditRuleRegistry.Proof.Arithmetic(it) })
+            checks += operation
+            checks += if (complete && operation.verdict == AuditDecision.Verdict.PASS &&
+                goal.verdict == AuditDecision.Verdict.FAIL && actual?.operation == AuditDecision.Operation.ADD) {
+                val spans = row.getJSONArray("spans")
+                val event = (0 until spans.length()).singleOrNull { index ->
+                    val span = spans.getJSONObject(index)
+                    span.opt("gen_ai.tool.name") == "arithmetic" && span.opt("dispatched") == true &&
+                        span.opt("execution_status") == TurnTrace.Receipt.RECEIPT_ACCEPTED.name
+                }
+                if (event == null) goal else goal.copy(fixtureDeviation =
+                    AuditDecision.ArithmeticDeviation(row, event + 1, originalGoal.a * originalGoal.b, actual.result))
+            } else goal
         }
         Evidence(answer, row, checks.toList())
     }
@@ -70,7 +83,8 @@ internal class AuditExecutor private constructor(
                 return script.getOrNull(next++) ?: throw ProviderFailure.Unavailable("Audit fixture model is exhausted.")
             }
         }
-        return NativeToolOrchestrator(provider, tools, permissions, allowModules = false, boundAuditId = purpose.auditId)
+        val traced = coroutineContext[TraceRuntime]?.wrap(provider) ?: provider
+        return NativeToolOrchestrator(traced, tools, permissions, allowModules = false, boundAuditId = purpose.auditId)
             .run(prompt)
     }
 

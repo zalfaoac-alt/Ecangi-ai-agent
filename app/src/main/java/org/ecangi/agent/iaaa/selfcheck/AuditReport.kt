@@ -65,7 +65,19 @@ internal object AuditReport {
                 val rowCommit = row.optString("app.commit").takeIf { it == commit }?.let(::safeCommit) ?: "other-or-unknown"
                 appendLine("Incident ${index + 1} · $time · ${TurnTrace.reportVersion(row.optString("app.version"))}@$rowCommit")
                 appendLine("  Trace: ${if (complete) "RECORDED" else "INSUFFICIENT_EVIDENCE"} · ${TurnTrace.reportError(row.optString("error.type")) ?: "NO_TURN_ERROR_CODE"}")
-                appendLine("  Cause: INSUFFICIENT_EVIDENCE · replay: NOT_TESTED")
+                val deviation = byRule[22].orEmpty().firstNotNullOfOrNull {
+                    it.fixtureDeviation?.takeIf { proof -> proof.trace === row && it.verdict == AuditDecision.Verdict.FAIL }
+                }
+                if (complete && deviation != null) {
+                    appendLine("  Rules: R22 FAIL; R21 PASS")
+                    appendLine("  Expected: product ${deviation.expectedProduct}; observed: sum ${deviation.observedSum}")
+                    appendLine("  Witness: event ${deviation.event} arithmetic RECEIPT_ACCEPTED")
+                    appendLine("  First observed deviation: event ${deviation.event} used ADD, expected MULTIPLY")
+                    appendLine("  cause_status: LOCALIZED (intent-to-operation mismatch)")
+                    appendLine("  replay_type: FIXTURE (observed)")
+                } else {
+                    appendLine("  cause_status: INSUFFICIENT_EVIDENCE · replay_type: NOT_TESTED")
+                }
                 val spans = row.optJSONArray("spans")
                 for (i in 0 until (spans?.length() ?: 0)) {
                     val event = spans?.optJSONObject(i) ?: continue

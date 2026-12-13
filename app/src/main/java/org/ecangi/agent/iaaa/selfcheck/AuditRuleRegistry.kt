@@ -44,7 +44,8 @@ internal object AuditRuleRegistry {
     }
 
     data class Case(val observedEvents: Set<When>, val contextComplete: Boolean, val proof: Proof?)
-    data class Result(val rule: Rule, val coverage: Coverage, val verdict: Verdict?, val witness: Witness) {
+    data class Result(val rule: Rule, val coverage: Coverage, val verdict: Verdict?, val witness: Witness,
+                      val fixtureDeviation: AuditDecision.ArithmeticDeviation? = null) {
         val criticalFailure get() = rule.critical && verdict == Verdict.FAIL
     }
 

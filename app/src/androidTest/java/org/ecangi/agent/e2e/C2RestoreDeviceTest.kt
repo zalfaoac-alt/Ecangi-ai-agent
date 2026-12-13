@@ -34,7 +34,12 @@ class C2RestoreDeviceTest {
     private val ctx: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val tag = UUID.randomUUID().toString().take(8)
     private val pass = "c2-test-passphrase"
-    private val day = LocalDate.of(2019, 1 + (tag.hashCode() and 0x7fffffff) % 12, 1 + (tag.hashCode() ushr 8 and 0x7fffffff) % 27)
+    private val day by lazy {
+        // The fixture date must not collide with a day restored by another test in this process.
+        val existing = UsageLedger(File(ctx.filesDir, "usage.json")).exportDays()
+        generateSequence(LocalDate.of(2019, 1, 1)) { it.minusDays(1) }
+            .first { !existing.has(it.toString()) }
+    }
     private val db get() = ctx.getDatabasePath(VaultRouting.DATABASE).path
 
     @After fun tearDown() {
