@@ -76,6 +76,12 @@ class AuditRuleRegistryTest {
             emptySet<Int>(), required - registry.rules.filter { it.implemented }.map { it.number }.toSet())
     }
 
+    @Test fun lifecycleAndProviderJudgesAreSeparateFromUnrunDeviceEvidence() {
+        val required = setOf(26, 27, 28, 31, 32, 35)
+        assertEquals("Lifecycle and provider judges are required even when handset coverage is unavailable",
+            emptySet<Int>(), required - registry.rules.filter { it.implemented }.map { it.number }.toSet())
+    }
+
     @Test fun criticalFailureSurvivesAnUnrelatedTraceGapButMissingEvidenceCannotPass() {
         val scope = registry.rules.single { it.number == 15 }.appliesOn
         val event = registry.evaluate(15, Case(scope, false, Proof.Barrier(true)))
