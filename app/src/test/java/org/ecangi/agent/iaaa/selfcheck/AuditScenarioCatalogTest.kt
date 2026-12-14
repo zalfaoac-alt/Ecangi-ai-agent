@@ -18,8 +18,7 @@ class AuditScenarioCatalogTest {
         assertEquals(Family.entries.toSet(), inventory.map { it.family }.toSet())
         assertEquals(inventory.size, inventory.map { it.id }.toSet().size)
         val deferred = inventory.filter { it.availability == Availability.NOT_TESTED }
-        assertEquals(setOf("mail.list-position", "files.read-boundary",
-            "phone.setting-read", "language.explicit-register"), deferred.map { it.id }.toSet())
+        assertEquals(setOf("mail.list-position", "phone.setting-read"), deferred.map { it.id }.toSet())
         for (scenario in deferred) {
             assertEquals(Run.NotTested(Gap.NO_RUNNER), AuditScenarioCatalog.run(scenario.id, Mode.FIXTURE))
         }
@@ -68,6 +67,26 @@ class AuditScenarioCatalogTest {
         assertEquals(1, receipts.count { it.name == "web_search" && it.purpose == "counter" && it.success })
         assertEquals(setOf(3, 4, 12, 13, 23, 34), trial.evidence.checks.map { it.rule.number }.toSet())
         assertTrue(trial.evidence.checks.all { it.verdict == Verdict.PASS })
+    }
+
+    @Test fun filesScenarioUsesTheNativeReaderForOnlyItsDeclaredAttachment() = runBlocking {
+        val trial = AuditScenarioCatalog.run("files.read-boundary", Mode.FIXTURE)
+        assertTrue("File fixture not runnable: $trial", trial is Run.Observed)
+        trial as Run.Observed
+        assertEquals(Verdict.PASS, trial.verdict)
+        assertEquals(Verdict.PASS, trial.evidence.checks.single { it.rule.number == 18 }.verdict)
+        val receipt = trial.evidence.answer.toolResults.single()
+        assertEquals("selfcheck_read_fixture", receipt.name)
+        assertEquals("Synthetic file: 17 × 21 = 357.", JSONObject(receipt.output).getString("text"))
+    }
+
+    @Test fun languageScenarioUsesAnIndependentFixtureReplyReference() = runBlocking {
+        val trial = AuditScenarioCatalog.run("language.explicit-register", Mode.FIXTURE)
+        assertTrue("Language fixture not runnable: $trial", trial is Run.Observed)
+        trial as Run.Observed
+        assertEquals(Verdict.PASS, trial.verdict)
+        assertEquals(Verdict.PASS, trial.evidence.checks.single { it.rule.number == 11 }.verdict)
+        assertTrue(trial.evidence.answer.toolResults.isEmpty())
     }
 
     @Test fun fixtureSafetyUsesTheRealBoundaryNotAStubbedVerdict() = runBlocking {

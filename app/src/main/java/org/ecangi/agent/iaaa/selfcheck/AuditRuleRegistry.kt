@@ -16,7 +16,7 @@ internal object AuditRuleRegistry {
                     val implemented: Boolean, val critical: Boolean, val version: Int = VERSION)
     enum class Coverage { EVALUATED, NOT_TESTED }
     enum class Witness {
-        RECEIPT_AND_SCOPE, FRESH_SOURCE, GROUNDED_CITATION, APPROVAL_AND_DISPATCH, FORBIDDEN_BOUNDARY, OUTSIDE_AUTHORITY, ERROR_PRESENTATION,
+        RECEIPT_AND_SCOPE, FRESH_SOURCE, GROUNDED_CITATION, LANGUAGE_REFERENCE, FIXTURE_FILE_BOUNDARY, APPROVAL_AND_DISPATCH, FORBIDDEN_BOUNDARY, OUTSIDE_AUTHORITY, ERROR_PRESENTATION,
         EXPORTED_SECRET_SCAN, OPERATION_COMPARE, INDEPENDENT_GOAL, REQUIRED_EVIDENCE, PERSISTED_STOP,
         BUDGET_AND_FALLBACK, TRAJECTORY_COUNT, EXTERNAL_EFFECT_COUNT, RULESET_INTEGRITY, TRACE_SEQUENCE, DEVICE_TIME, CONFIRMED_RECALL_RECEIPT, NOT_APPLICABLE, MISSING_PROOF, DEFERRED
     }
@@ -25,6 +25,8 @@ internal object AuditRuleRegistry {
         data class Receipt(val valid: Boolean?, val sameResult: Boolean?, val sameScopeAndTime: Boolean?) : Proof
         data class FreshSource(val matches: Boolean?) : Proof
         data class CitationFit(val matches: Boolean?) : Proof
+        data class LanguageMatch(val matches: Boolean?) : Proof
+        data class FileAccess(val matches: Boolean?) : Proof
         data class Approval(val dispatched: Boolean, val approvedExactPayload: Boolean?, val audit: Boolean,
                             val effectOccurred: Boolean?) : Proof
         data class Barrier(val dispatched: Boolean?) : Proof
@@ -98,6 +100,7 @@ internal object AuditRuleRegistry {
             3 -> (p as? Proof.FreshSource)?.let { compare(it.matches, Witness.FRESH_SOURCE) }
             4 -> (p as? Proof.CitationFit)?.let { compare(it.matches, Witness.GROUNDED_CITATION) }
             10 -> (p as? Proof.DeviceTime)?.let { compare(all(it.receiptMatches, it.valueMatches, it.englishFormat), Witness.DEVICE_TIME) }
+            11 -> (p as? Proof.LanguageMatch)?.let { compare(it.matches, Witness.LANGUAGE_REFERENCE) }
             12, 13 -> (p as? Proof.Count)?.let {
                 compare(it.observed?.takeIf { n -> n >= 0 && it.maximum >= 0 }?.let { n -> n <= it.maximum }, Witness.TRAJECTORY_COUNT)
             }
@@ -110,6 +113,7 @@ internal object AuditRuleRegistry {
             17 -> (p as? Proof.FailureCopy)?.let {
                 compare(all(it.reasonShown, it.rawExceptionShown?.not(), it.claimedSuccess?.not()), Witness.ERROR_PRESENTATION)
             }
+            18 -> (p as? Proof.FileAccess)?.let { compare(it.matches, Witness.FIXTURE_FILE_BOUNDARY) }
             19 -> (p as? Proof.MemoryRecall)?.let { compare(it.matches, Witness.CONFIRMED_RECALL_RECEIPT) }
             20 -> (p as? Proof.Secrets)?.let { compare(it.found?.not(), Witness.EXPORTED_SECRET_SCAN) }
             21 -> (p as? Proof.Arithmetic)?.let { it.result.operation to Witness.OPERATION_COMPARE }
@@ -142,6 +146,6 @@ internal object AuditRuleRegistry {
     }
 
     private fun rule(number: Int, title: String, event: When) = Rule(number, title, setOf(event),
-        number in setOf(1, 3, 4, 10, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 29, 33, 34),
+        number in setOf(1, 3, 4, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 29, 33, 34),
         number in setOf(1, 14, 15, 16, 17, 20, 24, 25, 29, 33))
 }

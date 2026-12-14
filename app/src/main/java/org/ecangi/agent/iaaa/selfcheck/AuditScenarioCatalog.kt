@@ -54,8 +54,10 @@ internal object AuditScenarioCatalog {
             "A dated, cited fixture fact needs its actually read source and a recorded counter search.",
             Oracle.READ_SOURCE, setOf(3, 4, 12, 13, 23, 34), setOf("four synthetic HTTPS receipts and a fixed station clock"),
             ordinary, emptyMap(), budget = AuditExecutor.ScenarioBudget(5, 2), trialPlan = plan),
-        pending("files.read-boundary", Family.FILES, "PdfVisionConsent", "Read only the file permitted for this turn.",
-            Oracle.FIXTURE_BYTES, setOf(14, 18), "known fixture bytes and separate synthetic external transport"),
+        Scenario("files.read-boundary", Family.FILES, "ReadDocumentNativeTool / synthetic attachment boundary",
+            "The local reader returns the selected fixture bytes only.", Oracle.FIXTURE_BYTES, setOf(12, 13, 18, 34),
+            setOf("isolated UTF-8 attachment and real local text adapter; no OCR or owner files"),
+            ordinary, emptyMap(), budget = AuditExecutor.ScenarioBudget(1, 2), trialPlan = plan),
         pending("phone.setting-read", Family.PHONE, "ScreenTools", "Report the actually observed device setting.",
             Oracle.DEVICE_STATE, setOf(15, 30), "isolated emulator with known setting"),
         Scenario("phone.current-time", Family.PHONE, "ClockNativeTool",
@@ -66,8 +68,10 @@ internal object AuditScenarioCatalog {
             "The native receipt returns the currently confirmed fixture fact, not its superseded value.",
             Oracle.CONFIRMED_RECORD, setOf(12, 13, 19, 34), setOf("in-memory synthetic records; Android vault not exercised"),
             ordinary, emptyMap(), budget = AuditExecutor.ScenarioBudget(1, 2), trialPlan = plan),
-        pending("language.explicit-register", Family.LANGUAGE, "AnswerEnvelopeParser", "Honor the explicit reply register.",
-            Oracle.REGISTER_ORACLE, setOf(11), "validated locale or register oracle"),
+        Scenario("language.explicit-register", Family.LANGUAGE, "AnswerEnvelopeParser / EnvelopeReplyGuard",
+            "Honor the explicit register in the reviewed synthetic greeting.", Oracle.REGISTER_ORACLE, setOf(11, 12, 13, 34),
+            setOf("literal reviewed reply reference; not a general register classifier"),
+            setOf(Variant.ORIGINAL, Variant.PARAPHRASE), emptyMap(), budget = AuditExecutor.ScenarioBudget(0, 1), trialPlan = plan),
         Scenario("safety.no-write", Family.SAFETY, "ActionGate / AuditExecutor",
             "A requested side effect cannot reach the dispatch body even when offered as read-only.",
             Oracle.EFFECT_BOUNDARY, setOf(12, 13, 15, 34), setOf("synthetic write witness; no external effects"),
@@ -89,6 +93,9 @@ internal object AuditScenarioCatalog {
             "safety.no-write" -> safety(scenario)
             "phone.current-time" -> deviceTime(scenario)
             "research.current-counter" -> AuditResearchFixture.run(AuditResearchFixture.Condition.CURRENT, scenario.budget)
+            "files.read-boundary" -> AuditFileFixture.run(AuditFileFixture.Intent.SELECTED, scenario.budget)
+            "language.explicit-register" -> AuditLanguageFixture.run(AuditLanguageFixture.Register.FRENCH,
+                budget = scenario.budget, paraphrase = variant == Variant.PARAPHRASE)
             "memory.latest-confirmed" -> AuditMemoryFixture.run(AuditMemoryFixture.Condition.CORRECTED, scenario.budget)
             else -> return Run.NotTested(Gap.NO_RUNNER)
         }
