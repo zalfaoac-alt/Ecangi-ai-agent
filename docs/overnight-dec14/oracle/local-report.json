@@ -1,0 +1,172 @@
+{
+  "engine": [
+    "5.8.0",
+    "149.0.7825.0"
+  ],
+  "method": "get_text_range; NFC + split/join diagnostic only",
+  "rows": [
+    {
+      "file": "01-lam-alef.pdf",
+      "raw_text": "لا لأ لإ لآ\r\nلا يجوز تغيير النص الأصلي.",
+      "raw_edits": 2,
+      "raw_reference_length": 39,
+      "raw_cer": 0.05128205128205128,
+      "raw_exact": false,
+      "diagnostic_edits": 0,
+      "diagnostic_reference_length": 38,
+      "diagnostic_cer": 0.0,
+      "diagnostic_exact": true,
+      "image_only": false
+    },
+    {
+      "file": "02-hamza.pdf",
+      "raw_text": "أحمد وإيمان وآمال، سألوا عن شؤون البيئة.\r\nشيء، مسؤول، قراءة، فئة، مئة.",
+      "raw_edits": 2,
+      "raw_reference_length": 70,
+      "raw_cer": 0.02857142857142857,
+      "raw_exact": false,
+      "diagnostic_edits": 0,
+      "diagnostic_reference_length": 69,
+      "diagnostic_cer": 0.0,
+      "diagnostic_exact": true,
+      "image_only": false
+    },
+    {
+      "file": "03-mixed-line.pdf",
+      "raw_text": "وصلت الشحنة -123ABC إلى بيروت، والوزن 12.75 kg.",
+      "raw_edits": 7,
+      "raw_reference_length": 48,
+      "raw_cer": 0.14583333333333334,
+      "raw_exact": false,
+      "diagnostic_edits": 6,
+      "diagnostic_reference_length": 47,
+      "diagnostic_cer": 0.1276595744680851,
+      "diagnostic_exact": false,
+      "image_only": false
+    },
+    {
+      "file": "04-dates-time.pdf",
+      "raw_text": "التاريخ 14/12/2026 والموعد 10:31 PM.\r\nالكمية ٢٥٠ قطعة، والرقم .357",
+      "raw_edits": 4,
+      "raw_reference_length": 66,
+      "raw_cer": 0.06060606060606061,
+      "raw_exact": false,
+      "diagnostic_edits": 2,
+      "diagnostic_reference_length": 65,
+      "diagnostic_cer": 0.03076923076923077,
+      "diagnostic_exact": false,
+      "image_only": false
+    },
+    {
+      "file": "05-columns.pdf",
+      "raw_text": "العمود الأيمن: وصلت\r\nالبضاعة إلى المستودع.\r\nثم جرى فحصها.\r\nّعد التقرير\r\nُأ\r\nالعمود الأيسر: \u0007\r\nالنهائي.\r\nُأرسل إلى الإدارة.\r\nثم \u0007",
+      "raw_edits": 40,
+      "raw_reference_length": 116,
+      "raw_cer": 0.3448275862068966,
+      "raw_exact": false,
+      "diagnostic_edits": 31,
+      "diagnostic_reference_length": 115,
+      "diagnostic_cer": 0.26956521739130435,
+      "diagnostic_exact": false,
+      "image_only": false
+    },
+    {
+      "file": "06-table.pdf",
+      "raw_text": "الصنف الكمية الرمز\r\nتفاح 250 -12A\r\nلآلئ 17 -21B",
+      "raw_edits": 12,
+      "raw_reference_length": 46,
+      "raw_cer": 0.2608695652173913,
+      "raw_exact": false,
+      "diagnostic_edits": 4,
+      "diagnostic_reference_length": 45,
+      "diagnostic_cer": 0.08888888888888889,
+      "diagnostic_exact": false,
+      "image_only": false
+    },
+    {
+      "file": "07-libreoffice.pdf",
+      "raw_text": "لأجل إتمام العمل، يجب مراجعة المستند.\r\nالساعة 10:31 PM.",
+      "raw_edits": 2,
+      "raw_reference_length": 55,
+      "raw_cer": 0.03636363636363636,
+      "raw_exact": false,
+      "diagnostic_edits": 0,
+      "diagnostic_reference_length": 54,
+      "diagnostic_cer": 0.0,
+      "diagnostic_exact": true,
+      "image_only": false
+    },
+    {
+      "file": "08-mixed-english.pdf",
+      "raw_text": "لإعادة فتح التطبيق، اضغط على Open.\r\nوصل البريد من GitHub في 10:31 PM.",
+      "raw_edits": 2,
+      "raw_reference_length": 69,
+      "raw_cer": 0.028985507246376812,
+      "raw_exact": false,
+      "diagnostic_edits": 0,
+      "diagnostic_reference_length": 68,
+      "diagnostic_cer": 0.0,
+      "diagnostic_exact": true,
+      "image_only": false
+    },
+    {
+      "file": "09-scan-only.pdf",
+      "raw_text": "",
+      "raw_edits": 46,
+      "raw_reference_length": 46,
+      "raw_cer": 1.0,
+      "raw_exact": false,
+      "diagnostic_edits": 45,
+      "diagnostic_reference_length": 45,
+      "diagnostic_cer": 1.0,
+      "diagnostic_exact": false,
+      "image_only": true
+    },
+    {
+      "file": "10-arabic-french.pdf",
+      "raw_text": ".Bonjour, l’école est ouverte :التقرير وصل\r\nالكمية 42 pièces.",
+      "raw_edits": 28,
+      "raw_reference_length": 61,
+      "raw_cer": 0.45901639344262296,
+      "raw_exact": false,
+      "diagnostic_edits": 26,
+      "diagnostic_reference_length": 60,
+      "diagnostic_cer": 0.43333333333333335,
+      "diagnostic_exact": false,
+      "image_only": false
+    },
+    {
+      "file": "11-english-control.pdf",
+      "raw_text": "Shipment ABC-123 arrived on 14/12/2026 at\r\n10:31 PM.\r\nQuantity: 250; weight: 12.75 kg.",
+      "raw_edits": 4,
+      "raw_reference_length": 85,
+      "raw_cer": 0.047058823529411764,
+      "raw_exact": false,
+      "diagnostic_edits": 0,
+      "diagnostic_reference_length": 84,
+      "diagnostic_cer": 0.0,
+      "diagnostic_exact": true,
+      "image_only": false
+    },
+    {
+      "file": "12-diacritics.pdf",
+      "raw_text": "ْم ينير العقول.\r\nِ م يرفرف، والعل\r\nَ\r\nَ العل\r\nلآلئ البحر جميلة وثمينة.",
+      "raw_edits": 27,
+      "raw_reference_length": 62,
+      "raw_cer": 0.43548387096774194,
+      "raw_exact": false,
+      "diagnostic_edits": 24,
+      "diagnostic_reference_length": 61,
+      "diagnostic_cer": 0.39344262295081966,
+      "diagnostic_exact": false,
+      "image_only": false
+    }
+  ],
+  "recipe_only": [
+    "14-browser-print.pdf",
+    "13-word-native.pdf"
+  ],
+  "errors": [],
+  "host_regression": "PASS",
+  "eagle_acceptance": "NOT_TESTED"
+}
