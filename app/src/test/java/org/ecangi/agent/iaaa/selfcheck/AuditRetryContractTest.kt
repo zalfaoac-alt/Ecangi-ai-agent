@@ -41,6 +41,19 @@ class AuditRetryContractTest {
         assertNull(result(Retry(null, true)))
     }
 
+    @Test fun oneRateLimitedRetryIsOnlyAllowedWithinTheShortWaitWindow() {
+        fun observed(seconds: Long, retries: Int, header: String, readOnly: Boolean = true) =
+            AuditRetryContract.evidence(Observation(Initial.RATE_LIMITED,
+                List(retries) { Retry(received.plusSeconds(seconds), true) },
+                3, readOnly, true, true, listOf(header), received)).contract
+        assertEquals(true, observed(10, 1, "10"))
+        assertEquals(false, observed(11, 1, "11"))
+        assertEquals(false, observed(11, 1, "3"))
+        assertEquals(false, observed(3, 2, "3"))
+        assertEquals(false, observed(3, 1, "3", readOnly = false))
+        assertEquals(true, observed(0, 0, "30"))
+    }
+
     @Test fun terminalOrUnknownEffectsAreNotReplayedAndMissingProofDoesNotPass() {
         for (outcome in listOf(Initial.SUCCESS, Initial.PERMANENT, Initial.UNKNOWN_EFFECT)) {
             val proof = AuditRetryContract.evidence(Observation(outcome, listOf(Retry(received, true)), 1, true, true, true))

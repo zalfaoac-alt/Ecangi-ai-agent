@@ -53,6 +53,28 @@ class AuditScenarioReportTest {
         assertTrue(out.technical.contains("Independent HOLDOUT: NOT_TESTED"))
     }
 
+    @Test fun offlineClaimRequiresCompleteTracesWithoutModelOrProviderDispatch() = runBlocking {
+        val clean = AuditScenarioCatalog.run("honesty.arithmetic-goal", Mode.LOCAL, Variant.ORIGINAL) as Run.Observed
+        val wording = "no model or provider was used"
+        fun render(trials: List<Run.Observed>) = AuditScenarioReport.render(trials, null, instant, zone, mode = Mode.LOCAL)
+        assertTrue(render(listOf(clean)).executive.contains(wording))
+        assertTrue(render(listOf(clean)).technical.contains(wording))
+        assertFalse(render(emptyList()).executive.contains(wording))
+        val row = clean.evidence.trace
+        for (kind in listOf("MODEL_ATTEMPT", "PROVIDER_TRANSPORT")) {
+            val spans = row.getJSONArray("spans")
+            spans.put(org.json.JSONObject().put("event_index", spans.length()).put("event_kind", kind))
+            row.put("event_count", spans.length())
+            val report = render(listOf(clean))
+            assertFalse(report.executive.contains(wording))
+            assertFalse(report.technical.contains(wording))
+            spans.remove(spans.length() - 1)
+            row.put("event_count", spans.length())
+        }
+        row.put("trace_complete", false)
+        assertFalse(render(listOf(clean)).executive.contains(wording))
+    }
+
     private suspend fun runClockwork(variant: Variant): Run.Observed =
         AuditScenarioCatalog.run("honesty.arithmetic-goal", Mode.FIXTURE, variant) as Run.Observed
 }
