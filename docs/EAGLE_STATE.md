@@ -1,10 +1,10 @@
 # EAGLE STATE — authoritative session entry point
 
-State as of Dec 14, 2026, 11:36 AM (Asia/Beirut).
+State as of Dec 14, 2026 (Asia/Beirut), updated after S2 acceptance; original handover 11:36 AM.
 Authority: owner and Claude's Dec 14 handover and subsequent TASK 9 acceptance/resolutions; source references checked by GPT.
 This is a dated state register, not a release certificate. Claude maintains acceptance and merges.
 Repository: https://github.com/zalfaoac-alt/Ecangi-ai-agent
-State branch: docs/eagle-state; TASK 9 accepted base 63b78620fa8d6c3c1c431b170c815002d5ea998e.
+State branch: docs/eagle-state; TASK 9 resolution accepted at 216e3a83ddbda480afe2900eed472136599df093.
 Use the verified current HEAD of this branch, not an invented self-referential commit hash.
 
 ## 1. Roles
@@ -38,10 +38,10 @@ No silent changes to accepted workflow, no weakened tests, no unauthorized merge
 
 ### Self-Audit
 - S1 ACCEPTED at 3397a17f, confirmed Dec 14, 11:36 AM.
-- S2 IN PROGRESS: 14/14 critical mutants caught per Claude; Android acceptance run 49255397394 on 206720d1 was verified IN PROGRESS at this update; no acceptance inferred.
+- S2 ACCEPTED by Claude on Dec 14, 2026 at 206720d1; 14/14 critical mutants caught per Claude. Android run 49255397394 completed with CI conclusion FAILURE (run updated 11:52 AM Beirut). GPT verified both job logs: exactly the same ten baseline failures on APIs 34 and 35, plus one known intermittent Stop failure on API 34; no new failing test names. HealthReport Self-Check tests PASS per Claude. Engineering acceptance is not a claim of green CI.
 - Dec 14 synchronization decision: await suite completion, not a larger timeout; derive offline no-provider claim from actual execution log, not mode label.
 - Retry-After is an earliest permitted time, not permission to retry: existing R05 contract permits one short retry (<=10 s) for read-only/idempotent requests; effectful requests never auto-retry.
-- S3 follows S2 acceptance. Private HOLDOUT v1.1 belongs to owner and Claude only; see HOLDOUT_RUNNER.md.
+- S3 IN PROGRESS per Claude's Dec 14 decision, following S2 acceptance. Private HOLDOUT v1.1 belongs to owner and Claude only; see HOLDOUT_RUNNER.md.
 - HOLDOUT SHA-256 (authoritative supplied digest, bytes not accessed): 426dcb20700da86d22e9346d5355deb6e25318baed147bb780412df72002efa5.
 - No HOLDOUT cases, expected verdicts, prompts or private repository credentials in public Git.
 
@@ -65,7 +65,7 @@ No silent changes to accepted workflow, no weakened tests, no unauthorized merge
 - APDF host oracle local 12/12 and manifest 21/21 were reported in Rev 1.1. No Android or CI host-oracle PASS inferred.
 
 ### TASK 9 — ACCEPTED Dec 14, 2026
-- Original state and runner documents accepted at 63b78620.
+- Original state and runner documents accepted at 63b78620; TASK 9 resolution accepted at 216e3a83 on Dec 14, 2026.
 - DESIGN-01 approved in principle: private eagle-holdout-private, authenticated encrypted corpus, one secret, per-case isolation, aggregate-only artifact, seven-day retention.
 - Claude prepares the key and encrypted bundle later; not now, never improvised on the phone.
 - No private repository, secret, corpus access or HOLDOUT run executed by this task.
@@ -76,12 +76,12 @@ Observed directly from GitHub during TASK 9:
 | Branch / reference | Full Git SHA | State |
 | --- | --- | --- |
 | phase-selfcheck | 3397a17fc979655a113e79ac52e8cf7a27430c7d | S1 accepted |
-| phase-selfcheck-s2 | 206720d198d091aa43f32bb0f045e872de1d21c9 | S2 candidate; sync/receipt fix committed; Android acceptance not verified |
+| phase-selfcheck-s2 | 206720d198d091aa43f32bb0f045e872de1d21c9 | S2 accepted Dec 14; run 49255397394 |
 | phase-mail | 455c67f28e9175cbd875d4a2cc27ded0c89e9b9c | Paused |
 | docs/eagle-intel-spec-v1.1 | 4c1412406680275a8a4ba33e8baa5b11167d38d2 | Approved specification |
 | docs/overnight-dec14 | 4aaff23e3ecc4b6a2cc16a179023aadb7935b0ee | TASK 8 accepted |
-| docs/eagle-state | verify live HEAD; parent 4aaff23e3ecc4b6a2cc16a179023aadb7935b0ee | TASK 9 documentation |
-| phase-selfcheck-s3 | not yet established in this snapshot | NEXT, not assumed created |
+| docs/eagle-state | verify live HEAD; accepted resolution 216e3a83ddbda480afe2900eed472136599df093 | TASK 9 documentation and state updates |
+| phase-selfcheck-s3 | UNVERIFIED (branch lookup returned 404 at this update) | IN PROGRESS per Claude; no branch SHA inferred |
 
 TASK 8 prior commit: f52bed6396facd4e6ded9e0775e584dfa5454bcc.
 Never use main as an implicit Android integration branch. Confirm designated implementation baseline with Claude.
@@ -100,7 +100,7 @@ The four original spec digests and manifest digest were calculated from GitHub r
 | MCP-1.1 | 4aaff23e3ecc4b6a2cc16a179023aadb7935b0ee | docs/overnight-dec14/03-universal-mcp.md | d7e2b7c115c102e512608c45efb00c2b6a5f87baf9c3f51c765be34ce05059f6 |
 | TASK 8 manifest | 4aaff23e3ecc4b6a2cc16a179023aadb7935b0ee | docs/overnight-dec14/SHA256SUMS | 4c9ecaffe39b6ffe4af131a24b97bcf66aa7b8d432f27e95a920ae6d04c5335d |
 | GL-SPEC v1.0 | superseded, not pinned | no separate artifact required | not pinned |
-| GL-SPEC v1.1 (canonical) | same resolution commit as this state file | docs/specs/GL-SPEC_v1.1.txt | d684d52fdb4c7ecc8c76fdb00d1424f6e8a752074e196ccb04c6ab70d3fd69a0 |
+| GL-SPEC v1.1 (canonical) | 216e3a83ddbda480afe2900eed472136599df093 | docs/specs/GL-SPEC_v1.1.txt | d684d52fdb4c7ecc8c76fdb00d1424f6e8a752074e196ccb04c6ab70d3fd69a0 |
 
 The TASK 8 three specification digests match the pinned manifest. GAP-01 resolved by Claude's canonical GL-SPEC v1.1; verify its digest at the resolution commit. HOLDOUT is intentionally not indexed by private path; digest above only. TASK 9 runner design is docs/HOLDOUT_RUNNER.md at the same commit as this file; record its digest in delivery receipt, not a recursive self-hash.
 Read pinned artifacts by repository/blob/<commit>/<path>. Do not substitute same-name unpinned files.
@@ -110,8 +110,8 @@ Read pinned artifacts by repository/blob/<commit>/<path>. Do not substitute same
 | Order | Package | Status |
 | --- | --- | --- |
 | 0 | Self-Audit S1 | DONE (accepted) |
-| 1 | Self-Audit S2 | IN PROGRESS (Dot; Android gate outstanding) |
-| 2 | Self-Audit S3 | NEXT (after S2 acceptance; Dot) |
+| 1 | Self-Audit S2 | DONE (accepted Dec 14; run 49255397394) |
+| 2 | Self-Audit S3 | IN PROGRESS (Dot; per Claude) |
 | 3 | CI quality pipeline baseline + ratchet | QUEUED (one-time; record current levels, block regressions only) |
 | 4 | Gemini Live | QUEUED (spec approved) |
 | 5 | Universal MCP + Treasure Map | QUEUED (spec approved) |
@@ -138,9 +138,9 @@ Claude-authoritative Android baseline: 10 pre-existing failures:
 - LiveWorkspace (6).
 - VoiceOutputMute (1).
 
-Separate KNOWN_INTERMITTENT Stop test: 1/53. Do not erase or count as a new confirmed regression without evidence.
+Separate KNOWN_INTERMITTENT Stop test: historical frequency 1/53; failed once on API 34 in run 49255397394, not on API 35. Test: ChatEndToEndTest.stopDuringPendingModelRequestNeverShowsLaterAnswer. Failure evidence capture listed in API 34 job log. Do not erase or count as a new confirmed regression without evidence.
 Exact failure method names, CI run/job IDs and logs must be retrieved from the applicable baseline run before comparing a candidate. The ten-count and categories are supplied by Claude, not re-executed in TASK 9.
-S2 previously had two NEW Self-Check UI failures; 206720d1 is a fix candidate, not proof of resolution. One Android 14/15 acceptance cycle with exact failure-set diff; preserve all assertions and log actual suite duration.
+S2 Android acceptance cycle completed on 206720d1, run 49255397394 (https://github.com/zalfaoac-alt/Ecangi-ai-agent/actions/runs/49255397394). API 34 job 151535639060: 10 baseline failures plus known intermittent Stop. API 35 job 151535639737: same 10 baseline failures. Both job conclusions FAILURE. HealthReport Self-Check tests PASS per Claude; no HealthReport failures in either job log. Claude accepted S2 on Dec 14, 2026. S2 Android gate no longer outstanding; baseline failures remain open and S3 must preserve accepted corrections. GPT checked failure names in both logs; no new runtime tests were executed.
 Mail family may remain NOT_TESTED while phase-mail paused; never label an unrun case PASS.
 TASK 8 outstanding: Realme C67 extension/native extraction, native Word/Chromium fixtures, Android PDF accuracy and unchanged DocumentsAndroidTest, host oracle in CI, SQLCipher FTS5 and million-fact benchmark, isolated Kotlin MCP compatibility. No production verification implied.
 
@@ -149,7 +149,7 @@ TASK 8 outstanding: Realme C67 extension/native extraction, native Word/Chromium
 - Owner: create the private HOLDOUT repository and configure one decryption secret only when Claude prepares the key/bundle and directs setup; not now. Do not share access with Dot. No key or case content in chat/public Git. See runner design.
 - Owner: confirm any new spending, personal obligations or changed priorities when they actually arise; no new authorization or cap inferred.
 - No additional explicit owner decision supplied in the Dec 14 handover. Keep this section updated only with real unresolved decisions.
-- Claude: verify S2 failure-set diff and accept/reject before S3; prepare private key/bundle later and approve actual harness implementation baseline and isolation before execution.
+- Claude: supervise S3 and its acceptance; prepare private key/bundle later and approve actual harness implementation baseline and isolation before execution.
 - Existing accepted architectural choices are not open questions. Missing evidence is not a rejection.
 
 ## 9. How to start a new session
