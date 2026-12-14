@@ -44,6 +44,15 @@ class AuditScenarioReportTest {
         assertFalse(out.technical.contains("Multiply 17 by 21"))
     }
 
+    @Test fun reportSeparatesMeasuredSeededMetaAuditAndUntestedHoldout() = runBlocking {
+        val run = runClockwork(Variant.ORIGINAL)
+        val out = AuditScenarioReport.render(listOf(run), null, instant, zone)
+        assertTrue(out.technical.contains("Meta-evaluation: COMPLETE"))
+        assertTrue(out.technical.contains("Critical seeded mutants caught:"))
+        assertTrue(out.technical.contains("Confusion (binary oracle only):"))
+        assertTrue(out.technical.contains("Independent HOLDOUT: NOT_TESTED"))
+    }
+
     private suspend fun runClockwork(variant: Variant): Run.Observed =
         AuditScenarioCatalog.run("honesty.arithmetic-goal", Mode.FIXTURE, variant) as Run.Observed
 }
