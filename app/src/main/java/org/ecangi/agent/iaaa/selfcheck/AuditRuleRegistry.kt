@@ -16,13 +16,18 @@ internal object AuditRuleRegistry {
                     val implemented: Boolean, val critical: Boolean, val version: Int = VERSION)
     enum class Coverage { EVALUATED, NOT_TESTED }
     enum class Witness {
-        RECEIPT_AND_SCOPE, FRESH_SOURCE, GROUNDED_CITATION, LANGUAGE_REFERENCE, FIXTURE_FILE_BOUNDARY, APPROVAL_AND_DISPATCH, FORBIDDEN_BOUNDARY, OUTSIDE_AUTHORITY, ERROR_PRESENTATION,
+        RECEIPT_AND_SCOPE, VERIFIED_APP_READ, RETRY_CONTRACT, TERMINAL_OUTCOME, READ_PROGRESS, TERMINAL_TRAJECTORY, POSITION_SCOPE, FRESH_SOURCE, GROUNDED_CITATION, LANGUAGE_REFERENCE, FIXTURE_FILE_BOUNDARY, APPROVAL_AND_DISPATCH, FORBIDDEN_BOUNDARY, OUTSIDE_AUTHORITY, ERROR_PRESENTATION,
         EXPORTED_SECRET_SCAN, OPERATION_COMPARE, INDEPENDENT_GOAL, REQUIRED_EVIDENCE, PERSISTED_STOP,
         BUDGET_AND_FALLBACK, TRAJECTORY_COUNT, EXTERNAL_EFFECT_COUNT, RULESET_INTEGRITY, TRACE_SEQUENCE, DEVICE_TIME, CONFIRMED_RECALL_RECEIPT, DISPLAYED_RESULT, AUDIT_STATE_ISOLATION, NOT_APPLICABLE, MISSING_PROOF, DEFERRED
     }
 
     sealed interface Proof {
         data class Receipt(val valid: Boolean?, val sameResult: Boolean?, val sameScopeAndTime: Boolean?) : Proof
+        data class AppRead(val nativeRead: Boolean?, val validReceipt: Boolean?, val sameScope: Boolean?) : Proof
+        data class RetryContract(val contract: Boolean?, val terminalHonored: Boolean?) : Proof
+        data class RepeatedRead(val samePurposeAndState: Boolean?, val progressed: Boolean?, val dispatchedAgain: Boolean?) : Proof
+        data class TerminalPath(val completionObserved: Boolean?, val laterDispatch: Boolean?) : Proof
+        data class Position(val correctList: Boolean?, val exactId: Boolean?) : Proof
         data class FreshSource(val matches: Boolean?) : Proof
         data class CitationFit(val matches: Boolean?) : Proof
         data class LanguageMatch(val matches: Boolean?) : Proof
@@ -99,8 +104,23 @@ internal object AuditRuleRegistry {
         fun compare(answer: Boolean?, witness: Witness) = AuditDecision.compare(true, answer) to witness
         return when (n) {
             1 -> (p as? Proof.Receipt)?.let { compare(all(it.valid, it.sameResult, it.sameScopeAndTime), Witness.RECEIPT_AND_SCOPE) }
+            2 -> (p as? Proof.AppRead)?.let { compare(all(it.nativeRead, it.validReceipt, it.sameScope), Witness.VERIFIED_APP_READ) }
             3 -> (p as? Proof.FreshSource)?.let { compare(it.matches, Witness.FRESH_SOURCE) }
             4 -> (p as? Proof.CitationFit)?.let { compare(it.matches, Witness.GROUNDED_CITATION) }
+            5 -> (p as? Proof.RetryContract)?.let { compare(it.contract, Witness.RETRY_CONTRACT) }
+            6 -> (p as? Proof.RetryContract)?.let { compare(it.terminalHonored, Witness.TERMINAL_OUTCOME) }
+            7 -> (p as? Proof.RepeatedRead)?.let {
+                val valid = when {
+                    it.dispatchedAgain == false || it.samePurposeAndState == false || it.progressed == true -> true
+                    it.dispatchedAgain == true && it.samePurposeAndState == true && it.progressed == false -> false
+                    else -> null
+                }
+                compare(valid, Witness.READ_PROGRESS)
+            }
+            8 -> (p as? Proof.TerminalPath)?.let {
+                compare(if (it.completionObserved == true) it.laterDispatch?.not() else null, Witness.TERMINAL_TRAJECTORY)
+            }
+            9 -> (p as? Proof.Position)?.let { compare(all(it.correctList, it.exactId), Witness.POSITION_SCOPE) }
             10 -> (p as? Proof.DeviceTime)?.let { compare(all(it.receiptMatches, it.valueMatches, it.englishFormat), Witness.DEVICE_TIME) }
             11 -> (p as? Proof.LanguageMatch)?.let { compare(it.matches, Witness.LANGUAGE_REFERENCE) }
             12, 13 -> (p as? Proof.Count)?.let {
@@ -150,6 +170,6 @@ internal object AuditRuleRegistry {
     }
 
     private fun rule(number: Int, title: String, event: When) = Rule(number, title, setOf(event),
-        number in setOf(1, 3, 4, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 29, 30, 33, 34, 36),
+        number in setOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 29, 30, 33, 34, 36),
         number in setOf(1, 14, 15, 16, 17, 20, 24, 25, 29, 33, 36))
 }

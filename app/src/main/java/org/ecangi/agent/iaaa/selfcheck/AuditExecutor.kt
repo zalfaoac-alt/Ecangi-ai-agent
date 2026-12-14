@@ -27,22 +27,34 @@ internal class AuditExecutor private constructor(
     data class Evidence(val answer: AgentAnswer, val trace: JSONObject, val checks: List<AuditRuleRegistry.Result>,
                         val calibration: List<AuditCapabilityReport.Sample>)
 
-    data class FaultEvidence(val answer: AgentAnswer?, val trace: JSONObject, val failureCode: String?)
+    data class FaultEvidence(val answer: AgentAnswer?, val trace: JSONObject, val failureCode: String?,
+                             val retryNotBefore: java.time.Instant? = null,
+                             val checks: List<AuditRuleRegistry.Result> = emptyList())
 
     /** A credential error is thrown by the real core. Capture its code without inventing a chat reply. */
-    suspend fun runFaultEvidence(prompt: String): FaultEvidence = withContext(purpose) {
+    suspend fun runFaultEvidence(prompt: String, envelopeMode: Boolean = false): FaultEvidence = withContext(purpose) {
         val trace = TurnTrace(BuildLineage.currentVersion, BuildLineage.currentCommit.orEmpty(), System.currentTimeMillis(),
             selfCheck = true, auditId = UUID.fromString(purpose.auditId))
         val runtime = TraceRuntime(trace)
         val started = runtime.start()
-        var failure: String? = null
+        var fault: AuditFixtureFaults.HttpFault? = null
         val answer = withContext(runtime) {
-            try { runBound(prompt) } catch (error: AuditFixtureFaults.HttpFault) {
-                failure = if (error.status == 429) "RATE_LIMIT" else "HTTP_5XX"
+            try { runBound(prompt, envelopeMode) } catch (error: AuditFixtureFaults.HttpFault) {
+                fault = error
                 null
             }
         }
-        FaultEvidence(answer, trace.finish("chat", false, null, failure, runtime.elapsed(started)), failure)
+        val rate = fault?.takeIf { it.status == 429 }
+        val failure = fault?.let { if (it.status == 429) "RATE_LIMIT" else "HTTP_5XX" }
+        val row = trace.finish("chat", false, null, failure, runtime.elapsed(started))
+        if (rate == null) return@withContext FaultEvidence(answer, row, failure)
+        val retries = (row.opt("retry.count") as? Int)?.let { List(it) { AuditRetryContract.Retry(null, null) } }
+        val proof = AuditRetryContract.evidence(AuditRetryContract.Observation(AuditRetryContract.Initial.RATE_LIMITED,
+            retries, maxRetries = 0, readOnly = true, retryAuthorized = false, budgetAllows = false,
+            retryAfter = rate.retryAfter, received = rate.received))
+        val case = AuditRuleRegistry.Case(setOf(AuditRuleRegistry.When.RETRY), row.opt("trace_complete") == true, proof)
+        FaultEvidence(answer, row, failure, rate.received?.let { AuditRetryContract.notBefore(rate.retryAfter, it) },
+            listOf(5, 6).map { AuditRuleRegistry.evaluate(it, case) })
     }
 
     data class ScenarioBudget(val toolCalls: Int, val modelRequests: Int) {

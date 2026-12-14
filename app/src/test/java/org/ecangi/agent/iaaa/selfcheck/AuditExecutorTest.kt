@@ -50,6 +50,30 @@ class AuditExecutorTest {
         }
         assertEquals(357, JSONObject(answer.toolResults.single { it.name == "arithmetic" }.output).getInt("result"))
     }
+    @Test fun theSameSuccessfulReadIsNotDispatchedAgainWithoutProgress() = runBlocking {
+        var dispatches = 0
+        val read = object : NativeTool {
+            override val definition = ToolDefinition("get_time", "Fixture clock", JSONObject())
+            override suspend fun execute(arguments: JSONObject): String {
+                dispatches++
+                return """{"status":"ok","datetime":"2026-12-14 10:00:00 UTC","timezone":"UTC"}"""
+            }
+        }
+        val fixture = AuditExecutor.fixture(listOf(
+            ModelTurn(null, listOf(NativeToolCall("read-one", "get_time", "{}"))),
+            ModelTurn(null, listOf(NativeToolCall("read-two", "get_time", "{}"))),
+            ModelTurn("Fixture read completed.")
+        ), listOf(read), mapOf(read.definition.name to ToolPermission.READ_ONLY))
+        val result = fixture.runFixtureEvidence("Read the synthetic clock once.", null, emptySet())
+        assertEquals(1, dispatches)
+        assertTrue(result.answer.toolResults.first().success)
+        assertEquals("DUPLICATE_READ_CALL", result.answer.toolResults.last().output)
+        val proof = AuditRuleRegistry.Proof.RepeatedRead(samePurposeAndState = true,
+            progressed = false, dispatchedAgain = dispatches > 1)
+        assertEquals(AuditDecision.Verdict.PASS, AuditRuleRegistry.evaluate(7, AuditRuleRegistry.Case(
+            setOf(AuditRuleRegistry.When.READ), result.trace.opt("trace_complete") == true, proof)).verdict)
+    }
+
     @Test fun stoppedAuditCannotStartEvenItsScriptedProvider() = runBlocking {
         val stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped
         val previous = stopped.getAndSet(true)

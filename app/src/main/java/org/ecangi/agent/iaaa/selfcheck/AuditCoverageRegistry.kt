@@ -45,6 +45,9 @@ internal object AuditCoverageRegistry {
             "known binary outcomes and forecasts", "AuditCalibrationTest; AuditCapabilityReportTest"),
         Algorithm("spend", "AuditRunPolicy / AuditSpendLedger", "separate reservation, unknown or unapproved cost never starts LIVE",
             "fixed ledger and provider allocation", "AuditSpendLedgerTest; AuditRunPolicyTest"),
+        Algorithm("retry-after", "AuditRetryContract / isolated client",
+            "exact header deadline is not permission; adjacent retries need eligible operation, scope, budget and arguments",
+            "fixed HTTP timestamps and actual offline 429 transport trace", "AuditRetryContractTest"),
         Algorithm("fixture-faults", "AuditFixtureFaults / ModelTransportRetry", "offline client faults; real transport contract; no LIVE injection",
             "scripted client response and actual trace", "AuditFixtureFaultsTest")
     ))

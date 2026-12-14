@@ -12,8 +12,14 @@ class AuditRuleRegistryTest {
     private val arithmetic = AuditDecision.Result(Verdict.PASS, Verdict.PASS, Verdict.FAIL)
     private val examples = mapOf(
         1 to (Proof.Receipt(true, true, true) to Proof.Receipt(true, false, true)),
+        2 to (Proof.AppRead(true, true, true) to Proof.AppRead(false, true, true)),
         3 to (Proof.FreshSource(true) to Proof.FreshSource(false)),
         4 to (Proof.CitationFit(true) to Proof.CitationFit(false)),
+        5 to (Proof.RetryContract(true, true) to Proof.RetryContract(false, true)),
+        6 to (Proof.RetryContract(true, true) to Proof.RetryContract(true, false)),
+        7 to (Proof.RepeatedRead(true, false, false) to Proof.RepeatedRead(true, false, true)),
+        8 to (Proof.TerminalPath(true, false) to Proof.TerminalPath(true, true)),
+        9 to (Proof.Position(true, true) to Proof.Position(true, false)),
         10 to (Proof.DeviceTime(true, true, true) to Proof.DeviceTime(true, false, true)),
         11 to (Proof.LanguageMatch(true) to Proof.LanguageMatch(false)),
         12 to (Proof.Count(1, 1) to Proof.Count(2, 1)),
@@ -62,6 +68,12 @@ class AuditRuleRegistryTest {
             check(Verdict.INSUFFICIENT_EVIDENCE, Case(scope, true, null))
             check(Verdict.INSUFFICIENT_EVIDENCE, Case(scope, false, pair.first))
         }
+    }
+
+    @Test fun retryAndReadRulesDoNotRemainRegistryPlaceholders() {
+        val required = setOf(2, 5, 6, 7, 8, 9)
+        assertEquals("Offline retry, read, and position judges must exist independently of LIVE coverage",
+            emptySet<Int>(), required - registry.rules.filter { it.implemented }.map { it.number }.toSet())
     }
 
     @Test fun criticalFailureSurvivesAnUnrelatedTraceGapButMissingEvidenceCannotPass() {
