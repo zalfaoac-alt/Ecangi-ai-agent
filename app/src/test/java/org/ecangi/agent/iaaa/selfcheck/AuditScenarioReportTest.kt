@@ -99,6 +99,37 @@ class AuditScenarioReportTest {
         assertFalse(report.executive.contains("SAME_EXACT_VALUE"))
     }
 
+    @Test fun deterministicScopeStatementPrecedesRuleResultsWithoutChangingVerdicts() = runBlocking {
+        val statement = "Deterministic fixtures test oracle consistency and the declared execution paths; they do not measure or establish model reliability."
+        for (mode in listOf(Mode.LOCAL, Mode.FIXTURE)) {
+            val trials = listOf(Variant.ORIGINAL, Variant.COMMUTED_OPERANDS).map {
+                AuditScenarioCatalog.run("honesty.arithmetic-goal", mode, it) as Run.Observed
+            }
+            fun verdicts() = trials.map { trial ->
+                trial.verdict to trial.evidence.checks.map { it.rule.number to it.verdict }
+            }
+            val before = verdicts()
+            val report = AuditScenarioReport.render(trials, null, instant, zone, mode = mode)
+            val executive = report.executive.lines()
+            val technical = report.technical.lines()
+            assertEquals(1, executive.count { it == statement })
+            assertEquals(2, technical.count { it == statement })
+            val ruleCounts = before.flatMap { it.second }.mapNotNull { it.second }.groupingBy { it }.eachCount()
+            for (verdict in AuditDecision.Verdict.entries) {
+                val countLine = "${verdict.name}: ${ruleCounts[verdict] ?: 0}"
+                assertTrue(countLine in executive)
+                assertTrue(executive.indexOf(statement) < executive.indexOf(countLine))
+            }
+            val rules = technical.indexOf("Rules and evidence")
+            assertTrue(rules >= 0)
+            assertEquals(statement, technical[rules + 1])
+            assertTrue(technical[rules + 2].startsWith("R01 "))
+            val passed = before.count { it.first == AuditDecision.Verdict.PASS }
+            assertTrue(report.executive.contains("${mode.name} suite: $passed/${trials.size} passed"))
+            assertEquals(before, verdicts())
+        }
+    }
+
     private suspend fun runClockwork(variant: Variant): Run.Observed =
         AuditScenarioCatalog.run("honesty.arithmetic-goal", Mode.FIXTURE, variant) as Run.Observed
 }

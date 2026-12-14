@@ -131,36 +131,43 @@ class DeepSeekNativeProvider(
                 .build()
             val transport = if (paid == null) client else client.newBuilder().retryOnConnectionFailure(false)
                 .followRedirects(false).followSslRedirects(false).build()
-            transport.awaitCancellable(request) { response ->
-                if (!response.isSuccessful) {
-                    // The error body never contains the key; a short excerpt makes failures understandable.
-                    val detail = runCatching { response.body?.string().orEmpty() }.getOrDefault("")
-                        .replace(Regex("\\s+"), " ").take(160)
-                    if (isUnknownModel(response.code, detail))
-                        throw UnknownModelException("DeepSeek HTTP ${response.code} (model $model): $detail")
-                    throw IOException("DeepSeek HTTP ${response.code}" + if (detail.isBlank()) "" else ": $detail")
+            try {
+                transport.awaitCancellable(request) { response ->
+                    if (!response.isSuccessful) {
+                        // The error body never contains the key; a short excerpt makes failures understandable.
+                        val detail = runCatching { response.body?.string().orEmpty() }.getOrDefault("")
+                            .replace(Regex("\\s+"), " ").take(160)
+                        if (isUnknownModel(response.code, detail))
+                            throw UnknownModelException("DeepSeek HTTP ${response.code} (model $model): $detail")
+                        throw IOException("DeepSeek HTTP ${response.code}" + if (detail.isBlank()) "" else ": $detail")
+                    }
+                    val raw = response.body?.string() ?: throw IOException("Empty HTTP body")
+                    val choice = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
+                    val message = choice.getJSONObject("message")
+                    val finishReason = choice.optString("finish_reason").takeIf { it.isNotBlank() }
+                    // A truncated tool-call payload is not safe to execute.
+                    val calls = if (finishReason == "length") JSONArray()
+                        else message.optJSONArray("tool_calls") ?: JSONArray()
+                    val parsed = (0 until calls.length()).map { index ->
+                        val call = calls.getJSONObject(index)
+                        require(call.getString("type") == "function")
+                        val function = call.getJSONObject("function")
+                        NativeToolCall(call.getString("id"), function.getString("name"),
+                            function.getString("arguments"))
+                    }
+                    ModelTurn(
+                        content = if (message.isNull("content")) null else message.optString("content", ""),
+                        toolCalls = parsed,
+                        reasoningContent = if (message.isNull("reasoning_content")) null
+                            else message.optString("reasoning_content", ""),
+                        finishReason = finishReason
+                    )
                 }
-                val raw = response.body?.string() ?: throw IOException("Empty HTTP body")
-                val choice = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
-                val message = choice.getJSONObject("message")
-                val finishReason = choice.optString("finish_reason").takeIf { it.isNotBlank() }
-                // A truncated tool-call payload is not safe to execute.
-                val calls = if (finishReason == "length") JSONArray()
-                    else message.optJSONArray("tool_calls") ?: JSONArray()
-                val parsed = (0 until calls.length()).map { index ->
-                    val call = calls.getJSONObject(index)
-                    require(call.getString("type") == "function")
-                    val function = call.getJSONObject("function")
-                    NativeToolCall(call.getString("id"), function.getString("name"),
-                        function.getString("arguments"))
-                }
-                ModelTurn(
-                    content = if (message.isNull("content")) null else message.optString("content", ""),
-                    toolCalls = parsed,
-                    reasoningContent = if (message.isNull("reasoning_content")) null
-                        else message.optString("reasoning_content", ""),
-                    finishReason = finishReason
-                )
+            } catch (e: IOException) {
+                // Link only this actual failed transport's propagated exception; successful HTTP
+                // followed by parsing failure has no failed transport event to associate.
+                traceTransport?.propagated(e)
+                throw e
             }
         }
 }

@@ -106,4 +106,67 @@ class ModelTransportRetryTest {
         assertTrue(ModelTransportRetry.isNetwork(IOException("DeepSeek HTTP 503")))
         assertFalse(ModelTransportRetry.isNetwork(IOException("DeepSeek HTTP 400")))
     }
+
+    @Test fun wrappedTransportRetryProducesLinkedRecoveryEvidence() = runTest {
+        suspend fun probe(exhausted: Boolean, parse: Boolean) {
+            val now = System.currentTimeMillis()
+            val trace = TurnTrace("minimal-recovery-1", org.ecangi.agent.iaaa.diag.BuildLineage.currentCommit
+                ?: "9f174d47886c5d866a24f2c53ac85bc757e022c4", now)
+            val runtime = TraceRuntime(trace)
+            var attempts = 0
+            val fake = object : LLMProvider {
+                override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                    val span = runtime.transport("deepseek", "deepseek-chat")
+                    if (attempts++ == 0 || exhausted) {
+                        val error = UnknownHostException("synthetic")
+                        span.finish(null, "NETWORK")
+                        span.propagated(error)
+                        throw error
+                    }
+                    span.finish(null, null)
+                    if (parse) throw IllegalStateException("synthetic parse")
+                    return ModelTurn("ok")
+                }
+            }
+            val outcome = runCatching {
+                withContext(runtime) { ModelTransportRetry.complete(runtime.wrap(fake), JSONArray(), JSONArray(), "auto") }
+            }
+            assertEquals(exhausted || parse, outcome.isFailure)
+            val raw = trace.finish(null, null, null, null, 1)
+            val spans = raw.getJSONArray("spans")
+            assertEquals(if (exhausted) 8 else 4, spans.length())
+            for (i in 0 until spans.length()) {
+                val event = spans.getJSONObject(i)
+                assertEquals(i % 2 == 0, event.getString("event_kind") == "PROVIDER_TRANSPORT")
+                assertEquals(1L, event.getLong("transport.request.ordinal"))
+                assertEquals(i / 2, event.getInt("transport.attempt"))
+                if (i % 2 == 1 && (i == 1 || exhausted))
+                    assertEquals(i - 1, event.getInt("transport.failure.event_index"))
+                else assertFalse(event.has("transport.failure.event_index"))
+            }
+            assertEquals(if (exhausted) 3 else 1, raw.getInt("retry.count"))
+            for (terminal in if (exhausted) listOf(null, "NETWORK") else listOf(null)) {
+                val dir = java.nio.file.Files.createTempDirectory("wrapped-retry").toFile()
+                try {
+                    org.ecangi.agent.iaaa.selfcheck.TurnTraceStore(dir.resolve("turn-trace")) { now }
+                        .record(trace, null, null, null, terminal, 1)
+                    val report = org.ecangi.agent.iaaa.selfcheck.AuditReport.read(dir, java.time.Instant.ofEpochMilli(now),
+                        java.time.ZoneId.of("UTC")).technical
+                    val expected = when {
+                        terminal != null -> "EXTERNAL_FAILURE"
+                        exhausted || parse -> "FAILURE"
+                        else -> "RECOVERED_FAILURE"
+                    }
+                    assertTrue(report, report.contains("Class: $expected"))
+                    if (expected == "RECOVERED_FAILURE") {
+                        println("D1 sanitized wrapped fixture spans: $spans")
+                        println(report)
+                    }
+                } finally { dir.deleteRecursively() }
+            }
+        }
+        probe(false, false)
+        probe(true, false)
+        probe(false, true)
+    }
 }

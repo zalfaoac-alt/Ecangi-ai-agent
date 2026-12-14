@@ -16,9 +16,18 @@ internal object AuditSuiteRunner {
                       val missing: List<String>, val meta: AuditMetaEvaluation.Summary? = null,
                       val mode: Mode = Mode.FIXTURE)
 
+    data class DurationReceipt(val id: java.util.UUID, val api: Int, val mode: Mode, val startMs: Long,
+                               val endMs: Long, val trials: Int, val end: End) {
+        fun line() = "selfcheck_duration suite_id=$id api=$api mode=$mode start_monotonic_ms=$startMs " +
+            "end_monotonic_ms=$endMs duration_ms=${endMs - startMs} trial_count=$trials end_state=$end"
+    }
+
     suspend fun run(
         mode: Mode,
         stopped: () -> Boolean = { ScreenPolicy.stopped.get() },
+        onTrialCompleted: (Int) -> Unit = {},
+        executeTrial: suspend (String, Mode, AuditScenarioCatalog.Variant) -> AuditScenarioCatalog.Run =
+            AuditScenarioCatalog::run,
         progress: suspend (Progress) -> Unit = {}
     ): Result {
         val transport = when (mode) {
@@ -50,7 +59,7 @@ internal object AuditSuiteRunner {
                     if (stopped() || ScreenPolicy.stopped.get()) return finish(End.STOPPED)
                     progress(Progress(scenario.id, variant, i, plan.maxTrials, observations.size))
                     if (stopped() || ScreenPolicy.stopped.get()) return finish(End.STOPPED)
-                    val trial = try { AuditScenarioCatalog.run(scenario.id, mode, variant) }
+                    val trial = try { executeTrial(scenario.id, mode, variant) }
                         catch (e: org.ecangi.agent.iaaa.ProviderFailure.Unavailable) {
                             if (stopped() || ScreenPolicy.stopped.get()) return finish(End.STOPPED)
                             return finish(End.INCOMPLETE)
@@ -62,6 +71,7 @@ internal object AuditSuiteRunner {
                         }
                         is AuditScenarioCatalog.Run.Observed -> {
                             observations += trial
+                            onTrialCompleted(observations.size)
                             if (trial.evidence.checks.any { it.criticalFailure }) return finish(End.CRITICAL_FAIL)
                             verdicts += trial.verdict
                             if (AuditStatistics.sequential(plan, verdicts).decision != AuditStatistics.Decision.NEEDS_MORE) break

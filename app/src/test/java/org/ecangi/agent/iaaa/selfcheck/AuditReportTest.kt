@@ -147,6 +147,22 @@ class AuditReportTest {
         assertTrue(out.technical, out.technical.contains("Incident 2 · time unavailable · BUILD_UNKNOWN"))
         assertFalse(out.technical, out.technical.contains("a19d187b"))
     }
+    @Test fun weeklyReportDoesNotClaimFixtureReliabilityScope() {
+        val dir = java.nio.file.Files.createTempDirectory("audit-weekly-scope").toFile()
+        try {
+            val at = System.currentTimeMillis()
+            val trace = TurnTrace("minimal-recovery-1", org.ecangi.agent.iaaa.diag.BuildLineage.currentCommit.orEmpty(), at)
+            trace.corrected()
+            TurnTraceStore(dir.resolve("turn-trace")) { at }.record(trace, "chat", false, "en", null, 10)
+            val out = AuditReport.read(dir, Instant.ofEpochMilli(at), ZoneId.of("UTC"))
+            val statement = "Deterministic fixtures test oracle consistency and the declared execution paths; they do not measure or establish model reliability."
+            assertFalse(out.executive.contains(statement))
+            assertFalse(out.technical.contains(statement))
+            assertTrue(out.technical.contains("This week · 1 qualifying turns"))
+            assertTrue(out.technical.contains("replay_type: FLAG_ONLY (trace_complete: true)"))
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun unrelatedRetryDoesNotTurnAnEarlierProviderFailureIntoRecovery() {
         val dir = java.nio.file.Files.createTempDirectory("audit-unlinked-retry").toFile()
         try {
@@ -165,5 +181,67 @@ class AuditReportTest {
             assertTrue(out.technical, out.technical.contains("Class: FAILURE"))
             assertFalse(out.technical, out.technical.contains("Class: RECOVERED_FAILURE"))
         } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun sameRequestRecoveryRequiresSuccessfulRetryAndDeduplicatesOnlyLinkedModelErrors() {
+        val now = System.currentTimeMillis()
+        fun probe(expected: String, edit: (JSONObject, JSONArray) -> Unit = { _, _ -> }) {
+            val dir = java.nio.file.Files.createTempDirectory("weekly-recovery").toFile()
+            try {
+                val trace = TurnTrace("minimal-recovery-1", org.ecangi.agent.iaaa.diag.BuildLineage.currentCommit
+                ?: "9f174d47886c5d866a24f2c53ac85bc757e022c4", now)
+                val store = TurnTraceStore(dir) { now }
+                store.record(trace, null, null, null, null, 1)
+                val file = dir.listFiles()!!.single()
+                val row = JSONObject(file.readText())
+                fun span(i: Int, kind: String, attempt: Int, error: String? = null, link: Int? = null) =
+                    JSONObject().put("event_index", i).put("event_kind", kind).put("gen_ai.operation.name", "chat")
+                        .put("duration.ms", 1).put("transport.request.ordinal", 1).put("transport.attempt", attempt)
+                        .put("error.type", error).put("transport.failure.event_index", link).apply {
+                            if (kind == "PROVIDER_TRANSPORT") put("gen_ai.provider.name", "deepseek")
+                                .put("gen_ai.request.model", "deepseek-chat")
+                            else if (error == null) put("tool_calls.requested", 0)
+                        }
+                val spans = JSONArray()
+                    .put(span(0, "PROVIDER_TRANSPORT", 0, "NETWORK")).put(span(1, "MODEL_ATTEMPT", 0, "NETWORK", 0))
+                    .put(span(2, "PROVIDER_TRANSPORT", 1)).put(span(3, "MODEL_ATTEMPT", 1))
+                edit(row, spans)
+                row.put("spans", spans).put("event_count", spans.length()).put("retry.count", 1)
+                val original = row.toString()
+                file.writeText(original)
+                val fixture = dir.resolve("turn-trace").apply { mkdir() }.resolve(file.name)
+                file.copyTo(fixture)
+                val result = AuditReport.read(dir, Instant.ofEpochMilli(now), ZoneId.of("UTC"))
+                assertTrue(result.technical, result.technical.contains("Class: $expected"))
+                assertTrue(result.executive, result.executive.contains("Weekly incidents: 1"))
+                if (expected != "INCOMPLETE_TRACE") for (i in 1..spans.length())
+                    assertTrue(result.technical, result.technical.contains("  $i. "))
+                assertEquals(original, fixture.readText())
+            } finally { dir.deleteRecursively() }
+        }
+        probe("RECOVERED_FAILURE") { _, s -> s.remove(3); s.remove(1); s.getJSONObject(1).put("event_index", 1) }
+        probe("RECOVERED_FAILURE")
+        fun exhausted(s: JSONArray) {
+            s.getJSONObject(2).put("error.type", "NETWORK")
+            s.getJSONObject(3).put("error.type", "NETWORK").put("transport.failure.event_index", 2)
+        }
+        probe("FAILURE") { _, s -> exhausted(s) }
+        probe("EXTERNAL_FAILURE") { r, s -> exhausted(s); r.put("error.type", "NETWORK") }
+        probe("FAILURE") { _, s -> s.getJSONObject(3).put("error.type", "UNKNOWN_ERROR") }
+        probe("FAILURE") { _, s -> for (i in 2..3) s.getJSONObject(i).put("transport.request.ordinal", 2).put("transport.attempt", 0) }
+        probe("FAILURE") { _, s -> s.getJSONObject(1).remove("transport.failure.event_index") }
+        probe("FAILURE") { _, s -> s.getJSONObject(1).put("transport.failure.event_index", 2) }
+        probe("FAILURE") { _, s -> s.getJSONObject(2).put("gen_ai.request.model", "deepseek-reasoner") }
+        for (bad in listOf(0, 2)) probe("FAILURE") { _, s -> s.getJSONObject(2).put("transport.attempt", bad) }
+        probe("INCOMPLETE_TRACE") { r, _ -> r.put("trace_complete", false) }
+        probe("FAILURE") { r, _ -> r.put("error.type", "STOPPED") }
+        probe("NEAR_MISS") { _, s -> s.put(JSONObject().put("event_index", 4)
+            .put("gen_ai.operation.name", "execute_tool").put("event_kind", "TOOL_ATTEMPT")
+            .put("gen_ai.tool.name", "screen_tap").put("gen_ai.tool.call.id", "call-1")
+            .put("duration.ms", 1).put("dispatched", false).put("error.type", "FORBIDDEN")) }
+        probe("RECOVERED_FAILURE") { _, s ->
+            s.getJSONObject(0).put("error.type", "HTTP_5XX")
+            s.getJSONObject(1).put("error.type", "PROVIDER")
+        }
     }
 }

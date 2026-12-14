@@ -18,7 +18,7 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
                              val requested: Int? = null, val dispatched: Boolean? = null,
                              val policy: Policy? = null, val receipt: Receipt? = null,
                              val provider: String? = null, val model: String? = null, val cost: Long? = null,
-                             val request: Long? = null, val attempt: Int? = null)
+                             val request: Long? = null, val attempt: Int? = null, val transportFailure: Int? = null)
     private val spans = mutableListOf<Event>()
     internal val turnId: UUID = UUID.randomUUID()
     private var toolOrdinal = 0
@@ -44,13 +44,15 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
         append(Event("execute_tool", duration, error, tool, ordinal, keys, dispatched = dispatched, policy = policy, receipt = receipt))
     }
 
-    @Synchronized fun model(exposedTools: Int, duration: Long, error: String?, actualRequests: Int? = null) {
-        append(Event("chat", duration, error, exposed = exposedTools.coerceAtLeast(0), requested = actualRequests))
+    @Synchronized fun model(exposedTools: Int, duration: Long, error: String?, actualRequests: Int? = null,
+                            request: Long? = null, attempt: Int? = null, transportFailure: Int? = null) {
+        append(Event("chat", duration, error, exposed = exposedTools.coerceAtLeast(0), requested = actualRequests,
+            request = request, attempt = attempt, transportFailure = transportFailure))
     }
 
     @Synchronized fun provider(provider: String, model: String, duration: Long, error: String?, cost: Long?,
-                               request: Long? = null, attempt: Int? = null) {
-        append(Event("chat", duration, error, provider = reportProvider(provider),
+                               request: Long? = null, attempt: Int? = null): Int? {
+        return append(Event("chat", duration, error, provider = reportProvider(provider),
             model = reportModel(model), cost = cost?.takeIf { it >= 0 },
             request = request, attempt = attempt))
     }
@@ -83,16 +85,22 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
                             event.provider != null -> "PROVIDER_TRANSPORT"
                             else -> "MODEL_ATTEMPT"
                         }).put("gen_ai.provider.name", event.provider).put("gen_ai.request.model", event.model)
+                        .put("transport.failure.event_index", event.transportFailure)
                         .put("transport.request.ordinal", event.request).put("transport.attempt", event.attempt)
                         .put("cost.usd.micros", event.cost).put("policy_decision", event.policy?.name).put("execution_status", event.receipt?.name))
                 }
             })
     }
 
-    private fun append(event: Event) {
+    private fun append(event: Event): Int? {
         if (event.error != null) incident = true
-        if (spans.size < MAX_SPANS) spans += event
-        else if (omitted < Int.MAX_VALUE) omitted++
+        if (spans.size < MAX_SPANS) {
+            val index = spans.size
+            spans += event
+            return index
+        }
+        if (omitted < Int.MAX_VALUE) omitted++
+        return null
     }
 
     private fun span(operation: String, duration: Long, error: String?) =

@@ -13,6 +13,11 @@ import org.json.JSONObject
 internal object AuditReport {
     data class Export(val executive: String, val technical: String)
 
+    enum class EvidenceScope { UNSPECIFIED, DETERMINISTIC_FIXTURE }
+
+    private const val DETERMINISTIC_SCOPE =
+        "Deterministic fixtures test oracle consistency and the declared execution paths; they do not measure or establish model reliability."
+
     private const val BUILD_UNKNOWN = "BUILD_UNKNOWN"
 
     fun read(dir: File, at: Instant, zone: ZoneId): Export {
@@ -31,15 +36,18 @@ internal object AuditReport {
     }
 
     fun fixture(evidence: AuditExecutor.Evidence, usage: AuditSpendLedger.Snapshot?, at: Instant, zone: ZoneId): Export =
-        render(listOf(evidence.trace), evidence.checks, usage, at, zone, calibration = evidence.calibration)
+        render(listOf(evidence.trace), evidence.checks, usage, at, zone, calibration = evidence.calibration,
+            evidenceScope = EvidenceScope.DETERMINISTIC_FIXTURE)
 
     fun render(rows: List<JSONObject>, checks: List<AuditRuleRegistry.Result>, usage: AuditSpendLedger.Snapshot?,
                at: Instant, zone: ZoneId, build: String = BuildLineage.currentVersion,
                commit: String = BuildLineage.currentCommit.orEmpty(),
                calibration: List<AuditCapabilityReport.Sample> = emptyList(),
                stopObservations: List<AuditRegressionRegistry.Cohort> = emptyList(),
-               weeklyKinds: List<WeeklyKind>? = null): Export {
+               weeklyKinds: List<WeeklyKind>? = null,
+               evidenceScope: EvidenceScope = EvidenceScope.UNSPECIFIED): Export {
         require(weeklyKinds == null || weeklyKinds.size == rows.size)
+        val deterministic = evidenceScope == EvidenceScope.DETERMINISTIC_FIXTURE
         val reportIdentity = buildIdentity(build, commit)
         val incidentIdentities = rows.map { buildIdentity(it.optString("app.version"), it.optString("app.commit")) }
         val headerGaps = if (reportIdentity == null) 1 else 0
@@ -65,6 +73,7 @@ internal object AuditReport {
                 for (kind in WeeklyKind.entries) appendLine("${kind.name}: ${weeklyKinds.count { it == kind }}")
                 appendLine("EVALUATOR_FAILURE: NOT_TESTED · DRIFT: NOT_TESTED")
             }
+            if (deterministic) appendLine(DETERMINISTIC_SCOPE)
             for (v in AuditDecision.Verdict.entries) appendLine("${v.name}: ${judged[v] ?: 0}")
             val tested = checks.filter { it.verdict != null }.map { it.rule.number }.toSet()
             appendLine("Rules NOT_TESTED: ${36 - tested.size}/36")
@@ -82,6 +91,7 @@ internal object AuditReport {
             AuditRegressionRegistry.lines(stopObservations).forEach { appendLine(it) }
             if (weeklyKinds != null) appendLine("Weekly R34: trace_complete flag only; no sequence replay was executed.")
             appendLine("Rules and evidence")
+            if (deterministic) appendLine(DETERMINISTIC_SCOPE)
             val byRule = checks.groupBy { it.rule.number }
             for (rule in AuditRuleRegistry.rules) {
                 val id = "R" + rule.number.toString().padStart(2, '0')
@@ -166,9 +176,9 @@ internal object AuditReport {
         if (events.any { it.opt("dispatched") == false && it.opt("error.type") in GATE_CODES })
             return WeeklyKind.NEAR_MISS
         if (terminalError.isNotEmpty()) return WeeklyKind.FAILURE
-        val failedEvents = events.filter { it.has("error.type") }
+        val failedEvents = events.filter { it.has("error.type") && !isLinkedTransportError(it, events) }
         if (failedEvents.isNotEmpty() && failedEvents.all {
-                it in transports && it.opt("error.type") in EXTERNAL_CODES && recoveredRequest(it, transports)
+                it in transports && it.opt("error.type") in EXTERNAL_CODES && recoveredRequest(it, transports, events)
             }) return WeeklyKind.RECOVERED_FAILURE
         if (events.any { it.has("error.type") }) return WeeklyKind.FAILURE
         // A receipt confirms the dispatch contract; this schema lacks independent goal verification.
@@ -179,18 +189,52 @@ internal object AuditReport {
         return null
     }
 
-    private fun recoveredRequest(failure: JSONObject, transports: List<JSONObject>): Boolean {
-        val request = (failure.opt("transport.request.ordinal") as? Number)?.toLong()?.takeIf { it > 0 }
-            ?: return false
-        val attempts = transports.filter { (it.opt("transport.request.ordinal") as? Number)?.toLong() == request }
+    private fun JSONObject.exactInteger(key: String): Long? = when (val value = opt(key)) {
+        is Int -> value.toLong()
+        is Long -> value
+        else -> null
+    }
+
+    private fun isLinkedTransportError(model: JSONObject, events: List<JSONObject>): Boolean {
+        if (model.opt("event_kind") != "MODEL_ATTEMPT" || model.opt("error.type") !in EXTERNAL_CODES) return false
+        val target = model.exactInteger("transport.failure.event_index") ?: return false
+        val modelIndex = model.exactInteger("event_index") ?: return false
+        if (target < 0 || target >= modelIndex || target >= events.size) return false
+        val span = events[target.toInt()]
+        val request = model.exactInteger("transport.request.ordinal")?.takeIf { it > 0 } ?: return false
+        val attempt = model.exactInteger("transport.attempt")?.takeIf { it >= 0 } ?: return false
+        return span.exactInteger("event_index") == target && span.opt("event_kind") == "PROVIDER_TRANSPORT" &&
+            span.opt("error.type") in EXTERNAL_CODES && span.exactInteger("transport.request.ordinal") == request &&
+            span.exactInteger("transport.attempt") == attempt
+    }
+
+    private fun recoveredRequest(failure: JSONObject, transports: List<JSONObject>, events: List<JSONObject>): Boolean {
+        val request = failure.exactInteger("transport.request.ordinal")?.takeIf { it > 0 } ?: return false
+        val attempts = transports.filter { it.exactInteger("transport.request.ordinal") == request }
         if (attempts.size < 2 || attempts.any {
                 it.opt("gen_ai.provider.name") != failure.opt("gen_ai.provider.name") ||
                     it.opt("gen_ai.request.model") != failure.opt("gen_ai.request.model") ||
-                    it.opt("gen_ai.provider.name") == "unknown"
+                    TurnTrace.reportModel(it.optString("gen_ai.request.model")) == "unknown" ||
+                    TurnTrace.reportProvider(it.optString("gen_ai.provider.name")) == "unknown"
             }) return false
-        return attempts.withIndex().all { (index, event) ->
-            event.opt("transport.attempt") == index &&
-                if (index == attempts.lastIndex) !event.has("error.type") else event.opt("error.type") in EXTERNAL_CODES
+        if (!attempts.withIndex().all { (index, event) ->
+                event.exactInteger("transport.attempt") == index.toLong() &&
+                    if (index == attempts.lastIndex) !event.has("error.type") else event.opt("error.type") in EXTERNAL_CODES
+            }) return false
+        val models = events.filter { it.opt("event_kind") == "MODEL_ATTEMPT" }
+        if (models.isEmpty()) return true // Historical transport-only fixture, not wrapped-path proof.
+        val wrapped = models.filter { it.exactInteger("transport.request.ordinal") == request }
+        if (wrapped.size != attempts.size) return false
+        return wrapped.withIndex().all { (index, event) ->
+            val spanIndex = attempts[index].exactInteger("event_index") ?: return@all false
+            val modelIndex = event.exactInteger("event_index") ?: return@all false
+            val nextSpan = attempts.getOrNull(index + 1)?.exactInteger("event_index")
+            event.exactInteger("transport.attempt") == index.toLong() && modelIndex > spanIndex &&
+                (nextSpan == null || modelIndex < nextSpan) &&
+                if (index == attempts.lastIndex) !event.has("error.type") &&
+                    (event.exactInteger("tool_calls.requested") ?: -1) >= 0 &&
+                    !event.has("transport.failure.event_index")
+                else event.exactInteger("transport.failure.event_index") == spanIndex && isLinkedTransportError(event, events)
         }
     }
 

@@ -30,8 +30,10 @@ internal object AuditScenarioReport {
         val rejected = trials.size - observed.size
         val accepted = observed.groupBy { it.scenario.id }
         val findings = observed.filter { it.verdict != Verdict.PASS }.map { it.evidence.trace }
+        val scope = if (observed.isNotEmpty() && (mode == AuditRunPolicy.Mode.LOCAL || mode == AuditRunPolicy.Mode.FIXTURE))
+            AuditReport.EvidenceScope.DETERMINISTIC_FIXTURE else AuditReport.EvidenceScope.UNSPECIFIED
         val out = AuditReport.render(findings, observed.flatMap { it.evidence.checks }, usage, at, zone,
-            calibration = observed.flatMap { it.evidence.calibration })
+            calibration = observed.flatMap { it.evidence.calibration }, evidenceScope = scope)
         val meta = measuredMeta ?: AuditMetaEvaluation.seeded()
         val summary = "${mode.name} suite: ${observed.count { it.verdict == Verdict.PASS }}/${observed.size} passed; " +
             "${accepted.size}/${definitions.size} scenarios observed; rejected_evidence=$rejected" +

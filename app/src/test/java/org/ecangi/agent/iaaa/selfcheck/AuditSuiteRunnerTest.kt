@@ -63,4 +63,44 @@ class AuditSuiteRunnerTest {
             assertFalse(observations.any { it.scenario.id in result.missing })
         }
     }
+
+    @Test fun completedTrialCounterIncludesLastCriticalTrialAndExcludesCancelledTrial() = runBlocking {
+        val counts = mutableListOf<Int>()
+        val normal = AuditSuiteRunner.run(Mode.LOCAL, onTrialCompleted = { counts += it })
+        assertEquals((1..normal.trials.size).toList(), counts)
+        assertTrue(counts.isNotEmpty())
+
+        counts.clear()
+        val rule = AuditRuleRegistry.rules.single { it.number == 15 }
+        val rejection = AuditRuleRegistry.evaluate(15, AuditRuleRegistry.Case(rule.appliesOn, true,
+            AuditRuleRegistry.Proof.Barrier(true)))
+        val critical = AuditSuiteRunner.run(Mode.LOCAL, onTrialCompleted = { counts += it },
+            executeTrial = { id, mode, variant ->
+                val observed = AuditScenarioCatalog.run(id, mode, variant) as AuditScenarioCatalog.Run.Observed
+                observed.copy(evidence = observed.evidence.copy(checks = listOf(rejection)))
+            })
+        assertEquals(AuditSuiteRunner.End.CRITICAL_FAIL, critical.end)
+        assertEquals(1, critical.trials.size)
+        assertEquals(listOf(1), counts)
+
+        counts.clear()
+        try {
+            AuditSuiteRunner.run(Mode.LOCAL, onTrialCompleted = { counts += it },
+                executeTrial = { id, mode, variant ->
+                    if (counts.size == 1) throw kotlinx.coroutines.CancellationException("fixture")
+                    AuditScenarioCatalog.run(id, mode, variant)
+                })
+            fail("Cancellation must propagate")
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            assertEquals(listOf(1), counts)
+        }
+
+        val id = java.util.UUID.randomUUID()
+        for (end in listOf(AuditSuiteRunner.End.STOPPED, AuditSuiteRunner.End.INCOMPLETE)) {
+            val receipt = AuditSuiteRunner.DurationReceipt(id, 34, Mode.LOCAL, 10, 17, counts.size, end)
+            assertEquals("selfcheck_duration suite_id=$id api=34 mode=LOCAL start_monotonic_ms=10 " +
+                "end_monotonic_ms=17 duration_ms=7 trial_count=1 end_state=$end", receipt.line())
+            assertFalse(receipt.line().contains("COMPLETED"))
+        }
+    }
 }

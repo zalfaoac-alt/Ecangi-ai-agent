@@ -48,10 +48,10 @@ import org.ecangi.agent.iaaa.diag.Incident
 
 /** Phase 5A: Eagle's own health — what it found, the evidence, what it cannot see; shared only when he taps it. */
 @Composable
-fun HealthDialog(onClose: () -> Unit) = HealthDialog(onSuiteStarted = {}, onClose = onClose)
+fun HealthDialog(onClose: () -> Unit) = HealthDialog(onSuiteStarted = { _, _ -> }, onClose = onClose)
 
 @Composable
-internal fun HealthDialog(onSuiteStarted: (Job) -> Unit, onClose: () -> Unit) {
+internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext
     val scope = rememberCoroutineScope()
@@ -181,7 +181,7 @@ internal fun openFirst(incidents: List<Incident>) = HealthReport.sortedOpen(inci
 
 @Composable
 private fun SelfCheckControls(
-    directory: File, onSuiteStarted: (Job) -> Unit, onReport: (AuditReport.Export?) -> Unit
+    directory: File, onSuiteStarted: (Job, java.util.UUID) -> Unit, onReport: (AuditReport.Export?) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var job by remember { mutableStateOf<Job?>(null) }
@@ -226,13 +226,17 @@ private fun SelfCheckControls(
             ended = null
             result = null
             progress = null
+            val suiteId = java.util.UUID.randomUUID()
             val startedAt = SystemClock.elapsedRealtime()
+            val count = java.util.concurrent.atomic.AtomicInteger()
             val activeRun = scope.launch(start = CoroutineStart.LAZY) {
+                var receiptEnd = AuditSuiteRunner.End.INCOMPLETE
                 try {
                     val pair = withContext(Dispatchers.Default) {
-                        val run = AuditSuiteRunner.run(selected) { step ->
+                        val run = AuditSuiteRunner.run(selected, onTrialCompleted = count::set) { step ->
                             withContext(Dispatchers.Main) { progress = step }
                         }
+                        count.set(run.trials.size)
                         val spend = try { AuditSpendLedger(File(directory, "self-audit/spend.json")).snapshot() }
                             catch (_: java.io.IOException) { null }
                             catch (_: SecurityException) { null }
@@ -242,19 +246,22 @@ private fun SelfCheckControls(
                     result = pair.first
                     ended = pair.first.end
                     onReport(pair.second)
+                    receiptEnd = pair.first.end
                 } catch (cancelled: CancellationException) {
-                    ended = AuditSuiteRunner.End.STOPPED
+                    receiptEnd = AuditSuiteRunner.End.STOPPED
+                    ended = receiptEnd
                     throw cancelled
                 } catch (_: Exception) {
                     ended = AuditSuiteRunner.End.INCOMPLETE
                 } finally {
-                    val elapsed = SystemClock.elapsedRealtime() - startedAt
-                    Log.i("EagleSelfCheck", "mode=${selected.name} end=${ended?.name} duration_ms=$elapsed")
+                    val receipt = AuditSuiteRunner.DurationReceipt(suiteId, android.os.Build.VERSION.SDK_INT,
+                        selected, startedAt, SystemClock.elapsedRealtime(), count.get(), receiptEnd)
+                    Log.i("EagleSelfCheck", receipt.line())
                     job = null
                 }
             }
             job = activeRun
-            onSuiteStarted(activeRun)
+            onSuiteStarted(activeRun, suiteId)
             activeRun.start()
         }
     }) { Text(stringResource(if (job == null) R.string.health_suite_start else R.string.health_suite_stop)) }

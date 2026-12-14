@@ -26,15 +26,37 @@ internal class TraceRuntime(val trace: TurnTrace, private val nanoTime: () -> Lo
 
     class RequestAttempt(val request: Long, val attempt: Int) : AbstractCoroutineContextElement(Key) {
         companion object Key : CoroutineContext.Key<RequestAttempt>
+        private var failure: Pair<Exception, Int>? = null
+        private var ambiguous = false
+
+        @Synchronized fun registerFailure(exception: Exception, index: Int) {
+            val previous = failure
+            if (previous != null && (previous.first !== exception || previous.second != index)) ambiguous = true
+            failure = exception to index
+        }
+
+        @Synchronized fun consumeFailure(exception: Exception): Int? {
+            val record = failure
+            failure = null
+            return record?.second?.takeIf { !ambiguous && record.first === exception }
+        }
     }
 
     class TransportEvidence internal constructor(private val runtime: TraceRuntime,
                                                  private val provider: String, private val model: String,
                                                  private val evidence: RequestAttempt?) {
         private val started = runtime.start()
-        fun finish(cost: Long?, error: String?) = runtime.trace.provider(
-            provider, model, runtime.elapsed(started), error, cost, evidence?.request, evidence?.attempt
-        )
+        private var failedIndex: Int? = null
+
+        @Synchronized fun finish(cost: Long?, error: String?) {
+            val index = runtime.trace.provider(provider, model, runtime.elapsed(started), error, cost,
+                evidence?.request, evidence?.attempt)
+            failedIndex = index.takeIf { error != null }
+        }
+
+        @Synchronized fun propagated(exception: IOException) {
+            failedIndex?.let { evidence?.registerFailure(exception, it) }
+        }
     }
 
     suspend fun transport(provider: String, model: String) =
@@ -138,13 +160,16 @@ internal class TraceRuntime(val trace: TurnTrace, private val nanoTime: () -> Lo
             val started = start()
             var error: String? = null
             var requests: Int? = null
+            val attempt = kotlin.coroutines.coroutineContext[RequestAttempt]
+            var propagated: Int? = null
             try {
                 return delegate.complete(messages, tools, toolChoice).also { requests = it.toolCalls.size }
             } catch (e: Exception) {
                 error = errorType(e)
+                propagated = attempt?.consumeFailure(e)
                 throw e
             } finally {
-                trace.model(tools.length(), elapsed(started), error, requests)
+                trace.model(tools.length(), elapsed(started), error, requests, attempt?.request, attempt?.attempt, propagated)
             }
         }
     }

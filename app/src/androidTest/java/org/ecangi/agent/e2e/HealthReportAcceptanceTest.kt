@@ -178,13 +178,15 @@ class HealthReportAcceptanceTest {
         val clipboard = requireNotNull(app.getSystemService(ClipboardManager::class.java))
         val stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped
         val before = stopped.getAndSet(false)
-        val suite = AtomicReference<Job>()
+        val suite = AtomicReference<Pair<Job, java.util.UUID>>()
         try {
-            compose.setContent { MaterialTheme { HealthDialog(onSuiteStarted = suite::set) {} } }
+            compose.setContent { MaterialTheme { HealthDialog(onSuiteStarted = { job, id -> suite.set(job to id) }) {} } }
             val start = app.getString(R.string.health_suite_start)
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(start))
+            val beforeClick = android.os.SystemClock.elapsedRealtime()
             compose.onNodeWithText(start).performTouchInput { click() }
-            awaitSuite(suite)
+            val suiteId = awaitSuite(suite)
+            val actualTrials = readDurationRecord(suiteId, "FIXTURE", beforeClick)
             compose.onNode(hasTestTag("health-selfcheck-finished")).assertExists()
             val copy = app.getString(R.string.health_audit_copy)
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(copy))
@@ -192,6 +194,7 @@ class HealthReportAcceptanceTest {
             compose.runOnIdle {
                 val report = requireNotNull(clipboard.primaryClip).getItemAt(0).text.toString()
                 assertTrue(report, report.contains("FIXTURE suite:"))
+                assertEquals(actualTrials, suiteTrialDenominator(report, "FIXTURE"))
                 assertTrue(report, report.contains("8/9 scenarios observed"))
                 assertFalse(report.contains("synthetic fixture"))
                 assertFalse(report.contains("Cedar District"))
@@ -206,17 +209,19 @@ class HealthReportAcceptanceTest {
         val clipboard = requireNotNull(app.getSystemService(ClipboardManager::class.java))
         val stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped
         val before = stopped.getAndSet(false)
-        val suite = AtomicReference<Job>()
+        val suite = AtomicReference<Pair<Job, java.util.UUID>>()
         try {
-            compose.setContent { MaterialTheme { HealthDialog(onSuiteStarted = suite::set) {} } }
+            compose.setContent { MaterialTheme { HealthDialog(onSuiteStarted = { job, id -> suite.set(job to id) }) {} } }
             val mode = app.getString(R.string.health_suite_mode, app.getString(R.string.health_suite_fixture))
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(mode))
             compose.onNodeWithText(mode).performTouchInput { click() }
             compose.onNodeWithText(app.getString(R.string.health_suite_local)).performTouchInput { click() }
             val start = app.getString(R.string.health_suite_start)
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(start))
+            val beforeClick = android.os.SystemClock.elapsedRealtime()
             compose.onNodeWithText(start).performTouchInput { click() }
-            awaitSuite(suite)
+            val suiteId = awaitSuite(suite)
+            val actualTrials = readDurationRecord(suiteId, "LOCAL", beforeClick)
             compose.onNode(hasTestTag("health-selfcheck-finished")).assertExists()
             val prefix = app.getString(R.string.health_suite_local_finished).substringBefore("%1\$d").trimEnd()
             compose.onNode(hasTestTag("health-selfcheck-finished")).assertTextContains(prefix, substring = true)
@@ -226,6 +231,7 @@ class HealthReportAcceptanceTest {
             compose.runOnIdle {
                 val report = requireNotNull(clipboard.primaryClip).getItemAt(0).text.toString()
                 assertTrue(report, report.contains("LOCAL suite:"))
+                assertEquals(actualTrials, suiteTrialDenominator(report, "LOCAL"))
                 assertTrue(report, report.contains("1/9 scenarios observed"))
                 assertTrue(report, report.contains("no model or provider was used"))
                 assertFalse(report.contains("FIXTURE_OBSERVED"))
@@ -233,9 +239,32 @@ class HealthReportAcceptanceTest {
         } finally { stopped.set(before) }
     }
 
-    private fun awaitSuite(suite: AtomicReference<Job>) {
-        val run = requireNotNull(suite.get()) { "The Start action did not launch the Self-Check suite" }
+    private fun suiteTrialDenominator(report: String, mode: String): Int =
+        Regex("(?m)^$mode suite: [0-9]+/([0-9]+) passed;").find(report)!!.groupValues[1].toInt()
+
+    private fun readDurationRecord(id: java.util.UUID, mode: String, beforeClick: Long): Int {
+        val command = "logcat -d --pid=${android.os.Process.myPid()} -v raw -s EagleSelfCheck:I"
+        val log = android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        ).bufferedReader().use { it.readText() }
+        val afterJoinRead = android.os.SystemClock.elapsedRealtime()
+        val records = log.lineSequence().filter { it.startsWith("selfcheck_duration suite_id=$id ") }.toList()
+        assertEquals("Exactly one production receipt for $id", 1, records.size)
+        val fields = records.single().split(' ').drop(1).associate { it.substringBefore('=') to it.substringAfter('=') }
+        assertEquals(android.os.Build.VERSION.SDK_INT, fields.getValue("api").toInt())
+        assertEquals(mode, fields.getValue("mode"))
+        assertEquals("COMPLETED", fields.getValue("end_state"))
+        val start = fields.getValue("start_monotonic_ms").toLong()
+        val end = fields.getValue("end_monotonic_ms").toLong()
+        assertTrue(beforeClick <= start && start < end && end <= afterJoinRead)
+        assertEquals(end - start, fields.getValue("duration_ms").toLong())
+        return fields.getValue("trial_count").toInt().also { assertTrue(it > 0) }
+    }
+
+    private fun awaitSuite(suite: AtomicReference<Pair<Job, java.util.UUID>>): java.util.UUID {
+        val (run, id) = requireNotNull(suite.get()) { "The Start action did not launch the Self-Check suite" }
         runBlocking { run.join() }
         compose.waitForIdle()
+        return id
     }
 }
