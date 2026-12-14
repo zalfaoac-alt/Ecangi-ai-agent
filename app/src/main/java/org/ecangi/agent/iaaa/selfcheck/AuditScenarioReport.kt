@@ -50,7 +50,6 @@ internal object AuditScenarioReport {
                 AuditRunPolicy.Mode.FIXTURE -> "Repeated fixtures measure only the declared inputs and transport, not real-device or provider reliability."
                 AuditRunPolicy.Mode.LIVE -> "This runner did not start any live trials."
             })
-            if (mode == AuditRunPolicy.Mode.FIXTURE) appendLine(AuditFixtureConsistency.line(observed))
             appendLine("Drift baseline: NOT_TESTED (no approved baseline supplied)")
             for (scenario in AuditScenarioCatalog.scenarios) {
                 val executed = accepted[scenario.id].orEmpty()
@@ -70,6 +69,12 @@ internal object AuditScenarioReport {
                     appendLine("  Wald: ${sequential.decision}; evaluated=${sequential.evaluated}; " +
                         "p0=${plan.p0}; p1=${plan.p1}; alpha=${plan.alpha}; beta=${plan.beta}; max=${plan.maxTrials}")
                 }
+            }
+            if (mode == AuditRunPolicy.Mode.FIXTURE) {
+                appendLine()
+                appendLine("Fixture value comparison: consistency across runs is not correctness.")
+                appendLine(AuditFixtureConsistency.line(observed))
+                appendLine()
             }
         }
         return AuditReport.Export(out.executive + summary + "\n" + localDispatchEvidence?.let { "$it\n" }.orEmpty(),

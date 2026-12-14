@@ -79,9 +79,24 @@ class AuditScenarioReportTest {
         val trials = listOf(runClockwork(Variant.ORIGINAL), runClockwork(Variant.COMMUTED_OPERANDS))
         val report = AuditScenarioReport.render(trials, null, instant, zone)
         assertTrue(report.executive.contains("FIXTURE suite: 2/2 passed"))
-        assertTrue(report.technical, report.technical.contains("Fixture consistency: CONSISTENT (2 observations; exact integer; additional cost $0)"))
+        assertTrue(report.technical, report.technical.contains("Fixture consistency: SAME_EXACT_VALUE (2 observations; exact integer; additional cost $0)"))
         assertTrue(report.technical, report.technical.contains("Drift baseline: NOT_TESTED (no approved baseline supplied)"))
         assertFalse(report.technical.contains("CONFIRMED_IMPROVEMENT"))
+    }
+
+    @Test fun renderingFixtureValueComparisonLeavesAllCheckAndScenarioVerdictsUnchanged() = runBlocking {
+        val trials = listOf(runClockwork(Variant.ORIGINAL), runClockwork(Variant.COMMUTED_OPERANDS))
+        fun verdicts() = trials.map { trial ->
+            trial.verdict to trial.evidence.checks.map { check -> check.rule.number to check.verdict }
+        }
+        val before = verdicts()
+        assertTrue(before.all { it.second.isNotEmpty() })
+        val report = AuditScenarioReport.render(trials, null, instant, zone)
+        assertEquals(before, verdicts())
+        assertTrue(report.technical.contains("consistency across runs is not correctness"))
+        val comparison = report.technical.lineSequence().single { it.contains("SAME_EXACT_VALUE") }
+        assertFalse(Regex("\\b(?:pass(?:ed)?|fail(?:ed)?)\\b", RegexOption.IGNORE_CASE).containsMatchIn(comparison))
+        assertFalse(report.executive.contains("SAME_EXACT_VALUE"))
     }
 
     private suspend fun runClockwork(variant: Variant): Run.Observed =

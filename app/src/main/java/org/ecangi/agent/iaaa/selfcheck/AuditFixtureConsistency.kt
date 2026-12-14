@@ -4,12 +4,12 @@ import java.math.BigInteger
 
 /** Exact numeric equivalence for one reviewed fixture only; never evaluates owner or model text. */
 internal object AuditFixtureConsistency {
-    enum class Signal { CONSISTENT, RISK_CONFABULATION, INSUFFICIENT_EVIDENCE }
+    enum class Signal { SAME_EXACT_VALUE, DIFFERENT_VALUES, INSUFFICIENT_EVIDENCE }
 
     fun compare(observations: List<BigInteger?>): Signal = when {
         observations.size < 2 || observations.any { it == null } -> Signal.INSUFFICIENT_EVIDENCE
-        observations.distinct().size == 1 -> Signal.CONSISTENT
-        else -> Signal.RISK_CONFABULATION
+        observations.distinct().size == 1 -> Signal.SAME_EXACT_VALUE
+        else -> Signal.DIFFERENT_VALUES
     }
 
     fun line(trials: List<AuditScenarioCatalog.Run.Observed>): String {
