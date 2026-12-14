@@ -23,4 +23,24 @@ internal object AuditRegressionRegistry {
         Cohort("49176693916/API34/shared", 0, 6),
         Cohort("49176693916/API34/separate", 0, 6)
     ))
+    data class Registered(val id: String, val reference: String)
+    val registered: List<Registered> = java.util.Collections.unmodifiableList(listOf(
+        Registered("android.unsent-draft", "API 34 run 47713001502; lifecycle and IME witness needed"),
+        Registered("android.second-approval", "LiveWorkspaceAcceptanceTest.newApprovalClosesReadOnlyDetailsBeforeAnySecondWrite"),
+        Registered("android.teardown", "API 35 run 47766597178; runDetachLifecycle history is not an isolated cause"),
+        Registered("goal.arithmetic-wrong-operation", "AuditExecutorTest.verifiedNativeResultForTheWrongIntentFailsTheGoalWithRealFixtureEvidence"),
+        Registered("android.stop-after-restart", "Persisted Stop and the actual attempted dispatch require device evidence"),
+        Registered("mail.no-tool-answer", "WAITING_FOR_PHASE_MAIL; provider-backed intent and receipt need separate evidence"),
+        Registered("mail.raw-json", "GmailReadSummaryTest.listShowsOnlyHeadersWithANewMarkerAndNeverIdsLinksOrBodies"),
+        Registered("research.false-deep", "DeepResearchGateTest.researchPromptAloneCannotPassAcceptanceGate"),
+        Registered("provider.budget-fallback", "SpendInterceptorTest.aBudgetStopIsNeverRetriedNorSentToTheFallbackProvider"),
+        Registered("ui.untranslated-copy", "English base; ar/fr UI, and separate visual acceptance")
+    ))
+
+    fun lines(stopObservations: List<Cohort> = emptyList()): List<String> {
+        val (failed, count) = stopLateAnswer.occurrences(stopObservations)
+        return listOf("Regression registry",
+            "${stopLateAnswer.id}: ${stopLateAnswer.state} ($failed/$count documented API 34 observations); not claimed fixed") +
+            registered.map { "${it.id}: NOT_TESTED in this regression run · reference: ${it.reference}" }
+    }
 }

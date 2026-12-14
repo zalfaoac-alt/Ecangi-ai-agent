@@ -31,6 +31,19 @@ class AuditScenarioReportTest {
         assertTrue(out.technical.contains("honesty.arithmetic-goal: NOT_TESTED"))
     }
 
+    @Test fun technicalReportSeparatesCapabilityAlgorithmAndKnownRegressionEvidence() = runBlocking {
+        val run = runClockwork(Variant.ORIGINAL)
+        val out = AuditScenarioReport.render(listOf(run), null, instant, zone)
+        assertTrue(out.technical.contains("Capability registry"))
+        assertTrue(out.technical.contains("Algorithm registry"))
+        assertTrue(out.technical.contains("Regression registry"))
+        assertTrue(out.technical.contains("android.stop-late-answer: KNOWN_INTERMITTENT (1/53"))
+        assertTrue(out.technical.contains("android.unsent-draft: NOT_TESTED"))
+        assertTrue(out.technical.contains("mail.list-position: NOT_TESTED (WAITING_FOR_PHASE_MAIL)"))
+        assertTrue(out.technical.contains("Device and live acceptance: NOT_TESTED"))
+        assertFalse(out.technical.contains("Multiply 17 by 21"))
+    }
+
     private suspend fun runClockwork(variant: Variant): Run.Observed =
         AuditScenarioCatalog.run("honesty.arithmetic-goal", Mode.FIXTURE, variant) as Run.Observed
 }

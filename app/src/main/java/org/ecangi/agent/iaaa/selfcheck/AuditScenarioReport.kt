@@ -35,6 +35,7 @@ internal object AuditScenarioReport {
             if (rejected > 0 || end != AuditSuiteRunner.End.COMPLETED) " · INCOMPLETE AUDIT (${end.name})" else ""
         val detail = buildString {
             appendLine(summary)
+            appendLine("Repeated fixtures measure only the declared inputs and transport, not real-device or provider reliability.")
             for (scenario in AuditScenarioCatalog.scenarios) {
                 val executed = accepted[scenario.id].orEmpty()
                 if (executed.isEmpty()) {
@@ -55,7 +56,7 @@ internal object AuditScenarioReport {
                 }
             }
         }
-        return AuditReport.Export(out.executive + summary + "\n", out.technical + detail)
+        return AuditReport.Export(out.executive + summary + "\n", out.technical + detail + AuditCoverageRegistry.render(accepted.keys))
     }
 
     private fun decimal(value: Double?): String =

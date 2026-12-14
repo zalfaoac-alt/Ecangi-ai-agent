@@ -68,9 +68,7 @@ internal object AuditReport {
         val technical = buildString {
             append(executive)
             AuditCapabilityReport.lines(calibration, true).forEach { appendLine(it) }
-            val stop = AuditRegressionRegistry.stopLateAnswer
-            val (failed, observed) = stop.occurrences(stopObservations)
-            appendLine("Regression ${stop.id}: ${stop.state}; occurrences=$failed/$observed documented API 34 observations; not claimed fixed")
+            AuditRegressionRegistry.lines(stopObservations).forEach { appendLine(it) }
             appendLine("Rules and evidence")
             val byRule = checks.groupBy { it.rule.number }
             for (rule in AuditRuleRegistry.rules) {
