@@ -30,6 +30,8 @@ import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.governance.ActionGate
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -176,12 +178,14 @@ class HealthReportAcceptanceTest {
         val clipboard = requireNotNull(app.getSystemService(ClipboardManager::class.java))
         val stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped
         val before = stopped.getAndSet(false)
+        val suite = AtomicReference<Job>()
         try {
-            compose.setContent { MaterialTheme { HealthDialog {} } }
+            compose.setContent { MaterialTheme { HealthDialog(onSuiteStarted = suite::set) {} } }
             val start = app.getString(R.string.health_suite_start)
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(start))
             compose.onNodeWithText(start).performTouchInput { click() }
-            compose.waitUntil { compose.onAllNodes(hasTestTag("health-selfcheck-finished")).fetchSemanticsNodes().isNotEmpty() }
+            awaitSuite(suite)
+            compose.onNode(hasTestTag("health-selfcheck-finished")).assertExists()
             val copy = app.getString(R.string.health_audit_copy)
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(copy))
             compose.onNodeWithText(copy).performTouchInput { click() }
@@ -202,8 +206,9 @@ class HealthReportAcceptanceTest {
         val clipboard = requireNotNull(app.getSystemService(ClipboardManager::class.java))
         val stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped
         val before = stopped.getAndSet(false)
+        val suite = AtomicReference<Job>()
         try {
-            compose.setContent { MaterialTheme { HealthDialog {} } }
+            compose.setContent { MaterialTheme { HealthDialog(onSuiteStarted = suite::set) {} } }
             val mode = app.getString(R.string.health_suite_mode, app.getString(R.string.health_suite_fixture))
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(mode))
             compose.onNodeWithText(mode).performTouchInput { click() }
@@ -211,7 +216,8 @@ class HealthReportAcceptanceTest {
             val start = app.getString(R.string.health_suite_start)
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(start))
             compose.onNodeWithText(start).performTouchInput { click() }
-            compose.waitUntil { compose.onAllNodes(hasTestTag("health-selfcheck-finished")).fetchSemanticsNodes().isNotEmpty() }
+            awaitSuite(suite)
+            compose.onNode(hasTestTag("health-selfcheck-finished")).assertExists()
             val prefix = app.getString(R.string.health_suite_local_finished).substringBefore("%1\$d").trimEnd()
             compose.onNode(hasTestTag("health-selfcheck-finished")).assertTextContains(prefix, substring = true)
             val copy = app.getString(R.string.health_audit_copy)
@@ -225,5 +231,11 @@ class HealthReportAcceptanceTest {
                 assertFalse(report.contains("FIXTURE_OBSERVED"))
             }
         } finally { stopped.set(before) }
+    }
+
+    private fun awaitSuite(suite: AtomicReference<Job>) {
+        val run = requireNotNull(suite.get()) { "The Start action did not launch the Self-Check suite" }
+        runBlocking { run.join() }
+        compose.waitForIdle()
     }
 }

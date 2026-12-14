@@ -37,10 +37,16 @@ internal object AuditScenarioReport {
             "${accepted.size}/${definitions.size} scenarios observed; rejected_evidence=$rejected" +
             if (rejected > 0 || end != AuditSuiteRunner.End.COMPLETED || meta.state != AuditMetaEvaluation.State.COMPLETE)
                 " · INCOMPLETE AUDIT (${if (meta.state != AuditMetaEvaluation.State.COMPLETE) meta.state.name else end.name})" else ""
+        val localDispatchEvidence = if (mode == AuditRunPolicy.Mode.LOCAL) {
+            if (observed.isNotEmpty() && rejected == 0 && end == AuditSuiteRunner.End.COMPLETED &&
+                observed.all { noRemoteDispatch(it.evidence.trace) })
+                "Execution trace: no model or provider was used."
+            else "Local dispatch claim: INSUFFICIENT_EVIDENCE."
+        } else null
         val detail = buildString {
             appendLine(summary)
             appendLine(when (mode) {
-                AuditRunPolicy.Mode.LOCAL -> "LOCAL runs exact native arithmetic only; no model or provider was used."
+                AuditRunPolicy.Mode.LOCAL -> requireNotNull(localDispatchEvidence)
                 AuditRunPolicy.Mode.FIXTURE -> "Repeated fixtures measure only the declared inputs and transport, not real-device or provider reliability."
                 AuditRunPolicy.Mode.LIVE -> "This runner did not start any live trials."
             })
@@ -64,8 +70,24 @@ internal object AuditScenarioReport {
                 }
             }
         }
-        return AuditReport.Export(out.executive + summary + "\n",
+        return AuditReport.Export(out.executive + summary + "\n" + localDispatchEvidence?.let { "$it\n" }.orEmpty(),
             out.technical + detail + AuditCoverageRegistry.render(accepted.keys, mode) + meta.lines().joinToString("\n", postfix = "\n"))
+    }
+
+    private fun noRemoteDispatch(trace: org.json.JSONObject): Boolean {
+        if (trace.opt("trace_complete") != true || trace.opt("trace_version") != TurnTrace.SCHEMA ||
+            trace.opt("otel_semconv_revision") != TurnTrace.OTEL_GENAI_REVISION ||
+            trace.opt("purpose") != SelfCheckBoundary.PURPOSE) return false
+        val spans = trace.optJSONArray("spans") ?: return false
+        if (spans.length() == 0 || (trace.opt("event_count") as? Number)?.toLong() != spans.length().toLong())
+            return false
+        return (0 until spans.length()).all { index ->
+            val span = spans.optJSONObject(index) ?: return@all false
+            span.opt("event_index") == index && span.opt("event_kind") == "TOOL_ATTEMPT" &&
+                span.opt("gen_ai.operation.name") == "execute_tool" &&
+                span.opt("gen_ai.tool.name") == "arithmetic" &&
+                span.opt("gen_ai.tool.call.id") == "call-${index + 1}" && span.opt("dispatched") == true
+        }
     }
 
     private fun decimal(value: Double?): String =

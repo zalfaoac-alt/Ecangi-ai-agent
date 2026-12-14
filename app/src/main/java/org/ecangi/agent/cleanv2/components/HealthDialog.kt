@@ -5,6 +5,8 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.os.PersistableBundle
+import android.os.SystemClock
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -46,7 +48,10 @@ import org.ecangi.agent.iaaa.diag.Incident
 
 /** Phase 5A: Eagle's own health — what it found, the evidence, what it cannot see; shared only when he taps it. */
 @Composable
-fun HealthDialog(onClose: () -> Unit) {
+fun HealthDialog(onClose: () -> Unit) = HealthDialog(onSuiteStarted = {}, onClose = onClose)
+
+@Composable
+internal fun HealthDialog(onSuiteStarted: (Job) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext
     val scope = rememberCoroutineScope()
@@ -121,7 +126,7 @@ fun HealthDialog(onClose: () -> Unit) {
                 TextButton(enabled = details != null, onClick = { share(true) }) { Text("مشاركة التقرير (لـ ChatGPT / Claude / Codex)") }
                 TextButton(enabled = details != null, onClick = { share(false) }) { Text("مشاركة بصيغة JSON") }
                 Text(stringResource(R.string.health_audit_heading), style = MaterialTheme.typography.titleSmall)
-                SelfCheckControls(app.noBackupFilesDir) { result -> currentCheck = result; auditCopied = false }
+                SelfCheckControls(app.noBackupFilesDir, onSuiteStarted) { result -> currentCheck = result; auditCopied = false }
                 if (exportable == null) Text(stringResource(R.string.health_audit_unavailable), style = MaterialTheme.typography.bodySmall)
                 TextButton(enabled = exportable != null, onClick = {
                     val summary = exportable?.executive ?: return@TextButton
@@ -175,7 +180,9 @@ fun HealthDialog(onClose: () -> Unit) {
 internal fun openFirst(incidents: List<Incident>) = HealthReport.sortedOpen(incidents)
 
 @Composable
-private fun SelfCheckControls(directory: File, onReport: (AuditReport.Export?) -> Unit) {
+private fun SelfCheckControls(
+    directory: File, onSuiteStarted: (Job) -> Unit, onReport: (AuditReport.Export?) -> Unit
+) {
     val scope = rememberCoroutineScope()
     var job by remember { mutableStateOf<Job?>(null) }
     var mode by remember { mutableStateOf(AuditRunPolicy.Mode.FIXTURE) }
@@ -219,7 +226,8 @@ private fun SelfCheckControls(directory: File, onReport: (AuditReport.Export?) -
             ended = null
             result = null
             progress = null
-            job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val startedAt = SystemClock.elapsedRealtime()
+            val activeRun = scope.launch(start = CoroutineStart.LAZY) {
                 try {
                     val pair = withContext(Dispatchers.Default) {
                         val run = AuditSuiteRunner.run(selected) { step ->
@@ -240,9 +248,14 @@ private fun SelfCheckControls(directory: File, onReport: (AuditReport.Export?) -
                 } catch (_: Exception) {
                     ended = AuditSuiteRunner.End.INCOMPLETE
                 } finally {
+                    val elapsed = SystemClock.elapsedRealtime() - startedAt
+                    Log.i("EagleSelfCheck", "mode=${selected.name} end=${ended?.name} duration_ms=$elapsed")
                     job = null
                 }
             }
+            job = activeRun
+            onSuiteStarted(activeRun)
+            activeRun.start()
         }
     }) { Text(stringResource(if (job == null) R.string.health_suite_start else R.string.health_suite_stop)) }
     if (job != null) progress?.let { step ->
