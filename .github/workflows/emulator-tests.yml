@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 323cdfee6d7532d62762d3911878e59394549b2f
+          ref: 9ef097c2d3178e02b9f7158a6bcc06f34c9e5e4d
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -20,7 +20,7 @@ jobs:
           gradle-version: '8.9'
       - name: Compile test sources without starting an emulator
         run: |
-          test "$(git rev-parse HEAD)" = "323cdfee6d7532d62762d3911878e59394549b2f"
+          test "$(git rev-parse HEAD)" = "9ef097c2d3178e02b9f7158a6bcc06f34c9e5e4d"
           export GITHUB_SHA="$(git rev-parse HEAD)"
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           gradle --no-daemon :app:compileDebugAndroidTestKotlin --stacktrace
