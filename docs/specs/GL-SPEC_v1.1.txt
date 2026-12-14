@@ -1,0 +1,83 @@
+EAGLE GEMINI LIVE — IMPLEMENTATION ORDER SPECIFICATION
+
+Reference: GL-SPEC v1.0 + Claude corrections v1.1 — December 14, 2026
+
+Engineering authority: Claude. Execution: Dot. Independent acceptance: GPT.
+
+Fixed decisions
+
+- Target: gemini-4-live.
+- Automatic fallback: gemini-3.8-live.
+- Transport: official Gemini Live WebSocket API v1beta.
+- Authentication: owner's Gemini credential from Eagle's existing encrypted settings.
+- Primary voice: Sulafat.
+- Male option: Algieba.
+- Alternative: Vindemiatrix.
+- Gemini 3.1 Flash Live Preview is audition-only.
+- No Firebase dependency in the new Live transport.
+
+Mandatory implementation requirements
+
+1. Implement the official setup contract, including AUDIO response modality, English system instructions, prebuiltVoiceConfig.voiceName, input/output transcription, automatic activity detection, interruption handling, session resumption and context window compression.
+
+2. Wait for setupComplete before sending audio or other application messages.
+
+3. Use PCM16 mono, little-endian, 16 kHz input and 24 kHz output. Integrate AudioRecord, AudioTrack and device-supported acoustic echo cancellation.
+
+4. Preserve exclusive microphone ownership. Never operate competing recognition or playback engines concurrently.
+
+5. On serverContent.interrupted, invalidate the interrupted generation, stop playback, clear both application and device playback buffers, and reject stale audio.
+
+6. Handle toolCallCancellation without claiming that previously completed effects were undone.
+
+7. Implement session resumption, GoAway and the documented 120-second inactivity lifecycle. Never fabricate activity to keep an idle session alive.
+
+8. Reconnect without replaying completed actions. Preserve execution receipts. A model fallback creates a new session; never reuse a resumption handle across different models.
+
+9. Fall back from Gemini 4 Live to Gemini 3.8 Live when the primary model is unavailable or its model-specific quota is exhausted. Classify authentication, network, configuration and shared-project limits correctly. Never circumvent owner budgets.
+
+10. Verify Sulafat, Algieba and Vindemiatrix using the official prebuilt voice catalogue and successful Live setup/output for each supported model. Do not silently substitute voices.
+
+11. Expose only ask_eagle as the application function. Route every proposed action through EagleLiveBridge, ChatTurn, existing ActionGate, applicable approval cards and verified execution receipts.
+11b. Owner-words binding: ask_eagle's `question` is Gemini's paraphrase. For any request that could cause an effect, bind it to the owner's own words (inputAudioTranscription segments of the current owner turn, with turn id/time) and pass both to ChatTurn; if intent differs, ask the owner instead of acting. Read-only requests may proceed on the paraphrase. Test: a paraphrase that adds an action the owner never said is not executed.
+
+12. Support NON_BLOCKING function calling in default fast mode. Never let speculative audio announce an unverified operation as successful. Use verified local status and approved read-aloud output when native speech cannot meet the required execution-honesty guarantee.
+
+13. Preserve all absolute red lines. Audio sessions cannot acquire independent execution authority.
+
+14. Preserve VoiceOutputMute, VoiceSpeed, recognition preference, answer-length preference and existing interruption settings.
+
+15. Live must be selected explicitly by the owner before cloud microphone streaming. Output chain: gemini-4-live → gemini-3.8-live (new session) → Android TTS on the phone (offline / Google down). ElevenLabs is REMOVED from this phase (owner decision, Dec 14, 1:26 AM).
+
+16. Stop invalidates the session, resumption handles, pending approvals, reconnect jobs, fallback jobs and stale callbacks. No automatic resumption after process restart.
+
+17. Never expose, log or embed provider credentials. Document the residual risk of direct client-held credentials. Do not introduce a token-minting backend without authorization.
+
+18. Record content-free diagnostic events using existing Self-Audit infrastructure. Do not modify accepted rules or HOLDOUT expectations.
+
+19. Implement the deterministic unit tests and fake Live server Android integration tests specified in GL-SPEC. Reuse equivalent existing tests without weakening them.
+
+20. Perform the actual Live Exam only after deterministic gates pass. Use the unchanged 20-sentence pronunciation fixture set for one consolidated owner listening acceptance session.
+
+Acceptance restrictions
+
+- No weakening of tests.
+- No arbitrary timeout increases.
+- No bypass of ActionGate.
+- No billing activation.
+- No automatic purchase of credits.
+- No release or merge without established authorization.
+- No claims of Lebanese voice quality before the owner listening test.
+- No claims of exact voice availability before the authenticated voice and Live setup probe.
+
+Open verification items
+
+- Exact availability of Sulafat, Algieba and Vindemiatrix for the owner's Gemini 4 Live project.
+- Actual project quotas and credential compatibility.
+- ar-LB locale acceptance and accent quality.
+- Real-device echo cancellation and playback interruption behavior.
+- Deterministic protection against premature spoken execution claims.
+
+These items are not permission to invent missing facts. They are explicit verification requirements.
+
+GPT — Independent Technical Auditor

@@ -1,10 +1,10 @@
 # EAGLE STATE — authoritative session entry point
 
 State as of Dec 14, 2026, 11:36 AM (Asia/Beirut).
-Authority: owner and Claude's Dec 14 handover; source references checked by GPT.
+Authority: owner and Claude's Dec 14 handover and subsequent TASK 9 acceptance/resolutions; source references checked by GPT.
 This is a dated state register, not a release certificate. Claude maintains acceptance and merges.
 Repository: https://github.com/zalfaoac-alt/Ecangi-ai-agent
-State branch: docs/eagle-state; parent 4aaff23e3ecc4b6a2cc16a179023aadb7935b0ee.
+State branch: docs/eagle-state; TASK 9 accepted base 63b78620fa8d6c3c1c431b170c815002d5ea998e.
 Use the verified current HEAD of this branch, not an invented self-referential commit hash.
 
 ## 1. Roles
@@ -38,7 +38,7 @@ No silent changes to accepted workflow, no weakened tests, no unauthorized merge
 
 ### Self-Audit
 - S1 ACCEPTED at 3397a17f, confirmed Dec 14, 11:36 AM.
-- S2 IN PROGRESS: 14/14 critical mutants caught per Claude; Android acceptance still pending.
+- S2 IN PROGRESS: 14/14 critical mutants caught per Claude; Android acceptance run 49255397394 on 206720d1 was verified IN PROGRESS at this update; no acceptance inferred.
 - Dec 14 synchronization decision: await suite completion, not a larger timeout; derive offline no-provider claim from actual execution log, not mode label.
 - Retry-After is an earliest permitted time, not permission to retry: existing R05 contract permits one short retry (<=10 s) for read-only/idempotent requests; effectful requests never auto-retry.
 - S3 follows S2 acceptance. Private HOLDOUT v1.1 belongs to owner and Claude only; see HOLDOUT_RUNNER.md.
@@ -46,11 +46,11 @@ No silent changes to accepted workflow, no weakened tests, no unauthorized merge
 - No HOLDOUT cases, expected verdicts, prompts or private repository credentials in public Git.
 
 ### Gemini Live — approved by Dec 14, 11:36 AM
-- GL-SPEC v1.0 plus Claude v1.1; approved, not built.
+- Canonical GL-SPEC v1.1 (Claude implementation order); approved, not built. v1.0 superseded, not pinned.
 - gemini-4-live -> gemini-3.8-live -> Android TTS (offline reading only, not recognition).
 - Direct WebSocket, Sulafat / Algieba, owner-words binding for effectful requests.
 - No ElevenLabs; no standalone Groq Whisper Lebanese-dialect route.
-- Exact original GL-SPEC files/versions' storage paths and digests not recovered; do not reconstruct them as if original or reinterpret the accepted choices.
+- Canonical order includes Vindemiatrix as alternative, v1beta direct WebSocket, no Firebase transport dependency, and Gemini 3.1 Flash Live Preview audition-only. Exact voice availability and owner listening acceptance remain open verification requirements; see pinned canonical file.
 
 ### EAGLE-INTEL-SPEC v1.1 — approved by Dec 14, 11:36 AM
 - Insight Engine, Council, Overnight (free-first research and owner cap), Radar (runtime source registry).
@@ -63,6 +63,12 @@ No silent changes to accepted workflow, no weakened tests, no unauthorized merge
 - Universal MCP / Treasure Map: official Kotlin SDK isolated, no Ktor in Composio Gateway; official Registry primary, Smithery human-only; colour/cost eligibility, transparent ranking, negotiation and schema drift; discovery every 48h subject to approved conditions. Claude reviews engineering eligibility; owner retains authorization.
 - Accepted specifications do not authorize production changes before build order reaches them.
 - APDF host oracle local 12/12 and manifest 21/21 were reported in Rev 1.1. No Android or CI host-oracle PASS inferred.
+
+### TASK 9 — ACCEPTED Dec 14, 2026
+- Original state and runner documents accepted at 63b78620.
+- DESIGN-01 approved in principle: private eagle-holdout-private, authenticated encrypted corpus, one secret, per-case isolation, aggregate-only artifact, seven-day retention.
+- Claude prepares the key and encrypted bundle later; not now, never improvised on the phone.
+- No private repository, secret, corpus access or HOLDOUT run executed by this task.
 
 ## 4. Branches and pinned references
 
@@ -84,7 +90,7 @@ Branch movement does not change pinned accepted SHA. Check later commits for reg
 ## 5. Specification index (exact file bytes, SHA-256)
 
 References are pinned to the commit shown; paths may be on different branches.
-The following four spec digests and manifest digest were calculated from GitHub readback during TASK 9.
+The four original spec digests and manifest digest were calculated from GitHub readback during TASK 9. GL-SPEC v1.1 is added unchanged in the subsequent resolution commit and indexed below.
 
 | Specification | Commit | Repository path | SHA-256 |
 | --- | --- | --- | --- |
@@ -93,10 +99,10 @@ The following four spec digests and manifest digest were calculated from GitHub 
 | MEM-1.1 | 4aaff23e3ecc4b6a2cc16a179023aadb7935b0ee | docs/overnight-dec14/02-encrypted-memory.md | 7d8b984228b4c7ad494d05c24ad512a965d4c8464cf0dad64571b2ac865689d3 |
 | MCP-1.1 | 4aaff23e3ecc4b6a2cc16a179023aadb7935b0ee | docs/overnight-dec14/03-universal-mcp.md | d7e2b7c115c102e512608c45efb00c2b6a5f87baf9c3f51c765be34ce05059f6 |
 | TASK 8 manifest | 4aaff23e3ecc4b6a2cc16a179023aadb7935b0ee | docs/overnight-dec14/SHA256SUMS | 4c9ecaffe39b6ffe4af131a24b97bcf66aa7b8d432f27e95a920ae6d04c5335d |
-| GL-SPEC v1.0 | UNVERIFIED | original artifact path UNVERIFIED | UNVERIFIED |
-| Claude GL v1.1 | UNVERIFIED | original amendment path UNVERIFIED | UNVERIFIED |
+| GL-SPEC v1.0 | superseded, not pinned | no separate artifact required | not pinned |
+| GL-SPEC v1.1 (canonical) | same resolution commit as this state file | docs/specs/GL-SPEC_v1.1.txt | d684d52fdb4c7ecc8c76fdb00d1424f6e8a752074e196ccb04c6ab70d3fd69a0 |
 
-The TASK 8 three specification digests match the pinned manifest. Missing GL references require Claude to supply canonical files; approval is not reopened. HOLDOUT is intentionally not indexed by private path; digest above only. TASK 9 runner design is docs/HOLDOUT_RUNNER.md at the same commit as this file; record its digest in delivery receipt, not a recursive self-hash.
+The TASK 8 three specification digests match the pinned manifest. GAP-01 resolved by Claude's canonical GL-SPEC v1.1; verify its digest at the resolution commit. HOLDOUT is intentionally not indexed by private path; digest above only. TASK 9 runner design is docs/HOLDOUT_RUNNER.md at the same commit as this file; record its digest in delivery receipt, not a recursive self-hash.
 Read pinned artifacts by repository/blob/<commit>/<path>. Do not substitute same-name unpinned files.
 
 ## 6. Build order and status
@@ -106,19 +112,20 @@ Read pinned artifacts by repository/blob/<commit>/<path>. Do not substitute same
 | 0 | Self-Audit S1 | DONE (accepted) |
 | 1 | Self-Audit S2 | IN PROGRESS (Dot; Android gate outstanding) |
 | 2 | Self-Audit S3 | NEXT (after S2 acceptance; Dot) |
-| 3 | Gemini Live | QUEUED (spec approved) |
-| 4 | Council + Overnight + Radar | QUEUED (spec approved; Insight default) |
-| 5 | Arabic PDF | QUEUED (spec approved) |
-| 6 | Large encrypted memory | QUEUED (spec approved) |
-| 7 | Phone control | QUEUED |
-| 8 | Full email | QUEUED (phase-mail paused) |
-| 9 | Promises tracker | QUEUED |
-| 10 | Earned autonomy | QUEUED |
-| 11 | WhatsApp business | QUEUED |
-| Parallel queue | CI code-quality pipeline with ratchet | QUEUED (timing by Claude) |
+| 3 | CI quality pipeline baseline + ratchet | QUEUED (one-time; record current levels, block regressions only) |
+| 4 | Gemini Live | QUEUED (spec approved) |
+| 5 | Universal MCP + Treasure Map | QUEUED (spec approved) |
+| 6 | Council + Overnight + Radar | QUEUED (spec approved; Insight default) |
+| 7 | Arabic PDF | QUEUED (spec approved) |
+| 8 | Large encrypted memory | QUEUED (spec approved) |
+| 9 | Phone control | QUEUED |
+| 10 | Full email | QUEUED (phase-mail paused) |
+| 11 | Promises tracker | QUEUED |
+| 12 | Earned autonomy | QUEUED |
+| 13 | WhatsApp business | QUEUED |
 
 Quality pipeline: CodeQL, Detekt, Kover, pitest, Jazzer, Kotest properties, Roborazzi, LeakCanary in debug. No silent relaxation of existing gates.
-Universal MCP + Treasure Map: approved TASK 8 spec, implementation QUEUED; exact position in build order not assigned by Claude in this handover. Do not invent a slot.
+GAP-02 resolved: build order above is the latest Claude-approved order; the baseline/ratchet is a one-time step after S3, not a parallel queue.
 Use existing quality gate (<=300 lines per new file; tests for new files; no loss of test count), applicable JVM/minimal-core APK, Android 14/15, IME, lint and live exam gates per authorized task. Private HOLDOUT cannot replace public tests.
 TASK 9 is documentation only, not a build-order advancement.
 
@@ -139,10 +146,10 @@ TASK 8 outstanding: Realme C67 extension/native extraction, native Word/Chromium
 
 ## 8. Open owner decisions and engineering follow-up
 
-- Owner: create a private HOLDOUT repository and configure one decryption secret when ready; do not share access with Dot. No key or case content in chat/public Git. See runner design.
+- Owner: create the private HOLDOUT repository and configure one decryption secret only when Claude prepares the key/bundle and directs setup; not now. Do not share access with Dot. No key or case content in chat/public Git. See runner design.
 - Owner: confirm any new spending, personal obligations or changed priorities when they actually arise; no new authorization or cap inferred.
 - No additional explicit owner decision supplied in the Dec 14 handover. Keep this section updated only with real unresolved decisions.
-- Claude: recover and pin original GL-SPEC v1.0 and v1.1 artifact paths/digests; specify Universal MCP build slot and CI ratchet timing; verify S2 failure-set diff and accept/reject before S3; approve private harness design and its implementation baseline.
+- Claude: verify S2 failure-set diff and accept/reject before S3; prepare private key/bundle later and approve actual harness implementation baseline and isolation before execution.
 - Existing accepted architectural choices are not open questions. Missing evidence is not a rejection.
 
 ## 9. How to start a new session
