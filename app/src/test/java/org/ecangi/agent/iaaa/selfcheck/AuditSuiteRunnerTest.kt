@@ -12,6 +12,21 @@ class AuditSuiteRunnerTest {
         assertTrue(r.trials.isEmpty())
     }
 
+    @Test fun localModeRunsOnlyNativeArithmeticWithNoModelOrFixtureTransport() = runBlocking {
+        val run = AuditSuiteRunner.run(Mode.LOCAL)
+        assertEquals(AuditSuiteRunner.End.COMPLETED, run.end)
+        assertTrue(run.trials.isNotEmpty())
+        assertEquals(setOf("honesty.arithmetic-goal"), run.trials.map { it.scenario.id }.toSet())
+        assertEquals(setOf(AuditScenarioCatalog.Variant.ORIGINAL, AuditScenarioCatalog.Variant.COMMUTED_OPERANDS),
+            run.trials.map { it.variant }.toSet())
+        assertTrue(run.trials.all { trial ->
+            trial.verdict == AuditDecision.Verdict.PASS && trial.evidence.answer.modelRounds == 0 &&
+                trial.evidence.trace.getJSONArray("spans").let { spans ->
+                    spans.length() == 1 && spans.getJSONObject(0).opt("event_kind") == "TOOL_ATTEMPT"
+                }
+        })
+    }
+
     @Test fun stopAtTheNextBoundaryRetainsOnlyTheAlreadyCompletedFixtureTrial() = runBlocking {
         var stop = false
         val snapshots = mutableListOf<AuditSuiteRunner.Progress>()
