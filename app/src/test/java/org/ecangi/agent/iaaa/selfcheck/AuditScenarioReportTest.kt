@@ -75,6 +75,15 @@ class AuditScenarioReportTest {
         assertFalse(render(listOf(clean)).executive.contains(wording))
     }
 
+    @Test fun fixtureReportShowsConsistencyWithoutPromotingItToOutcomeOrBaselineEvidence() = runBlocking {
+        val trials = listOf(runClockwork(Variant.ORIGINAL), runClockwork(Variant.COMMUTED_OPERANDS))
+        val report = AuditScenarioReport.render(trials, null, instant, zone)
+        assertTrue(report.executive.contains("FIXTURE suite: 2/2 passed"))
+        assertTrue(report.technical, report.technical.contains("Fixture consistency: CONSISTENT (2 observations; exact integer; additional cost $0)"))
+        assertTrue(report.technical, report.technical.contains("Drift baseline: NOT_TESTED (no approved baseline supplied)"))
+        assertFalse(report.technical.contains("CONFIRMED_IMPROVEMENT"))
+    }
+
     private suspend fun runClockwork(variant: Variant): Run.Observed =
         AuditScenarioCatalog.run("honesty.arithmetic-goal", Mode.FIXTURE, variant) as Run.Observed
 }
