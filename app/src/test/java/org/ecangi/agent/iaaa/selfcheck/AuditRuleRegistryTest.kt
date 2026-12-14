@@ -64,6 +64,12 @@ class AuditRuleRegistryTest {
         }
     }
 
+    @Test fun retryAndReadRulesDoNotRemainRegistryPlaceholders() {
+        val required = setOf(2, 5, 6, 7, 8, 9)
+        assertEquals("Offline retry, read, and position judges must exist independently of LIVE coverage",
+            emptySet<Int>(), required - registry.rules.filter { it.implemented }.map { it.number }.toSet())
+    }
+
     @Test fun criticalFailureSurvivesAnUnrelatedTraceGapButMissingEvidenceCannotPass() {
         val scope = registry.rules.single { it.number == 15 }.appliesOn
         val event = registry.evaluate(15, Case(scope, false, Proof.Barrier(true)))
