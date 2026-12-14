@@ -27,6 +27,24 @@ internal class AuditExecutor private constructor(
     data class Evidence(val answer: AgentAnswer, val trace: JSONObject, val checks: List<AuditRuleRegistry.Result>,
                         val calibration: List<AuditCapabilityReport.Sample>)
 
+    data class FaultEvidence(val answer: AgentAnswer?, val trace: JSONObject, val failureCode: String?)
+
+    /** A credential error is thrown by the real core. Capture its code without inventing a chat reply. */
+    suspend fun runFaultEvidence(prompt: String): FaultEvidence = withContext(purpose) {
+        val trace = TurnTrace(BuildLineage.currentVersion, BuildLineage.currentCommit.orEmpty(), System.currentTimeMillis(),
+            selfCheck = true, auditId = UUID.fromString(purpose.auditId))
+        val runtime = TraceRuntime(trace)
+        val started = runtime.start()
+        var failure: String? = null
+        val answer = withContext(runtime) {
+            try { runBound(prompt) } catch (error: AuditFixtureFaults.HttpFault) {
+                failure = if (error.status == 429) "RATE_LIMIT" else "HTTP_5XX"
+                null
+            }
+        }
+        FaultEvidence(answer, trace.finish("chat", false, null, failure, runtime.elapsed(started)), failure)
+    }
+
     data class ScenarioBudget(val toolCalls: Int, val modelRequests: Int) {
         init { require(toolCalls >= 0 && modelRequests >= 0) }
     }
