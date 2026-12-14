@@ -1,0 +1,156 @@
+{
+  "encoding": "UTF-8",
+  "comparison": "exact Unicode logical text including LF and tab table separators; single terminal LF transport convention",
+  "fixtures": [
+    {
+      "file": "01-lam-alef.pdf",
+      "producer": "WeasyPrint 68.0",
+      "expected_text": "لا لأ لإ لآ\nلا يجوز تغيير النص الأصلي.\n",
+      "sha256": "4ff0b57eaf458b50f831b588417a9c30307b68b3ec5494c667440ad7502c5c5e",
+      "bytes": 4951,
+      "pages": 1,
+      "image_only": false,
+      "pdf_metadata_producer": "WeasyPrint 68.0",
+      "text_layer_empty": false
+    },
+    {
+      "file": "02-hamza.pdf",
+      "producer": "WeasyPrint 68.0",
+      "expected_text": "أحمد وإيمان وآمال، سألوا عن شؤون البيئة.\nشيء، مسؤول، قراءة، فئة، مئة.\n",
+      "sha256": "da7212a761e61839e72f20c3c45a523cfe045379b1e92eed5d1e3a08c15dc4d6",
+      "bytes": 6166,
+      "pages": 1,
+      "image_only": false,
+      "pdf_metadata_producer": "WeasyPrint 68.0",
+      "text_layer_empty": false
+    },
+    {
+      "file": "03-mixed-line.pdf",
+      "producer": "WeasyPrint 68.0",
+      "expected_text": "وصلت الشحنة ABC-123 إلى بيروت، والوزن 12.75 kg.\n",
+      "sha256": "aab0ce19797a39466a515d5a8c89c6ad27e4173aa658a7065aac16e6ebaf6d9e",
+      "bytes": 7300,
+      "pages": 1,
+      "image_only": false,
+      "pdf_metadata_producer": "WeasyPrint 68.0",
+      "text_layer_empty": false
+    },
+    {
+      "file": "04-dates-time.pdf",
+      "producer": "WeasyPrint 68.0",
+      "expected_text": "التاريخ 14/12/2026 والموعد 10:31 PM.\nالكمية ٢٥٠ قطعة، والرقم 357.\n",
+      "sha256": "f90d9c38f40420f90b95ca08ef04b9c320e716162f2653cf0e8d98817e91286d",
+      "bytes": 7498,
+      "pages": 1,
+      "image_only": false,
+      "pdf_metadata_producer": "WeasyPrint 68.0",
+      "text_layer_empty": false
+    },
+    {
+      "file": "05-columns.pdf",
+      "producer": "WeasyPrint 68.0",
+      "expected_text": "العمود الأيمن: وصلت البضاعة إلى المستودع.\nثم جرى فحصها.\nالعمود الأيسر: أُعدّ التقرير النهائي.\nثم أُرسل إلى الإدارة.\n",
+      "sha256": "80283c55a4ce436a6ea399ad75c021240e3322d0ae3471c21adaae4ecd9c135e",
+      "bytes": 7935,
+      "pages": 1,
+      "image_only": false,
+      "pdf_metadata_producer": "WeasyPrint 68.0",
+      "text_layer_empty": false
+    },
+    {
+      "file": "06-table.pdf",
+      "producer": "WeasyPrint 68.0",
+      "expected_text": "الصنف\tالكمية\tالرمز\nتفاح\t250\tA-12\nلآلئ\t17\tB-21\n",
+      "sha256": "d46596ac179d61e019093d2d45ec2af2798eee3bc49483a5e50e7ee4f770b83f",
+      "bytes": 7109,
+      "pages": 1,
+      "image_only": false,
+      "pdf_metadata_producer": "WeasyPrint 68.0",
+      "text_layer_empty": false
+    },
+    {
+      "file": "07-libreoffice.pdf",
+      "producer": "LibreOffice Writer 25.2.3.2 (DOCX input)",
+      "expected_text": "لأجل إتمام العمل، يجب مراجعة المستند.\nالساعة 10:31 PM.\n",
+      "sha256": "d6ecb6a6af49850e56b8c156ee7b951e61bae9e5d0889d8d50173b31c8c9f710",
+      "bytes": 20526,
+      "pages": 1,
+      "image_only": false,
+      "pdf_metadata_producer": "LibreOffice 25.2.3.2 (X86_64) / LibreOffice Community",
+      "text_layer_empty": false
+    },
+    {
+      "file": "08-mixed-english.pdf",
+      "producer": "WeasyPrint 68.0",
+      "expected_text": "لإعادة فتح التطبيق، اضغط على Open.\nوصل البريد من GitHub في 10:31 PM.\n",
+      "sha256": "7d8783f7da003bd2b173bd07f57a53d59d82cd75471705718ecb3409d2a4f3e8",
+      "bytes": 8603,
+      "pages": 1,
+      "image_only": false,
+      "pdf_metadata_producer": "WeasyPrint 68.0",
+      "text_layer_empty": false
+    },
+    {
+      "file": "09-scan-only.pdf",
+      "producer": "WeasyPrint 68.0 rasterized via PyMuPDF 1.26.7 at 300 dpi, image only",
+      "expected_text": "لا أريد حذف الهمزة.\nلأجل لبنان نعمل دون توقف.\n",
+      "sha256": "dc1fa91d3cbb5e70d9577b590c95cf22f27ba114038948e96b3e47012f2c0cf5",
+      "bytes": 57867,
+      "pages": 1,
+      "image_only": true,
+      "pdf_metadata_producer": "",
+      "text_layer_empty": true
+    },
+    {
+      "file": "10-arabic-french.pdf",
+      "producer": "WeasyPrint 68.0",
+      "expected_text": "وصل التقرير: Bonjour, l’école est ouverte.\nالكمية 42 pièces.\n",
+      "sha256": "f710cd2433d3a4e5c739bc92aecd3b87e6b1530ef4df55671c2f1331381cfbbb",
+      "bytes": 7035,
+      "pages": 1,
+      "image_only": false,
+      "pdf_metadata_producer": "WeasyPrint 68.0",
+      "text_layer_empty": false
+    },
+    {
+      "file": "11-english-control.pdf",
+      "producer": "WeasyPrint 68.0",
+      "expected_text": "Shipment ABC-123 arrived on 14/12/2026 at 10:31 PM.\nQuantity: 250; weight: 12.75 kg.\n",
+      "sha256": "19fc74d3938a78057aa731053ffc3a7b8c68b4c09cc4bf3290fbcd673d9eea83",
+      "bytes": 6448,
+      "pages": 1,
+      "image_only": false,
+      "pdf_metadata_producer": "WeasyPrint 68.0",
+      "text_layer_empty": false
+    },
+    {
+      "file": "12-diacritics.pdf",
+      "producer": "WeasyPrint 68.0",
+      "expected_text": "العَلَم يرفرف، والعِلْم ينير العقول.\nلآلئ البحر جميلة وثمينة.\n",
+      "sha256": "5905f5d1dfde454a028cf33001dd8c61489960fd6387d1648e2d2bb0a3e1e27c",
+      "bytes": 6130,
+      "pages": 1,
+      "image_only": false,
+      "pdf_metadata_producer": "WeasyPrint 68.0",
+      "text_layer_empty": false
+    },
+    {
+      "file": "14-browser-print.pdf",
+      "producer": "Chromium Print to PDF (attempt timed out)",
+      "expected_text": "لإعادة فتح التطبيق، اضغط على Open.\nوصل البريد من GitHub في 10:31 PM.\n",
+      "sha256": null,
+      "bytes": null,
+      "pages": null,
+      "status": "RECIPE_ONLY_NOT_GENERATED"
+    },
+    {
+      "file": "13-word-native.pdf",
+      "producer": "Microsoft Word desktop — native Export/Create PDF (not available in this environment)",
+      "expected_text": "لا لأ لإ لآ\nوصل التقرير من Word الساعة 10:31 PM.\n",
+      "sha256": null,
+      "bytes": null,
+      "pages": null,
+      "status": "RECIPE_ONLY_NOT_GENERATED"
+    }
+  ]
+}
