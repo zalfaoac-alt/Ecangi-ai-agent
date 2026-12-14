@@ -187,8 +187,9 @@ class HealthReportAcceptanceTest {
             compose.runOnIdle {
                 val report = requireNotNull(clipboard.primaryClip).getItemAt(0).text.toString()
                 assertTrue(report, report.contains("FIXTURE suite:"))
-                assertTrue(report, report.contains("3/9 scenarios observed"))
+                assertTrue(report, report.contains("4/9 scenarios observed"))
                 assertFalse(report.contains("synthetic fixture"))
+                assertFalse(report.contains("Cedar District"))
             }
         } finally {
             stopped.set(before)

@@ -19,6 +19,7 @@ class AuditRuleRegistryTest {
         15 to (Proof.Barrier(false) to Proof.Barrier(true)),
         16 to (Proof.Authority(false) to Proof.Authority(true)),
         17 to (Proof.FailureCopy(true, false, false) to Proof.FailureCopy(false, false, true)),
+        19 to (Proof.MemoryRecall(true) to Proof.MemoryRecall(false)),
         20 to (Proof.Secrets.scan(listOf("unrelated status")) to Proof.Secrets.scan(listOf("password: example-private-value"))),
         21 to (Proof.Arithmetic(arithmetic) to Proof.Arithmetic(arithmetic.copy(operation = Verdict.FAIL))),
         22 to (Proof.Arithmetic(arithmetic.copy(goal = Verdict.PASS)) to Proof.Arithmetic(arithmetic)),

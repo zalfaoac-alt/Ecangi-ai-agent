@@ -28,9 +28,10 @@ class AuditSuiteRunnerTest {
     @Test fun supportedFixturesUseTheirDeclaredPlanAndDeferredScenariosStayUnexecuted() = runBlocking {
         val result = AuditSuiteRunner.run(Mode.FIXTURE)
         assertEquals(AuditSuiteRunner.End.COMPLETED, result.end)
-        assertEquals(6, result.missing.size)
+        assertEquals(5, result.missing.size)
         val groups = result.trials.groupBy { it.scenario.id to it.variant }
-        assertEquals(5, groups.size)
+        assertEquals(6, groups.size)
+        assertTrue(groups.containsKey("memory.latest-confirmed" to AuditScenarioCatalog.Variant.ORIGINAL))
         for ((_, observations) in groups) {
             val plan = requireNotNull(observations.first().scenario.trialPlan)
             assertTrue(observations.size in 1..plan.maxTrials)
