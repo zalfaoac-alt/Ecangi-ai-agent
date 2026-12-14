@@ -110,7 +110,7 @@ internal object AuditReport {
                     appendLine("  Expected: product ${deviation.expectedProduct}; observed: sum ${deviation.observedSum}")
                     appendLine("  Witness: event ${deviation.event} arithmetic RECEIPT_ACCEPTED")
                     appendLine("  First observed deviation: event ${deviation.event} used ADD, expected MULTIPLY")
-                    appendLine("  cause_status: LOCALIZED (intent-to-operation mismatch)")
+                    AuditDiagnosis.incorrectArithmeticWitness(deviation.event).forEach { appendLine("  $it") }
                     appendLine("  replay_type: FIXTURE (observed)")
                 } else {
                     val replay = if (weeklyKinds == null || checks.getOrNull(index)?.rule?.number != 34) "NOT_TESTED"

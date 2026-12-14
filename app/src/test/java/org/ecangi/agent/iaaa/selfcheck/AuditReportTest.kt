@@ -57,6 +57,11 @@ class AuditReportTest {
         assertTrue(incident, incident.contains("First observed deviation: event 2 used ADD, expected MULTIPLY"))
         assertTrue(incident, incident.contains("cause_status: LOCALIZED"))
         assertTrue(incident, incident.contains("replay_type: FIXTURE"))
+        assertTrue(incident, incident.contains("Propagation: tool arithmetic succeeded for a different operation"))
+        assertTrue(incident, incident.contains("Comparison: independent fixture oracle"))
+        assertTrue(incident, incident.contains("Intervention: NOT_TESTED"))
+        assertTrue(incident, incident.contains("Limits: mapping boundary localized; root cause unverified"))
+        assertTrue(incident, incident.contains("Contributing causes: NOT_ESTABLISHED"))
         assertFalse(incident, incident.contains("Multiply 17 by 21."))
         val unbound = AuditReport.render(listOf(JSONObject(evidence.trace.toString())), evidence.checks, null,
             Instant.EPOCH, ZoneId.of("UTC")).technical.substringAfter("Incident 1")
