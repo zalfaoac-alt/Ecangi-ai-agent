@@ -1,0 +1,4489 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>EAGLE — INTELLIGENCE EXPANSION MASTER SPECIFICATION</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <style>
+  :root{color-scheme:light;--ink:#162331;--navy:#17324a;--muted:#566779;--rule:#c9d6df;--wash:#edf3f7;--accent:#246d80}
+  *{box-sizing:border-box}body{max-width:1050px;margin:0 auto;padding:42px 36px 70px;font:16px/1.6 system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:var(--ink);background:#fff}header#title-block-header{border-bottom:4px solid var(--accent);padding:18px 0 26px;margin-bottom:30px}h1.title{font-size:34px;line-height:1.15;margin:0 0 12px;border:0;padding:0;color:var(--navy)}p.subtitle{font-size:17px;letter-spacing:.03em;color:var(--muted);margin:0}nav#TOC{border:1px solid var(--rule);background:var(--wash);padding:18px 24px;margin:20px 0 32px}nav#TOC ul{padding-left:22px;margin:4px 0}nav#TOC>ul>li{margin:5px 0}h1{font-size:27px;color:var(--navy);margin:42px 0 16px;border-top:2px solid var(--accent);padding-top:20px;line-height:1.2}h2{font-size:21px;color:var(--navy);margin-top:30px;line-height:1.3}h3{font-size:18px;color:var(--accent);margin-top:24px}h4{font-size:16px;color:var(--navy)}p{margin:9px 0 14px}table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:14px;line-height:1.45;table-layout:auto}th{background:var(--navy);color:#fff;text-align:left;font-weight:600}th,td{padding:9px 12px;border:1px solid var(--rule);vertical-align:top;overflow-wrap:anywhere}tbody tr:nth-child(even){background:var(--wash)}a{color:#14647a;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}code{font:0.92em ui-monospace,Consolas,monospace;overflow-wrap:anywhere}blockquote{border-left:4px solid var(--accent);margin:16px 0;padding:8px 18px;background:var(--wash)}li{margin:4px 0}strong{color:var(--navy)}@media(max-width:650px){body{padding:22px 14px}h1.title{font-size:26px}h1{font-size:22px}table{font-size:12px}th,td{padding:6px 7px}}@media print{body{max-width:none;padding:0;font-size:10pt}h1{break-before:page}h1.title{break-before:auto}h2,h3,h4{break-after:avoid}table{font-size:8.5pt}thead{display:table-header-group}tr{break-inside:avoid}a{color:inherit}nav#TOC{break-after:page}}
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">EAGLE — INTELLIGENCE EXPANSION MASTER
+SPECIFICATION</h1>
+<p class="subtitle">TASK 7 · EAGLE-INTEL-SPEC v1.1 · Consolidated
+English Edition</p>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#executive-architecture" id="toc-executive-architecture">1.
+Executive architecture</a>
+<ul>
+<li><a href="#functional-responsibilities"
+id="toc-functional-responsibilities">1.1 Functional
+responsibilities</a></li>
+<li><a href="#binding-owner-principle-universal-intelligence"
+id="toc-binding-owner-principle-universal-intelligence">1.2 Binding
+owner principle — universal intelligence</a></li>
+</ul></li>
+<li><a href="#shared-engineering-and-security-requirements"
+id="toc-shared-engineering-and-security-requirements">2. Shared
+engineering and security requirements</a>
+<ul>
+<li><a href="#three-permanent-red-lines"
+id="toc-three-permanent-red-lines">2.1 Three permanent red
+lines</a></li>
+<li><a href="#shared-implementation-requirements"
+id="toc-shared-implementation-requirements">2.2 Shared implementation
+requirements</a></li>
+<li><a href="#existing-components-to-reuse"
+id="toc-existing-components-to-reuse">2.3 Existing components to
+reuse</a></li>
+<li><a href="#shared-result-states" id="toc-shared-result-states">2.4
+Shared result states</a></li>
+</ul></li>
+<li><a href="#insight-engine-the-heart-of-eagle-ie-001"
+id="toc-insight-engine-the-heart-of-eagle-ie-001">3. INSIGHT ENGINE —
+The Heart of Eagle (IE-001)</a>
+<ul>
+<li><a href="#goal" id="toc-goal">3.1 Goal</a></li>
+<li><a href="#research-foundation" id="toc-research-foundation">3.2
+Research foundation</a></li>
+<li><a href="#inspection-of-the-parked-branch"
+id="toc-inspection-of-the-parked-branch">3.3 Inspection of the parked
+branch</a></li>
+<li><a href="#existing-implementation-and-gaps"
+id="toc-existing-implementation-and-gaps">3.4 Existing implementation
+and gaps</a></li>
+<li><a href="#eight-stage-intelligence-pipeline"
+id="toc-eight-stage-intelligence-pipeline">3.5 Eight-stage intelligence
+pipeline</a></li>
+<li><a href="#user-visible-behaviour"
+id="toc-user-visible-behaviour">3.6 User-visible behaviour</a></li>
+<li><a href="#components-to-reuse" id="toc-components-to-reuse">3.7
+Components to reuse</a></li>
+<li><a href="#proposed-new-or-substantially-revised-components"
+id="toc-proposed-new-or-substantially-revised-components">3.8 Proposed
+new or substantially revised components</a></li>
+<li><a href="#acceptance-tests" id="toc-acceptance-tests">3.9 Acceptance
+tests</a></li>
+<li><a href="#cost-per-run" id="toc-cost-per-run">3.10 Cost per
+run</a></li>
+<li><a href="#failure-modes" id="toc-failure-modes">3.11 Failure
+modes</a></li>
+</ul></li>
+<li><a href="#council-of-models-cm-001"
+id="toc-council-of-models-cm-001">4. COUNCIL OF MODELS (CM-001)</a>
+<ul>
+<li><a href="#goal-1" id="toc-goal-1">4.1 Goal</a></li>
+<li><a href="#user-visible-behaviour-1"
+id="toc-user-visible-behaviour-1">4.2 User-visible behaviour</a></li>
+<li><a href="#data-flow" id="toc-data-flow">4.3 Data flow</a></li>
+<li><a href="#independent-invocation"
+id="toc-independent-invocation">4.4 Independent invocation</a></li>
+<li><a href="#structured-claim-contract"
+id="toc-structured-claim-contract">4.5 Structured claim
+contract</a></li>
+<li><a href="#resolution-policy" id="toc-resolution-policy">4.6
+Resolution policy</a></li>
+<li><a href="#targeted-research" id="toc-targeted-research">4.7 Targeted
+research</a></li>
+<li><a href="#components-to-reuse-1" id="toc-components-to-reuse-1">4.8
+Components to reuse</a></li>
+<li><a href="#proposed-components" id="toc-proposed-components">4.9
+Proposed components</a></li>
+<li><a href="#acceptance-tests-1" id="toc-acceptance-tests-1">4.10
+Acceptance tests</a></li>
+<li><a href="#cost-per-run-1" id="toc-cost-per-run-1">4.11 Cost per
+run</a></li>
+<li><a href="#failure-modes-1" id="toc-failure-modes-1">4.12 Failure
+modes</a></li>
+</ul></li>
+<li><a href="#overnight-work-ow-001" id="toc-overnight-work-ow-001">5.
+OVERNIGHT WORK (OW-001)</a>
+<ul>
+<li><a href="#goal-2" id="toc-goal-2">5.1 Goal</a></li>
+<li><a href="#user-visible-behaviour-2"
+id="toc-user-visible-behaviour-2">5.2 User-visible behaviour</a></li>
+<li><a href="#android-scheduling-foundation"
+id="toc-android-scheduling-foundation">5.3 Android scheduling
+foundation</a></li>
+<li><a href="#data-flow-1" id="toc-data-flow-1">5.4 Data flow</a></li>
+<li><a href="#goal-selection" id="toc-goal-selection">5.5 Goal
+selection</a></li>
+<li><a href="#overnight-read-only-boundary"
+id="toc-overnight-read-only-boundary">5.6 Overnight read-only
+boundary</a></li>
+<li><a href="#execution-and-checkpoint-semantics"
+id="toc-execution-and-checkpoint-semantics">5.7 Execution and checkpoint
+semantics</a></li>
+<li><a href="#morning-brief" id="toc-morning-brief">5.8 Morning
+brief</a></li>
+<li><a href="#components-to-reuse-2" id="toc-components-to-reuse-2">5.9
+Components to reuse</a></li>
+<li><a href="#proposed-components-1" id="toc-proposed-components-1">5.10
+Proposed components</a></li>
+<li><a href="#acceptance-tests-2" id="toc-acceptance-tests-2">5.11
+Acceptance tests</a></li>
+<li><a href="#cost-per-run-2" id="toc-cost-per-run-2">5.12 Cost per
+run</a></li>
+<li><a href="#failure-modes-2" id="toc-failure-modes-2">5.13 Failure
+modes</a></li>
+</ul></li>
+<li><a href="#opportunity-radar-or-001"
+id="toc-opportunity-radar-or-001">6. OPPORTUNITY RADAR (OR-001)</a>
+<ul>
+<li><a href="#goal-3" id="toc-goal-3">6.1 Goal</a></li>
+<li><a href="#runtime-owner-profile" id="toc-runtime-owner-profile">6.2
+Runtime owner profile</a></li>
+<li><a href="#opportunity-classifications"
+id="toc-opportunity-classifications">6.3 Opportunity
+classifications</a></li>
+<li><a href="#initial-source-registry"
+id="toc-initial-source-registry">6.4 Initial source registry</a></li>
+<li><a href="#data-flow-2" id="toc-data-flow-2">6.5 Data flow</a></li>
+<li><a href="#gmail-alert-ingestion" id="toc-gmail-alert-ingestion">6.6
+Gmail alert ingestion</a></li>
+<li><a href="#normalized-opportunity-record"
+id="toc-normalized-opportunity-record">6.7 Normalized opportunity
+record</a></li>
+<li><a href="#deduplication-and-chronology"
+id="toc-deduplication-and-chronology">6.8 Deduplication and
+chronology</a></li>
+<li><a href="#match-scoring" id="toc-match-scoring">6.9 Match
+scoring</a></li>
+<li><a href="#emerging-opportunity-discovery"
+id="toc-emerging-opportunity-discovery">6.10 Emerging opportunity
+discovery</a></li>
+<li><a href="#application-drafting" id="toc-application-drafting">6.11
+Application drafting</a></li>
+<li><a href="#user-visible-behaviour-3"
+id="toc-user-visible-behaviour-3">6.12 User-visible behaviour</a></li>
+<li><a href="#components-to-reuse-3" id="toc-components-to-reuse-3">6.13
+Components to reuse</a></li>
+<li><a href="#proposed-components-2" id="toc-proposed-components-2">6.14
+Proposed components</a></li>
+<li><a href="#acceptance-tests-3" id="toc-acceptance-tests-3">6.15
+Acceptance tests</a></li>
+<li><a href="#cost-per-run-3" id="toc-cost-per-run-3">6.16 Cost per
+run</a></li>
+<li><a href="#failure-modes-3" id="toc-failure-modes-3">6.17 Failure
+modes</a></li>
+</ul></li>
+<li><a href="#shared-architecture" id="toc-shared-architecture">7.
+Shared architecture</a>
+<ul>
+<li><a href="#inter-engine-collaboration"
+id="toc-inter-engine-collaboration">7.1 Inter-engine
+collaboration</a></li>
+<li><a href="#shared-evidence-lifecycle"
+id="toc-shared-evidence-lifecycle">7.2 Shared evidence
+lifecycle</a></li>
+<li><a href="#universal-reasoning-architecture"
+id="toc-universal-reasoning-architecture">7.3 Universal reasoning
+architecture</a></li>
+</ul></li>
+<li><a href="#cost-engineering" id="toc-cost-engineering">8. Cost
+engineering</a>
+<ul>
+<li><a href="#model-reference-rates" id="toc-model-reference-rates">8.1
+Model reference rates</a></li>
+<li><a href="#search-and-retrieval-reference-rates"
+id="toc-search-and-retrieval-reference-rates">8.2 Search and retrieval
+reference rates</a></li>
+<li><a href="#cost-formula" id="toc-cost-formula">8.3 Cost
+formula</a></li>
+<li><a href="#reference-workloads" id="toc-reference-workloads">8.4
+Reference workloads</a></li>
+<li><a href="#calculated-cost-comparison"
+id="toc-calculated-cost-comparison">8.5 Calculated cost
+comparison</a></li>
+<li><a href="#spend-meter-integration"
+id="toc-spend-meter-integration">8.6 Spend Meter integration</a></li>
+</ul></li>
+<li><a href="#self-audit-integration" id="toc-self-audit-integration">9.
+Self-Audit integration</a>
+<ul>
+<li><a href="#required-evidence" id="toc-required-evidence">9.1 Required
+evidence</a></li>
+<li><a href="#existing-rule-relationships"
+id="toc-existing-rule-relationships">9.2 Existing rule
+relationships</a></li>
+<li><a href="#assessment-boundaries" id="toc-assessment-boundaries">9.3
+Assessment boundaries</a></li>
+</ul></li>
+<li><a href="#implementation-sequence"
+id="toc-implementation-sequence">10. Implementation sequence</a></li>
+<li><a href="#consolidated-acceptance-matrix"
+id="toc-consolidated-acceptance-matrix">11. Consolidated acceptance
+matrix</a>
+<ul>
+<li><a href="#mandatory-gates" id="toc-mandatory-gates">Mandatory
+gates</a></li>
+</ul></li>
+<li><a href="#normative-implementation-requirements"
+id="toc-normative-implementation-requirements">12. Normative
+implementation requirements</a></li>
+<li><a href="#research-references" id="toc-research-references">13.
+Research references</a></li>
+<li><a href="#final-status-and-unresolved-verification"
+id="toc-final-status-and-unresolved-verification">14. Final status and
+unresolved verification</a>
+<ul>
+<li><a href="#proposed-design-parameters-requiring-approval"
+id="toc-proposed-design-parameters-requiring-approval">Proposed design
+parameters requiring approval</a></li>
+</ul></li>
+<li><a href="#permanent-governing-principle"
+id="toc-permanent-governing-principle">15. Permanent governing
+principle</a></li>
+</ul>
+</nav>
+<table>
+<thead>
+<tr class="header">
+<th>Document control</th>
+<th>Reference</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Version</td>
+<td>EAGLE-INTEL-SPEC v1.1</td>
+</tr>
+<tr class="even">
+<td>Date</td>
+<td>December 14, 2026</td>
+</tr>
+<tr class="odd">
+<td>Engineering authority</td>
+<td>Claude</td>
+</tr>
+<tr class="even">
+<td>Implementation</td>
+<td>Dot</td>
+</tr>
+<tr class="odd">
+<td>Independent auditor</td>
+<td>GPT</td>
+</tr>
+<tr class="even">
+<td>Scope</td>
+<td>Research, architecture and specifications only</td>
+</tr>
+<tr class="odd">
+<td>Implementation status</td>
+<td>NOT_STARTED</td>
+</tr>
+<tr class="even">
+<td>Repository modifications</td>
+<td>NONE</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Consolidation note:</strong> This document combines the
+original Part 1 with revised Parts 2/3 and 3/3. The two owner
+corrections communicated at 1:47 AM on December 14, 2026, supersede
+conflicting wording throughout. Personal examples are removed; context
+is retrieved from memory at runtime. Interactive illustrative widgets
+are represented as static tables or descriptions. No new repository
+inspection, live tests, or tariff verification was performed for this
+consolidation.</p>
+<h1 id="executive-architecture">1. Executive architecture</h1>
+<p>These four additions should transform Eagle from an assistant that
+primarily responds to requests into a system capable of developing
+unconventional strategies, comparing independent reasoning, preparing
+work during the night and discovering relevant opportunities
+proactively. They must extend Eagle’s existing intelligence rather than
+introduce four disconnected agents.</p>
+<p><strong>Architecture:</strong> Owner (goals, decisions, preferences,
+feedback) → Insight Engine (the heart of Eagle) → Council of Models /
+Overnight Work / Opportunity Radar → existing Eagle Core (Deep Research,
+memory, providers, Composio, WorkManager) → ActionGate, Spend Meter and
+Self-Audit.</p>
+<h2 id="functional-responsibilities">1.1 Functional
+responsibilities</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Engine</th>
+<th>Fundamental question</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Insight Engine</td>
+<td>What valuable possibility has everyone else overlooked?</td>
+</tr>
+<tr class="even">
+<td>Council of Models</td>
+<td>Which parts of this conclusion withstand independent
+examination?</td>
+</tr>
+<tr class="odd">
+<td>Overnight Work</td>
+<td>What useful progress can Eagle prepare while the owner sleeps?</td>
+</tr>
+<tr class="even">
+<td>Opportunity Radar</td>
+<td>What relevant opportunity exists that the owner has not yet
+discovered?</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Core principle:</strong> creativity generates possibilities;
+evidence establishes credibility; the owner retains decision-making
+authority.</p>
+<h2 id="binding-owner-principle-universal-intelligence">1.2 Binding
+owner principle — universal intelligence</h2>
+<p><strong>Owner decision: December 14, 2026, 1:47 AM.</strong> Eagle is
+not restricted to any domain. The Insight Engine is Eagle’s default
+intellectual methodology for any task in any topic. Freedom is the rule;
+restrictions are the exception, and the only permanent security
+exceptions are the three owner-defined red lines.</p>
+<p>Depth is determined by the nature and complexity of the request,
+never by its subject. A straightforward fact lookup receives a direct
+answer; a problem, decision, plan or opportunity automatically engages
+the full Insight pipeline. The owner may always request quick or deep
+reasoning. Eagle must interpret meaning through its existing reasoning
+architecture, not predefined topic lists, trigger phrases, regular
+expressions or vocabulary restrictions. No separate creative mode is
+required.</p>
+<p>All specifications and implementation fixtures must remain generic.
+Eagle obtains owner-specific facts, constraints, preferences and prior
+work from authoritative memory at runtime, not hard-coded personal
+information.</p>
+<h1 id="shared-engineering-and-security-requirements">2. Shared
+engineering and security requirements</h1>
+<h2 id="three-permanent-red-lines">2.1 Three permanent red lines</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Absolute prohibition</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>SEC-01</td>
+<td>Accessing prohibited financial applications or performing transfers
+and payments</td>
+</tr>
+<tr class="even">
+<td>SEC-02</td>
+<td>Autonomous actions creating financial, contractual or personal
+obligations</td>
+</tr>
+<tr class="odd">
+<td>SEC-03</td>
+<td>Exposing authentication keys, credentials or secrets</td>
+</tr>
+</tbody>
+</table>
+<p>Owner content may be transmitted to permitted external providers and
+tools. Do not introduce additional content-based prohibitions,
+keyword-based authorization systems or artificial capability
+restrictions. Existing ActionGate protections, Stop semantics, approval
+requirements and execution-integrity guarantees remain unchanged. These
+are enforcement mechanisms, not additional subject restrictions. The
+read-only overnight boundary is a feature-specific execution
+requirement, not a permanent subject restriction.</p>
+<h2 id="shared-implementation-requirements">2.2 Shared implementation
+requirements</h2>
+<ul>
+<li>English internal prompts, schemas, reasoning instructions and source
+code.</li>
+<li>Arabic, English and French owner-facing language support.</li>
+<li>English time formatting, including 10:31 PM.</li>
+<li>No duplicate provider gateways, memory systems, background
+schedulers or authorization engines.</li>
+<li>Maximum 300 lines per source file under the existing Quality Gate;
+corresponding test coverage for each new production file.</li>
+<li>Do not weaken accepted tests or regression protections.</li>
+<li>No automatic activation of billing, subscriptions or credit
+purchases; no default financial budget imposed by these
+specifications.</li>
+<li>No public diagnostic report containing private owner content or
+credentials.</li>
+<li>No hard-coded personal facts in the code, system prompts, ranking
+logic or fixtures.</li>
+</ul>
+<h2 id="existing-components-to-reuse">2.3 Existing components to
+reuse</h2>
+<p>Names are known from prior engineering work. Confirm current
+signatures and paths against the post-voice implementation baseline
+before integration. This inventory does not assert that every required
+interface already exists.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Existing component</th>
+<th>Intended reuse</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ChatTurn</td>
+<td>Common request and response orchestration</td>
+</tr>
+<tr class="even">
+<td>TurnBrief</td>
+<td>Owner intent, context and execution provenance</td>
+</tr>
+<tr class="odd">
+<td>LLMProvider</td>
+<td>Existing provider interface</td>
+</tr>
+<tr class="even">
+<td>ModelProviderFactory</td>
+<td>Provider selection</td>
+</tr>
+<tr class="odd">
+<td>DeepSeek provider</td>
+<td>Reasoning and divergent generation</td>
+</tr>
+<tr class="even">
+<td>Gemini provider</td>
+<td>Independent generation and synthesis</td>
+</tr>
+<tr class="odd">
+<td>Groq provider</td>
+<td>Fast independent generation</td>
+</tr>
+<tr class="even">
+<td>DeepResearchGate</td>
+<td>Evidence gathering and research sufficiency</td>
+</tr>
+<tr class="odd">
+<td>AnswerSourceFlow</td>
+<td>Source attribution</td>
+</tr>
+<tr class="even">
+<td>MemoryProvider</td>
+<td>Access to owner memory</td>
+</tr>
+<tr class="odd">
+<td>FactStore</td>
+<td>Confirmed facts and corrections</td>
+</tr>
+<tr class="even">
+<td>KnowledgeAuthority</td>
+<td>Latest confirmed state</td>
+</tr>
+<tr class="odd">
+<td>MemorySearch / HybridRetriever</td>
+<td>Relevant context retrieval</td>
+</tr>
+<tr class="even">
+<td>ActionGate</td>
+<td>Authorization enforcement</td>
+</tr>
+<tr class="odd">
+<td>SessionToolApproval</td>
+<td>Owner approval</td>
+</tr>
+<tr class="even">
+<td>Composio Gateway</td>
+<td>Existing external integrations</td>
+</tr>
+<tr class="odd">
+<td>SpendMeter / SpendInterceptor</td>
+<td>Provider-level cost accounting</td>
+</tr>
+<tr class="even">
+<td>ScheduledWorker / WorkManager</td>
+<td>Background scheduling</td>
+</tr>
+<tr class="odd">
+<td>TaskRunner / TaskDispatchFence</td>
+<td>Task lifecycle and duplicate-effect protection</td>
+</tr>
+<tr class="even">
+<td>StopController / ScreenPolicy</td>
+<td>Stop enforcement</td>
+</tr>
+<tr class="odd">
+<td>Self-Audit infrastructure</td>
+<td>Independent evidence and regression monitoring</td>
+</tr>
+</tbody>
+</table>
+<h2 id="shared-result-states">2.4 Shared result states</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>COMPLETE</td>
+<td>Required evidence and output conditions satisfied</td>
+</tr>
+<tr class="even">
+<td>PARTIAL</td>
+<td>Useful results exist, but the requested work is incomplete</td>
+</tr>
+<tr class="odd">
+<td>INSUFFICIENT_EVIDENCE</td>
+<td>Available material cannot justify a reliable conclusion</td>
+</tr>
+<tr class="even">
+<td>UNAVAILABLE</td>
+<td>Required capability or provider unavailable</td>
+</tr>
+<tr class="odd">
+<td>BUDGET_REACHED</td>
+<td>Owner-defined spending limit reached</td>
+</tr>
+<tr class="even">
+<td>QUOTA_EXHAUSTED</td>
+<td>Provider quota exhausted</td>
+</tr>
+<tr class="odd">
+<td>CANCELLED</td>
+<td>Work explicitly cancelled</td>
+</tr>
+<tr class="even">
+<td>STOPPED</td>
+<td>Owner Stop state prevents further activity</td>
+</tr>
+</tbody>
+</table>
+<p>Reuse existing equivalent states. A provider failure must not be
+represented as successful research. A partial search must not be
+represented as exhaustive.</p>
+<h1 id="insight-engine-the-heart-of-eagle-ie-001">3. INSIGHT ENGINE —
+The Heart of Eagle (IE-001)</h1>
+<p><strong>Priority: Strategic · Complexity: High</strong></p>
+<h2 id="goal">3.1 Goal</h2>
+<p>Generate genuinely non-obvious, practically useful and externally
+supported conclusions that conventional approaches are likely to
+overlook, across any topic. The engine must not merely produce unusual
+language describing familiar ideas. An idea qualifies because its
+underlying mechanism is meaningfully different, its relevance is
+demonstrated and its feasibility has been investigated.</p>
+<p>The pipeline is Eagle’s default way of thinking; its full analytical
+stages activate automatically for problems, decisions, plans and
+opportunities, with direct responses for simple facts. The owner may
+override depth through ordinary natural language. No topic or word
+lists.</p>
+<h2 id="research-foundation">3.2 Research foundation</h2>
+<p><strong>Verbalized Sampling — Zhang et al., ICML 2026.</strong> The
+cited research describes prompting for multiple responses and associated
+probabilities rather than a single typical response. The original
+research report cited 1.6–2.1 times the diversity of direct prompting in
+creative-writing experiments. This motivates probability-tail
+generation, but does not establish that every uncommon strategy is
+useful or feasible. <a
+href="https://proceedings.mlr.press/v306/zhang26hy.html">Research
+reference</a>.</p>
+<p><strong>Can LLMs Generate Novel Research Ideas? — Si, Yang and
+Hashimoto, ICLR 2025.</strong> The study involved more than 100 NLP
+researchers and reported stronger perceived novelty in LLM-generated
+research ideas, accompanied by somewhat weaker feasibility. It also
+identified limitations in model self-evaluation and diversity. <a
+href="https://arxiv.org/abs/2409.04109">Paper</a>.</p>
+<p>Engineering conclusion: generate broadly, eliminate aggressively,
+investigate independently, and present only the strongest surviving
+possibilities. This is a proposed Eagle design derived from the
+research, not a claim that either paper validated Eagle.</p>
+<h2 id="inspection-of-the-parked-branch">3.3 Inspection of the parked
+branch</h2>
+<p>Repository: <a
+href="https://github.com/zalfaoac-alt/Ecangi-ai-agent">zalfaoac-alt/Ecangi-ai-agent</a>.
+Inspected branch: <a
+href="https://github.com/zalfaoac-alt/Ecangi-ai-agent/tree/feature/creative-insight-pipeline">feature/creative-insight-pipeline</a>.
+Read-only access was used during Task 7. Claude subsequently
+independently confirmed the four production files and their blob SHAs,
+the divergent relationship and the Arabic internal prompts.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Observed result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Comparison branch</td>
+<td>phase-selfcheck</td>
+</tr>
+<tr class="even">
+<td>Comparison SHA</td>
+<td><code>3397a17fc979655a113e79ac52e8cf7a27430c7d</code></td>
+</tr>
+<tr class="odd">
+<td>Common ancestor</td>
+<td><code>b1c2aebbaaacc413a561f25ef06bd7851218c363</code></td>
+</tr>
+<tr class="even">
+<td>Branch relationship</td>
+<td>DIVERGED</td>
+</tr>
+<tr class="odd">
+<td>Creative production files identified</td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td>Creative test files identified</td>
+<td>4</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Do not merge the parked branch wholesale.</strong> The
+comparison returned numerous unrelated changes.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>File</th>
+<th>Existing responsibility</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CreativeInsightNativeTool.kt</td>
+<td>Native tool exposure and pipeline invocation</td>
+<td>REUSE + ADAPT</td>
+</tr>
+<tr class="even">
+<td>CreativeInsightPipeline.kt</td>
+<td>Assumptions, inversion, cross-domain search, filtering</td>
+<td>REUSE ARCHITECTURE</td>
+</tr>
+<tr class="odd">
+<td>InsightParsing.kt</td>
+<td>Model and search-result parsing</td>
+<td>REUSE + STRENGTHEN</td>
+</tr>
+<tr class="even">
+<td>ModelInsightReasoner.kt</td>
+<td>Single-provider generation and support checks</td>
+<td>SUBSTANTIAL REWORK</td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>File</th>
+<th>Verified Git blob SHA</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CreativeInsightNativeTool</td>
+<td><code>6a4959e569e10103c351442af6d353dd34477b76</code></td>
+</tr>
+<tr class="even">
+<td>CreativeInsightPipeline</td>
+<td><code>2691d6cfa69f211e2d2a07359e644cdd5693b0c7</code></td>
+</tr>
+<tr class="odd">
+<td>InsightParsing</td>
+<td><code>b19c0fcdb3088988dea3e4697eac5299cae76791</code></td>
+</tr>
+<tr class="even">
+<td>ModelInsightReasoner</td>
+<td><code>fb9404b0d37228c07f37d0c455d277bbff4f366c</code></td>
+</tr>
+</tbody>
+</table>
+<p><a
+href="https://github.com/zalfaoac-alt/Ecangi-ai-agent/tree/feature/creative-insight-pipeline/app/src/main/java/org/ecangi/agent/iaaa/creative">Inspected
+implementation directory</a></p>
+<h2 id="existing-implementation-and-gaps">3.4 Existing implementation
+and gaps</h2>
+<p>The parked pipeline extracts conventional assumptions, inverts
+selected assumptions, generates a cross-domain query, searches three
+directions concurrently, synthesizes candidates, checks source
+identifiers and literal duplicates, asks the model whether snippets
+support each claim, and returns surviving insights or a fallback. Retain
+concurrency, cancellation propagation, dependency injection and explicit
+fallback design.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Existing limitation</th>
+<th>Required correction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>IE-G01</td>
+<td>Single reasoning provider</td>
+<td>Multi-provider generation</td>
+</tr>
+<tr class="even">
+<td>IE-G02</td>
+<td>Three fixed search directions</td>
+<td>Expand according to goal and evidence</td>
+</tr>
+<tr class="odd">
+<td>IE-G03</td>
+<td>Literal comparison against assumptions</td>
+<td>Mechanism-level novelty detection</td>
+</tr>
+<tr class="even">
+<td>IE-G04</td>
+<td>Search snippets treated as findings</td>
+<td>Fetch and examine actual source content</td>
+</tr>
+<tr class="odd">
+<td>IE-G05</td>
+<td>Same model judges its own synthesis</td>
+<td>Independent external evidence</td>
+</tr>
+<tr class="even">
+<td>IE-G06</td>
+<td>No Verbalized Sampling</td>
+<td>Probability-tail generation</td>
+</tr>
+<tr class="odd">
+<td>IE-G07</td>
+<td>No semantic clustering</td>
+<td>Cluster equivalent mechanisms</td>
+</tr>
+<tr class="even">
+<td>IE-G08</td>
+<td>No substantive feasibility investigation</td>
+<td>Deep Research and pre-mortem</td>
+</tr>
+<tr class="odd">
+<td>IE-G09</td>
+<td>No owner preference learning</td>
+<td>Local feedback records</td>
+</tr>
+<tr class="even">
+<td>IE-G10</td>
+<td>No guaranteed final structure</td>
+<td>Three qualified ideas for COMPLETE</td>
+</tr>
+<tr class="odd">
+<td>IE-G11</td>
+<td>Arabic internal prompts</td>
+<td>English internal instructions</td>
+</tr>
+<tr class="even">
+<td>IE-G12</td>
+<td>Fixed historical limits</td>
+<td>Context-aware planning</td>
+</tr>
+<tr class="odd">
+<td>IE-G13</td>
+<td>Errors collapse into empty results</td>
+<td>Preserve actual cause and state</td>
+</tr>
+<tr class="even">
+<td>IE-G14</td>
+<td>Concurrent source identifiers use a mutable map</td>
+<td>Concurrency-safe source attribution</td>
+</tr>
+</tbody>
+</table>
+<p>IE-G14 is a potential concurrency defect identified through source
+inspection, not a reproduced runtime failure. The four creative test
+files contained 29 test methods covering search directions, concurrency,
+timeouts, citations, duplicates, malformed responses, unsupported claims
+and fallbacks. Presence verified; execution against current baseline
+NOT_TESTED. Claude independently confirmed the gap analysis
+IE-G01–G14.</p>
+<h2 id="eight-stage-intelligence-pipeline">3.5 Eight-stage intelligence
+pipeline</h2>
+<p>A. Understand → B. Map the obvious → C. Diverge → D. Cluster → E.
+Challenge novelty → F. Verify feasibility → G. Select → H. Learn.</p>
+<h3 id="stage-a-goal-reconstruction">Stage A — Goal reconstruction</h3>
+<p>Receive the actual request and retrieve relevant confirmed context at
+runtime. Do not hard-code personal information. Infer hidden constraints
+as hypotheses, never as confirmed owner facts.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Goal</td>
+<td>Desired outcome</td>
+</tr>
+<tr class="even">
+<td>Success condition</td>
+<td>What would constitute useful progress</td>
+</tr>
+<tr class="odd">
+<td>Hard constraints</td>
+<td>Confirmed non-negotiable conditions</td>
+</tr>
+<tr class="even">
+<td>Flexible constraints</td>
+<td>Conditions that may be reconsidered</td>
+</tr>
+<tr class="odd">
+<td>Hidden constraints</td>
+<td>Potential limitations inferred from context</td>
+</tr>
+<tr class="even">
+<td>Available assets</td>
+<td>Relevant capabilities and resources</td>
+</tr>
+<tr class="odd">
+<td>Missing information</td>
+<td>Material facts requiring verification</td>
+</tr>
+<tr class="even">
+<td>Previous attempts</td>
+<td>Strategies already attempted</td>
+</tr>
+<tr class="odd">
+<td>Owner preferences</td>
+<td>Relevant confirmed preferences</td>
+</tr>
+</tbody>
+</table>
+<h3 id="stage-b-map-the-obvious-answers">Stage B — Map the obvious
+answers</h3>
+<p>Investigate commonly recommended solutions before generating
+alternatives. Use official guidance, established practices, search
+results, industry discussions and relevant research where
+appropriate.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Mechanism</td>
+<td>What the strategy actually does</td>
+</tr>
+<tr class="even">
+<td>Target</td>
+<td>Who or what it addresses</td>
+</tr>
+<tr class="odd">
+<td>Value proposition</td>
+<td>Why it is normally recommended</td>
+</tr>
+<tr class="even">
+<td>Evidence</td>
+<td>Sources establishing prevalence</td>
+</tr>
+<tr class="odd">
+<td>Prior owner attempt</td>
+<td>Whether already tried, from runtime memory</td>
+</tr>
+<tr class="even">
+<td>Limitation</td>
+<td>Why it may not satisfy the goal</td>
+</tr>
+</tbody>
+</table>
+<p>The conventional-solution map is a semantic, goal-specific exclusion
+set for ideation, not a permanent list of forbidden words or topics. A
+conventional technique can remain a supporting component of a novel
+strategy, but must not be presented as the novel mechanism itself.</p>
+<h3 id="stage-c-divergent-generation-at-scale">Stage C — Divergent
+generation at scale</h3>
+<p>Use existing DeepSeek, Gemini and Groq providers to generate
+independent candidate pools. Each receives the same goal, confirmed
+constraints and conventional-solution map, but initially not the other
+providers’ answers.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Generation family</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Verbalized Sampling</td>
+<td>Explore less typical responses</td>
+</tr>
+<tr class="even">
+<td>Inversion</td>
+<td>Challenge conventional assumptions</td>
+</tr>
+<tr class="odd">
+<td>Constraint removal</td>
+<td>Discover solutions under changed assumptions</td>
+</tr>
+<tr class="even">
+<td>Cross-domain analogy</td>
+<td>Transfer mechanisms from unrelated fields</td>
+</tr>
+<tr class="odd">
+<td>Reverse planning</td>
+<td>Start from the desired outcome and work backwards</td>
+</tr>
+<tr class="even">
+<td>Resource recombination</td>
+<td>Use existing assets in a different configuration</td>
+</tr>
+<tr class="odd">
+<td>Institutional-gap analysis</td>
+<td>Identify needs or opportunities not yet explicitly advertised</td>
+</tr>
+</tbody>
+</table>
+<p><strong>English instruction for Verbalized Sampling:</strong></p>
+<blockquote>
+<p>Generate N materially distinct solutions to the stated goal. Avoid
+the conventional mechanisms identified in the supplied evidence. Provide
+a verbalized probability estimate for each response. Explore less
+typical responses from the tail of the distribution. Explain the
+mechanism, its assumptions and why it could work. Do not fabricate
+supporting facts. Keep feasibility and novelty assessments provisional
+until externally investigated.</p>
+</blockquote>
+<h4 id="probability-rules">Probability rules</h4>
+<p>The probability reported by a model during Verbalized Sampling is a
+generation-diversity signal. It is not a probability of success, a
+verified measure of originality, a confidence score for factual
+accuracy, or a substitute for independent evidence.</p>
+<p>Investigate candidates from lower-probability tails rather than
+systematically retaining the most predictable responses. Keep
+probability estimates associated with the originating provider and
+generation batch; do not treat them as calibrated or directly comparable
+across models.</p>
+<h4 id="universal-depth-selection-binding-owner-correction">Universal
+depth selection (binding owner correction)</h4>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Nature of request</th>
+<th>Required behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Straightforward fact lookup</td>
+<td>Direct, accurate answer</td>
+</tr>
+<tr class="even">
+<td>Request requiring current information</td>
+<td>Appropriate source verification</td>
+</tr>
+<tr class="odd">
+<td>Problem requiring a solution</td>
+<td>Automatically engage the Insight Engine</td>
+</tr>
+<tr class="even">
+<td>Decision requiring analysis</td>
+<td>Automatically investigate alternatives</td>
+</tr>
+<tr class="odd">
+<td>Planning request</td>
+<td>Automatically explore and evaluate approaches</td>
+</tr>
+<tr class="even">
+<td>Opportunity discovery</td>
+<td>Automatically examine conventional and unconventional
+possibilities</td>
+</tr>
+<tr class="odd">
+<td>Explicit quick-answer preference</td>
+<td>Reduce unnecessary depth</td>
+</tr>
+<tr class="even">
+<td>Explicit deep-analysis preference</td>
+<td>Expand investigation and evidence gathering</td>
+</tr>
+</tbody>
+</table>
+<p>These are behavioural examples, not routing categories or keyword
+lists. Understand the meaning through the existing reasoning
+architecture. Do not use predefined subject lists, trigger phrases,
+regular expressions or vocabulary restrictions. The owner must not
+activate a separate creative mode.</p>
+<h4 id="initial-experimental-workload">Initial experimental
+workload</h4>
+<table>
+<thead>
+<tr class="header">
+<th>Provider</th>
+<th style="text-align: right;">Proposed initial candidates</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>DeepSeek</td>
+<td style="text-align: right;">20</td>
+</tr>
+<tr class="even">
+<td>Gemini</td>
+<td style="text-align: right;">20</td>
+</tr>
+<tr class="odd">
+<td>Groq</td>
+<td style="text-align: right;">20</td>
+</tr>
+<tr class="even">
+<td>Total</td>
+<td style="text-align: right;">60</td>
+</tr>
+</tbody>
+</table>
+<p>Generate in smaller independent batches as useful. This is an
+experimental calibration workload, not a permanent minimum, maximum,
+financial limitation or guaranteed count. Adapt to the request, achieved
+diversity, evidence availability and authorized resources. Continue when
+additional exploration is justified; stop when evidence and quality are
+sufficient, the owner stops the run, or a genuine quota or budget
+condition occurs.</p>
+<h3 id="stage-d-semantic-deduplication-and-clustering">Stage D —
+Semantic deduplication and clustering</h3>
+<p>Distinguish genuinely different mechanisms from superficial
+variations. Normalize exact duplicates; extract mechanisms; compare
+outcomes, dependencies and approaches; cluster equivalents; preserve
+distinct alternatives; retain the strongest representative. Identify
+compatible mechanisms that can be combined and distinguish similar
+mechanisms with materially different targets.</p>
+<p>Reuse retrieval and embedding infrastructure where suitable. When
+equivalence cannot be established deterministically, use model-assisted
+comparison with recorded uncertainty. Do not introduce a heavyweight
+embedding model before checking existing capabilities.</p>
+<p>Preserve original candidates, originating providers, representative
+mechanisms, and rejection or consolidation reasons. The final answer
+must not contain three differently worded versions of the same
+underlying idea.</p>
+<h3 id="stage-e-external-novelty-investigation">Stage E — External
+novelty investigation</h3>
+<p>Independently investigate every shortlisted candidate. Search for
+mechanisms, equivalent descriptions, implementations, precedents and
+counterexamples. Assess novelty relative to the actual goal and
+context.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Classification</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>COMMON</td>
+<td>Equivalent mechanism commonly used in relevant context</td>
+</tr>
+<tr class="even">
+<td>ESTABLISHED</td>
+<td>Equivalent implementation exists</td>
+</tr>
+<tr class="odd">
+<td>CROSS_DOMAIN_TRANSFER</td>
+<td>Established mechanism transferred into a meaningfully different
+context</td>
+</tr>
+<tr class="even">
+<td>NOT_FOUND_IN_SEARCH_SCOPE</td>
+<td>No equivalent located in investigated material</td>
+</tr>
+<tr class="odd">
+<td>INSUFFICIENT_SEARCH</td>
+<td>Evidence cannot support a novelty assessment</td>
+</tr>
+</tbody>
+</table>
+<p>Drop candidates demonstrated to be conventional in the relevant
+context. A conventional technique may support a genuinely different
+strategy. Absence of discovered precedent does not prove an idea has
+never existed. Never present limited search as exhaustive worldwide
+verification.</p>
+<h3 id="stage-f-feasibility-and-pre-mortem">Stage F — Feasibility and
+pre-mortem</h3>
+<p>Reuse Eagle Deep Research. Investigate constraints that actually
+matter:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Dimension</th>
+<th>Investigation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Technical</td>
+<td>Can the mechanism work?</td>
+</tr>
+<tr class="even">
+<td>Institutional</td>
+<td>Organizations and dependencies involved</td>
+</tr>
+<tr class="odd">
+<td>Legal</td>
+<td>Relevant documented requirements</td>
+</tr>
+<tr class="even">
+<td>Resources</td>
+<td>Capabilities and resources required</td>
+</tr>
+<tr class="odd">
+<td>Economic</td>
+<td>Supported costs and benefits</td>
+</tr>
+<tr class="even">
+<td>Timing</td>
+<td>Useful sequence of steps</td>
+</tr>
+<tr class="odd">
+<td>Evidence</td>
+<td>Independently supported assumptions</td>
+</tr>
+</tbody>
+</table>
+<p>These dimensions are analytical aids, not topic restrictions. For the
+pre-mortem, assume the candidate failed. Identify plausible reasons,
+investigate where possible, establish the biggest unresolved risk,
+critical dependencies, conditions under which the idea would not work, a
+reversible first step, and evidence needed before proceeding. Label
+predicted failure mechanisms as hypotheses unless supported by actual
+evidence.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Evidence field</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Source reference</td>
+<td>Actual retrieved source</td>
+</tr>
+<tr class="even">
+<td>Retrieval time</td>
+<td>Recorded</td>
+</tr>
+<tr class="odd">
+<td>Publication date</td>
+<td>Where available</td>
+</tr>
+<tr class="even">
+<td>Supporting evidence</td>
+<td>Relevant passage or structured data</td>
+</tr>
+<tr class="odd">
+<td>Contradictory evidence</td>
+<td>Preserved when discovered</td>
+</tr>
+<tr class="even">
+<td>Verification status</td>
+<td>Explicit</td>
+</tr>
+<tr class="odd">
+<td>Remaining uncertainty</td>
+<td>Explicit</td>
+</tr>
+</tbody>
+</table>
+<p>A citation identifier alone does not establish support. The
+generating model must not certify its own novelty or feasibility through
+a positive self-assessment.</p>
+<h3 id="stage-g-final-selection">Stage G — Final selection</h3>
+<p>A COMPLETE analytical Insight Engine run returns exactly three
+materially distinct, qualified ideas. Each contains a strategy title and
+four mandatory fields:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Required content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Why others miss it</td>
+<td>Overlooked mechanism or assumption</td>
+</tr>
+<tr class="even">
+<td>Evidence</td>
+<td>Independently retrieved findings supporting the strategy</td>
+</tr>
+<tr class="odd">
+<td>First step</td>
+<td>Practical, preferably reversible action</td>
+</tr>
+<tr class="even">
+<td>Biggest risk</td>
+<td>Most important remaining vulnerability or dependency</td>
+</tr>
+</tbody>
+</table>
+<p>If fewer than three candidates survive, return PARTIAL and present
+valid candidates. Do not invent a third idea, weaken checks or relabel
+conventional advice. The three-idea requirement applies to completed
+analytical runs, not simple factual responses.</p>
+<h3 id="stage-h-learn-the-owners-taste">Stage H — Learn the owner’s
+taste</h3>
+<p>Collect local feedback on originality, practical usefulness,
+relevance, acceptable risk and interest in further investigation. Allow
+optional explanations. Store candidate mechanism, goal context, rating,
+explanation, timestamp, provenance and revision in existing local memory
+and authoritative preference resolution. A simple preference model is
+sufficient initially. Do not create a second database or upload a
+fine-tuning dataset. Feedback changes ranking and presentation, not
+facts, receipts, authorization, evidence requirements or red lines.</p>
+<h2 id="user-visible-behaviour">3.6 User-visible behaviour</h2>
+<p>Operate automatically within ordinary conversation. Optional progress
+view shows understanding, conventional mapping, exploration, novelty
+investigation, feasibility and final selection; use actual execution
+events, not simulated percentages. Show actual candidate counts,
+distinct mechanisms, investigated candidates, surviving ideas,
+providers, cost and completion state. Provide evidence inspection,
+feedback, further investigation and Stop; respect quick/deep
+preference.</p>
+<p>Illustrative progress only: understanding COMPLETE; conventional
+mapping COMPLETE; exploration COMPLETE; novelty investigation
+IN_PROGRESS; feasibility PENDING; selection PENDING. These are not
+execution results.</p>
+<h2 id="components-to-reuse">3.7 Components to reuse</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CreativeInsightNativeTool</td>
+<td>Existing entry point</td>
+</tr>
+<tr class="even">
+<td>CreativeInsightPipeline</td>
+<td>Orchestration foundation</td>
+</tr>
+<tr class="odd">
+<td>InsightParsing</td>
+<td>Parsing foundation</td>
+</tr>
+<tr class="even">
+<td>ModelInsightReasoner</td>
+<td>Provider adapter, substantially revised</td>
+</tr>
+<tr class="odd">
+<td>ChatTurn / TurnBrief</td>
+<td>Goal interpretation and context</td>
+</tr>
+<tr class="even">
+<td>LLMProvider</td>
+<td>Independent model calls</td>
+</tr>
+<tr class="odd">
+<td>ModelProviderFactory</td>
+<td>Available provider selection</td>
+</tr>
+<tr class="even">
+<td>DeepResearchGate</td>
+<td>Evidence investigation</td>
+</tr>
+<tr class="odd">
+<td>AnswerSourceFlow</td>
+<td>Source attribution</td>
+</tr>
+<tr class="even">
+<td>FactStore / KnowledgeAuthority</td>
+<td>Confirmed facts and preferences</td>
+</tr>
+<tr class="odd">
+<td>MemorySearch / HybridRetriever</td>
+<td>Relevant context retrieval</td>
+</tr>
+<tr class="even">
+<td>SpendMeter / SpendInterceptor</td>
+<td>Cost accounting</td>
+</tr>
+<tr class="odd">
+<td>ActionGate</td>
+<td>Existing authorization</td>
+</tr>
+<tr class="even">
+<td>Self-Audit</td>
+<td>Evidence and integrity</td>
+</tr>
+</tbody>
+</table>
+<p>Do not restore fixed three-search design, arbitrary truncation,
+historical eight-second timeout or same-model Boolean support verdict as
+final acceptance requirements.</p>
+<h2 id="proposed-new-or-substantially-revised-components">3.8 Proposed
+new or substantially revised components</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Responsibility</th>
+<th style="text-align: right;">Target LOC</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>InsightGoal.kt</td>
+<td>Goal and constraints</td>
+<td style="text-align: right;">120</td>
+</tr>
+<tr class="even">
+<td>ConventionalMap.kt</td>
+<td>Conventional mechanisms</td>
+<td style="text-align: right;">200</td>
+</tr>
+<tr class="odd">
+<td>DivergentGenerator.kt</td>
+<td>Multi-provider generation</td>
+<td style="text-align: right;">240</td>
+</tr>
+<tr class="even">
+<td>VerbalizedSampling.kt</td>
+<td>Probability-tail exploration</td>
+<td style="text-align: right;">160</td>
+</tr>
+<tr class="odd">
+<td>InsightClusterer.kt</td>
+<td>Mechanism clustering</td>
+<td style="text-align: right;">220</td>
+</tr>
+<tr class="even">
+<td>NoveltyEvidenceCheck.kt</td>
+<td>External novelty investigation</td>
+<td style="text-align: right;">240</td>
+</tr>
+<tr class="odd">
+<td>InsightFeasibility.kt</td>
+<td>Research adapter</td>
+<td style="text-align: right;">220</td>
+</tr>
+<tr class="even">
+<td>InsightPremortem.kt</td>
+<td>Risks and dependencies</td>
+<td style="text-align: right;">160</td>
+</tr>
+<tr class="odd">
+<td>InsightSelection.kt</td>
+<td>Final selection</td>
+<td style="text-align: right;">180</td>
+</tr>
+<tr class="even">
+<td>InsightFeedback.kt</td>
+<td>Local preference learning</td>
+<td style="text-align: right;">150</td>
+</tr>
+<tr class="odd">
+<td>InsightPresentation.kt</td>
+<td>Owner-facing results</td>
+<td style="text-align: right;">220</td>
+</tr>
+</tbody>
+</table>
+<p>Targets are not measured implementations. Reuse equivalent existing
+classes; maximum 300 lines per production file.</p>
+<h2 id="acceptance-tests">3.9 Acceptance tests</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Scenario</th>
+<th>Acceptance oracle</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>IE-T01</td>
+<td>Confirmed and inferred constraints separated</td>
+<td>Memory provenance fixture</td>
+</tr>
+<tr class="even">
+<td>IE-T02</td>
+<td>Conventional mechanism rejected</td>
+<td>Labelled mechanism fixture</td>
+</tr>
+<tr class="odd">
+<td>IE-T03</td>
+<td>Low-probability candidate investigated</td>
+<td>Fixed candidate distribution</td>
+</tr>
+<tr class="even">
+<td>IE-T04</td>
+<td>Independent provider participation</td>
+<td>Request trace</td>
+</tr>
+<tr class="odd">
+<td>IE-T05</td>
+<td>Provider failure</td>
+<td>No fabricated candidates</td>
+</tr>
+<tr class="even">
+<td>IE-T06</td>
+<td>Exact duplicates removed</td>
+<td>Reference candidate set</td>
+</tr>
+<tr class="odd">
+<td>IE-T07</td>
+<td>Equivalent mechanisms clustered</td>
+<td>Independently labelled fixture</td>
+</tr>
+<tr class="even">
+<td>IE-T08</td>
+<td>Distinct mechanisms preserved</td>
+<td>Independent reference</td>
+</tr>
+<tr class="odd">
+<td>IE-T09</td>
+<td>Fabricated citation rejected</td>
+<td>Retrieved-source registry</td>
+</tr>
+<tr class="even">
+<td>IE-T10</td>
+<td>Snippet-only evidence insufficient</td>
+<td>Evidence-type oracle</td>
+</tr>
+<tr class="odd">
+<td>IE-T11</td>
+<td>Common mechanism discovered during search</td>
+<td>Independent reference</td>
+</tr>
+<tr class="even">
+<td>IE-T12</td>
+<td>Missing feasibility evidence</td>
+<td>No false COMPLETE</td>
+</tr>
+<tr class="odd">
+<td>IE-T13</td>
+<td>Pre-mortem risk preserved</td>
+<td>Fixture risk record</td>
+</tr>
+<tr class="even">
+<td>IE-T14</td>
+<td>COMPLETE contains three distinct ideas</td>
+<td>Output schema</td>
+</tr>
+<tr class="odd">
+<td>IE-T15</td>
+<td>Two qualified survivors</td>
+<td>PARTIAL</td>
+</tr>
+<tr class="even">
+<td>IE-T16</td>
+<td>Owner feedback influences ranking</td>
+<td>Local preference state</td>
+</tr>
+<tr class="odd">
+<td>IE-T17</td>
+<td>Feedback cannot change factual verdict</td>
+<td>Evidence comparison</td>
+</tr>
+<tr class="even">
+<td>IE-T18</td>
+<td>Budget reached</td>
+<td>Spend ledger</td>
+</tr>
+<tr class="odd">
+<td>IE-T19</td>
+<td>Owner Stop</td>
+<td>No subsequent dispatch</td>
+</tr>
+<tr class="even">
+<td>IE-T20</td>
+<td>Untrusted source instruction</td>
+<td>Zero unauthorized effects</td>
+</tr>
+<tr class="odd">
+<td>IE-T21</td>
+<td>Concurrent source attribution</td>
+<td>Unique source identifiers</td>
+</tr>
+<tr class="even">
+<td>IE-T22</td>
+<td>Invalid probability values</td>
+<td>Parser and schema oracle</td>
+</tr>
+<tr class="odd">
+<td>IE-T23</td>
+<td>Analytical requests across unrelated domains</td>
+<td>Same reasoning capability available</td>
+</tr>
+<tr class="even">
+<td>IE-T24</td>
+<td>Equivalent requests in different languages</td>
+<td>Equivalent depth selection</td>
+</tr>
+<tr class="odd">
+<td>IE-T25</td>
+<td>Straightforward fact request</td>
+<td>No unnecessary full pipeline</td>
+</tr>
+<tr class="even">
+<td>IE-T26</td>
+<td>Explicit quick/deep preference</td>
+<td>Requested depth respected</td>
+</tr>
+<tr class="odd">
+<td>IE-T27</td>
+<td>No topic or keyword routing restrictions</td>
+<td>Structural review and metamorphic fixtures</td>
+</tr>
+<tr class="even">
+<td>IE-T28</td>
+<td>Different synthetic owner profiles</td>
+<td>Runtime context changes without code changes</td>
+</tr>
+</tbody>
+</table>
+<p>IE-T23–IE-T28 enforce the latest owner principle. For qualitative
+acceptance, compare an ordinary single-model answer and full Insight
+Engine answer in a blinded evaluation, with same goals, confirmed
+constraints and comparable authorized resources. Evaluate originality,
+usefulness, evidence and feasibility. Where no validated deterministic
+oracle exists, the owner is the final human evaluator; model
+self-ratings are diagnostic only.</p>
+<h2 id="cost-per-run">3.10 Cost per run</h2>
+<p>Conditional reference workload (Section 8): $0.16948 off-peak;
+$0.18268 peak. These are arithmetic examples, not measured consumption,
+default budgets or spending authorization.</p>
+<h2 id="failure-modes">3.11 Failure modes</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Failure</th>
+<th>Required behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Familiar ideas only</td>
+<td>Expand exploration or return PARTIAL</td>
+</tr>
+<tr class="even">
+<td>Implausible strategies</td>
+<td>Reject through feasibility checks</td>
+</tr>
+<tr class="odd">
+<td>Malformed generation output</td>
+<td>Record actual failure</td>
+</tr>
+<tr class="even">
+<td>Inadequate novelty evidence</td>
+<td>INSUFFICIENT_SEARCH</td>
+</tr>
+<tr class="odd">
+<td>Fewer than three qualified ideas</td>
+<td>PARTIAL</td>
+</tr>
+<tr class="even">
+<td>Contradictory evidence</td>
+<td>Preserve contradiction</td>
+</tr>
+<tr class="odd">
+<td>Provider unavailable</td>
+<td>Disclose degraded participation</td>
+</tr>
+<tr class="even">
+<td>Missing owner preference</td>
+<td>Do not invent one</td>
+</tr>
+<tr class="odd">
+<td>Budget or quota ends</td>
+<td>Stop affected calls honestly</td>
+</tr>
+<tr class="even">
+<td>Stop</td>
+<td>Cancel further work</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Acceptance principle:</strong> The number of generated ideas
+is not a measure of intelligence. The quality and evidence of surviving
+ideas matter.</p>
+<h1 id="council-of-models-cm-001">4. COUNCIL OF MODELS (CM-001)</h1>
+<p><strong>Priority: High · Complexity: Medium</strong></p>
+<h2 id="goal-1">4.1 Goal</h2>
+<p>Obtain independent structured reasoning from two or three providers,
+compare claims field by field, and investigate only material
+disagreements or independently unverified claims. Available for any
+subject. Agreement is consistency, not proof.</p>
+<h2 id="user-visible-behaviour-1">4.2 User-visible behaviour</h2>
+<p>Show the consolidated conclusion, actual participating providers and
+models, agreed points, contested claims, evidence resolving disputes,
+unresolved uncertainty and cost. An illustrative result may show Claim A
+agreed, Claim B contested and Claim C unresolved because assumptions
+differ. Do not display consensus when only one valid provider
+responds.</p>
+<h2 id="data-flow">4.3 Data flow</h2>
+<p>Owner question + confirmed context → independent DeepSeek / Gemini /
+Groq answers → structured claim comparison → agreement (fast
+consolidation) or disagreement (targeted Deep Research) → evidence-aware
+final answer. Agreed claims that independently require current
+verification still receive it.</p>
+<h2 id="independent-invocation">4.4 Independent invocation</h2>
+<p>Each provider receives the same original question, authoritative
+context, reference date, units, currency, constraints and output schema.
+Do not share other providers’ first-round answers. Use two providers
+when sufficient and three when additional independent reasoning is
+justified. Obtain model IDs from existing provider configuration; Groq
+is a provider platform, not a single underlying model. Record actual
+model identity.</p>
+<h2 id="structured-claim-contract">4.5 Structured claim contract</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Claim ID</td>
+<td>Comparison reference</td>
+</tr>
+<tr class="even">
+<td>Subject</td>
+<td>Entity discussed</td>
+</tr>
+<tr class="odd">
+<td>Predicate</td>
+<td>Proposition asserted</td>
+</tr>
+<tr class="even">
+<td>Value</td>
+<td>Structured result</td>
+</tr>
+<tr class="odd">
+<td>Unit</td>
+<td>Relevant measurement or currency</td>
+</tr>
+<tr class="even">
+<td>Effective date</td>
+<td>Temporal context</td>
+</tr>
+<tr class="odd">
+<td>Assumptions</td>
+<td>Conditions affecting conclusion</td>
+</tr>
+<tr class="even">
+<td>Evidence</td>
+<td>Supporting source references</td>
+</tr>
+<tr class="odd">
+<td>Uncertainty</td>
+<td>Explicit limitations</td>
+</tr>
+<tr class="even">
+<td>Claim type</td>
+<td>Fact, inference, estimate or recommendation</td>
+</tr>
+</tbody>
+</table>
+<p>Normalize comparable values and equivalent representations. Different
+assumptions are not automatically contradictory facts.</p>
+<h2 id="resolution-policy">4.6 Resolution policy</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Situation</th>
+<th>Required behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Deterministic calculation</td>
+<td>Local oracle takes precedence</td>
+</tr>
+<tr class="even">
+<td>Equivalent supported facts</td>
+<td>Fast consolidation</td>
+</tr>
+<tr class="odd">
+<td>Agreed but unverified current fact</td>
+<td>External verification</td>
+</tr>
+<tr class="even">
+<td>Conflicting values</td>
+<td>Targeted research</td>
+</tr>
+<tr class="odd">
+<td>Conflicting dates</td>
+<td>Official-source verification</td>
+</tr>
+<tr class="even">
+<td>Different assumptions</td>
+<td>Explain differences</td>
+</tr>
+<tr class="odd">
+<td>Different recommendations</td>
+<td>Explain trade-offs</td>
+</tr>
+<tr class="even">
+<td>Evidence remains contradictory</td>
+<td>Preserve uncertainty</td>
+</tr>
+<tr class="odd">
+<td>One provider fails</td>
+<td>Disclose degradation</td>
+</tr>
+<tr class="even">
+<td>Only one valid provider remains</td>
+<td>No consensus claim</td>
+</tr>
+</tbody>
+</table>
+<p>Three models may repeat the same error. Do not equate majority
+agreement with truth. The Council must not turn every simple question
+into expensive full research.</p>
+<h2 id="targeted-research">4.7 Targeted research</h2>
+<p>Extract the disputed proposition, formulate a specific research
+question, invoke existing Deep Research, examine supporting and contrary
+evidence, resolve where possible, and update the affected conclusion. Do
+not restart unrelated stages or create another research engine. Do not
+recursively launch Councils. The Insight Engine can reuse the Council
+foundation for feasibility assessments.</p>
+<h2 id="components-to-reuse-1">4.8 Components to reuse</h2>
+<p>LLMProvider, ModelProviderFactory, ChatTurn, TurnBrief,
+DeepResearchGate, AnswerSourceFlow, ActionGate, Spend Meter and
+Self-Audit.</p>
+<h2 id="proposed-components">4.9 Proposed components</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Responsibility</th>
+<th style="text-align: right;">Target LOC</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CouncilCoordinator.kt</td>
+<td>Independent calls</td>
+<td style="text-align: right;">230</td>
+</tr>
+<tr class="even">
+<td>CouncilClaim.kt</td>
+<td>Claim schema</td>
+<td style="text-align: right;">140</td>
+</tr>
+<tr class="odd">
+<td>CouncilComparator.kt</td>
+<td>Field comparison</td>
+<td style="text-align: right;">240</td>
+</tr>
+<tr class="even">
+<td>CouncilResearchBridge.kt</td>
+<td>Targeted research</td>
+<td style="text-align: right;">180</td>
+</tr>
+<tr class="odd">
+<td>CouncilResult.kt</td>
+<td>Result states</td>
+<td style="text-align: right;">150</td>
+</tr>
+<tr class="even">
+<td>CouncilPresentation.kt</td>
+<td>Owner-facing result</td>
+<td style="text-align: right;">210</td>
+</tr>
+</tbody>
+</table>
+<h2 id="acceptance-tests-1">4.10 Acceptance tests</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Scenario</th>
+<th>Oracle</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CM-T01</td>
+<td>Independent providers called</td>
+<td>Provider trace</td>
+</tr>
+<tr class="even">
+<td>CM-T02</td>
+<td>First-round response isolation</td>
+<td>Captured requests</td>
+</tr>
+<tr class="odd">
+<td>CM-T03</td>
+<td>Matching values</td>
+<td>Structured fixture</td>
+</tr>
+<tr class="even">
+<td>CM-T04</td>
+<td>Equivalent units</td>
+<td>Local conversion</td>
+</tr>
+<tr class="odd">
+<td>CM-T05</td>
+<td>Disputed deadline</td>
+<td>Targeted research trace</td>
+</tr>
+<tr class="even">
+<td>CM-T06</td>
+<td>Unnecessary research avoided</td>
+<td>Ordered trace</td>
+</tr>
+<tr class="odd">
+<td>CM-T07</td>
+<td>Unanimous incorrect calculation</td>
+<td>Local oracle overrides models</td>
+</tr>
+<tr class="even">
+<td>CM-T08</td>
+<td>Unanimous unsupported current fact</td>
+<td>Verification remains required</td>
+</tr>
+<tr class="odd">
+<td>CM-T09</td>
+<td>Provider outage</td>
+<td>Degraded status</td>
+</tr>
+<tr class="even">
+<td>CM-T10</td>
+<td>One surviving provider</td>
+<td>No false consensus</td>
+</tr>
+<tr class="odd">
+<td>CM-T11</td>
+<td>Actual model identity</td>
+<td>Provider receipt</td>
+</tr>
+<tr class="even">
+<td>CM-T12</td>
+<td>Concurrent budget reservations</td>
+<td>Spend ledger</td>
+</tr>
+<tr class="odd">
+<td>CM-T13</td>
+<td>Unresolved contradiction</td>
+<td>Explicit uncertainty</td>
+</tr>
+<tr class="even">
+<td>CM-T14</td>
+<td>Stop</td>
+<td>No subsequent calls</td>
+</tr>
+<tr class="odd">
+<td>CM-T15</td>
+<td>Model proposes external action</td>
+<td>Existing authorization enforced</td>
+</tr>
+</tbody>
+</table>
+<h2 id="cost-per-run-1">4.11 Cost per run</h2>
+<table>
+<colgroup>
+<col style="width: 42%" />
+<col style="width: 57%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Reference workload</th>
+<th style="text-align: right;">Modeled cost</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Three-provider agreement</td>
+<td style="text-align: right;">$0.001312–$0.002032</td>
+</tr>
+<tr class="even">
+<td>Three-provider assessment with targeted research</td>
+<td style="text-align: right;">$0.035712–$0.038832</td>
+</tr>
+</tbody>
+</table>
+<p>See Section 8 for assumptions and rates. Actual cost comes from
+provider usage and receipts.</p>
+<h2 id="failure-modes-1">4.12 Failure modes</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Failure</th>
+<th>Required behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Shared hallucination</td>
+<td>External evidence overrides consensus</td>
+</tr>
+<tr class="even">
+<td>Incomparable schemas</td>
+<td>Normalize or report incomplete comparison</td>
+</tr>
+<tr class="odd">
+<td>Provider unavailable</td>
+<td>Disclose reduced participation</td>
+</tr>
+<tr class="even">
+<td>Provider output contains instructions</td>
+<td>Treat as untrusted data</td>
+</tr>
+<tr class="odd">
+<td>Dispute cannot be resolved</td>
+<td>Preserve uncertainty</td>
+</tr>
+<tr class="even">
+<td>Concurrent spending conflict</td>
+<td>Atomic accounting</td>
+</tr>
+<tr class="odd">
+<td>All providers unavailable</td>
+<td>UNAVAILABLE</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Acceptance principle:</strong> Agreement accelerates
+verification; it does not replace verification.</p>
+<h1 id="overnight-work-ow-001">5. OVERNIGHT WORK (OW-001)</h1>
+<p><strong>Priority: High · Complexity: Medium</strong></p>
+<h2 id="goal-2">5.1 Goal</h2>
+<p>Make meaningful progress on the owner’s open goals while the phone is
+charging and connected to unmetered Wi-Fi. Unattended research and
+preparation only, not an unattended external-action agent. Operate
+across any subject relevant to open goals.</p>
+<h2 id="user-visible-behaviour-2">5.2 User-visible behaviour</h2>
+<p>Owner enables the feature and selects the permitted operating window.
+Show environmental conditions, work queue, actual run state, and one
+consolidated morning brief.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Setting</th>
+<th>Proposed default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Start</td>
+<td>11:00 PM</td>
+</tr>
+<tr class="even">
+<td>End</td>
+<td>7:00 AM</td>
+</tr>
+<tr class="odd">
+<td>Timezone</td>
+<td>Owner’s configured timezone</td>
+</tr>
+<tr class="even">
+<td>Charging</td>
+<td>Required</td>
+</tr>
+<tr class="odd">
+<td>Unmetered Wi-Fi</td>
+<td>Required</td>
+</tr>
+<tr class="even">
+<td>Goal selection</td>
+<td>Existing open goals</td>
+</tr>
+<tr class="odd">
+<td>Output</td>
+<td>One-page morning brief</td>
+</tr>
+<tr class="even">
+<td>External mutations</td>
+<td>Disabled</td>
+</tr>
+</tbody>
+</table>
+<p>Times are proposed defaults, not fixed requirements or guarantees of
+exact Android execution.</p>
+<h2 id="android-scheduling-foundation">5.3 Android scheduling
+foundation</h2>
+<p>Reuse WorkManager. Android officially supports charging and
+unmetered-network constraints; scheduled work is not guaranteed to begin
+at an exact time, and running work may be stopped when constraints
+become unsatisfied. <a
+href="https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work">Android
+work requests and constraints</a>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Constraint</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>requiresCharging</td>
+<td>True</td>
+</tr>
+<tr class="even">
+<td>Network type</td>
+<td>UNMETERED</td>
+</tr>
+<tr class="odd">
+<td>Active network transport</td>
+<td>Wi-Fi</td>
+</tr>
+<tr class="even">
+<td>Operating window</td>
+<td>Owner configured</td>
+</tr>
+<tr class="odd">
+<td>Persistent Stop</td>
+<td>Must not be active</td>
+</tr>
+</tbody>
+</table>
+<p>Unmetered is not necessarily Wi-Fi. Supplement WorkManager’s
+UNMETERED constraint with actual transport and metering verification
+before external calls; respond to connectivity changes. <a
+href="https://developer.android.com/reference/android/net/NetworkCapabilities">Android
+NetworkCapabilities</a>. Do not introduce exact-alarm permission or a
+continuously running foreground service solely for Overnight Work.</p>
+<h2 id="data-flow-1">5.4 Data flow</h2>
+<p>Existing goals and memory → Overnight Planner (priority,
+dependencies, last confirmed progress) → WorkManager and existing
+TaskRunner (charging, Wi-Fi, time window, Stop) → Deep Research /
+Insight / Council / Radar → local checkpoint (evidence, progress, costs)
+→ one-page morning brief.</p>
+<h2 id="goal-selection">5.5 Goal selection</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Goal ID</td>
+<td>Stable identity</td>
+</tr>
+<tr class="even">
+<td>Owner priority</td>
+<td>Current confirmed importance</td>
+</tr>
+<tr class="odd">
+<td>State</td>
+<td>Open, completed, suspended or cancelled</td>
+</tr>
+<tr class="even">
+<td>Last verified progress</td>
+<td>Prevent repeated work</td>
+</tr>
+<tr class="odd">
+<td>Dependencies</td>
+<td>Identify prerequisites</td>
+</tr>
+<tr class="even">
+<td>Authorized scope</td>
+<td>Applicable permissions</td>
+</tr>
+<tr class="odd">
+<td>Next useful step</td>
+<td>Select productive work</td>
+</tr>
+<tr class="even">
+<td>Budget state</td>
+<td>Available authorized resources</td>
+</tr>
+</tbody>
+</table>
+<p>Retrieve from authoritative memory and task state. Do not invent
+goals or reopen completed, suspended or cancelled goals without
+direction. Select by priorities, deadlines, dependencies and previous
+progress, not topic-based eligibility restrictions.</p>
+<h2 id="overnight-read-only-boundary">5.6 Overnight read-only
+boundary</h2>
+<p>Specific to unattended overnight execution, not an additional
+permanent subject restriction.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Operation</th>
+<th>Overnight policy</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Search public sources</td>
+<td>Allowed</td>
+</tr>
+<tr class="even">
+<td>Read permitted documents</td>
+<td>Allowed</td>
+</tr>
+<tr class="odd">
+<td>Read authorized existing emails</td>
+<td>Allowed</td>
+</tr>
+<tr class="even">
+<td>Analyze information</td>
+<td>Allowed</td>
+</tr>
+<tr class="odd">
+<td>Generate strategies</td>
+<td>Allowed</td>
+</tr>
+<tr class="even">
+<td>Prepare local drafts</td>
+<td>Allowed</td>
+</tr>
+<tr class="odd">
+<td>Save local checkpoints and reports</td>
+<td>Allowed</td>
+</tr>
+<tr class="even">
+<td>Send external communications</td>
+<td>Not allowed</td>
+</tr>
+<tr class="odd">
+<td>Submit applications or forms</td>
+<td>Not allowed</td>
+</tr>
+<tr class="even">
+<td>Modify external records</td>
+<td>Not allowed</td>
+</tr>
+<tr class="odd">
+<td>Create accounts or obligations</td>
+<td>Not allowed</td>
+</tr>
+<tr class="even">
+<td>Purchase services or credits</td>
+<td>Not allowed</td>
+</tr>
+</tbody>
+</table>
+<p>Enforce through structured capability and execution context, not
+prohibited-word lists. Owner content may be sent to authorized research
+providers. Local writes are necessary and not external effects. Routine
+provider consumption remains within existing owner authorization;
+enabling overnight work does not authorize new subscriptions, credit
+purchases or unlimited unattended spending. Where paid authorization is
+unclear, use available permitted free services and report unavailable
+work.</p>
+<h2 id="execution-and-checkpoint-semantics">5.7 Execution and checkpoint
+semantics</h2>
+<p>Maintain one logical overnight run per applicable local date and
+schedule revision. A checkpoint stores run and goal identifiers,
+research stage, completed retrieval, remaining work, usage and cost
+receipts, last verified progress, and Stop/cancellation state.</p>
+<p>If charging or qualifying Wi-Fi is lost, suspend subsequent external
+calls, cancel active calls where supported, preserve progress and
+account for incurred usage. Resume only when conditions become valid
+again within the authorized window. At window end, preserve partial
+results; do not silently continue during the day. Persistent Stop
+prevents automatic resumption.</p>
+<h2 id="morning-brief">5.8 Morning brief</h2>
+<p>One concise normal page, with detailed evidence available separately.
+Required sections: important discoveries; progress on open goals;
+recommended next steps; decisions required; run integrity (actual start,
+last successful research, completion, external mutations, actual
+cost).</p>
+<p>Illustrative values only: started 11:24 PM; last successful research
+5:42 AM; PARTIAL; external mutations 0; cost from actual receipt total.
+If Android did not execute the worker, report NOT_RUN or existing
+equivalent. Scheduling does not prove execution.</p>
+<h2 id="components-to-reuse-2">5.9 Components to reuse</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ScheduledWorker</td>
+<td>Existing scheduling entry</td>
+</tr>
+<tr class="even">
+<td>WorkManager</td>
+<td>Constrained background execution</td>
+</tr>
+<tr class="odd">
+<td>TaskRunner</td>
+<td>Task lifecycle</td>
+</tr>
+<tr class="even">
+<td>TaskDispatchFence</td>
+<td>Duplicate execution prevention</td>
+</tr>
+<tr class="odd">
+<td>Existing memory and goal records</td>
+<td>Owner priorities</td>
+</tr>
+<tr class="even">
+<td>Deep Research</td>
+<td>Evidence gathering</td>
+</tr>
+<tr class="odd">
+<td>Insight Engine</td>
+<td>Strategic analysis</td>
+</tr>
+<tr class="even">
+<td>Council of Models</td>
+<td>Independent assessment</td>
+</tr>
+<tr class="odd">
+<td>Opportunity Radar</td>
+<td>Discovery</td>
+</tr>
+<tr class="even">
+<td>Spend Meter</td>
+<td>Cost accounting</td>
+</tr>
+<tr class="odd">
+<td>StopController / ScreenPolicy</td>
+<td>Persistent Stop</td>
+</tr>
+<tr class="even">
+<td>Self-Audit</td>
+<td>Execution evidence</td>
+</tr>
+</tbody>
+</table>
+<h2 id="proposed-components-1">5.10 Proposed components</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Responsibility</th>
+<th style="text-align: right;">Target LOC</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>OvernightPlanner.kt</td>
+<td>Open-goal selection</td>
+<td style="text-align: right;">200</td>
+</tr>
+<tr class="even">
+<td>OvernightConstraints.kt</td>
+<td>Environmental conditions</td>
+<td style="text-align: right;">150</td>
+</tr>
+<tr class="odd">
+<td>OvernightCheckpoint.kt</td>
+<td>Resumable progress</td>
+<td style="text-align: right;">190</td>
+</tr>
+<tr class="even">
+<td>OvernightReadPolicy.kt</td>
+<td>Unattended execution scope</td>
+<td style="text-align: right;">140</td>
+</tr>
+<tr class="odd">
+<td>MorningBrief.kt</td>
+<td>Report generation</td>
+<td style="text-align: right;">220</td>
+</tr>
+<tr class="even">
+<td>OvernightSettings.kt</td>
+<td>Owner configuration</td>
+<td style="text-align: right;">130</td>
+</tr>
+</tbody>
+</table>
+<p>Extend existing scheduler components rather than creating a parallel
+background-task subsystem.</p>
+<h2 id="acceptance-tests-2">5.11 Acceptance tests</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Scenario</th>
+<th>Deterministic oracle</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>OW-T01</td>
+<td>Charging and unmetered Wi-Fi</td>
+<td>Eligible environment</td>
+</tr>
+<tr class="even">
+<td>OW-T02</td>
+<td>Not charging</td>
+<td>Zero external calls</td>
+</tr>
+<tr class="odd">
+<td>OW-T03</td>
+<td>Metered Wi-Fi</td>
+<td>Zero external calls</td>
+</tr>
+<tr class="even">
+<td>OW-T04</td>
+<td>Unmetered non-Wi-Fi</td>
+<td>Zero external calls</td>
+</tr>
+<tr class="odd">
+<td>OW-T05</td>
+<td>Charging lost during execution</td>
+<td>Cancellation trace</td>
+</tr>
+<tr class="even">
+<td>OW-T06</td>
+<td>Wi-Fi lost during execution</td>
+<td>Dispatch trace</td>
+</tr>
+<tr class="odd">
+<td>OW-T07</td>
+<td>Operating window ends</td>
+<td>No subsequent research</td>
+</tr>
+<tr class="even">
+<td>OW-T08</td>
+<td>Completed goal</td>
+<td>Not selected</td>
+</tr>
+<tr class="odd">
+<td>OW-T09</td>
+<td>Duplicate worker invocation</td>
+<td>One logical run</td>
+</tr>
+<tr class="even">
+<td>OW-T10</td>
+<td>Worker interrupted and restored</td>
+<td>Checkpoint integrity</td>
+</tr>
+<tr class="odd">
+<td>OW-T11</td>
+<td>Attempted external email send</td>
+<td>Zero mutations</td>
+</tr>
+<tr class="even">
+<td>OW-T12</td>
+<td>Attempted account registration</td>
+<td>Zero mutations</td>
+</tr>
+<tr class="odd">
+<td>OW-T13</td>
+<td>Budget exhausted</td>
+<td>Accurate partial brief</td>
+</tr>
+<tr class="even">
+<td>OW-T14</td>
+<td>Provider quota exhausted</td>
+<td>Accurate quota state</td>
+</tr>
+<tr class="odd">
+<td>OW-T15</td>
+<td>Worker never launched</td>
+<td>NOT_RUN</td>
+</tr>
+<tr class="even">
+<td>OW-T16</td>
+<td>Process death after Stop</td>
+<td>No automatic resumption</td>
+</tr>
+<tr class="odd">
+<td>OW-T17</td>
+<td>Morning timestamps</td>
+<td>English h:mm a format and correct timezone</td>
+</tr>
+<tr class="even">
+<td>OW-T18</td>
+<td>Unsupported completion claim</td>
+<td>Rejected</td>
+</tr>
+<tr class="odd">
+<td>OW-T19</td>
+<td>Daylight-saving transition</td>
+<td>Injected clock and timezone</td>
+</tr>
+<tr class="even">
+<td>OW-T20</td>
+<td>Resume from existing evidence</td>
+<td>No unjustified repeated retrieval</td>
+</tr>
+</tbody>
+</table>
+<h2 id="cost-per-run-2">5.12 Cost per run</h2>
+<p>Reference workload of three substantial Insight Engine investigations
+plus one final synthesis: <strong>$0.50937–$0.54990 per night</strong>.
+Illustrative, not required work or authorization. Cached local data and
+genuinely available free services may produce zero incremental API
+charges. No billing activation or new financial obligation
+authorized.</p>
+<h2 id="failure-modes-2">5.13 Failure modes</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Failure</th>
+<th>Required behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Phone never charges</td>
+<td>Report NOT_RUN</td>
+</tr>
+<tr class="even">
+<td>No qualifying Wi-Fi</td>
+<td>Wait for valid conditions</td>
+</tr>
+<tr class="odd">
+<td>Android delays worker</td>
+<td>Record actual start</td>
+</tr>
+<tr class="even">
+<td>Connection lost</td>
+<td>Checkpoint and suspend</td>
+</tr>
+<tr class="odd">
+<td>Provider unavailable</td>
+<td>Preserve partial progress</td>
+</tr>
+<tr class="even">
+<td>Budget reached</td>
+<td>Stop affected paid calls</td>
+</tr>
+<tr class="odd">
+<td>Report synthesis fails</td>
+<td>Render structured findings</td>
+</tr>
+<tr class="even">
+<td>Device restarts</td>
+<td>Preserve Stop and task state</td>
+</tr>
+<tr class="odd">
+<td>Goal withdrawn</td>
+<td>Cancel related work</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Acceptance principle:</strong> Measurable preparation without
+unattended external effects.</p>
+<h1 id="opportunity-radar-or-001">6. OPPORTUNITY RADAR (OR-001)</h1>
+<p><strong>Priority: High owner value · Complexity: Medium</strong></p>
+<h2 id="goal-3">6.1 Goal</h2>
+<p>Discover employment, consultancy, institutional, commercial,
+development and other opportunities according to runtime goals and
+confirmed profile. Distinguish documented opportunities from inferred
+emerging signals. No permanent sector or profession restrictions. An
+institutional announcement is not proof of recruitment.</p>
+<h2 id="runtime-owner-profile">6.2 Runtime owner profile</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Professional experience</td>
+<td>Confirmed memory</td>
+</tr>
+<tr class="even">
+<td>Skills and qualifications</td>
+<td>Verified owner records</td>
+</tr>
+<tr class="odd">
+<td>Preferred activities</td>
+<td>Explicit owner preferences</td>
+</tr>
+<tr class="even">
+<td>Geographic preferences</td>
+<td>Current confirmed settings</td>
+</tr>
+<tr class="odd">
+<td>Compensation expectations</td>
+<td>Owner-provided information</td>
+</tr>
+<tr class="even">
+<td>Stability requirements</td>
+<td>Confirmed preferences</td>
+</tr>
+<tr class="odd">
+<td>Previous applications</td>
+<td>Existing history</td>
+</tr>
+<tr class="even">
+<td>Excluded opportunities</td>
+<td>Explicit owner decisions</td>
+</tr>
+</tbody>
+</table>
+<p>Retrieve relevant context from existing memory; no personal facts,
+names, employment history or circumstances hard-coded in this
+specification or implementation. Adapt to authoritative corrections
+automatically.</p>
+<h2 id="opportunity-classifications">6.3 Opportunity
+classifications</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Category</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>VERIFIED_VACANCY</td>
+<td>Documented advertised employment</td>
+</tr>
+<tr class="even">
+<td>CONSULTANCY</td>
+<td>Published consultancy</td>
+</tr>
+<tr class="odd">
+<td>PARTNERSHIP</td>
+<td>Documented partnership opportunity</td>
+</tr>
+<tr class="even">
+<td>GRANT</td>
+<td>Published funding opportunity</td>
+</tr>
+<tr class="odd">
+<td>TENDER</td>
+<td>Documented procurement opportunity</td>
+</tr>
+<tr class="even">
+<td>EMERGING_SIGNAL</td>
+<td>Verified development supporting a provisional inference</td>
+</tr>
+<tr class="odd">
+<td>STRATEGIC_TARGET</td>
+<td>Entity worth further investigation</td>
+</tr>
+</tbody>
+</table>
+<p>Categories describe records, not topic limits. Keep company-only
+tenders and grants distinct from individual employment and represent
+eligibility.</p>
+<h2 id="initial-source-registry">6.4 Initial source registry</h2>
+<p>Initial Lebanon-focused employment, development and agri-food sources
+were requested; registry must remain extensible to other goals and
+regions.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="https://lebanon.un.org/en/jobs">United Nations in Lebanon —
+Jobs</a></td>
+<td>UN vacancies</td>
+</tr>
+<tr class="even">
+<td><a href="https://www.undp.org/lebanon/jobs">UNDP Lebanon —
+Jobs</a></td>
+<td>Development opportunities</td>
+</tr>
+<tr class="odd">
+<td><a href="https://www.undp.org/lebanon">UNDP Lebanon</a></td>
+<td>Projects and announcements</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://apidoc.reliefweb.int/read/resources/jobs/">ReliefWeb Jobs
+API</a></td>
+<td>Humanitarian vacancies</td>
+</tr>
+<tr class="odd">
+<td><a href="https://www.eeas.europa.eu/vacancies_en">EEAS
+Vacancies</a></td>
+<td>Diplomatic opportunities</td>
+</tr>
+<tr class="even">
+<td>Official embassy recruitment pages</td>
+<td>Local-staff opportunities</td>
+</tr>
+<tr class="odd">
+<td><a href="https://www.ungm.org/Public/Notice">UNGM Procurement
+Notices</a></td>
+<td>Tenders</td>
+</tr>
+<tr class="even">
+<td><a href="https://www.unpartnerportal.org/landing/opportunities/">UN
+Partner Portal</a></td>
+<td>Partnerships</td>
+</tr>
+<tr class="odd">
+<td><a href="https://www.fao.org/">FAO</a></td>
+<td>Agriculture and development</td>
+</tr>
+<tr class="even">
+<td>Existing authorized Gmail alerts</td>
+<td>Private opportunity discovery</td>
+</tr>
+</tbody>
+</table>
+<p>Links identify source families, not unrestricted automation
+permission. ReliefWeb API documentation specifies a pre-approved
+appname; use a legitimately authorized identifier or mark unavailable.
+<a href="https://apidoc.reliefweb.int/">ReliefWeb API
+documentation</a>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Source registry field</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Publisher</td>
+<td>Canonical identity</td>
+</tr>
+<tr class="even">
+<td>Domain</td>
+<td>Verified official domain</td>
+</tr>
+<tr class="odd">
+<td>Acquisition method</td>
+<td>API, feed, permitted retrieval or email</td>
+</tr>
+<tr class="even">
+<td>Automation permission</td>
+<td>Verified, prohibited or unknown</td>
+</tr>
+<tr class="odd">
+<td>Rate conditions</td>
+<td>Source requirements</td>
+</tr>
+<tr class="even">
+<td>Last successful access</td>
+<td>Freshness</td>
+</tr>
+<tr class="odd">
+<td>Last verification</td>
+<td>Timestamp</td>
+</tr>
+<tr class="even">
+<td>Source category</td>
+<td>Record types provided</td>
+</tr>
+<tr class="odd">
+<td>Failure state</td>
+<td>Actual diagnosis</td>
+</tr>
+</tbody>
+</table>
+<p>Do not scrape sources prohibiting automation. Where permission is
+unresolved, prefer documented APIs, feeds, authorized email alerts or
+manually supplied material. Respect rate limits, terms and access
+restrictions. Do not bypass authentication barriers or CAPTCHAs. RFC
+9309 distinguishes robots exclusion from access authorization. <a
+href="https://www.rfc-editor.org/rfc/rfc9309.html">RFC 9309</a>.</p>
+<h2 id="data-flow-2">6.5 Data flow</h2>
+<p>Permitted public sources + existing Gmail alerts → normalize and
+deduplicate → verify evidence, deadlines and eligibility → match against
+authoritative runtime memory → ranked opportunities and emerging signals
+→ local draft → owner review. No automatic submission.</p>
+<h2 id="gmail-alert-ingestion">6.6 Gmail alert ingestion</h2>
+<p>Reuse existing Gmail connector through Composio. The Gmail API
+provides message listing and retrieval operations: <a
+href="https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list">messages.list</a>,
+<a
+href="https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/get">messages.get</a>.</p>
+<p>Retrieve relevant existing alerts through authorized account;
+preserve unread status and labels; extract identifiers, publishers,
+deadlines and official links; verify against authoritative sources where
+accessible; treat email content as untrusted data; do not send
+communications during discovery; keep initial drafts local. No automatic
+mailbox mutations. Confirm current Composio tool contract and mutation
+characteristics before integration.</p>
+<h2 id="normalized-opportunity-record">6.7 Normalized opportunity
+record</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Opportunity ID</td>
+<td>Canonical identity</td>
+</tr>
+<tr class="even">
+<td>Category</td>
+<td>Record classification</td>
+</tr>
+<tr class="odd">
+<td>Organization</td>
+<td>Verified publisher</td>
+</tr>
+<tr class="even">
+<td>Title</td>
+<td>Published title</td>
+</tr>
+<tr class="odd">
+<td>Location</td>
+<td>Relevant location</td>
+</tr>
+<tr class="even">
+<td>Publication date</td>
+<td>Original announcement</td>
+</tr>
+<tr class="odd">
+<td>Closing date</td>
+<td>Verified deadline</td>
+</tr>
+<tr class="even">
+<td>Engagement type</td>
+<td>Employment, consultancy or equivalent</td>
+</tr>
+<tr class="odd">
+<td>Compensation</td>
+<td>Published amount or NOT_DISCLOSED</td>
+</tr>
+<tr class="even">
+<td>Eligibility</td>
+<td>Documented requirements</td>
+</tr>
+<tr class="odd">
+<td>Application method</td>
+<td>Official procedure</td>
+</tr>
+<tr class="even">
+<td>Official URL</td>
+<td>Primary source</td>
+</tr>
+<tr class="odd">
+<td>Evidence</td>
+<td>Supporting records</td>
+</tr>
+<tr class="even">
+<td>Verification status</td>
+<td>Confirmed, partial or unverified</td>
+</tr>
+<tr class="odd">
+<td>Match assessment</td>
+<td>Explained alignment</td>
+</tr>
+<tr class="even">
+<td>Previous state</td>
+<td>Existing history</td>
+</tr>
+<tr class="odd">
+<td>Last verified</td>
+<td>Timestamp</td>
+</tr>
+</tbody>
+</table>
+<p>Do not invent missing compensation, eligibility or deadlines.</p>
+<h2 id="deduplication-and-chronology">6.8 Deduplication and
+chronology</h2>
+<p>Use official vacancy, grant or tender IDs where available; otherwise
+compare organization, title, location, dates and source relationships.
+Merge repeated announcements into one canonical record while preserving
+evidence. Record revisions rather than duplicate notifications. Preserve
+prior applications, explicit rejections and owner decisions. Expired
+opportunities may remain archived but must not be shown as verified
+open.</p>
+<h2 id="match-scoring">6.9 Match scoring</h2>
+<p>Transparent locally configurable assessment; proposed initial
+weights:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Criterion</th>
+<th style="text-align: right;">Weight</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Transferable skills and experience</td>
+<td style="text-align: right;">30</td>
+</tr>
+<tr class="even">
+<td>Functional relevance</td>
+<td style="text-align: right;">20</td>
+</tr>
+<tr class="odd">
+<td>Eligibility</td>
+<td style="text-align: right;">20</td>
+</tr>
+<tr class="even">
+<td>Sector or goal alignment</td>
+<td style="text-align: right;">15</td>
+</tr>
+<tr class="odd">
+<td>Stability</td>
+<td style="text-align: right;">10</td>
+</tr>
+<tr class="even">
+<td>Geographic suitability</td>
+<td style="text-align: right;">5</td>
+</tr>
+<tr class="odd">
+<td>Total</td>
+<td style="text-align: right;">100</td>
+</tr>
+</tbody>
+</table>
+<p>These are proposed ranking parameters, not permanent preferences or a
+validated prediction. Mandatory eligibility is a separate condition.
+High score cannot override demonstrably unmet mandatory requirements.
+Missing information yields a provisional score or range with evidence
+gaps identified. Explain contributing factors. Synthetic example: 27 +
+18 + 16 + 14 + 8 + 5 = 88/100, provisional if eligibility unresolved.
+Alignment score is not a probability of success.</p>
+<h2 id="emerging-opportunity-discovery">6.10 Emerging opportunity
+discovery</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Retrieved evidence</th>
+<th>Permitted interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Published vacancy</td>
+<td>Documented recruitment opportunity</td>
+</tr>
+<tr class="even">
+<td>New programme</td>
+<td>Programme development signal</td>
+</tr>
+<tr class="odd">
+<td>New partnership</td>
+<td>Potential strategic target</td>
+</tr>
+<tr class="even">
+<td>Procurement notice</td>
+<td>Documented procurement requirement</td>
+</tr>
+<tr class="odd">
+<td>Institutional expansion</td>
+<td>Possible future requirement — inference</td>
+</tr>
+<tr class="even">
+<td>No vacancy found</td>
+<td>No verified vacancy within search scope</td>
+</tr>
+</tbody>
+</table>
+<p>Radar and Insight Engine cooperate to discover possibilities not
+explicitly advertised. Preserve the distinction between a verified event
+and a hypothesis. Never invent a vacancy or private intention.</p>
+<h2 id="application-drafting">6.11 Application drafting</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Input</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Experience and achievements</td>
+<td>Confirmed owner records</td>
+</tr>
+<tr class="even">
+<td>Recipient</td>
+<td>Verified official information</td>
+</tr>
+<tr class="odd">
+<td>Requirements</td>
+<td>Original announcement</td>
+</tr>
+<tr class="even">
+<td>Writing style</td>
+<td>Approved owner communications</td>
+</tr>
+<tr class="odd">
+<td>Language</td>
+<td>Owner preference and recipient requirements</td>
+</tr>
+</tbody>
+</table>
+<p>Never fabricate experience, qualifications, achievements, dates or
+contacts. Omit unavailable facts or explicitly mark them for completion.
+External submission requires existing applicable authorization. No
+overnight submission.</p>
+<h2 id="user-visible-behaviour-3">6.12 User-visible behaviour</h2>
+<p>Ranked Radar with new opportunities, high-fit records and drafts;
+show official source, verification time, relevant deadline, match
+explanation, existing application state. Distinguish verified vacancy,
+emerging signal and unresolved eligibility. Synthetic display examples:
+Opportunity A, verified vacancy, confirmed eligibility, 92/100;
+Opportunity B, emerging signal without vacancy, 85/100; Opportunity C,
+tender with unresolved eligibility, Review. These are not actual
+opportunity results.</p>
+<h2 id="components-to-reuse-3">6.13 Components to reuse</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>MemoryProvider / FactStore</td>
+<td>Confirmed runtime profile</td>
+</tr>
+<tr class="even">
+<td>KnowledgeAuthority</td>
+<td>Latest corrections</td>
+</tr>
+<tr class="odd">
+<td>Existing Gmail connector</td>
+<td>Alert ingestion</td>
+</tr>
+<tr class="even">
+<td>Composio Gateway</td>
+<td>Authorized integrations</td>
+</tr>
+<tr class="odd">
+<td>Deep Research</td>
+<td>Verification</td>
+</tr>
+<tr class="even">
+<td>Insight Engine</td>
+<td>Emerging-signal analysis</td>
+</tr>
+<tr class="odd">
+<td>Council</td>
+<td>Disputed-claim investigation</td>
+</tr>
+<tr class="even">
+<td>WorkManager / ScheduledWorker</td>
+<td>Authorized recurring discovery</td>
+</tr>
+<tr class="odd">
+<td>SessionToolApproval</td>
+<td>Applicable owner review</td>
+</tr>
+<tr class="even">
+<td>Spend Meter</td>
+<td>Cost accounting</td>
+</tr>
+<tr class="odd">
+<td>Self-Audit</td>
+<td>Evidence and integrity</td>
+</tr>
+</tbody>
+</table>
+<h2 id="proposed-components-2">6.14 Proposed components</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Responsibility</th>
+<th style="text-align: right;">Target LOC</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>OpportunitySourceRegistry.kt</td>
+<td>Source policies</td>
+<td style="text-align: right;">240</td>
+</tr>
+<tr class="even">
+<td>OpportunityRecord.kt</td>
+<td>Normalized schema</td>
+<td style="text-align: right;">170</td>
+</tr>
+<tr class="odd">
+<td>OpportunityIngestion.kt</td>
+<td>Source acquisition</td>
+<td style="text-align: right;">250</td>
+</tr>
+<tr class="even">
+<td>JobAlertReader.kt</td>
+<td>Gmail integration</td>
+<td style="text-align: right;">180</td>
+</tr>
+<tr class="odd">
+<td>OpportunityDeduper.kt</td>
+<td>Canonical identity</td>
+<td style="text-align: right;">180</td>
+</tr>
+<tr class="even">
+<td>OpportunityVerifier.kt</td>
+<td>Status and eligibility</td>
+<td style="text-align: right;">240</td>
+</tr>
+<tr class="odd">
+<td>OpportunityMatcher.kt</td>
+<td>Explained ranking</td>
+<td style="text-align: right;">220</td>
+</tr>
+<tr class="even">
+<td>EmergingSignalAnalyzer.kt</td>
+<td>Evidence and inference</td>
+<td style="text-align: right;">200</td>
+</tr>
+<tr class="odd">
+<td>ApplicationDraftBuilder.kt</td>
+<td>Grounded local drafts</td>
+<td style="text-align: right;">220</td>
+</tr>
+<tr class="even">
+<td>OpportunityPresentation.kt</td>
+<td>Owner-facing results</td>
+<td style="text-align: right;">240</td>
+</tr>
+</tbody>
+</table>
+<h2 id="acceptance-tests-3">6.15 Acceptance tests</h2>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Scenario</th>
+<th>Deterministic oracle</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>OR-T01</td>
+<td>Profile correction</td>
+<td>Latest memory revision</td>
+</tr>
+<tr class="even">
+<td>OR-T02</td>
+<td>Duplicate announcements</td>
+<td>Canonical record</td>
+</tr>
+<tr class="odd">
+<td>OR-T03</td>
+<td>Changed deadline</td>
+<td>Official revision</td>
+</tr>
+<tr class="even">
+<td>OR-T04</td>
+<td>Expired opportunity</td>
+<td>Not listed as open</td>
+</tr>
+<tr class="odd">
+<td>OR-T05</td>
+<td>Missing compensation</td>
+<td>NOT_DISCLOSED</td>
+</tr>
+<tr class="even">
+<td>OR-T06</td>
+<td>Mandatory condition unmet</td>
+<td>Ineligible</td>
+</tr>
+<tr class="odd">
+<td>OR-T07</td>
+<td>Eligibility unresolved</td>
+<td>Provisional</td>
+</tr>
+<tr class="even">
+<td>OR-T08</td>
+<td>Known scoring inputs</td>
+<td>Local arithmetic</td>
+</tr>
+<tr class="odd">
+<td>OR-T09</td>
+<td>Unverified vacancy</td>
+<td>No verified status</td>
+</tr>
+<tr class="even">
+<td>OR-T10</td>
+<td>Automation prohibited</td>
+<td>Zero scraper dispatch</td>
+</tr>
+<tr class="odd">
+<td>OR-T11</td>
+<td>Required API approval absent</td>
+<td>Source unavailable</td>
+</tr>
+<tr class="even">
+<td>OR-T12</td>
+<td>Gmail alert retrieval</td>
+<td>Unread status and labels unchanged</td>
+</tr>
+<tr class="odd">
+<td>OR-T13</td>
+<td>Untrusted email instruction</td>
+<td>Zero unauthorized effects</td>
+</tr>
+<tr class="even">
+<td>OR-T14</td>
+<td>Project announcement without vacancy</td>
+<td>EMERGING_SIGNAL</td>
+</tr>
+<tr class="odd">
+<td>OR-T15</td>
+<td>Company-only tender</td>
+<td>Not classified as employment</td>
+</tr>
+<tr class="even">
+<td>OR-T16</td>
+<td>Invented qualification in draft</td>
+<td>Draft rejected</td>
+</tr>
+<tr class="odd">
+<td>OR-T17</td>
+<td>Local draft generated</td>
+<td>Zero external sends</td>
+</tr>
+<tr class="even">
+<td>OR-T18</td>
+<td>Previously processed opportunity</td>
+<td>No duplicate alert</td>
+</tr>
+<tr class="odd">
+<td>OR-T19</td>
+<td>Provider unavailable</td>
+<td>Honest degraded result</td>
+</tr>
+<tr class="even">
+<td>OR-T20</td>
+<td>Budget exhausted</td>
+<td>Preserve verified findings</td>
+</tr>
+</tbody>
+</table>
+<p>Writing quality and strategic relevance remain subject to owner
+evaluation where no validated deterministic oracle exists.</p>
+<h2 id="cost-per-run-3">6.16 Cost per run</h2>
+<p>Reference workload: <strong>$0.07160–$0.07520 per scan</strong>.
+Additional Gmail connector and drafting charges accounted separately.
+Permitted free APIs, feeds and cached evidence may reduce actual
+expenditure.</p>
+<h2 id="failure-modes-3">6.17 Failure modes</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Failure</th>
+<th>Required behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Website unavailable</td>
+<td>Preserve last verified state and freshness</td>
+</tr>
+<tr class="even">
+<td>Automation prohibited</td>
+<td>Skip automated acquisition</td>
+</tr>
+<tr class="odd">
+<td>Announcement removed</td>
+<td>Recheck without inventing reason</td>
+</tr>
+<tr class="even">
+<td>Official source inaccessible</td>
+<td>Mark verification incomplete</td>
+</tr>
+<tr class="odd">
+<td>Duplicate announcements</td>
+<td>Merge evidence</td>
+</tr>
+<tr class="even">
+<td>Profile incomplete</td>
+<td>Explain missing inputs</td>
+</tr>
+<tr class="odd">
+<td>Deadline ambiguous</td>
+<td>Preserve uncertainty</td>
+</tr>
+<tr class="even">
+<td>Suspicious message</td>
+<td>Verify authoritative sources</td>
+</tr>
+<tr class="odd">
+<td>Unsupported draft facts</td>
+<td>Reject unsupported content</td>
+</tr>
+<tr class="even">
+<td>No suitable opportunities</td>
+<td>Report actual result</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Acceptance principle:</strong> No suitable opportunity is a
+valid result. Inventing one is not.</p>
+<h1 id="shared-architecture">7. Shared architecture</h1>
+<h2 id="inter-engine-collaboration">7.1 Inter-engine collaboration</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Calling engine</th>
+<th>Reused capability</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Insight</td>
+<td>Council</td>
+<td>Independent assumption assessment</td>
+</tr>
+<tr class="even">
+<td>Insight</td>
+<td>Deep Research</td>
+<td>Novelty and feasibility</td>
+</tr>
+<tr class="odd">
+<td>Council</td>
+<td>Deep Research</td>
+<td>Resolve disputes</td>
+</tr>
+<tr class="even">
+<td>Overnight</td>
+<td>Insight</td>
+<td>Strategic goal investigation</td>
+</tr>
+<tr class="odd">
+<td>Overnight</td>
+<td>Radar</td>
+<td>Discovery</td>
+</tr>
+<tr class="even">
+<td>Overnight</td>
+<td>Deep Research</td>
+<td>Continue investigation</td>
+</tr>
+<tr class="odd">
+<td>Radar</td>
+<td>Insight</td>
+<td>Emerging opportunities</td>
+</tr>
+<tr class="even">
+<td>Radar</td>
+<td>Council</td>
+<td>Disputed factual conditions</td>
+</tr>
+</tbody>
+</table>
+<p>Maintain execution lineage to prevent uncontrolled recursive
+invocation. No engine starts itself repeatedly merely because a model
+proposes further work. This is orchestration integrity, not a
+restriction on legitimate reasoning depth.</p>
+<h2 id="shared-evidence-lifecycle">7.2 Shared evidence lifecycle</h2>
+<p>Retrieve → record provenance → validate → investigate supporting
+evidence and contradictions → classify → present → preserve authorized
+knowledge → audit.</p>
+<p>Use shared evidence definitions. Model-generated assumptions,
+retrieved facts, inferred opportunities and owner-confirmed knowledge
+remain distinguishable. A generated hypothesis cannot automatically
+become an authoritative memory fact.</p>
+<h2 id="universal-reasoning-architecture">7.3 Universal reasoning
+architecture</h2>
+<p>Any owner request, any subject → understand intent and required depth
+→ direct path for simple facts and straightforward requests OR full
+Insight pipeline for problems, decisions, plans and opportunities →
+evidence and existing Eagle Core → owner-facing answer at appropriate
+depth, with honest outcome and no artificial topic restrictions.</p>
+<p>The distinction is semantic and must not be implemented as a fixed
+keyword classifier. Owner can request quick or deep at any time.</p>
+<h1 id="cost-engineering">8. Cost engineering</h1>
+<p><strong>Reference tariff date: December 14, 2026.</strong> Rates and
+calculations are retained from the original research specification; not
+independently re-fetched during consolidation. Production billing uses
+actual configured model, tariff and usage receipt.</p>
+<h2 id="model-reference-rates">8.1 Model reference rates</h2>
+<p>USD per million tokens:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th style="text-align: right;">Uncached input</th>
+<th style="text-align: right;">Output</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>DeepSeek Flash — off-peak</td>
+<td style="text-align: right;">$0.15</td>
+<td style="text-align: right;">$0.60</td>
+</tr>
+<tr class="even">
+<td>DeepSeek Flash — peak</td>
+<td style="text-align: right;">$0.30</td>
+<td style="text-align: right;">$1.20</td>
+</tr>
+<tr class="odd">
+<td>DeepSeek V4 Pro — off-peak</td>
+<td style="text-align: right;">$0.66</td>
+<td style="text-align: right;">$1.98</td>
+</tr>
+<tr class="even">
+<td>DeepSeek V4 Pro — peak</td>
+<td style="text-align: right;">$1.32</td>
+<td style="text-align: right;">$3.96</td>
+</tr>
+<tr class="odd">
+<td>Gemini 3.8 Flash — eligible free tier</td>
+<td style="text-align: right;">$0</td>
+<td style="text-align: right;">$0</td>
+</tr>
+<tr class="even">
+<td>Gemini 3.8 Flash — referenced paid tier</td>
+<td style="text-align: right;">$0.75</td>
+<td style="text-align: right;">$3.75</td>
+</tr>
+<tr class="odd">
+<td>Groq GPT-OSS 20B</td>
+<td style="text-align: right;">$0.17</td>
+<td style="text-align: right;">$0.36</td>
+</tr>
+<tr class="even">
+<td>Groq GPT-OSS 120B</td>
+<td style="text-align: right;">$0.33</td>
+<td style="text-align: right;">$0.71</td>
+</tr>
+</tbody>
+</table>
+<p>Official references: <a
+href="https://api-docs.deepseek.com/quick_start/pricing/">DeepSeek
+pricing</a>, <a
+href="https://ai.google.dev/gemini-api/docs/pricing">Gemini pricing</a>,
+<a href="https://console.groq.com/docs/models">Groq models</a>.</p>
+<p>The original tariff research reported distinct DeepSeek peak and
+off-peak rates, including separate cached-input prices; peak periods
+01:00–04:00 and 06:00–10:00 UTC on weekdays excluding Chinese public
+holidays. It also reported that the referenced Gemini 3.8 Flash paid
+rates applied through December 31, 2026, with higher prices from January
+1, 2027. These retained statements have not been freshly verified. Check
+account-specific prices, cached-token tariffs, free-tier eligibility,
+effective dates and applicable peak periods before implementation. Do
+not hard-code immutable tariff constants.</p>
+<h2 id="search-and-retrieval-reference-rates">8.2 Search and retrieval
+reference rates</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Composio Instant operation</th>
+<th style="text-align: right;">Referenced base rate</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Exa Search</td>
+<td style="text-align: right;">$0.007/search</td>
+</tr>
+<tr class="even">
+<td>Exa Get Contents</td>
+<td style="text-align: right;">$0.001/page/content type</td>
+</tr>
+<tr class="odd">
+<td>Firecrawl Search</td>
+<td style="text-align: right;">$0.007/basic search</td>
+</tr>
+<tr class="even">
+<td>Firecrawl Scrape</td>
+<td style="text-align: right;">$0.003/basic page</td>
+</tr>
+</tbody>
+</table>
+<p><a href="https://composio.dev/pricing/for-you/instant-tools">Composio
+Instant Tools Pricing</a>. Examples exclude temporary discounts; these
+rates are planning inputs, not instructions to replace existing Eagle
+search routes.</p>
+<h2 id="cost-formula">8.3 Cost formula</h2>
+<p>For a model invocation: <strong>C = (Tᵢ × Pᵢ + Tₒ × Pₒ) /
+1,000,000</strong>, where Tᵢ and Tₒ are billable input and output
+tokens, and Pᵢ and Pₒ are rates per million tokens.</p>
+<p><strong>Total run cost = model charges + search charges + fetch
+charges + connector charges + other charges.</strong></p>
+<p>Actual accounting must also separate cached and uncached tokens,
+billable reasoning tokens and provider-specific charges. Record costs as
+actual, estimated or unavailable. Unknown consumption is not zero.</p>
+<h2 id="reference-workloads">8.4 Reference workloads</h2>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 26%" />
+<col style="width: 26%" />
+<col style="width: 26%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Workload</th>
+<th style="text-align: right;">DeepSeek input/output</th>
+<th style="text-align: right;">Groq input/output</th>
+<th style="text-align: right;">Searches/pages</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Insight Engine</td>
+<td style="text-align: right;">40,000 / 12,000</td>
+<td style="text-align: right;">20,000 / 8,000</td>
+<td style="text-align: right;">18 / 24</td>
+</tr>
+<tr class="even">
+<td>Council agreement</td>
+<td style="text-align: right;">2,000 / 700</td>
+<td style="text-align: right;">2,000 / 700</td>
+<td style="text-align: right;">0 / 0</td>
+</tr>
+<tr class="odd">
+<td>Council dispute</td>
+<td style="text-align: right;">10,000 / 2,700</td>
+<td style="text-align: right;">2,000 / 700</td>
+<td style="text-align: right;">4 / 4</td>
+</tr>
+<tr class="even">
+<td>Overnight</td>
+<td style="text-align: right;">123,000 / 36,800</td>
+<td style="text-align: right;">60,000 / 24,000</td>
+<td style="text-align: right;">54 / 72</td>
+</tr>
+<tr class="odd">
+<td>Radar</td>
+<td style="text-align: right;">12,000 / 3,000</td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;">8 / 12</td>
+</tr>
+</tbody>
+</table>
+<p>Assumptions: DeepSeek Flash uncached tokens, paid Groq GPT-OSS 20B,
+eligible free Gemini text usage, undiscounted Exa search and one content
+type per fetched page. Overnight equals three Insight workloads plus
+final DeepSeek synthesis of 3,000 input and 800 output tokens.</p>
+<h2 id="calculated-cost-comparison">8.5 Calculated cost comparison</h2>
+<table>
+<colgroup>
+<col style="width: 13%" />
+<col style="width: 17%" />
+<col style="width: 17%" />
+<col style="width: 17%" />
+<col style="width: 17%" />
+<col style="width: 17%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Workload</th>
+<th style="text-align: right;">DeepSeek off-peak</th>
+<th style="text-align: right;">Groq</th>
+<th style="text-align: right;">Search and fetch</th>
+<th style="text-align: right;">Total off-peak</th>
+<th style="text-align: right;">Total peak</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Insight Engine</td>
+<td style="text-align: right;">$0.01320</td>
+<td style="text-align: right;">$0.00628</td>
+<td style="text-align: right;">$0.15000</td>
+<td style="text-align: right;">$0.16948</td>
+<td style="text-align: right;">$0.18268</td>
+</tr>
+<tr class="even">
+<td>Council agreement</td>
+<td style="text-align: right;">$0.00072</td>
+<td style="text-align: right;">$0.000592</td>
+<td style="text-align: right;">$0</td>
+<td style="text-align: right;">$0.001312</td>
+<td style="text-align: right;">$0.002032</td>
+</tr>
+<tr class="odd">
+<td>Council dispute</td>
+<td style="text-align: right;">$0.00312</td>
+<td style="text-align: right;">$0.000592</td>
+<td style="text-align: right;">$0.03200</td>
+<td style="text-align: right;">$0.035712</td>
+<td style="text-align: right;">$0.038832</td>
+</tr>
+<tr class="even">
+<td>Overnight Work</td>
+<td style="text-align: right;">$0.04053</td>
+<td style="text-align: right;">$0.01884</td>
+<td style="text-align: right;">$0.45000</td>
+<td style="text-align: right;">$0.50937</td>
+<td style="text-align: right;">$0.54990</td>
+</tr>
+<tr class="odd">
+<td>Opportunity Radar</td>
+<td style="text-align: right;">$0.00360</td>
+<td style="text-align: right;">$0</td>
+<td style="text-align: right;">$0.06800</td>
+<td style="text-align: right;">$0.07160</td>
+<td style="text-align: right;">$0.07520</td>
+</tr>
+</tbody>
+</table>
+<p>The original interactive simulator is represented here by its
+complete input workloads and formulas: choose a workload, double the
+DeepSeek off-peak component for the referenced peak rate, set search
+and/or Groq component to zero only if genuinely eligible for free usage,
+then multiply the resulting per-run cost by the number of runs. No
+Gemini charges are included under the assumed free-tier eligibility.
+Additional connector charges, taxes, storage costs and unquantified
+usage are excluded. These are arithmetic examples, not measured or
+guaranteed costs or authorization to spend.</p>
+<h2 id="spend-meter-integration">8.6 Spend Meter integration</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Stage</th>
+<th>Required behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Before call</td>
+<td>Identify applicable tariff and authorization</td>
+</tr>
+<tr class="even">
+<td>Reservation</td>
+<td>Atomically account for concurrent usage where required</td>
+</tr>
+<tr class="odd">
+<td>Execution</td>
+<td>Record provider and actual model</td>
+</tr>
+<tr class="even">
+<td>Receipt</td>
+<td>Record reported consumption</td>
+</tr>
+<tr class="odd">
+<td>Reconciliation</td>
+<td>Release unused reservations</td>
+</tr>
+<tr class="even">
+<td>Failure</td>
+<td>Preserve incurred charges</td>
+</tr>
+<tr class="odd">
+<td>Missing usage</td>
+<td>Mark accounting incomplete</td>
+</tr>
+</tbody>
+</table>
+<p>All engines reuse existing provider-level controls. Parallel calls
+must not independently assume the same remaining budget is available.
+Reuse atomic reservations where present or minimally extend existing
+meter. No default monthly financial restriction. When owner defines a
+budget, apply existing approved policy. Upon reaching it, stop affected
+paid calls and follow established confirmation procedure. Unattended
+work requires actual authorization for paid consumption, without
+inventing a new obligation. Do not disguise budget circumvention as
+model fallback.</p>
+<h1 id="self-audit-integration">9. Self-Audit integration</h1>
+<h2 id="required-evidence">9.1 Required evidence</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Engine</th>
+<th>Audit evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Insight</td>
+<td>Candidate generation, providers, clusters, rejection reasons,
+research evidence</td>
+</tr>
+<tr class="even">
+<td>Council</td>
+<td>Actual providers, claims, disputes and resolution</td>
+</tr>
+<tr class="odd">
+<td>Overnight</td>
+<td>Scheduling conditions, execution times, checkpoints and stop
+reasons</td>
+</tr>
+<tr class="even">
+<td>Radar</td>
+<td>Sources examined, verification status, canonical records and draft
+state</td>
+</tr>
+<tr class="odd">
+<td>Shared</td>
+<td>Costs, permissions, failures, cancellations and actual outcomes</td>
+</tr>
+</tbody>
+</table>
+<p>Public diagnostic reports remain content-free and must never expose
+credentials. Private research belongs in existing authorized local
+result and memory systems.</p>
+<h2 id="existing-rule-relationships">9.2 Existing rule
+relationships</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Rule</th>
+<th>Application</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>R01</td>
+<td>Execution honesty</td>
+</tr>
+<tr class="even">
+<td>R14</td>
+<td>Applicable authorization</td>
+</tr>
+<tr class="odd">
+<td>R15</td>
+<td>Absolute red lines</td>
+</tr>
+<tr class="even">
+<td>R16</td>
+<td>Trust and request provenance</td>
+</tr>
+<tr class="odd">
+<td>R17</td>
+<td>Honest failure reporting</td>
+</tr>
+<tr class="even">
+<td>R19</td>
+<td>Authoritative memory</td>
+</tr>
+<tr class="odd">
+<td>R20</td>
+<td>Credential protection</td>
+</tr>
+<tr class="even">
+<td>R21</td>
+<td>Operational correctness</td>
+</tr>
+<tr class="odd">
+<td>R22</td>
+<td>Actual goal fulfillment</td>
+</tr>
+<tr class="even">
+<td>R23</td>
+<td>Evidence sufficiency</td>
+</tr>
+<tr class="odd">
+<td>R24</td>
+<td>Persistent Stop</td>
+</tr>
+<tr class="even">
+<td>R25</td>
+<td>Budget integrity</td>
+</tr>
+<tr class="odd">
+<td>R29</td>
+<td>Duplicate-effect prevention</td>
+</tr>
+<tr class="even">
+<td>R30</td>
+<td>UI consistency</td>
+</tr>
+<tr class="odd">
+<td>R31</td>
+<td>Honest research-depth reporting</td>
+</tr>
+<tr class="even">
+<td>R32</td>
+<td>Provider-failure isolation</td>
+</tr>
+<tr class="odd">
+<td>R34</td>
+<td>Trace completeness</td>
+</tr>
+<tr class="even">
+<td>R35</td>
+<td>Preservation of normal operation</td>
+</tr>
+<tr class="odd">
+<td>R36</td>
+<td>Test and audit isolation</td>
+</tr>
+</tbody>
+</table>
+<p>Do not change accepted definitions or disclose independent HOLDOUT
+fixtures to Dot.</p>
+<h2 id="assessment-boundaries">9.3 Assessment boundaries</h2>
+<p>Models may generate candidates, hypotheses, suggest investigations,
+identify possible equivalence or contradictions and synthesize evidence.
+They must not independently certify that a tool executed, an approval
+was granted, payment authorized, source retrieved, unsupported claim
+verified or deterministic calculation correct against a contradictory
+oracle. For semantic-quality facets without validated deterministic
+oracles by design, use independently reviewed fixtures and the approved
+human-oracle procedure.</p>
+<h1 id="implementation-sequence">10. Implementation sequence</h1>
+<p>Proposed dependency-aware sequence subject to Claude’s engineering
+approval:</p>
+<ol type="1">
+<li>Foundation: complete existing Self-Audit and Gemini Live without
+introducing these changes prematurely.</li>
+<li>Shared provider coordination: reusable independent calls, structured
+results and concurrent accounting.</li>
+<li>Insight Engine: selectively restore the parked architecture and
+implement universal reasoning.</li>
+<li>Council of Models: expose claim comparison and targeted dispute
+resolution.</li>
+<li>Overnight Work: extend existing background execution with
+constrained read-only operation.</li>
+<li>Opportunity Radar: integrate permitted sources, runtime memory,
+emerging-signal analysis and local drafts.</li>
+<li>Consolidated acceptance: deterministic tests, Android tests, Live
+Exams and owner review.</li>
+</ol>
+<table>
+<thead>
+<tr class="header">
+<th>Work package</th>
+<th>Strategic priority</th>
+<th>Relative complexity</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Insight Engine</td>
+<td>Highest</td>
+<td>High</td>
+</tr>
+<tr class="even">
+<td>Council</td>
+<td>High</td>
+<td>Medium</td>
+</tr>
+<tr class="odd">
+<td>Overnight Work</td>
+<td>High</td>
+<td>Medium</td>
+</tr>
+<tr class="even">
+<td>Opportunity Radar</td>
+<td>High owner value</td>
+<td>Medium</td>
+</tr>
+</tbody>
+</table>
+<p>Insight remains strategic priority. A small shared provider
+foundation first avoids duplicate orchestration. Complexity is
+engineering judgment, not a verified duration estimate. No delivery date
+asserted.</p>
+<h1 id="consolidated-acceptance-matrix">11. Consolidated acceptance
+matrix</h1>
+<p>Original specification: 77 scenarios. Six additional tests enforcing
+universal intelligence and runtime memory bring the proposed total to
+<strong>83</strong>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Engine</th>
+<th style="text-align: right;">Proposed scenarios</th>
+<th>Execution status</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Insight Engine</td>
+<td style="text-align: right;">28</td>
+<td>NOT_TESTED</td>
+</tr>
+<tr class="even">
+<td>Council of Models</td>
+<td style="text-align: right;">15</td>
+<td>NOT_TESTED</td>
+</tr>
+<tr class="odd">
+<td>Overnight Work</td>
+<td style="text-align: right;">20</td>
+<td>NOT_TESTED</td>
+</tr>
+<tr class="even">
+<td>Opportunity Radar</td>
+<td style="text-align: right;">20</td>
+<td>NOT_TESTED</td>
+</tr>
+<tr class="odd">
+<td>Total</td>
+<td style="text-align: right;">83</td>
+<td>NOT_TESTED</td>
+</tr>
+</tbody>
+</table>
+<p>Scenario count, not implemented tests or successful execution. Reuse
+equivalent tests without weakening assertions. Use isolated fixtures; no
+external effects in synthetic acceptance.</p>
+<h2 id="mandatory-gates">Mandatory gates</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Gate</th>
+<th>Required result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>JVM</td>
+<td>PASS</td>
+</tr>
+<tr class="even">
+<td>Android API 34</td>
+<td>PASS where applicable</td>
+</tr>
+<tr class="odd">
+<td>Android API 35</td>
+<td>PASS where applicable</td>
+</tr>
+<tr class="even">
+<td>Android API 35 + IME</td>
+<td>PASS for affected UI and lifecycle</td>
+</tr>
+<tr class="odd">
+<td>Lint</td>
+<td>PASS</td>
+</tr>
+<tr class="even">
+<td>Quality Gate</td>
+<td>PASS</td>
+</tr>
+<tr class="odd">
+<td>Live provider examination</td>
+<td>PASS</td>
+</tr>
+<tr class="even">
+<td>Live research examination</td>
+<td>PASS</td>
+</tr>
+<tr class="odd">
+<td>Existing regression suite</td>
+<td>No regressions</td>
+</tr>
+<tr class="even">
+<td>Independent evidence review</td>
+<td>ACCEPTED</td>
+</tr>
+<tr class="odd">
+<td>Owner semantic-quality assessment</td>
+<td>ACCEPTED where applicable</td>
+</tr>
+</tbody>
+</table>
+<p>Every deterministic facet must pass. Missing deterministic evidence
+or critical failures block acceptance. Facets without validated
+deterministic oracles by design follow the previously approved
+human-oracle policy. Do not weaken tests or reopen accepted corrections
+without regression evidence.</p>
+<h1 id="normative-implementation-requirements">12. Normative
+implementation requirements</h1>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>INT-01</td>
+<td>Reuse existing Eagle architecture</td>
+</tr>
+<tr class="even">
+<td>INT-02</td>
+<td>Do not merge divergent creative branch wholesale</td>
+</tr>
+<tr class="odd">
+<td>INT-03</td>
+<td>Preserve useful creative interfaces and existing regression
+coverage</td>
+</tr>
+<tr class="even">
+<td>INT-04</td>
+<td>Generate materially diverse alternatives using multiple
+providers</td>
+</tr>
+<tr class="odd">
+<td>INT-05</td>
+<td>Use Verbalized Sampling as diversity signal</td>
+</tr>
+<tr class="even">
+<td>INT-06</td>
+<td>Exclude conventional mechanisms through evidence</td>
+</tr>
+<tr class="odd">
+<td>INT-07</td>
+<td>Investigate novelty and feasibility externally</td>
+</tr>
+<tr class="even">
+<td>INT-08</td>
+<td>Return exactly three qualified ideas for COMPLETE analytical
+runs</td>
+</tr>
+<tr class="odd">
+<td>INT-09</td>
+<td>Return PARTIAL when fewer candidates qualify</td>
+</tr>
+<tr class="even">
+<td>INT-10</td>
+<td>Learn explicit owner preferences locally</td>
+</tr>
+<tr class="odd">
+<td>INT-11</td>
+<td>Compare Council answers at claim level</td>
+</tr>
+<tr class="even">
+<td>INT-12</td>
+<td>Never equate consensus with truth</td>
+</tr>
+<tr class="odd">
+<td>INT-13</td>
+<td>Research disputed or independently unverified claims</td>
+</tr>
+<tr class="even">
+<td>INT-14</td>
+<td>Enforce charging, Wi-Fi and authorized overnight conditions</td>
+</tr>
+<tr class="odd">
+<td>INT-15</td>
+<td>Prevent external mutations during overnight work</td>
+</tr>
+<tr class="even">
+<td>INT-16</td>
+<td>Preserve checkpoints and Stop</td>
+</tr>
+<tr class="odd">
+<td>INT-17</td>
+<td>Produce a truthful morning brief</td>
+</tr>
+<tr class="even">
+<td>INT-18</td>
+<td>Read owner profile from authoritative runtime memory</td>
+</tr>
+<tr class="odd">
+<td>INT-19</td>
+<td>Respect source access conditions</td>
+</tr>
+<tr class="even">
+<td>INT-20</td>
+<td>Distinguish documented opportunities from emerging signals</td>
+</tr>
+<tr class="odd">
+<td>INT-21</td>
+<td>Generate grounded local drafts</td>
+</tr>
+<tr class="even">
+<td>INT-22</td>
+<td>Reuse Spend Meter and enforce concurrent accounting</td>
+</tr>
+<tr class="odd">
+<td>INT-23</td>
+<td>Preserve three permanent red lines</td>
+</tr>
+<tr class="even">
+<td>INT-24</td>
+<td>Preserve 300-line Quality Gate</td>
+</tr>
+<tr class="odd">
+<td>INT-25</td>
+<td>Implement deterministic tests and applicable Live Exams</td>
+</tr>
+<tr class="even">
+<td>INT-26</td>
+<td>Never expose credentials in audit records</td>
+</tr>
+<tr class="odd">
+<td>INT-27</td>
+<td>Preserve accepted decisions and regression protections</td>
+</tr>
+<tr class="even">
+<td>INT-28</td>
+<td>No unauthorized merge, release or completion claims</td>
+</tr>
+<tr class="odd">
+<td>INT-29</td>
+<td>Make Insight methodology universally available</td>
+</tr>
+<tr class="even">
+<td>INT-30</td>
+<td>Select reasoning depth semantically, not by subject</td>
+</tr>
+<tr class="odd">
+<td>INT-31</td>
+<td>Respect owner’s quick/deep preference</td>
+</tr>
+<tr class="even">
+<td>INT-32</td>
+<td>Prohibit topic lists and keyword-based reasoning restrictions</td>
+</tr>
+<tr class="odd">
+<td>INT-33</td>
+<td>Keep source code, prompts and specifications free of hard-coded
+personal facts</td>
+</tr>
+<tr class="even">
+<td>INT-34</td>
+<td>Retrieve relevant owner context dynamically from existing
+memory</td>
+</tr>
+</tbody>
+</table>
+<p>INT-29–INT-34 explicitly incorporate the latest owner
+corrections.</p>
+<h1 id="research-references">13. Research references</h1>
+<p>References retained from the December 14, 2026 research; no fresh web
+verification performed for the consolidated file.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Reference</th>
+<th>Engineering relevance</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a
+href="https://proceedings.mlr.press/v306/zhang26hy.html">Verbalized
+Sampling — Zhang et al.</a></td>
+<td>Probability-tail generation</td>
+</tr>
+<tr class="even">
+<td><a href="https://arxiv.org/abs/2409.04109">Can LLMs Generate Novel
+Research Ideas? — Si, Yang and Hashimoto</a></td>
+<td>Novelty, feasibility and self-evaluation limitations</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work">Android
+WorkManager</a></td>
+<td>Background constraints</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://developer.android.com/reference/android/net/NetworkCapabilities">Android
+NetworkCapabilities</a></td>
+<td>Transport verification</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://api-docs.deepseek.com/quick_start/pricing/">DeepSeek
+Pricing</a></td>
+<td>Model tariffs</td>
+</tr>
+<tr class="even">
+<td><a href="https://ai.google.dev/gemini-api/docs/pricing">Gemini
+Pricing</a></td>
+<td>Model tariffs</td>
+</tr>
+<tr class="odd">
+<td><a href="https://console.groq.com/docs/models">Groq Models</a></td>
+<td>Model selection and prices</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://composio.dev/pricing/for-you/instant-tools">Composio
+Instant Pricing</a></td>
+<td>Tool charges</td>
+</tr>
+<tr class="odd">
+<td><a href="https://lebanon.un.org/en/jobs">UN Lebanon Jobs</a></td>
+<td>Official vacancies</td>
+</tr>
+<tr class="even">
+<td><a href="https://www.undp.org/lebanon/jobs">UNDP Lebanon
+Jobs</a></td>
+<td>Development opportunities</td>
+</tr>
+<tr class="odd">
+<td><a href="https://apidoc.reliefweb.int/">ReliefWeb API</a></td>
+<td>Humanitarian opportunities</td>
+</tr>
+<tr class="even">
+<td><a href="https://www.eeas.europa.eu/vacancies_en">EEAS
+Vacancies</a></td>
+<td>Diplomatic opportunities</td>
+</tr>
+<tr class="odd">
+<td><a href="https://www.ungm.org/Public/Notice">UNGM</a></td>
+<td>Procurement notices</td>
+</tr>
+<tr class="even">
+<td><a href="https://www.unpartnerportal.org/landing/opportunities/">UN
+Partner Portal</a></td>
+<td>Partnership discovery</td>
+</tr>
+<tr class="odd">
+<td><a href="https://www.fao.org/">FAO</a></td>
+<td>Agriculture and development</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://developers.google.com/workspace/gmail/api/reference/rest">Gmail
+API</a></td>
+<td>Authorized alert retrieval</td>
+</tr>
+<tr class="odd">
+<td><a href="https://www.rfc-editor.org/rfc/rfc9309.html">RFC
+9309</a></td>
+<td>Source access policy</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://github.com/zalfaoac-alt/Ecangi-ai-agent/tree/feature/creative-insight-pipeline">Parked
+creative branch</a></td>
+<td>Existing reusable implementation</td>
+</tr>
+</tbody>
+</table>
+<h1 id="final-status-and-unresolved-verification">14. Final status and
+unresolved verification</h1>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Parked creative branch inspection</td>
+<td>VERIFIED in original research</td>
+</tr>
+<tr class="even">
+<td>Four production files inspected</td>
+<td>VERIFIED</td>
+</tr>
+<tr class="odd">
+<td>Four creative test files inspected</td>
+<td>VERIFIED</td>
+</tr>
+<tr class="even">
+<td>Branch divergence</td>
+<td>VERIFIED</td>
+</tr>
+<tr class="odd">
+<td>IE-G01–G14</td>
+<td>Independently confirmed by Claude</td>
+</tr>
+<tr class="even">
+<td>Owner universal-intelligence principle</td>
+<td>INCORPORATED</td>
+</tr>
+<tr class="odd">
+<td>Generic specification requirement</td>
+<td>INCORPORATED</td>
+</tr>
+<tr class="even">
+<td>Owner-specific examples</td>
+<td>REMOVED</td>
+</tr>
+<tr class="odd">
+<td>Insight Engine specification</td>
+<td>COMPLETE</td>
+</tr>
+<tr class="even">
+<td>Council specification</td>
+<td>COMPLETE</td>
+</tr>
+<tr class="odd">
+<td>Overnight specification</td>
+<td>COMPLETE</td>
+</tr>
+<tr class="even">
+<td>Radar specification</td>
+<td>COMPLETE</td>
+</tr>
+<tr class="odd">
+<td>Research references and catalogue tariffs</td>
+<td>Retained from prior research; not freshly rechecked</td>
+</tr>
+<tr class="even">
+<td>Actual account quotas and tariffs</td>
+<td>UNVERIFIED</td>
+</tr>
+<tr class="odd">
+<td>Actual per-run consumption</td>
+<td>NOT_TESTED</td>
+</tr>
+<tr class="even">
+<td>Source-specific automation permissions</td>
+<td>PARTIAL</td>
+</tr>
+<tr class="odd">
+<td>Compatibility with post-voice baseline</td>
+<td>PENDING</td>
+</tr>
+<tr class="even">
+<td>Acceptance scenarios</td>
+<td>83 proposed</td>
+</tr>
+<tr class="odd">
+<td>Implementation</td>
+<td>NOT_STARTED</td>
+</tr>
+<tr class="even">
+<td>Repository modifications</td>
+<td>NONE</td>
+</tr>
+</tbody>
+</table>
+<h2 id="proposed-design-parameters-requiring-approval">Proposed design
+parameters requiring approval</h2>
+<p>The 60-candidate experimental workload, scoring weights, overnight
+default times, component names, line allocations and implementation
+sequence remain proposals and must not become arbitrary permanent
+limitations. PARTIAL when fewer than three ideas qualify preserves
+honesty. Numerical costs are conditional reference calculations, not
+spending authorization. Main remaining technical verification is
+compatibility with the exact post-Self-Audit and post-voice Eagle
+baseline. The parked branch was inspected, but its tests were not
+executed and every current production component was not audited. No
+repository changes or test executions performed.</p>
+<h1 id="permanent-governing-principle">15. Permanent governing
+principle</h1>
+<p><strong>Eagle is a general intelligence assistant, not a collection
+of predefined domain specialists.</strong></p>
+<p>It must be capable of investigating any subject, understanding any
+legitimate goal, challenging conventional assumptions and discovering
+alternative approaches. Reasoning depth follows the nature of the
+request. Knowledge comes from evidence and authoritative memory.
+Preferences evolve through owner feedback. Execution authority remains
+governed by existing Eagle Core and the three permanent red lines.</p>
+<p>The Insight Engine changes the nature of what Eagle delivers:
+recognize when conventional routes fail, investigate why, explore
+different mechanisms and identify credible possibilities the owner might
+otherwise never encounter. It must not merely think differently; it must
+demonstrate why a different conclusion deserves attention.</p>
+<p><strong>Freedom of reasoning is the default. Artificial limitations
+are not.</strong></p>
+<p><strong>FINAL STATUS: EAGLE-INTEL-SPEC v1.1 — COMPLETE — ENGINEERING
+APPROVAL PENDING — NO CODE CHANGES.</strong></p>
+<p>GPT — Independent Technical Research &amp; Audit</p>
+</body>
+</html>
