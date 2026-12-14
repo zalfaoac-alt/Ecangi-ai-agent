@@ -202,9 +202,13 @@ private fun SelfCheckControls(directory: File, onReport: (AuditReport.Export?) -
             }
         }
     }
-    Text(stringResource(if (mode == AuditRunPolicy.Mode.FIXTURE) R.string.health_suite_ready else R.string.health_suite_unavailable),
+    Text(stringResource(when (mode) {
+        AuditRunPolicy.Mode.LOCAL -> R.string.health_suite_local_ready
+        AuditRunPolicy.Mode.FIXTURE -> R.string.health_suite_ready
+        AuditRunPolicy.Mode.LIVE -> R.string.health_suite_unavailable
+    }),
         style = MaterialTheme.typography.bodySmall)
-    TextButton(enabled = job != null || mode == AuditRunPolicy.Mode.FIXTURE, onClick = {
+    TextButton(enabled = job != null || mode != AuditRunPolicy.Mode.LIVE, onClick = {
         val active = job
         if (active != null) {
             ended = AuditSuiteRunner.End.STOPPED
@@ -224,7 +228,7 @@ private fun SelfCheckControls(directory: File, onReport: (AuditReport.Export?) -
                         val spend = try { AuditSpendLedger(File(directory, "self-audit/spend.json")).snapshot() }
                             catch (_: java.io.IOException) { null }
                             catch (_: SecurityException) { null }
-                        val report = AuditScenarioReport.render(run.trials, spend, java.time.Instant.now(), java.time.ZoneId.systemDefault(), run.end, run.meta)
+                        val report = AuditScenarioReport.render(run.trials, spend, java.time.Instant.now(), java.time.ZoneId.systemDefault(), run.end, run.meta, run.mode)
                         run to report
                     }
                     result = pair.first

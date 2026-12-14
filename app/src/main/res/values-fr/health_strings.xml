@@ -21,6 +21,7 @@
     <string name="health_suite_start">Lancer l’auto-vérification</string>
     <string name="health_suite_stop">Arrêter l’auto-vérification</string>
     <string name="health_suite_current">%1$s · essai %2$d sur %3$d au maximum · %4$d terminés</string>
+    <string name="health_suite_local_ready">Le contrôle local effectue uniquement un calcul natif, sans modèle, connexion ni frais.</string>
     <string name="health_suite_ready">Les scénarios synthétiques ne contactent aucun fournisseur et n’entraînent aucuns frais.</string>
     <string name="health_suite_unavailable">Ce mode n’est pas testé ici. Le mode en direct exige aussi un démarrage explicite et une estimation du coût.</string>
     <string name="health_suite_finished">Exécution synthétique terminée : %1$d réussites sur %2$d ; %3$d scénarios non exécutés.</string>

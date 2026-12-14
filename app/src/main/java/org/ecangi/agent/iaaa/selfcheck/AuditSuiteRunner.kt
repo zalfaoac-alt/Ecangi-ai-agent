@@ -13,30 +13,37 @@ internal object AuditSuiteRunner {
     enum class End { COMPLETED, STOPPED, CRITICAL_FAIL, UNSUPPORTED_MODE, INCOMPLETE }
 
     data class Result(val end: End, val trials: List<AuditScenarioCatalog.Run.Observed>,
-                      val missing: List<String>, val meta: AuditMetaEvaluation.Summary? = null)
+                      val missing: List<String>, val meta: AuditMetaEvaluation.Summary? = null,
+                      val mode: Mode = Mode.FIXTURE)
 
     suspend fun run(
         mode: Mode,
         stopped: () -> Boolean = { ScreenPolicy.stopped.get() },
         progress: suspend (Progress) -> Unit = {}
     ): Result {
-        if (mode != Mode.FIXTURE || !AuditRunPolicy.transportAllowed(mode, AuditRunPolicy.Transport.FAKE, false))
-            return Result(End.UNSUPPORTED_MODE, emptyList(), emptyList())
+        val transport = when (mode) {
+            Mode.LOCAL -> AuditRunPolicy.Transport.LOCAL
+            Mode.FIXTURE -> AuditRunPolicy.Transport.FAKE
+            Mode.LIVE -> return Result(End.UNSUPPORTED_MODE, emptyList(), emptyList(), mode = mode)
+        }
+        if (!AuditRunPolicy.transportAllowed(mode, transport, false))
+            return Result(End.UNSUPPORTED_MODE, emptyList(), emptyList(), mode = mode)
 
         val meta = AuditMetaEvaluation.seeded()
         if (meta.state != AuditMetaEvaluation.State.COMPLETE)
-            return Result(End.INCOMPLETE, emptyList(), AuditScenarioCatalog.scenarios.map { it.id }, meta)
+            return Result(End.INCOMPLETE, emptyList(), AuditScenarioCatalog.scenarios.map { it.id }, meta, mode)
 
         val observations = mutableListOf<AuditScenarioCatalog.Run.Observed>()
         val missing = mutableListOf<String>()
-        fun finish(end: End) = Result(end, observations.toList(), missing.toList(), meta)
+        fun finish(end: End) = Result(end, observations.toList(), missing.toList(), meta, mode)
         for (scenario in AuditScenarioCatalog.scenarios) {
             val plan = scenario.trialPlan
-            if (scenario.availability != AuditScenarioCatalog.Availability.FIXTURE_AVAILABLE || plan == null) {
+            val variants = AuditScenarioCatalog.variantsFor(scenario, mode)
+            if (variants.isEmpty() || plan == null) {
                 missing += scenario.id
                 continue
             }
-            for (variant in scenario.variants) {
+            for (variant in variants) {
                 val verdicts = mutableListOf<AuditDecision.Verdict>()
                 for (i in 1..plan.maxTrials) {
                     currentCoroutineContext().ensureActive()

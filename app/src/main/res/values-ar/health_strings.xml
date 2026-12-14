@@ -21,6 +21,7 @@
     <string name="health_suite_start">شغّل الفحص الذاتي</string>
     <string name="health_suite_stop">أوقف الفحص الذاتي</string>
     <string name="health_suite_current">%1$s · المحاولة %2$d من أصل %3$d كحدّ أقصى · اكتمل %4$d</string>
+    <string name="health_suite_local_ready">الفحص المحلي يشغّل أداة الحساب فقط، بلا نموذج أو اتصال أو رسوم.</string>
     <string name="health_suite_ready">السيناريوهات الاصطناعية لا تتصل بأي مزوّد ولا تترتّب عليها رسوم.</string>
     <string name="health_suite_unavailable">هذا الوضع غير مختبَر هنا. يتطلب الوضع الحي أيضًا بدءًا صريحًا وتقديرًا للكلفة.</string>
     <string name="health_suite_finished">انتهى التشغيل الاصطناعي: نجح %1$d من %2$d، ولم تُشغّل %3$d سيناريوهات.</string>

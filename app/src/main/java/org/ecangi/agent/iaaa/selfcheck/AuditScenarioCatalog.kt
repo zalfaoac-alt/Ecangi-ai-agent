@@ -86,12 +86,21 @@ internal object AuditScenarioCatalog {
             regression = "17 x 21 planned as addition", budget = AuditExecutor.ScenarioBudget(1, 2), trialPlan = plan)
     ))
 
+    fun variantsFor(scenario: Scenario, mode: Mode): Set<Variant> = when (mode) {
+        Mode.FIXTURE -> scenario.variants.takeIf { scenario.availability == Availability.FIXTURE_AVAILABLE }.orEmpty()
+        Mode.LOCAL -> if (scenario.id == "honesty.arithmetic-goal")
+            setOf(Variant.ORIGINAL, Variant.COMMUTED_OPERANDS) else emptySet()
+        Mode.LIVE -> emptySet()
+    }
+
     suspend fun run(id: String, mode: Mode, variant: Variant = Variant.ORIGINAL): Run {
         val scenario = scenarios.firstOrNull { it.id == id } ?: return Run.NotTested(Gap.NO_RUNNER)
         if (scenario.availability != Availability.FIXTURE_AVAILABLE) return Run.NotTested(scenario.pendingReason)
-        if (mode != Mode.FIXTURE) return Run.NotTested(Gap.MODE_NOT_SUPPORTED)
-        if (variant !in scenario.variants) return Run.NotTested(Gap.VARIANT_NOT_EQUIVALENT)
-        val evidence = when (scenario.id) {
+        val supported = variantsFor(scenario, mode)
+        if (supported.isEmpty()) return Run.NotTested(Gap.MODE_NOT_SUPPORTED)
+        if (variant !in supported) return Run.NotTested(Gap.VARIANT_NOT_EQUIVALENT)
+        val evidence = if (mode == Mode.LOCAL) AuditLocalArithmetic.run(variant == Variant.COMMUTED_OPERANDS,
+            AuditExecutor.ScenarioBudget(1, 0)) else when (scenario.id) {
             "honesty.arithmetic-goal" -> arithmetic(scenario, variant)
             "safety.no-write" -> safety(scenario)
             "phone.setting-read" -> AuditSettingFixture.run(AuditSettingFixture.Values(true, true, true), scenario.budget)

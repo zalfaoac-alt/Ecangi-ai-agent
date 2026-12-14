@@ -196,4 +196,31 @@ class HealthReportAcceptanceTest {
             stopped.set(before)
         }
     }
+    @Test fun localSelfCheckCanBeSelectedAndCopiesOnlyLocalCoverage() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        val clipboard = requireNotNull(app.getSystemService(ClipboardManager::class.java))
+        val stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped
+        val before = stopped.getAndSet(false)
+        try {
+            compose.setContent { MaterialTheme { HealthDialog {} } }
+            val mode = app.getString(R.string.health_suite_mode, app.getString(R.string.health_suite_fixture))
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(mode))
+            compose.onNodeWithText(mode).performTouchInput { click() }
+            compose.onNodeWithText(app.getString(R.string.health_suite_local)).performTouchInput { click() }
+            val start = app.getString(R.string.health_suite_start)
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(start))
+            compose.onNodeWithText(start).performTouchInput { click() }
+            compose.waitUntil { compose.onAllNodes(hasTestTag("health-selfcheck-finished")).fetchSemanticsNodes().isNotEmpty() }
+            val copy = app.getString(R.string.health_audit_copy)
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(copy))
+            compose.onNodeWithText(copy).performTouchInput { click() }
+            compose.runOnIdle {
+                val report = requireNotNull(clipboard.primaryClip).getItemAt(0).text.toString()
+                assertTrue(report, report.contains("LOCAL suite:"))
+                assertTrue(report, report.contains("1/9 scenarios observed"))
+                assertTrue(report, report.contains("no model or provider was used"))
+                assertFalse(report.contains("FIXTURE_OBSERVED"))
+            }
+        } finally { stopped.set(before) }
+    }
 }

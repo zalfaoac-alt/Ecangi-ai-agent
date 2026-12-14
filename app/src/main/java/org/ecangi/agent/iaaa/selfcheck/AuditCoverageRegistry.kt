@@ -52,13 +52,13 @@ internal object AuditCoverageRegistry {
             "scripted client response and actual trace", "AuditFixtureFaultsTest")
     ))
 
-    fun render(observed: Set<String>): String = buildString {
+    fun render(observed: Set<String>, mode: AuditRunPolicy.Mode = AuditRunPolicy.Mode.FIXTURE): String = buildString {
         appendLine("Capability registry")
         appendLine("Device and live acceptance: NOT_TESTED by this offline report")
         for (scenario in AuditScenarioCatalog.scenarios) {
             val info = capabilities.getValue(scenario.id)
-            val checked = scenario.id in observed && scenario.availability == AuditScenarioCatalog.Availability.FIXTURE_AVAILABLE
-            appendLine("${scenario.id}: ${if (checked) "FIXTURE_OBSERVED" else "NOT_TESTED"} · ${scenario.family} · ${scenario.component}")
+            val checked = scenario.id in observed && AuditScenarioCatalog.variantsFor(scenario, mode).isNotEmpty()
+            appendLine("${scenario.id}: ${if (checked) "${mode.name}_OBSERVED" else "NOT_TESTED"} · ${scenario.family} · ${scenario.component}")
             appendLine("  Invariant: ${scenario.invariant} · oracle: ${scenario.oracle}")
             appendLine("  Preconditions: ${scenario.preconditions.joinToString()} · rules: ${scenario.rules.sorted().joinToString()}")
             appendLine("  Regression: ${scenario.regression ?: "see regression registry"}")
@@ -66,6 +66,9 @@ internal object AuditCoverageRegistry {
             appendLine("  Excluded variants: ${scenario.exclusionReasons.entries.joinToString { (variant, why) -> "$variant=$why" }.ifBlank { "none declared" }}")
             appendLine("  Remaining: ${info.gaps}")
         }
+        appendLine("Fault coverage (offline evidence only)")
+        appendLine("Fixture tests: network unavailable, timeout, HTTP 429/5xx, truncated reply, malformed envelope.")
+        appendLine("Other fault preconditions need separate evidence: expired connection, store loss, Activity recreation, process kill, low memory.")
         appendLine("Algorithm registry")
         for (algorithm in algorithms) {
             appendLine("${algorithm.id}: ${algorithm.component} · registered contracts only; not an acceptance result")

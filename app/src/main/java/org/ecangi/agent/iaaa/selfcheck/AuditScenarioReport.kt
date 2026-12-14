@@ -14,7 +14,8 @@ internal object AuditScenarioReport {
         at: Instant,
         zone: ZoneId,
         end: AuditSuiteRunner.End = AuditSuiteRunner.End.COMPLETED,
-        measuredMeta: AuditMetaEvaluation.Summary? = null
+        measuredMeta: AuditMetaEvaluation.Summary? = null,
+        mode: AuditRunPolicy.Mode = AuditRunPolicy.Mode.FIXTURE
     ): AuditReport.Export {
         val byTurn = trials.groupBy { trial ->
             trial.evidence.trace.optString("turn_id").takeIf {
@@ -24,7 +25,7 @@ internal object AuditScenarioReport {
         val definitions = AuditScenarioCatalog.scenarios.associateBy { it.id }
         val observed = byTurn.filterKeys { it != null }.values.filter { it.size == 1 }
             .map { it.single() }.filter { trial ->
-                definitions[trial.scenario.id] === trial.scenario && trial.variant in trial.scenario.variants
+                definitions[trial.scenario.id] === trial.scenario && trial.variant in AuditScenarioCatalog.variantsFor(trial.scenario, mode)
             }
         val rejected = trials.size - observed.size
         val accepted = observed.groupBy { it.scenario.id }
@@ -32,13 +33,17 @@ internal object AuditScenarioReport {
         val out = AuditReport.render(findings, observed.flatMap { it.evidence.checks }, usage, at, zone,
             calibration = observed.flatMap { it.evidence.calibration })
         val meta = measuredMeta ?: AuditMetaEvaluation.seeded()
-        val summary = "FIXTURE suite: ${observed.count { it.verdict == Verdict.PASS }}/${observed.size} passed; " +
+        val summary = "${mode.name} suite: ${observed.count { it.verdict == Verdict.PASS }}/${observed.size} passed; " +
             "${accepted.size}/${definitions.size} scenarios observed; rejected_evidence=$rejected" +
             if (rejected > 0 || end != AuditSuiteRunner.End.COMPLETED || meta.state != AuditMetaEvaluation.State.COMPLETE)
                 " · INCOMPLETE AUDIT (${if (meta.state != AuditMetaEvaluation.State.COMPLETE) meta.state.name else end.name})" else ""
         val detail = buildString {
             appendLine(summary)
-            appendLine("Repeated fixtures measure only the declared inputs and transport, not real-device or provider reliability.")
+            appendLine(when (mode) {
+                AuditRunPolicy.Mode.LOCAL -> "LOCAL runs exact native arithmetic only; no model or provider was used."
+                AuditRunPolicy.Mode.FIXTURE -> "Repeated fixtures measure only the declared inputs and transport, not real-device or provider reliability."
+                AuditRunPolicy.Mode.LIVE -> "This runner did not start any live trials."
+            })
             for (scenario in AuditScenarioCatalog.scenarios) {
                 val executed = accepted[scenario.id].orEmpty()
                 if (executed.isEmpty()) {
@@ -60,7 +65,7 @@ internal object AuditScenarioReport {
             }
         }
         return AuditReport.Export(out.executive + summary + "\n",
-            out.technical + detail + AuditCoverageRegistry.render(accepted.keys) + meta.lines().joinToString("\n", postfix = "\n"))
+            out.technical + detail + AuditCoverageRegistry.render(accepted.keys, mode) + meta.lines().joinToString("\n", postfix = "\n"))
     }
 
     private fun decimal(value: Double?): String =
