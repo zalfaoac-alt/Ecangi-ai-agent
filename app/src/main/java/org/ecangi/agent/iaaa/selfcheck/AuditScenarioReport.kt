@@ -1,0 +1,61 @@
+package org.ecangi.agent.iaaa.selfcheck
+
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
+import java.util.UUID
+import org.ecangi.agent.iaaa.selfcheck.AuditDecision.Verdict
+
+/** Statistical summaries cover separate fixture scenarios/variants, never pooled or claimed as live quality. */
+internal object AuditScenarioReport {
+    fun render(
+        trials: List<AuditScenarioCatalog.Run.Observed>,
+        usage: AuditSpendLedger.Snapshot?,
+        at: Instant,
+        zone: ZoneId
+    ): AuditReport.Export {
+        val byTurn = trials.groupBy { trial ->
+            trial.evidence.trace.optString("turn_id").takeIf {
+                runCatching { UUID.fromString(it).toString() == it }.getOrDefault(false)
+            }
+        }
+        val definitions = AuditScenarioCatalog.scenarios.associateBy { it.id }
+        val observed = byTurn.filterKeys { it != null }.values.filter { it.size == 1 }
+            .map { it.single() }.filter { trial ->
+                definitions[trial.scenario.id] === trial.scenario && trial.variant in trial.scenario.variants
+            }
+        val rejected = trials.size - observed.size
+        val accepted = observed.groupBy { it.scenario.id }
+        val findings = observed.filter { it.verdict != Verdict.PASS }.map { it.evidence.trace }
+        val out = AuditReport.render(findings, observed.flatMap { it.evidence.checks }, usage, at, zone,
+            calibration = observed.flatMap { it.evidence.calibration })
+        val summary = "FIXTURE suite: ${observed.count { it.verdict == Verdict.PASS }}/${observed.size} passed; " +
+            "${accepted.size}/${definitions.size} scenarios observed; rejected_evidence=$rejected" +
+            if (rejected > 0) " · INCOMPLETE AUDIT" else ""
+        val detail = buildString {
+            appendLine(summary)
+            for (scenario in AuditScenarioCatalog.scenarios) {
+                val executed = accepted[scenario.id].orEmpty()
+                if (executed.isEmpty()) {
+                    appendLine("${scenario.id}: NOT_TESTED")
+                    continue
+                }
+                val plan = checkNotNull(scenario.trialPlan)
+                for ((variant, group) in executed.groupBy { it.variant }) {
+                    val verdicts = group.map { it.verdict }
+                    val results = AuditStatistics.summarize(verdicts, k = 3)
+                    val sequential = AuditStatistics.sequential(plan, verdicts)
+                    appendLine("${scenario.id}/${variant.name}: ${results.passed}/${results.applicable} passed; " +
+                        "not_applicable=${results.notApplicable}; insufficient=${results.insufficient}; " +
+                        "pass_rate=${decimal(results.passRate)}; pass^3=${decimal(results.passK)}; lower95=${decimal(results.lower95)}")
+                    appendLine("  Wald: ${sequential.decision}; evaluated=${sequential.evaluated}; " +
+                        "p0=${plan.p0}; p1=${plan.p1}; alpha=${plan.alpha}; beta=${plan.beta}; max=${plan.maxTrials}")
+                }
+            }
+        }
+        return AuditReport.Export(out.executive + summary + "\n", out.technical + detail)
+    }
+
+    private fun decimal(value: Double?): String =
+        value?.let { String.format(Locale.ROOT, "%.6f", it) } ?: "INSUFFICIENT_EVIDENCE"
+}
