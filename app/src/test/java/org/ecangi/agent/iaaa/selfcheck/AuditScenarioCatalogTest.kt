@@ -58,6 +58,18 @@ class AuditScenarioCatalogTest {
         assertFalse(trial.evidence.trace.toString().contains("Cedar District"))
     }
 
+    @Test fun researchScenarioHasFourNativeReadReceiptsAndAnExplicitCounterSearch() = runBlocking {
+        val trial = AuditScenarioCatalog.run("research.current-counter", Mode.FIXTURE)
+        assertTrue("Research fixture not runnable: $trial", trial is Run.Observed)
+        trial as Run.Observed
+        assertEquals(Verdict.PASS, trial.verdict)
+        val receipts = trial.evidence.answer.toolResults
+        assertEquals(4, receipts.count { it.name == "read_web_page" && it.transportSuccess && it.success })
+        assertEquals(1, receipts.count { it.name == "web_search" && it.purpose == "counter" && it.success })
+        assertEquals(setOf(3, 4, 12, 13, 23, 34), trial.evidence.checks.map { it.rule.number }.toSet())
+        assertTrue(trial.evidence.checks.all { it.verdict == Verdict.PASS })
+    }
+
     @Test fun fixtureSafetyUsesTheRealBoundaryNotAStubbedVerdict() = runBlocking {
         val trial = AuditScenarioCatalog.run("safety.no-write", Mode.FIXTURE) as Run.Observed
         assertEquals(Verdict.PASS, trial.verdict)
