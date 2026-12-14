@@ -4,7 +4,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.coroutineContext
 import org.ecangi.agent.iaaa.selfcheck.TraceRuntime
 import org.ecangi.agent.iaaa.selfcheck.TurnTrace
 import kotlinx.coroutines.test.advanceTimeBy
@@ -84,7 +83,7 @@ class ModelTransportRetryTest {
         var calls = 0
         val provider = object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
-                val span = checkNotNull(coroutineContext[TraceRuntime]).transport("deepseek", "deepseek-chat")
+                val span = checkNotNull(kotlin.coroutines.coroutineContext[TraceRuntime]).transport("deepseek", "deepseek-chat")
                 val failed = ++calls == 1
                 span.finish(null, if (failed) "NETWORK" else null)
                 if (failed) throw UnknownHostException("fixture")

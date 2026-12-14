@@ -50,6 +50,8 @@ internal object AuditScenarioReport {
                 AuditRunPolicy.Mode.FIXTURE -> "Repeated fixtures measure only the declared inputs and transport, not real-device or provider reliability."
                 AuditRunPolicy.Mode.LIVE -> "This runner did not start any live trials."
             })
+            if (mode == AuditRunPolicy.Mode.FIXTURE) appendLine(AuditFixtureConsistency.line(observed))
+            appendLine("Drift baseline: NOT_TESTED (no approved baseline supplied)")
             for (scenario in AuditScenarioCatalog.scenarios) {
                 val executed = accepted[scenario.id].orEmpty()
                 if (executed.isEmpty()) {
