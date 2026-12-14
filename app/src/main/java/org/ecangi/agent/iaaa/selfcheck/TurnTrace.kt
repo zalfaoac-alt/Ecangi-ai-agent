@@ -115,7 +115,8 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
             "DENIED_BY_OWNER", "APPROVAL_DENIED", "MODULE_DISABLED", "INVALID_ARGUMENT", "INVALID_ARGUMENT_JSON",
             "SEARCH_UNAVAILABLE", "INVALID_QUERY", "OUTCOME_UNKNOWN", "RECEIPT_INVALID", "CANCELLED",
             "BUDGET_REACHED", "HTTP_5XX", "OUTSIDE_EVIDENCE_SCOPE", "UNAVAILABLE", "EMPTY",
-            "CORRUPT_TRACE", "TRACE_UNREADABLE", "TRACE_HEADER_INVALID", "TRACE_SEQUENCE_INVALID", "TRACE_INCOMPLETE")
+            "CORRUPT_TRACE", "TRACE_UNREADABLE", "TRACE_HEADER_INVALID", "TRACE_SEQUENCE_INVALID", "TRACE_INCOMPLETE",
+            "FIXTURE_FILE_NOT_SELECTED", "FIXTURE_UNKNOWN_SOURCE")
         private val TOOLS = setOf("get_time", "arithmetic", "web_search", "read_web_page", "read_document", "read_saved_file",
             "selfcheck_read_fixture", "selfcheck_read_settings", "save_to_file", "create_document", "remember", "recall", "forget",
             "connect_dots", "think_deeply", "gmail_list", "gmail_open", "composio_search", "composio_connect", "composio_execute",

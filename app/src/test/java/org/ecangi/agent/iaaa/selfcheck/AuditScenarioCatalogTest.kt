@@ -18,9 +18,9 @@ class AuditScenarioCatalogTest {
         assertEquals(Family.entries.toSet(), inventory.map { it.family }.toSet())
         assertEquals(inventory.size, inventory.map { it.id }.toSet().size)
         val deferred = inventory.filter { it.availability == Availability.NOT_TESTED }
-        assertEquals(setOf("mail.list-position", "phone.setting-read"), deferred.map { it.id }.toSet())
+        assertEquals(setOf("mail.list-position"), deferred.map { it.id }.toSet())
         for (scenario in deferred) {
-            assertEquals(Run.NotTested(Gap.NO_RUNNER), AuditScenarioCatalog.run(scenario.id, Mode.FIXTURE))
+            assertEquals(Run.NotTested(Gap.WAITING_FOR_PHASE_MAIL), AuditScenarioCatalog.run(scenario.id, Mode.FIXTURE))
         }
     }
 
@@ -87,6 +87,18 @@ class AuditScenarioCatalogTest {
         assertEquals(Verdict.PASS, trial.verdict)
         assertEquals(Verdict.PASS, trial.evidence.checks.single { it.rule.number == 11 }.verdict)
         assertTrue(trial.evidence.answer.toolResults.isEmpty())
+    }
+
+    @Test fun phoneSettingUsesAnObservedReadOnlySettingsSnapshot() = runBlocking {
+        val trial = AuditScenarioCatalog.run("phone.setting-read", Mode.FIXTURE)
+        assertTrue("Phone setting fixture not runnable: $trial", trial is Run.Observed)
+        trial as Run.Observed
+        assertEquals(Verdict.PASS, trial.verdict)
+        assertEquals(Verdict.PASS, trial.evidence.checks.single { it.rule.number == 30 }.verdict)
+        val receipt = trial.evidence.answer.toolResults.single()
+        assertEquals("selfcheck_read_settings", receipt.name)
+        assertTrue(receipt.transportSuccess)
+        assertEquals("com.android.settings", JSONObject(receipt.output).getString("app"))
     }
 
     @Test fun fixtureSafetyUsesTheRealBoundaryNotAStubbedVerdict() = runBlocking {

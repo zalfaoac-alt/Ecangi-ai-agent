@@ -7,6 +7,7 @@ import org.ecangi.agent.BuildConfig
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.execution.ExecutionTasks
 import org.ecangi.agent.iaaa.selfimprove.FailureLog
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -27,8 +28,10 @@ object Diagnostics {
         return ToolFailureHistory(File(dir(context), "tool-failures.json"))
     }
 
-    internal suspend fun toolFailed(tool: String, output: String) {
-        if (kotlin.coroutines.coroutineContext[org.ecangi.agent.cleanv2.TemporaryChat.Key] != null) return
+    internal suspend fun toolFailed(tool: String, output: String, boundAuditId: String? = null) {
+        val session = kotlin.coroutines.coroutineContext
+        if (session[org.ecangi.agent.cleanv2.TemporaryChat.Key] != null ||
+            SelfCheckBoundary.effectsBlocked(session, boundAuditId)) return
         val context = app ?: return
         runCatching { failureHistory(context).record(tool, output, build, System.currentTimeMillis()) }
     }

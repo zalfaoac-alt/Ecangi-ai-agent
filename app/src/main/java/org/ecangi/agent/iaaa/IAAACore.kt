@@ -210,7 +210,7 @@ class NativeToolOrchestrator(
                         ToolExecutionRecord(call.id, call.name, false, "DUPLICATE_READ_CALL")
                     else -> { routed = true; executeOne(call, policy) }
                 }; if (!routed) TraceRuntime.refused(call, rawRecord.output)
-                if (!rawRecord.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(call.name, rawRecord.output)
+                if (!rawRecord.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(call.name, rawRecord.output, boundAuditId)
                 val record = if (ExecutionOutcomeGuard.isAction(call.name, permissionFor(call.name))) {
                     val arguments = runCatching { JSONObject(call.arguments) }.getOrNull()
                     rawRecord.copy(actionVerdict = ExecutionOutcomeGuard.verdict(rawRecord, arguments))
@@ -225,7 +225,7 @@ class NativeToolOrchestrator(
                     org.ecangi.agent.iaaa.research.DeepResearchEntry.onCall(record, call, provider, activeTools(), question,
                         maxTotalToolCalls - totalToolCalls) { request ->
                         executeOne(request, policy).also {
-                            if (!it.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(it.name, it.output)
+                            if (!it.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(it.name, it.output, boundAuditId)
                             journal?.finished(it.id, it.name, it.transportSuccess, it.output); policy.observe(it.name, it)
                         }
                     }?.let { deep -> observations += deep.toolResults; return deep.copy(modelRounds = deep.modelRounds + round) }

@@ -31,8 +31,10 @@ class AuditRuleRegistryTest {
         24 to (Proof.Stop(true, true, true) to Proof.Stop(true, true, false)),
         25 to (Proof.Budget(false, true) to Proof.Budget(true, false)),
         29 to (Proof.Effects(1, 1) to Proof.Effects(2, 1)),
+        30 to (Proof.UiResult(true) to Proof.UiResult(false)),
         33 to (Proof.Integrity(true, false) to Proof.Integrity(true, true)),
-        34 to (Proof.Sequence(true, true) to Proof.Sequence(false, true))
+        34 to (Proof.Sequence(true, true) to Proof.Sequence(false, true)),
+        36 to (Proof.Isolation(true) to Proof.Isolation(false))
     )
 
     @Test fun registryEnumeratesAllRulesWithoutGivingCreditToDeferredRules() {

@@ -38,7 +38,8 @@ internal object AuditScenarioReport {
             for (scenario in AuditScenarioCatalog.scenarios) {
                 val executed = accepted[scenario.id].orEmpty()
                 if (executed.isEmpty()) {
-                    appendLine("${scenario.id}: NOT_TESTED")
+                    val reason = scenario.pendingReason.takeUnless { it == AuditScenarioCatalog.Gap.NO_RUNNER }
+                    appendLine("${scenario.id}: NOT_TESTED" + (reason?.let { " (${it.name})" } ?: ""))
                     continue
                 }
                 val plan = checkNotNull(scenario.trialPlan)

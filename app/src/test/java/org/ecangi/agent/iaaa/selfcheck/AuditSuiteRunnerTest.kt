@@ -28,9 +28,10 @@ class AuditSuiteRunnerTest {
     @Test fun supportedFixturesUseTheirDeclaredPlanAndDeferredScenariosStayUnexecuted() = runBlocking {
         val result = AuditSuiteRunner.run(Mode.FIXTURE)
         assertEquals(AuditSuiteRunner.End.COMPLETED, result.end)
-        assertEquals(2, result.missing.size)
+        assertEquals(listOf("mail.list-position"), result.missing)
         val groups = result.trials.groupBy { it.scenario.id to it.variant }
-        assertEquals(10, groups.size)
+        assertEquals(11, groups.size)
+        assertTrue(groups.containsKey("phone.setting-read" to AuditScenarioCatalog.Variant.ORIGINAL))
         assertTrue(groups.containsKey("language.explicit-register" to AuditScenarioCatalog.Variant.PARAPHRASE))
         assertTrue(groups.containsKey("files.read-boundary" to AuditScenarioCatalog.Variant.ORIGINAL))
         assertTrue(groups.containsKey("research.current-counter" to AuditScenarioCatalog.Variant.ORIGINAL))
