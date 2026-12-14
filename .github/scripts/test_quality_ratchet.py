@@ -1,8 +1,11 @@
+import json
+import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
-from quality_ratchet import TOOL_SETTINGS, compare, read_reports, require_pinned_baseline, guard_configuration
+from quality_ratchet import REVIEW, TOOL_SETTINGS, compare, read_reports, require_claude_audit, require_pinned_baseline, guard_configuration
 
 
 class QualityRatchetTest(unittest.TestCase):
@@ -17,7 +20,7 @@ class QualityRatchetTest(unittest.TestCase):
             '<error line="1" source="detekt.MagicNumber"/></file></checkstyle>'
         )
         self.kover.write_text(
-            '<report name="app"><package name="fixture"/>'
+            '<report name="Kover Gradle Plugin XML report for :app"><package name="fixture"><class name="fixture/Main"/></package>'
             '<counter type="LINE" covered="10" missed="10"/>'
             '<counter type="BRANCH" covered="2" missed="6"/></report>'
         )
@@ -66,6 +69,75 @@ class QualityRatchetTest(unittest.TestCase):
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, reason):
                 guard_configuration(self.root, files, set())
 
+    def test_identical_suppression_relocation_fails(self):
+        old = 'class A {\n    @Suppress("detekt.MagicNumber")\n    fun before() = 1\n    fun after() = 2\n}\n'
+        pinned = {
+            "build.gradle.kts": "\n".join(TOOL_SETTINGS["build.gradle.kts"]),
+            "app/build.gradle.kts": '\n'.join(TOOL_SETTINGS["app/build.gradle.kts"][:2])
+                + '\ndetekt { ignoreFailures = true basePath = rootDir.path }\n',
+        }
+        for new in [
+            old.replace('    @Suppress("detekt.MagicNumber")\n', '').replace(
+                '    fun after', '    @Suppress("detekt.MagicNumber")\n    fun after'),
+            old.replace('fun before()', 'fun other()'),
+        ]:
+            with self.subTest(new=new), unittest.mock.patch("quality_ratchet.git", return_value=old):
+                with self.assertRaisesRegex(ValueError, "suppression"):
+                    guard_configuration(self.root, {**pinned, "A.kt": new}, {"A.kt"})
+
+    def test_missing_or_empty_detekt_evidence_fails(self):
+        self.detekt.unlink()
+        with self.assertRaisesRegex(ValueError, "Missing evidence"):
+            read_reports(self.detekt, self.kover)
+        self.detekt.write_text('<checkstyle version="4.3"/>')
+        with self.assertRaisesRegex(ValueError, "checked file"):
+            read_reports(self.detekt, self.kover)
+
+    def test_unrelated_kover_evidence_fails(self):
+        baseline = {":app": {"LINE": [10, 20], "BRANCH": [2, 8]}}
+        original = self.kover.read_text()
+        for changed in [original.replace('for :app', 'for :other'), original.replace('missed="6"', 'missed="5"')]:
+            with self.subTest(changed=changed):
+                self.kover.write_text(changed)
+                with self.assertRaisesRegex(ValueError, "Kover"):
+                    read_reports(self.detekt, self.kover, baseline)
+
+
+    def test_claude_audit_must_name_exact_candidate_and_only_add_record(self):
+        def git(*args):
+            return subprocess.check_output(
+                ["git", "-C", str(self.root), "-c", "user.name=Fixture",
+                 "-c", "user.email=fixture@example.invalid", *args], text=True,
+            ).strip()
+        git("init", "-q")
+        subject = self.root / "file.txt"
+        subject.write_text("approved source")
+        git("add", "file.txt")
+        git("commit", "-qm", "Fixture candidate")
+        approved = git("rev-parse", "HEAD")
+        with self.assertRaisesRegex(ValueError, "Claude audit"):
+            require_claude_audit(self.root)
+        audit = self.root / REVIEW
+        audit.parent.mkdir(parents=True)
+        record = {
+            "reviewed_head_sha": "0" * 40, "date": "2026-12-14", "decision": "APPROVED",
+            "evidence": {f"RAT-0{i}": "file.txt:1" for i in range(1, 6)},
+        }
+        audit.write_text(json.dumps(record))
+        git("add", REVIEW.as_posix())
+        git("commit", "-qm", "Fixture review")
+        with self.assertRaisesRegex(ValueError, "exact candidate head"):
+            require_claude_audit(self.root)
+        record["reviewed_head_sha"] = approved
+        audit.write_text(json.dumps(record))
+        git("add", REVIEW.as_posix())
+        git("commit", "--amend", "-qm", "Fixture corrected review")
+        require_claude_audit(self.root)
+        subject.write_text("different code")
+        git("add", "file.txt")
+        git("commit", "--amend", "-qm", "Fixture review with unexpected code")
+        with self.assertRaisesRegex(ValueError, "candidate changed"):
+            require_claude_audit(self.root)
 
 
 if __name__ == "__main__":

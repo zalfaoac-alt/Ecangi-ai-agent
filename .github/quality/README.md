@@ -18,11 +18,29 @@ acceptance decision, and a fresh candidate does not reset it.
 
 ## Changing the floor
 
-Do not update the baseline from CI or a candidate automatically. A revision
-requires Claude's explicit engineering review and a separate committed
-decision record with the reason, approved reference SHA and original evidence.
-Then update the baseline and its pinned digest as reviewed. Treat any change
-to the checker or CI configuration as part of that engineering review.
+Do not update the baseline from CI or a candidate automatically. The expected
+digest is in the separate reviewed file ratchet-baseline.sha256. Review the
+baseline, digest, checker, and Gradle enforcement and workflow together.
+Any baseline change also requires a separate committed engineering rationale
+with the original measurement, reason, and original evidence.
+
+Approval is recorded in .github/quality/claude-audit.json, **not** by a GitHub
+approval or CODEOWNERS. Claude and the owner share the GitHub account. Separate
+GitHub branch protection is an owner setting and is not represented here.
+
+1. Create the exact candidate code commit. Give Claude its full SHA and diff.
+2. After Claude explicitly approves that SHA, commit only claude-audit.json as
+   its child, with decision APPROVED, reviewed_head_sha, date (YYYY-MM-DD), and
+   evidence mapping RAT-01 through RAT-05 to file:line or file:start-end on the
+   approved code commit. The audit-only commit cannot name its own SHA.
+3. Missing approval, a different reviewed SHA, or any code change in the
+   audit-only commit fails CI before the build. A new change needs its own
+   review. This verifies record binding, not the account identity of an editor.
+
+Both Kover counters must use the reviewed :app denominators. Changes to the
+measured population need new engineering review. The Gradle init script
+checks resolved variant/report and instrumentation inputs after project
+configuration, including settings applied by other scripts.
 
 ## Existing Android failures (not passing)
 

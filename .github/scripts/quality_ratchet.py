@@ -1,4 +1,5 @@
 """Check original Detekt and Kover XML against the reviewed Eagle floor."""
+import datetime
 import hashlib
 import json
 import re
@@ -9,7 +10,8 @@ from collections import Counter
 from pathlib import Path
 
 BASELINE = Path(".github/quality/ratchet-baseline.json")
-BASELINE_SHA256 = "2428cbb3688a8e207075c7b176733dfd3bdee559de8f8e2cb8b4f918ebb9d839"
+BASELINE_PIN = BASELINE.with_suffix(".sha256")
+REVIEW = BASELINE.with_name("claude-audit.json")
 REFERENCE = "fc9f8786558e992f42368983c20d414a69e7bd2c"
 DETEKT = Path("app/build/reports/detekt/detekt.xml")
 KOVER = Path("app/build/reports/kover/reportDebug.xml")
@@ -24,10 +26,11 @@ TOOL_WORD = re.compile(r"detekt|kover|jacoco", re.I)
 SUPPRESS = re.compile(r'\bSuppress(?:Warnings)?\b|noinspection', re.I)
 
 
-def require_pinned_baseline(raw):
+def require_pinned_baseline(raw, pin=None):
     # Amend the pin only in an explicit engineering review by Claude; record the
     # approved reason in a separate committed file, not inside these measurements.
-    if hashlib.sha256(raw).hexdigest() != BASELINE_SHA256:
+    expected = (Path(__file__).resolve().parents[2] / BASELINE_PIN).read_text().strip() if pin is None else pin
+    if not re.fullmatch(r"[a-f0-9]{64}", expected) or hashlib.sha256(raw).hexdigest() != expected:
         raise ValueError("Baseline digest changed: explicit engineering review by Claude is required")
     data = json.loads(raw)
     if data["source_sha"] != REFERENCE or set(data["coverage"]) != {":app"}:
@@ -47,12 +50,18 @@ def xml(path, tag):
     return root
 
 
-def read_reports(detekt_path, coverage_path):
+def read_reports(detekt_path, coverage_path, reviewed_coverage=None, checked_sources=None):
     detekt = xml(detekt_path, "checkstyle")
+    files = detekt.findall("./file")
+    names = {(entry.get("name") or "").strip() for entry in files}
+    if not names or "" in names or (checked_sources is not None and not names <= checked_sources):
+        raise ValueError("Detekt evidence has no checked file")
     finding_sources = [entry.get("source", "") for entry in detekt.findall("./file/error")]
     if not all(re.fullmatch(r"detekt\.[\w.]+", source) for source in finding_sources):
         raise ValueError("Detekt evidence has an unidentified rule")
     coverage = xml(coverage_path, "report")
+    if coverage.get("name") != "Kover Gradle Plugin XML report for :app" or not coverage.findall("./package/class"):
+        raise ValueError("Kover evidence is not a report for :app")
     measured = {}
     for metric in ("LINE", "BRANCH"):
         rows = coverage.findall(f"./counter[@type='{metric}']")
@@ -64,6 +73,8 @@ def read_reports(detekt_path, coverage_path):
         covered, missed = map(int, raw)
         if covered + missed == 0:
             raise ValueError(f"Empty :app {metric} coverage denominator")
+        if reviewed_coverage is not None and covered + missed != reviewed_coverage[":app"][metric][1]:
+            raise ValueError(f"Kover :app {metric} denominator differs from the reviewed module")
         measured[metric] = [covered, covered + missed]
     return {"detekt": dict(sorted(Counter(finding_sources).items())), "coverage": {":app": measured}}
 
@@ -88,8 +99,70 @@ def git(root, *args):
     return subprocess.check_output(["git", "-C", str(root), *args], text=True)
 
 
+# Keep layout when masking comments/literals, so source positions remain exact.
+NON_CODE = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'
+                      r"'(?:\\.|[^'\\\n])*'|/\*[\s\S]*?\*/|//[^\n]*")
+DECL = re.compile(r'\b(?:class|interface|object|fun|val|var|record)\s+'
+                  r'(?:<[^>\n]+>\s*)?(?:[\w.$?<>]+\.)?([\w$]+)|[{}]')
+
+
+def suppression_sites(source):
+    masked = NON_CODE.sub(lambda m: re.sub(r'[^\n]', ' ', m.group()), source)
+    sites = Counter()
+    scope = []
+    pending = None
+    active = None
+    lines = source.splitlines()
+    masked_lines = masked.splitlines()
+    offsets = [0]
+    for line in source.splitlines(keepends=True):
+        offsets.append(offsets[-1] + len(line))
+    for index, (line, code) in enumerate(zip(lines, masked_lines)):
+        # A preceding-line annotation belongs to the declaration it annotates,
+        # not the declaration above it. Inline/parameter sites also record where
+        # they occur within a declaration or implementation.
+        match = SUPPRESS.search(code) or (SUPPRESS.search(line) if "noinspection" in line else None)
+        if match:
+            attached = active
+            if not code[:match.start()].strip() or code.lstrip().startswith("@"):
+                for following in masked_lines[index:index + 12]:
+                    candidate = DECL.search(following)
+                    if candidate and candidate.group(1):
+                        attached = candidate.group(0)
+                        break
+                    if candidate:
+                        break
+            annotation = line.strip()
+            after = offsets[index] + match.end()
+            arguments = re.match(r"\s*\(", masked[after:])
+            if arguments:
+                depth = 1
+                start = after + arguments.end()
+                for delimiter in re.finditer(r"[()]", masked[start:]):
+                    depth += 1 if delimiter.group() == "(" else -1
+                    if depth == 0:
+                        annotation += source[after:start + delimiter.end()]
+                        break
+            sites[(index + 1, match.start() + 1, tuple(scope), attached, annotation)] += 1
+        for token in DECL.finditer(code):
+            if token.group(1):
+                active = token.group(0)
+                if not active.startswith(("val ", "var ")):
+                    pending = active
+            elif token.group() == "{":
+                scope.append(pending)
+                pending = None
+            elif scope:
+                scope.pop()
+                pending = None
+                active = next((name for name in reversed(scope) if name), None)
+    return sites
+
+
 def guard_configuration(root, files, prior_paths):
     for path, content in files.items():
+        if path == ".github/scripts/quality-ratchet.init.gradle":
+            continue
         if re.search(r"(?:^|/)[^/]*(?:detekt|kover|jacoco)[^/]*\.(?:yaml|yml|xml|properties|toml)$", path, re.I):
             raise ValueError(f"Unapproved analysis configuration: {path}")
         if path.endswith((".gradle", ".gradle.kts", ".toml", ".properties")):
@@ -105,15 +178,40 @@ def guard_configuration(root, files, prior_paths):
                 raise ValueError(f"Measurement policy changed: {path}")
         if path.endswith((".kt", ".java", ".kts")) and SUPPRESS.search(content):
             old = git(root, "show", f"{REFERENCE}:{path}") if path in prior_paths else ""
-            # Allow the exact, pre-existing compiler annotations, not additions
-            # or altered values. Diff complete lines to catch relocated scope.
-            annotated = lambda source: Counter(line.strip() for line in source.splitlines()
-                                                if SUPPRESS.search(line))
-            if annotated(content) - annotated(old):
+            if suppression_sites(content) - suppression_sites(old):
                 raise ValueError(f"New or modified suppression: {path}")
     for path in TOOL_SETTINGS:
         if path not in files:
             raise ValueError(f"Missing pinned measurement configuration: {path}")
+
+
+
+def require_claude_audit(root):
+    """The reviewed source head is the parent of a single audit-only commit."""
+    head, *parents = git(root, "rev-list", "--parents", "-n", "1", "HEAD").split()
+    if len(parents) != 1:
+        raise ValueError("Claude audit requires a single reviewed parent")
+    approved = parents[0]
+    changed = git(root, "diff", "--name-only", approved, head).splitlines()
+    if changed != [REVIEW.as_posix()]:
+        raise ValueError("Missing committed Claude audit, or candidate changed after review")
+    if git(root, "ls-tree", head, "--", REVIEW.as_posix()).split()[:2] != ["100644", "blob"]:
+        raise ValueError("Missing committed Claude audit file")
+    record = json.loads(git(root, "show", f"{head}:{REVIEW.as_posix()}"))
+    if record.get("decision") != "APPROVED" or record.get("reviewed_head_sha") != approved:
+        raise ValueError("Claude audit decision does not approve the exact candidate head")
+    datetime.date.fromisoformat(record["date"])
+    evidence = record.get("evidence")
+    if not isinstance(evidence, dict) or evidence.keys() != {f"RAT-0{i}" for i in range(1, 6)}:
+        raise ValueError("Claude audit requires file:line evidence for RAT-01 through RAT-05")
+    for location in evidence.values():
+        match = re.fullmatch(r"([.\w/\-]+):([1-9][0-9]*)(?:-([1-9][0-9]*))?", location)
+        if not match or ".." in Path(match.group(1)).parts:
+            raise ValueError("Invalid Claude audit file:line evidence")
+        path, first, last = match.groups()
+        source = git(root, "show", f"{approved}:{path}")
+        if not int(first) <= int(last or first) <= len(source.splitlines()):
+            raise ValueError("Claude audit evidence is out of range")
 
 
 def reference_paths(root):
@@ -122,6 +220,7 @@ def reference_paths(root):
 
 def check():
     root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
+    require_claude_audit(root)
     files = {}
     for path in git(root, "ls-files", "-z").split("\0"):
         if path.endswith((".kt", ".java", ".kts", ".gradle", ".toml", ".properties", ".yaml", ".yml", ".xml")):
@@ -129,11 +228,12 @@ def check():
     baseline = root / BASELINE
     if not baseline.is_file():
         raise ValueError(f"Missing reviewed baseline: {BASELINE}")
-    before = require_pinned_baseline(baseline.read_bytes())
+    before = require_pinned_baseline(baseline.read_bytes(), (root / BASELINE_PIN).read_text().strip())
     if set(re.findall(r'include\(\s*"(:[^"]+)"\s*\)', files["settings.gradle.kts"])) != {":app"}:
         raise ValueError("Coverage module set changed: review and measure every module")
     guard_configuration(root, files, reference_paths(root))
-    after = read_reports(root / DETEKT, root / KOVER)
+    sources = {path for path in files if path.startswith("app/src/") and path.endswith((".kt", ".kts"))}
+    after = read_reports(root / DETEKT, root / KOVER, before["coverage"], sources)
     for module, metrics in after["coverage"].items():
         print(module, ", ".join(f"{metric} {100 * c / t:.6f}% ({c}/{t})"
                                 for metric, (c, t) in metrics.items()))
@@ -146,6 +246,11 @@ def check():
 
 if __name__ == "__main__":
     try:
-        check()
-    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        if sys.argv[1:] == ["--review-only"]:
+            require_claude_audit(Path(git(Path.cwd(), "rev-parse", "--show-toplevel").strip()))
+        elif sys.argv[1:]:
+            raise ValueError("Unknown quality ratchet command")
+        else:
+            check()
+    except (ValueError, OSError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         sys.exit(f"Quality ratchet failed: {error}")

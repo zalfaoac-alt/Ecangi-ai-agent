@@ -26,15 +26,18 @@ jobs:
           gradle-version: '8.9'
       - name: Set Android SDK path
         run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Require Claude audit of the exact code head
+        run: python3 .github/scripts/quality_ratchet.py --review-only
       - name: Unit tests, coverage and static-analysis evidence
         run: |
           rm -f app/build/reports/detekt/detekt.xml app/build/reports/kover/reportDebug.xml
-          gradle --no-daemon :app:testDebugUnitTest :app:koverXmlReportDebug :app:detekt --stacktrace
+          gradle --no-daemon --init-script .github/scripts/quality-ratchet.init.gradle :app:testDebugUnitTest :app:koverXmlReportDebug :app:detekt --stacktrace
       - name: Require complete JUnit evidence
         run: python3 .github/scripts/check_junit_evidence.py unit app/build/test-results/testDebugUnitTest
       - name: Enforce quality ratchet
         run: |
-          python3 .github/scripts/test_quality_ratchet.py
+          python3 -B .github/scripts/test_quality_ratchet.py
+          python3 -B .github/scripts/test_kover_configuration.py
           python3 .github/scripts/quality_ratchet.py
       - name: Upload original quality evidence
         if: always()
@@ -46,6 +49,8 @@ jobs:
             app/build/reports/detekt/detekt.xml
             app/build/reports/kover/reportDebug.xml
             .github/quality/ratchet-baseline.json
+            .github/quality/ratchet-baseline.sha256
+            .github/quality/claude-audit.json
       - name: Android Lint (required)
         run: gradle --no-daemon :app:lintDebug
       - name: Upload Lint report

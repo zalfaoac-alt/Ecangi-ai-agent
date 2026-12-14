@@ -1,0 +1,52 @@
+// Effective inputs of the pinned Kover 0.9.11 plugin, not Groovy/Kotlin source text.
+def reject = { evidence ->
+    throw new GradleException("Kover coverage policy changed: " + evidence)
+}
+
+// A missing getter or provider is a build error, never an empty filter.
+def effective = { bean, String name ->
+    def method = bean.class.methods.find {
+        !it.bridge && it.parameterCount == 0 && (it.name == name || it.name.startsWith(name + '$'))
+    }
+    if (method == null) reject("missing effective input " + name)
+    method.invoke(bean)
+}
+def validateSources = { sources, String variant ->
+    if (sources.excludeJava.get() || sources.excludedSourceSets.get() || sources.includedSourceSets.get()) {
+        reject(variant + " source report restrictions")
+    }
+}
+def validateReport = { Task task ->
+    def filter = task.filters.get()
+    // ReportFilters.isEmpty in 0.9.11 does not inspect project restrictions.
+    for (name in ['includesClasses', 'includesAnnotations', 'includeInheritedFrom', 'includeProjects',
+                  'excludesClasses', 'excludesAnnotations', 'excludeInheritedFrom', 'excludeProjects']) {
+        if (filter[name]) reject(task.path + " " + name)
+    }
+    if (task.additionalBinaryReports.get()) reject(task.path + " additional binary reports")
+    if (!task.enabled) reject(task.path + " disabled")
+}
+
+gradle.taskGraph.whenReady {
+    def app = gradle.rootProject.findProject(':app')
+    if (app == null) reject('missing :app')
+    def extension = app.extensions.getByName('kover')
+    def projectConfig = extension.currentProject
+    def instrumentation = projectConfig.instrumentation
+    if (instrumentation.disabledForAll.get() || instrumentation.disabledForTestTasks.get() ||
+            instrumentation.includedClasses.get() || instrumentation.excludedClasses.get()) {
+        reject(':app instrumentation restrictions')
+    }
+    validateSources(projectConfig.sources, ':app')
+    for (getter in ['getProvidedVariants', 'getCustomVariants']) {
+        effective(projectConfig, getter).each { name, variant -> validateSources(variant.sources, ':app:' + name) }
+    }
+    def xmlTasks = app.tasks.names.findAll { it.startsWith('koverXmlReport') }
+    if (!xmlTasks) reject('missing configured XML report tasks')
+    xmlTasks.each { name ->
+        def task = app.tasks.named(name).get()
+        validateReport(task)
+        task.doFirst { validateReport(task) }
+    }
+    gradle.rootProject.logger.lifecycle('Kover effective configuration: no report filters or exclusions')
+}
