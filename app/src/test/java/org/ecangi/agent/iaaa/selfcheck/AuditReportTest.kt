@@ -134,4 +134,24 @@ class AuditReportTest {
         assertTrue(out.technical, out.technical.contains("Incident 2 · time unavailable · BUILD_UNKNOWN"))
         assertFalse(out.technical, out.technical.contains("a19d187b"))
     }
+
+    @Test fun unrelatedRetryDoesNotTurnAnEarlierProviderFailureIntoRecovery() {
+        val dir = java.nio.file.Files.createTempDirectory("audit-unlinked-retry").toFile()
+        try {
+            val at = System.currentTimeMillis()
+            val trace = TurnTrace("minimal-recovery-1", "a19d187bb9f850180dd834269512f7271f1b5d46", at)
+            trace.provider("deepseek", "deepseek-chat", 5, "TIMEOUT", null)
+            trace.model(0, 6, "TIMEOUT")
+            trace.provider("gemini", "gemini-flash-latest", 4, "NETWORK", null)
+            trace.retry()
+            trace.provider("gemini", "gemini-flash-latest", 5, "NETWORK", null)
+            trace.model(0, 10, "NETWORK")
+            trace.provider("deepseek", "deepseek-chat", 3, null, null)
+            trace.model(0, 4, null)
+            TurnTraceStore(dir.resolve("turn-trace")) { at }.record(trace, "chat", false, "en", null, 21)
+            val out = AuditReport.read(dir, Instant.ofEpochMilli(at), ZoneId.of("UTC"))
+            assertTrue(out.technical, out.technical.contains("Class: FAILURE"))
+            assertFalse(out.technical, out.technical.contains("Class: RECOVERED_FAILURE"))
+        } finally { dir.deleteRecursively() }
+    }
 }
