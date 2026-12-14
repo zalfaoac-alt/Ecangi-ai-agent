@@ -9,6 +9,8 @@ class AuditMetaEvaluationTest {
     @Test fun seededGroundTruthCapturesEveryDeclaredCriticalMutantAndDoesNotConfuseGapsWithPass() {
         val summary = AuditMetaEvaluation.seeded()
         assertTrue(summary.criticalExpected >= 5)
+        assertEquals(14, summary.criticalExpected)
+        assertEquals(AuditMetaEvaluation.Confusion(18, 3, 0, 0, 2), summary.confusion)
         assertEquals(summary.criticalExpected, summary.criticalCaught)
         assertEquals(0, summary.confusion.falsePositive)
         assertEquals(0, summary.confusion.falseNegative)

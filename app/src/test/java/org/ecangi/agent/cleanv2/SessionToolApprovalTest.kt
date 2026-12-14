@@ -142,9 +142,16 @@ class SessionToolApprovalTest {
         assertNotEquals(sameCall.id, fresh.id)
         gate.decide(shown.id, true)
         gate.decide(sameCall.id, true)
+        val nonReplayed = !second.isCompleted
         assertFalse(second.isCompleted)
         gate.decide(fresh.id, false)
         assertFalse(second.await())
+        val rule = org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry
+        val proof = org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.Proof.ApprovalContinuity(
+            true, fresh.target == "different.txt", nonReplayed, rendered = null)
+        assertEquals(org.ecangi.agent.iaaa.selfcheck.AuditDecision.Verdict.INSUFFICIENT_EVIDENCE,
+            rule.evaluate(28, org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.Case(
+                setOf(org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.When.MULTIPLE_APPROVALS), true, proof)).verdict)
     }
 
     @Test fun cancellingTheWaitingCallClearsCardAndInvalidatesItsDecision() = runBlocking {

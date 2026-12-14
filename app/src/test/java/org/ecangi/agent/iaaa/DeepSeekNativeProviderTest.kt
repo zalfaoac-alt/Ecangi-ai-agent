@@ -170,6 +170,14 @@ class DeepSeekNativeProviderTest {
         }
         assertEquals("fast answer", turn.content)
         assertEquals("disabled", seen.last().getJSONObject("thinking").getString("type"))
+        val registry = org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry
+        for (advertisesDeep in listOf(false, true)) {
+            val proof = org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.Proof.ResearchLevel(state.achieved, advertisesDeep)
+            val verdict = registry.evaluate(31, org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.Case(
+                setOf(org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.When.RESEARCH), true, proof)).verdict
+            assertEquals(if (advertisesDeep) org.ecangi.agent.iaaa.selfcheck.AuditDecision.Verdict.FAIL
+                else org.ecangi.agent.iaaa.selfcheck.AuditDecision.Verdict.PASS, verdict)
+        }
     }
     @Test fun auditDoesNotReachAnUnmeteredModelTransport() = runBlocking {
         var requests = 0

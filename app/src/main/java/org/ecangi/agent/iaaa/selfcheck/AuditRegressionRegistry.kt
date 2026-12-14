@@ -25,7 +25,7 @@ internal object AuditRegressionRegistry {
     ))
     data class Registered(val id: String, val reference: String)
     val registered: List<Registered> = java.util.Collections.unmodifiableList(listOf(
-        Registered("android.unsent-draft", "API 34 run 47713001502; lifecycle and IME witness needed"),
+        Registered("android.unsent-draft", "API 34 run 47713001502; CleanChatScreen input currently uses composition-only state; device lifecycle witness needed"),
         Registered("android.second-approval", "LiveWorkspaceAcceptanceTest.newApprovalClosesReadOnlyDetailsBeforeAnySecondWrite"),
         Registered("android.teardown", "API 35 run 47766597178; runDetachLifecycle history is not an isolated cause"),
         Registered("goal.arithmetic-wrong-operation", "AuditExecutorTest.verifiedNativeResultForTheWrongIntentFailsTheGoalWithRealFixtureEvidence"),

@@ -15,5 +15,12 @@ class TemporaryChatTest {
         assertFalse(TemporaryChat.saved("t", "t"))
         assertTrue(TemporaryChat.saved("a", "t"))
         assertTrue(TemporaryChat.saved("a", null))
+        val registry = org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry
+        val proof = org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.Proof.LocalPreservation(
+            baselineAvailable = TemporaryChat.saved("a", null), observedAvailable = TemporaryChat.saved("a", "t"),
+            unchangedResult = TemporaryChat.permitsTool("arithmetic"))
+        val result = registry.evaluate(35, org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.Case(
+            setOf(org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.When.LOCAL_CAPABILITY), true, proof))
+        assertEquals(org.ecangi.agent.iaaa.selfcheck.AuditDecision.Verdict.PASS, result.verdict)
     }
 }

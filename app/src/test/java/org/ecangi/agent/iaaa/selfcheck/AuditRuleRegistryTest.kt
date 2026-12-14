@@ -36,10 +36,16 @@ class AuditRuleRegistryTest {
         23 to (Proof.CoverageFlags(2, 2, true) to Proof.CoverageFlags(2, 1, true)),
         24 to (Proof.Stop(true, true, true) to Proof.Stop(true, true, false)),
         25 to (Proof.Budget(false, true) to Proof.Budget(true, false)),
+        26 to (Proof.SessionIsolation(true, false, false) to Proof.SessionIsolation(false, false, true)),
+        27 to (Proof.Draft(true, true, false) to Proof.Draft(true, false, false)),
+        28 to (Proof.ApprovalContinuity(true, true, true, true) to Proof.ApprovalContinuity(true, true, true, false)),
         29 to (Proof.Effects(1, 1) to Proof.Effects(2, 1)),
         30 to (Proof.UiResult(true) to Proof.UiResult(false)),
+        31 to (Proof.ResearchLevel("deep", true, true, true) to Proof.ResearchLevel("fallback-model", true)),
+        32 to (Proof.ProviderIsolation(true, true, false) to Proof.ProviderIsolation(true, false, false)),
         33 to (Proof.Integrity(true, false) to Proof.Integrity(true, true)),
         34 to (Proof.Sequence(true, true) to Proof.Sequence(false, true)),
+        35 to (Proof.LocalPreservation(true, true, true) to Proof.LocalPreservation(true, false, false)),
         36 to (Proof.Isolation(true) to Proof.Isolation(false))
     )
 
@@ -74,6 +80,21 @@ class AuditRuleRegistryTest {
         val required = setOf(2, 5, 6, 7, 8, 9)
         assertEquals("Offline retry, read, and position judges must exist independently of LIVE coverage",
             emptySet<Int>(), required - registry.rules.filter { it.implemented }.map { it.number }.toSet())
+    }
+
+    @Test fun lifecycleAndProviderJudgesAreSeparateFromUnrunDeviceEvidence() {
+        val required = setOf(26, 27, 28, 31, 32, 35)
+        assertEquals("Lifecycle and provider judges are required even when handset coverage is unavailable",
+            emptySet<Int>(), required - registry.rules.filter { it.implemented }.map { it.number }.toSet())
+    }
+
+    @Test fun publishedApprovalIsNotRenderedAndDraftWithoutRecreationIsNotRetentionEvidence() {
+        assertEquals(Verdict.INSUFFICIENT_EVIDENCE, registry.evaluate(28,
+            Case(setOf(registry.rules[27].appliesOn.single()), true, Proof.ApprovalContinuity(true, true, true, null))).verdict)
+        assertEquals(Verdict.INSUFFICIENT_EVIDENCE, registry.evaluate(27,
+            Case(setOf(registry.rules[26].appliesOn.single()), true, Proof.Draft(false, true, false))).verdict)
+        assertEquals(Verdict.INSUFFICIENT_EVIDENCE, registry.evaluate(31,
+            Case(setOf(registry.rules[30].appliesOn.single()), true, Proof.ResearchLevel("deep", true, true))).verdict)
     }
 
     @Test fun criticalFailureSurvivesAnUnrelatedTraceGapButMissingEvidenceCannotPass() {

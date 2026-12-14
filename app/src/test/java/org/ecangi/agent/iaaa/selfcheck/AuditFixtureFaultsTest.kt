@@ -44,6 +44,12 @@ class AuditFixtureFaultsTest {
         assertEquals(4, offline.trace.getJSONArray("spans").length())
         assertTrue(requireNotNull(offline.answer).toolResults.isEmpty())
         assertEquals(10_000L, testScheduler.currentTime)
+        val local = AuditScenarioCatalog.run("phone.current-time", Mode.FIXTURE) as AuditScenarioCatalog.Run.Observed
+        val proof = AuditRuleRegistry.Proof.ProviderIsolation(
+            offline.trace.getJSONArray("spans").getJSONObject(0).getString("error.type") == "NETWORK",
+            local.evidence.answer.toolResults.single().success, externalAvailabilityClaimed = false)
+        assertEquals(AuditDecision.Verdict.PASS, AuditRuleRegistry.evaluate(32, AuditRuleRegistry.Case(
+            setOf(AuditRuleRegistry.When.PROVIDER_FAILURE), true, proof)).verdict)
         val recovered = requireNotNull(AuditExecutor.faultFixture(Mode.FIXTURE,
             listOf(Step.Inject(Kind.SERVER), Step.Reply(ModelTurn("Recovered."))))).runFaultEvidence("server fixture")
         assertEquals("Recovered.", recovered.answer?.text)

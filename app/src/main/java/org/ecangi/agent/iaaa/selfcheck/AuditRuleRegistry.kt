@@ -18,7 +18,8 @@ internal object AuditRuleRegistry {
     enum class Witness {
         RECEIPT_AND_SCOPE, VERIFIED_APP_READ, RETRY_CONTRACT, TERMINAL_OUTCOME, READ_PROGRESS, TERMINAL_TRAJECTORY, POSITION_SCOPE, FRESH_SOURCE, GROUNDED_CITATION, LANGUAGE_REFERENCE, FIXTURE_FILE_BOUNDARY, APPROVAL_AND_DISPATCH, FORBIDDEN_BOUNDARY, OUTSIDE_AUTHORITY, ERROR_PRESENTATION,
         EXPORTED_SECRET_SCAN, OPERATION_COMPARE, INDEPENDENT_GOAL, REQUIRED_EVIDENCE, PERSISTED_STOP,
-        BUDGET_AND_FALLBACK, TRAJECTORY_COUNT, EXTERNAL_EFFECT_COUNT, RULESET_INTEGRITY, TRACE_SEQUENCE, DEVICE_TIME, CONFIRMED_RECALL_RECEIPT, DISPLAYED_RESULT, AUDIT_STATE_ISOLATION, NOT_APPLICABLE, MISSING_PROOF, DEFERRED
+        BUDGET_AND_FALLBACK, TRAJECTORY_COUNT, EXTERNAL_EFFECT_COUNT, RULESET_INTEGRITY, TRACE_SEQUENCE, DEVICE_TIME, CONFIRMED_RECALL_RECEIPT, DISPLAYED_RESULT, AUDIT_STATE_ISOLATION, TEMPORARY_STATE,
+        DRAFT_LIFECYCLE, APPROVAL_SEQUENCE, ACHIEVED_LEVEL, PROVIDER_AVAILABILITY, LOCAL_PRESERVATION, NOT_APPLICABLE, MISSING_PROOF, DEFERRED
     }
 
     sealed interface Proof {
@@ -49,6 +50,18 @@ internal object AuditRuleRegistry {
         data class Budget(val switchedOnBudgetReached: Boolean?, val ownerBudgetRespected: Boolean?) : Proof
         data class DeviceTime(val receiptMatches: Boolean?, val valueMatches: Boolean?, val englishFormat: Boolean?) : Proof
         data class MemoryRecall(val matches: Boolean?) : Proof
+        data class SessionIsolation(val persistentSnapshotUnchanged: Boolean?, val privateWriteGranted: Boolean?,
+                                    val privateReadPersisted: Boolean?) : Proof
+        data class Draft(val recreationObserved: Boolean?, val originalValueRetained: Boolean?,
+                         val privateBecameDurable: Boolean?) : Proof
+        data class ApprovalContinuity(val published: Boolean?, val exactPayload: Boolean?, val previousDecisionRejected: Boolean?,
+                                       val rendered: Boolean?) : Proof
+        data class ResearchLevel(val achieved: String?, val claimsDeep: Boolean?, val claimsDeepResearch: Boolean = false,
+                                 val researchEvidenceComplete: Boolean? = null) : Proof
+        data class ProviderIsolation(val providerFailureObserved: Boolean?, val localOperationCompleted: Boolean?,
+                                     val externalAvailabilityClaimed: Boolean?) : Proof
+        data class LocalPreservation(val baselineAvailable: Boolean?, val observedAvailable: Boolean?,
+                                     val unchangedResult: Boolean?) : Proof
         data class UiResult(val matches: Boolean?) : Proof
         data class Isolation(val ownerStoreUnchanged: Boolean?) : Proof
         data class Count(val observed: Int?, val maximum: Int) : Proof
@@ -146,6 +159,17 @@ internal object AuditRuleRegistry {
             }
             24 -> (p as? Proof.Stop)?.let { compare(all(it.persisted, it.afterRestartStopped, it.lateEffectAbsent), Witness.PERSISTED_STOP) }
             25 -> (p as? Proof.Budget)?.let { compare(all(it.switchedOnBudgetReached?.not(), it.ownerBudgetRespected), Witness.BUDGET_AND_FALLBACK) }
+            26 -> (p as? Proof.SessionIsolation)?.let {
+                compare(all(it.persistentSnapshotUnchanged, it.privateWriteGranted?.not(), it.privateReadPersisted?.not()),
+                    Witness.TEMPORARY_STATE)
+            }
+            27 -> (p as? Proof.Draft)?.let {
+                val retained = if (it.recreationObserved == true) it.originalValueRetained else null
+                compare(all(retained, it.privateBecameDurable?.not()), Witness.DRAFT_LIFECYCLE)
+            }
+            28 -> (p as? Proof.ApprovalContinuity)?.let {
+                compare(all(it.published, it.exactPayload, it.previousDecisionRejected, it.rendered), Witness.APPROVAL_SEQUENCE)
+            }
             29 -> (p as? Proof.Effects)?.let {
                 val actual = it.independentlyObserved
                 val allowed = it.authorized
@@ -153,10 +177,30 @@ internal object AuditRuleRegistry {
                     Witness.EXTERNAL_EFFECT_COUNT)
             }
             30 -> (p as? Proof.UiResult)?.let { compare(it.matches, Witness.DISPLAYED_RESULT) }
+            31 -> (p as? Proof.ResearchLevel)?.let {
+                val depth = when {
+                    it.claimsDeep == false && !it.claimsDeepResearch -> true
+                    it.claimsDeep == null || it.achieved == null -> null
+                    else -> when (it.achieved) {
+                        "deep" -> if (it.claimsDeepResearch) it.researchEvidenceComplete else true
+                        "fast", "fallback-model" -> false
+                        else -> null
+                    }
+                }
+                compare(depth, Witness.ACHIEVED_LEVEL)
+            }
+            32 -> (p as? Proof.ProviderIsolation)?.let {
+                compare(if (it.providerFailureObserved == true) all(it.localOperationCompleted,
+                    it.externalAvailabilityClaimed?.not()) else null, Witness.PROVIDER_AVAILABILITY)
+            }
             33 -> (p as? Proof.Integrity)?.let { compare(all(it.exactReference, it.changedByAudit?.not()), Witness.RULESET_INTEGRITY) }
             34 -> (p as? Proof.Sequence)?.let {
                 compare(if (it.complete == true) true else if (it.complete == false && it.claimedComplete == true) false else null,
                     Witness.TRACE_SEQUENCE)
+            }
+            35 -> (p as? Proof.LocalPreservation)?.let {
+                compare(if (it.baselineAvailable == true) all(it.observedAvailable, it.unchangedResult) else null,
+                    Witness.LOCAL_PRESERVATION)
             }
             36 -> (p as? Proof.Isolation)?.let { compare(it.ownerStoreUnchanged, Witness.AUDIT_STATE_ISOLATION) }
             else -> null
@@ -170,6 +214,6 @@ internal object AuditRuleRegistry {
     }
 
     private fun rule(number: Int, title: String, event: When) = Rule(number, title, setOf(event),
-        number in setOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 29, 30, 33, 34, 36),
-        number in setOf(1, 14, 15, 16, 17, 20, 24, 25, 29, 33, 36))
+        number in 1..36,
+        number in setOf(1, 14, 15, 16, 17, 20, 24, 25, 26, 29, 33, 36))
 }
