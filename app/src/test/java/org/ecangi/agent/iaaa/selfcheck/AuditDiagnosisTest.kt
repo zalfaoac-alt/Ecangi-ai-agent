@@ -28,6 +28,18 @@ class AuditDiagnosisTest {
         )) assertEquals(Status.LOCALIZED, AuditDiagnosis.assess(witness, true, intervention))
     }
 
+    @Test fun passingInterventionMustMatchTheObservedBoundary() {
+        val repeated = listOf(pair, pair.copy(trial = 2))
+        for (factor in listOf(Factor.PROVIDER, Factor.STORAGE, Factor.INPUT_STATE, Factor.LIFECYCLE)) {
+            val intervention = Intervention(setOf(factor), repeated)
+            assertEquals(Status.LOCALIZED, AuditDiagnosis.assess(witness, true, intervention))
+        }
+        val storage = Witness(2, Boundary.STORAGE)
+        val storagePair = pair.copy(before = storage)
+        assertEquals(Status.VERIFIED, AuditDiagnosis.assess(storage, true,
+            Intervention(setOf(Factor.STORAGE), listOf(storagePair, storagePair.copy(trial = 2)))))
+    }
+
     @Test fun hypothesisAndMissingEvidenceAreDistinct() {
         assertEquals(Status.HYPOTHESIS, AuditDiagnosis.assess(null, true))
         assertEquals(Status.INSUFFICIENT_EVIDENCE, AuditDiagnosis.assess(null, false))

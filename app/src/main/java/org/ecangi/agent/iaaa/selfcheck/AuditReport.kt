@@ -57,8 +57,10 @@ internal object AuditReport {
             val identity = reportIdentity?.let { "${it.first} · commit ${it.second}" } ?: BUILD_UNKNOWN
             appendLine("App $identity · ruleset ${AuditRuleRegistry.VERSION}")
             appendLine("Build evidence gaps: ${headerGaps + incidentGaps} (report header: $headerGaps; incidents: $incidentGaps)")
-            appendLine("$state · incidents: ${rows.size}")
-            if (weeklyKinds != null) {
+            if (weeklyKinds == null) appendLine("$state · incidents: ${rows.size}")
+            else {
+                appendLine("$state · qualifying turns: ${rows.size}")
+                appendLine("Weekly incidents: ${weeklyKinds.count { it != WeeklyKind.OWNER_CORRECTION }} (excludes correction-only turns)")
                 appendLine("This week · ${rows.size} qualifying turns (retained traces only)")
                 for (kind in WeeklyKind.entries) appendLine("${kind.name}: ${weeklyKinds.count { it == kind }}")
                 appendLine("EVALUATOR_FAILURE: NOT_TESTED · DRIFT: NOT_TESTED")
@@ -78,6 +80,7 @@ internal object AuditReport {
             append(executive)
             AuditCapabilityReport.lines(calibration, true).forEach { appendLine(it) }
             AuditRegressionRegistry.lines(stopObservations).forEach { appendLine(it) }
+            if (weeklyKinds != null) appendLine("Weekly R34: trace_complete flag only; no sequence replay was executed.")
             appendLine("Rules and evidence")
             val byRule = checks.groupBy { it.rule.number }
             for (rule in AuditRuleRegistry.rules) {
@@ -91,11 +94,15 @@ internal object AuditReport {
                         "${it.verdict?.name ?: "NOT_TESTED"} (${it.witness.name}$count)"
                     })
             }
+            var incidentNumber = 0
+            var correctionNumber = 0
             rows.forEachIndexed { index, row ->
                 val time = (row.opt("when.utc.ms") as? Number)?.toLong()?.let(Instant::ofEpochMilli)?.let(formatter::format) ?: "time unavailable"
                 val complete = row.opt("trace_complete") == true
                 val identity = incidentIdentities[index]?.let { "${it.first}@${it.second}" } ?: BUILD_UNKNOWN
-                appendLine("Incident ${index + 1} · $time · $identity")
+                val label = if (weeklyKinds?.get(index) == WeeklyKind.OWNER_CORRECTION)
+                    "Owner correction ${++correctionNumber}" else "Incident ${++incidentNumber}"
+                appendLine("$label · $time · $identity")
                 if (weeklyKinds != null) {
                     appendLine("  Class: ${weeklyKinds[index].name}")
                     if (row.opt("corrected") == true && weeklyKinds[index] != WeeklyKind.OWNER_CORRECTION)
@@ -114,7 +121,7 @@ internal object AuditReport {
                     appendLine("  replay_type: FIXTURE (observed)")
                 } else {
                     val replay = if (weeklyKinds == null || checks.getOrNull(index)?.rule?.number != 34) "NOT_TESTED"
-                        else "STRUCTURAL (trace integrity: ${checks[index].verdict?.name ?: "NOT_TESTED"})"
+                        else "FLAG_ONLY (trace_complete: $complete)"
                     appendLine("  cause_status: INSUFFICIENT_EVIDENCE · replay_type: $replay")
                 }
                 val spans = row.optJSONArray("spans")

@@ -14,9 +14,16 @@ internal object AuditDiagnosis {
     }
     data class Intervention(val changed: Set<Factor>, val repeatedPairs: List<Comparison>)
 
+    // Only factors with a specific observed boundary qualify; input and lifecycle may span several.
+    private val factorBoundary = mapOf(
+        Factor.OPERATION_MAPPING to Boundary.INTENT_MAPPING,
+        Factor.PROVIDER to Boundary.TOOL_DISPATCH,
+        Factor.STORAGE to Boundary.STORAGE
+    )
+
     fun assess(witness: Witness?, hasCandidate: Boolean, intervention: Intervention? = null): Status {
         if (witness == null) return if (hasCandidate) Status.HYPOTHESIS else Status.INSUFFICIENT_EVIDENCE
-        val isolated = intervention != null && intervention.changed.size == 1 &&
+        val isolated = intervention != null && factorBoundary[intervention.changed.singleOrNull()] == witness.boundary &&
             intervention.repeatedPairs.map { it.trial }.distinct().size >= 2 && intervention.repeatedPairs.all {
                 it.sameConditions && it.before.boundary == witness.boundary && it.afterOracle == AuditDecision.Verdict.PASS
             }
