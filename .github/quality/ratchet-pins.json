@@ -1,0 +1,10 @@
+{
+  "baseline_sha256": "2428cbb3688a8e207075c7b176733dfd3bdee559de8f8e2cb8b4f918ebb9d839",
+  "checker_sha256": "ccc861be4e8ec76efac81c56f1089aaacfefedd8030f54665e1000357c80edba",
+  "gradle_inputs": {
+    "app/build.gradle.kts": "050a8763fb7e071c7983c1b4d88a5c9bd20871b3951e5fce90e923b1ad7fc937",
+    "build.gradle.kts": "25edb3414eff6434432cb7c1e1b7bed40c45db0eb92d54d1712548141dccb2c3",
+    "gradle.properties": "fa078c27c9e4bde28a029d673875b028884505efa436b68cf60e1ac0be5b679b",
+    "settings.gradle.kts": "84bed8904782f13f0a18a433779a768b66bb855bc8d1c1422be2a4178b645a2b"
+  }
+}
