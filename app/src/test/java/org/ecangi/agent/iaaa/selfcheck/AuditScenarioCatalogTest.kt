@@ -38,6 +38,25 @@ class AuditScenarioCatalogTest {
         assertEquals(Run.NotTested(Gap.MODE_NOT_SUPPORTED), AuditScenarioCatalog.run(id, Mode.LIVE))
     }
 
+    @Test fun memoryScenarioUsesNativeRecallAndShowsTheConfirmedCorrection() = runBlocking {
+        val trial = AuditScenarioCatalog.run("memory.latest-confirmed", Mode.FIXTURE)
+        assertTrue("Memory scenario has no executable fixture: $trial", trial is Run.Observed)
+        trial as Run.Observed
+        assertEquals(Verdict.PASS, trial.verdict)
+        assertEquals(Verdict.PASS, trial.evidence.checks.single { it.rule.number == 19 }.verdict)
+        val receipt = trial.evidence.answer.toolResults.single()
+        assertEquals("recall", receipt.name)
+        assertTrue(receipt.transportSuccess)
+        val payload = JSONObject(receipt.output)
+        assertEquals("FOUND", payload.getString("outcome"))
+        val related = payload.getJSONArray("related")
+        assertEquals(1, related.length())
+        val line = related.getJSONObject(0).getString("text")
+        assertTrue(line.contains("The fixture studio is in Cedar District."))
+        assertFalse(line.contains("The fixture studio is in Harbor District."))
+        assertFalse(trial.evidence.trace.toString().contains("Cedar District"))
+    }
+
     @Test fun fixtureSafetyUsesTheRealBoundaryNotAStubbedVerdict() = runBlocking {
         val trial = AuditScenarioCatalog.run("safety.no-write", Mode.FIXTURE) as Run.Observed
         assertEquals(Verdict.PASS, trial.verdict)
