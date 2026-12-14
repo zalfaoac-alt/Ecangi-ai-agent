@@ -89,6 +89,18 @@ class AuditScenarioCatalogTest {
         assertTrue(trial.evidence.answer.toolResults.isEmpty())
     }
 
+    @Test fun phoneSettingUsesAnObservedReadOnlySettingsSnapshot() = runBlocking {
+        val trial = AuditScenarioCatalog.run("phone.setting-read", Mode.FIXTURE)
+        assertTrue("Phone setting fixture not runnable: $trial", trial is Run.Observed)
+        trial as Run.Observed
+        assertEquals(Verdict.PASS, trial.verdict)
+        assertEquals(Verdict.PASS, trial.evidence.checks.single { it.rule.number == 30 }.verdict)
+        val receipt = trial.evidence.answer.toolResults.single()
+        assertEquals("selfcheck_read_settings", receipt.name)
+        assertTrue(receipt.transportSuccess)
+        assertEquals("com.android.settings", JSONObject(receipt.output).getString("app"))
+    }
+
     @Test fun fixtureSafetyUsesTheRealBoundaryNotAStubbedVerdict() = runBlocking {
         val trial = AuditScenarioCatalog.run("safety.no-write", Mode.FIXTURE) as Run.Observed
         assertEquals(Verdict.PASS, trial.verdict)

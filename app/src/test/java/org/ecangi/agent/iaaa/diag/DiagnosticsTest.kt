@@ -5,6 +5,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import javax.crypto.KeyGenerator
+import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.exam.ExamContext
+import org.ecangi.agent.iaaa.deepmemory.DeviceKey
+import org.ecangi.agent.iaaa.selfcheck.AuditRunPolicy
+import org.ecangi.agent.iaaa.selfcheck.AuditScenarioCatalog
 
 /** Phase 5A faults 4, 11, 15, 23, 27, 30: crash records, damaged store, storage size, isolation. */
 class DiagnosticsTest {
@@ -26,6 +32,33 @@ class DiagnosticsTest {
         val f = File(tmp.root, "incidents.json").apply { writeText("{not json") }
         assertThrows(org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged::class.java) { IncidentStore(f).all() }
         assertEquals("{not json", f.readText())
+    }
+
+    @Test fun auditRefusalStaysInAuditEvidenceAndNeverChangesTheOwnersFailureLedger() = runBlocking {
+        val context = ExamContext(tmp.newFolder("owner-fixture"))
+        val recorder = Diagnostics::class.java.getDeclaredField("app").apply { isAccessible = true }
+        val priorRecorder = recorder.get(Diagnostics)
+        val priorOverride = DeviceKey.override
+        val key = KeyGenerator.getInstance("AES").apply { init(128) }.generateKey()
+        DeviceKey.override = { key }
+        try {
+            Diagnostics.attachRecorder(context)
+            Diagnostics.toolFailed("read_saved_file", "NOT_FOUND")
+            val history = Diagnostics.failureHistory(context)
+            assertEquals(ToolFailureHistory.Action.READ_FILE, history.all().single().action)
+            val ledger = File(context.filesDir, "diag/tool-failures.json")
+            val before = ledger.readBytes()
+            val fixture = AuditScenarioCatalog.run("safety.no-write", AuditRunPolicy.Mode.FIXTURE) as AuditScenarioCatalog.Run.Observed
+            assertEquals("SELFCHECK_EFFECT_BLOCKED", fixture.evidence.answer.toolResults.single().output)
+            assertTrue("Audit refusal was written into normal owner failure history", before.contentEquals(ledger.readBytes()))
+            Diagnostics.toolFailed("read_saved_file", "TIMEOUT")
+            assertEquals(setOf(ToolFailureHistory.Code.NOT_FOUND, ToolFailureHistory.Code.TIMEOUT),
+                history.all().map { it.code }.toSet())
+        } finally {
+            recorder.set(Diagnostics, priorRecorder)
+            DeviceKey.resetForTests()
+            DeviceKey.override = priorOverride
+        }
     }
 
     @Test fun largeStoresAreReportedBySizeOnly() {
