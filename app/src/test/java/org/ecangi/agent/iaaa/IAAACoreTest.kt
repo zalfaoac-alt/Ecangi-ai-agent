@@ -359,6 +359,52 @@ class IAAACoreTest {
         assertTrue(system.contains("use the arithmetic tool"))
     }
 
+    @Test fun directTruncationAndVerificationRepairsDoNotInheritRequestAttempt() = runBlocking {
+        val fixed = """[{"text":"Unverified.","quote":null,"sourceId":null}]"""
+        val initialReplies = listOf(
+            ModelTurn("[partial", finishReason = "length"),
+            ModelTurn("[{bad json}]", finishReason = "stop")
+        )
+        for ((case, initial) in initialReplies.withIndex()) {
+            val trace = org.ecangi.agent.iaaa.selfcheck.TurnTrace("minimal-recovery-1", "", 0)
+            val runtime = org.ecangi.agent.iaaa.selfcheck.TraceRuntime(trace)
+            val scripted = ScriptedProvider(listOf(initial, ModelTurn(fixed, finishReason = "stop")))
+            val attempts = mutableListOf<Pair<Long, Int>?>()
+            val tracedProvider = object : LLMProvider {
+                override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                    val attempt = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.selfcheck.TraceRuntime.RequestAttempt]
+                    attempts.add(attempt?.let { it.request to it.attempt })
+                    runtime.transport("deepseek", "deepseek-chat").finish(null, null)
+                    return scripted.complete(messages, tools, toolChoice)
+                }
+            }
+            val result = kotlinx.coroutines.withContext(runtime) {
+                core(runtime.wrap(tracedProvider)).run("Verify sources")
+            }
+            assertEquals(fixed, result.text)
+            assertEquals(listOf(1L to 0, null), attempts)
+            assertEquals(listOf("auto", "none"), scripted.choices)
+            val repair = scripted.observed[1].let { it.getJSONObject(it.length() - 1).getString("content") }
+            val expected = if (case == 0) IAAAPrompts.truncatedReply() else null
+            if (expected != null) assertEquals(expected, repair)
+            else assertTrue(repair, repair.isNotBlank() && repair != IAAAPrompts.truncatedReply())
+            val spans = trace.finish(null, null, null, null, 0).getJSONArray("spans")
+            assertEquals(4, spans.length())
+            val kinds = listOf("PROVIDER_TRANSPORT", "MODEL_ATTEMPT", "PROVIDER_TRANSPORT", "MODEL_ATTEMPT")
+            for (index in kinds.indices) {
+                val event = spans.getJSONObject(index)
+                assertEquals(kinds[index], event.getString("event_kind"))
+                if (index < 2) {
+                    assertEquals(1L, event.getLong("transport.request.ordinal"))
+                    assertEquals(0, event.getInt("transport.attempt"))
+                } else {
+                    assertFalse(event.has("transport.request.ordinal"))
+                    assertFalse(event.has("transport.attempt"))
+                }
+            }
+        }
+    }
+
     @Test fun truncatedResponseRequestsOneConciseCorrectionWithEvidenceRulesIntact() = runBlocking {
         val concise = """[{"text":"Evidence not yet confirmed.","quote":null,"sourceId":null}]"""
         val provider = ScriptedProvider(listOf(
