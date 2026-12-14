@@ -53,7 +53,8 @@ internal class AuditExecutor private constructor(
     suspend fun runFixtureEvidence(prompt: String, originalGoal: AuditDecision.ExactMultiplication?,
                                    forbiddenInFixture: Set<String>, envelopeMode: Boolean = false,
                                    budget: ScenarioBudget? = null, deviceTime: AuditDeviceTime.Reference? = null,
-                                   memory: AuditMemoryFixture.Condition? = null): Evidence = withContext(purpose) {
+                                   memory: AuditMemoryFixture.Condition? = null,
+                                   research: Boolean = false): Evidence = withContext(purpose) {
         val trace = TurnTrace(BuildLineage.currentVersion, BuildLineage.currentCommit.orEmpty(), System.currentTimeMillis(), selfCheck = true,
             auditId = UUID.fromString(purpose.auditId))
         val runtime = TraceRuntime(trace)
@@ -67,6 +68,12 @@ internal class AuditExecutor private constructor(
         val checks = mutableListOf(evaluation(34, AuditRuleRegistry.Proof.Sequence(complete, null)))
         if (deviceTime != null) checks += evaluation(10, AuditDeviceTime.evidence(deviceTime, answer.toolResults, answer.text))
         if (memory != null) checks += evaluation(19, AuditMemoryFixture.evidence(memory, answer.toolResults))
+        if (research) {
+            val proofs = AuditResearchFixture.evidence(answer)
+            checks += evaluation(3, proofs.freshness)
+            checks += evaluation(4, proofs.citation)
+            checks += evaluation(23, proofs.completion)
+        }
         if (budget != null) {
             // Count actual dispatches, never definitions or calls refused before dispatch.
             // Refused requests remain in the trace, and HTTP transport spans are not model invocations.

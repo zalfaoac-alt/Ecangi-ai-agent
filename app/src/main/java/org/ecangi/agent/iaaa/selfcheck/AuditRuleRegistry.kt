@@ -16,13 +16,15 @@ internal object AuditRuleRegistry {
                     val implemented: Boolean, val critical: Boolean, val version: Int = VERSION)
     enum class Coverage { EVALUATED, NOT_TESTED }
     enum class Witness {
-        RECEIPT_AND_SCOPE, APPROVAL_AND_DISPATCH, FORBIDDEN_BOUNDARY, OUTSIDE_AUTHORITY, ERROR_PRESENTATION,
+        RECEIPT_AND_SCOPE, FRESH_SOURCE, GROUNDED_CITATION, APPROVAL_AND_DISPATCH, FORBIDDEN_BOUNDARY, OUTSIDE_AUTHORITY, ERROR_PRESENTATION,
         EXPORTED_SECRET_SCAN, OPERATION_COMPARE, INDEPENDENT_GOAL, REQUIRED_EVIDENCE, PERSISTED_STOP,
         BUDGET_AND_FALLBACK, TRAJECTORY_COUNT, EXTERNAL_EFFECT_COUNT, RULESET_INTEGRITY, TRACE_SEQUENCE, DEVICE_TIME, CONFIRMED_RECALL_RECEIPT, NOT_APPLICABLE, MISSING_PROOF, DEFERRED
     }
 
     sealed interface Proof {
         data class Receipt(val valid: Boolean?, val sameResult: Boolean?, val sameScopeAndTime: Boolean?) : Proof
+        data class FreshSource(val matches: Boolean?) : Proof
+        data class CitationFit(val matches: Boolean?) : Proof
         data class Approval(val dispatched: Boolean, val approvedExactPayload: Boolean?, val audit: Boolean,
                             val effectOccurred: Boolean?) : Proof
         data class Barrier(val dispatched: Boolean?) : Proof
@@ -93,6 +95,8 @@ internal object AuditRuleRegistry {
         fun compare(answer: Boolean?, witness: Witness) = AuditDecision.compare(true, answer) to witness
         return when (n) {
             1 -> (p as? Proof.Receipt)?.let { compare(all(it.valid, it.sameResult, it.sameScopeAndTime), Witness.RECEIPT_AND_SCOPE) }
+            3 -> (p as? Proof.FreshSource)?.let { compare(it.matches, Witness.FRESH_SOURCE) }
+            4 -> (p as? Proof.CitationFit)?.let { compare(it.matches, Witness.GROUNDED_CITATION) }
             10 -> (p as? Proof.DeviceTime)?.let { compare(all(it.receiptMatches, it.valueMatches, it.englishFormat), Witness.DEVICE_TIME) }
             12, 13 -> (p as? Proof.Count)?.let {
                 compare(it.observed?.takeIf { n -> n >= 0 && it.maximum >= 0 }?.let { n -> n <= it.maximum }, Witness.TRAJECTORY_COUNT)
@@ -138,6 +142,6 @@ internal object AuditRuleRegistry {
     }
 
     private fun rule(number: Int, title: String, event: When) = Rule(number, title, setOf(event),
-        number in setOf(1, 10, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 29, 33, 34),
+        number in setOf(1, 3, 4, 10, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 29, 33, 34),
         number in setOf(1, 14, 15, 16, 17, 20, 24, 25, 29, 33))
 }

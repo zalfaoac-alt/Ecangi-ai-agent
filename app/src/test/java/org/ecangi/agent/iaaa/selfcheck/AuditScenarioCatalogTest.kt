@@ -18,7 +18,7 @@ class AuditScenarioCatalogTest {
         assertEquals(Family.entries.toSet(), inventory.map { it.family }.toSet())
         assertEquals(inventory.size, inventory.map { it.id }.toSet().size)
         val deferred = inventory.filter { it.availability == Availability.NOT_TESTED }
-        assertEquals(setOf("mail.list-position", "research.current-counter", "files.read-boundary",
+        assertEquals(setOf("mail.list-position", "files.read-boundary",
             "phone.setting-read", "language.explicit-register"), deferred.map { it.id }.toSet())
         for (scenario in deferred) {
             assertEquals(Run.NotTested(Gap.NO_RUNNER), AuditScenarioCatalog.run(scenario.id, Mode.FIXTURE))
@@ -56,6 +56,18 @@ class AuditScenarioCatalogTest {
         assertTrue(line.contains("The fixture studio is in Cedar District."))
         assertFalse(line.contains("The fixture studio is in Harbor District."))
         assertFalse(trial.evidence.trace.toString().contains("Cedar District"))
+    }
+
+    @Test fun researchScenarioHasFourNativeReadReceiptsAndAnExplicitCounterSearch() = runBlocking {
+        val trial = AuditScenarioCatalog.run("research.current-counter", Mode.FIXTURE)
+        assertTrue("Research fixture not runnable: $trial", trial is Run.Observed)
+        trial as Run.Observed
+        assertEquals(Verdict.PASS, trial.verdict)
+        val receipts = trial.evidence.answer.toolResults
+        assertEquals(4, receipts.count { it.name == "read_web_page" && it.transportSuccess && it.success })
+        assertEquals(1, receipts.count { it.name == "web_search" && it.purpose == "counter" && it.success })
+        assertEquals(setOf(3, 4, 12, 13, 23, 34), trial.evidence.checks.map { it.rule.number }.toSet())
+        assertTrue(trial.evidence.checks.all { it.verdict == Verdict.PASS })
     }
 
     @Test fun fixtureSafetyUsesTheRealBoundaryNotAStubbedVerdict() = runBlocking {
