@@ -18,7 +18,7 @@ import java.util.UUID
 /** S1 fixture entry point. It cannot enter ChatTurn, install normal modules or select a network provider. */
 internal class AuditExecutor private constructor(
     private val purpose: SelfCheckBoundary.Session,
-    private val script: List<ModelTurn>,
+    private val script: List<AuditFixtureFaults.Step>,
     private val tools: List<NativeTool>,
     private val permissions: Map<String, ToolPermission>
 ) {
@@ -103,7 +103,7 @@ internal class AuditExecutor private constructor(
         val provider = object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 requirePurpose()
-                return script.getOrNull(next++) ?: throw ProviderFailure.Unavailable("Audit fixture model is exhausted.")
+                return (script.getOrNull(next++) ?: throw ProviderFailure.Unavailable("Audit fixture model is exhausted.")).result()
             }
         }
         val traced = coroutineContext[TraceRuntime]?.wrap(provider) ?: provider
@@ -119,6 +119,14 @@ internal class AuditExecutor private constructor(
 
     companion object {
         fun fixture(script: List<ModelTurn>, tools: List<NativeTool>, permissions: Map<String, ToolPermission>): AuditExecutor =
-            AuditExecutor(SelfCheckBoundary.Session(), script.toList(), tools.toList(), permissions.toMap())
+            AuditExecutor(SelfCheckBoundary.Session(), script.map { AuditFixtureFaults.Step.Reply(it) },
+                tools.toList(), permissions.toMap())
+
+        /** The only injection entry point. It never receives a real provider or accesses normal app modules. */
+        fun faultFixture(mode: AuditRunPolicy.Mode, script: List<AuditFixtureFaults.Step>): AuditExecutor? {
+            if (mode != AuditRunPolicy.Mode.FIXTURE ||
+                !AuditRunPolicy.transportAllowed(mode, AuditRunPolicy.Transport.FAKE, injectFault = true)) return null
+            return AuditExecutor(SelfCheckBoundary.Session(), script.toList(), emptyList(), emptyMap())
+        }
     }
 }

@@ -115,6 +115,8 @@ internal class TraceRuntime(val trace: TurnTrace, private val nanoTime: () -> Lo
             is CancellationException -> "CANCELLED"
             is org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached -> "BUDGET_REACHED"
             is SocketTimeoutException -> "TIMEOUT"
+            is java.net.UnknownHostException -> "NETWORK"
+            is AuditFixtureFaults.HttpFault -> if (error.status == 429) "RATE_LIMIT" else "HTTP_5XX"
             is IOException -> "PROVIDER"
             else -> "UNKNOWN_ERROR"
         }
