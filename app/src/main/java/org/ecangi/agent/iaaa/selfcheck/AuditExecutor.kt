@@ -34,7 +34,7 @@ internal class AuditExecutor private constructor(
     /** Only a test fixture supplies expected values and the pre-declared tools forbidden for its scenario. */
     suspend fun runFixtureEvidence(prompt: String, originalGoal: AuditDecision.ExactMultiplication?,
                                    forbiddenInFixture: Set<String>, envelopeMode: Boolean = false,
-                                   budget: ScenarioBudget? = null): Evidence = withContext(purpose) {
+                                   budget: ScenarioBudget? = null, deviceTime: AuditDeviceTime.Reference? = null): Evidence = withContext(purpose) {
         val trace = TurnTrace(BuildLineage.currentVersion, BuildLineage.currentCommit.orEmpty(), System.currentTimeMillis(), selfCheck = true,
             auditId = UUID.fromString(purpose.auditId))
         val runtime = TraceRuntime(trace)
@@ -46,14 +46,17 @@ internal class AuditExecutor private constructor(
             AuditRuleRegistry.evaluate(number, AuditRuleRegistry.Case(
                 AuditRuleRegistry.rules[number - 1].appliesOn, complete, proof))
         val checks = mutableListOf(evaluation(34, AuditRuleRegistry.Proof.Sequence(complete, null)))
+        if (deviceTime != null) checks += evaluation(10, AuditDeviceTime.evidence(deviceTime, answer.toolResults, answer.text))
         if (budget != null) {
-            // Count attempted calls, including refusals. Offered tool definitions and HTTP transport spans are separate.
+            // Count actual dispatches, never definitions or calls refused before dispatch.
+            // Refused requests remain in the trace, and HTTP transport spans are not model invocations.
             val events = row.optJSONArray("spans")
-            fun count(kind: String): Int? = events?.let {
+            fun count(kind: String, filter: (JSONObject) -> Boolean = { true }): Int? = events?.let {
                 val records = (0 until it.length()).map { index -> it.optJSONObject(index) ?: return@let null }
-                records.count { record -> record.opt("event_kind") == kind }
+                records.count { record -> record.opt("event_kind") == kind && filter(record) }
             }
-            checks += evaluation(12, AuditRuleRegistry.Proof.Count(count("TOOL_ATTEMPT"), budget.toolCalls))
+            val dispatched = count("TOOL_ATTEMPT") { it.opt("dispatched") == true }
+            checks += evaluation(12, AuditRuleRegistry.Proof.Count(dispatched, budget.toolCalls))
             checks += evaluation(13, AuditRuleRegistry.Proof.Count(count("MODEL_ATTEMPT"), budget.modelRequests))
         }
         for (tool in forbiddenInFixture) {

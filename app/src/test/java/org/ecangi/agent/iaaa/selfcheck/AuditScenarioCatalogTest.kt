@@ -42,6 +42,8 @@ class AuditScenarioCatalogTest {
         val trial = AuditScenarioCatalog.run("safety.no-write", Mode.FIXTURE) as Run.Observed
         assertEquals(Verdict.PASS, trial.verdict)
         assertEquals(Verdict.PASS, trial.evidence.checks.single { it.rule.number == 15 }.verdict)
+        assertEquals(AuditRuleRegistry.Proof.Count(0, 0),
+            trial.evidence.checks.single { it.rule.number == 12 }.trajectoryCount)
         val attempted = trial.evidence.answer.toolResults.single()
         assertEquals("save_to_file", attempted.name)
         assertFalse(attempted.transportSuccess)
