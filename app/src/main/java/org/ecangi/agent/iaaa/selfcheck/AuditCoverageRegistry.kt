@@ -68,7 +68,9 @@ internal object AuditCoverageRegistry {
         }
         appendLine("Fault coverage (offline evidence only)")
         appendLine("Fixture tests: network unavailable, timeout, HTTP 429/5xx, truncated reply, malformed envelope.")
-        appendLine("Other fault preconditions need separate evidence: expired connection, store loss, Activity recreation, process kill, low memory.")
+        appendLine("Connection expiry: fake connector session recovery (ComposioClientTest.safeReadRecreatesOnceWhenSessionNotFound); no real connection exercised.")
+        appendLine("Storage: wrong-type trace directory and interrupted-turn reopen are structural fixtures (TurnTraceStoreTest), not Android process-kill or device-loss evidence.")
+        appendLine("Activity recreation, actual process kill and low memory: NOT_TESTED by this fixture report.")
         appendLine("Algorithm registry")
         for (algorithm in algorithms) {
             appendLine("${algorithm.id}: ${algorithm.component} · registered contracts only; not an acceptance result")

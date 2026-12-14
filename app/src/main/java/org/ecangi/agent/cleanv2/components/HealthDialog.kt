@@ -250,7 +250,8 @@ private fun SelfCheckControls(directory: File, onReport: (AuditReport.Export?) -
     }
     val outcome = ended
     if (outcome == AuditSuiteRunner.End.COMPLETED) result?.let { run ->
-        Text(stringResource(R.string.health_suite_finished, run.trials.count { it.verdict == AuditDecision.Verdict.PASS },
+        val title = if (run.mode == AuditRunPolicy.Mode.LOCAL) R.string.health_suite_local_finished else R.string.health_suite_finished
+        Text(stringResource(title, run.trials.count { it.verdict == AuditDecision.Verdict.PASS },
             run.trials.size, run.missing.size), modifier = Modifier.testTag("health-selfcheck-finished"))
     } else if (outcome != null) Text(stringResource(when (outcome) {
         AuditSuiteRunner.End.STOPPED -> R.string.health_suite_stopped

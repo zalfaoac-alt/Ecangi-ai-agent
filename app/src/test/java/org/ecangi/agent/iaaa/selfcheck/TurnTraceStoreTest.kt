@@ -89,6 +89,25 @@ class TurnTraceStoreTest {
         } finally { root.deleteRecursively() }
     }
 
+    @Test fun anExpectedDirectoryThatCannotBeListedIsNotAnEmptyHealthyHistory() {
+        val root = Files.createTempDirectory("audit-store-unavailable").toFile()
+        try {
+            val tracePath = root.resolve("turn-trace")
+            assertTrue("A truly absent store is not a storage fault.", TurnTraceStore(tracePath).incidents().isEmpty())
+            tracePath.writeText("synthetic sentinel; must not echo")
+            val evidence = TurnTraceStore(tracePath) { 100_000 }.incidents()
+            assertEquals("An unavailable store must appear as an evidence gap.", 1, evidence.size)
+            val marker = evidence.single()
+            assertFalse(marker.getBoolean("trace_complete"))
+            assertEquals("TRACE_STORE_UNAVAILABLE", marker.getString("error.type"))
+            assertFalse(marker.toString().contains("synthetic sentinel"))
+            val report = AuditReport.render(evidence, emptyList(), null, java.time.Instant.EPOCH, java.time.ZoneOffset.UTC)
+            assertTrue(report.executive.contains("INCOMPLETE AUDIT"))
+            assertTrue(report.technical.contains("TRACE_STORE_UNAVAILABLE"))
+            assertEquals("synthetic sentinel; must not echo", tracePath.readText())
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun truncatedSpanBudgetCannotBecomeEvidenceOfSuccess() {
         val root = Files.createTempDirectory("turn-trace-truncated").toFile()
         try {

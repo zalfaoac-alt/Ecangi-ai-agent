@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTestTag
@@ -211,6 +212,8 @@ class HealthReportAcceptanceTest {
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(start))
             compose.onNodeWithText(start).performTouchInput { click() }
             compose.waitUntil { compose.onAllNodes(hasTestTag("health-selfcheck-finished")).fetchSemanticsNodes().isNotEmpty() }
+            val prefix = app.getString(R.string.health_suite_local_finished).substringBefore("%1\$d").trimEnd()
+            compose.onNode(hasTestTag("health-selfcheck-finished")).assertTextContains(prefix, substring = true)
             val copy = app.getString(R.string.health_audit_copy)
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(copy))
             compose.onNodeWithText(copy).performTouchInput { click() }

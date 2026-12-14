@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.selfcheck
 
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
@@ -40,8 +41,17 @@ internal class TurnTraceStore(private val directory: File, private val now: () -
     }
 
     fun incidents(): List<JSONObject> = synchronized(LOCK) {
-        retained(now()).mapNotNull(::incident)
+        val checkedAt = now()
+        val files = try { retained(checkedAt) }
+        catch (_: IOException) { return@synchronized listOf(unavailable(checkedAt)) }
+        catch (_: SecurityException) { return@synchronized listOf(unavailable(checkedAt)) }
+        files.mapNotNull(::incident)
     }
+
+    private fun unavailable(at: Long) = JSONObject()
+        .put("gen_ai.operation.name", "invoke_agent").put("incident", true)
+        .put("trace_complete", false).put("evidence_status", "INSUFFICIENT_EVIDENCE")
+        .put("error.type", "TRACE_STORE_UNAVAILABLE").put("when.utc.ms", at)
 
     private fun incident(file: File): JSONObject? {
         fun insufficient(code: String) = JSONObject()
@@ -78,7 +88,9 @@ internal class TurnTraceStore(private val directory: File, private val now: () -
     }
 
     private fun retained(time: Long): List<File> {
-        val entries = directory.listFiles().orEmpty().mapNotNull { file ->
+        if (Files.notExists(directory.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) return emptyList()
+        val listed = directory.listFiles() ?: throw IOException("Trace history could not be listed.")
+        val entries = listed.mapNotNull { file ->
             val stamp = NAME.matchEntire(file.name)?.groupValues?.get(1)?.toLongOrNull()
             if (!file.isFile || stamp == null) null
             else if (stamp < time - WEEK || stamp > time) { file.delete(); null }

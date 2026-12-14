@@ -24,6 +24,7 @@
     <string name="health_suite_local_ready">الفحص المحلي يشغّل أداة الحساب فقط، بلا نموذج أو اتصال أو رسوم.</string>
     <string name="health_suite_ready">السيناريوهات الاصطناعية لا تتصل بأي مزوّد ولا تترتّب عليها رسوم.</string>
     <string name="health_suite_unavailable">هذا الوضع غير مختبَر هنا. يتطلب الوضع الحي أيضًا بدءًا صريحًا وتقديرًا للكلفة.</string>
+    <string name="health_suite_local_finished">انتهى التشغيل المحلي: نجح %1$d من %2$d، ولم تُشغّل %3$d سيناريوهات.</string>
     <string name="health_suite_finished">انتهى التشغيل الاصطناعي: نجح %1$d من %2$d، ولم تُشغّل %3$d سيناريوهات.</string>
     <string name="health_suite_stopped">أُوقف الفحص الذاتي. لا نتيجة مكتملة.</string>
     <string name="health_suite_critical">إخفاق حرج. راجع أدلة التدقيق الذاتي.</string>

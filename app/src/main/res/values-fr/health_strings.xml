@@ -24,6 +24,7 @@
     <string name="health_suite_local_ready">Le contrôle local effectue uniquement un calcul natif, sans modèle, connexion ni frais.</string>
     <string name="health_suite_ready">Les scénarios synthétiques ne contactent aucun fournisseur et n’entraînent aucuns frais.</string>
     <string name="health_suite_unavailable">Ce mode n’est pas testé ici. Le mode en direct exige aussi un démarrage explicite et une estimation du coût.</string>
+    <string name="health_suite_local_finished">Exécution locale terminée : %1$d réussites sur %2$d ; %3$d scénarios non exécutés.</string>
     <string name="health_suite_finished">Exécution synthétique terminée : %1$d réussites sur %2$d ; %3$d scénarios non exécutés.</string>
     <string name="health_suite_stopped">Auto-vérification arrêtée. Aucun résultat complet n’est annoncé.</string>
     <string name="health_suite_critical">Échec critique. Consultez les preuves de l’auto-audit.</string>
