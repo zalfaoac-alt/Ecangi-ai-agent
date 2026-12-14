@@ -65,7 +65,7 @@ class TraceRuntimeTest {
         assertEquals(2, spans.getJSONObject(1).getJSONArray("argument.keys").length())
         assertFalse(spans.toString().contains("private"))
     }
-    @Test fun providerTransportIsDistinctFromModelAndToolCallsAndUsesKnownMetadataOnly() {
+    @Test fun providerTransportIsDistinctFromModelAndToolCallsAndUsesKnownMetadataOnly() = runBlocking {
         val trace = TurnTrace("minimal-recovery-1", "abc1234", 100_000)
         val scope = TraceRuntime(trace)
         scope.transport("deepseek", "deepseek-flash").finish(13, null)
