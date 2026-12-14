@@ -1,4 +1,6 @@
 plugins {
+    id("io.gitlab.arturbosch.detekt")
+    id("org.jetbrains.kotlinx.kover")
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -81,4 +83,10 @@ tasks.withType<Test>().configureEach {
         junitXml.required.set(true)
         html.required.set(true)
     }
+}
+
+// Findings are enforced by the per-rule ratchet, not by detekt's global issue cap.
+detekt {
+    ignoreFailures = true
+    basePath = rootDir.path
 }
