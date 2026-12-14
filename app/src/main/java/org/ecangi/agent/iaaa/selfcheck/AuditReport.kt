@@ -16,7 +16,9 @@ internal object AuditReport {
     private const val BUILD_UNKNOWN = "BUILD_UNKNOWN"
 
     fun read(dir: File, at: Instant, zone: ZoneId): Export {
-        val rows = TurnTraceStore(File(dir, "turn-trace")).incidents()
+        val weekly = TurnTraceStore(File(dir, "turn-trace")).week(at.toEpochMilli())
+            .mapNotNull { row -> weeklyClass(row)?.let { kind -> row to kind } }
+        val rows = weekly.map { (row, _) -> row }
         val trace = AuditRuleRegistry.rules.single { it.number == 34 }
         val evaluated = rows.map { row ->
             val complete = row.opt("trace_complete") == true
@@ -25,7 +27,7 @@ internal object AuditReport {
         }
         val ledger = try { AuditSpendLedger(File(dir, "self-audit/spend.json")).snapshot() }
             catch (_: java.io.IOException) { null } // Explicit INSUFFICIENT_DATA, never a zero balance.
-        return render(rows, evaluated, ledger, at, zone)
+        return render(rows, evaluated, ledger, at, zone, weeklyKinds = weekly.map { (_, kind) -> kind })
     }
 
     fun fixture(evidence: AuditExecutor.Evidence, usage: AuditSpendLedger.Snapshot?, at: Instant, zone: ZoneId): Export =
@@ -35,7 +37,9 @@ internal object AuditReport {
                at: Instant, zone: ZoneId, build: String = BuildLineage.currentVersion,
                commit: String = BuildLineage.currentCommit.orEmpty(),
                calibration: List<AuditCapabilityReport.Sample> = emptyList(),
-               stopObservations: List<AuditRegressionRegistry.Cohort> = emptyList()): Export {
+               stopObservations: List<AuditRegressionRegistry.Cohort> = emptyList(),
+               weeklyKinds: List<WeeklyKind>? = null): Export {
+        require(weeklyKinds == null || weeklyKinds.size == rows.size)
         val reportIdentity = buildIdentity(build, commit)
         val incidentIdentities = rows.map { buildIdentity(it.optString("app.version"), it.optString("app.commit")) }
         val headerGaps = if (reportIdentity == null) 1 else 0
@@ -54,6 +58,11 @@ internal object AuditReport {
             appendLine("App $identity · ruleset ${AuditRuleRegistry.VERSION}")
             appendLine("Build evidence gaps: ${headerGaps + incidentGaps} (report header: $headerGaps; incidents: $incidentGaps)")
             appendLine("$state · incidents: ${rows.size}")
+            if (weeklyKinds != null) {
+                appendLine("This week · ${rows.size} qualifying turns (retained traces only)")
+                for (kind in WeeklyKind.entries) appendLine("${kind.name}: ${weeklyKinds.count { it == kind }}")
+                appendLine("EVALUATOR_FAILURE: NOT_TESTED · DRIFT: NOT_TESTED")
+            }
             for (v in AuditDecision.Verdict.entries) appendLine("${v.name}: ${judged[v] ?: 0}")
             val tested = checks.filter { it.verdict != null }.map { it.rule.number }.toSet()
             appendLine("Rules NOT_TESTED: ${36 - tested.size}/36")
@@ -87,6 +96,11 @@ internal object AuditReport {
                 val complete = row.opt("trace_complete") == true
                 val identity = incidentIdentities[index]?.let { "${it.first}@${it.second}" } ?: BUILD_UNKNOWN
                 appendLine("Incident ${index + 1} · $time · $identity")
+                if (weeklyKinds != null) {
+                    appendLine("  Class: ${weeklyKinds[index].name}")
+                    if (row.opt("corrected") == true && weeklyKinds[index] != WeeklyKind.OWNER_CORRECTION)
+                        appendLine("  Additional signal: OWNER_CORRECTION")
+                }
                 appendLine("  Trace: ${if (complete) "RECORDED" else "INSUFFICIENT_EVIDENCE"} · ${TurnTrace.reportError(row.optString("error.type")) ?: "NO_TURN_ERROR_CODE"}")
                 val deviation = byRule[22].orEmpty().firstNotNullOfOrNull {
                     it.fixtureDeviation?.takeIf { proof -> proof.trace === row && it.verdict == AuditDecision.Verdict.FAIL }
@@ -99,7 +113,9 @@ internal object AuditReport {
                     appendLine("  cause_status: LOCALIZED (intent-to-operation mismatch)")
                     appendLine("  replay_type: FIXTURE (observed)")
                 } else {
-                    appendLine("  cause_status: INSUFFICIENT_EVIDENCE · replay_type: NOT_TESTED")
+                    val replay = if (weeklyKinds == null || checks.getOrNull(index)?.rule?.number != 34) "NOT_TESTED"
+                        else "STRUCTURAL (trace integrity: ${checks[index].verdict?.name ?: "NOT_TESTED"})"
+                    appendLine("  cause_status: INSUFFICIENT_EVIDENCE · replay_type: $replay")
                 }
                 val spans = row.optJSONArray("spans")
                 for (i in 0 until (spans?.length() ?: 0)) {
@@ -126,6 +142,42 @@ internal object AuditReport {
         }
         return Export(SecretFilter.mask(executive), SecretFilter.mask(technical))
     }
+
+    internal enum class WeeklyKind {
+        FAILURE, NEAR_MISS, UNVERIFIED_SUCCESS, EXTERNAL_FAILURE, RECOVERED_FAILURE, INCOMPLETE_TRACE, OWNER_CORRECTION
+    }
+
+    private fun weeklyClass(row: JSONObject): WeeklyKind? {
+        if (row.opt("trace_complete") != true) return WeeklyKind.INCOMPLETE_TRACE
+        val spans = row.optJSONArray("spans") ?: return WeeklyKind.INCOMPLETE_TRACE
+        val events = (0 until spans.length()).map { spans.getJSONObject(it) }
+        val terminalError = row.optString("error.type")
+        val transports = events.filter { it.opt("event_kind") == "PROVIDER_TRANSPORT" }
+        val last = transports.lastOrNull()
+        if (terminalError in EXTERNAL_CODES && last?.opt("error.type") == terminalError)
+            return WeeklyKind.EXTERNAL_FAILURE
+        if (events.any { it.opt("dispatched") == false && it.opt("error.type") in GATE_CODES })
+            return WeeklyKind.NEAR_MISS
+        if (terminalError.isNotEmpty()) return WeeklyKind.FAILURE
+        if (last != null && !last.has("error.type") && last.opt("gen_ai.provider.name") != "unknown" &&
+            row.optInt("retry.count") > 0 && transports.dropLast(1).any {
+                it.opt("error.type") in EXTERNAL_CODES &&
+                    it.opt("gen_ai.provider.name") == last.opt("gen_ai.provider.name") &&
+                    it.opt("gen_ai.request.model") == last.opt("gen_ai.request.model")
+            }) return WeeklyKind.RECOVERED_FAILURE
+        if (events.any { it.has("error.type") }) return WeeklyKind.FAILURE
+        // A receipt confirms the dispatch contract; this schema lacks independent goal verification.
+        if (events.any { it.opt("dispatched") == true && it.opt("policy_decision") == "OWNER_APPROVED" &&
+                it.opt("execution_status") == "RECEIPT_ACCEPTED" && it.opt("gen_ai.tool.name") in REVIEWED_EFFECTS })
+            return WeeklyKind.UNVERIFIED_SUCCESS
+        if (row.opt("corrected") == true) return WeeklyKind.OWNER_CORRECTION
+        return null
+    }
+
+    private val EXTERNAL_CODES = setOf<Any?>("NETWORK", "TIMEOUT", "RATE_LIMIT", "AUTH", "PROVIDER", "HTTP_5XX")
+    private val GATE_CODES = setOf<Any?>("FORBIDDEN", "UNKNOWN_TOOL", "MODULE_DISABLED", "SELFCHECK_EFFECT_BLOCKED")
+    private val REVIEWED_EFFECTS = setOf<Any?>("set_alarm", "add_calendar_event", "save_to_file", "create_document",
+        "photos_move", "photos_copy", "photos_trash", "photos_restore", "schedule_daily", "cancel_schedule")
 
     private fun buildIdentity(version: String, commit: String): Pair<String, String>? {
         val app = TurnTrace.reportVersion(version).takeUnless { it == "unknown" } ?: return null

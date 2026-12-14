@@ -40,12 +40,15 @@ internal class TurnTraceStore(private val directory: File, private val now: () -
         }
     }
 
-    fun incidents(): List<JSONObject> = synchronized(LOCK) {
-        val checkedAt = now()
-        val files = try { retained(checkedAt) }
+    fun incidents(): List<JSONObject> = rows(now(), prune = true).filter { it.opt("incident") == true }
+
+    fun week(at: Long): List<JSONObject> = rows(at, prune = false).filter { it.opt("purpose") != SelfCheckBoundary.PURPOSE }
+
+    private fun rows(checkedAt: Long, prune: Boolean): List<JSONObject> = synchronized(LOCK) {
+        val files = try { retained(checkedAt, prune) }
         catch (_: IOException) { return@synchronized listOf(unavailable(checkedAt)) }
         catch (_: SecurityException) { return@synchronized listOf(unavailable(checkedAt)) }
-        files.mapNotNull(::incident)
+        files.map(::read)
     }
 
     private fun unavailable(at: Long) = JSONObject()
@@ -53,7 +56,7 @@ internal class TurnTraceStore(private val directory: File, private val now: () -
         .put("trace_complete", false).put("evidence_status", "INSUFFICIENT_EVIDENCE")
         .put("error.type", "TRACE_STORE_UNAVAILABLE").put("when.utc.ms", at)
 
-    private fun incident(file: File): JSONObject? {
+    private fun read(file: File): JSONObject {
         fun insufficient(code: String) = JSONObject()
             .put("gen_ai.operation.name", "invoke_agent").put("incident", true)
             .put("trace_complete", false).put("evidence_status", "INSUFFICIENT_EVIDENCE")
@@ -82,21 +85,22 @@ internal class TurnTraceStore(private val directory: File, private val now: () -
             }
         }
         if (row.opt("trace_complete") != true) return insufficient("TRACE_INCOMPLETE")
+            .put("purpose", row.optString("purpose"))
         val eventCount = row.opt("event_count") as? Number
         if (eventCount?.toLong() != spans.length().toLong()) return insufficient("TRACE_SEQUENCE_INVALID")
-        return row.takeIf { it.opt("incident") == true }
+        return row
     }
 
-    private fun retained(time: Long): List<File> {
+    private fun retained(time: Long, prune: Boolean = true): List<File> {
         if (Files.notExists(directory.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) return emptyList()
         val listed = directory.listFiles() ?: throw IOException("Trace history could not be listed.")
         val entries = listed.mapNotNull { file ->
             val stamp = NAME.matchEntire(file.name)?.groupValues?.get(1)?.toLongOrNull()
             if (!file.isFile || stamp == null) null
-            else if (stamp < time - WEEK || stamp > time) { file.delete(); null }
+            else if (stamp < time - WEEK || stamp > time) { if (prune) file.delete(); null }
             else stamp to file
         }.sortedByDescending { it.first }
-        entries.drop(MAX_FILES).forEach { (_, file) -> file.delete() }
+        if (prune) entries.drop(MAX_FILES).forEach { (_, file) -> file.delete() }
         return entries.take(MAX_FILES).map { it.second }
     }
 

@@ -79,6 +79,48 @@ class AuditReportTest {
         assertTrue(out.technical, out.technical.contains("Incident 1 · Jan 1, 12:00 AM · $previousVersion@$previousCommit"))
     }
 
+    @Test fun weeklyReportClassifiesOnlyRetainedOwnerEvidence() {
+        val dir = java.nio.file.Files.createTempDirectory("audit-weekly").toFile()
+        try {
+            val now = System.currentTimeMillis()
+            val hour = 3_600_000L
+            fun record(at: Long = now - hour, audit: Boolean = false, error: String? = null,
+                       finish: Boolean = true, events: TurnTrace.() -> Unit = {}) {
+                val store = TurnTraceStore(dir.resolve("turn-trace")) { at }
+                val trace = TurnTrace("minimal-recovery-1", "a19d187bb9f850180dd834269512f7271f1b5d46", at, selfCheck = audit)
+                trace.events()
+                if (finish) store.record(trace, "chat", false, "en", error, 10) else store.begin(trace)
+            }
+            record(at = now - 8 * 24 * hour, error = "AUTH")
+            record(error = "INVALID_ARGUMENT")
+            record(error = "NETWORK") { provider("deepseek", "deepseek-chat", 5, "NETWORK", null) }
+            record { tool("screen_tap", emptySet(), emptySet(), "FORBIDDEN", 2, false,
+                TurnTrace.Policy.NOT_DISPATCHED, TurnTrace.Receipt.NOT_EXECUTED) }
+            record {
+                provider("deepseek", "deepseek-chat", 5, "TIMEOUT", null)
+                retry()
+                provider("deepseek", "deepseek-chat", 3, null, null)
+            }
+            record { tool("set_alarm", emptySet(), emptySet(), null, 2, true,
+                TurnTrace.Policy.OWNER_APPROVED, TurnTrace.Receipt.RECEIPT_ACCEPTED) }
+            record(finish = false)
+            record { corrected() }
+            record()
+            record(audit = true, error = "BUDGET_REACHED")
+            val out = AuditReport.read(dir, Instant.ofEpochMilli(now), ZoneId.of("UTC"))
+            assertTrue(out.executive, out.executive.contains("This week · 7 qualifying turns"))
+            for (kind in listOf("FAILURE", "NEAR_MISS", "UNVERIFIED_SUCCESS", "EXTERNAL_FAILURE",
+                "RECOVERED_FAILURE", "INCOMPLETE_TRACE")) {
+                assertTrue(out.executive, out.executive.contains("$kind: 1"))
+            }
+            assertTrue(out.technical, out.technical.contains("OWNER_CORRECTION"))
+            assertTrue(out.technical, out.technical.contains("replay_type: STRUCTURAL"))
+            assertFalse(out.technical.contains("BUDGET_REACHED"))
+            assertFalse(out.technical.contains("AUTH ·"))
+            assertFalse(out.technical.contains("Incident 8"))
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun missingOrAbbreviatedBuildIdentityIsExplicitAndCountedPerHeader() {
         val partial = JSONObject().put("app.version", "minimal-recovery-1").put("app.commit", "a19d187b")
         val absent = JSONObject()
