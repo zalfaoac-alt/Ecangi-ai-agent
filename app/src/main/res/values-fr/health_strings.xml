@@ -14,4 +14,17 @@
     <string name="health_audit_copied">Résumé de l’auto-audit copié</string>
     <string name="health_audit_share">Exporter les preuves complètes de l’auto-audit</string>
     <string name="health_audit_save_error">Impossible d’enregistrer le rapport d’auto-audit.</string>
+    <string name="health_suite_mode">Mode d’audit : %1$s</string>
+    <string name="health_suite_local">Local</string>
+    <string name="health_suite_fixture">Scénarios synthétiques</string>
+    <string name="health_suite_live">En direct</string>
+    <string name="health_suite_start">Lancer l’auto-vérification</string>
+    <string name="health_suite_stop">Arrêter l’auto-vérification</string>
+    <string name="health_suite_current">%1$s · essai %2$d sur %3$d au maximum · %4$d terminés</string>
+    <string name="health_suite_ready">Les scénarios synthétiques ne contactent aucun fournisseur et n’entraînent aucuns frais.</string>
+    <string name="health_suite_unavailable">Ce mode n’est pas testé ici. Le mode en direct exige aussi un démarrage explicite et une estimation du coût.</string>
+    <string name="health_suite_finished">Exécution synthétique terminée : %1$d réussites sur %2$d ; %3$d scénarios non exécutés.</string>
+    <string name="health_suite_stopped">Auto-vérification arrêtée. Aucun résultat complet n’est annoncé.</string>
+    <string name="health_suite_critical">Échec critique. Consultez les preuves de l’auto-audit.</string>
+    <string name="health_suite_incomplete">Auto-vérification incomplète. Aucun succès n’est annoncé.</string>
 </resources>

@@ -12,7 +12,8 @@ internal object AuditScenarioReport {
         trials: List<AuditScenarioCatalog.Run.Observed>,
         usage: AuditSpendLedger.Snapshot?,
         at: Instant,
-        zone: ZoneId
+        zone: ZoneId,
+        end: AuditSuiteRunner.End = AuditSuiteRunner.End.COMPLETED
     ): AuditReport.Export {
         val byTurn = trials.groupBy { trial ->
             trial.evidence.trace.optString("turn_id").takeIf {
@@ -31,7 +32,7 @@ internal object AuditScenarioReport {
             calibration = observed.flatMap { it.evidence.calibration })
         val summary = "FIXTURE suite: ${observed.count { it.verdict == Verdict.PASS }}/${observed.size} passed; " +
             "${accepted.size}/${definitions.size} scenarios observed; rejected_evidence=$rejected" +
-            if (rejected > 0) " · INCOMPLETE AUDIT" else ""
+            if (rejected > 0 || end != AuditSuiteRunner.End.COMPLETED) " · INCOMPLETE AUDIT (${end.name})" else ""
         val detail = buildString {
             appendLine(summary)
             for (scenario in AuditScenarioCatalog.scenarios) {

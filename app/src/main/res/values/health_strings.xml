@@ -14,4 +14,17 @@
     <string name="health_audit_copied">Self-Audit summary copied</string>
     <string name="health_audit_share">Export full Self-Audit evidence</string>
     <string name="health_audit_save_error">The Self-Audit report could not be saved.</string>
+    <string name="health_suite_mode">Audit mode: %1$s</string>
+    <string name="health_suite_local">Local</string>
+    <string name="health_suite_fixture">Synthetic fixtures</string>
+    <string name="health_suite_live">Live</string>
+    <string name="health_suite_start">Run Self-Check</string>
+    <string name="health_suite_stop">Stop Self-Check</string>
+    <string name="health_suite_current">%1$s · trial %2$d of at most %3$d · %4$d completed</string>
+    <string name="health_suite_ready">Synthetic fixtures do not contact any provider or incur charges.</string>
+    <string name="health_suite_unavailable">This mode is not tested here. Live also requires an explicit start and a cost estimate.</string>
+    <string name="health_suite_finished">Fixture run ended: %1$d passed out of %2$d; %3$d scenarios not run.</string>
+    <string name="health_suite_stopped">Self-Check stopped. No completed result is claimed.</string>
+    <string name="health_suite_critical">Critical failure. See the Self-Audit evidence.</string>
+    <string name="health_suite_incomplete">Self-Check did not complete. No success is claimed.</string>
 </resources>

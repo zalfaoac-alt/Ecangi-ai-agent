@@ -1,0 +1,64 @@
+package org.ecangi.agent.iaaa.selfcheck
+
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.ecangi.agent.iaaa.selfcheck.AuditRunPolicy.Mode
+
+/** Runs only declared offline fixtures; it does not provision, estimate, or launch a live provider. */
+internal object AuditSuiteRunner {
+    data class Progress(val scenario: String, val variant: AuditScenarioCatalog.Variant,
+                        val attempt: Int, val maximumPerVariant: Int, val executed: Int)
+
+    enum class End { COMPLETED, STOPPED, CRITICAL_FAIL, UNSUPPORTED_MODE, INCOMPLETE }
+
+    data class Result(val end: End, val trials: List<AuditScenarioCatalog.Run.Observed>,
+                      val missing: List<String>)
+
+    suspend fun run(
+        mode: Mode,
+        stopped: () -> Boolean = { ScreenPolicy.stopped.get() },
+        progress: suspend (Progress) -> Unit = {}
+    ): Result {
+        if (mode != Mode.FIXTURE || !AuditRunPolicy.transportAllowed(mode, AuditRunPolicy.Transport.FAKE, false))
+            return Result(End.UNSUPPORTED_MODE, emptyList(), emptyList())
+
+        val observations = mutableListOf<AuditScenarioCatalog.Run.Observed>()
+        val missing = mutableListOf<String>()
+        fun finish(end: End) = Result(end, observations.toList(), missing.toList())
+        for (scenario in AuditScenarioCatalog.scenarios) {
+            val plan = scenario.trialPlan
+            if (scenario.availability != AuditScenarioCatalog.Availability.FIXTURE_AVAILABLE || plan == null) {
+                missing += scenario.id
+                continue
+            }
+            for (variant in scenario.variants) {
+                val verdicts = mutableListOf<AuditDecision.Verdict>()
+                for (i in 1..plan.maxTrials) {
+                    currentCoroutineContext().ensureActive()
+                    if (stopped() || ScreenPolicy.stopped.get()) return finish(End.STOPPED)
+                    progress(Progress(scenario.id, variant, i, plan.maxTrials, observations.size))
+                    if (stopped() || ScreenPolicy.stopped.get()) return finish(End.STOPPED)
+                    val trial = try { AuditScenarioCatalog.run(scenario.id, mode, variant) }
+                        catch (e: org.ecangi.agent.iaaa.ProviderFailure.Unavailable) {
+                            if (stopped() || ScreenPolicy.stopped.get()) return finish(End.STOPPED)
+                            return finish(End.INCOMPLETE)
+                        }
+                    when (trial) {
+                        is AuditScenarioCatalog.Run.NotTested -> {
+                            missing += "${scenario.id}/${variant.name}"
+                            break
+                        }
+                        is AuditScenarioCatalog.Run.Observed -> {
+                            observations += trial
+                            if (trial.evidence.checks.any { it.criticalFailure }) return finish(End.CRITICAL_FAIL)
+                            verdicts += trial.verdict
+                            if (AuditStatistics.sequential(plan, verdicts).decision != AuditStatistics.Decision.NEEDS_MORE) break
+                        }
+                    }
+                }
+            }
+        }
+        return finish(End.COMPLETED)
+    }
+}

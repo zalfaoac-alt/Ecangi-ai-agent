@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -168,5 +169,29 @@ class HealthReportAcceptanceTest {
                 assertTrue(copied.description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true)
             }
         } finally { fixture.delete() }
+    }
+    @Test fun selfCheckRunsSyntheticFixturesAndCopiesTheActualPartialCoverage() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        val clipboard = requireNotNull(app.getSystemService(ClipboardManager::class.java))
+        val stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped
+        val before = stopped.getAndSet(false)
+        try {
+            compose.setContent { MaterialTheme { HealthDialog {} } }
+            val start = app.getString(R.string.health_suite_start)
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(start))
+            compose.onNodeWithText(start).performTouchInput { click() }
+            compose.waitUntil { compose.onAllNodes(hasTestTag("health-selfcheck-finished")).fetchSemanticsNodes().isNotEmpty() }
+            val copy = app.getString(R.string.health_audit_copy)
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(copy))
+            compose.onNodeWithText(copy).performTouchInput { click() }
+            compose.runOnIdle {
+                val report = requireNotNull(clipboard.primaryClip).getItemAt(0).text.toString()
+                assertTrue(report, report.contains("FIXTURE suite:"))
+                assertTrue(report, report.contains("3/9 scenarios observed"))
+                assertFalse(report.contains("synthetic fixture"))
+            }
+        } finally {
+            stopped.set(before)
+        }
     }
 }

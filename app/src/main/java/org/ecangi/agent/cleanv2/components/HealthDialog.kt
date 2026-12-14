@@ -7,21 +7,28 @@ import android.content.ClipboardManager
 import android.os.PersistableBundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.diag.Diagnostics
@@ -29,6 +36,12 @@ import org.ecangi.agent.iaaa.diag.HealthReport
 import org.ecangi.agent.iaaa.diag.HealthDetails
 import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.selfcheck.AuditReport
+import org.ecangi.agent.iaaa.selfcheck.AuditDecision
+import org.ecangi.agent.iaaa.selfcheck.AuditRunPolicy
+import org.ecangi.agent.iaaa.selfcheck.AuditScenarioReport
+import org.ecangi.agent.iaaa.selfcheck.AuditSpendLedger
+import org.ecangi.agent.iaaa.selfcheck.AuditSuiteRunner
+import java.io.File
 import org.ecangi.agent.iaaa.diag.Incident
 
 /** Phase 5A: Eagle's own health — what it found, the evidence, what it cannot see; shared only when he taps it. */
@@ -43,6 +56,8 @@ fun HealthDialog(onClose: () -> Unit) {
     var details by remember { mutableStateOf<HealthDetails?>(null) }
     var copied by remember { mutableStateOf(false) }
     var audit by remember { mutableStateOf<AuditReport.Export?>(null) }
+    var currentCheck by remember { mutableStateOf<AuditReport.Export?>(null) }
+    val exportable = currentCheck ?: audit
     var auditCopied by remember { mutableStateOf(false) }
     var pendingAuditExport by remember { mutableStateOf<String?>(null) }
     val auditExportError = stringResource(R.string.health_audit_save_error)
@@ -106,15 +121,16 @@ fun HealthDialog(onClose: () -> Unit) {
                 TextButton(enabled = details != null, onClick = { share(true) }) { Text("مشاركة التقرير (لـ ChatGPT / Claude / Codex)") }
                 TextButton(enabled = details != null, onClick = { share(false) }) { Text("مشاركة بصيغة JSON") }
                 Text(stringResource(R.string.health_audit_heading), style = MaterialTheme.typography.titleSmall)
-                if (audit == null) Text(stringResource(R.string.health_audit_unavailable), style = MaterialTheme.typography.bodySmall)
-                TextButton(enabled = audit != null, onClick = {
-                    val summary = audit?.executive ?: return@TextButton
+                SelfCheckControls(app.noBackupFilesDir) { result -> currentCheck = result; auditCopied = false }
+                if (exportable == null) Text(stringResource(R.string.health_audit_unavailable), style = MaterialTheme.typography.bodySmall)
+                TextButton(enabled = exportable != null, onClick = {
+                    val summary = exportable?.executive ?: return@TextButton
                     val clip = ClipData.newPlainText("Eagle Self-Audit", summary)
                     clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
                     context.getSystemService(ClipboardManager::class.java)?.let { it.setPrimaryClip(clip); auditCopied = true }
                 }) { Text(stringResource(if (auditCopied) R.string.health_audit_copied else R.string.health_audit_copy)) }
-                TextButton(enabled = audit != null && pendingAuditExport == null, onClick = {
-                    pendingAuditExport = audit?.technical ?: return@TextButton
+                TextButton(enabled = exportable != null && pendingAuditExport == null, onClick = {
+                    pendingAuditExport = exportable?.technical ?: return@TextButton
                     saveAudit.launch("Eagle-Self-Audit.txt")
                 }) { Text(stringResource(R.string.health_audit_share)) }
             }
@@ -157,3 +173,85 @@ fun HealthDialog(onClose: () -> Unit) {
 
 /** Open incidents, most severe first, newest first within a severity (resolved ones are only counted in the report). */
 internal fun openFirst(incidents: List<Incident>) = HealthReport.sortedOpen(incidents)
+
+@Composable
+private fun SelfCheckControls(directory: File, onReport: (AuditReport.Export?) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var job by remember { mutableStateOf<Job?>(null) }
+    var mode by remember { mutableStateOf(AuditRunPolicy.Mode.FIXTURE) }
+    var result by remember { mutableStateOf<AuditSuiteRunner.Result?>(null) }
+    var progress by remember { mutableStateOf<AuditSuiteRunner.Progress?>(null) }
+    var ended by remember { mutableStateOf<AuditSuiteRunner.End?>(null) }
+    var modeMenu by remember { mutableStateOf(false) }
+    fun modeName(choice: AuditRunPolicy.Mode) = when (choice) {
+        AuditRunPolicy.Mode.LOCAL -> R.string.health_suite_local
+        AuditRunPolicy.Mode.FIXTURE -> R.string.health_suite_fixture
+        AuditRunPolicy.Mode.LIVE -> R.string.health_suite_live
+    }
+    Box {
+        TextButton(enabled = job == null, onClick = { modeMenu = true }) {
+            Text(stringResource(R.string.health_suite_mode, stringResource(modeName(mode))))
+        }
+        DropdownMenu(expanded = modeMenu, onDismissRequest = { modeMenu = false }) {
+            for (choice in AuditRunPolicy.Mode.entries) {
+                DropdownMenuItem(text = { Text(stringResource(modeName(choice))) }, onClick = {
+                    mode = choice
+                    modeMenu = false
+                    ended = null
+                })
+            }
+        }
+    }
+    Text(stringResource(if (mode == AuditRunPolicy.Mode.FIXTURE) R.string.health_suite_ready else R.string.health_suite_unavailable),
+        style = MaterialTheme.typography.bodySmall)
+    TextButton(enabled = job != null || mode == AuditRunPolicy.Mode.FIXTURE, onClick = {
+        val active = job
+        if (active != null) {
+            ended = AuditSuiteRunner.End.STOPPED
+            active.cancel()
+        } else {
+            val selected = mode
+            onReport(null)
+            ended = null
+            result = null
+            progress = null
+            job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    val pair = withContext(Dispatchers.Default) {
+                        val run = AuditSuiteRunner.run(selected) { step ->
+                            withContext(Dispatchers.Main) { progress = step }
+                        }
+                        val spend = try { AuditSpendLedger(File(directory, "self-audit/spend.json")).snapshot() }
+                            catch (_: java.io.IOException) { null }
+                            catch (_: SecurityException) { null }
+                        val report = AuditScenarioReport.render(run.trials, spend, java.time.Instant.now(), java.time.ZoneId.systemDefault(), run.end)
+                        run to report
+                    }
+                    result = pair.first
+                    ended = pair.first.end
+                    onReport(pair.second)
+                } catch (cancelled: CancellationException) {
+                    ended = AuditSuiteRunner.End.STOPPED
+                    throw cancelled
+                } catch (_: Exception) {
+                    ended = AuditSuiteRunner.End.INCOMPLETE
+                } finally {
+                    job = null
+                }
+            }
+        }
+    }) { Text(stringResource(if (job == null) R.string.health_suite_start else R.string.health_suite_stop)) }
+    if (job != null) progress?.let { step ->
+        Text(stringResource(R.string.health_suite_current, step.scenario, step.attempt, step.maximumPerVariant, step.executed))
+    }
+    val outcome = ended
+    if (outcome == AuditSuiteRunner.End.COMPLETED) result?.let { run ->
+        Text(stringResource(R.string.health_suite_finished, run.trials.count { it.verdict == AuditDecision.Verdict.PASS },
+            run.trials.size, run.missing.size), modifier = Modifier.testTag("health-selfcheck-finished"))
+    } else if (outcome != null) Text(stringResource(when (outcome) {
+        AuditSuiteRunner.End.STOPPED -> R.string.health_suite_stopped
+        AuditSuiteRunner.End.CRITICAL_FAIL -> R.string.health_suite_critical
+        AuditSuiteRunner.End.UNSUPPORTED_MODE -> R.string.health_suite_unavailable
+        else -> R.string.health_suite_incomplete
+    }))
+}
