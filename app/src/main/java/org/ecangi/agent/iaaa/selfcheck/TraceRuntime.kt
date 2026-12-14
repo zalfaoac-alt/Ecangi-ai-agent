@@ -24,13 +24,21 @@ internal class TraceRuntime(val trace: TurnTrace, private val nanoTime: () -> Lo
         var approval: TurnTrace.Policy? = null
     }
 
-    class TransportEvidence internal constructor(private val runtime: TraceRuntime,
-                                                 private val provider: String, private val model: String) {
-        private val started = runtime.start()
-        fun finish(cost: Long?, error: String?) = runtime.trace.provider(provider, model, runtime.elapsed(started), error, cost)
+    class RequestAttempt(val request: Long, val attempt: Int) : AbstractCoroutineContextElement(Key) {
+        companion object Key : CoroutineContext.Key<RequestAttempt>
     }
 
-    fun transport(provider: String, model: String) = TransportEvidence(this, provider, model)
+    class TransportEvidence internal constructor(private val runtime: TraceRuntime,
+                                                 private val provider: String, private val model: String,
+                                                 private val evidence: RequestAttempt?) {
+        private val started = runtime.start()
+        fun finish(cost: Long?, error: String?) = runtime.trace.provider(
+            provider, model, runtime.elapsed(started), error, cost, evidence?.request, evidence?.attempt
+        )
+    }
+
+    suspend fun transport(provider: String, model: String) =
+        TransportEvidence(this, provider, model, coroutineContext[RequestAttempt])
 
     companion object Key : CoroutineContext.Key<TraceRuntime> {
         suspend fun recordTurn(store: TurnTraceStore?, trace: TurnTrace, storageFailure: (String) -> Unit,

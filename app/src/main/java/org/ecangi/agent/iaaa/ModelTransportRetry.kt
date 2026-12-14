@@ -2,6 +2,9 @@ package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
+import org.ecangi.agent.iaaa.selfcheck.TraceRuntime
 import org.json.JSONArray
 import java.io.IOException
 import java.net.ConnectException
@@ -26,11 +29,16 @@ object ModelTransportRetry {
      */
     suspend fun complete(provider: LLMProvider, messages: JSONArray, definitions: JSONArray, choice: String,
                          networkDelays: List<Long> = NETWORK_DELAYS): ModelTurn {
+        val runtime = coroutineContext[TraceRuntime]
+        val request = runtime?.trace?.newTransportRequest()
         var attempt = 0
         while (true) {
-            if (attempt > 0) kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.selfcheck.TraceRuntime]?.trace?.retry()
+            if (attempt > 0) runtime?.trace?.retry()
             try {
-                return provider.complete(messages, definitions, choice)
+                return if (request == null) provider.complete(messages, definitions, choice)
+                else withContext(TraceRuntime.RequestAttempt(request, attempt)) {
+                    provider.complete(messages, definitions, choice)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {

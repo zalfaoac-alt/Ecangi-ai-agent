@@ -102,9 +102,10 @@ class AuditReportTest {
             record { tool("screen_tap", emptySet(), emptySet(), "FORBIDDEN", 2, false,
                 TurnTrace.Policy.NOT_DISPATCHED, TurnTrace.Receipt.NOT_EXECUTED) }
             record {
-                provider("deepseek", "deepseek-chat", 5, "TIMEOUT", null)
+                val request = newTransportRequest()
+                provider("deepseek", "deepseek-chat", 5, "TIMEOUT", null, request, 0)
                 retry()
-                provider("deepseek", "deepseek-chat", 3, null, null)
+                provider("deepseek", "deepseek-chat", 3, null, null, request, 1)
             }
             record { tool("set_alarm", emptySet(), emptySet(), null, 2, true,
                 TurnTrace.Policy.OWNER_APPROVED, TurnTrace.Receipt.RECEIPT_ACCEPTED) }
@@ -138,5 +139,24 @@ class AuditReportTest {
         assertTrue(out.technical, out.technical.contains("Incident 1 · time unavailable · BUILD_UNKNOWN"))
         assertTrue(out.technical, out.technical.contains("Incident 2 · time unavailable · BUILD_UNKNOWN"))
         assertFalse(out.technical, out.technical.contains("a19d187b"))
+    }
+    @Test fun unrelatedRetryDoesNotTurnAnEarlierProviderFailureIntoRecovery() {
+        val dir = java.nio.file.Files.createTempDirectory("audit-unlinked-retry").toFile()
+        try {
+            val at = System.currentTimeMillis()
+            val trace = TurnTrace("minimal-recovery-1", "a19d187bb9f850180dd834269512f7271f1b5d46", at)
+            trace.provider("deepseek", "deepseek-chat", 5, "TIMEOUT", null)
+            trace.model(0, 6, "TIMEOUT")
+            trace.provider("gemini", "gemini-flash-latest", 4, "NETWORK", null)
+            trace.retry()
+            trace.provider("gemini", "gemini-flash-latest", 5, "NETWORK", null)
+            trace.model(0, 10, "NETWORK")
+            trace.provider("deepseek", "deepseek-chat", 3, null, null)
+            trace.model(0, 4, null)
+            TurnTraceStore(dir.resolve("turn-trace")) { at }.record(trace, "chat", false, "en", null, 21)
+            val out = AuditReport.read(dir, Instant.ofEpochMilli(at), ZoneId.of("UTC"))
+            assertTrue(out.technical, out.technical.contains("Class: FAILURE"))
+            assertFalse(out.technical, out.technical.contains("Class: RECOVERED_FAILURE"))
+        } finally { dir.deleteRecursively() }
     }
 }

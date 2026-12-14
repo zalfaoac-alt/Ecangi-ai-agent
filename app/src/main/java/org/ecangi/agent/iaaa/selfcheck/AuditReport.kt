@@ -159,11 +159,9 @@ internal object AuditReport {
         if (events.any { it.opt("dispatched") == false && it.opt("error.type") in GATE_CODES })
             return WeeklyKind.NEAR_MISS
         if (terminalError.isNotEmpty()) return WeeklyKind.FAILURE
-        if (last != null && !last.has("error.type") && last.opt("gen_ai.provider.name") != "unknown" &&
-            row.optInt("retry.count") > 0 && transports.dropLast(1).any {
-                it.opt("error.type") in EXTERNAL_CODES &&
-                    it.opt("gen_ai.provider.name") == last.opt("gen_ai.provider.name") &&
-                    it.opt("gen_ai.request.model") == last.opt("gen_ai.request.model")
+        val failedEvents = events.filter { it.has("error.type") }
+        if (failedEvents.isNotEmpty() && failedEvents.all {
+                it in transports && it.opt("error.type") in EXTERNAL_CODES && recoveredRequest(it, transports)
             }) return WeeklyKind.RECOVERED_FAILURE
         if (events.any { it.has("error.type") }) return WeeklyKind.FAILURE
         // A receipt confirms the dispatch contract; this schema lacks independent goal verification.
@@ -172,6 +170,21 @@ internal object AuditReport {
             return WeeklyKind.UNVERIFIED_SUCCESS
         if (row.opt("corrected") == true) return WeeklyKind.OWNER_CORRECTION
         return null
+    }
+
+    private fun recoveredRequest(failure: JSONObject, transports: List<JSONObject>): Boolean {
+        val request = (failure.opt("transport.request.ordinal") as? Number)?.toLong()?.takeIf { it > 0 }
+            ?: return false
+        val attempts = transports.filter { (it.opt("transport.request.ordinal") as? Number)?.toLong() == request }
+        if (attempts.size < 2 || attempts.any {
+                it.opt("gen_ai.provider.name") != failure.opt("gen_ai.provider.name") ||
+                    it.opt("gen_ai.request.model") != failure.opt("gen_ai.request.model") ||
+                    it.opt("gen_ai.provider.name") == "unknown"
+            }) return false
+        return attempts.withIndex().all { (index, event) ->
+            event.opt("transport.attempt") == index &&
+                if (index == attempts.lastIndex) !event.has("error.type") else event.opt("error.type") in EXTERNAL_CODES
+        }
     }
 
     private val EXTERNAL_CODES = setOf<Any?>("NETWORK", "TIMEOUT", "RATE_LIMIT", "AUTH", "PROVIDER", "HTTP_5XX")
