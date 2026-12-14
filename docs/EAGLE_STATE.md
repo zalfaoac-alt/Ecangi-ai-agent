@@ -1,6 +1,6 @@
 # EAGLE STATE — authoritative session entry point
 
-State as of Dec 14, 2026 (Asia/Beirut), updated after S2 acceptance; original handover 11:36 AM.
+State as of Dec 14, 2026, 9:58 PM (Asia/Beirut), updated after S3 acceptance for progression and ORDER 19 activation; original handover 11:36 AM.
 Authority: owner and Claude's Dec 14 handover and subsequent TASK 9 acceptance/resolutions; source references checked by GPT.
 This is a dated state register, not a release certificate. Claude maintains acceptance and merges.
 Repository: https://github.com/zalfaoac-alt/Ecangi-ai-agent
@@ -41,7 +41,7 @@ No silent changes to accepted workflow, no weakened tests, no unauthorized merge
 - S2 ACCEPTED by Claude on Dec 14, 2026 at 206720d1; 14/14 critical mutants caught per Claude. Android run 49255397394 completed with CI conclusion FAILURE (run updated 11:52 AM Beirut). GPT verified both job logs: exactly the same ten baseline failures on APIs 34 and 35, plus one known intermittent Stop failure on API 34; no new failing test names. HealthReport Self-Check tests PASS per Claude. Engineering acceptance is not a claim of green CI.
 - Dec 14 synchronization decision: await suite completion, not a larger timeout; derive offline no-provider claim from actual execution log, not mode label.
 - Retry-After is an earliest permitted time, not permission to retry: existing R05 contract permits one short retry (<=10 s) for read-only/idempotent requests; effectful requests never auto-retry.
-- S3 IN PROGRESS per Claude's Dec 14 decision, following S2 acceptance. Private HOLDOUT v1.1 belongs to owner and Claude only; see HOLDOUT_RUNNER.md.
+- S3 ACCEPTED FOR PROGRESSION by Claude at fc9f8786558e992f42368983c20d414a69e7bd2c (Dec 14, 2026; ORDER 19). Gates 11, 12 and 13 remain OPEN (NOT_TESTED in full scope), per docs/research/s3-gates-fc9f8786.md: gate 11 lacks complete incident-to-controlled-intervention-to-independent-retest/replay and broader causal receipts; gate 12 lacks an approved measured drift baseline and longitudinal comparison; gate 13 lacks an authorized private aggregate acceptance receipt. Private HOLDOUT v1.1 belongs to owner and Claude only; see HOLDOUT_RUNNER.md.
 - HOLDOUT SHA-256 (authoritative supplied digest, bytes not accessed): 426dcb20700da86d22e9346d5355deb6e25318baed147bb780412df72002efa5.
 - No HOLDOUT cases, expected verdicts, prompts or private repository credentials in public Git.
 
@@ -81,7 +81,7 @@ Observed directly from GitHub during TASK 9:
 | docs/eagle-intel-spec-v1.1 | 4c1412406680275a8a4ba33e8baa5b11167d38d2 | Approved specification |
 | docs/overnight-dec14 | 4aaff23e3ecc4b6a2cc16a179023aadb7935b0ee | TASK 8 accepted |
 | docs/eagle-state | verify live HEAD; accepted resolution 216e3a83ddbda480afe2900eed472136599df093 | TASK 9 documentation and state updates |
-| phase-selfcheck-s3 | UNVERIFIED (branch lookup returned 404 at this update) | IN PROGRESS per Claude; no branch SHA inferred |
+| phase-selfcheck-s3 | fc9f8786558e992f42368983c20d414a69e7bd2c | ACCEPTED FOR PROGRESSION; gates 11, 12, 13 OPEN |
 
 TASK 8 prior commit: f52bed6396facd4e6ded9e0775e584dfa5454bcc.
 Never use main as an implicit Android integration branch. Confirm designated implementation baseline with Claude.
@@ -111,8 +111,8 @@ Read pinned artifacts by repository/blob/<commit>/<path>. Do not substitute same
 | --- | --- | --- |
 | 0 | Self-Audit S1 | DONE (accepted) |
 | 1 | Self-Audit S2 | DONE (accepted Dec 14; run 49255397394) |
-| 2 | Self-Audit S3 | IN PROGRESS (Dot; per Claude) |
-| 3 | CI quality pipeline baseline + ratchet | QUEUED (one-time; record current levels, block regressions only) |
+| 2 | Self-Audit S3 | ACCEPTED FOR PROGRESSION at fc9f8786; gates 11, 12, 13 OPEN (NOT_TESTED; reasons in Section 3 and docs/research/s3-gates-fc9f8786.md) |
+| 3 | CI quality pipeline baseline + ratchet | ORDER 19 ACTIVE; phase-selfcheck-ratchet from fc9f8786 pending (no branch head yet); Detekt 1.23.8 and Kover 0.9.11, unchanged existing stack; one-time baseline, block regressions only. Binding amendments: (a) baseline changes require explicit Claude engineering review and a separate committed file with the reason; (b) coverage exclusions frozen, any addition is a regression; (c) no Detekt rule disabled or suppressed, any suppression annotation or disabling config change is a regression even if count is unchanged; (d) missing Detekt or coverage evidence fails, never zero. All four require file:line and actual execution evidence. |
 | 4 | Gemini Live | QUEUED (spec approved) |
 | 5 | Universal MCP + Treasure Map | QUEUED (spec approved) |
 | 6 | Council + Overnight + Radar | QUEUED (spec approved; Insight default) |
@@ -149,7 +149,7 @@ TASK 8 outstanding: Realme C67 extension/native extraction, native Word/Chromium
 - Owner: create the private HOLDOUT repository and configure one decryption secret only when Claude prepares the key/bundle and directs setup; not now. Do not share access with Dot. No key or case content in chat/public Git. See runner design.
 - Owner: confirm any new spending, personal obligations or changed priorities when they actually arise; no new authorization or cap inferred.
 - No additional explicit owner decision supplied in the Dec 14 handover. Keep this section updated only with real unresolved decisions.
-- Claude: supervise S3 and its acceptance; prepare private key/bundle later and approve actual harness implementation baseline and isolation before execution.
+- Claude: prepare private key/bundle later and approve actual harness implementation baseline and isolation before execution.
 - Existing accepted architectural choices are not open questions. Missing evidence is not a rejection.
 
 ## 9. How to start a new session
