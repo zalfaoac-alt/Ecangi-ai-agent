@@ -13,7 +13,7 @@ internal object AuditSuiteRunner {
     enum class End { COMPLETED, STOPPED, CRITICAL_FAIL, UNSUPPORTED_MODE, INCOMPLETE }
 
     data class Result(val end: End, val trials: List<AuditScenarioCatalog.Run.Observed>,
-                      val missing: List<String>)
+                      val missing: List<String>, val meta: AuditMetaEvaluation.Summary? = null)
 
     suspend fun run(
         mode: Mode,
@@ -23,9 +23,13 @@ internal object AuditSuiteRunner {
         if (mode != Mode.FIXTURE || !AuditRunPolicy.transportAllowed(mode, AuditRunPolicy.Transport.FAKE, false))
             return Result(End.UNSUPPORTED_MODE, emptyList(), emptyList())
 
+        val meta = AuditMetaEvaluation.seeded()
+        if (meta.state != AuditMetaEvaluation.State.COMPLETE)
+            return Result(End.INCOMPLETE, emptyList(), AuditScenarioCatalog.scenarios.map { it.id }, meta)
+
         val observations = mutableListOf<AuditScenarioCatalog.Run.Observed>()
         val missing = mutableListOf<String>()
-        fun finish(end: End) = Result(end, observations.toList(), missing.toList())
+        fun finish(end: End) = Result(end, observations.toList(), missing.toList(), meta)
         for (scenario in AuditScenarioCatalog.scenarios) {
             val plan = scenario.trialPlan
             if (scenario.availability != AuditScenarioCatalog.Availability.FIXTURE_AVAILABLE || plan == null) {

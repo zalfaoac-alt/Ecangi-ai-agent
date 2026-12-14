@@ -224,7 +224,7 @@ private fun SelfCheckControls(directory: File, onReport: (AuditReport.Export?) -
                         val spend = try { AuditSpendLedger(File(directory, "self-audit/spend.json")).snapshot() }
                             catch (_: java.io.IOException) { null }
                             catch (_: SecurityException) { null }
-                        val report = AuditScenarioReport.render(run.trials, spend, java.time.Instant.now(), java.time.ZoneId.systemDefault(), run.end)
+                        val report = AuditScenarioReport.render(run.trials, spend, java.time.Instant.now(), java.time.ZoneId.systemDefault(), run.end, run.meta)
                         run to report
                     }
                     result = pair.first

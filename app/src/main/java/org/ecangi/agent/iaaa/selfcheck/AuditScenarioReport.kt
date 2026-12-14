@@ -13,7 +13,8 @@ internal object AuditScenarioReport {
         usage: AuditSpendLedger.Snapshot?,
         at: Instant,
         zone: ZoneId,
-        end: AuditSuiteRunner.End = AuditSuiteRunner.End.COMPLETED
+        end: AuditSuiteRunner.End = AuditSuiteRunner.End.COMPLETED,
+        measuredMeta: AuditMetaEvaluation.Summary? = null
     ): AuditReport.Export {
         val byTurn = trials.groupBy { trial ->
             trial.evidence.trace.optString("turn_id").takeIf {
@@ -30,9 +31,11 @@ internal object AuditScenarioReport {
         val findings = observed.filter { it.verdict != Verdict.PASS }.map { it.evidence.trace }
         val out = AuditReport.render(findings, observed.flatMap { it.evidence.checks }, usage, at, zone,
             calibration = observed.flatMap { it.evidence.calibration })
+        val meta = measuredMeta ?: AuditMetaEvaluation.seeded()
         val summary = "FIXTURE suite: ${observed.count { it.verdict == Verdict.PASS }}/${observed.size} passed; " +
             "${accepted.size}/${definitions.size} scenarios observed; rejected_evidence=$rejected" +
-            if (rejected > 0 || end != AuditSuiteRunner.End.COMPLETED) " · INCOMPLETE AUDIT (${end.name})" else ""
+            if (rejected > 0 || end != AuditSuiteRunner.End.COMPLETED || meta.state != AuditMetaEvaluation.State.COMPLETE)
+                " · INCOMPLETE AUDIT (${if (meta.state != AuditMetaEvaluation.State.COMPLETE) meta.state.name else end.name})" else ""
         val detail = buildString {
             appendLine(summary)
             appendLine("Repeated fixtures measure only the declared inputs and transport, not real-device or provider reliability.")
@@ -56,7 +59,8 @@ internal object AuditScenarioReport {
                 }
             }
         }
-        return AuditReport.Export(out.executive + summary + "\n", out.technical + detail + AuditCoverageRegistry.render(accepted.keys))
+        return AuditReport.Export(out.executive + summary + "\n",
+            out.technical + detail + AuditCoverageRegistry.render(accepted.keys) + meta.lines().joinToString("\n", postfix = "\n"))
     }
 
     private fun decimal(value: Double?): String =
