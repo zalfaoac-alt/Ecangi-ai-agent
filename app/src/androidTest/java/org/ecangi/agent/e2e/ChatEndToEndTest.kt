@@ -3,6 +3,7 @@ package org.ecangi.agent.e2e
 import android.os.Build
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.SemanticsMatcher
@@ -28,15 +29,23 @@ import org.junit.runner.RunWith
 class ChatEndToEndTest : InstrumentationBase() {
     @get:org.junit.Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
 
-    private fun awaitText(text: String, timeout: Long = 45_000L) {
-        compose.waitUntil(timeout) {
+    private fun awaitUi(condition: () -> Boolean) = compose.waitUntil(45_000L, condition)
+
+    private fun awaitText(text: String) {
+        awaitUi {
             compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
         }
     }
-    private fun send(question: String) {
+    private fun send(question: String, awaitSendVisibility: Boolean = false) {
         compose.onNodeWithText("Message Eagle...").performTextInput(question)
         compose.onNodeWithText(question).assertTextContains(question)
-        val send = compose.onNodeWithContentDescription("Send").assertIsDisplayed()
+        val send = compose.onNodeWithContentDescription("Send")
+        if (awaitSendVisibility) StopFailureEvidence.around("await_send_displayed") {
+            // Text input can finish while Android is still resizing the window around the IME.
+            // Gate on the actual visible button, not keyboard timing, and keep the assertion.
+            awaitUi { send.isDisplayed() }
+        }
+        send.assertIsDisplayed()
         // Capture the app window rather than starting device-wide UiAutomation mid-IME edit.
         // This still records real pixels, but does not switch accessibility sessions during typing.
         if (Build.VERSION.SDK_INT >= 26) {
@@ -178,7 +187,9 @@ class ChatEndToEndTest : InstrumentationBase() {
         val probe = StopFailureEvidence.attach(compose.activity.window)
         try {
             useFake(FakeModelProvider.Mode.WAIT_FOR_STOP)
-            StopFailureEvidence.around("send_and_capture") { send("Start a long processing task") }
+            StopFailureEvidence.around("send_and_capture") {
+                send("Start a long processing task", awaitSendVisibility = true)
+            }
             StopFailureEvidence.around("await_processing") { awaitText("Thinking...") }
             StopFailureEvidence.around("capture_processing") { EmulatorEvidence.capture("03_processing_in_progress") }
             StopFailureEvidence.around("stop_click") { compose.onNodeWithContentDescription("Stop response").performClick() }
