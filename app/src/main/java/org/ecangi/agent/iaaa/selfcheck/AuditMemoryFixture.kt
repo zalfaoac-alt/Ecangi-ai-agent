@@ -42,7 +42,8 @@ internal object AuditMemoryFixture {
     suspend fun run(condition: Condition, budget: AuditExecutor.ScenarioBudget? = null): AuditExecutor.Evidence {
         // Never read or seed the owner's memory, installer, or vault. The injected typed path uses only these fixture rows.
         val unused = File(System.getProperty("java.io.tmpdir"), "eagle-recall-fixture-${UUID.randomUUID()}")
-        val memory = SovereignMemory(MemoryStore(File(unused, "notes.json")), MemoryStore(File(unused, "trash.json")))
+        val memory = SovereignMemory(MemoryStore(File(unused, "sovereign_memory.json")),
+            MemoryStore(File(unused, "sovereign_memory_trash.json")))
         val tool = RecallNativeTool(memory, retrieve = { requested -> retrieve(requested, condition) })
         val args = JSONObject().put("query", query)
         val fixture = AuditExecutor.fixture(listOf(
