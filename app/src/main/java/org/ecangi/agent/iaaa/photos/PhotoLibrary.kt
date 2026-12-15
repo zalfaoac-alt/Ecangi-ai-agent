@@ -42,8 +42,10 @@ class PhotoLibrary(private val context: Context) {
 
     fun uri(id: Long): Uri = ContentUris.withAppendedId(collection, id)
 
-    /** Newest first, at most [limit]; trashed ones only when asked (Android 11+). */
-    fun all(limit: Int = 5000, trashed: Boolean = false): List<Photo> {
+    /** Newest first. Null limit enumerates all accessible rows; never applies a hidden provider limit. */
+    fun all(limit: Int? = null, trashed: Boolean = false, active: () -> Unit = {}): List<Photo> {
+        require(limit == null || limit > 0)
+        active()
         val cols = mutableListOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
             MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.DATE_ADDED, MediaStore.Images.Media.SIZE,
             MediaStore.Images.Media.WIDTH, MediaStore.Images.Media.HEIGHT, MediaStore.Images.Media.MIME_TYPE)
@@ -52,14 +54,15 @@ class PhotoLibrary(private val context: Context) {
         val cursor = if (Build.VERSION.SDK_INT >= 30) resolver.query(collection, cols.toTypedArray(), Bundle().apply {
             putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(MediaStore.Images.Media.DATE_ADDED))
             putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION, android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
-            putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, limit)
+            // Limit output locally so providers that ignore query arguments behave identically.
             putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, if (trashed) MediaStore.MATCH_ONLY else MediaStore.MATCH_EXCLUDE)
         }, null) else resolver.query(collection, cols.toTypedArray(), null, null, "${MediaStore.Images.Media.DATE_ADDED} DESC")
         val out = mutableListOf<Photo>()
-        cursor?.use { c ->
+        checkNotNull(cursor) { "MediaStore returned no cursor" }.use { c ->
             fun s(n: String) = c.getColumnIndex(n).takeIf { it >= 0 }?.let { c.getString(it) }.orEmpty()
             fun l(n: String) = c.getColumnIndex(n).takeIf { it >= 0 }?.let { c.getLong(it) } ?: 0L
-            while (c.moveToNext() && out.size < limit) {
+            while ((limit == null || out.size < limit) && c.moveToNext()) {
+                active()
                 val taken = l(MediaStore.Images.Media.DATE_TAKEN).takeIf { it > 0 } ?: (l(MediaStore.Images.Media.DATE_ADDED) * 1000)
                 out += Photo(l(MediaStore.Images.Media._ID), s(MediaStore.Images.Media.DISPLAY_NAME), s(MediaStore.Images.Media.BUCKET_DISPLAY_NAME),
                     s("relative_path"), taken, l(MediaStore.Images.Media.SIZE), l(MediaStore.Images.Media.WIDTH).toInt(),
