@@ -150,7 +150,7 @@ class PhotoTools(private val context: Context) {
             val results = asked.map { id ->
                 active()
                 val p = byId.getValue(id)
-                id to lib.create(p.name, album, p.mime.ifBlank { "image/jpeg" }) { lib.copyTo(id, it, active) }
+                id to lib.create(p.name, album, p.mime.ifBlank { "image/jpeg" }, active) { lib.copyTo(id, it, active) }
             }
             JSONObject().put("copied", results.count { it.second != null }).put("requested", asked.size)
                 .put("album", album).put("items", JSONArray().apply {
@@ -176,7 +176,7 @@ class PhotoTools(private val context: Context) {
             val active = activeCheck()
             var output: PhotoEdit.Output? = null
             val name = (lib.all(active = activeCheck()).firstOrNull { it.id == id }?.name ?: "photo").substringBeforeLast('.') + "-edit." + PhotoEdit.extension(plan)
-            val made = lib.create(name, "Eagle edits", PhotoEdit.mime(plan)) { output = PhotoEdit.apply({ lib.open(id) }, plan, it, active) } ?: return@tool err("FAILED", "could not save the edited copy")
+            val made = lib.create(name, "Eagle edits", PhotoEdit.mime(plan), active) { output = PhotoEdit.apply({ lib.open(id) }, plan, it, active) } ?: return@tool err("FAILED", "could not save the edited copy")
             JSONObject().put("new_id", made).put("name", name).put("album", "Eagle edits").put("original", "unchanged")
                 .put("pixels", output?.let { "${it.width}x${it.height}" })
                 .put("decode_sample", output?.sample)
