@@ -36,7 +36,7 @@ internal class GmailAttachmentFiles(
         val leaf = source.substringAfterLast('/')
         if (source.startsWith('/') || !GmailAttachmentRequest.safeName(leaf) || prefix !in setOf("", "created", "agent_outputs"))
             throw GmailAttachmentFailure("ATTACHMENT_FILE_PATH_INVALID")
-        val parent = when (prefix) { "created" -> File(documents, "created"); "agent_outputs" -> outputs; else -> documents }
+        val parent = when (prefix) { "created" -> File(documents.canonicalFile, "created"); "agent_outputs" -> outputs.canonicalFile; else -> documents.canonicalFile }
         val expected = parent.absoluteFile
         val file = File(expected, leaf)
         if (expected.canonicalFile != expected || file.canonicalFile != file || !file.isFile)

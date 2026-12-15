@@ -111,7 +111,21 @@ internal object GmailIntentExecution {
             offered(definitions, ComposioExecutionTool.NAME)) GmailWriteIntent.map(call)?.takeIf {
                 call.name != GmailWriteIntent.REPLY || knownThread(parse(call.arguments)?.optString("thread_id"), context, records)
             } else null
+        call.name == ComposioExecutionTool.NAME -> directAttachment(call, context, records, single)
         else -> call
+    }
+
+    private fun directAttachment(call: NativeToolCall, context: List<Pair<String, String>>, records: List<ToolExecutionRecord>, single: Boolean): NativeToolCall? {
+        val outer = parse(call.arguments) ?: return call
+        val args = outer.optJSONObject("arguments") ?: return call
+        val slug = outer.optString("tool_slug")
+        if (slug == GmailAttachmentRequest.SLUG) {
+            val request = GmailAttachmentRequest.parse(args) ?: return null
+            return call.takeIf { single && knownMessage(request.messageId, context, records) }
+        }
+        if (slug == GmailWriteIntent.REPLY_SLUG && args.has("attachment_filename"))
+            return call.takeIf { single && knownThread(args.optString("thread_id"), context, records) }
+        return call
     }
 
     private fun knownMessage(message: String?, context: List<Pair<String, String>>, records: List<ToolExecutionRecord>): Boolean {
@@ -185,7 +199,10 @@ internal object GmailIntentExecution {
             record.name == ComposioExecutionTool.NAME && GmailReadSummary.openedReceipt(record) != null)
             return finishRead(record, records, provider, question, round, envelope)
         // A write proposal ends with a native outcome, not a further model decision about sending.
-        if (proposal.name !in GmailWriteIntent.names) return null
+        val directReply = proposal.name == ComposioExecutionTool.NAME &&
+            parse(proposal.arguments)?.let { it.optString("tool_slug") == GmailWriteIntent.REPLY_SLUG &&
+                it.optJSONObject("arguments")?.has("attachment_filename") == true } == true
+        if (proposal.name !in GmailWriteIntent.names && !directReply) return null
         val receipt = parse(record.output)
         val verdict = record.actionVerdict?.status
         val text = when {

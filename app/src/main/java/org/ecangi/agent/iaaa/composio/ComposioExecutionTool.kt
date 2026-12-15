@@ -163,7 +163,7 @@ internal class ComposioExecutionTool(
                     }
                     else -> args
                 }
-                active()
+                if (part != null || snapshot != null) active()
                 val permit = paid?.beforeDispatch(SpendMeter.COMPOSIO)
                 var measured: Long? = null
                 val result = if (part?.inline != null) null else try {
@@ -187,7 +187,8 @@ internal class ComposioExecutionTool(
                     if (downloaded == null) downloaded = client.downloadAttachment(result?.data, part)
                     receipt.put("attachment_operation", download?.operation)
                         .put("attachment_source", if (part.inline != null) "inline_message" else "provider_attachment")
-                } else result?.data?.let {
+                } else if (snapshot != null) receipt.put("attachment_uploaded", true)
+                else result?.data?.let {
                     val data = (if (review.toolkit == "gmail")
                         GmailReadSummary.compact(slug, it) else null) ?: it
                     val limit = if (data === it) 6_000 else 18_000
@@ -204,7 +205,7 @@ internal class ComposioExecutionTool(
                 receipt.toString()
             }
             if (download == null || downloaded == null) response else {
-                val result = checkNotNull(attachmentFiles).complete(download, downloadMime, checkNotNull(downloaded), stopped)
+                val result = checkNotNull(attachmentFiles).complete(download, downloadMime, checkNotNull(downloaded)) { stopped() || clientSource() !== client }
                 if (audit != null) runInterruptible(Dispatchers.IO) {
                     SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", "ATTACHMENT_LOCAL_COMPLETED").toString())
                 }
@@ -215,6 +216,9 @@ internal class ComposioExecutionTool(
         } catch (e: SpendMeter.BudgetReached) {
             refused("BUDGET_REACHED")
         } catch (e: GmailAttachmentFailure) {
+            if (audit != null) runInterruptible(Dispatchers.IO) { runCatching {
+                SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", e.code).toString())
+            } }
             JSONObject(refused(e.code)).put("slug", slug).put("toolkit", app).put("result_type", "failed").toString()
         } catch (e: ComposioFailure) {
             val status = e.outcome ?: if (dispatched && e.code in setOf(ComposioError.NETWORK, ComposioError.PROVIDER))
