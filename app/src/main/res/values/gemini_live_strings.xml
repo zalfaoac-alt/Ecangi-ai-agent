@@ -1,0 +1,10 @@
+<resources>
+    <string name="gemini_live_choice">Voice conversation</string>
+    <string name="gemini_live_disclosure">Gemini Live sends microphone audio to Google only after you select one of its voices.</string>
+    <string name="gemini_live_platform_option">Use existing voice mode</string>
+    <string name="gemini_live_review">Review these transcribed words, then tap Send if they are correct. Nothing ran.</string>
+    <string name="gemini_live_draft_busy">The composer already has a draft or attachment. Nothing ran.</string>
+    <string name="gemini_live_idle">Gemini Live closed after inactivity.</string>
+    <string name="gemini_live_fallback">Gemini Live stopped (%1$s). The phone voice mode is ready; please repeat your request.</string>
+    <string name="gemini_live_answered_by">Spoke via: %1$s</string>
+</resources>

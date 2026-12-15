@@ -1,0 +1,118 @@
+package org.ecangi.agent.cleanv2.live
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LiveVoiceSessionTest {
+    private class Link : LiveVoiceLink {
+        override val events = Channel<LiveSocketEvent>(Channel.UNLIMITED)
+        val sent = mutableListOf<String>()
+        var closed = false
+        var graceful: Boolean? = null
+        override fun send(message: String): Boolean { sent += message; return !closed }
+        override fun close(graceful: Boolean) { closed = true; this.graceful = graceful }
+        fun message(json: String) { check(events.trySend(LiveSocketEvent.Message(json)).isSuccess) }
+        fun event(event: LiveSocketEvent) { check(events.trySend(event).isSuccess) }
+    }
+
+    private class Media : LiveVoiceMedia {
+        var records = 0
+        var played = 0
+        override suspend fun record(send: (ByteArray) -> Boolean) { records++; send(byteArrayOf(1, 0)) }
+        override suspend fun play(pcm: ByteArray, started: () -> Unit) { played++; started() }
+    }
+
+    @Test fun noMicrophoneFrameBeforeSetupCompleteAndNoIdleKeepalive() = runTest {
+        val link = Link()
+        val media = Media()
+        val run = async { LiveVoiceSession({ link }, media, { testScheduler.currentTime }, { false }, {}).run(LiveVoice.Sulafat) }
+        link.event(LiveSocketEvent.Open)
+        runCurrent()
+        assertEquals(1, link.sent.size)
+        assertEquals(0, media.records)
+        link.message("""{"setupComplete":{}}""")
+        runCurrent()
+        assertEquals(2, link.sent.size)
+        assertEquals(1, media.records)
+        advanceTimeBy(120_000)
+        runCurrent()
+        assertEquals(LiveVoiceSession.End.Idle, run.await())
+        assertEquals(2, link.sent.size)
+        assertTrue(link.closed)
+        assertEquals(true, link.graceful)
+    }
+
+    @Test fun modelFailureUsesFreshSecondarySessionThenExplicitPlatformFallback() = runTest {
+        val primary = Link()
+        val second = Link()
+        val attempts = mutableListOf<LiveEngine>()
+        val run = async {
+            LiveVoiceSession({ engine -> attempts += engine; if (engine == LiveEngine.PRIMARY) primary else second },
+                Media(), { testScheduler.currentTime }, { false }, {}).run(LiveVoice.Algieba)
+        }
+        primary.event(LiveSocketEvent.Open)
+        primary.message("""{"setupComplete":{}}""")
+        primary.message("""{"sessionResumptionUpdate":{"resumable":true,"newHandle":"primary-fixture"}}""")
+        primary.message("""{"error":{"code":404}}""")
+        second.event(LiveSocketEvent.Open)
+        runCurrent()
+        assertFalse(second.sent.single().contains("primary-fixture"))
+        assertTrue(second.sent.single().contains("Algieba"))
+        second.event(LiveSocketEvent.Fault(LiveError.NETWORK))
+        assertEquals(LiveVoiceSession.End.Fallback(LiveError.NETWORK), run.await())
+        assertEquals(listOf(LiveEngine.PRIMARY, LiveEngine.SECONDARY), attempts)
+        assertTrue(primary.closed && second.closed)
+    }
+
+    @Test fun interruptedAndActionAudioAreNeverPlayed() = runTest {
+        val link = Link()
+        val media = Media()
+        val run = async { LiveVoiceSession({ link }, media, { testScheduler.currentTime }, { false }, {}).run(LiveVoice.Sulafat) }
+        link.event(LiveSocketEvent.Open)
+        link.message("""{"setupComplete":{}}""")
+        val audio = """{"serverContent":{"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AgE="}}]}}}"""
+        link.message(audio)
+        link.message("""{"serverContent":{"interrupted":true,"turnComplete":true}}""")
+        link.message("""{"serverContent":{"inputTranscription":{"text":"Check my calendar"}}}""")
+        link.message(audio)
+        link.message("""{"toolCall":{"functionCalls":[{"name":"ask_eagle"}]}}""")
+        link.message("""{"serverContent":{"turnComplete":true}}""")
+        assertTrue(run.await() is LiveVoiceSession.End.Draft)
+        assertEquals(0, media.played)
+    }
+
+    @Test fun goAwayResumesOnlyItsOwnModelWithoutReplayingAndReportsActualPlayback() = runTest {
+        val first = Link()
+        val second = Link()
+        val attempts = mutableListOf<LiveEngine>()
+        val answered = mutableListOf<LiveEngine>()
+        val run = async {
+            LiveVoiceSession({ engine -> attempts += engine; if (attempts.size == 1) first else second },
+                Media(), { testScheduler.currentTime }, { false }, { answered += it }).run(LiveVoice.Sulafat)
+        }
+        first.event(LiveSocketEvent.Open)
+        first.message("""{"setupComplete":{}}""")
+        first.message("""{"sessionResumptionUpdate":{"resumable":true,"newHandle":"same-model-fixture"}}""")
+        first.message("""{"goAway":{"timeLeft":"50s"}}""")
+        second.event(LiveSocketEvent.Open)
+        runCurrent()
+        assertTrue(second.sent.single().contains("same-model-fixture"))
+        assertEquals(listOf(LiveEngine.PRIMARY, LiveEngine.PRIMARY), attempts)
+        assertTrue(answered.isEmpty())
+        second.message("""{"setupComplete":{}}""")
+        second.message("""{"serverContent":{"turnComplete":true,"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AgE="}}]}}}""")
+        runCurrent()
+        assertEquals(listOf(LiveEngine.PRIMARY), answered)
+        run.cancel()
+        runCurrent()
+        assertTrue(second.closed)
+        assertEquals(false, second.graceful)
+    }
+}

@@ -41,6 +41,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     var paused = false; private set
     private val watchdog = Runnable { pieceEnded(current(), failed = true) }
     private var closed = false
+    private var offlineOnly = false
     private val unregisterOutput = output.registerStop(::stop)
 
     override fun onInit(status: Int) { main.post { if (!closed) initialize(status) } }
@@ -79,11 +80,15 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     }
 
     /** [onStart] once, when the voice is first heard; [onFinished](failed) once, after the last piece (or stop). */
-    fun speak(text: String, onStart: () -> Unit = {}, onFinished: (Boolean) -> Unit = {}) {
+    fun speak(text: String, onStart: () -> Unit = {}, onFinished: (Boolean) -> Unit = {}) =
+        speak(text, onStart, false, onFinished)
+
+    internal fun speak(text: String, onStart: () -> Unit, offlineOnly: Boolean, onFinished: (Boolean) -> Unit) {
         if (closed) { onFinished(true); return }
         if (outputMuted.value) { onFinished(false); return }  // intentionally silent, not an engine error
         main.removeCallbacks(watchdog); tts.stop()
         completion?.let { previous -> completion = null; previous(false) }   // the earlier turn is told it ended
+        this.offlineOnly = offlineOnly
         turn = state.begin(); completion = onFinished; started = onStart
         val max = runCatching { TextToSpeech.getMaxSpeechInputLength() }.getOrDefault(4000)
         queue = SpeechText.chunks(text, minOf(1_000, max - 1)).flatMap { SpeechText.parts(it) }.filter { it.text.isNotBlank() }
@@ -98,7 +103,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         if (outputMuted.value || closed) { stop(); return }
         if (paused || index >= queue.size) { if (!paused) end(failures > 0 && failures == queue.size); return }
         val p = queue[index]
-        voiceFor(p.lang)
+        if (!voiceFor(p.lang)) { pieceEnded(current(), failed = true); return }
         tts.setSpeechRate(VoiceSpeed.rate(app))
         main.removeCallbacks(watchdog); main.postDelayed(watchdog, deadline(p.text) * 13 / 10)
         if (tts.speak(p.text, TextToSpeech.QUEUE_FLUSH, null, current()) == TextToSpeech.ERROR) pieceEnded(current(), failed = true)
@@ -134,9 +139,15 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     }
 
     /** A language the phone has no voice for falls back to the Arabic voice (never the previous piece's language). */
-    private fun voiceFor(lang: String) {
+    private fun voiceFor(lang: String): Boolean {
         val locale = when (lang) { "en" -> Locale.US; "fr" -> Locale.FRANCE; else -> Locale("ar") }
+        if (offlineOnly) {
+            val voice = tts.voices?.filter { !it.isNetworkConnectionRequired && it.locale.language == locale.language && "notInstalled" !in it.features.orEmpty() }
+                ?.sortedBy { it.name }?.firstOrNull() ?: return false
+            return tts.setVoice(voice) == TextToSpeech.SUCCESS
+        }
         tts.setLanguage(if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) locale else Locale("ar"))
+        return true
     }
 
     fun shutdown() {

@@ -123,7 +123,7 @@ internal class TurnTrace(version: String, commit: String, private val startedAt:
         internal fun reportModel(model: String) = model.takeIf(MODELS::contains) ?: "unknown"
         private val PROVIDERS = setOf("deepseek", "gemini")
         private val MODELS = setOf("deepseek-flash", "deepseek-chat", "deepseek-reasoner", "deepseek-v4-pro",
-            "gemini-3.6-flash", "gemini-flash-latest", "gemini-flash-lite-latest")
+            "gemini-3.6-flash", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-4-live", "gemini-3.8-live")
         private val LANGUAGES = setOf("ar-lb", "ar-msa", "en", "fr")
         private val ERRORS = setOf("STOPPED", "TIMEOUT", "NETWORK", "PROVIDER", "RATE_LIMIT", "AUTH",
             "FORBIDDEN", "UNKNOWN_TOOL", "DUPLICATE_READ_CALL", "SELFCHECK_EFFECT_BLOCKED", "APPROVAL_REQUIRED_OR_DENIED",

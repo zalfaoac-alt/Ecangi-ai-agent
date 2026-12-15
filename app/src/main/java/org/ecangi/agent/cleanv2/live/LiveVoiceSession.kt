@@ -1,0 +1,152 @@
+package org.ecangi.agent.cleanv2.live
+
+import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONException
+
+internal interface LiveVoiceMedia {
+    suspend fun record(send: (ByteArray) -> Boolean)
+    suspend fun play(pcm: ByteArray, started: () -> Unit)
+}
+
+/** One owner-started session. Neither the model nor its tool arguments acquire authority here. */
+internal class LiveVoiceSession(
+    private val connect: (LiveEngine) -> LiveVoiceLink?,
+    private val media: LiveVoiceMedia,
+    private val now: () -> Long,
+    private val muted: () -> Boolean,
+    private val answered: (LiveEngine) -> Unit,
+    private val outcome: (LiveEngine, LiveError?) -> Unit = { _, _ -> }
+) {
+    sealed interface End {
+        data class Fallback(val reason: LiveError) : End
+        data class Draft(val request: EagleLiveBridge.Draft) : End
+        data object Idle : End
+    }
+    private sealed interface Result {
+        data class Failed(val error: LiveError) : Result
+        data class Resume(val handle: String) : Result
+        data class HandOff(val draft: EagleLiveBridge.Draft) : Result
+    }
+
+    suspend fun run(voice: LiveVoice): End {
+        var engine = LiveEngine.PRIMARY
+        var handle: String? = null
+        var resumed = false
+        while (true) {
+            when (val result = try { attempt(engine, voice, handle) } catch (_: LiveVoiceMediaFailure) { Result.Failed(LiveError.MEDIA) }) {
+                is Result.HandOff -> return End.Draft(result.draft)
+                is Result.Resume -> if (!resumed) {
+                    resumed = true
+                    handle = result.handle
+                } else return End.Fallback(LiveError.PROVIDER)
+                is Result.Failed -> {
+                    outcome(engine, result.error)
+                    if (result.error == LiveError.IDLE) return End.Idle
+                    val next = engine.next(result.error)
+                    if (next == null || next == LiveEngine.ANDROID_TTS) return End.Fallback(result.error)
+                    engine = next
+                    handle = null // A provider handle is never reused across models.
+                    resumed = false
+                }
+            }
+        }
+    }
+
+    private suspend fun attempt(engine: LiveEngine, voice: LiveVoice, handle: String?): Result = coroutineScope {
+        val link = connect(engine) ?: return@coroutineScope Result.Failed(LiveError.CONFIG)
+        val bridge = EagleLiveBridge()
+        val pcm = ByteArrayOutputStream()
+        var record: Job? = null
+        var playback: Job? = null
+        var last = now()
+        var ready = false
+        var setupSent = false
+        var resume: String? = null
+        var handoff = false
+        var invalidAudio = false
+        var inFlight = false
+        var goAway = false
+        try {
+            while (currentCoroutineContext().isActive) {
+                val remaining = (LiveVoicePolicy.IDLE_MS - (now() - last)).coerceAtLeast(0)
+                if (remaining == 0L) return@coroutineScope Result.Failed(LiveError.IDLE)
+                val received = withTimeoutOrNull(remaining) { link.events.receiveCatching() }
+                    ?: return@coroutineScope Result.Failed(LiveError.IDLE)
+                val event = received.getOrNull() ?: return@coroutineScope Result.Failed(LiveError.NETWORK)
+                when (event) {
+                    LiveSocketEvent.Open -> {
+                        if (setupSent || !link.send(LiveVoiceWire.setup(engine, voice, handle)))
+                            return@coroutineScope Result.Failed(LiveError.CONFIG)
+                        setupSent = true
+                    }
+                    is LiveSocketEvent.Fault -> return@coroutineScope Result.Failed(event.error)
+                    is LiveSocketEvent.Message -> {
+                        val u = LiveVoiceWire.parse(event.value)
+                        u.error?.let { return@coroutineScope Result.Failed(it) }
+                        if (u.ready) {
+                            if (!setupSent || ready) return@coroutineScope Result.Failed(LiveError.CONFIG)
+                            ready = true
+                            last = now()
+                            record = launch { media.record { link.send(LiveVoiceWire.audio(it)) } }
+                        }
+                        if (!ready) return@coroutineScope Result.Failed(LiveError.CONFIG)
+                        if (u.handleUpdate) resume = u.handle
+                        goAway = goAway || u.goAway
+                        if (!u.ownerWords.isNullOrBlank() || u.activeOutput || u.askedEagle) {
+                            last = now()
+                            inFlight = true
+                        }
+                        if (u.interrupted || u.cancelled || u.unknownTool) {
+                            playback?.cancelAndJoin()
+                            pcm.reset()
+                            invalidAudio = true
+                        }
+                        handoff = handoff || u.askedEagle
+                        bridge.receive(u, now())?.let { return@coroutineScope Result.HandOff(it) }
+                        if (!invalidAudio && !handoff && !muted()) for (chunk in u.output) {
+                            // Bound native output buffering. 5 minutes max PCM16 mono at 24 kHz.
+                            if (chunk.size > 14_400_000 - pcm.size()) return@coroutineScope Result.Failed(LiveError.MEDIA)
+                            pcm.write(chunk)
+                        }
+                        if (u.turnComplete) {
+                            playback?.cancelAndJoin()
+                            if (!invalidAudio && !handoff && pcm.size() != 0 && !muted()) {
+                                val audio = pcm.toByteArray()
+                                playback = launch { media.play(audio) { answered(engine); outcome(engine, null) } }
+                            }
+                            pcm.reset()
+                            handoff = false
+                            invalidAudio = false
+                            inFlight = false
+                        }
+                        if (goAway && !inFlight) {
+                            playback?.join()
+                            return@coroutineScope resume?.let { Result.Resume(it) } ?: Result.Failed(LiveError.NETWORK)
+                        }
+                    }
+                }
+            }
+            Result.Failed(LiveError.STOPPED)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: JSONException) {
+            Result.Failed(LiveError.PROVIDER)
+        } catch (_: IllegalArgumentException) {
+            Result.Failed(LiveError.PROVIDER)
+        } catch (_: IllegalStateException) {
+            Result.Failed(LiveError.MEDIA)
+        } finally {
+            record?.cancel()
+            playback?.cancel()
+            link.close(graceful = currentCoroutineContext().isActive)
+        }
+    }
+}

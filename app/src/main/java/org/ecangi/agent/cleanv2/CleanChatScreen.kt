@@ -18,6 +18,7 @@ import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import org.ecangi.agent.cleanv2.components.*
+import org.ecangi.agent.cleanv2.live.*
 import org.ecangi.agent.iaaa.*
 import org.ecangi.agent.iaaa.tools.*
 import java.io.File
@@ -120,20 +121,22 @@ fun CleanChatScreen() {
     }
     val voiceSession = remember(context) { VoiceInputSession(context, stopController) }
     val talk = remember(ttsManager) { VoiceConversation(ttsManager, stopController, context) }
+    val live = remember(context) { LiveVoiceController(context, scope, stopController) }; BindLiveToForeground(live)
     lateinit var sendFromVoice: () -> Unit
     fun startVoice() { if (voiceActive) { voiceSession.stop(); voiceActive = false } else voiceSession.start({ voiceActive = it },
         { input = ContinuousRecognizer.append(input, it); if (talk.active && !busy) talk.heard(input) { if (!busy) { voiceSession.stop(); voiceActive = false; sendFromVoice() } } },
         { talk.end(); error = VoiceSettings.problem(it) ?: "تعذّر الإدخال الصوتي (رمز $it)" }, onSpeaking = talk::speaking) }
     var permissionSession by remember { mutableStateOf<String?>(null) }
     var talkAfterPermission by remember { mutableStateOf(false) }
+    val startSelectedTalk = { voice: LiveVoice? -> startOwnerVoice(voice, live, talk, voiceSession, ttsManager, { voiceActive = false; speaking = false }, { if (!voiceActive) startVoice() }, { draft -> if (canReviewLiveDraft(busy, input, selectedAttachment, pending != null)) { input = draft.ownerWords; error = context.getString(R.string.gemini_live_review) } else error = context.getString(R.string.gemini_live_draft_busy) }, { error = it }, context, !TemporaryChat.saved(currentSessionId, temporaryId)) }
     val voicePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (permissionSession == currentSessionId) {
-            if (!it) error = "إذن الميكروفون مطلوب" else if (talkAfterPermission) talk.start { if (!voiceActive) startVoice() } else startVoice()
+            if (!it) error = "إذن الميكروفون مطلوب" else if (talkAfterPermission) { if (live.permissionPending) startSelectedTalk(live.pendingVoice) } else if (!live.active) startVoice()
         }
-        permissionSession = null; talkAfterPermission = false
+        permissionSession = null; talkAfterPermission = false; live.pendingVoice = null; live.permissionPending = false
     }
     fun sendMessage(retry: SendPlan.Failed? = null) {
-        if (busy) return
+        if (busy) return; live.stop()
         val plan = if (retry != null) SendPlan.retry(messages, retry)
             else SendPlan.fresh(messages, input, selectedAttachment) ?: return
         val prompt = plan.prompt
@@ -185,11 +188,8 @@ fun CleanChatScreen() {
         stopController.register("chat") { runningJob?.cancel() }; runningJob?.start()
     }
     sendFromVoice = { sendMessage() }
-    val toggleTalk: () -> Unit = { when {
-        talk.active -> { talk.end(); if (voiceActive) startVoice() }
-        context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> talk.start { if (!voiceActive) startVoice() }
-        else -> { permissionSession = currentSessionId; talkAfterPermission = true; voicePermission.launch(Manifest.permission.RECORD_AUDIO) }
-    } }
+    val toggleTalk: () -> Unit = { when { live.active -> live.stop(); talk.active -> { talk.end(); if (voiceActive) startVoice() }; !busy && pending == null -> live.choosing = true } }; val chooseVoice: (LiveVoice?) -> Unit = { selected -> live.choosing = false; if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startSelectedTalk(selected) else { live.pendingVoice = selected; live.permissionPending = true; permissionSession = currentSessionId; talkAfterPermission = true; voicePermission.launch(Manifest.permission.RECORD_AUDIO) } }
+    if (live.choosing) LiveVoiceChooser({ live.choosing = false }, { chooseVoice(null) }, { chooseVoice(it) })
     val showHome = messages.isEmpty() && !busy
     val drawer = rememberDrawerState(DrawerValue.Closed); var tasksRequest by remember { mutableIntStateOf(0) }; var longTasksRequest by remember { mutableIntStateOf(0) }
     val openSettings = { settingsError = ""; keyDraft = ""
@@ -214,14 +214,15 @@ fun CleanChatScreen() {
                 if (error.isNotBlank()) Text(error,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 12.dp))
-                ServiceStoppedBar(); VoiceOrb(listening = voiceActive || talk.active, speaking = speaking)
+                ServiceStoppedBar(); VoiceOrb(listening = voiceActive || talk.active || live.active, speaking = speaking); live.answeredBy?.let { Text(context.getString(R.string.gemini_live_answered_by, it.id), Modifier.padding(horizontal = 12.dp)) }
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
                 BackgroundTaskInputs(tasksRequest = tasksRequest, longTasksRequest = longTasksRequest,
                     input = input, onInputChange = { input = it }, busy = busy,
                     onSend = { keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
                     auxiliaryBusy = speaking, listening = voiceActive,
                     onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
-                    onVoice = {
+                    onVoice = voice@{
+                        if (live.active) { live.stop(); return@voice }
                         if (talk.active) { talk.end(); if (voiceActive) startVoice() }
                         else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                             startVoice()
@@ -236,7 +237,7 @@ fun CleanChatScreen() {
             liveJournal?.let { journal -> LiveWorkspacePanel(journal.events.collectAsState().value, approvalDialogOpen = pending != null) }
             ChatThreadNavigation(currentSessionId, messages, busy, modifier = Modifier.weight(1f), approvalDialogOpen = pending != null,
                 accessory = { if (!showHome) ApprovedAvatarPortrait(listening = voiceActive, portraitSize = 42.dp, canSwitch = false) },
-                emptyContent = { ChatEmptyState(toggleTalk, { input = it }, voiceActive, talk.active, pending != null, showSavedTasks = TemporaryChat.saved(currentSessionId, temporaryId)) { tile ->
+                emptyContent = { ChatEmptyState(toggleTalk, { input = it }, voiceActive || live.active, talk.active || live.active, pending != null, showSavedTasks = TemporaryChat.saved(currentSessionId, temporaryId)) { tile ->
                     PhotoWorkspacePanel(tile, approvalDialogOpen = pending != null, asTile = true)
                 } }, footer = {
                     if (!busy) {
@@ -245,7 +246,8 @@ fun CleanChatScreen() {
                     }
                 }
             ) { msg ->
-                ChatMessageItem(msg, onSpeak = { spoken ->
+                ChatMessageItem(msg, onSpeak = speak@{ spoken ->
+                    if (live.active) { live.stop(); return@speak }
                     if (ttsManager.outputMuted.value) return@ChatMessageItem
                     if (talk.active) { talk.end(); if (voiceActive) startVoice() }  // one voice at a time; the mic never hears it
                     speaking = true

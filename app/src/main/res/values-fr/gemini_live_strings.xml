@@ -1,0 +1,10 @@
+<resources>
+    <string name="gemini_live_choice">Conversation vocale</string>
+    <string name="gemini_live_disclosure">Gemini Live envoie le son du micro à Google uniquement après la sélection de l’une de ses voix.</string>
+    <string name="gemini_live_platform_option">Utiliser le mode vocal actuel</string>
+    <string name="gemini_live_review">Vérifiez la transcription puis appuyez sur Envoyer si elle est correcte. Rien n’a été exécuté.</string>
+    <string name="gemini_live_draft_busy">La zone de saisie contient déjà un brouillon ou une pièce jointe. Rien n’a été exécuté.</string>
+    <string name="gemini_live_idle">Gemini Live a été fermé pour inactivité.</string>
+    <string name="gemini_live_fallback">Gemini Live s’est arrêté (%1$s). Le mode vocal du téléphone est prêt ; répétez votre demande.</string>
+    <string name="gemini_live_answered_by">Voix utilisée : %1$s</string>
+</resources>

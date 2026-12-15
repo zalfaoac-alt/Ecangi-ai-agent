@@ -1,0 +1,10 @@
+<resources>
+    <string name="gemini_live_choice">محادثة صوتية</string>
+    <string name="gemini_live_disclosure">يرسل Gemini Live صوت الميكروفون إلى Google فقط بعد اختيار أحد أصواته.</string>
+    <string name="gemini_live_platform_option">استخدم وضع الصوت الحالي</string>
+    <string name="gemini_live_review">راجع النص المسموع واضغط «إرسال» إذا كان صحيحاً. لم يُنفّذ شيء.</string>
+    <string name="gemini_live_draft_busy">توجد مسودة أو مرفق في خانة الكتابة. لم يُنفّذ شيء.</string>
+    <string name="gemini_live_idle">أُغلق Gemini Live بسبب الخمول.</string>
+    <string name="gemini_live_fallback">توقّف Gemini Live ‏(%1$s). وضع الصوت على الهاتف جاهز؛ أعد طلبك.</string>
+    <string name="gemini_live_answered_by">مصدر الصوت: %1$s</string>
+</resources>

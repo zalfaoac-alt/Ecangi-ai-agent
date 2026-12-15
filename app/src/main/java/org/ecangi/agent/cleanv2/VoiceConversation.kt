@@ -29,7 +29,12 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
         if (paused) FloatingMicOwnership.hold(micHold) else FloatingMicOwnership.release(micHold)
     }
 
-    fun start(listen: () -> Unit) { active = true; floating(true); stop.register("talk") { end() }; listen() }
+    private var onVoiceStarted: () -> Unit = {}
+    private var offlineOnly = false
+    fun start(listen: () -> Unit) = start(listen, {}, false)
+    internal fun start(listen: () -> Unit, onVoiceStarted: () -> Unit, offlineOnly: Boolean) {
+        this.onVoiceStarted = onVoiceStarted; this.offlineOnly = offlineOnly
+        active = true; floating(true); stop.register("talk") { end() }; listen() }
 
     fun end() { if (!active) return; active = false; org.ecangi.agent.iaaa.screen.EnableService.cancelPending(); stop.remove("talk"); main.removeCallbacksAndMessages(null); speechEcho.cancel(); barge.stop(); tts.stop(); context?.let { CallPath.end(it, tts) }; floating(false) }
 
@@ -56,7 +61,8 @@ class VoiceConversation(private val tts: TtsManager, private val stop: StopContr
         floating(true)   // Idempotent; a dictation end does not release the conversation's hold.
         if (tts.outputMuted.value) { listen(); return }
         context?.let { CallPath.begin(it, tts) }
-        tts.speak(speakable(text), onStart = {
+        tts.speak(speakable(if (offlineOnly && context != null) VoiceSettings.spoken(text, VoiceSettings.answer(context)) else text), offlineOnly = offlineOnly, onStart = {
+            onVoiceStarted()
             speechEcho.afterStart { if (active && !tts.outputMuted.value) barge.start(echo = true) }
         }) { failed ->
             speechEcho.cancel(); barge.stop(); context?.let { CallPath.end(it, tts) }
