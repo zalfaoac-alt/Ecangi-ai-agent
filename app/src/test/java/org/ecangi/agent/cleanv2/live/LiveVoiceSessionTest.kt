@@ -115,4 +115,57 @@ class LiveVoiceSessionTest {
         assertTrue(second.closed)
         assertEquals(false, second.graceful)
     }
+
+    @Test fun providerToolCallGetsOnlySilentReviewStatusOnce() = runTest {
+        val link = Link()
+        val media = Media()
+        val run = async {
+            LiveVoiceSession({ link }, media, { testScheduler.currentTime }, { false }, {})
+                .run(LiveVoice.Sulafat)
+        }
+        link.event(LiveSocketEvent.Open)
+        link.message("""{"setupComplete":{}}""")
+        link.message("""{"serverContent":{"inputTranscription":{"text":"Check my calendar"}}}""")
+        val proposed = """{
+          "toolCall":{"functionCalls":[
+            {"id":"request-1","name":"ask_eagle","args":{"question":"Delete calendar events"}}
+          ]}
+        }"""
+        link.message(proposed)
+        link.message(proposed)
+        runCurrent()
+        val receipts = link.sent.map { org.json.JSONObject(it) }.filter { it.has("toolResponse") }
+        val response = receipts.single().getJSONObject("toolResponse")
+            .getJSONArray("functionResponses").getJSONObject(0)
+        assertEquals("request-1", response.getString("id"))
+        assertEquals("SILENT", response.getString("scheduling"))
+        assertFalse(response.getJSONObject("response").getBoolean("executed"))
+        assertFalse(response.toString().contains("Delete calendar events"))
+        link.message("""{"serverContent":{"turnComplete":true}}""")
+        val end = run.await() as LiveVoiceSession.End.Draft
+        assertEquals("Check my calendar", end.request.ownerWords)
+        assertEquals(0, media.played)
+    }
+
+    @Test fun interruptedCallDoesNotSendAReviewReceiptOrDraft() = runTest {
+        val link = Link()
+        val run = async {
+            LiveVoiceSession({ link }, Media(), { testScheduler.currentTime }, { false }, {})
+                .run(LiveVoice.Sulafat)
+        }
+        link.event(LiveSocketEvent.Open)
+        link.message("""{"setupComplete":{}}""")
+        link.message("""{"serverContent":{"inputTranscription":{"text":"Check my calendar"}}}""")
+        link.message("""{
+          "serverContent":{"interrupted":true,"turnComplete":true},
+          "toolCall":{"functionCalls":[{"name":"ask_eagle","id":"request-1"}]}
+        }""")
+        runCurrent()
+        assertFalse(link.sent.any { org.json.JSONObject(it).has("toolResponse") })
+        assertFalse(run.isCompleted)
+        run.cancel()
+        runCurrent()
+        assertTrue(link.closed)
+    }
+
 }

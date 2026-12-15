@@ -39,11 +39,20 @@ internal object LiveVoiceWire {
     }
     fun mutedInputEnd() = obj("realtimeInput" to obj("audioStreamEnd" to true)).toString()
 
+    fun reviewRequired(ids: List<String>): String {
+        val receipts = ids.map { id ->
+            obj("id" to id, "name" to TOOL, "scheduling" to "SILENT",
+                "response" to obj("status" to "review_required", "executed" to false))
+        }
+        return obj("toolResponse" to obj("functionResponses" to JSONArray(receipts))).toString()
+    }
+
     data class Update(
         val ready: Boolean, val goAway: Boolean, val handle: String?, val handleUpdate: Boolean,
         val ownerWords: String?, val turnComplete: Boolean, val interrupted: Boolean,
         val askedEagle: Boolean, val unknownTool: Boolean, val cancelled: Boolean,
-        val output: List<ByteArray>, val error: LiveError?, val activeOutput: Boolean
+        val output: List<ByteArray>, val error: LiveError?, val activeOutput: Boolean,
+        val reviewCallIds: List<String> = emptyList()
     )
 
     fun parse(raw: String): Update {
@@ -59,7 +68,12 @@ internal object LiveVoiceWire {
             require(mime == OUTPUT_MIME || mime == "audio/pcm;rate=24000;channels=1")
             Base64.getDecoder().decode(data.getString("data")).also { require(it.isNotEmpty() && it.size % 2 == 0) }
         }
-        val names = (0 until (calls?.length() ?: 0)).map { calls?.optJSONObject(it)?.optString("name") }
+        val entries = (0 until (calls?.length() ?: 0)).map { calls?.optJSONObject(it) }
+        val names = entries.map { it?.optString("name") }
+        val ids = entries.mapNotNull { call ->
+            val id = call?.takeIf { it.optString("name") == TOOL }?.opt("id") as? String
+            id?.takeIf { it.isNotBlank() }
+        }
         return Update(msg.optJSONObject("setupComplete") != null, msg.optJSONObject("goAway") != null,
             resume?.takeIf { it.optBoolean("resumable") }?.optString("newHandle")?.takeIf(String::isNotBlank),
             resume != null, content?.optJSONObject("inputTranscription")?.optString("text"),
@@ -67,6 +81,6 @@ internal object LiveVoiceWire {
             TOOL in names, names.any { it != TOOL }, msg.has("toolCallCancellation"),
             audio, error?.let {
                 LiveVoicePolicy.status(it.optInt("code"), it.optString("reason"))
-            }, audio.isNotEmpty() || !content?.optJSONObject("outputTranscription")?.optString("text").isNullOrBlank())
+            }, audio.isNotEmpty() || !content?.optJSONObject("outputTranscription")?.optString("text").isNullOrBlank(), ids)
     }
 }

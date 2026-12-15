@@ -37,12 +37,15 @@ internal class LiveVoiceSession(
         data class HandOff(val draft: EagleLiveBridge.Draft) : Result
     }
 
+    private companion object { const val MAX_REVIEW_CALLS = 64 }
+
     suspend fun run(voice: LiveVoice): End {
         var engine = LiveEngine.PRIMARY
         var handle: String? = null
         var resumed = false
+        val reviewedCalls = mutableSetOf<String>()
         while (true) {
-            when (val result = try { attempt(engine, voice, handle) } catch (_: LiveVoiceMediaFailure) { Result.Failed(LiveError.MEDIA) }) {
+            when (val result = try { attempt(engine, voice, handle, reviewedCalls) } catch (_: LiveVoiceMediaFailure) { Result.Failed(LiveError.MEDIA) }) {
                 is Result.HandOff -> return End.Draft(result.draft)
                 is Result.Resume -> if (!resumed) {
                     resumed = true
@@ -56,9 +59,18 @@ internal class LiveVoiceSession(
                     engine = next
                     handle = null // A provider handle is never reused across models.
                     resumed = false
+                    reviewedCalls.clear()
                 }
             }
         }
+    }
+
+    private fun acknowledgeReview(link: LiveVoiceLink, ids: List<String>, seen: MutableSet<String>): Boolean {
+        val fresh = ids.distinct().filterNot(seen::contains)
+        if (fresh.size > MAX_REVIEW_CALLS - seen.size) return false
+        val sent = fresh.isEmpty() || link.send(LiveVoiceWire.reviewRequired(fresh))
+        if (sent) seen.addAll(fresh)
+        return sent
     }
 
     private data class OpenResult(val link: LiveVoiceLink?, val error: LiveError)
@@ -70,7 +82,9 @@ internal class LiveVoiceSession(
         OpenResult(null, LiveError.NETWORK)
     }
 
-    private suspend fun attempt(engine: LiveEngine, voice: LiveVoice, handle: String?): Result = coroutineScope {
+    private suspend fun attempt(
+        engine: LiveEngine, voice: LiveVoice, handle: String?, reviewedCalls: MutableSet<String>
+    ): Result = coroutineScope {
         val linkResult = open(engine)
         val link = linkResult.link ?: return@coroutineScope Result.Failed(linkResult.error)
         val bridge = EagleLiveBridge()
@@ -121,6 +135,8 @@ internal class LiveVoiceSession(
                             invalidAudio = true
                         }
                         handoff = handoff || u.askedEagle
+                        if (!invalidAudio && !acknowledgeReview(link, u.reviewCallIds, reviewedCalls))
+                            return@coroutineScope Result.Failed(LiveError.PROVIDER)
                         bridge.receive(u, now())?.let { return@coroutineScope Result.HandOff(it) }
                         if (!invalidAudio && !handoff && !muted()) for (chunk in u.output) {
                             // Bound native output buffering. 5 minutes max PCM16 mono at 24 kHz.
