@@ -170,13 +170,14 @@ object ActionHonesty {
                 rawReply = org.ecangi.agent.iaaa.composio.GmailReadSummary.listed(receipt, java.time.ZoneId.systemDefault()),
                 unverifiedLabel = null, localConnectorResult = true), lines = null, cited = null)
         }
-        // A Gmail message opened with gmail_open: the model's summary, under the source line.
-        if (records.any { it.name == org.ecangi.agent.iaaa.composio.GmailTools.OPEN && it.success &&
-                runCatching { org.json.JSONObject(it.output).opt("success") == true }.getOrDefault(false) }) {
+        // Message/thread summary and hidden header/identifier context; do not retain the mail body in history.
+        val opened = records.asReversed().firstNotNullOfOrNull(org.ecangi.agent.iaaa.composio.GmailReadSummary::openedReceipt)
+        if (opened != null) {
             val source = when (org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)) { "ar" -> "من Gmail"; "fr" -> "Depuis Gmail"; else -> "From Gmail" }
             // Flagged as connector content: kept out of memory learning; the model can open the message again if asked.
             val content = if (reply.message.content.startsWith(source)) reply.message.content else source + "\n\n" + reply.message.content
             return reply.copy(message = reply.message.copy(content = content, verification = null, unverifiedLabel = null,
+                rawReply = org.ecangi.agent.iaaa.composio.GmailReadSummary.openedHistory(opened),
                 localConnectorResult = true), lines = null, cited = null)
         }
         // Other providers retain their existing native display path.

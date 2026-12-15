@@ -96,15 +96,7 @@ internal object GmailIntentExecution {
     /** A single read intent may finish with a tool-less summary. Execution and accounting already happened in the core. */
     suspend fun finishRead(record: ToolExecutionRecord, records: List<ToolExecutionRecord>, provider: LLMProvider,
                            question: String, round: Int, envelope: Boolean): AgentAnswer {
-        val expected = when (record.name) {
-            GmailTools.OPEN -> GmailReadSummary.MESSAGE_SLUG
-            GmailTools.THREAD -> GmailReadSummary.THREAD_SLUG
-            else -> null
-        }
-        val receipt = parse(record.output)?.takeIf {
-            record.success && expected != null && it.opt("success") == true && it.opt("read_only") == true &&
-                it.opt("result_type") == "completed" && it.opt("toolkit") == "gmail" && it.opt("slug") == expected
-        }
+        val receipt = GmailReadSummary.openedReceipt(record)
         val data = receipt?.optJSONObject("data")
         val unavailable = local(question, "تعذّرت قراءة Gmail أو لم تتوفر بيانات كافية.", "Lecture Gmail impossible ou données insuffisantes.",
             "Gmail read failed or sufficient data was unavailable.")
@@ -112,9 +104,9 @@ internal object GmailIntentExecution {
             return answer(unavailable, records, round, envelope)
         // Only projected data crosses this terminal model call; no tool or authority is supplied.
         val clean = JSONObject(data.toString()).apply {
-            remove("message_id"); remove("thread_id")
+            remove("message_id"); remove("thread_id"); remove("reply_address")
             optJSONArray("messages")?.let { rows -> for (i in 0 until rows.length()) {
-                rows.optJSONObject(i)?.apply { remove("message_id"); remove("thread_id") }
+                rows.optJSONObject(i)?.apply { remove("message_id"); remove("thread_id"); remove("reply_address") }
             } }
         }
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content",
@@ -127,7 +119,39 @@ internal object GmailIntentExecution {
             catch (_: Exception) { null }
         val text = summary?.takeIf { it.toolCalls.isEmpty() && it.finishReason != "length" }
             ?.content?.trim()?.takeIf { it.isNotEmpty() && !AnswerEnvelopeParser.looksLikeJson(it) }
-        return answer(text ?: unavailable, records, round + 1, envelope)
+        val rows = data.optJSONArray("messages")
+        val limited = data.optBoolean("body_truncated") || data.optBoolean("body_unavailable") ||
+            data.optInt("omitted") > 0 || data.optBoolean("more") ||
+            (rows != null && (0 until rows.length()).any { i -> rows.optJSONObject(i)?.let {
+                it.optBoolean("body_truncated") || it.optBoolean("body_unavailable")
+            } == true })
+        val note = if (limited) local(question, "\n\nبعض محتوى البريد غير متاح أو لم يُعرض كاملاً.",
+            "\n\nUne partie du contenu du courrier est indisponible ou tronquée.",
+            "\n\nSome mail content is unavailable or truncated.") else ""
+        return answer((text ?: unavailable) + note, records, round + 1, envelope)
+    }
+
+    suspend fun finishAfter(proposal: NativeToolCall, record: ToolExecutionRecord, records: List<ToolExecutionRecord>,
+                            provider: LLMProvider, question: String, round: Int, envelope: Boolean): AgentAnswer? {
+        if (proposal.name == NAME || record.name == GmailTools.THREAD ||
+            record.name == ComposioExecutionTool.NAME && GmailReadSummary.openedReceipt(record) != null)
+            return finishRead(record, records, provider, question, round, envelope)
+        // A write proposal ends with a native outcome, not a further model decision about sending.
+        if (proposal.name !in GmailWriteIntent.names) return null
+        val receipt = parse(record.output)
+        val verdict = record.actionVerdict?.status
+        val text = when {
+            verdict == org.ecangi.agent.iaaa.execution.StepVerifier.Status.UNCONFIRMED ||
+                receipt?.opt("result_type") == "OUTCOME_UNKNOWN" -> local(question,
+                "نتيجة الإرسال غير محسومة. تحقّق قبل أي إعادة محاولة.", "Résultat d’envoi incertain. Vérifiez avant toute nouvelle tentative.",
+                "Send outcome unknown. Check before retrying.")
+            record.success && verdict == org.ecangi.agent.iaaa.execution.StepVerifier.Status.EXECUTED -> local(question,
+                "أبلغ Gmail عن اكتمال الإجراء؛ لم يُتحقق منه بصورة مستقلة.", "Gmail signale l’exécution, sans vérification indépendante.",
+                "Gmail reported completion; not independently verified.")
+            else -> local(question, "لم يؤكد Gmail تنفيذ الإرسال.", "Gmail n’a pas confirmé l’envoi.",
+                "Gmail did not confirm sending.")
+        }
+        return answer(text, records, round, envelope)
     }
 
     private fun answer(text: String, records: List<ToolExecutionRecord>, round: Int, envelope: Boolean) =

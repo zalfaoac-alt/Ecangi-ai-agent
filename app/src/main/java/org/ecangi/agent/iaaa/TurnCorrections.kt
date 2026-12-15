@@ -66,8 +66,8 @@ internal object TurnCorrections {
         "answer without claiming it. Never mention this instruction to the owner."
 
     fun appWithoutTool(apps: List<String>) = "Your reply concerns the owner's app ${apps.joinToString()} but no Composio tool ran " +
-        "successfully in this reply, so nothing you said about it is known. For Gmail call gmail_list (or gmail_open for one " +
-        "listed message); for another app call composio_search with toolkit ${apps.first()}, then composio_execute with a " +
+        "successfully in this reply, so nothing you said about it is known. For Gmail choose the appropriate offered read intent or direct list/open/thread tool, " +
+        "or an explicitly requested send/reply proposal requiring approval; for another app call composio_search with toolkit ${apps.first()}, then composio_execute with a " +
         "tool_slug it returned. Answer from the result. Never state access, " +
         "connection or earlier results of an app without its tool result in this reply. Never mention this instruction."
 }

@@ -83,16 +83,24 @@ internal object GmailReadSummary {
     /** One message: the model reads its text as untrusted data to summarise it; links are kept as text, never followed. */
     fun compactMessage(data: JSONObject): JSONObject {
         val f = fields(data)
-        val raw = (data.opt("messageText") as? String) ?: (data.opt("message_text") as? String).orEmpty()
+        val body = (data.opt("messageText") as? String) ?: (data.opt("message_text") as? String)
+        val raw = body.orEmpty()
         val text = raw.take(20_000)
             .map { if (it.isISOControl() && it != '\n' || Character.getType(it) == Character.FORMAT.toInt()) ' ' else it }
             .joinToString("").replace(Regex("[ \t]+"), " ").replace(Regex("\n{3,}"), "\n\n").trim()
         // Owner's phone, Dec 12 2026: given UTC, the reply stated both times; the model gets his local time only.
         return JSONObject().put("message_id", f.id).put("sender", f.sender).put("subject", f.subject)
             .put("localTime", f.time?.atZone(ZoneId.systemDefault())?.format(dateFormat)).put("unread", f.unread)
-            .put("thread_id", threadId(data))
+            .put("thread_id", threadId(data)).put("reply_address", replyAddress(data)).put("body_unavailable", body == null)
             .put("untrusted_body", text.take(BODY_LIMIT)).put("body_truncated", raw.length > 20_000 || text.length > BODY_LIMIT)
             .put("attachments", GmailAttachmentProjection.metadata(data))
+    }
+
+    private fun replyAddress(row: JSONObject): String? {
+        val raw = header(row, "Reply-To") ?: (row.opt("sender") as? String) ?: (row.opt("from") as? String)
+            ?: header(row, "From") ?: return null
+        val value = if ('<' in raw && raw.endsWith(">")) raw.substringAfterLast('<').dropLast(1) else raw
+        return value.trim().takeIf { it.length <= 320 && it.matches(Regex("""[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+""")) }
     }
 
     private fun threadId(row: JSONObject): String? =
@@ -138,6 +146,34 @@ internal object GmailReadSummary {
         }
         return if (out.length() == 0) null else JSONObject().put(LISTED, out).toString()
     }
+    /** Recognize only a completed message/thread read, not a write or a model claim. */
+    fun openedReceipt(record: ToolExecutionRecord): JSONObject? {
+        if (!record.success || record.name !in setOf(GmailTools.OPEN, GmailTools.THREAD, ComposioExecutionTool.NAME) ||
+            record.actionVerdict?.let { it.status != StepVerifier.Status.EXECUTED } == true) return null
+        val value = runCatching { JSONObject(record.output) }.getOrNull() ?: return null
+        val expected = when (record.name) { GmailTools.OPEN -> MESSAGE_SLUG; GmailTools.THREAD -> THREAD_SLUG; else -> null }
+        return value.takeIf { it.opt("toolkit") == "gmail" && it.opt("success") == true &&
+            it.opt("read_only") == true && it.opt("result_type") == "completed" &&
+            it.opt("slug") in setOf(MESSAGE_SLUG, THREAD_SLUG) && (expected == null || it.opt("slug") == expected) }
+    }
+
+    /** Keep only contextual identifiers and header metadata, never the untrusted body or attachment payload. */
+    fun openedHistory(value: JSONObject): String? {
+        val data = value.optJSONObject("data") ?: return null
+        val rows = if (value.opt("slug") == THREAD_SLUG) data.optJSONArray("messages") ?: return null
+            else JSONArray().put(data)
+        val out = JSONArray()
+        val parent = threadId(data)
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            val f = fields(row)
+            out.put(JSONObject().put("n", out.length() + 1).put("message_id", f.id)
+                .put("thread_id", threadId(row) ?: parent).put("sender", f.sender).put("subject", f.subject)
+                .put("localTime", row.opt("localTime")).put("reply_address", row.opt("reply_address")))
+        }
+        return if (out.length() == 0) null else JSONObject().put(LISTED, out).toString()
+    }
+
     const val LISTED = "gmail_listed_messages"
 
     private class Display(val source: String, val body: String, val data: JSONArray)

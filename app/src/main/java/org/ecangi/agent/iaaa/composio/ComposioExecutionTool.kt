@@ -141,8 +141,8 @@ internal class ComposioExecutionTool(
                     .put("success", true).put("result_type", result.resultType).put("instant_charge", result.charge)
                     .put("read_only", review.tier == ComposioGate.Tier.READ_ONLY)
                 result.data?.let {
-                    val data = (if (review.toolkit == "gmail" && review.tier == ComposioGate.Tier.READ_ONLY)
-                        GmailReadSummary.compact(slug, it) ?: JSONObject().put("read_data_unavailable", true) else null) ?: it
+                    val data = (if (review.toolkit == "gmail")
+                        GmailReadSummary.compact(slug, it) else null) ?: it
                     val limit = if (data === it) 6_000 else 18_000
                     if (data.toString().length <= limit) receipt.put("data", data)
                     else receipt.put("data_omitted", true)
