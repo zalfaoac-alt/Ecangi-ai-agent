@@ -1,14 +1,14 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "1b317279ee986d0e2b53e097743bc632c6f1f1a8",
+  "reviewed_head_sha": "be390567494811161fcc6615cf92cf5106e1598d",
   "date": "2026-12-16",
   "reviewer": "Claude (independent auditor for the Eagle owner)",
   "evidence": {
     "RAT-01": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoicePolicy.kt:18",
     "RAT-02": "app/src/main/java/org/ecangi/agent/GroqKeyStore.kt:53",
-    "RAT-03": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoiceSocket.kt:27",
-    "RAT-04": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoiceEntry.kt:47",
+    "RAT-03": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoiceSocket.kt:61",
+    "RAT-04": "app/src/main/java/org/ecangi/agent/cleanv2/CleanChatScreen.kt:251",
     "RAT-05": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoiceController.kt:70"
   },
-  "notes": "Repair commit 1b317279 restores GroqKeyStore.read() and adds readSecureOnly(); brace balance 27/27 and minimal diff verified. Full JUnit/Kover run pending this single CI run; approval is conditional on that run passing. Idle 120s, mono output, voice quality and live Gemini remain unverified."
+  "notes": "Compile repairs from run 49664095897: close(graceful) signature now matches LiveVoiceLink; muted-speech return uses the speak label. Conditional on this single CI run passing. Live behaviour remains unverified."
 }
