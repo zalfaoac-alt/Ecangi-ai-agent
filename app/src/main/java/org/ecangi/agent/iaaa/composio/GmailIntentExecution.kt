@@ -85,12 +85,26 @@ internal object GmailIntentExecution {
 
     /** Called inside the ordinary core loop, after the original model call ID was checked. */
     fun resolve(call: NativeToolCall, definitions: JSONArray, context: List<Pair<String, String>>,
-                single: Boolean): NativeToolCall? = when {
+                single: Boolean, records: List<ToolExecutionRecord> = emptyList()): NativeToolCall? = when {
         call.name == NAME -> if (single && offered(definitions, NAME))
             map(call, context)?.takeIf { offered(definitions, it.name) } else null
-        call.name in GmailWriteIntent.names -> if (offered(definitions, call.name) &&
-            offered(definitions, ComposioExecutionTool.NAME)) GmailWriteIntent.map(call) else null
+        call.name in GmailWriteIntent.names -> if (single && offered(definitions, call.name) &&
+            offered(definitions, ComposioExecutionTool.NAME)) GmailWriteIntent.map(call)?.takeIf {
+                call.name != GmailWriteIntent.REPLY || knownThread(parse(call.arguments)?.optString("thread_id"), context, records)
+            } else null
         else -> call
+    }
+
+    private fun knownThread(thread: String?, context: List<Pair<String, String>>, records: List<ToolExecutionRecord>): Boolean {
+        if (thread.isNullOrBlank()) return false
+        if (listed(context).any { it?.opt("thread_id") == thread }) return true
+        return records.any { record ->
+            val receipt = GmailReadSummary.openedReceipt(record) ?: GmailReadSummary.receipt(record) ?: return@any false
+            val data = receipt.optJSONObject("data") ?: return@any false
+            val rows = data.optJSONArray("messages")
+            data.opt("thread_id") == thread || (rows != null &&
+                (0 until rows.length()).any { rows.optJSONObject(it)?.opt("thread_id") == thread })
+        }
     }
 
     /** A single read intent may finish with a tool-less summary. Execution and accounting already happened in the core. */

@@ -33,6 +33,15 @@ class GmailToolsTest {
         assertEquals("19b11732c1b578fd", call.getJSONObject("arguments").getString("message_id"))
     }
 
+    @Test fun threadRunsTheExactThreadReadThroughTheExistingConnector() = runBlocking {
+        tools.thread.execute(JSONObject().put("thread_id", "thread_fixture"))
+        val call = sent.single()
+        assertEquals(GmailReadSummary.THREAD_SLUG, call.getString("tool_slug"))
+        assertEquals("thread_fixture", call.getJSONObject("arguments").getString("thread_id"))
+        assertTrue(tools.thread.execute(JSONObject().put("message_id", "message_fixture")).contains("INVALID_ARGUMENT"))
+        assertEquals(1, sent.size)
+    }
+
     @Test fun badArgumentsNeverReachComposio() = runBlocking {
         listOf(JSONObject(), JSONObject().put("max_results", 0), JSONObject().put("max_results", 21),
             JSONObject().put("max_results", 3).put("extra", 1), JSONObject().put("max_results", 3).put("query", "a\u0000b"))

@@ -197,7 +197,7 @@ class NativeToolOrchestrator(
             messages.put(assistant)
             for (proposal in reply.toolCalls) {
                 check(proposal.id.isNotBlank() && seenCallIds.add(proposal.id)) { "Missing or duplicate tool_call id" }
-                val mapped = GmailIntentExecution.resolve(proposal, definitions, context, reply.toolCalls.size == 1); val call = mapped ?: proposal
+                val mapped = GmailIntentExecution.resolve(proposal, definitions, context, reply.toolCalls.size == 1, observations); val call = mapped ?: proposal
                 var routed = false; val rawRecord = when {
                     mapped == null -> ToolExecutionRecord(call.id, call.name, false, "INVALID_GMAIL_INTENT")
                     coroutineContext[org.ecangi.agent.iaaa.composio.ComposioRun]?.unresolved == true ->
