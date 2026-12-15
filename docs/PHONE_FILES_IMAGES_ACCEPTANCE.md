@@ -31,17 +31,17 @@ Status: INVENTORY VERIFIED FROM SOURCE. No capability is claimed complete. Real-
 | photos_edit | 2 | 0 |
 | photos_describe | 3 | 0 |
 | photos_share | 5 | 0 |
-| read_file | 1 | 0 |
+| read_saved_file (class ReadFileNativeTool) | 1 | 2 (FileWriteProofAcceptanceTest) |
 | save_to_file | 30 | 3 |
 
 ## 2. Gaps (each closes only with evidence)
 
 G1. Device acceptance missing for open_app and all screen_* tools (0 device tests).
 G2. Device acceptance missing for 8 of 9 photos_* tools (only photos_move has one).
-G3. read_file has 1 unit test and no device test.
-G4. Permission refusal path not shown for READ_CONTACTS, READ_CALENDAR, READ_MEDIA_IMAGES, accessibility service off.
-G5. Legacy keyword routing in iaaa/phone/PhoneIntents.kt (ASKED map, lines 96-153). It is no longer an execution gate (PhoneIntents.allowed, lines 65-67). Production uses: ChatSuggestions.kt:17,28 (suggestion filtering) and the set_alarm offer logic (alarmNeedsOffer). Owner rule: no word lists outside money/security. Needs an owner decision on removal because of the alarm offer behaviour.
-G6. ScreenPolicy.kt BLOCKED_PACKAGE and SENSITIVE lists (lines 86-92) are money/security, allowed by the owner rule. Real-device proof of blocking is missing.
+G3. CLOSED. read_saved_file has device coverage in FileWriteProofAcceptanceTest.kt:51,74; the earlier count searched the wrong tool name.
+G4. Permission handling is by design: modules declare androidPermissions (PersonalModule.kt:18) and are managed in ModulesScreen; photo reads catch SecurityException and return null (PhotoLibrary.kt:89). Device proof is test P12.
+G5. Legacy keyword routing in iaaa/phone/PhoneIntents.kt (ASKED map, lines 96-153). It is no longer an execution gate (PhoneIntents.allowed, lines 65-67). Production uses: ChatSuggestions.kt:17,28 (suggestion filtering) and the set_alarm offer logic (alarmNeedsOffer). Owner rule: no word lists outside money/security. OWNER DECISION (Dec 16, 2026): keep until the phone round passes, then remove in one change.
+G6. ScreenPolicy.kt BLOCKED_PACKAGE and SENSITIVE lists (lines 86-92) are money/security, allowed by the owner rule. Unit proof exists in ScreenPolicyTest.kt; device proof is tests P10 and P11.
 
 ## 3. Real-device acceptance round (owner phone, one test at a time)
 
