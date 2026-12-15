@@ -95,7 +95,12 @@ class PdfFormatAdapter : FileFormatAdapter {
 
     /** Process just the selected page using PDFBox's page-level API instead of traversing the tree per page. */
     private class SinglePageText(private val page: PDPage) : PDFTextStripper() {
-        init { startPage = 0 }
+        init {
+            startPage = 0
+            // Canvas may emit glyph runs in visual or drawing order. Let PDFBox reconstruct
+            // line positions before its bidi normalization instead of reversing extracted words.
+            sortByPosition = true
+        }
         override fun processPages(pages: PDPageTree) {
             if (page.hasContents()) processPage(page)
         }

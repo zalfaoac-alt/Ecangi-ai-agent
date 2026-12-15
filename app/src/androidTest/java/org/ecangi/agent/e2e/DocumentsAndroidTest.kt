@@ -155,4 +155,29 @@ class DocumentsAndroidTest {
             }
         } finally { file.delete() }
     }
+
+    @Test fun readsArabicAndLatinLinesInLogicalOrderWithoutReversingLatin() = runBlocking<Unit> {
+        PDFBoxResourceLoader.init(app)
+        val title = "Bidi-" + UUID.randomUUID().toString().take(8)
+        val expectedArabic = "مرحبا بالعالم الجديد"
+        val expectedLatin = "Invoice number 123"
+        val tool = ActionGate.guard(DocumentsModule(app).tools.single())
+        val blocks = org.json.JSONArray()
+            .put(JSONObject().put("type", "paragraph").put("text", expectedArabic))
+            .put(JSONObject().put("type", "paragraph").put("text", expectedLatin))
+        val args = JSONObject().put("format", "pdf").put("title", title)
+            .put("content", JSONObject().put("blocks", blocks))
+        val saved = JSONObject(withContext(PhoneIntents.Owner("أنشئ مستند PDF")) { tool.execute(args) })
+        assertTrue(saved.toString(), saved.getBoolean("saved"))
+        val file = File(documents, saved.getString("file"))
+        try {
+            val result = JSONObject(ReadDocumentNativeTool(documents).execute(
+                JSONObject().put("filename", saved.getString("file"))))
+            assertEquals(result.toString(), "ok", result.getString("status"))
+            val actual = result.getString("text")
+            assertTrue(actual, actual.contains(expectedArabic))
+            assertTrue(actual, actual.contains(expectedLatin))
+            assertTrue(actual, actual.indexOf(expectedArabic) < actual.indexOf(expectedLatin))
+        } finally { file.delete() }
+    }
 }
