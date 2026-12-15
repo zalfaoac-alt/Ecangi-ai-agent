@@ -16,7 +16,9 @@ class LiveVoiceConnectionRegressionTest {
     private class Link : LiveVoiceLink {
         override val events = Channel<LiveSocketEvent>(Channel.UNLIMITED)
         var closed = false
-        override fun send(message: String) = !closed
+        var acceptsAudio = true
+        override fun send(message: String) = !closed &&
+            (acceptsAudio || !org.json.JSONObject(message).has("realtimeInput"))
         override fun close(graceful: Boolean) {
             closed = true
         }
@@ -86,4 +88,41 @@ class LiveVoiceConnectionRegressionTest {
         )
         assertTrue(secondary.closed)
     }
+
+    @Test
+    fun rejectedMicrophoneFrameIsANetworkFailureAndUsesSecondaryModel() = runTest {
+        val primary = Link().apply { acceptsAudio = false }
+        val secondary = Link()
+        val attempts = mutableListOf<LiveEngine>()
+        val outcomes = mutableListOf<Pair<LiveEngine, LiveError?>>()
+        val recording = object : LiveVoiceMedia {
+            override suspend fun record(send: (ByteArray) -> Boolean) {
+                if (!send(byteArrayOf(1, 0))) throw LiveVoiceMediaFailure()
+            }
+
+            override suspend fun play(pcm: ByteArray, started: () -> Unit) =
+                error("No model produced audio")
+        }
+        val session = LiveVoiceSession(
+            connect = { engine ->
+                attempts += engine
+                if (engine == LiveEngine.PRIMARY) primary else secondary
+            },
+            media = recording,
+            now = { testScheduler.currentTime },
+            muted = { false },
+            answered = { error("No model answered") },
+            outcome = { engine, error -> outcomes += engine to error }
+        )
+        val work = async { session.run(LiveVoice.Sulafat) }
+        primary.emit(LiveSocketEvent.Open)
+        primary.emit(LiveSocketEvent.Message("""{"setupComplete":{}}"""))
+        runCurrent()
+        assertEquals(listOf(LiveEngine.PRIMARY, LiveEngine.SECONDARY), attempts)
+        assertEquals(listOf(LiveEngine.PRIMARY to LiveError.NETWORK), outcomes)
+        assertTrue(primary.closed)
+        secondary.emit(LiveSocketEvent.Fault(LiveError.AUTH))
+        assertEquals(LiveVoiceSession.End.Fallback(LiveError.AUTH), work.await())
+    }
+
 }

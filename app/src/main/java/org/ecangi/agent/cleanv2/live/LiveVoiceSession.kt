@@ -37,6 +37,8 @@ internal class LiveVoiceSession(
         data class HandOff(val draft: EagleLiveBridge.Draft) : Result
     }
 
+    private class AudioTransportFailure : IOException()
+
     private companion object { const val MAX_REVIEW_CALLS = 64 }
 
     suspend fun run(voice: LiveVoice): End {
@@ -45,7 +47,14 @@ internal class LiveVoiceSession(
         var resumed = false
         val reviewedCalls = mutableSetOf<String>()
         while (true) {
-            when (val result = try { attempt(engine, voice, handle, reviewedCalls) } catch (_: LiveVoiceMediaFailure) { Result.Failed(LiveError.MEDIA) }) {
+            val result = try {
+                attempt(engine, voice, handle, reviewedCalls)
+            } catch (_: AudioTransportFailure) {
+                Result.Failed(LiveError.NETWORK)
+            } catch (_: LiveVoiceMediaFailure) {
+                Result.Failed(LiveError.MEDIA)
+            }
+            when (result) {
                 is Result.HandOff -> return End.Draft(result.draft)
                 is Result.Resume -> if (!resumed) {
                     resumed = true
@@ -120,7 +129,12 @@ internal class LiveVoiceSession(
                             if (!setupSent || ready) return@coroutineScope Result.Failed(LiveError.CONFIG)
                             ready = true
                             last = now()
-                            record = launch { media.record { link.send(LiveVoiceWire.audio(it)) } }
+                            record = launch {
+                                media.record {
+                                    if (!link.send(LiveVoiceWire.audio(it))) throw AudioTransportFailure()
+                                    true
+                                }
+                            }
                         }
                         if (!ready) return@coroutineScope Result.Failed(LiveError.CONFIG)
                         if (u.handleUpdate) resume = u.handle
