@@ -110,7 +110,16 @@ class PhotoLibrary(private val context: Context) {
         val uri = resolver.insert(collection, values) ?: return null
         return try {
             resolver.openOutputStream(uri)?.use(write) ?: error("cannot write")
-            if (Build.VERSION.SDK_INT >= 29) resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            check(bounds.outWidth > 0 && bounds.outHeight > 0) { "invalid image output" }
+            if (Build.VERSION.SDK_INT >= 29) {
+                check(resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null) == 1)
+                check(resolver.query(uri, arrayOf(MediaStore.Images.Media.IS_PENDING), null, null, null)?.use {
+                    it.moveToFirst() && it.getInt(0) == 0
+                } == true)
+            }
+            check(resolver.openInputStream(uri)?.use { it.read() != -1 } == true)
             ContentUris.parseId(uri)
         } catch (e: Exception) { resolver.delete(uri, null, null); null }   // only the half-written new file
     }
@@ -173,6 +182,7 @@ class PhotoLibrary(private val context: Context) {
         if (Build.VERSION.SDK_INT < 30) return false
         val ok = PhotoConsent.ask(context, MediaStore.createTrashRequest(resolver, ids.map(::uri), toTrash).intentSender)
         // Android does the change itself when he allows it: report what is really true on the phone, not only the answer.
-        return ok || all(20_000, trashed = toTrash).map { it.id }.toSet().containsAll(ids)
+        if (!ok) return false
+        return all(20_000, trashed = toTrash).map { it.id }.toSet().containsAll(ids)
     }
 }
