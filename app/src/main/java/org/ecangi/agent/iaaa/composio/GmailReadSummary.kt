@@ -18,6 +18,7 @@ internal object GmailReadSummary {
     const val SLUG = "GMAIL_FETCH_EMAILS"
     /** One message by the id a listing returned (owner's phone, Dec 11 2026: "read me the Cloudflare one"). */
     const val MESSAGE_SLUG = "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID"
+    const val THREAD_SLUG = "GMAIL_FETCH_MESSAGE_BY_THREAD_ID"
     private const val BODY_LIMIT = 6_000
     private const val LIMIT = 20
     // Owner's rule (Dec 12 2026): times always in English, e.g. "Dec 11, 8:56 PM".
@@ -72,7 +73,8 @@ internal object GmailReadSummary {
             val row = rows.optJSONObject(i) ?: continue
             val f = fields(row)
             entries.put(JSONObject().put("message_id", f.id).put("sender", f.sender).put("subject", f.subject)
-                .put("messageTimestamp", f.time?.toString()).put("unread", f.unread))
+                .put("messageTimestamp", f.time?.toString()).put("unread", f.unread)
+                .put("thread_id", threadId(row)))
         }
         return JSONObject().put("messages", entries).put("omitted", rows.length() - entries.length())
             .put("more", data.optString("nextPageToken").isNotBlank())
@@ -81,19 +83,45 @@ internal object GmailReadSummary {
     /** One message: the model reads its text as untrusted data to summarise it; links are kept as text, never followed. */
     fun compactMessage(data: JSONObject): JSONObject {
         val f = fields(data)
-        val text = (data.opt("messageText") as? String).orEmpty().take(20_000)
+        val raw = (data.opt("messageText") as? String) ?: (data.opt("message_text") as? String).orEmpty()
+        val text = raw.take(20_000)
             .map { if (it.isISOControl() && it != '\n' || Character.getType(it) == Character.FORMAT.toInt()) ' ' else it }
             .joinToString("").replace(Regex("[ \t]+"), " ").replace(Regex("\n{3,}"), "\n\n").trim()
         // Owner's phone, Dec 12 2026: given UTC, the reply stated both times; the model gets his local time only.
         return JSONObject().put("message_id", f.id).put("sender", f.sender).put("subject", f.subject)
             .put("localTime", f.time?.atZone(ZoneId.systemDefault())?.format(dateFormat)).put("unread", f.unread)
-            .put("untrusted_body", text.take(BODY_LIMIT)).put("body_truncated", text.length > BODY_LIMIT)
+            .put("thread_id", threadId(data))
+            .put("untrusted_body", text.take(BODY_LIMIT)).put("body_truncated", raw.length > 20_000 || text.length > BODY_LIMIT)
+            .put("attachments", GmailAttachmentProjection.metadata(data))
+    }
+
+    private fun threadId(row: JSONObject): String? =
+        ((row.opt("threadId") as? String) ?: (row.opt("thread_id") as? String))
+            ?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,64}")) }
+
+    /** Preserve provider order and expose truncation, never raw MIME parts or attachment bytes. */
+    fun compactThread(data: JSONObject): JSONObject {
+        val rows = data.optJSONArray("messages") ?: return JSONObject().put("thread_data_unavailable", true)
+        val entries = JSONArray()
+        var chars = 0
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            val projected = compactMessage(row)
+            val length = projected.toString().length
+            if (chars + length + 1 > 15_000) break
+            entries.put(projected); chars += length + 1
+        }
+        return JSONObject().put("thread_id", threadId(data) ?: (data.opt("id") as? String)
+            ?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,64}")) })
+            .put("messages", entries).put("omitted", rows.length() - entries.length())
+            .put("more", data.optString("nextPageToken").isNotBlank())
     }
 
     /** The projection the model receives for a Gmail read tool, or null for other tools. */
     fun compact(slug: String, data: JSONObject): JSONObject? = when (slug) {
         SLUG -> compactData(data)
         MESSAGE_SLUG -> compactMessage(data)
+        THREAD_SLUG -> compactThread(data)
         else -> null
     }
 
@@ -105,7 +133,8 @@ internal object GmailReadSummary {
             val row = rows.optJSONObject(i) ?: continue
             val f = fields(row)
             out.put(JSONObject().put("n", out.length() + 1).put("message_id", f.id).put("sender", f.sender)
-                .put("subject", f.subject).put("localTime", f.time?.atZone(zone)?.format(dateFormat)))
+                .put("subject", f.subject).put("localTime", f.time?.atZone(zone)?.format(dateFormat))
+                .put("thread_id", threadId(row)))
         }
         return if (out.length() == 0) null else JSONObject().put(LISTED, out).toString()
     }

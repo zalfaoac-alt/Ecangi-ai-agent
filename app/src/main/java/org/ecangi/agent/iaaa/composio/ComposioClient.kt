@@ -182,7 +182,7 @@ internal class ComposioClient(
         if (action.length > 1_000 || action.any { Character.getType(it) == Character.FORMAT.toInt() })
             throw ComposioFailure(ComposioError.PROVIDER)
         val version = tool.optString("version").takeIf(::id) ?: throw ComposioFailure(ComposioError.PROVIDER)
-        return Reviewed(session, slug, toolkit, action, ComposioGate.tier(tool, categories), choices, version,
+        return Reviewed(session, slug, toolkit, action, ComposioGate.effectiveTier(toolkit, slug, ComposioGate.tier(tool, categories)), choices, version,
             ComposioGate.showsChargeWarning(tool, categories))
     }
 

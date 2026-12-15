@@ -87,7 +87,7 @@ internal class ComposioExecutionTool(
             val review = runInterruptible(Dispatchers.IO) { client.review(slug, allowSessionChanges = auditSession == null) }
             app = review.toolkit
             if (review.tier == ComposioGate.Tier.HUMAN_ONLY) return refused("OWNER_MUST_COMPLETE")
-            val strict = review.tier == ComposioGate.Tier.STRICT
+            val strict = review.tier == ComposioGate.Tier.STRICT // Gmail writes are forced STRICT by catalog review.
             val accounts = review.accounts.map { it.id }
             val sole = accounts.singleOrNull()
             if (auditSession != null && (review.toolkit != "gmail" ||
@@ -140,7 +140,7 @@ internal class ComposioExecutionTool(
                     .put("read_only", review.tier == ComposioGate.Tier.READ_ONLY)
                 result.data?.let {
                     val data = (if (review.toolkit == "gmail" && review.tier == ComposioGate.Tier.READ_ONLY)
-                        GmailReadSummary.compact(slug, it) else null) ?: it
+                        GmailReadSummary.compact(slug, it) ?: JSONObject().put("read_data_unavailable", true) else null) ?: it
                     val limit = if (data === it) 6_000 else 18_000
                     if (data.toString().length <= limit) receipt.put("data", data)
                     else receipt.put("data_omitted", true)

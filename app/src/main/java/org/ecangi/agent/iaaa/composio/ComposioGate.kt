@@ -30,6 +30,17 @@ internal object ComposioGate {
         }
     }
 
+    /** Catalog metadata cannot downgrade a mail mutation into an unapproved read.
+     * The exact read operation identifiers are a protocol contract, not natural-language routing.
+     */
+    fun effectiveTier(toolkit: String, slug: String, catalog: Tier): Tier = when {
+        catalog == Tier.HUMAN_ONLY -> catalog
+        toolkit.equals("github", true) && catalog != Tier.READ_ONLY -> Tier.HUMAN_ONLY
+        toolkit.equals("gmail", true) && slug !in setOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG,
+            GmailReadSummary.THREAD_SLUG) -> Tier.STRICT
+        else -> catalog
+    }
+
     fun voiceYes(transcript: String?) = transcript?.trim() == "نعم"
 
     fun chooseAccount(accounts: List<String>, selected: String?): String? =
