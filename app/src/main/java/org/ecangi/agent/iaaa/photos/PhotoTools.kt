@@ -32,7 +32,11 @@ class PhotoTools(private val context: Context) {
     private fun tool(name: String, description: String, schema: String, run: suspend (JSONObject) -> String) = object : NativeTool {
         override val definition = ToolDefinition(name, description, JSONObject(schema))
         override suspend fun execute(arguments: JSONObject): String = withContext(Dispatchers.IO) {
-            runCatching { run(arguments) }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; err("FAILED", it.message ?: it.javaClass.simpleName) }
+            runCatching { run(arguments) }.getOrElse {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                if (it is SecurityException) err("PERMISSION_DENIED", "Photo access denied or revoked; library contents are not known.")
+                else err("FAILED", it.message ?: it.javaClass.simpleName)
+            }
         }
     }
 
@@ -61,6 +65,16 @@ class PhotoTools(private val context: Context) {
             .put("size_kb", p.size / 1024).put("pixels", "${p.width}x${p.height}")
     }
 
+    private fun scope(result: JSONObject, before: PhotoLibrary.Access): JSONObject {
+        val after = lib.access()
+        return result.put("access_scope", after.name)
+            .put("full_library_access", before == PhotoLibrary.Access.FULL && after == before)
+            .put("access_changed", before != after)
+            .put("coverage_note", if (before == PhotoLibrary.Access.FULL && after == before)
+                "Results cover accessible MediaStore rows, not private app storage."
+                else "Only accessible photos are reported; zero results does not establish an empty library.")
+    }
+
     private suspend fun activeCheck(): () -> Unit {
         val ctx = kotlinx.coroutines.currentCoroutineContext()
         return {
@@ -86,19 +100,22 @@ class PhotoTools(private val context: Context) {
     val all: List<NativeTool> = listOf(
         tool("photos_find", "Find the owner's photos: by name/album text, album, date range (YYYY-MM-DD), screenshots only/none, size in MB, or in the trash. Newest first.",
             """{"type":"object","properties":{"text":{"type":"string"},"album":{"type":"string"},"from":{"type":"string"},"to":{"type":"string"},"screenshots":{"type":"boolean"},"min_mb":{"type":"number"},"max_mb":{"type":"number"},"trashed":{"type":"boolean"},"limit":{"type":"integer"}}}""") { a ->
+            val access = lib.access()
             val f = filter(a); val found = lib.all(trashed = f.trashed, active = activeCheck()).filter { PhotoLogic.matches(it, f) }
             val shown = found.take(a.optInt("limit", 50).coerceIn(1, 200))
-            JSONObject().put("total", found.size).put("total_mb", found.sumOf { it.size } / 1_048_576)
+            scope(JSONObject().put("total", found.size).put("total_mb", found.sumOf { it.size } / 1_048_576)
                 .put("shown", shown.size).put("more_results", shown.size < found.size)
-                .put("photos", JSONArray().apply { shown.forEach { put(row(it)) } }).toString()
+                .put("photos", JSONArray().apply { shown.forEach { put(row(it)) } }), access).toString()
         },
         tool("photos_albums", "List the owner's photo albums with how many photos and how much space each takes.", """{"type":"object","properties":{}}""") { _ ->
-            JSONObject().put("albums", JSONArray().apply { lib.all(active = activeCheck()).groupBy { it.album.ifBlank { "(no album)" } }.entries.sortedByDescending { it.value.size }
-                .forEach { (n, ps) -> put(JSONObject().put("album", n).put("count", ps.size).put("mb", ps.sumOf { it.size } / 1_048_576)) } }).toString()
+            val access = lib.access()
+            scope(JSONObject().put("albums", JSONArray().apply { lib.all(active = activeCheck()).groupBy { it.album.ifBlank { "(no album)" } }.entries.sortedByDescending { it.value.size }
+                .forEach { (n, ps) -> put(JSONObject().put("album", n).put("count", ps.size).put("mb", ps.sumOf { it.size } / 1_048_576)) } }), access).toString()
         },
         tool("photos_duplicates", "Find duplicate photos: identical files (SHA-256) and, if similar=true, look-alikes (same picture resized or re-saved). " +
             "Returns groups with the copy suggested to keep. Never deletes: the owner decides (photos_trash).",
             """{"type":"object","properties":{"album":{"type":"string"},"similar":{"type":"boolean"},"limit":{"type":"integer"}}}""") { a ->
+            val access = lib.access()
             val candidates = lib.all(active = activeCheck()).filter { a.optString("album").isBlank() || it.album.equals(a.optString("album"), true) }
             val photos = candidates.take(a.optInt("limit", 800).coerceIn(10, 3000))
             val similar = a.optBoolean("similar", true)
@@ -110,11 +127,11 @@ class PhotoTools(private val context: Context) {
                 lib.sha256(p.id)?.let { hashed += PhotoLogic.Hashed(p, it, if (similar) lib.grey9x8(p.id)?.let(PhotoLogic::dHash) else null) }
             }
             val groups = PhotoLogic.groups(hashed, similar)
-            JSONObject().put("checked", hashed.size).put("of", candidates.size)
+            scope(JSONObject().put("checked", hashed.size).put("of", candidates.size)
                 .put("selected_for_scan", photos.size).put("complete_scan", hashed.size == candidates.size).put("groups", JSONArray().apply { groups.forEach { g -> val keep = PhotoLogic.keep(g)
                 put(JSONObject().put("keep", keep.photo.id).put("exact", g.map { it.sha }.distinct().size == 1)
                     .put("photos", JSONArray().apply { g.forEach { put(row(it.photo)) } })) } })
-                .put("extra_copies", groups.sumOf { it.size - 1 }).put("note", "Nothing was deleted. Show the owner, and trash only what he chooses.").toString()
+                .put("extra_copies", groups.sumOf { it.size - 1 }).put("note", "Nothing was deleted. Show the owner, and trash only what he chooses."), access).toString()
         },
         tool("photos_move", "Move photos into an album (a folder under Pictures). Android asks the owner to allow it.",
             """{"type":"object","properties":{$IDS,"album":{"type":"string"}},"required":["ids","album"]}""") { a ->
